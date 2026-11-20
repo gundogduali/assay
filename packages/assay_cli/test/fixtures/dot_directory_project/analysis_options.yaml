@@ -1,0 +1,4 @@
+# This fixture adopts the core preset through its development variant, which
+# loads assay's plugin by path. The directory `lib/.impl` holds a Dart file
+# that `lib/main.dart` imports.
+include: ../../../../../development_variants/core.yaml

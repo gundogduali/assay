@@ -29,6 +29,26 @@ final class Project {
   /// The name of the options file that configures a project.
   static const optionsFileName = OptionsFiles.fileName;
 
+  /// The names of the directories that hold no file of the project, wherever
+  /// they are in it: what a tool or a version-control system keeps there is
+  /// not the project's source, although it can be Dart code.
+  ///
+  /// They are the directory of the Dart and Flutter tools, with what code
+  /// generators build; a package cache that is kept inside the project; the
+  /// Flutter SDK that a version manager links into the project; the links
+  /// the Flutter tool makes to the packages of plugins; and the stores of
+  /// Git, Mercurial and Subversion.
+  static const directoriesOfTools = {
+    '.dart_tool',
+    '.pub-cache',
+    '.fvm',
+    '.symlinks',
+    '.plugin_symlinks',
+    '.git',
+    '.hg',
+    '.svn',
+  };
+
   /// The absolute, normalized path of the project root.
   final String root;
 
@@ -115,20 +135,23 @@ final class Project {
 
   /// The absolute paths of the Dart files of the project, in the order of
   /// their relative paths: every Dart file below the project root that is
-  /// not in a directory whose name starts with a dot and whose own name does
-  /// not start with one.
+  /// not in one of the [directoriesOfTools].
   ///
   /// The files are found on the file system and not asked of the analyzer,
-  /// because the analyzer leaves out what any options file excludes from
-  /// analysis, a nested one included, and a nested options file cannot
-  /// configure assay. What the root options file excludes is taken out by
-  /// the excluded paths of the configuration, see [exclusionsOf].
+  /// for two reasons. The analyzer leaves out what any options file excludes
+  /// from analysis, a nested one included, and a nested options file cannot
+  /// configure assay. And the analyzer leaves out every file whose name, or
+  /// the name of a directory above it, starts with a dot, although such a
+  /// file is source of the project like any other: another file can import
+  /// it. What the root options file excludes is taken out by the excluded
+  /// paths of the configuration, see [exclusionsOf].
   ///
   /// Here the two hosts differ. The analyzer host reports nothing in a file
-  /// that a nested options file excludes from analysis, and nothing below a
-  /// nested options file that does not carry the rule map: the analyzer
-  /// applies its exclusions and the rule map itself, by the options file
-  /// nearest to a file.
+  /// that a nested options file excludes from analysis, nothing below a
+  /// nested options file that does not carry the rule map, and nothing in a
+  /// file that a leading dot hides: the analyzer applies its exclusions and
+  /// the rule map itself, by the options file nearest to a file, and does
+  /// not analyze what a leading dot hides.
   List<String> dartFiles() {
     final files = <String>[];
     _addDartFilesIn(_analyzed.getFolder(root), {}, files);
@@ -150,8 +173,8 @@ final class Project {
       return;
     }
     for (final child in children) {
-      if (child.shortName.startsWith('.')) continue;
       if (child is Folder) {
+        if (directoriesOfTools.contains(child.shortName)) continue;
         _addDartFilesIn(child, entered, files);
       } else if (pathContext.extension(child.path) == '.dart') {
         files.add(child.path);

@@ -178,6 +178,24 @@ String name() => 42;
       );
     });
 
+    test('judges a file in a directory whose name starts with a dot when '
+        'it is given the path of the file', () async {
+      final run = await _check(
+        'dot_directory_project',
+        arguments: ['lib/.impl/hidden.dart'],
+      );
+
+      expect(run.exitCode, 1);
+      expect(run.out, startsWith('lib/.impl/hidden.dart\n  2:9   blocking  '));
+      expect(
+        run.out,
+        endsWith(
+          'check of the given paths: fail. 2 blocking, 0 advisory; 1 file '
+          'judged, 0 not judged; rules switched off: none.\n',
+        ),
+      );
+    });
+
     test('exits with 2 on a path that does not exist', () async {
       final run = await _check(
         'violating_project',
