@@ -1,0 +1,21 @@
+name: end_to_end_project
+description: >-
+  A fixture project with one violation of each of the five blocking rules,
+  judged end to end by the real standard analysis command and by the real
+  command-line program.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay:
+    path: ../../../../assay
+  assay_cli:
+    path: ../../..
+
+# Until a version is published, the `assay` that `assay_cli` asks for is the
+# one beside it.
+dependency_overrides:
+  assay:
+    path: ../../../../assay

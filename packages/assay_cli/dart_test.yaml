@@ -6,3 +6,11 @@
 tags:
   slow:
     timeout: 5m
+  # The end-to-end tests run both hosts as a project's developer reaches
+  # them: the real standard analysis command with the plugin loaded, and the
+  # real command-line program. They are slow as well, so the quick run leaves
+  # them out too. They alone:
+  #
+  #   dart test --tags end_to_end
+  end_to_end:
+    timeout: 10m

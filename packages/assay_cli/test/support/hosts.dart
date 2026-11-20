@@ -12,11 +12,23 @@ import 'package:test/test.dart';
 
 import 'fixtures.dart';
 
-/// What `check` gave in the fixture project named [fixture]: its exit code,
-/// its result as the JSON reporter writes it, and the place of every
-/// violation as `<rule> <file>:<line>:<column>`.
-Future<({int exitCode, Map<String, Object?> result, List<String> violations})>
-checkFixture(String fixture) async {
+/// What one run of `check` with the JSON reporter gave: its exit code, its
+/// result as the JSON reporter writes it, and the place of every violation as
+/// `<rule> <file>:<line>:<column>`.
+typedef CheckRun = ({
+  int exitCode,
+  Map<String, Object?> result,
+  List<String> violations,
+});
+
+/// What one run of the standard analysis command gave: its exit code, and
+/// every diagnostic it reported as `<SEVERITY> <code> <file>:<line>:<column>`,
+/// in the order of the files and of the places in each.
+typedef AnalysisRun = ({int exitCode, List<String> diagnostics});
+
+/// What `check` gave in the fixture project named [fixture], run inside the
+/// test's own process.
+Future<CheckRun> checkFixture(String fixture) async {
   final out = StringBuffer();
   final exitCode = await runAssay(
     ['check', '--reporter', 'json'],
@@ -24,7 +36,34 @@ checkFixture(String fixture) async {
     out: out,
     err: StringBuffer(),
   );
-  final result = jsonDecode('$out') as Map<String, Object?>;
+  return _checkRun(exitCode, '$out');
+}
+
+/// What the real command-line program gave in the fixture project named
+/// [fixture]: `dart run assay_cli:assay check --reporter json`, started from
+/// the project root as a project that depends on `assay_cli` starts it.
+///
+/// The fixture has to be resolved first, see [resolveFixture].
+Future<CheckRun> runCheckProgram(String fixture) async {
+  final run = await _dart([
+    'run',
+    'assay_cli:assay',
+    'check',
+    '--reporter',
+    'json',
+  ], fixtureProject(fixture));
+  final out = '${run.stdout}';
+  if (!out.trimLeft().startsWith('{')) {
+    fail(
+      'The command-line program gave no result for $fixture '
+      '(exit code ${run.exitCode}):\n$out\n${run.stderr}',
+    );
+  }
+  return _checkRun(run.exitCode, out);
+}
+
+CheckRun _checkRun(int exitCode, String out) {
+  final result = jsonDecode(out) as Map<String, Object?>;
   return (
     exitCode: exitCode,
     result: result,
@@ -43,24 +82,43 @@ checkFixture(String fixture) async {
   );
 }
 
-/// What the standard analysis command gave in the fixture project named
-/// [fixture]: its exit code, and every diagnostic it reported as
-/// `<SEVERITY> <code> <file>:<line>:<column>`, in the order of the files and
-/// of the places in each.
-///
-/// This is slow: the analysis server compiles the plugin on first use.
-Future<({int exitCode, List<String> diagnostics})> analyzeFixture(
-  String fixture,
-) async {
-  final project = fixtureProject(fixture);
-
+/// Resolves the packages of the fixture project named [fixture].
+Future<void> resolveFixture(String fixture) async {
   // Every package a fixture needs is one the workspace itself resolved.
-  final resolution = await _dart(['pub', 'get', '--offline'], project);
+  final resolution = await _dart([
+    'pub',
+    'get',
+    '--offline',
+  ], fixtureProject(fixture));
   if (resolution.exitCode != 0) {
     fail('The fixture $fixture did not resolve:\n${resolution.stderr}');
   }
+}
 
-  final analysis = await _dart(['analyze', '--format=json'], project);
+/// What the standard analysis command gave in the fixture project named
+/// [fixture], after resolving the fixture.
+///
+/// This is slow: the analysis server compiles the plugin on first use.
+Future<AnalysisRun> analyzeFixture(String fixture) async {
+  await resolveFixture(fixture);
+  return runAnalysisCommand(fixture);
+}
+
+/// What the real standard analysis command, `dart analyze`, gave in the
+/// fixture project named [fixture]. [environment] is added to the
+/// environment the command runs in.
+///
+/// The fixture has to be resolved first, see [resolveFixture].
+Future<AnalysisRun> runAnalysisCommand(
+  String fixture, {
+  Map<String, String> environment = const {},
+}) async {
+  final project = fixtureProject(fixture);
+  final analysis = await _dart(
+    ['analyze', '--format=json'],
+    project,
+    environment: environment,
+  );
   final report = LineSplitter.split(
     '${analysis.stdout}',
   ).firstWhere((line) => line.startsWith('{'), orElse: () => '');
@@ -107,9 +165,13 @@ Future<({int exitCode, List<String> diagnostics})> analyzeFixture(
   );
 }
 
-Future<ProcessResult> _dart(List<String> arguments, String directory) =>
-    Process.run(
-      Platform.resolvedExecutable,
-      arguments,
-      workingDirectory: directory,
-    );
+Future<ProcessResult> _dart(
+  List<String> arguments,
+  String directory, {
+  Map<String, String> environment = const {},
+}) => Process.run(
+  Platform.resolvedExecutable,
+  arguments,
+  workingDirectory: directory,
+  environment: environment,
+);
