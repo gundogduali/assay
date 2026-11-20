@@ -1,4 +1,3 @@
-import 'package:analyzer/dart/analysis/results.dart';
 import 'package:assay/assay.dart';
 import 'package:test/test.dart';
 
@@ -81,8 +80,6 @@ final class _Named extends Rule {
   String get howToFix => 'A test how-to-fix text.';
 
   @override
-  List<Violation> violationsIn(
-    ResolvedUnitResult unit,
-    RuleParameters parameters,
-  ) => const [];
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
+      const [];
 }

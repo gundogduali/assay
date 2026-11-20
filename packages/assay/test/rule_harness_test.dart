@@ -1,4 +1,3 @@
-import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:assay/assay.dart';
 import 'package:test/test.dart';
@@ -168,10 +167,7 @@ final class _ReportNamedFunctions extends Rule {
       const RuleParameterSchema([_names]);
 
   @override
-  List<Violation> violationsIn(
-    ResolvedUnitResult unit,
-    RuleParameters parameters,
-  ) {
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final names = parameters.valueOf(_names);
     return [
       for (final declaration
@@ -203,10 +199,7 @@ final class _ReportIntVariables extends Rule {
   String get howToFix => 'Give the variable another type.';
 
   @override
-  List<Violation> violationsIn(
-    ResolvedUnitResult unit,
-    RuleParameters parameters,
-  ) {
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final typeProvider = unit.typeProvider;
     return [
       for (final declaration

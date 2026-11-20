@@ -35,7 +35,7 @@ Future<List<Violation>> violationsOf(
   return _harness.resolved(
     path,
     source,
-    (unit) => rule.violationsIn(unit, ruleParameters),
+    (unit) => rule.violationsIn(ResolvedUnit.of(unit), ruleParameters),
   );
 }
 

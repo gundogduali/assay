@@ -1,6 +1,6 @@
-import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/syntactic_entity.dart';
 import 'package:assay/src/rule_core/documentation.dart';
+import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
@@ -47,15 +47,12 @@ abstract base class Rule {
   /// under the rule parameters [parameters].
   ///
   /// The two common rule parameters are applied by the hosts, not here.
-  List<Violation> violationsIn(
-    ResolvedUnitResult unit,
-    RuleParameters parameters,
-  );
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters);
 
   /// A violation of this rule that covers [entity], a node or a token of
   /// [unit].
   @protected
-  Violation violationAt(ResolvedUnitResult unit, SyntacticEntity entity) {
+  Violation violationAt(ResolvedUnit unit, SyntacticEntity entity) {
     final start = unit.lineInfo.getLocation(entity.offset);
     final end = unit.lineInfo.getLocation(entity.end);
     return Violation(

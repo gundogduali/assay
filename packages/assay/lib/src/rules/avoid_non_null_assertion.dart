@@ -1,7 +1,7 @@
-import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
@@ -34,10 +34,7 @@ final class AvoidNonNullAssertion extends Rule {
       'null-check pattern.';
 
   @override
-  List<Violation> violationsIn(
-    ResolvedUnitResult unit,
-    RuleParameters parameters,
-  ) {
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final operators = <Token>[];
     unit.unit.accept(_NullAssertionCollector(operators));
     return [for (final operator in operators) violationAt(unit, operator)];

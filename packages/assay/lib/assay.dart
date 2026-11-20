@@ -3,6 +3,7 @@
 library;
 
 export 'src/rule_core/documentation.dart';
+export 'src/rule_core/resolved_unit.dart';
 export 'src/rule_core/rule.dart';
 export 'src/rule_core/rule_parameters.dart';
 export 'src/rule_core/tier.dart';
