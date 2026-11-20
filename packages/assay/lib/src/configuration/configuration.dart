@@ -1,0 +1,252 @@
+import 'package:assay/src/configuration/configuration_error.dart';
+import 'package:assay/src/rule_core/rule_parameters.dart';
+import 'package:assay/src/rule_core/tier.dart';
+import 'package:meta/meta.dart';
+
+/// The path globs `assay.exclude` has when no options file sets it: the
+/// common generated files, and generated localization output.
+///
+/// The last two are the generated localization output: the file names
+/// Flutter's localization generator writes by default, in any directory.
+const List<String> defaultExcludePatterns = [
+  '**/*.g.dart',
+  '**/*.freezed.dart',
+  '**/*.gen.dart',
+  '**/*.mocks.dart',
+  '**/app_localizations.dart',
+  '**/app_localizations_*.dart',
+];
+
+/// One of assay's three presets. Each contains the one before it.
+enum Preset {
+  /// The blocking rules only.
+  core,
+
+  /// Every rule, with moderate limits.
+  recommended,
+
+  /// Every rule, with tight limits.
+  strict;
+
+  /// The first preset that contains a rule of [tier].
+  static Preset firstContaining(Tier tier) => switch (tier) {
+    Tier.blocking => core,
+    Tier.advisory => recommended,
+  };
+}
+
+/// The preset a project adopted, and the file it arrived from.
+@immutable
+final class AdoptedPreset {
+  /// Creates the record of an adopted preset.
+  const AdoptedPreset({
+    required this.preset,
+    required this.file,
+    required this.isDevelopmentVariant,
+  });
+
+  /// Which of the three presets it is.
+  final Preset preset;
+
+  /// The address of the preset file whose `plugins.assay` entry is in
+  /// effect.
+  final Uri file;
+
+  /// Whether the file is the development variant of the preset: a file of
+  /// the preset's name that is not the one the `assay` package ships.
+  final bool isDevelopmentVariant;
+
+  /// The name of the preset, as a project writes it.
+  String get name => preset.name;
+}
+
+/// One value of the configuration in effect, with the options file it came
+/// from.
+@immutable
+final class ConfiguredValue<T extends Object> {
+  /// Creates a value that the options file at [file] sets, or a default
+  /// when [file] is `null`.
+  const ConfiguredValue(this.value, this.file);
+
+  /// The value in effect.
+  final T value;
+
+  /// The address of the options file that sets the value, or `null` when no
+  /// options file sets it and it is the default.
+  final Uri? file;
+
+  /// Whether no options file sets the value.
+  bool get isDefault => file == null;
+}
+
+/// Whether a rule judges the project.
+enum RuleState {
+  /// The rule map switches the rule on and nothing switches it off.
+  on,
+
+  /// The rule map switches the rule on, and `enabled: false` under the
+  /// `assay:` key switches it off.
+  switchedOff,
+
+  /// The rule map in effect does not switch the rule on: the adopted preset
+  /// does not contain it, or no rule map is in effect.
+  notSwitchedOn,
+}
+
+/// The configuration in effect for one rule.
+@immutable
+final class RuleConfiguration {
+  /// Creates the configuration of the rule named [name].
+  const RuleConfiguration({
+    required this.name,
+    required this.state,
+    required this.parameters,
+    required this.parameterValues,
+  });
+
+  /// The name of the rule.
+  final String name;
+
+  /// Whether the rule judges the project, with the file that decides it: the
+  /// file of the rule map, or the file that switches the rule off.
+  final ConfiguredValue<RuleState> state;
+
+  /// The rule parameters in effect, as the rule takes them.
+  final RuleParameters parameters;
+
+  /// Every rule parameter in effect by its name, the two common ones first,
+  /// each with the file it came from.
+  final Map<String, ConfiguredValue<Object>> parameterValues;
+
+  /// Whether the rule is on.
+  bool get isOn => state.value == RuleState.on;
+}
+
+/// One of the four cross-file checks.
+enum CrossFileCheck {
+  /// Reports a declaration nothing in the project refers to.
+  unusedCode('unused_code'),
+
+  /// Reports a Dart file no entry point reaches.
+  unusedFiles('unused_files'),
+
+  /// Reports a member of a generated localization class that nothing refers
+  /// to.
+  unusedL10n('unused_l10n'),
+
+  /// Reports a parameter declared nullable to which every call passes a
+  /// non-null value.
+  unnecessaryNullable('unnecessary_nullable');
+
+  const CrossFileCheck(this.key);
+
+  /// The name of the cross-file check under `assay.cross_file`.
+  final String key;
+}
+
+/// The configuration in effect for one cross-file check.
+@immutable
+final class CrossFileCheckConfiguration {
+  /// Creates the configuration of [check].
+  const CrossFileCheckConfiguration({
+    required this.check,
+    required this.enabled,
+    required this.exclude,
+  });
+
+  /// The cross-file check.
+  final CrossFileCheck check;
+
+  /// Whether the cross-file check is on. It is on unless an options file
+  /// switches it off.
+  final ConfiguredValue<bool> enabled;
+
+  /// The path globs where the cross-file check places no result.
+  final ConfiguredValue<List<String>> exclude;
+}
+
+/// One path glob of `analyzer.exclude`, which assay honours as well.
+@immutable
+final class AnalyzerExcludePattern {
+  /// Creates the pattern [pattern] written in the options file at [file].
+  const AnalyzerExcludePattern({required this.pattern, required this.file});
+
+  /// The path glob as written.
+  final String pattern;
+
+  /// The address of the options file that declares the pattern. The analyzer
+  /// reads the pattern relative to the directory of that file.
+  final Uri file;
+}
+
+/// The configuration assay uses for one project, as its options file and the
+/// files that file includes produce it.
+///
+/// It is always usable. Where an entry is in error, [errors] names it and
+/// the value in effect is the one the entry would have replaced: the
+/// preset's, or the default. No rule is switched off because of an error.
+@immutable
+final class Configuration {
+  /// Creates a configuration.
+  const Configuration({
+    required this.optionsFile,
+    required this.preset,
+    required this.ruleMapFile,
+    required this.exclude,
+    required this.analyzerExclude,
+    required this.rules,
+    required this.crossFileChecks,
+    required this.errors,
+  });
+
+  /// The address of the project's root options file.
+  final Uri optionsFile;
+
+  /// The adopted preset, or `null` when the rule map in effect is not one of
+  /// a preset.
+  final AdoptedPreset? preset;
+
+  /// The address of the file whose `plugins.assay` entry is in effect: its
+  /// rule map says which rules are on. `null` when no file has an entry.
+  final Uri? ruleMapFile;
+
+  /// The path globs of `assay.exclude`: the paths no rule and no metric
+  /// judges, and where no cross-file result is placed.
+  final ConfiguredValue<List<String>> exclude;
+
+  /// The path globs of `analyzer.exclude`, from every file of the `include:`
+  /// chain.
+  final List<AnalyzerExcludePattern> analyzerExclude;
+
+  /// The configuration of every known rule, in the order of the known rules.
+  final List<RuleConfiguration> rules;
+
+  /// The configuration of the four cross-file checks.
+  final List<CrossFileCheckConfiguration> crossFileChecks;
+
+  /// Every configuration error, in the order the files were read.
+  final List<ConfigurationError> errors;
+
+  /// Whether the configuration is in error.
+  bool get hasErrors => errors.isNotEmpty;
+
+  /// The rules that are on.
+  Iterable<RuleConfiguration> get rulesOn => rules.where((rule) => rule.isOn);
+
+  /// The rules that `enabled: false` switches off.
+  Iterable<RuleConfiguration> get rulesOff =>
+      rules.where((rule) => rule.state.value == RuleState.switchedOff);
+
+  /// The configuration of the rule named [name], or `null` when no known
+  /// rule has that name.
+  RuleConfiguration? rule(String name) {
+    for (final rule in rules) {
+      if (rule.name == name) return rule;
+    }
+    return null;
+  }
+
+  /// The configuration of [check].
+  CrossFileCheckConfiguration crossFileCheck(CrossFileCheck check) =>
+      crossFileChecks.firstWhere((configured) => configured.check == check);
+}

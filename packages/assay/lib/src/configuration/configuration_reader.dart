@@ -1,0 +1,560 @@
+import 'package:assay/src/configuration/configuration.dart';
+import 'package:assay/src/configuration/configuration_error.dart';
+import 'package:assay/src/rule_core/rule.dart';
+import 'package:assay/src/rule_core/rule_parameters.dart';
+import 'package:assay/src/rule_registry.dart';
+import 'package:yaml/yaml.dart';
+
+/// Reads the configuration of one project from the text of its root options
+/// file.
+///
+/// [optionsFile] is the address of the root options file and [text] its
+/// content. [readIncluded] gives the text of a file that an `include:`
+/// names, or `null` when there is no such file. It is asked with the address
+/// the `include:` resolves to: a `package:` address as written, any other
+/// address relative to the file that includes it. [rules] holds the known
+/// rules, whose names, tiers and rule parameter schemas the configuration is
+/// checked against.
+///
+/// The reader touches no file system and reads no options file other than
+/// the root one and the files its `include:` chain reaches.
+Configuration readConfiguration({
+  required Uri optionsFile,
+  required String text,
+  required String? Function(Uri address) readIncluded,
+  required RuleRegistry rules,
+}) {
+  final reading = _Reading(optionsFile, readIncluded, rules)..readRoot(text);
+  return reading.configuration();
+}
+
+/// The `plugins.assay` entry of one options file.
+final class _PluginEntry {
+  _PluginEntry(this.file, this.ruleMap);
+
+  final Uri file;
+
+  /// Its rule map: every name it lists, with whether it switches the name
+  /// on.
+  final Map<String, bool> ruleMap;
+
+  /// Whether the rule map switches on the rule named [name].
+  bool switchesOn(String name) => ruleMap[name] ?? false;
+
+  /// The preset this entry is the entry of, or `null` when [file] is not a
+  /// preset file: the project's own file, or a file of another name.
+  AdoptedPreset? presetIn(Uri optionsFile) {
+    if (file == optionsFile || file.pathSegments.isEmpty) return null;
+    for (final preset in Preset.values) {
+      if (file.pathSegments.last != '${preset.name}.yaml') continue;
+      return AdoptedPreset(
+        preset: preset,
+        file: file,
+        isDevelopmentVariant:
+            file != Uri.parse('package:assay/${preset.name}.yaml'),
+      );
+    }
+    return null;
+  }
+}
+
+/// The state of one read: what the files applied so far produce.
+///
+/// Files are applied as the analyzer applies them: the files a file includes
+/// first, in the order written, then the file itself over them.
+final class _Reading {
+  _Reading(this._root, this._readIncluded, this._rules);
+
+  /// The address of the project's root options file.
+  final Uri _root;
+  final String? Function(Uri address) _readIncluded;
+  final RuleRegistry _rules;
+
+  final List<ConfigurationError> _errors = [];
+
+  /// Whether a file of the `include:` chain could not be read, so that what
+  /// it sets is unknown.
+  bool _chainIsIncomplete = false;
+
+  /// The `plugins.assay` entry in effect.
+  _PluginEntry? _entry;
+
+  /// The rule parameters that the files set, by rule name and then by the
+  /// name of the rule parameter. An entry in error is never among them.
+  final Map<String, Map<String, ConfiguredValue<Object>>> _ruleValues = {};
+
+  ConfiguredValue<List<String>> _exclude = const ConfiguredValue(
+    defaultExcludePatterns,
+    null,
+  );
+
+  final List<AnalyzerExcludePattern> _analyzerExclude = [];
+
+  /// What the files set for the cross-file checks.
+  final Map<CrossFileCheck, ConfiguredValue<bool>> _checkEnabled = {};
+  final Map<CrossFileCheck, ConfiguredValue<List<String>>> _checkExclude = {};
+
+  void readRoot(String text) {
+    final options = _optionsOf(_root, text);
+    if (options == null) return;
+    _applyIncludes(_root, options, {_root});
+    _applyAnalyzerExclude(_root, options.nodes['analyzer']);
+    _applyOwnPlugins(options.nodes['plugins']);
+    _applyAssay(_root, options.nodes['assay']);
+  }
+
+  Configuration configuration() {
+    _checkRuleMap();
+    final rules = List<RuleConfiguration>.unmodifiable(
+      _rules.rules.map(_ruleConfiguration),
+    );
+    return Configuration(
+      optionsFile: _root,
+      preset: _entry?.presetIn(_root),
+      ruleMapFile: _entry?.file,
+      exclude: _exclude,
+      analyzerExclude: List.unmodifiable(_analyzerExclude),
+      rules: rules,
+      crossFileChecks: List.unmodifiable([
+        for (final check in CrossFileCheck.values)
+          CrossFileCheckConfiguration(
+            check: check,
+            enabled:
+                _checkEnabled[check] ??
+                ConfiguredValue(_enabled.defaultValue, null),
+            exclude:
+                _checkExclude[check] ??
+                ConfiguredValue(_excludeList.defaultValue, null),
+          ),
+      ]),
+      errors: List.unmodifiable(_errors),
+    );
+  }
+
+  /// Reports an error, once: a file that the chain reaches by two ways is
+  /// applied twice, as the analyzer applies it.
+  void _error(
+    ConfigurationErrorKind kind,
+    Uri file,
+    String? key,
+    String message,
+  ) {
+    final isKnown = _errors.any(
+      (error) => error.kind == kind && error.file == file && error.key == key,
+    );
+    if (isKnown) return;
+    _errors.add(
+      ConfigurationError(kind: kind, file: file, key: key, message: message),
+    );
+  }
+
+  /// The content of the options file [file], whose text is [text]. `null`
+  /// when the text is not an options file, which is an error.
+  YamlMap? _optionsOf(Uri file, String text) {
+    final YamlNode options;
+    try {
+      options = loadYamlNode(text, sourceUrl: file);
+    } on YamlException catch (exception) {
+      _unreadable(file, 'The file is not YAML: ${exception.message}');
+      return null;
+    }
+    if (options is YamlMap) return options;
+    if (options.value == null) return YamlMap();
+    _unreadable(file, 'The file is not a map of options.');
+    return null;
+  }
+
+  void _unreadable(Uri file, String message) {
+    _chainIsIncomplete = true;
+    _error(ConfigurationErrorKind.invalidOptionsFile, file, null, message);
+  }
+
+  void _invalidInclude(Uri file, String message) {
+    _chainIsIncomplete = true;
+    _error(ConfigurationErrorKind.invalidInclude, file, 'include', message);
+  }
+
+  /// Applies every file that [options], the content of [file], includes.
+  /// [chain] holds the files that led to [file], itself included.
+  void _applyIncludes(Uri file, YamlMap options, Set<Uri> chain) {
+    for (final written in _includesOf(options.nodes['include'])) {
+      final address = _addressOf(file, written);
+      if (address == null) {
+        _invalidInclude(file, '`$written` is not the address of a file.');
+        continue;
+      }
+      if (chain.contains(address)) {
+        _invalidInclude(file, 'The file `$address` includes itself.');
+        continue;
+      }
+      final text = _readIncluded(address);
+      if (text == null) {
+        _invalidInclude(file, 'The file `$address` cannot be read.');
+        continue;
+      }
+      final included = _optionsOf(address, text);
+      if (included == null) continue;
+      _applyIncludes(address, included, {...chain, address});
+      _applyAnalyzerExclude(address, included.nodes['analyzer']);
+      _applyPlugins(address, included.nodes['plugins']);
+      _applyAssay(address, included.nodes['assay']);
+    }
+  }
+
+  /// The address that [written], an `include:` of [file], resolves to, or
+  /// `null` when it is no address.
+  Uri? _addressOf(Uri file, String written) {
+    final reference = Uri.tryParse(written);
+    return reference == null ? null : file.resolveUri(reference);
+  }
+
+  /// The addresses an `include:` names: one string, or a list of strings.
+  List<String> _includesOf(YamlNode? include) => switch (include) {
+    YamlScalar(value: final String address) => [address],
+    YamlList(:final nodes) => [
+      for (final node in nodes)
+        if (node case YamlScalar(value: final String address)) address,
+    ],
+    _ => const [],
+  };
+
+  /// Adds the path globs of `analyzer.exclude` in [file] to those of the
+  /// files before it, as the analyzer does. What is not a string there is
+  /// the analyzer's to report.
+  void _applyAnalyzerExclude(Uri file, YamlNode? analyzer) {
+    if (analyzer is! YamlMap) return;
+    final exclude = analyzer.nodes['exclude'];
+    if (exclude is! YamlList) return;
+    for (final node in exclude.nodes) {
+      if (node case YamlScalar(value: final String pattern)) {
+        final isKnown = _analyzerExclude.any(
+          (known) => known.pattern == pattern && known.file == file,
+        );
+        if (isKnown) continue;
+        _analyzerExclude.add(
+          AnalyzerExcludePattern(pattern: pattern, file: file),
+        );
+      }
+    }
+  }
+
+  /// Applies the `plugins` section of [file] as the analyzer does: a
+  /// `plugins.assay` entry replaces the one in effect whole, and a section
+  /// that is not a map clears it.
+  void _applyPlugins(Uri file, YamlNode? plugins) {
+    if (plugins == null) return;
+    if (plugins is! YamlMap) {
+      _entry = null;
+      return;
+    }
+    final entry = plugins.nodes['assay'];
+    if (entry == null || !_namesPluginSource(entry)) return;
+    _entry = _PluginEntry(
+      file,
+      entry is YamlMap ? _ruleMapOf(entry.nodes['diagnostics']) : const {},
+    );
+  }
+
+  /// Applies the `plugins` section of the project's own file. Where it
+  /// would replace or clear an included entry, it is an error and the
+  /// included entry stays in effect.
+  void _applyOwnPlugins(YamlNode? plugins) {
+    final included = _entry;
+    final replaces = plugins is! YamlMap || plugins.nodes['assay'] != null;
+    if (plugins == null || included == null || !replaces) {
+      _applyPlugins(_root, plugins);
+      return;
+    }
+    final preset = included.presetIn(_root);
+    final replaced = preset == null
+        ? 'the entry of `${included.file}`'
+        : 'the entry of the adopted preset `${preset.name}`';
+    _error(
+      ConfigurationErrorKind.pluginEntryReplacesPreset,
+      _root,
+      plugins is YamlMap ? 'plugins.assay' : 'plugins',
+      "The project's own file replaces $replaced, which drops its rule map. "
+      'Remove it and tune assay under the `assay:` key.',
+    );
+  }
+
+  /// Reports what only shows once every file is applied: that no rule map
+  /// is in effect, or that the one in effect names an unknown rule.
+  void _checkRuleMap() {
+    final entry = _entry;
+    if (entry == null) {
+      if (_chainIsIncomplete) return;
+      _error(
+        ConfigurationErrorKind.noPreset,
+        _root,
+        'include',
+        'No preset is adopted and no `plugins.assay` entry switches a rule '
+            'on, so assay judges nothing. Run `dart run assay_cli:assay '
+            'init` to adopt a preset.',
+      );
+      return;
+    }
+    for (final name in entry.ruleMap.keys) {
+      if (_rules.find(name) != null) continue;
+      _error(
+        ConfigurationErrorKind.unknownRule,
+        entry.file,
+        'plugins.assay.diagnostics.$name',
+        'assay has no rule named `$name`.',
+      );
+    }
+  }
+
+  /// Whether [entry] says where the plugin comes from. The analyzer takes
+  /// nothing else as a plugin's entry.
+  bool _namesPluginSource(YamlNode entry) {
+    if (entry case YamlScalar(value: String())) return true;
+    if (entry is! YamlMap) return false;
+    bool isString(String key) =>
+        entry.nodes[key] is YamlScalar && entry.nodes[key]?.value is String;
+    final git = entry.nodes['git'];
+    return isString('version') ||
+        isString('path') ||
+        isString('git') ||
+        (git is YamlMap && git.nodes['url']?.value is String);
+  }
+
+  /// The rule map [ruleMap] as the analyzer reads it: a list switches every
+  /// name on, and a map switches a name on with `true` or a severity.
+  Map<String, bool> _ruleMapOf(YamlNode? ruleMap) => switch (ruleMap) {
+    YamlList(:final nodes) => {
+      for (final node in nodes)
+        if (node case YamlScalar(value: final String name)) name: true,
+    },
+    YamlMap(:final nodes) => {
+      for (final MapEntry(:key, :value) in nodes.entries)
+        if (key case YamlScalar(value: final String name))
+          if (value case YamlScalar(value: final bool isOn))
+            name: isOn
+          else if (value case YamlScalar(value: final String severity))
+            name: severity != 'disable',
+    },
+    _ => const {},
+  };
+
+  /// Applies the `assay:` key of [file] key by key over what the files
+  /// before it set. An entry in error is reported and not applied.
+  void _applyAssay(Uri file, YamlNode? assay) {
+    final section = _sectionAt(file, 'assay', assay);
+    if (section == null) return;
+    for (final (key, value) in _entriesOf(section)) {
+      switch (key) {
+        case 'exclude':
+          _exclude =
+              _valueAt(file, 'assay.exclude', value, _excludeList) ?? _exclude;
+        case 'rules':
+          _applyRules(file, value);
+        case 'cross_file':
+          _applyCrossFile(file, value);
+        default:
+          _error(
+            ConfigurationErrorKind.unknownKey,
+            file,
+            'assay.$key',
+            'The `assay:` key has no key `$key`. Its keys are `exclude`, '
+                '`rules` and `cross_file`.',
+          );
+      }
+    }
+  }
+
+  void _applyRules(Uri file, YamlNode rules) {
+    final section = _sectionAt(file, 'assay.rules', rules);
+    if (section == null) return;
+    for (final (name, value) in _entriesOf(section)) {
+      final key = 'assay.rules.$name';
+      final rule = _rules.find(name);
+      if (rule == null) {
+        _error(
+          ConfigurationErrorKind.unknownRule,
+          file,
+          key,
+          'assay has no rule named `$name`.',
+        );
+        continue;
+      }
+      final parameters = _sectionAt(file, key, value);
+      if (parameters == null) continue;
+      for (final (parameterName, raw) in _entriesOf(parameters)) {
+        _applyRuleParameter(file, rule, parameterName, raw);
+      }
+    }
+  }
+
+  void _applyRuleParameter(Uri file, Rule rule, String name, YamlNode raw) {
+    final key = 'assay.rules.${rule.name}.$name';
+    final parameter = rule.parameterSchema.find(name);
+    if (parameter == null) {
+      _error(
+        ConfigurationErrorKind.unknownRuleParameter,
+        file,
+        key,
+        'The rule `${rule.name}` has no rule parameter named `$name`.',
+      );
+      return;
+    }
+    final value = _valueAt(file, key, raw, parameter);
+    if (value != null) (_ruleValues[rule.name] ??= {})[name] = value;
+  }
+
+  void _applyCrossFile(Uri file, YamlNode checks) {
+    final section = _sectionAt(file, 'assay.cross_file', checks);
+    if (section == null) return;
+    for (final (name, value) in _entriesOf(section)) {
+      final key = 'assay.cross_file.$name';
+      final check = CrossFileCheck.values
+          .where((check) => check.key == name)
+          .firstOrNull;
+      if (check == null) {
+        _error(
+          ConfigurationErrorKind.unknownCrossFileCheck,
+          file,
+          key,
+          'assay has no cross-file check named `$name`.',
+        );
+        continue;
+      }
+      final entries = _sectionAt(file, key, value);
+      if (entries == null) continue;
+      for (final (entry, raw) in _entriesOf(entries)) {
+        _applyCrossFileEntry(file, check, entry, raw);
+      }
+    }
+  }
+
+  void _applyCrossFileEntry(
+    Uri file,
+    CrossFileCheck check,
+    String entry,
+    YamlNode raw,
+  ) {
+    final key = 'assay.cross_file.${check.key}.$entry';
+    if (entry == _enabled.name) {
+      final enabled = _valueAt(file, key, raw, _enabled);
+      if (enabled != null) _checkEnabled[check] = enabled;
+    } else if (entry == _excludeList.name) {
+      final exclude = _valueAt(file, key, raw, _excludeList);
+      if (exclude != null) _checkExclude[check] = exclude;
+    } else {
+      _error(
+        ConfigurationErrorKind.unknownKey,
+        file,
+        key,
+        'A cross-file check has no key `$entry`. Its keys are `enabled` and '
+        '`exclude`.',
+      );
+    }
+  }
+
+  /// The value written at [key] of [file] as [kind] takes it, or `null`
+  /// when it is of the wrong type, which is an error.
+  ConfiguredValue<T>? _valueAt<T extends Object>(
+    Uri file,
+    String key,
+    YamlNode raw,
+    RuleParameter<T> kind,
+  ) {
+    final value = kind.parse(_plain(raw));
+    if (value != null) return ConfiguredValue(value, file);
+    _wrongType(file, key, kind.valueKind);
+    return null;
+  }
+
+  /// The map written at [key] of [file], or `null` when nothing is written
+  /// there, or when what is written there is not a map, which is an error.
+  YamlMap? _sectionAt(Uri file, String key, YamlNode? node) {
+    if (node == null || node.value == null) return null;
+    if (node is YamlMap) return node;
+    _wrongType(file, key, 'a map');
+    return null;
+  }
+
+  void _wrongType(Uri file, String key, String expected) => _error(
+    ConfigurationErrorKind.wrongType,
+    file,
+    key,
+    'The value has the wrong type: expected $expected.',
+  );
+
+  RuleConfiguration _ruleConfiguration(Rule rule) {
+    final schema = rule.parameterSchema;
+    final set = _ruleValues[rule.name] ?? const {};
+    final values = <String, ConfiguredValue<Object>>{
+      for (final parameter in schema.parameters)
+        parameter.name:
+            set[parameter.name] ??
+            ConfiguredValue(parameter.defaultValue, null),
+    };
+    return RuleConfiguration(
+      name: rule.name,
+      state: _stateOf(rule, set[_enabled.name]),
+      parameters: RuleParameters(schema, {
+        for (final MapEntry(:key, :value) in values.entries) key: value.value,
+      }),
+      parameterValues: Map.unmodifiable(values),
+    );
+  }
+
+  /// Whether [rule] judges the project. [enabled] is the common rule
+  /// parameter `enabled` as a file sets it, if one does.
+  ConfiguredValue<RuleState> _stateOf(
+    Rule rule,
+    ConfiguredValue<Object>? enabled,
+  ) {
+    final entry = _entry;
+    if (entry == null) {
+      return const ConfiguredValue(RuleState.notSwitchedOn, null);
+    }
+    if (entry.switchesOn(rule.name)) {
+      return enabled?.value == false
+          ? ConfiguredValue(RuleState.switchedOff, enabled?.file)
+          : ConfiguredValue(RuleState.on, entry.file);
+    }
+    final file = enabled?.file;
+    if (enabled?.value == true && file != null) {
+      _reportNotInPreset(rule, entry, file);
+    }
+    return ConfiguredValue(RuleState.notSwitchedOn, entry.file);
+  }
+
+  void _reportNotInPreset(Rule rule, _PluginEntry entry, Uri file) {
+    final adopted = entry.presetIn(_root);
+    final ruleMap = adopted == null
+        ? 'The rule map of `${entry.file}`'
+        : 'The adopted preset `${adopted.name}`';
+    _error(
+      ConfigurationErrorKind.ruleNotInPreset,
+      file,
+      'assay.rules.${rule.name}.enabled',
+      '$ruleMap does not contain the rule `${rule.name}`, so `enabled: true` '
+          'cannot switch it on. The preset '
+          '`${Preset.firstContaining(rule.tier).name}` contains it.',
+    );
+  }
+}
+
+/// The two kinds of value that `enabled` and `exclude` take wherever the
+/// `assay:` key has them: for a rule, for a cross-file check, and
+/// `assay.exclude` itself.
+const _enabled = RuleParameterSchema.enabled;
+const _excludeList = RuleParameterSchema.exclude;
+
+/// The entries of [map], each key as text.
+Iterable<(String, YamlNode)> _entriesOf(YamlMap map) => [
+  for (final MapEntry(:key, :value) in map.nodes.entries)
+    ('${key is YamlNode ? key.value : key}', value),
+];
+
+/// The value of [node] as plain maps, lists and scalars.
+Object? _plain(YamlNode node) => switch (node) {
+  YamlMap() => {
+    for (final (key, value) in _entriesOf(node)) key: _plain(value),
+  },
+  YamlList(:final nodes) => [for (final item in nodes) _plain(item)],
+  _ => node.value,
+};

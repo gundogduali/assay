@@ -19,6 +19,10 @@ sealed class RuleParameter<T extends Object> {
   /// One sentence that says what the rule parameter tunes.
   final String description;
 
+  /// The kind of value this rule parameter takes, in words, as a
+  /// configuration error names it: `true or false`, for example.
+  String get valueKind;
+
   /// The typed value of [raw], or `null` when [raw] is not a value this rule
   /// parameter takes.
   T? parse(Object? raw);
@@ -34,6 +38,9 @@ final class BoolRuleParameter extends RuleParameter<bool> {
   });
 
   @override
+  String get valueKind => 'true or false';
+
+  @override
   bool? parse(Object? raw) => raw is bool ? raw : null;
 }
 
@@ -45,6 +52,9 @@ final class StringListRuleParameter extends RuleParameter<List<String>> {
     required super.defaultValue,
     required super.description,
   });
+
+  @override
+  String get valueKind => 'a list of strings';
 
   @override
   List<String>? parse(Object? raw) {

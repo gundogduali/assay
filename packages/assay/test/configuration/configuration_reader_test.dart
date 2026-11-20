@@ -1,0 +1,1190 @@
+import 'package:assay/assay.dart';
+import 'package:test/test.dart';
+
+void main() {
+  group('the rule map', () {
+    test("says which rules are on, from the project's own plugins.assay "
+        'entry when no preset is adopted', () {
+      final configuration = _read('''
+plugins:
+  assay:
+    path: ../assay
+    diagnostics:
+      avoid_dynamic: true
+      avoid_late: true
+''');
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.preset, isNull);
+      expect(configuration.ruleMapFile, _root);
+      expect(_namesOf(configuration.rulesOn), ['avoid_dynamic', 'avoid_late']);
+      expect(
+        configuration.rule('avoid_non_null_assertion')?.state.value,
+        RuleState.notSwitchedOn,
+      );
+    });
+
+    test('is read as the analyzer reads it: a list switches every name on, '
+        'a severity switches a rule on, false and disable do not', () {
+      final asList = _read('''
+plugins:
+  assay:
+    path: ../assay
+    diagnostics:
+      - avoid_dynamic
+      - avoid_late
+''');
+      final asMap = _read('''
+plugins:
+  assay:
+    version: ^1.0.0
+    diagnostics:
+      avoid_dynamic: warning
+      avoid_non_null_assertion: false
+      no_placeholder_implementation: disable
+      avoid_late: true
+''');
+
+      expect(_namesOf(asList.rulesOn), ['avoid_dynamic', 'avoid_late']);
+      expect(_namesOf(asMap.rulesOn), ['avoid_dynamic', 'avoid_late']);
+      expect(asMap.rulesOff, isEmpty);
+    });
+
+    test('is the entry nearest the project, which replaces an included one '
+        'whole', () {
+      final configuration = _read(
+        'include: [first.yaml, second.yaml]',
+        files: {
+          'first.yaml': '''
+plugins:
+  assay:
+    path: ../assay
+    diagnostics:
+      avoid_dynamic: true
+      avoid_non_null_assertion: true
+''',
+          'second.yaml': '''
+plugins:
+  assay:
+    path: ../assay
+    diagnostics:
+      avoid_late: true
+''',
+        },
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.ruleMapFile, Uri.parse('second.yaml'));
+      expect(_namesOf(configuration.rulesOn), ['avoid_late']);
+      expect(
+        configuration.rule('avoid_dynamic')?.state.value,
+        RuleState.notSwitchedOn,
+      );
+    });
+
+    test('is not replaced by an entry that names no plugin source, which '
+        'the analyzer does not take as an entry', () {
+      final configuration = _read(
+        'include: [first.yaml, second.yaml]',
+        files: {
+          'first.yaml': '''
+plugins:
+  assay:
+    path: ../assay
+    diagnostics:
+      avoid_dynamic: true
+''',
+          'second.yaml': '''
+plugins:
+  assay:
+    diagnostics:
+      avoid_late: true
+''',
+        },
+      );
+
+      expect(configuration.ruleMapFile, Uri.parse('first.yaml'));
+      expect(_namesOf(configuration.rulesOn), ['avoid_dynamic']);
+    });
+  });
+
+  group('an include: chain', () {
+    test('is followed to a package: address', () {
+      final asked = <String>[];
+      final configuration = _read(
+        'include: package:assay/core.yaml',
+        files: {'package:assay/core.yaml': _core},
+        asked: asked,
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(asked, ['package:assay/core.yaml']);
+      expect(configuration.ruleMapFile, Uri.parse('package:assay/core.yaml'));
+      expect(_namesOf(configuration.rulesOn), [
+        'avoid_dynamic',
+        'avoid_non_null_assertion',
+        'no_placeholder_implementation',
+      ]);
+    });
+
+    test('is followed three files deep, each address relative to the file '
+        'that includes it', () {
+      final asked = <String>[];
+      final configuration = _read(
+        'include: config/team.yaml',
+        files: {
+          'config/team.yaml': 'include: shared/base.yaml',
+          'config/shared/base.yaml': 'include: package:assay/core.yaml',
+          'package:assay/core.yaml': _core,
+        },
+        asked: asked,
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(asked, [
+        'config/team.yaml',
+        'config/shared/base.yaml',
+        'package:assay/core.yaml',
+      ]);
+      expect(configuration.preset?.preset, Preset.core);
+      expect(configuration.rulesOn, hasLength(3));
+    });
+
+    test('resolves a relative address inside a package against the '
+        'package: address that includes it', () {
+      final asked = <String>[];
+      _read(
+        'include: package:team_options/all.yaml',
+        files: {
+          'package:team_options/all.yaml': 'include: parts/rules.yaml',
+          'package:team_options/parts/rules.yaml': _core,
+        },
+        asked: asked,
+      );
+
+      expect(asked, [
+        'package:team_options/all.yaml',
+        'package:team_options/parts/rules.yaml',
+      ]);
+    });
+
+    test('that reaches one file by two ways reports what that file has '
+        'once', () {
+      final configuration = _read(
+        'include: [first.yaml, second.yaml]',
+        files: {
+          'first.yaml': 'include: package:assay/core.yaml',
+          'second.yaml': 'include: package:assay/core.yaml',
+          'package:assay/core.yaml':
+              '''
+$_core
+analyzer:
+  exclude: ["build/**"]
+assay:
+  rules:
+    avoid_dynamic: {allow_maps: true}
+''',
+        },
+      );
+
+      expect(configuration.errors.map((error) => error.key), [
+        'assay.rules.avoid_dynamic.allow_maps',
+      ]);
+      expect(configuration.analyzerExclude, hasLength(1));
+    });
+
+    test('with an address that is no address is a configuration error and '
+        'does not stop the read', () {
+      final configuration = _read(
+        'include: ["::", package:assay/core.yaml]',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.invalidInclude);
+      expect(error.file, _root);
+      expect(error.key, 'include');
+      expect(configuration.rulesOn, hasLength(3));
+    });
+
+    test('asks for no file that no include: names, so a nested options '
+        'file is not read', () {
+      final asked = <String>[];
+      final configuration = _read(
+        'include: package:assay/core.yaml',
+        files: {
+          'package:assay/core.yaml': _core,
+          'lib/analysis_options.yaml': '''
+assay:
+  rules:
+    avoid_dynamic: {enabled: false}
+''',
+        },
+        asked: asked,
+      );
+
+      expect(asked, ['package:assay/core.yaml']);
+      expect(configuration.rule('avoid_dynamic')?.state.value, RuleState.on);
+    });
+  });
+
+  group('the adopted preset', () {
+    test('is named for each of the three presets the assay package '
+        'ships', () {
+      for (final preset in Preset.values) {
+        final address = 'package:assay/${preset.name}.yaml';
+        final configuration = _read(
+          'include: $address',
+          files: {address: _core},
+        );
+
+        expect(configuration.errors, isEmpty);
+        expect(configuration.preset?.preset, preset);
+        expect(configuration.preset?.name, preset.name);
+        expect(configuration.preset?.file, Uri.parse(address));
+        expect(configuration.preset?.isDevelopmentVariant, isFalse);
+      }
+    });
+
+    test('is named and marked as the development variant when a file of '
+        "the preset's name is included by path", () {
+      final configuration = _read(
+        'include: ../../presets/strict.yaml',
+        files: {'../../presets/strict.yaml': _core},
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.preset?.preset, Preset.strict);
+      expect(
+        configuration.preset?.file,
+        Uri.parse('../../presets/strict.yaml'),
+      );
+      expect(configuration.preset?.isDevelopmentVariant, isTrue);
+    });
+
+    test('is none when the rule map in effect comes from another included '
+        'file', () {
+      final configuration = _read(
+        'include: team.yaml',
+        files: {'team.yaml': _core},
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.preset, isNull);
+      expect(configuration.ruleMapFile, Uri.parse('team.yaml'));
+      expect(configuration.rulesOn, hasLength(3));
+    });
+  });
+
+  group('the assay: key', () {
+    test('leaves every rule parameter at its default, which comes from no '
+        'file', () {
+      final configuration = _read(
+        'include: package:assay/core.yaml',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      final values =
+          configuration
+              .rule('no_placeholder_implementation')
+              ?.parameterValues ??
+          const <String, ConfiguredValue<Object>>{};
+      expect(values.keys, ['enabled', 'exclude', 'markers']);
+      expect(values['enabled']?.value, isTrue);
+      expect(values['exclude']?.value, isEmpty);
+      expect(values['markers']?.value, ['TODO', 'FIXME']);
+      for (final value in values.values) {
+        expect(value.file, isNull);
+        expect(value.isDefault, isTrue);
+      }
+    });
+
+    test("takes a rule parameter from the project's file and names that "
+        'file as its origin', () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  rules:
+    avoid_dynamic: {allow_json_maps: false, exclude: ["lib/interop/**"]}
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      expect(configuration.errors, isEmpty);
+      final values = configuration.rule('avoid_dynamic')?.parameterValues;
+      expect(values?['allow_json_maps']?.value, isFalse);
+      expect(values?['allow_json_maps']?.file, _root);
+      expect(values?['exclude']?.value, ['lib/interop/**']);
+      expect(values?['exclude']?.file, _root);
+      expect(values?['enabled']?.file, isNull);
+    });
+
+    test("is merged key by key along the chain, the project's values over "
+        "the preset's", () {
+      const preset =
+          '''
+$_core
+assay:
+  rules:
+    avoid_dynamic: {allow_json_maps: false}
+    no_placeholder_implementation:
+      markers: [HACK]
+      exclude: ["test/**"]
+''';
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  rules:
+    no_placeholder_implementation: {markers: [XXX]}
+''',
+        files: {'package:assay/core.yaml': preset},
+      );
+      final presetFile = Uri.parse('package:assay/core.yaml');
+
+      expect(configuration.errors, isEmpty);
+      final placeholder = configuration
+          .rule('no_placeholder_implementation')
+          ?.parameterValues;
+      expect(placeholder?['markers']?.value, ['XXX']);
+      expect(placeholder?['markers']?.file, _root);
+      expect(placeholder?['exclude']?.value, ['test/**']);
+      expect(placeholder?['exclude']?.file, presetFile);
+      final dynamic = configuration.rule('avoid_dynamic')?.parameterValues;
+      expect(dynamic?['allow_json_maps']?.value, isFalse);
+      expect(dynamic?['allow_json_maps']?.file, presetFile);
+    });
+
+    test('gives each rule its parameters in effect as the rule takes '
+        'them', () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  rules:
+    no_placeholder_implementation: {markers: [XXX], exclude: ["tool/**"]}
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      final parameters = configuration
+          .rule('no_placeholder_implementation')
+          ?.parameters;
+      expect(parameters?.valueOf(_markers), ['XXX']);
+      expect(parameters?.exclude, ['tool/**']);
+      expect(parameters?.enabled, isTrue);
+      expect(
+        configuration.rule('avoid_dynamic')?.parameters.valueOf(_allowJsonMaps),
+        isTrue,
+      );
+    });
+  });
+
+  group('enabled', () {
+    test('set to false switches off a rule the adopted preset switches '
+        'on', () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  rules:
+    avoid_dynamic: {enabled: false}
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      expect(configuration.errors, isEmpty);
+      final rule = configuration.rule('avoid_dynamic');
+      expect(rule?.isOn, isFalse);
+      expect(rule?.state.value, RuleState.switchedOff);
+      expect(rule?.state.file, _root);
+      expect(rule?.parameters.enabled, isFalse);
+      expect(_namesOf(configuration.rulesOff), ['avoid_dynamic']);
+      expect(_namesOf(configuration.rulesOn), [
+        'avoid_non_null_assertion',
+        'no_placeholder_implementation',
+      ]);
+    });
+
+    test('set to true for a rule the preset does not contain is a '
+        'configuration error that names the preset which does', () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  rules:
+    avoid_late: {enabled: true}
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.ruleNotInPreset);
+      expect(error.file, _root);
+      expect(error.key, 'assay.rules.avoid_late.enabled');
+      expect(error.message, contains('`core`'));
+      expect(error.message, contains('`recommended`'));
+      expect(
+        configuration.rule('avoid_late')?.state.value,
+        RuleState.notSwitchedOn,
+      );
+    });
+
+    test('set to true for a rule the preset contains changes nothing', () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  rules:
+    avoid_dynamic: {enabled: true}
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.rule('avoid_dynamic')?.state.value, RuleState.on);
+    });
+
+    test('set to false for a rule the preset does not contain changes '
+        'nothing', () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  rules:
+    avoid_late: {enabled: false}
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(
+        configuration.rule('avoid_late')?.state.value,
+        RuleState.notSwitchedOn,
+      );
+      expect(configuration.rulesOff, isEmpty);
+    });
+  });
+
+  group('a configuration error, with its file and its key, is', () {
+    Configuration readWithRules(String rules) => _read(
+      '''
+include: package:assay/core.yaml
+assay:
+  rules:
+$rules
+''',
+      files: {'package:assay/core.yaml': _core},
+    );
+
+    test('a rule name that no known rule has', () {
+      final error = readWithRules(
+        '    avoid_dynamik: {enabled: false}',
+      ).errors.single;
+
+      expect(error.kind, ConfigurationErrorKind.unknownRule);
+      expect(error.file, _root);
+      expect(error.key, 'assay.rules.avoid_dynamik');
+      expect(error.message, contains('avoid_dynamik'));
+    });
+
+    test('a rule parameter the rule does not have', () {
+      final error = readWithRules(
+        '    avoid_dynamic: {allow_maps: false}',
+      ).errors.single;
+
+      expect(error.kind, ConfigurationErrorKind.unknownRuleParameter);
+      expect(error.file, _root);
+      expect(error.key, 'assay.rules.avoid_dynamic.allow_maps');
+    });
+
+    test('a rule parameter value of the wrong type', () {
+      final error = readWithRules(
+        '    no_placeholder_implementation: {markers: TODO}',
+      ).errors.single;
+
+      expect(error.kind, ConfigurationErrorKind.wrongType);
+      expect(error.file, _root);
+      expect(error.key, 'assay.rules.no_placeholder_implementation.markers');
+      expect(error.message, contains('a list of strings'));
+    });
+
+    test('a rule whose entry is not a map of rule parameters', () {
+      final error = readWithRules('    avoid_dynamic: false').errors.single;
+
+      expect(error.kind, ConfigurationErrorKind.wrongType);
+      expect(error.file, _root);
+      expect(error.key, 'assay.rules.avoid_dynamic');
+    });
+
+    test('a section of the wrong type', () {
+      const preset = {'package:assay/core.yaml': _core};
+      final noMap = _read('''
+include: package:assay/core.yaml
+assay: 3
+''', files: preset).errors.single;
+      final noRuleMap = _read('''
+include: package:assay/core.yaml
+assay:
+  rules: [avoid_dynamic]
+''', files: preset).errors.single;
+
+      expect(noMap.kind, ConfigurationErrorKind.wrongType);
+      expect(noMap.key, 'assay');
+      expect(noRuleMap.kind, ConfigurationErrorKind.wrongType);
+      expect(noRuleMap.key, 'assay.rules');
+    });
+
+    test('a key the assay: key does not have', () {
+      final error = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  exlude: ["lib/legacy/**"]
+''',
+        files: {'package:assay/core.yaml': _core},
+      ).errors.single;
+
+      expect(error.kind, ConfigurationErrorKind.unknownKey);
+      expect(error.file, _root);
+      expect(error.key, 'assay.exlude');
+    });
+
+    test('reported for the included file it is written in', () {
+      final error = _read(
+        'include: [package:assay/core.yaml, config/team.yaml]',
+        files: {
+          'package:assay/core.yaml': _core,
+          'config/team.yaml': '''
+assay:
+  rules:
+    avoid_dynamic: {allow_json_maps: 1}
+''',
+        },
+      ).errors.single;
+
+      expect(error.kind, ConfigurationErrorKind.wrongType);
+      expect(error.file, Uri.parse('config/team.yaml'));
+      expect(error.key, 'assay.rules.avoid_dynamic.allow_json_maps');
+      expect(
+        error.toString(),
+        startsWith(
+          'config/team.yaml: assay.rules.avoid_dynamic.allow_json_maps: ',
+        ),
+      );
+    });
+
+    test('every one of several, in the order written', () {
+      final errors = readWithRules('''
+    avoid_dynamik: {enabled: false}
+    avoid_dynamic: {allow_maps: false, allow_json_maps: 1}
+''').errors;
+
+      expect(errors.map((error) => error.key), [
+        'assay.rules.avoid_dynamik',
+        'assay.rules.avoid_dynamic.allow_maps',
+        'assay.rules.avoid_dynamic.allow_json_maps',
+      ]);
+    });
+  });
+
+  group('on a configuration error the configuration', () {
+    test("gives the preset's value for the entry in error", () {
+      const preset =
+          '''
+$_core
+assay:
+  rules:
+    no_placeholder_implementation: {markers: [HACK]}
+''';
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  rules:
+    no_placeholder_implementation: {markers: 3, exclude: ["tool/**"]}
+''',
+        files: {'package:assay/core.yaml': preset},
+      );
+
+      expect(configuration.errors, hasLength(1));
+      final values = configuration
+          .rule('no_placeholder_implementation')
+          ?.parameterValues;
+      expect(values?['markers']?.value, ['HACK']);
+      expect(values?['markers']?.file, Uri.parse('package:assay/core.yaml'));
+      expect(values?['exclude']?.value, ['tool/**']);
+    });
+
+    test('gives the default for an entry in error that no preset sets', () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  rules:
+    avoid_dynamic: {allow_json_maps: sometimes}
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      expect(configuration.errors, hasLength(1));
+      final value = configuration
+          .rule('avoid_dynamic')
+          ?.parameterValues['allow_json_maps'];
+      expect(value?.value, isTrue);
+      expect(value?.file, isNull);
+    });
+
+    test('never has a rule switched off because of the error', () {
+      // YAML reads `no` as a string, not as `false`.
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  rules:
+    avoid_dynamic: {enabled: no}
+    avoid_non_null_assertion: false
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      expect(configuration.errors.map((error) => error.key), [
+        'assay.rules.avoid_dynamic.enabled',
+        'assay.rules.avoid_non_null_assertion',
+      ]);
+      expect(configuration.rulesOff, isEmpty);
+      expect(configuration.rulesOn, hasLength(3));
+    });
+  });
+
+  group("a plugins.assay entry in the project's own file", () {
+    test("that replaces a preset's entry is a configuration error, and the "
+        "preset's rule map stays in effect", () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+plugins:
+  assay:
+    path: ../assay
+    diagnostics:
+      avoid_late: true
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.pluginEntryReplacesPreset);
+      expect(error.file, _root);
+      expect(error.key, 'plugins.assay');
+      expect(error.message, contains('`core`'));
+      expect(configuration.preset?.preset, Preset.core);
+      expect(configuration.ruleMapFile, Uri.parse('package:assay/core.yaml'));
+      expect(_namesOf(configuration.rulesOn), [
+        'avoid_dynamic',
+        'avoid_non_null_assertion',
+        'no_placeholder_implementation',
+      ]);
+    });
+
+    test('is the same error when it names no plugin source and only lists '
+        'rules', () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+plugins:
+  assay:
+    diagnostics:
+      avoid_dynamic: false
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.pluginEntryReplacesPreset);
+      expect(error.key, 'plugins.assay');
+      expect(configuration.rule('avoid_dynamic')?.state.value, RuleState.on);
+    });
+
+    test("is the same error when an empty plugins section clears the "
+        "preset's entry", () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+plugins:
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.pluginEntryReplacesPreset);
+      expect(error.file, _root);
+      expect(error.key, 'plugins');
+      expect(configuration.rulesOn, hasLength(3));
+    });
+
+    test("is no error beside another plugin's entry", () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+plugins:
+  another_plugin: ^1.0.0
+''',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.preset?.preset, Preset.core);
+    });
+  });
+
+  group('no rule map', () {
+    test('no adopted preset and no plugins.assay entry is a configuration '
+        'error that points to the init command', () {
+      for (final text in ['', 'linter:\n  rules: [avoid_print]\n']) {
+        final configuration = _read(text);
+
+        final error = configuration.errors.single;
+        expect(error.kind, ConfigurationErrorKind.noPreset);
+        expect(error.file, _root);
+        expect(error.key, 'include');
+        expect(error.message, contains('dart run assay_cli:assay init'));
+        expect(configuration.preset, isNull);
+        expect(configuration.ruleMapFile, isNull);
+        expect(configuration.rulesOn, isEmpty);
+        expect(configuration.rulesOff, isEmpty);
+      }
+    });
+
+    test('is the one error, whatever the assay: key asks to switch on', () {
+      final configuration = _read('''
+assay:
+  rules:
+    avoid_late: {enabled: true}
+''');
+
+      expect(configuration.errors.map((error) => error.kind), [
+        ConfigurationErrorKind.noPreset,
+      ]);
+    });
+  });
+
+  test('a rule map that names a rule assay does not have is a configuration '
+      'error with the file of the rule map', () {
+    final configuration = _read(
+      'include: package:assay/core.yaml',
+      files: {
+        'package:assay/core.yaml': '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_dynamic: true
+      avoid_everything: true
+''',
+      },
+    );
+
+    final error = configuration.errors.single;
+    expect(error.kind, ConfigurationErrorKind.unknownRule);
+    expect(error.file, Uri.parse('package:assay/core.yaml'));
+    expect(error.key, 'plugins.assay.diagnostics.avoid_everything');
+    expect(_namesOf(configuration.rulesOn), ['avoid_dynamic']);
+  });
+
+  group('an options file that cannot be read', () {
+    test('as an include: is a configuration error in the file that '
+        'includes it, and the other files are still read', () {
+      final configuration = _read(
+        'include: [package:assay/core.yaml, config/missing.yaml]',
+        files: {'package:assay/core.yaml': _core},
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.invalidInclude);
+      expect(error.file, _root);
+      expect(error.key, 'include');
+      expect(error.message, contains('config/missing.yaml'));
+      expect(configuration.preset?.preset, Preset.core);
+      expect(configuration.rulesOn, hasLength(3));
+    });
+
+    test('because it includes itself is a configuration error, and reading '
+        'ends', () {
+      final configuration = _read(
+        'include: first.yaml',
+        files: {
+          'first.yaml': 'include: second.yaml\n$_core',
+          'second.yaml': 'include: first.yaml',
+        },
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.invalidInclude);
+      expect(error.file, Uri.parse('second.yaml'));
+      expect(error.key, 'include');
+      expect(configuration.rulesOn, hasLength(3));
+    });
+
+    test('because it is not YAML is a configuration error with no key', () {
+      final configuration = _read('assay: [unclosed');
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.invalidOptionsFile);
+      expect(error.file, _root);
+      expect(error.key, isNull);
+      expect(error.toString(), startsWith('analysis_options.yaml: '));
+      expect(configuration.rulesOn, isEmpty);
+    });
+
+    test('because it is not a map is a configuration error in that file, '
+        'and the files after it are still read', () {
+      final configuration = _read(
+        'include: [config/list.yaml, package:assay/core.yaml]',
+        files: {
+          'config/list.yaml': '- avoid_dynamic',
+          'package:assay/core.yaml': _core,
+        },
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.invalidOptionsFile);
+      expect(error.file, Uri.parse('config/list.yaml'));
+      expect(error.key, isNull);
+      expect(configuration.rulesOn, hasLength(3));
+    });
+
+    test('is the one error when it leaves no rule map: nothing can say '
+        'whether a preset is adopted', () {
+      final configuration = _read('include: package:assay/core.yaml');
+
+      expect(configuration.errors.map((error) => error.kind), [
+        ConfigurationErrorKind.invalidInclude,
+      ]);
+    });
+  });
+
+  group('assay.exclude', () {
+    const preset = {'package:assay/core.yaml': _core};
+
+    test('defaults to the common generated-file patterns, which come from '
+        'no file', () {
+      final configuration = _read(
+        'include: package:assay/core.yaml',
+        files: preset,
+      );
+
+      expect(configuration.exclude.value, [
+        '**/*.g.dart',
+        '**/*.freezed.dart',
+        '**/*.gen.dart',
+        '**/*.mocks.dart',
+        '**/app_localizations.dart',
+        '**/app_localizations_*.dart',
+      ]);
+      expect(configuration.exclude.file, isNull);
+    });
+
+    test('covers generated localization output by default with exactly '
+        'these patterns', () {
+      const generatedFiles = [
+        '**/*.g.dart',
+        '**/*.freezed.dart',
+        '**/*.gen.dart',
+        '**/*.mocks.dart',
+      ];
+
+      expect(
+        defaultExcludePatterns.where(
+          (pattern) => !generatedFiles.contains(pattern),
+        ),
+        ['**/app_localizations.dart', '**/app_localizations_*.dart'],
+      );
+    });
+
+    test("is replaced, not extended, by a project's own list", () {
+      final configuration = _read('''
+include: package:assay/core.yaml
+assay:
+  exclude: ["lib/legacy/**"]
+''', files: preset);
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.exclude.value, ['lib/legacy/**']);
+      expect(configuration.exclude.file, _root);
+    });
+
+    test("is the project's list over a preset's list", () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  exclude: []
+''',
+        files: {
+          'package:assay/core.yaml':
+              '''
+$_core
+assay:
+  exclude: ["lib/generated/**"]
+''',
+        },
+      );
+
+      expect(configuration.exclude.value, isEmpty);
+      expect(configuration.exclude.file, _root);
+    });
+
+    test('that is not a list of strings is a configuration error, and the '
+        'default stays in effect', () {
+      final configuration = _read('''
+include: package:assay/core.yaml
+assay:
+  exclude: lib/legacy/**
+''', files: preset);
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.wrongType);
+      expect(error.file, _root);
+      expect(error.key, 'assay.exclude');
+      expect(configuration.exclude.value, defaultExcludePatterns);
+      expect(configuration.exclude.file, isNull);
+    });
+  });
+
+  group('analyzer.exclude', () {
+    test('is honoured as well: every pattern of the chain, each with the '
+        'file that declares it', () {
+      final configuration = _read(
+        '''
+include: config/team.yaml
+analyzer:
+  exclude:
+    - lib/generated/**
+''',
+        files: {
+          'config/team.yaml':
+              '''
+$_core
+analyzer:
+  exclude: ["build/**", "**/*.pb.dart"]
+''',
+        },
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(
+        [
+          for (final excluded in configuration.analyzerExclude)
+            '${excluded.file} ${excluded.pattern}',
+        ],
+        [
+          'config/team.yaml build/**',
+          'config/team.yaml **/*.pb.dart',
+          'analysis_options.yaml lib/generated/**',
+        ],
+      );
+      expect(configuration.exclude.value, defaultExcludePatterns);
+    });
+
+    test('is empty when no file has one, and what the analyzer cannot read '
+        'is left to the analyzer to report', () {
+      const preset = {'package:assay/core.yaml': _core};
+      final none = _read('include: package:assay/core.yaml', files: preset);
+      final malformed = _read('''
+include: package:assay/core.yaml
+analyzer:
+  exclude: lib/generated/**
+''', files: preset);
+
+      expect(none.analyzerExclude, isEmpty);
+      expect(malformed.analyzerExclude, isEmpty);
+      expect(malformed.errors, isEmpty);
+    });
+  });
+
+  group('assay.cross_file', () {
+    const preset = {'package:assay/core.yaml': _core};
+
+    test('has the four cross-file checks, each on and excluding nothing '
+        'unless a file says otherwise', () {
+      final configuration = _read(
+        'include: package:assay/core.yaml',
+        files: preset,
+      );
+
+      expect(
+        configuration.crossFileChecks.map((configured) => configured.check.key),
+        ['unused_code', 'unused_files', 'unused_l10n', 'unnecessary_nullable'],
+      );
+      for (final configured in configuration.crossFileChecks) {
+        expect(configured.enabled.value, isTrue);
+        expect(configured.enabled.file, isNull);
+        expect(configured.exclude.value, isEmpty);
+        expect(configured.exclude.file, isNull);
+      }
+    });
+
+    test('takes enabled and exclude for a check, merged key by key along '
+        'the chain', () {
+      final configuration = _read(
+        '''
+include: package:assay/core.yaml
+assay:
+  cross_file:
+    unused_code: {enabled: false}
+    unused_l10n: {exclude: ["lib/l10n/legacy/**"]}
+''',
+        files: {
+          'package:assay/core.yaml':
+              '''
+$_core
+assay:
+  cross_file:
+    unused_code: {exclude: ["tool/**"]}
+''',
+        },
+      );
+
+      expect(configuration.errors, isEmpty);
+      final unusedCode = configuration.crossFileCheck(
+        CrossFileCheck.unusedCode,
+      );
+      expect(unusedCode.enabled.value, isFalse);
+      expect(unusedCode.enabled.file, _root);
+      expect(unusedCode.exclude.value, ['tool/**']);
+      expect(unusedCode.exclude.file, Uri.parse('package:assay/core.yaml'));
+      final unusedL10n = configuration.crossFileCheck(
+        CrossFileCheck.unusedL10n,
+      );
+      expect(unusedL10n.enabled.value, isTrue);
+      expect(unusedL10n.exclude.value, ['lib/l10n/legacy/**']);
+      expect(
+        configuration.crossFileCheck(CrossFileCheck.unusedFiles).enabled.value,
+        isTrue,
+      );
+    });
+
+    test('reports an unknown check, an unknown key and a value of the '
+        'wrong type, each with its key, and switches no check off for '
+        'it', () {
+      final configuration = _read('''
+include: package:assay/core.yaml
+assay:
+  cross_file:
+    unused_cod: {enabled: false}
+    unused_code: {max: 3, enabled: off}
+    unused_files: false
+''', files: preset);
+
+      expect(
+        [
+          for (final error in configuration.errors)
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        [
+          'analysis_options.yaml assay.cross_file.unused_cod '
+              'unknownCrossFileCheck',
+          'analysis_options.yaml assay.cross_file.unused_code.max unknownKey',
+          'analysis_options.yaml assay.cross_file.unused_code.enabled '
+              'wrongType',
+          'analysis_options.yaml assay.cross_file.unused_files wrongType',
+        ],
+      );
+      for (final configured in configuration.crossFileChecks) {
+        expect(configured.enabled.value, isTrue);
+      }
+    });
+  });
+}
+
+/// The text of a preset file that switches the three blocking rules on.
+const _core = '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_dynamic: true
+      avoid_non_null_assertion: true
+      no_placeholder_implementation: true
+''';
+
+/// The address of the project's root options file in these tests.
+final Uri _root = Uri.parse('analysis_options.yaml');
+
+const _allowJsonMaps = BoolRuleParameter(
+  name: 'allow_json_maps',
+  defaultValue: true,
+  description: 'Whether a map from strings to dynamic values is allowed.',
+);
+
+const _markers = StringListRuleParameter(
+  name: 'markers',
+  defaultValue: ['TODO', 'FIXME'],
+  description: 'The marker words.',
+);
+
+const _allowFinal = BoolRuleParameter(
+  name: 'allow_final',
+  defaultValue: false,
+  description: 'Whether a final variable is allowed.',
+);
+
+/// The known rules of these tests: three blocking rules and two advisory
+/// ones, some with rule parameters of their own.
+final RuleRegistry _rules = RuleRegistry(const [
+  _KnownRule('avoid_dynamic', Tier.blocking, [_allowJsonMaps]),
+  _KnownRule('avoid_non_null_assertion', Tier.blocking),
+  _KnownRule('no_placeholder_implementation', Tier.blocking, [_markers]),
+  _KnownRule('avoid_late', Tier.advisory, [_allowFinal]),
+  _KnownRule('no_magic_number', Tier.advisory),
+]);
+
+/// Reads [text] as the project's root options file. [files] holds the text
+/// of every file an `include:` can reach, by address; [asked] collects the
+/// addresses the reader asks for.
+Configuration _read(
+  String text, {
+  Map<String, String> files = const {},
+  List<String>? asked,
+}) => readConfiguration(
+  optionsFile: _root,
+  text: text,
+  readIncluded: (address) {
+    asked?.add(address.toString());
+    return files[address.toString()];
+  },
+  rules: _rules,
+);
+
+List<String> _namesOf(Iterable<RuleConfiguration> rules) => [
+  for (final rule in rules) rule.name,
+];
+
+final class _KnownRule extends Rule {
+  const _KnownRule(this.name, this.tier, [this._own = const []]);
+
+  @override
+  final String name;
+
+  @override
+  final Tier tier;
+
+  final List<RuleParameter<Object>> _own;
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  String get message => 'A test message.';
+
+  @override
+  String get howToFix => 'A test how-to-fix text.';
+
+  @override
+  RuleParameterSchema get parameterSchema => RuleParameterSchema(_own);
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
+      const [];
+}

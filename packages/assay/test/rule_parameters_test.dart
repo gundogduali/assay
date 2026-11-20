@@ -55,6 +55,11 @@ void main() {
       expect(markers.parse('FIXME'), isNull);
       expect(markers.parse(['FIXME', 3]), isNull);
     });
+
+    test('says in words what kind of value it takes', () {
+      expect(allowFinal.valueKind, 'true or false');
+      expect(markers.valueKind, 'a list of strings');
+    });
   });
 
   group('rule parameters', () {
