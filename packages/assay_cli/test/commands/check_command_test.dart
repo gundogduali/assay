@@ -148,6 +148,37 @@ String name() => 42;
       expect(run.err, isEmpty);
     });
 
+    test('exits with 2 and judges nothing when an included file that is '
+        "not a preset replaces the preset's rule map", () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml':
+            'include: [package:assay/core.yaml, local.yaml]\n',
+        'local.yaml': '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_dynamic: false
+''',
+        'lib/violating.dart': 'dynamic value = 1;\n',
+      });
+
+      final run = await _run(['check'], workingDirectory: project);
+
+      expect(run.exitCode, 2);
+      expect(
+        run.out,
+        startsWith('configuration error: local.yaml: plugins.assay: '),
+      );
+      expect(
+        run.out,
+        endsWith(
+          '\ncheck of the project: fail. 1 configuration error, so nothing '
+          'was judged.\n',
+        ),
+      );
+    });
+
     test('exits with 2 in a directory that adopts no preset, and points to '
         '`init`', () async {
       final empty = await Directory.systemTemp.createTemp('assay_check_');

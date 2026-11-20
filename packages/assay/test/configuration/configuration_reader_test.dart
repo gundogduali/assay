@@ -738,6 +738,147 @@ plugins:
     });
   });
 
+  group('a plugins.assay entry in an included file that is not a preset', () {
+    const local = '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_dynamic: false
+''';
+
+    test("that replaces a preset's entry is a configuration error in that "
+        "file, and the preset's rule map stays in effect", () {
+      final configuration = _read(
+        'include: [package:assay/core.yaml, local.yaml]',
+        files: {'package:assay/core.yaml': _core, 'local.yaml': local},
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.pluginEntryReplacesPreset);
+      expect(error.file, Uri.parse('local.yaml'));
+      expect(error.key, 'plugins.assay');
+      expect(error.message, contains('`core`'));
+      expect(error.toString(), startsWith('local.yaml: plugins.assay: '));
+      expect(configuration.preset?.preset, Preset.core);
+      expect(configuration.ruleMapFile, Uri.parse('package:assay/core.yaml'));
+      expect(_namesOf(configuration.rulesOn), [
+        'avoid_dynamic',
+        'avoid_non_null_assertion',
+        'no_placeholder_implementation',
+      ]);
+      expect(configuration.rulesOff, isEmpty);
+    });
+
+    test('is the same error over the development variant of a preset', () {
+      final configuration = _read(
+        'include: [../../presets/core.yaml, local.yaml]',
+        files: {'../../presets/core.yaml': _core, 'local.yaml': local},
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.pluginEntryReplacesPreset);
+      expect(error.file, Uri.parse('local.yaml'));
+      expect(configuration.preset?.isDevelopmentVariant, isTrue);
+      expect(configuration.rulesOn, hasLength(3));
+    });
+
+    test('is the same error when the file includes the preset itself', () {
+      final configuration = _read(
+        'include: config/team.yaml',
+        files: {
+          'package:assay/core.yaml': _core,
+          'config/team.yaml': 'include: package:assay/core.yaml\n$local',
+        },
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.pluginEntryReplacesPreset);
+      expect(error.file, Uri.parse('config/team.yaml'));
+      expect(configuration.preset?.preset, Preset.core);
+      expect(configuration.rulesOn, hasLength(3));
+    });
+
+    test('is the same error when it names no plugin source and only lists '
+        "rules, and when an empty plugins section clears the preset's "
+        'entry', () {
+      final listsRules = _read(
+        'include: [package:assay/core.yaml, local.yaml]',
+        files: {
+          'package:assay/core.yaml': _core,
+          'local.yaml': '''
+plugins:
+  assay:
+    diagnostics:
+      avoid_dynamic: false
+''',
+        },
+      );
+      final clears = _read(
+        'include: [package:assay/core.yaml, local.yaml]',
+        files: {'package:assay/core.yaml': _core, 'local.yaml': 'plugins:\n'},
+      );
+
+      expect(listsRules.errors.single.key, 'plugins.assay');
+      expect(listsRules.errors.single.file, Uri.parse('local.yaml'));
+      expect(listsRules.rule('avoid_dynamic')?.state.value, RuleState.on);
+      expect(
+        clears.errors.single.kind,
+        ConfigurationErrorKind.pluginEntryReplacesPreset,
+      );
+      expect(clears.errors.single.file, Uri.parse('local.yaml'));
+      expect(clears.errors.single.key, 'plugins');
+      expect(clears.rulesOn, hasLength(3));
+    });
+
+    test('is reported once for a file that the chain reaches by two '
+        'ways', () {
+      final configuration = _read(
+        'include: [package:assay/core.yaml, local.yaml, config/team.yaml]',
+        files: {
+          'package:assay/core.yaml': _core,
+          'local.yaml': local,
+          'config/team.yaml': 'include: ../local.yaml\n',
+        },
+      );
+
+      expect(configuration.errors, hasLength(1));
+    });
+
+    test("is no error when a preset's entry replaces it: the preset is "
+        'included after it', () {
+      final configuration = _read(
+        'include: [local.yaml, package:assay/core.yaml]',
+        files: {'package:assay/core.yaml': _core, 'local.yaml': local},
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.preset?.preset, Preset.core);
+      expect(configuration.rulesOn, hasLength(3));
+    });
+
+    test("is no error beside another plugin's entry, and none where no "
+        'preset is adopted', () {
+      final besideAnother = _read(
+        'include: [package:assay/core.yaml, local.yaml]',
+        files: {
+          'package:assay/core.yaml': _core,
+          'local.yaml': 'plugins:\n  another_plugin: ^1.0.0\n',
+        },
+      );
+      final noPreset = _read(
+        'include: local.yaml',
+        files: {'local.yaml': _core},
+      );
+
+      expect(besideAnother.errors, isEmpty);
+      expect(besideAnother.preset?.preset, Preset.core);
+      expect(noPreset.errors, isEmpty);
+      expect(noPreset.preset, isNull);
+      expect(noPreset.ruleMapFile, Uri.parse('local.yaml'));
+    });
+  });
+
   group('no rule map', () {
     test('no adopted preset and no plugins.assay entry is a configuration '
         'error that points to the init command', () {

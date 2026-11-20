@@ -195,6 +195,44 @@ plugins:
       expect(run.out, contains('\n  analysis_options.yaml: plugins.assay: '));
     });
 
+    test('exits with 2 on a plugins.assay entry in an included file that '
+        "is not a preset over a preset's, names that file, and keeps the "
+        "preset's rule map", () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml':
+            'include: [package:assay/core.yaml, local.yaml]\n',
+        'local.yaml': '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_dynamic: false
+''',
+      });
+
+      final run = await _config(project);
+
+      expect(run.exitCode, 2);
+      expect(
+        run.out,
+        startsWith(
+          'options file: analysis_options.yaml\n'
+          'preset: core\n'
+          'rule map: package:assay/core.yaml\n',
+        ),
+      );
+      expect(run.out, contains('\nrules on:\n  avoid_dynamic  blocking\n'));
+      expect(
+        run.out,
+        endsWith(
+          '\nconfiguration errors:\n'
+          '  local.yaml: plugins.assay: This file is not a preset and '
+          'replaces the entry of the adopted preset `core`, which drops its '
+          'rule map. Remove it and tune assay under the `assay:` key.\n',
+        ),
+      );
+    });
+
     test('exits with 2 in a project that adopts no preset: no rule is on, '
         'and the error points to `init`', () async {
       final project = await temporaryProject({'analysis_options.yaml': ''});

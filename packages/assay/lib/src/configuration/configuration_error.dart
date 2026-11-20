@@ -12,8 +12,8 @@ enum ConfigurationErrorKind {
   /// No preset is adopted and no file has a `plugins.assay` entry.
   noPreset,
 
-  /// The project's own options file has a `plugins.assay` entry that
-  /// replaces a preset's.
+  /// The project's own options file, or a file it includes that is not a
+  /// preset, has a `plugins.assay` entry that replaces a preset's.
   pluginEntryReplacesPreset,
 
   /// A key that the `assay:` key does not have.

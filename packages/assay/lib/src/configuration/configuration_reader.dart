@@ -99,7 +99,7 @@ final class _Reading {
     if (options == null) return;
     _applyIncludes(_root, options, {_root});
     _applyAnalyzerExclude(_root, options.nodes['analyzer']);
-    _applyOwnPlugins(options.nodes['plugins']);
+    _applyPluginsOf(_root, options.nodes['plugins']);
     _applyAssay(_root, options.nodes['assay']);
   }
 
@@ -196,7 +196,7 @@ final class _Reading {
       if (included == null) continue;
       _applyIncludes(address, included, {...chain, address});
       _applyAnalyzerExclude(address, included.nodes['analyzer']);
-      _applyPlugins(address, included.nodes['plugins']);
+      _applyPluginsOf(address, included.nodes['plugins']);
       _applyAssay(address, included.nodes['assay']);
     }
   }
@@ -255,28 +255,41 @@ final class _Reading {
     );
   }
 
-  /// Applies the `plugins` section of the project's own file. Where it
-  /// would replace or clear an included entry, it is an error and the
-  /// included entry stays in effect.
-  void _applyOwnPlugins(YamlNode? plugins) {
-    final included = _entry;
+  /// Applies the `plugins` section of [file], the project's own file or a
+  /// file it includes.
+  ///
+  /// Where the project's own file would replace or clear an included entry,
+  /// it is an error and the included entry stays in effect. So it is where
+  /// an included file that is not a preset would replace or clear the entry
+  /// of a preset: the file is as much the project's as its own file is, and
+  /// the preset's rule map would be dropped the same way.
+  void _applyPluginsOf(Uri file, YamlNode? plugins) {
+    final inEffect = _entry;
+    final preset = inEffect?.presetIn(_root);
     final replaces = plugins is! YamlMap || plugins.nodes['assay'] != null;
-    if (plugins == null || included == null || !replaces) {
-      _applyPlugins(_root, plugins);
+    final isOwn = file == _root;
+    final isFree = isOwn ? inEffect == null : preset == null || _isPreset(file);
+    if (plugins == null || inEffect == null || !replaces || isFree) {
+      _applyPlugins(file, plugins);
       return;
     }
-    final preset = included.presetIn(_root);
     final replaced = preset == null
-        ? 'the entry of `${included.file}`'
+        ? 'the entry of `${inEffect.file}`'
         : 'the entry of the adopted preset `${preset.name}`';
     _error(
       ConfigurationErrorKind.pluginEntryReplacesPreset,
-      _root,
+      file,
       plugins is YamlMap ? 'plugins.assay' : 'plugins',
-      "The project's own file replaces $replaced, which drops its rule map. "
+      '${isOwn ? "The project's own file" : 'This file is not a preset and'} '
+      'replaces $replaced, which drops its rule map. '
       'Remove it and tune assay under the `assay:` key.',
     );
   }
+
+  /// Whether [file] is a preset file: a preset the `assay` package ships, or
+  /// a development variant of one, told as [_PluginEntry.presetIn] tells it.
+  bool _isPreset(Uri file) =>
+      _PluginEntry(file, const {}).presetIn(_root) != null;
 
   /// Reports what only shows once every file is applied: that no rule map
   /// is in effect, or that the one in effect names an unknown rule.
