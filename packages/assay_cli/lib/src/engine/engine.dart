@@ -1,0 +1,190 @@
+import 'package:analyzer/dart/analysis/results.dart';
+import 'package:analyzer/diagnostic/diagnostic.dart';
+import 'package:assay/assay.dart';
+import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/result/result.dart';
+
+/// The rules that no suppression silences in assay's engine.
+///
+/// A suppression that names one of them is recorded like any other and hides
+/// nothing: the rule is always judged.
+const Set<String> rulesNoSuppressionSilences = {};
+
+/// assay's own engine: the command-line host's way of judging a project.
+///
+/// It resolves each file through the analyzer library, runs every rule that
+/// the configuration switches on with that rule's parameters, and applies
+/// excluded paths and suppressions itself. A file that does not compile is
+/// not judged: its compile errors are reported and no rule is applied to it.
+final class Engine {
+  /// Creates an engine that judges with [rules].
+  ///
+  /// [neverSilenced] holds the names of the rules that no suppression
+  /// silences.
+  const Engine({
+    required this.rules,
+    this.neverSilenced = rulesNoSuppressionSilences,
+  });
+
+  /// The prefix a suppression names a rule of assay with: the name of
+  /// assay's analyzer plugin. The unprefixed form silences no rule of assay.
+  static const pluginPrefix = 'assay';
+
+  /// The rules the engine judges with. The names in a configuration are
+  /// resolved through them.
+  final RuleRegistry rules;
+
+  /// The names of the rules that no suppression silences.
+  final Set<String> neverSilenced;
+
+  /// Judges [project] under [configuration] and returns what it found.
+  ///
+  /// [paths] are absolute paths of files and directories inside the project.
+  /// When there are any, only the files at and below them are judged, and
+  /// the scope of the result is the paths; otherwise it is the project.
+  /// [command] is the name of the command the judgement is made for.
+  ///
+  /// Throws a [StateError] when [configuration] switches on a rule that
+  /// [rules] does not have.
+  Future<AssayResult> judge(
+    Project project,
+    Configuration configuration, {
+    List<String> paths = const [],
+    String command = 'check',
+  }) async {
+    final rulesOn = [
+      for (final configured in configuration.rulesOn)
+        (rule: _ruleNamed(configured.name), parameters: configured.parameters),
+    ];
+    final exclusions = project.exclusionsOf(configuration);
+    final context = project.pathContext;
+    bool isAsked(String file) =>
+        paths.isEmpty ||
+        paths.any((path) => path == file || context.isWithin(path, file));
+
+    final files = <ResultFile>[];
+    final compileErrors = <CompileError>[];
+    final violations = <ResultViolation>[];
+    final hiddenViolations = <ResultViolation>[];
+    final suppressions = <ResultSuppression>[];
+
+    for (final path in project.dartFiles()) {
+      if (!isAsked(path) || exclusions.excludesFile(path)) continue;
+      final file = project.relativePath(path);
+      final resolved = await project.resolve(path);
+      final errors = _compileErrorsOf(resolved, file);
+      if (errors.isNotEmpty) {
+        files.add(ResultFile(path: file, status: FileStatus.notJudged));
+        compileErrors.addAll(errors);
+        continue;
+      }
+      files.add(ResultFile(path: file, status: FileStatus.judged));
+
+      final unit = ResolvedUnit.of(resolved);
+      final inFile = suppressionsOf(unit);
+      suppressions.addAll([
+        for (final suppression in inFile)
+          ResultSuppression(file: file, suppression: suppression),
+      ]);
+      final found = [
+        for (final (:rule, :parameters) in rulesOn)
+          if (!exclusions.excludesFileFor(rule.name, path))
+            for (final violation in rule.violationsIn(unit, parameters))
+              (rule: rule, violation: violation),
+      ]..sort((a, b) => _compare(a.violation, b.violation));
+      for (final (:rule, :violation) in found) {
+        (_isSilenced(violation, inFile) ? hiddenViolations : violations).add(
+          ResultViolation(
+            rule: violation.rule,
+            tier: rule.tier,
+            file: file,
+            range: violation.range,
+            message: violation.message,
+            howToFix: violation.howToFix,
+          ),
+        );
+      }
+    }
+
+    return AssayResult(
+      command: command,
+      scope: paths.isEmpty ? ResultScope.project : ResultScope.paths,
+      configuration: ResultConfiguration(
+        optionsFile: project.relativePath(project.optionsFile),
+        preset: configuration.preset?.name,
+        rulesOff: [for (final rule in configuration.rulesOff) rule.name],
+      ),
+      files: files,
+      compileErrors: compileErrors,
+      violations: violations,
+      hiddenViolations: hiddenViolations,
+      suppressions: suppressions,
+    );
+  }
+
+  Rule _ruleNamed(String name) =>
+      rules.find(name) ??
+      (throw StateError(
+        'The configuration switches on the rule `$name`, which is not among '
+        'the rules of the engine.',
+      ));
+
+  /// Whether one of [suppressions], the suppressions of the file [violation]
+  /// is in, hides it.
+  ///
+  /// Only the prefixed form of the rule's name silences a rule of assay, and
+  /// nothing silences a rule of [neverSilenced].
+  bool _isSilenced(Violation violation, List<Suppression> suppressions) {
+    if (neverSilenced.contains(violation.rule)) return false;
+    final code = '$pluginPrefix/${violation.rule}';
+    return suppressions.any(
+      (suppression) =>
+          suppression.silences(code, line: violation.range.startLine),
+    );
+  }
+
+  /// The error-severity diagnostics of [resolved], the file a result names
+  /// [file], in source order.
+  static List<CompileError> _compileErrorsOf(
+    ResolvedUnitResult resolved,
+    String file,
+  ) {
+    final errors =
+        resolved.diagnostics
+            .where((diagnostic) => diagnostic.severity == Severity.error)
+            .toList()
+          ..sort((a, b) => a.offset.compareTo(b.offset));
+    return [
+      for (final error in errors)
+        CompileError(
+          file: file,
+          range: _rangeOf(resolved, error.offset, error.length),
+          code: error.diagnosticCode.lowerCaseName,
+          message: error.message,
+        ),
+    ];
+  }
+
+  static ViolationRange _rangeOf(
+    ResolvedUnitResult resolved,
+    int offset,
+    int length,
+  ) {
+    final start = resolved.lineInfo.getLocation(offset);
+    final end = resolved.lineInfo.getLocation(offset + length);
+    return ViolationRange(
+      startLine: start.lineNumber,
+      startColumn: start.columnNumber,
+      endLine: end.lineNumber,
+      endColumn: end.columnNumber,
+    );
+  }
+
+  /// Source order, and the rule name where two violations start together.
+  static int _compare(Violation a, Violation b) {
+    final byLine = a.range.startLine.compareTo(b.range.startLine);
+    if (byLine != 0) return byLine;
+    final byColumn = a.range.startColumn.compareTo(b.range.startColumn);
+    return byColumn != 0 ? byColumn : a.rule.compareTo(b.rule);
+  }
+}

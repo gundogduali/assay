@@ -1,0 +1,12 @@
+/// The command-line host of assay: its own engine, the result it builds, the
+/// reporters and the commands.
+library;
+
+export 'src/command_runner.dart';
+export 'src/commands/exit_codes.dart';
+export 'src/engine/engine.dart';
+export 'src/project/project.dart';
+export 'src/reporters/console_reporter.dart';
+export 'src/reporters/report_target.dart';
+export 'src/reporters/reporter.dart';
+export 'src/result/result.dart';

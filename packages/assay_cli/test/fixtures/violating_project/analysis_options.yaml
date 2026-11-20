@@ -1,0 +1,19 @@
+# This fixture enables the plugin and the rule itself. Fixtures adopt the
+# development variant of a preset once presets exist.
+plugins:
+  assay:
+    path: ../../../../assay
+    diagnostics:
+      avoid_non_null_assertion: true
+
+analyzer:
+  exclude:
+    - lib/vendored/**
+
+assay:
+  exclude:
+    - lib/legacy/**
+  rules:
+    avoid_non_null_assertion:
+      exclude:
+        - lib/interop/**

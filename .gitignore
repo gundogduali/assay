@@ -5,3 +5,4 @@ build/
 
 # Fixture projects are resolved by the tests that use them.
 packages/assay/test/fixtures/**/pubspec.lock
+packages/assay_cli/test/fixtures/**/pubspec.lock

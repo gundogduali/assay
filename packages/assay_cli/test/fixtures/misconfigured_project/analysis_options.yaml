@@ -1,0 +1,14 @@
+# This fixture's configuration is in error twice: a rule parameter the rule
+# does not have, and a key the `assay:` key does not have.
+plugins:
+  assay:
+    path: ../../../../assay
+    diagnostics:
+      avoid_non_null_assertion: true
+
+assay:
+  excluded:
+    - lib/legacy/**
+  rules:
+    avoid_non_null_assertion:
+      max: 3
