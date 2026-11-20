@@ -1,13 +1,13 @@
-import 'package:analyzer/dart/ast/ast.dart';
 import 'package:assay/assay.dart';
 import 'package:test/test.dart';
 
 import 'support/rule_harness.dart';
+import 'support/test_rules.dart';
 
 void main() {
   group('the rule-test harness', () {
     test('runs a rule on source text and returns its violations', () async {
-      final violations = await violationsOf(const _ReportNamedFunctions(), '''
+      final violations = await violationsOf(const ReportNamedFunctions(), '''
 void target() {}
 ''');
 
@@ -23,7 +23,7 @@ void target() {}
     });
 
     test('hands the rule its default rule parameters', () async {
-      final violations = await violationsOf(const _ReportNamedFunctions(), '''
+      final violations = await violationsOf(const ReportNamedFunctions(), '''
 void other() {}
 ''');
 
@@ -32,7 +32,7 @@ void other() {}
 
     test('hands the rule the rule parameters of the test', () async {
       final violations = await violationsOf(
-        const _ReportNamedFunctions(),
+        const ReportNamedFunctions(),
         '''
 void target() {}
 
@@ -55,7 +55,7 @@ void other() {}
     });
 
     test('reports a range over several lines as written', () async {
-      final violations = await violationsOf(const _ReportNamedFunctions(), '''
+      final violations = await violationsOf(const ReportNamedFunctions(), '''
 int untouched() => 0;
 
   void target() {
@@ -74,10 +74,10 @@ int untouched() => 0;
       ]);
     });
 
-    test('returns violations with the file, message and how-to-fix '
+    test('returns violations with the file, tier, message and how-to-fix '
         'text', () async {
       final violations = await violationsOf(
-        const _ReportNamedFunctions(),
+        const ReportNamedFunctions(),
         'void target() {}\n',
         path: 'lib/named.dart',
       );
@@ -85,13 +85,14 @@ int untouched() => 0;
       expect(violations, hasLength(1));
       final violation = violations.single;
       expect(violation.rule, 'report_named_functions');
-      expect(violation.file, harnessPath('lib/named.dart'));
+      expect(violation.file, 'lib/named.dart');
+      expect(violation.tier, Tier.advisory);
       expect(violation.message, 'A function has a reported name.');
       expect(violation.howToFix, 'Rename the function.');
     });
 
     test('resolves the source: types are known to the rule', () async {
-      final violations = await violationsOf(const _ReportIntVariables(), '''
+      final violations = await violationsOf(const ReportIntVariables(), '''
 final typed = 1 + 2;
 final text = 'one';
 ''');
@@ -110,7 +111,7 @@ final text = 'one';
     test('refuses source that does not compile', () async {
       await expectLater(
         violationsOf(
-          const _ReportNamedFunctions(),
+          const ReportNamedFunctions(),
           'void target() { return 1 }',
         ),
         throwsA(
@@ -123,10 +124,42 @@ final text = 'one';
       );
     });
 
+    test('refuses a rule parameter value of the wrong type', () async {
+      await expectLater(
+        violationsOf(
+          const ReportNamedFunctions(),
+          'void target() {}\n',
+          parameters: {'names': 'target'},
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test("judges through assay's engine: a violation that a suppression "
+        'hides is not returned', () async {
+      final violations = await violationsOf(const ReportNamedFunctions(), '''
+// This name is part of a published interface.
+// ignore: assay/report_named_functions
+void target() {}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('judges source at any path, a generated file included', () async {
+      final violations = await violationsOf(
+        const ReportNamedFunctions(),
+        'void target() {}\n',
+        path: 'lib/model.g.dart',
+      );
+
+      expect(violations, hasLength(1));
+    });
+
     test('refuses a rule parameter the rule does not have', () async {
       await expectLater(
         violationsOf(
-          const _ReportNamedFunctions(),
+          const ReportNamedFunctions(),
           'void target() {}\n',
           parameters: {'unknown': true},
         ),
@@ -134,79 +167,4 @@ final text = 'one';
       );
     });
   });
-}
-
-/// A test rule that reports every top-level function whose name is listed in
-/// its `names` rule parameter.
-final class _ReportNamedFunctions extends Rule {
-  const _ReportNamedFunctions();
-
-  static const _names = StringListRuleParameter(
-    name: 'names',
-    defaultValue: ['target'],
-    description: 'The function names to report.',
-  );
-
-  @override
-  String get name => 'report_named_functions';
-
-  @override
-  Tier get tier => Tier.advisory;
-
-  @override
-  RuleScope get scope => RuleScope.dart;
-
-  @override
-  String get message => 'A function has a reported name.';
-
-  @override
-  String get howToFix => 'Rename the function.';
-
-  @override
-  RuleParameterSchema get parameterSchema =>
-      const RuleParameterSchema([_names]);
-
-  @override
-  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
-    final names = parameters.valueOf(_names);
-    return [
-      for (final declaration
-          in unit.unit.declarations.whereType<FunctionDeclaration>())
-        if (names.contains(declaration.name.lexeme))
-          violationAt(unit, declaration),
-    ];
-  }
-}
-
-/// A test rule that reports the name of every top-level variable whose
-/// inferred type is `int`.
-final class _ReportIntVariables extends Rule {
-  const _ReportIntVariables();
-
-  @override
-  String get name => 'report_int_variables';
-
-  @override
-  Tier get tier => Tier.advisory;
-
-  @override
-  RuleScope get scope => RuleScope.dart;
-
-  @override
-  String get message => 'A variable is an int.';
-
-  @override
-  String get howToFix => 'Give the variable another type.';
-
-  @override
-  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
-    final typeProvider = unit.typeProvider;
-    return [
-      for (final declaration
-          in unit.unit.declarations.whereType<TopLevelVariableDeclaration>())
-        for (final variable in declaration.variables.variables)
-          if (variable.declaredFragment?.element.type == typeProvider.intType)
-            violationAt(unit, variable.name),
-    ];
-  }
 }
