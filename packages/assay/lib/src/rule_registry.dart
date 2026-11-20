@@ -1,11 +1,22 @@
 import 'package:assay/src/rule_core/rule.dart';
+import 'package:assay/src/rules/avoid_dynamic.dart';
 import 'package:assay/src/rules/avoid_non_null_assertion.dart';
+import 'package:assay/src/rules/avoid_swallowed_errors.dart';
+import 'package:assay/src/rules/no_placeholder_implementation.dart';
+import 'package:assay/src/rules/suppression_requires_justification.dart';
 
 /// assay's rules: the one place that lists them.
 ///
 /// Both hosts and the callers of the configuration reader take their rules
-/// from here.
-final RuleRegistry ruleRegistry = RuleRegistry(const [AvoidNonNullAssertion()]);
+/// from here. A preset's rule map is checked against it: `core` switches on
+/// exactly the blocking rules listed here.
+final RuleRegistry ruleRegistry = RuleRegistry(const [
+  AvoidDynamic(),
+  AvoidNonNullAssertion(),
+  AvoidSwallowedErrors(),
+  NoPlaceholderImplementation(),
+  SuppressionRequiresJustification(),
+]);
 
 /// A list of rules in which a rule is found by its name.
 final class RuleRegistry {

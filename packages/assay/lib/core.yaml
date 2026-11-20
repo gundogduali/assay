@@ -1,0 +1,24 @@
+# The core preset of assay: the blocking rules, and no SDK lint.
+#
+# A project adopts it with
+#
+#   include: package:assay/core.yaml
+#
+# and tunes assay under the top-level `assay:` key of its own options file.
+# It never writes a `plugins.assay` entry of its own: that entry would replace
+# this one whole and drop the rule map below.
+plugins:
+  assay:
+    version: 0.1.0-dev
+    diagnostics:
+      avoid_dynamic: true
+      avoid_non_null_assertion: true
+      avoid_swallowed_errors: true
+      no_placeholder_implementation: true
+      suppression_requires_justification: true
+
+linter:
+  rules:
+    # assay's own rule reports a suppression that has no justification, so the
+    # SDK lint of the same aim stays off and the lack is reported once.
+    document_ignores: false

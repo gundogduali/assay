@@ -3,10 +3,21 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists avoid_non_null_assertion and nothing else', () {
+    test('lists the five rules of the first milestone and nothing else', () {
       expect(ruleRegistry.rules.map((rule) => rule.name), [
+        'avoid_dynamic',
         'avoid_non_null_assertion',
+        'avoid_swallowed_errors',
+        'no_placeholder_implementation',
+        'suppression_requires_justification',
       ]);
+    });
+
+    test('lists blocking rules only, so far', () {
+      expect(
+        ruleRegistry.rules.map((rule) => rule.tier),
+        everyElement(Tier.blocking),
+      );
     });
 
     test('finds a rule by its name', () {

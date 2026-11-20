@@ -1,0 +1,22 @@
+# The development variant of the core preset of assay: the preset file
+# `packages/assay/lib/core.yaml`, with the plugin loaded by path instead of
+# by version.
+#
+# It exists for this repository only: for its fixture projects, which include
+# it by path. No package publishes it and a user's project never includes it.
+# A test keeps it identical to the preset apart from the plugin's source.
+plugins:
+  assay:
+    path: ../packages/assay
+    diagnostics:
+      avoid_dynamic: true
+      avoid_non_null_assertion: true
+      avoid_swallowed_errors: true
+      no_placeholder_implementation: true
+      suppression_requires_justification: true
+
+linter:
+  rules:
+    # assay's own rule reports a suppression that has no justification, so the
+    # SDK lint of the same aim stays off and the lack is reported once.
+    document_ignores: false
