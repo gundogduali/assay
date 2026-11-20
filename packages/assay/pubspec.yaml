@@ -1,0 +1,20 @@
+name: assay
+description: >-
+  Rules and metrics that hold Dart and Flutter code to strict, measurable
+  standards, as an analyzer plugin.
+version: 0.1.0-dev
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  analysis_server_plugin: ^0.3.21
+  analyzer: ">=14.2.0 <15.0.0"
+  meta: ^1.16.0
+
+dev_dependencies:
+  path: ^1.9.0
+  test: ^1.25.0
+  yaml: ^3.1.0

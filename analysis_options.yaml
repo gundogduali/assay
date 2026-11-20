@@ -1,0 +1,7 @@
+# Interim options for assay's own source, until it adopts the development
+# variant of its own strict preset.
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true

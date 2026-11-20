@@ -1,0 +1,74 @@
+import 'package:analyzer/dart/analysis/results.dart';
+import 'package:analyzer/dart/ast/syntactic_entity.dart';
+import 'package:assay/src/rule_core/documentation.dart';
+import 'package:assay/src/rule_core/rule_parameters.dart';
+import 'package:assay/src/rule_core/tier.dart';
+import 'package:assay/src/rule_core/violation.dart';
+import 'package:meta/meta.dart';
+
+/// A named check that examines Dart source against one coding constraint.
+///
+/// A rule is written once against this interface and runs in both hosts.
+/// Given a resolved compilation unit and its rule parameters, it returns its
+/// violations; it walks the syntax tree itself.
+///
+/// A rule extends this class and never implements it, so that an optional
+/// member (a rule's fix) can be added here later without touching the rules
+/// that have none.
+abstract base class Rule {
+  /// Creates a rule. A rule holds no state and takes no arguments: everything
+  /// it declares, its [tier] included, is fixed in the rule.
+  const Rule();
+
+  /// The name of the rule, in lower case with underscores.
+  String get name;
+
+  /// The tier of the rule. It is fixed here and nothing can change it.
+  Tier get tier;
+
+  /// The kind of code the rule applies to.
+  RuleScope get scope;
+
+  /// What is wrong at a violation of the rule.
+  String get message;
+
+  /// One line that says how to fix a violation of the rule.
+  String get howToFix;
+
+  /// The schema of the rule's parameters. Every schema holds the two common
+  /// rule parameters; a rule overrides this to add its own.
+  RuleParameterSchema get parameterSchema => const RuleParameterSchema();
+
+  /// The address of the rule's documentation page, built from its [name].
+  @nonVirtual
+  Uri get documentationAddress => ruleDocumentationAddress(name);
+
+  /// The violations of the rule in the resolved compilation unit [unit],
+  /// under the rule parameters [parameters].
+  ///
+  /// The two common rule parameters are applied by the hosts, not here.
+  List<Violation> violationsIn(
+    ResolvedUnitResult unit,
+    RuleParameters parameters,
+  );
+
+  /// A violation of this rule that covers [entity], a node or a token of
+  /// [unit].
+  @protected
+  Violation violationAt(ResolvedUnitResult unit, SyntacticEntity entity) {
+    final start = unit.lineInfo.getLocation(entity.offset);
+    final end = unit.lineInfo.getLocation(entity.end);
+    return Violation(
+      rule: name,
+      file: unit.path,
+      range: ViolationRange(
+        startLine: start.lineNumber,
+        startColumn: start.columnNumber,
+        endLine: end.lineNumber,
+        endColumn: end.columnNumber,
+      ),
+      message: message,
+      howToFix: howToFix,
+    );
+  }
+}

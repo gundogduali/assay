@@ -1,0 +1,16 @@
+name: assay_cli
+description: >-
+  The command-line program of assay: its own engine, the gate and the
+  commands.
+version: 0.1.0-dev
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  assay: 0.1.0-dev
+
+dev_dependencies:
+  test: ^1.25.0
