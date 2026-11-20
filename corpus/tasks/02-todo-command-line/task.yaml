@@ -1,0 +1,5 @@
+id: 02-todo-command-line
+number: 2
+title: Command-line to-do manager with file persistence
+kind: dart
+starter: false

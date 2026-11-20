@@ -1,0 +1,5 @@
+id: 08-refactor-long-function
+number: 8
+title: Refactor a long function without changing behaviour (starter given)
+kind: dart
+starter: true

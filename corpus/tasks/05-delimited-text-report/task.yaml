@@ -1,0 +1,5 @@
+id: 05-delimited-text-report
+number: 5
+title: Parser from delimited text to a validated report
+kind: dart
+starter: false

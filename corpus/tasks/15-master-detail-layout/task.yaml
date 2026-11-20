@@ -1,0 +1,5 @@
+id: 15-master-detail-layout
+number: 15
+title: Master-detail layout that adapts to width
+kind: flutter
+starter: false

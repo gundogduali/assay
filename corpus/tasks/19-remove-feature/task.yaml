@@ -1,0 +1,5 @@
+id: 19-remove-feature
+number: 19
+title: Remove a feature from a small application (starter given)
+kind: flutter
+starter: true

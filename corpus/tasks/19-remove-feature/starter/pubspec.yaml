@@ -1,0 +1,18 @@
+name: habit_log
+description: Ticks off daily habits and keeps their history.
+version: 3.2.0+41
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

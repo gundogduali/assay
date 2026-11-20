@@ -1,0 +1,77 @@
+# The defect classes of the corpus, and the classes each rule of assay is
+# meant to catch.
+#
+# A label in a corpus sample names one class of `classes`. A report of a rule
+# that falls on a labelled defect of a class the rule names under `rules` is
+# a true report; the catch rate of the rule counts the labelled defects of
+# those classes.
+#
+# A class describes what is wrong with the code, in the words of someone who
+# reads it, and not what a rule looks for. Classes that no rule names yet are
+# for the rules to come: a defect labelled today is measured when its rule
+# arrives. A defect that fits no class is labelled `other`, with a note that
+# says what it is.
+classes:
+  forced_non_null: >-
+    A value that can be null is used as if it could not be, without a check
+    that makes it so.
+  untyped_value: >-
+    A value is declared or passed as dynamic, so that nothing checks what is
+    done with it.
+  swallowed_error: >-
+    An error is caught and then dropped: nothing uses it, logs it or throws
+    it on, and the code goes on as if nothing had happened.
+  placeholder_implementation: >-
+    A function, method or branch was left unwritten: it only throws that it
+    is not implemented, or holds nothing but a note to do it later.
+  unjustified_suppression: >-
+    A diagnostic is silenced in the source and no reason is given.
+  duplicated_branch: >-
+    Two branches of one decision do the same thing, or one chain tests the
+    same condition twice.
+  test_without_assertion: >-
+    A test runs code and checks nothing, so it passes whatever the code does.
+  trivial_assertion: >-
+    A test checks something that is always true, such as a value against
+    itself.
+  unsafe_late_variable: >-
+    A variable is declared late and can be read before anything has set it.
+  commented_out_code: >-
+    Code was left in a comment instead of being removed.
+  unused_parameter: >-
+    A parameter is declared and never used.
+  magic_number: >-
+    A number stands in the code with no name that says what it means.
+  global_mutable_state: >-
+    A top-level or static variable that anything can change.
+  oversized_function: >-
+    A function too long, too branched, too deeply nested or with too many
+    parameters to be followed.
+  oversized_file: >-
+    A file that holds too much to be found one's way in.
+  state_change_after_async_gap: >-
+    A widget's state is changed after an asynchronous gap without checking
+    that the widget is still there.
+  resource_not_released: >-
+    A controller, focus node, subscription, timer or the like is created and
+    never disposed of or cancelled.
+  side_effect_in_build: >-
+    A build method does more than describe the interface: it creates a
+    controller, starts asynchronous work or changes state.
+  widget_built_by_method: >-
+    A part of the interface is built by a helper method where a widget class
+    of its own is due.
+  deep_widget_nesting: >-
+    A widget expression nested so deeply that it cannot be followed.
+  shrink_wrap_in_scrollable: >-
+    A scrollable inside another scrollable is made to lay out all of its
+    children at once.
+  other: >-
+    A defect of none of the classes above. The note says what it is.
+
+rules:
+  avoid_dynamic: [untyped_value]
+  avoid_non_null_assertion: [forced_non_null]
+  avoid_swallowed_errors: [swallowed_error]
+  no_placeholder_implementation: [placeholder_implementation]
+  suppression_requires_justification: [unjustified_suppression]

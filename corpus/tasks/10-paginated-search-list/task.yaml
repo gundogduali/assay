@@ -1,0 +1,5 @@
+id: 10-paginated-search-list
+number: 10
+title: Paginated list with refresh and debounced search
+kind: flutter
+starter: false

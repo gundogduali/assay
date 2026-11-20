@@ -1,0 +1,5 @@
+id: 06-stream-event-bus
+number: 6
+title: Event bus built on streams
+kind: dart
+starter: false

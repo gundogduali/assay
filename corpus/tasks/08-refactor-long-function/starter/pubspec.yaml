@@ -1,0 +1,10 @@
+name: invoice_text
+description: Renders the invoices of a bicycle workshop as plain text.
+version: 2.7.1
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  test: ^1.25.0
