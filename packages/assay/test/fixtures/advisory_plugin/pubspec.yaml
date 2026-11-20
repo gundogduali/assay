@@ -8,6 +8,6 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
-  analyzer: ">=14.2.0 <15.0.0"
+  analyzer: ">=14.3.0 <15.0.0"
   assay:
     path: ../../..

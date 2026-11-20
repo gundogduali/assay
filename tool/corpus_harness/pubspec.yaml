@@ -10,7 +10,7 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
-  analyzer: ">=14.2.0 <15.0.0"
+  analyzer: ">=14.3.0 <15.0.0"
   args: ^2.6.0
   assay: 0.1.0-dev
   assay_cli: 0.1.0-dev

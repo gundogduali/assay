@@ -60,8 +60,10 @@ void main() {
 
     test('supports Dart 3.11 and the agreed range of analyzer packages', () {
       expect(pubspecSection(pubspec, 'environment')['sdk'], '^3.11.0');
-      expect(dependencies['analysis_server_plugin'], '^0.3.21');
-      expect(dependencies['analyzer'], '>=14.2.0 <15.0.0');
+      // The lowest pair that resolves: analyzer 14.2.0 is retracted, and
+      // analysis_server_plugin 0.3.21 allows no other analyzer.
+      expect(dependencies['analysis_server_plugin'], '^0.3.22');
+      expect(dependencies['analyzer'], '>=14.3.0 <15.0.0');
     });
   });
 }
