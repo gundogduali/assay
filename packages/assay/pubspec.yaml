@@ -12,10 +12,11 @@ environment:
 dependencies:
   analysis_server_plugin: ^0.3.21
   analyzer: ">=14.2.0 <15.0.0"
+  glob: ^2.1.0
   meta: ^1.16.0
+  path: ^1.9.0
   yaml: ^3.1.0
 
 dev_dependencies:
   analyzer_testing: ^0.4.3
-  path: ^1.9.0
   test: ^1.25.0

@@ -1,0 +1,181 @@
+import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/token.dart';
+import 'package:analyzer/source/line_info.dart';
+import 'package:assay/src/rule_core/resolved_unit.dart';
+import 'package:assay/src/suppression/suppression.dart';
+
+/// The suppressions in the Dart source text [source], in source order.
+///
+/// The scan is pure: it reads nothing but [source]. A comment counts only
+/// where the analyzer sees a comment, so the text of a string is never taken
+/// for a suppression.
+List<Suppression> scanSuppressions(String source) {
+  final parsed = parseString(content: source, throwIfDiagnostics: false);
+  return _suppressionsIn(parsed.unit, parsed.lineInfo, source);
+}
+
+/// The suppressions in the resolved compilation unit [unit], in source order.
+///
+/// The same answer as [scanSuppressions] gives for the text of the file, read
+/// from the syntax tree a host already has.
+List<Suppression> suppressionsOf(ResolvedUnit unit) =>
+    _suppressionsIn(unit.unit, unit.lineInfo, unit.content);
+
+List<Suppression> _suppressionsIn(
+  CompilationUnit unit,
+  LineInfo lineInfo,
+  String content,
+) {
+  final comments = [
+    for (final token in _commentTokensOf(unit))
+      _Comment.of(token, lineInfo, content),
+  ];
+  // The comment that has each line to itself, if there is one: only such a
+  // comment can be a justification.
+  final ownLine = <int, _Comment>{
+    for (final comment in comments)
+      if (comment.startsItsLine) comment.line: comment,
+  };
+  return [
+    for (final comment in comments)
+      if (comment.named case final named?)
+        Suppression(
+          line: comment.line,
+          column: comment.column,
+          scope: named.scope,
+          appliesToLine: switch (named.scope) {
+            SuppressionScope.file => null,
+            SuppressionScope.line =>
+              comment.startsItsLine ? comment.line + 1 : comment.line,
+          },
+          codes: List.unmodifiable(named.codes),
+          isJustified: ownLine[comment.line - 1]?.isPlain ?? false,
+        ),
+  ];
+}
+
+/// Every comment of [unit], in source order. A comment hangs before the token
+/// that follows it; the comments at the end of a file hang before its last,
+/// empty token.
+Iterable<Token> _commentTokensOf(CompilationUnit unit) sync* {
+  Token? token = unit.beginToken;
+  while (token != null) {
+    Token? comment = token.precedingComments;
+    while (comment != null) {
+      yield comment;
+      comment = comment.next;
+    }
+    token = token.isEof ? null : token.next;
+  }
+}
+
+/// One comment of a file, with what the scan needs to know about it.
+final class _Comment {
+  _Comment._({
+    required this.line,
+    required this.column,
+    required this.startsItsLine,
+    required this.named,
+    required this.isPlain,
+  });
+
+  factory _Comment.of(Token token, LineInfo lineInfo, String content) {
+    final location = lineInfo.getLocation(token.offset);
+    final lineStart = lineInfo.getOffsetOfLine(location.lineNumber - 1);
+    final named = _NamedCodes.of(token.lexeme);
+    return _Comment._(
+      line: location.lineNumber,
+      column: location.columnNumber,
+      startsItsLine: content.substring(lineStart, token.offset).trim().isEmpty,
+      named: named,
+      isPlain: named == null && _plainComment.hasMatch(token.lexeme),
+    );
+  }
+
+  /// An end-of-line comment that is not a documentation comment and has some
+  /// text.
+  static final _plainComment = RegExp(r'^//(?!/)\s*\S');
+
+  final int line;
+  final int column;
+
+  /// Whether nothing but white space stands before the comment on its line.
+  final bool startsItsLine;
+
+  /// What the comment silences, or `null` when it is not a suppression.
+  final _NamedCodes? named;
+
+  /// Whether the comment can be a justification: a plain comment, which is
+  /// neither a documentation comment nor a suppression.
+  final bool isPlain;
+}
+
+/// The scope and the codes that a suppression comment names.
+final class _NamedCodes {
+  _NamedCodes._(this.scope, this.codes);
+
+  /// The suppression in the comment text [lexeme], or `null` when the comment
+  /// is not one or names no code.
+  static _NamedCodes? of(String lexeme) {
+    for (final MapEntry(key: scope, value: marker) in _markers.entries) {
+      final match = marker.matchAsPrefix(lexeme);
+      if (match == null) continue;
+      final codes = _codesIn(lexeme.substring(match.end));
+      return codes.isEmpty ? null : _NamedCodes._(scope, codes);
+    }
+    return null;
+  }
+
+  /// How a suppression comment starts. The analyzer takes any number of
+  /// slashes before a suppression for one location, and exactly two before a
+  /// suppression for a file; only spaces may follow them.
+  static final _markers = {
+    SuppressionScope.file: RegExp('// *ignore_for_file:'),
+    SuppressionScope.line: RegExp('//+ *ignore:'),
+  };
+
+  static final _whiteSpace = RegExp(r'\s*');
+  static final _blanketForm = RegExp(
+    r'type\s*=\s*([A-Za-z_][A-Za-z0-9_]*)',
+    caseSensitive: false,
+  );
+  static final _name = RegExp(
+    '([A-Za-z_][A-Za-z0-9_]*)(?:/([A-Za-z_][A-Za-z0-9_]*))?',
+  );
+  static final _nameEnd = RegExp(r'$|[\s,]');
+
+  final SuppressionScope scope;
+  final List<String> codes;
+
+  /// The codes at the start of [text], the part of a suppression comment
+  /// after its marker: names separated by commas. Whatever follows the last
+  /// name is free text.
+  static List<String> _codesIn(String text) {
+    final codes = <String>[];
+    var position = 0;
+    while (true) {
+      position = _whiteSpace.matchAsPrefix(text, position)?.end ?? position;
+      final blanket = _blanketForm.matchAsPrefix(text, position);
+      final name = blanket ?? _name.matchAsPrefix(text, position);
+      if (name == null || _nameEnd.matchAsPrefix(text, name.end) == null) {
+        return codes;
+      }
+      final String code;
+      if (blanket != null) {
+        code = 'type=${blanket.group(1)?.toLowerCase()}';
+      } else if (name.group(2) case final pluginRule?) {
+        code = '${name.group(1)}/${pluginRule.toLowerCase()}';
+      } else if (name.group(0)?.toLowerCase() == 'type') {
+        // `type` alone starts a blanket form that is not finished.
+        return codes;
+      } else {
+        code = '${name.group(0)?.toLowerCase()}';
+      }
+      codes.add(code);
+      position = _whiteSpace.matchAsPrefix(text, name.end)?.end ?? name.end;
+      if (position >= text.length || text[position] != ',') return codes;
+      position++;
+    }
+  }
+}

@@ -1,12 +1,15 @@
 /// The rule core of assay: the interface a rule is written against, the
 /// violations it returns, and the registry that lists assay's rules. With it,
-/// the configuration reader that both hosts use, and the configuration it
-/// returns.
+/// what both hosts share: the configuration reader and the configuration it
+/// returns, the excluded paths of a configuration, and the suppression
+/// scanner.
 library;
 
 export 'src/configuration/configuration.dart';
 export 'src/configuration/configuration_error.dart';
 export 'src/configuration/configuration_reader.dart';
+export 'src/configuration/exclusions.dart';
+export 'src/configuration/path_globs.dart';
 export 'src/rule_core/documentation.dart';
 export 'src/rule_core/resolved_unit.dart';
 export 'src/rule_core/rule.dart';
@@ -15,3 +18,5 @@ export 'src/rule_core/tier.dart';
 export 'src/rule_core/violation.dart';
 export 'src/rule_registry.dart';
 export 'src/rules/avoid_non_null_assertion.dart';
+export 'src/suppression/suppression.dart';
+export 'src/suppression/suppression_scanner.dart';
