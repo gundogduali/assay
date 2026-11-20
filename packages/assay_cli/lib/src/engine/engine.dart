@@ -146,16 +146,18 @@ final class Engine {
             for (final violation in rule.violationsIn(unit, parameters))
               (rule: rule, violation: violation),
       ]..sort((a, b) => _compare(a.violation, b.violation));
-      final reported = <({Rule rule, Violation violation})>[];
-      final hidden = <({Rule rule, Violation violation})>[];
-      for (final one in found) {
-        (_isSilenced(one.violation, inFile) ? hidden : reported).add(one);
+      // The reported violations and the hidden ones are counted together:
+      // an ordinal says which of the violations on identical lines one is,
+      // whether or not a suppression hides it. So no two violations of a
+      // file share a fingerprint, and a violation keeps its fingerprint when
+      // another one on an identical line becomes suppressed or is
+      // suppressed no longer.
+      final fingerprinted = _fingerprinted(found, unit, file);
+      for (final (index, (rule: _, :violation)) in found.indexed) {
+        (_isSilenced(violation, inFile) ? hiddenViolations : violations).add(
+          fingerprinted[index],
+        );
       }
-      // The reported violations and the hidden ones are counted apart: an
-      // ordinal says which of the reported violations on identical lines one
-      // is, and a hidden violation takes no place among them.
-      violations.addAll(_fingerprinted(reported, unit, file));
-      hiddenViolations.addAll(_fingerprinted(hidden, unit, file));
     }
 
     return AssayResult(
@@ -173,8 +175,8 @@ final class Engine {
   /// The violations of [found] as a result carries them: each with the tier
   /// of its rule, with [file] and with its fingerprint.
   ///
-  /// [found] holds violations in the resolved compilation unit [unit], in
-  /// source order. The ordinal of a fingerprint counts among them alone.
+  /// [found] holds every violation in the resolved compilation unit [unit],
+  /// in source order: the ordinal of a fingerprint counts among them all.
   static List<ResultViolation> _fingerprinted(
     List<({Rule rule, Violation violation})> found,
     ResolvedUnit unit,

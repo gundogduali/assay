@@ -257,7 +257,8 @@ final class AssayResult {
 
   /// The violations that a suppression hides. They are no part of
   /// [violations] and of no count; they are kept so that they can be reported
-  /// on. The ordinal of their fingerprints counts among them alone.
+  /// on. The ordinal of a fingerprint counts among these and [violations]
+  /// together, so no two violations of a file share a fingerprint.
   final List<ResultViolation> hiddenViolations;
 
   /// Every suppression in the judged files.

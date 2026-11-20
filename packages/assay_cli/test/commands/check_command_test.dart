@@ -450,7 +450,10 @@ plugins:
       // The fingerprints were computed outside assay, from the rule, the
       // file, the text of the line and the ordinal: the line
       // `return text!.length;` for the '!' operator, and for a suppression
-      // the line its comment is on.
+      // the line its comment is on. `lib/suppressed.dart` has that line a
+      // first time on line 4, where a suppression hides the violation; the
+      // hidden violation is counted, so the two below are the second and
+      // the third.
       expect(result['violations'], [
         unjustifiedSuppression(
           8,
@@ -461,7 +464,7 @@ plugins:
         nonNullAssertion(
           'lib/suppressed.dart',
           14,
-          '2b8cfec8818a09227faff39602b283dd09d429ef5fcc6853a64bb0d030d98b2f',
+          '73b9a786e4c3888914c0951999ace46189108c93abb9618cba6313c9b6f4b753',
         ),
         unjustifiedSuppression(
           18,
@@ -472,7 +475,7 @@ plugins:
         nonNullAssertion(
           'lib/suppressed.dart',
           20,
-          '73b9a786e4c3888914c0951999ace46189108c93abb9618cba6313c9b6f4b753',
+          '93124960792189e365701cb56cbe47c89e349863f68fd8a9429fb5a5fcaff46c',
         ),
         nonNullAssertion(
           'lib/violating.dart',

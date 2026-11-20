@@ -46,13 +46,15 @@ void main() {
       );
     });
 
-    test('counts the violations it reports on identical lines of one file '
-        'in source order, and none that a suppression hides', () {
+    test('counts the violations on identical lines of one file in source '
+        'order, the one that a suppression hides among them', () {
       // `lib/suppressed.dart` has the line of the violation three times: on
       // line 4, where a suppression hides the violation, and on lines 14
-      // and 20. Its two suppressions without a justification, on lines 8 and
-      // 18, are violations of another rule on lines of another text, so each
-      // is the first of its own.
+      // and 20. The hidden one is the first of the three, so the two that
+      // are reported are the second and the third. Its two suppressions
+      // without a justification, on lines 8 and 18, are violations of
+      // another rule on lines of another text, so each is the first of its
+      // own.
       expect(
         result.violations
             .where((violation) => violation.file == 'lib/suppressed.dart')
@@ -71,8 +73,8 @@ void main() {
           ),
           (
             14,
-            0,
-            '2b8cfec8818a09227faff39602b283dd09d429ef5fcc6853a64bb0d030d98b2f',
+            1,
+            '73b9a786e4c3888914c0951999ace46189108c93abb9618cba6313c9b6f4b753',
           ),
           (
             18,
@@ -81,29 +83,45 @@ void main() {
           ),
           (
             20,
-            1,
-            '73b9a786e4c3888914c0951999ace46189108c93abb9618cba6313c9b6f4b753',
+            2,
+            '93124960792189e365701cb56cbe47c89e349863f68fd8a9429fb5a5fcaff46c',
+          ),
+        ],
+      );
+      expect(
+        result.hiddenViolations
+            .where((violation) => violation.file == 'lib/suppressed.dart')
+            .map(
+              (violation) => (
+                violation.range.startLine,
+                violation.fingerprint.ordinal,
+                violation.fingerprint.published,
+              ),
+            ),
+        [
+          (
+            4,
+            0,
+            '2b8cfec8818a09227faff39602b283dd09d429ef5fcc6853a64bb0d030d98b2f',
+          ),
+          (
+            8,
+            0,
+            'b3b5c42a8da2bc0135a2a65e1b9024cef28480af467edb5e41ac747fbfdd117c',
           ),
         ],
       );
     });
 
-    test('gives every violation a fingerprint of its own', () {
+    test('gives every violation a fingerprint of its own, the reported '
+        'ones and the ones that a suppression hides together', () {
       final all = [...result.violations, ...result.hiddenViolations];
 
       // Five that are reported and four that a suppression hides.
       expect(all, hasLength(9));
       expect(
-        result.violations
-            .map((violation) => violation.fingerprint.published)
-            .toSet(),
-        hasLength(result.violations.length),
-      );
-      expect(
-        result.hiddenViolations
-            .map((violation) => violation.fingerprint.published)
-            .toSet(),
-        hasLength(result.hiddenViolations.length),
+        all.map((violation) => violation.fingerprint.published).toSet(),
+        hasLength(9),
       );
     });
 
@@ -124,7 +142,7 @@ void main() {
       ReportEveryFile(),
     ]);
 
-    Future<List<ResultViolation>> violationsIn(
+    Future<AssayResult> judge(
       String source, {
       String path = 'lib/source.dart',
       List<String> rulesOn = const ['avoid_non_null_assertion'],
@@ -138,11 +156,17 @@ void main() {
           rules: rules,
         ).judge(project, project.readConfiguration(rules));
         expect(result.compileErrors, isEmpty);
-        return result.violations;
+        return result;
       } finally {
         await project.dispose();
       }
     }
+
+    Future<List<ResultViolation>> violationsIn(
+      String source, {
+      String path = 'lib/source.dart',
+      List<String> rulesOn = const ['avoid_non_null_assertion'],
+    }) async => (await judge(source, path: path, rulesOn: rulesOn)).violations;
 
     const source = '''
 int lengthOf(String? text) {
@@ -228,6 +252,63 @@ int sumOf(int? a, int? b) {
       expect(
         violations[0].fingerprint.published,
         isNot(violations[1].fingerprint.published),
+      );
+    });
+
+    const twoOnIdenticalLines = '''
+int first(int? a) {
+  // A comment that says nothing about a suppression.
+  // Another comment, in the place of a suppression.
+  return a!;
+}
+
+int second(int? a) {
+  return a!;
+}
+''';
+
+    const firstOfTwoSuppressed = '''
+int first(int? a) {
+  // The caller has already tested the value for null.
+  // ignore: assay/avoid_non_null_assertion
+  return a!;
+}
+
+int second(int? a) {
+  return a!;
+}
+''';
+
+    test('differs for two violations on identical lines of which a '
+        'suppression hides one: the hidden one takes its place among '
+        'them', () async {
+      final result = await judge(firstOfTwoSuppressed);
+      final hidden = result.hiddenViolations.single.fingerprint;
+      final reported = result.violations.single.fingerprint;
+
+      expect(hidden.lineDigest, reported.lineDigest);
+      expect((hidden.ordinal, reported.ordinal), (0, 1));
+      expect(hidden.published, isNot(reported.published));
+    });
+
+    test('is unchanged for a violation when a violation on an identical '
+        'line elsewhere in the file becomes suppressed, or is suppressed no '
+        'longer', () async {
+      final unsuppressed = await judge(twoOnIdenticalLines);
+      final suppressed = await judge(firstOfTwoSuppressed);
+
+      expect(unsuppressed.hiddenViolations, isEmpty);
+      expect(
+        unsuppressed.violations.map((violation) => violation.range.startLine),
+        [4, 8],
+      );
+      expect(
+        suppressed.violations.single.fingerprint,
+        unsuppressed.violations[1].fingerprint,
+      );
+      expect(
+        suppressed.hiddenViolations.single.fingerprint,
+        unsuppressed.violations[0].fingerprint,
       );
     });
 
