@@ -15,8 +15,8 @@ import 'package:test/test.dart';
 import '../support/workspace.dart';
 
 void main() {
-  group('the standard analysis command, on a fixture project that enables '
-      'the plugin and the rule in its own options file,', () {
+  group('the standard analysis command, on a fixture project that adopts the '
+      'core preset through its development variant,', () {
     test('shows a violation of a blocking rule under the rule name at '
         'warning severity, and fails', () async {
       final run = await _analyze('blocking_project');
@@ -38,7 +38,13 @@ void main() {
       ]);
       expect(run.exitCode, isNot(0));
     });
+  });
 
+  // No rule of the rule registry is advisory yet, so the advisory tier is
+  // shown with a fixture plugin: assay's plugin with one advisory test rule,
+  // which the fixture project enables in its own options file.
+  group('the standard analysis command, on a fixture project that enables a '
+      'fixture plugin and its rule in its own options file,', () {
     test('shows a violation of an advisory rule at info severity, and '
         'passes', () async {
       final run = await _analyze('advisory_project');

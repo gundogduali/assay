@@ -1,0 +1,20 @@
+name: tuned_project
+description: >-
+  A fixture project that adopts the core preset through a chain of options
+  files and tunes one rule under the assay key, judged by both hosts.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay:
+    path: ../../../../assay
+  assay_cli:
+    path: ../../..
+
+# Until a version is published, the `assay` that `assay_cli` asks for is the
+# one beside it.
+dependency_overrides:
+  assay:
+    path: ../../../../assay

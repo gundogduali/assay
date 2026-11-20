@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
@@ -15,13 +14,6 @@ import '../support/fixtures.dart';
 /// In the analyzer host every one of those ways works; that is the one place
 /// where the two hosts differ on suppressions, and it is decided.
 void main() {
-  // The rules of the fixture's options file. The rule registry lists the
-  // rule under test once presets exist.
-  final rules = RuleRegistry(const [
-    AvoidNonNullAssertion(),
-    SuppressionRequiresJustification(),
-  ]);
-
   Future<({int exitCode, String out, String err})> check([
     List<String> arguments = const [],
   ]) async {
@@ -32,7 +24,6 @@ void main() {
       workingDirectory: fixtureProject('unsuppressible_project'),
       out: out,
       err: err,
-      rules: rules,
     );
     return (exitCode: exitCode, out: '$out', err: '$err');
   }

@@ -2,12 +2,12 @@ name: justification_project
 description: >-
   A fixture project whose files each try to silence
   suppression_requires_justification, judged by the standard analysis command
-  with the fixture plugin loaded by path.
+  with assay's plugin loaded by path.
 publish_to: none
 
 environment:
   sdk: ^3.11.0
 
 dev_dependencies:
-  assay_justification_fixture:
-    path: ../justification_plugin
+  assay:
+    path: ../../..

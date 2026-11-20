@@ -41,10 +41,23 @@ void main() {
 
     test('reports no violation that a suppression hides, and none in an '
         'excluded path', () {
+      // The fixture adopts the core preset. Beside the three uses of the
+      // '!' operator that no suppression hides, its two suppressions without
+      // a justification are violations: the one that ends line 8 and the one
+      // on line 18.
       expect(result.violations.map(_place), [
+        'lib/suppressed.dart 8:24',
         'lib/suppressed.dart 14:14',
+        'lib/suppressed.dart 18:3',
         'lib/suppressed.dart 20:14',
         'lib/violating.dart 2:14',
+      ]);
+      expect(result.violations.map((violation) => violation.rule), [
+        'suppression_requires_justification',
+        'avoid_non_null_assertion',
+        'suppression_requires_justification',
+        'avoid_non_null_assertion',
+        'avoid_non_null_assertion',
       ]);
     });
 
@@ -146,7 +159,7 @@ void main() {
     test('fails the project on a blocking violation, with its counts', () {
       expect(result.verdict, Verdict.fail);
       expect(result.failedBecause, [FailureReason.blockingViolation]);
-      expect(result.blocking, 3);
+      expect(result.blocking, 5);
       expect(result.advisory, 0);
       expect(result.filesJudged, 5);
       expect(result.filesNotJudged, 0);
@@ -157,7 +170,7 @@ void main() {
       expect(result.command, 'check');
       expect(result.scope, ResultScope.project);
       expect(result.configuration.optionsFile, 'analysis_options.yaml');
-      expect(result.configuration.preset, isNull);
+      expect(result.configuration.preset, 'core');
       expect(result.configuration.rulesOff, isEmpty);
     });
   });
@@ -209,15 +222,28 @@ void main() {
 
     test('reports every violation of that rule and hides none', () {
       expect(result.hiddenViolations, isEmpty);
-      expect(result.violations.map(_place), [
-        'lib/suppressed.dart 4:14',
-        'lib/suppressed.dart 8:14',
-        'lib/suppressed.dart 14:14',
-        'lib/suppressed.dart 20:14',
-        'lib/suppressed_for_file.dart 4:41',
-        'lib/suppressed_for_file.dart 6:42',
-        'lib/violating.dart 2:14',
-      ]);
+      expect(
+        result.violations
+            .where((violation) => violation.rule == 'avoid_non_null_assertion')
+            .map(_place),
+        [
+          'lib/suppressed.dart 4:14',
+          'lib/suppressed.dart 8:14',
+          'lib/suppressed.dart 14:14',
+          'lib/suppressed.dart 20:14',
+          'lib/suppressed_for_file.dart 4:41',
+          'lib/suppressed_for_file.dart 6:42',
+          'lib/violating.dart 2:14',
+        ],
+      );
+      // The other rule of the preset that finds something in the fixture is
+      // judged as before.
+      expect(
+        result.violations
+            .where((violation) => violation.rule != 'avoid_non_null_assertion')
+            .map(_place),
+        ['lib/suppressed.dart 8:24', 'lib/suppressed.dart 18:3'],
+      );
     });
 
     test('still records the suppressions that name it', () {

@@ -20,12 +20,27 @@ void main() {
       expect(run.exitCode, 1);
     });
 
+    // The fixture adopts the core preset, so every blocking rule judges it:
+    // its two suppressions without a justification are violations beside
+    // the three uses of the '!' operator that no suppression hides.
     test('prints the violations by file and the summary line to standard '
         'output', () {
+      const unjustified =
+          'This suppression has no justification: the line directly above '
+          'it is not a plain comment that says why it is needed.';
+      const justify =
+          'fix: Fix what the suppression hides and delete it, or write the '
+          "reason in a '//' comment on the line directly above the "
+          'suppression (above the code line, when the suppression ends '
+          'one); each suppression needs its own.';
       expect(run.out, '''
 lib/suppressed.dart
+  8:24   blocking  suppression_requires_justification  $unjustified
+         $justify
   14:14  blocking  avoid_non_null_assertion  The '!' operator throws at run time when the value is null.
          fix: Handle the null case: test for null, or use '??', '?.' or a null-check pattern.
+  18:3   blocking  suppression_requires_justification  $unjustified
+         $justify
   20:14  blocking  avoid_non_null_assertion  The '!' operator throws at run time when the value is null.
          fix: Handle the null case: test for null, or use '??', '?.' or a null-check pattern.
 
@@ -33,7 +48,7 @@ lib/violating.dart
   2:14  blocking  avoid_non_null_assertion  The '!' operator throws at run time when the value is null.
         fix: Handle the null case: test for null, or use '??', '?.' or a null-check pattern.
 
-check of the project: fail. 3 blocking, 0 advisory; 5 files judged, 0 not judged; rules switched off: none.
+check of the project: fail. 5 blocking, 0 advisory; 5 files judged, 0 not judged; rules switched off: none.
 ''');
       expect(run.err, isEmpty);
     });
@@ -260,7 +275,7 @@ check of the project: fail. 3 blocking, 0 advisory; 5 files judged, 0 not judged
       expect(result['failedBecause'], ['blocking_violation']);
       expect(result['config'], {
         'optionsFile': 'analysis_options.yaml',
-        'preset': null,
+        'preset': 'core',
         'rulesOff': <Object?>[],
         'errors': <Object?>[],
       });
@@ -270,7 +285,7 @@ check of the project: fail. 3 blocking, 0 advisory; 5 files judged, 0 not judged
       expect(result['summary'], {
         'filesJudged': 5,
         'filesNotJudged': 0,
-        'blocking': 3,
+        'blocking': 5,
         'advisory': 0,
         'newSuppressions': 0,
         'inBaseline': 0,
@@ -290,7 +305,7 @@ check of the project: fail. 3 blocking, 0 advisory; 5 files judged, 0 not judged
     });
 
     test('writes every violation with its fingerprint', () {
-      Map<String, Object?> violation(
+      Map<String, Object?> nonNullAssertion(
         String file,
         int line,
         String fingerprint,
@@ -314,21 +329,63 @@ check of the project: fail. 3 blocking, 0 advisory; 5 files judged, 0 not judged
         'baseline': null,
         'fixAvailable': false,
       };
+      Map<String, Object?> unjustifiedSuppression(
+        int line,
+        int startColumn,
+        int endColumn,
+        String fingerprint,
+      ) => {
+        'rule': 'suppression_requires_justification',
+        'source': 'assay',
+        'tier': 'blocking',
+        'file': 'lib/suppressed.dart',
+        'range': {
+          'startLine': line,
+          'startColumn': startColumn,
+          'endLine': line,
+          'endColumn': endColumn,
+        },
+        'message':
+            'This suppression has no justification: the line directly above '
+            'it is not a plain comment that says why it is needed.',
+        'howToFix':
+            'Fix what the suppression hides and delete it, or write the '
+            "reason in a '//' comment on the line directly above the "
+            'suppression (above the code line, when the suppression ends '
+            'one); each suppression needs its own.',
+        'fingerprint': fingerprint,
+        'baseline': null,
+        'fixAvailable': false,
+      };
 
       // The fingerprints were computed outside assay, from the rule, the
-      // file, the line `return text!.length;` and the ordinal.
+      // file, the text of the line and the ordinal: the line
+      // `return text!.length;` for the '!' operator, and for a suppression
+      // the line its comment is on.
       expect(result['violations'], [
-        violation(
+        unjustifiedSuppression(
+          8,
+          24,
+          65,
+          'a6cebd42dec632ed4533f32b66433f1d1e44140ebe63cbcd92c11c0e6d4b205b',
+        ),
+        nonNullAssertion(
           'lib/suppressed.dart',
           14,
           '2b8cfec8818a09227faff39602b283dd09d429ef5fcc6853a64bb0d030d98b2f',
         ),
-        violation(
+        unjustifiedSuppression(
+          18,
+          3,
+          44,
+          '8a7f5d7a3763362a69163fc284613ee14f2ed2365f5a4c71d7256b597284ece9',
+        ),
+        nonNullAssertion(
           'lib/suppressed.dart',
           20,
           '73b9a786e4c3888914c0951999ace46189108c93abb9618cba6313c9b6f4b753',
         ),
-        violation(
+        nonNullAssertion(
           'lib/violating.dart',
           2,
           'c2213049c32c7582e1d6c4db6b0abb2873f57c7b050b5dba52c6a8954faae04b',
@@ -495,7 +552,7 @@ check of the project: fail. 3 blocking, 0 advisory; 5 files judged, 0 not judged
       expect(run.exitCode, 1);
       expect(run.out, (await _check('violating_project')).out);
       expect(mismatches(result, readResultSchema()), isEmpty);
-      expect(result['violations'], hasLength(3));
+      expect(result['violations'], hasLength(5));
     });
   });
 

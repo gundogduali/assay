@@ -1,0 +1,8 @@
+# The tests tagged `slow` run the real standard analysis command, and the
+# analysis server compiles the plugin on first use. The quick run leaves them
+# out:
+#
+#   dart test --exclude-tags slow
+tags:
+  slow:
+    timeout: 5m

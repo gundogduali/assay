@@ -1,0 +1,13 @@
+# This fixture adopts the core preset through its development variant and
+# switches one of its rules off. It also switches on the SDK lint that
+# reports unneeded suppressions, to show what that lint makes of a
+# suppression of the rule that is switched off.
+include: ../../../../../development_variants/core.yaml
+
+linter:
+  rules:
+    - unnecessary_ignore
+
+assay:
+  rules:
+    avoid_dynamic: {enabled: false}

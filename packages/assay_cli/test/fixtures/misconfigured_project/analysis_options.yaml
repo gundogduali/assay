@@ -1,10 +1,7 @@
-# This fixture's configuration is in error twice: a rule parameter the rule
-# does not have, and a key the `assay:` key does not have.
-plugins:
-  assay:
-    path: ../../../../assay
-    diagnostics:
-      avoid_non_null_assertion: true
+# This fixture adopts the core preset through its development variant. Its
+# configuration is in error twice: a rule parameter the rule does not have,
+# and a key the `assay:` key does not have.
+include: ../../../../../development_variants/core.yaml
 
 assay:
   excluded:

@@ -1,0 +1,10 @@
+# This fixture adopts the core preset through a file of its own, which
+# includes the development variant of the preset, and tunes one rule in both
+# of its own files.
+include: options/shared.yaml
+
+assay:
+  rules:
+    avoid_dynamic:
+      exclude:
+        - lib/interop/**

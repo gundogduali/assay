@@ -50,7 +50,9 @@ void main() {
         'in source order, and none that a suppression hides', () {
       // `lib/suppressed.dart` has the line of the violation three times: on
       // line 4, where a suppression hides the violation, and on lines 14
-      // and 20.
+      // and 20. Its two suppressions without a justification, on lines 8 and
+      // 18, are violations of another rule on lines of another text, so each
+      // is the first of its own.
       expect(
         result.violations
             .where((violation) => violation.file == 'lib/suppressed.dart')
@@ -63,9 +65,19 @@ void main() {
             ),
         [
           (
+            8,
+            0,
+            'a6cebd42dec632ed4533f32b66433f1d1e44140ebe63cbcd92c11c0e6d4b205b',
+          ),
+          (
             14,
             0,
             '2b8cfec8818a09227faff39602b283dd09d429ef5fcc6853a64bb0d030d98b2f',
+          ),
+          (
+            18,
+            0,
+            '8a7f5d7a3763362a69163fc284613ee14f2ed2365f5a4c71d7256b597284ece9',
           ),
           (
             20,
@@ -79,7 +91,8 @@ void main() {
     test('gives every violation a fingerprint of its own', () {
       final all = [...result.violations, ...result.hiddenViolations];
 
-      expect(all, hasLength(7));
+      // Five that are reported and four that a suppression hides.
+      expect(all, hasLength(9));
       expect(
         result.violations
             .map((violation) => violation.fingerprint.published)

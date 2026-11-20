@@ -1,9 +1,3 @@
-# The fixture plugin loads the rule until assay's rule registry lists it. A
-# suppression names a rule with the name its plugin is loaded under, so the
-# prefix in this fixture is `assay_justification_fixture/` where a project
-# writes `assay/`.
-plugins:
-  assay_justification_fixture:
-    path: ../justification_plugin
-    diagnostics:
-      suppression_requires_justification: true
+# This fixture adopts the core preset through its development variant, which
+# loads assay's plugin by path.
+include: ../../../../../development_variants/core.yaml

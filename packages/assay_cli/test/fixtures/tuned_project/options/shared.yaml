@@ -1,0 +1,5 @@
+include: ../../../../../../development_variants/core.yaml
+
+assay:
+  rules:
+    avoid_dynamic: {allow_json_maps: false}

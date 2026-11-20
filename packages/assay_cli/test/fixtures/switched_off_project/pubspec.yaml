@@ -1,0 +1,20 @@
+name: switched_off_project
+description: >-
+  A fixture project that adopts the core preset and switches one rule off
+  under the assay key, judged by both hosts.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay:
+    path: ../../../../assay
+  assay_cli:
+    path: ../../..
+
+# Until a version is published, the `assay` that `assay_cli` asks for is the
+# one beside it.
+dependency_overrides:
+  assay:
+    path: ../../../../assay
