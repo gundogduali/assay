@@ -6,3 +6,7 @@ build/
 # Fixture projects are resolved by the tests that use them.
 packages/assay/test/fixtures/**/pubspec.lock
 packages/assay_cli/test/fixtures/**/pubspec.lock
+
+# A measurement run by hand over the harness test fixture writes its table
+# here. It is no measurement of the corpus and is never committed.
+tool/corpus_harness/test/fixtures/harness_test_corpus/measurements/

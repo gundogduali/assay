@@ -1,0 +1,23 @@
+name: corpus_harness
+description: >-
+  The corpus harness of assay: it validates the corpus and measures every
+  rule on it. A tool of this repository, never published.
+version: 0.0.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  analyzer: ">=14.2.0 <15.0.0"
+  args: ^2.6.0
+  assay: 0.1.0-dev
+  assay_cli: 0.1.0-dev
+  crypto: ^3.0.0
+  meta: ^1.16.0
+  path: ^1.9.0
+  yaml: ^3.1.0
+
+dev_dependencies:
+  test: ^1.25.0

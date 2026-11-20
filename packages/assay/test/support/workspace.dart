@@ -19,15 +19,26 @@ String workspaceRoot() {
   return p.dirname(p.dirname(packageConfig.toFilePath()));
 }
 
-/// The root directory of each package of the workspace, by package name.
+/// The root directory of each package of the workspace, by package name:
+/// every member the workspace's root pubspec lists, the two published
+/// packages and the tools beside them.
 Map<String, String> workspacePackages() {
-  final packages = Directory(p.join(workspaceRoot(), 'packages'));
+  final root = workspaceRoot();
+  final members = readPubspec(root)['workspace'];
+  if (members is! List<Object?>) {
+    throw FormatException('No list of workspace members', root);
+  }
   return {
-    for (final directory in packages.listSync().whereType<Directory>())
-      if (File(p.join(directory.path, 'pubspec.yaml')).existsSync())
-        _nameOf(readPubspec(directory.path), directory.path): directory.path,
+    for (final member in members.whereType<String>())
+      _nameOf(readPubspec(_memberRoot(root, member)), member): _memberRoot(
+        root,
+        member,
+      ),
   };
 }
+
+String _memberRoot(String root, String member) =>
+    p.joinAll([root, ...p.posix.split(member)]);
 
 /// The pubspec of the package at [packageRoot], as a map.
 Map<Object?, Object?> readPubspec(String packageRoot) {

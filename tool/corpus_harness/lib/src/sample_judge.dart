@@ -1,0 +1,118 @@
+import 'package:analyzer/file_system/file_system.dart';
+import 'package:analyzer/file_system/overlay_file_system.dart';
+import 'package:analyzer/file_system/physical_file_system.dart';
+import 'package:assay/assay.dart';
+import 'package:assay_cli/assay_cli.dart';
+import 'package:corpus_harness/src/corpus.dart';
+import 'package:corpus_harness/src/measurement.dart';
+import 'package:path/path.dart' as p;
+
+/// The options every corpus sample is judged under, whatever its own options
+/// file says: every rule of [rules] on, each with its default rule
+/// parameters, and assay's default excluded paths.
+String measurementOptions(RuleRegistry rules) => [
+  'plugins:',
+  '  assay:',
+  '    path: assay',
+  '    diagnostics:',
+  for (final rule in rules.rules) '      ${rule.name}: true',
+  '',
+].join('\n');
+
+/// Judges the corpus sample [sample] of the corpus at the directory
+/// [corpusRoot] with assay's engine and [rules], and returns its reports and
+/// the files that are not judged.
+///
+/// The sample's package is judged where it is and nothing in it is written.
+/// Its files are resolved as the analyzer resolves them, so a package with
+/// dependencies needs them fetched first.
+///
+/// Throws a [StateError] when the measurement options are in error, which
+/// only a defect of the harness can cause.
+Future<JudgedSample> judgeSample(
+  CorpusSample sample, {
+  required String corpusRoot,
+  required RuleRegistry rules,
+  ResourceProvider? resourceProvider,
+}) async {
+  final base = resourceProvider ?? PhysicalResourceProvider.INSTANCE;
+  final context = base.pathContext;
+  final root = context.joinAll([
+    context.normalize(context.absolute(corpusRoot)),
+    ...p.posix.split(sample.directory),
+    CorpusLayout.package,
+  ]);
+
+  // The analyzer applies the nearest options file at or above a directory.
+  // A package that has none would get the one of the repository the corpus
+  // is in, which excludes the corpus from analysis. An empty options file,
+  // held in memory, stands in for the one the package lacks.
+  final provider = OverlayResourceProvider(base);
+  final optionsFile = context.join(root, Project.optionsFileName);
+  if (!base.getFile(optionsFile).exists) {
+    provider.setOverlay(optionsFile, content: '', modificationStamp: 0);
+  }
+
+  final project = Project(root, resourceProvider: provider);
+  try {
+    final configuration = readConfiguration(
+      optionsFile: context.toUri(project.optionsFile),
+      text: measurementOptions(rules),
+      readIncluded: (_) => null,
+      rules: rules,
+    );
+    if (configuration.hasErrors) {
+      throw StateError(
+        'The measurement options are in error: '
+        '${configuration.errors.map((error) => error.message).join(' ')}',
+      );
+    }
+    final result = await Engine(
+      rules: rules,
+    ).judge(project, configuration, command: 'measure');
+
+    final firstErrors = <String, String>{};
+    for (final error in result.compileErrors) {
+      firstErrors.putIfAbsent(
+        error.file,
+        () => 'line ${error.range.startLine}: ${error.message}',
+      );
+    }
+    return JudgedSample(
+      sample: sample,
+      reports: [
+        for (final violation in result.violations)
+          Report(
+            rule: violation.rule,
+            file: violation.file,
+            line: violation.range.startLine,
+            column: violation.range.startColumn,
+            endLine: violation.range.endLine,
+            text: _lineOf(
+              provider,
+              project.absolutePath(violation.file),
+              violation.range.startLine,
+            ),
+            fingerprint: violation.fingerprint.published,
+          ),
+      ],
+      notJudged: [
+        for (final file in result.files)
+          if (file.status == FileStatus.notJudged)
+            NotJudgedFile(
+              file: file.path,
+              firstError: firstErrors[file.path] ?? 'It does not compile.',
+            ),
+      ],
+    );
+  } finally {
+    await project.dispose();
+  }
+}
+
+/// The text of the one-based [line] of the file at [path], with each run of
+/// whitespace collapsed to one space.
+String _lineOf(ResourceProvider provider, String path, int line) {
+  final lines = provider.getFile(path).readAsStringSync().split('\n');
+  return line < 1 || line > lines.length ? '' : normalisedLine(lines[line - 1]);
+}

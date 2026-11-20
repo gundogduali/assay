@@ -1,0 +1,21 @@
+# Harness test fixture: adjudications of a hand-written file. Two of its
+# reports are left without one, so that a run has something to list.
+adjudications:
+  - fingerprint: e45701483f25cdd5c12fb9473384ea6c02312757027bb4ad94ec8134313a91dc
+    rule: avoid_non_null_assertion
+    file: lib/stock.dart
+    line: 42
+    text: "int remarkLength() => remark == null ? 0 : remark!.length;"
+    verdict: false_positive
+    note: The value was compared with null in the same expression.
+    adjudicated_by: harness-test-fixture
+    adjudicated_on: 2026-11-20
+  - fingerprint: bc22ecc1bddea661930c98970f1abb9480b77dae3848b35ce781868aaef76cc7
+    rule: no_placeholder_implementation
+    file: lib/stock.dart
+    line: 45
+    text: "int value() => throw UnimplementedError();"
+    verdict: real_defect
+    note: The method was never written.
+    adjudicated_by: harness-test-fixture
+    adjudicated_on: 2026-11-20

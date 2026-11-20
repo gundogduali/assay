@@ -1,0 +1,24 @@
+# Harness test fixture: labels of a hand-written file, not of a corpus sample.
+complete: true
+labels:
+  - file: lib/stock.dart
+    start_line: 12
+    end_line: 12
+    class: forced_non_null
+    note: An article the shop does not have makes this throw.
+    labelled_by: harness-test-fixture
+    labelled_on: 2026-11-20
+  - file: lib/stock.dart
+    start_line: 21
+    end_line: 25
+    class: swallowed_error
+    note: Text that is no number reads as zero and nobody hears of it.
+    labelled_by: harness-test-fixture
+    labelled_on: 2026-11-20
+  - file: lib/stock.dart
+    start_line: 31
+    end_line: 36
+    class: swallowed_error
+    note: The error is put in a variable nothing reads.
+    labelled_by: harness-test-fixture
+    labelled_on: 2026-11-20

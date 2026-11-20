@@ -1,0 +1,14 @@
+# Harness test fixture: the defect classes the fixture's labels use. The list
+# of the corpus is `corpus/defect_classes.yaml`.
+classes:
+  forced_non_null: A value that can be null is used as if it could not.
+  untyped_value: A value is handled as dynamic.
+  swallowed_error: An error is caught and dropped.
+  placeholder_implementation: A body that was left unwritten.
+  unjustified_suppression: A diagnostic is silenced with no reason given.
+rules:
+  avoid_dynamic: [untyped_value]
+  avoid_non_null_assertion: [forced_non_null]
+  avoid_swallowed_errors: [swallowed_error]
+  no_placeholder_implementation: [placeholder_implementation]
+  suppression_requires_justification: [unjustified_suppression]

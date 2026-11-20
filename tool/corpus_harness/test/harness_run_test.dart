@@ -1,0 +1,292 @@
+import 'dart:io';
+
+import 'package:assay/assay.dart';
+import 'package:assay_cli/assay_cli.dart';
+import 'package:corpus_harness/corpus_harness.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import 'support/fixture_corpus.dart';
+
+/// One run of the harness in [work], a directory that holds a corpus as the
+/// directory `corpus`.
+Future<({int exitCode, String out, String err})> run(
+  String work,
+  List<String> arguments,
+) async {
+  final out = StringBuffer();
+  final err = StringBuffer();
+  final exitCode = await runCorpusHarness(
+    arguments,
+    workingDirectory: work,
+    out: out,
+    err: err,
+    today: () => DateTime(2026, 3, 9),
+  );
+  return (exitCode: exitCode, out: '$out', err: '$err');
+}
+
+/// The measurement tables written so far in the corpus of [work], by file
+/// name.
+Map<String, String> tablesIn(String work) {
+  final directory = Directory(p.join(work, 'corpus', 'measurements'));
+  if (!directory.existsSync()) return const {};
+  return {
+    for (final file in directory.listSync().whereType<File>())
+      p.basename(file.path): file.readAsStringSync(),
+  };
+}
+
+/// The row of [rule] in [table], cell by cell.
+List<String> rowOf(String table, String rule) => table
+    .split('\n')
+    .singleWhere((line) => line.startsWith('| `$rule` |'))
+    .split('|')
+    .map((cell) => cell.trim())
+    .toList();
+
+void main() {
+  group('validate', () {
+    test('accepts the harness test fixture', () async {
+      final work = await copyOfFixtureCorpus();
+
+      final result = await run(work, ['validate']);
+
+      expect(result.exitCode, HarnessExitCodes.done);
+      expect(result.out, contains('1 corpus tasks, 1 corpus samples'));
+      expect(result.err, isEmpty);
+    });
+
+    test('names every problem by its file and fails', () async {
+      final work = await copyOfFixtureCorpus();
+      File(
+        p.join(work, 'corpus', fixtureSample, 'provenance.yaml'),
+      ).deleteSync();
+
+      final result = await run(work, ['validate']);
+
+      expect(result.exitCode, HarnessExitCodes.corpusNotValid);
+      expect(
+        result.err,
+        contains('corpus/$fixtureSample/provenance.yaml: The file is missing.'),
+      );
+    });
+
+    test('takes the corpus directory as an option', () async {
+      final result = await run(repositoryRoot(), [
+        'validate',
+        '--corpus',
+        p.relative(fixtureCorpus(), from: repositoryRoot()),
+      ]);
+
+      expect(result.exitCode, HarnessExitCodes.done);
+    });
+  });
+
+  group('measure', () {
+    test('writes one table with the assay version and the corpus state, '
+        'named by the day and the corpus state', () async {
+      final work = await copyOfFixtureCorpus();
+      final state = corpusStateOf(p.join(work, 'corpus'));
+
+      final result = await run(work, ['measure']);
+
+      expect(result.exitCode, HarnessExitCodes.done);
+      final tables = tablesIn(work);
+      expect(tables.keys, ['2026-03-09-${state.substring(0, 12)}.md']);
+      final table = tables.values.single;
+      expect(table, contains('| assay version | $assayVersion |'));
+      expect(table, contains('| Corpus state | `$state` |'));
+      expect(result.out, contains(table));
+    });
+
+    test('has a row for every rule of the rule registry', () async {
+      final work = await copyOfFixtureCorpus();
+
+      await run(work, ['measure']);
+
+      final table = tablesIn(work).values.single;
+      for (final rule in ruleRegistry.rules) {
+        expect(rowOf(table, rule.name)[2], rule.tier.name);
+      }
+    });
+
+    test(
+      'counts a report on a label as true, takes the adjudications by '
+      'fingerprint and says which conditions of the ship gate fail',
+      () async {
+        final work = await copyOfFixtureCorpus();
+
+        await run(work, ['measure']);
+
+        // The fixture has two reports of this rule: one on a label, one
+        // adjudicated as a false positive.
+        final row = rowOf(
+          tablesIn(work).values.single,
+          'avoid_non_null_assertion',
+        );
+        expect(row.sublist(3, 8), ['2', '1', '0', '1', '0']);
+        expect(row[8], '50.0% (1 of 2)');
+        expect(row[9], '100.0% (1 of 1)');
+        expect(
+          row[10],
+          'not met: fewer than 10 reports; false-positive rate above 5%',
+        );
+      },
+    );
+
+    test('lists every report that lacks an adjudication as an entry to '
+        'fill in, and no longer once the entry is filled in', () async {
+      final work = await copyOfFixtureCorpus();
+      final adjudications = File(
+        p.join(work, 'corpus', fixtureSample, 'adjudications.yaml'),
+      );
+
+      final first = await run(work, ['measure']);
+
+      expect(first.out, contains('2 reports lack an adjudication.'));
+      expect(first.out, contains('corpus/$fixtureSample/adjudications.yaml'));
+      final entry = RegExp(
+        r'  - fingerprint: [0-9a-f]{64}\n'
+        r'    rule: avoid_dynamic\n'
+        r'    file: lib/stock\.dart\n'
+        r'    line: 15\n'
+        r'    text: "void add\(String article, dynamic amount\) \{"\n'
+        r'    verdict:\n'
+        r'    note:\n'
+        r'    adjudicated_by:\n'
+        r'    adjudicated_on:\n',
+      ).firstMatch(first.out)?[0];
+      expect(entry, isNotNull);
+
+      adjudications.writeAsStringSync(
+        (entry ?? '')
+            .replaceFirst('verdict:', 'verdict: real_defect')
+            .replaceFirst('note:', 'note: The amount is always a number.')
+            .replaceFirst('adjudicated_by:', 'adjudicated_by: a-test')
+            .replaceFirst('adjudicated_on:', 'adjudicated_on: 2026-03-09'),
+        mode: FileMode.append,
+      );
+      final second = await run(work, ['measure']);
+
+      expect(second.out, contains('1 reports lack an adjudication.'));
+      expect(second.out, isNot(contains('rule: avoid_dynamic')));
+      final row = rowOf(second.out, 'avoid_dynamic');
+      expect(row.sublist(3, 8), ['1', '0', '1', '0', '0']);
+    });
+
+    test('still finds an adjudication after the code above its report has '
+        'moved', () async {
+      final work = await copyOfFixtureCorpus();
+      final source = File(
+        p.join(work, 'corpus', fixtureSample, 'package', 'lib', 'stock.dart'),
+      );
+      final before = await run(work, ['measure']);
+
+      source.writeAsStringSync(
+        '// A line.\n// Another line.\n${source.readAsStringSync()}',
+      );
+      // The labels name lines, so they move with the code; the
+      // adjudications are left as they are.
+      final labels = File(p.join(work, 'corpus', fixtureSample, 'labels.yaml'));
+      labels.writeAsStringSync(
+        labels.readAsStringSync().replaceAllMapped(
+          RegExp(r'(start_line|end_line): (\d+)'),
+          (match) => '${match[1]}: ${int.parse(match[2] ?? '') + 2}',
+        ),
+      );
+      final after = await run(work, ['measure']);
+
+      for (final rule in ruleRegistry.rules) {
+        expect(
+          rowOf(after.out, rule.name),
+          rowOf(before.out, rule.name),
+          reason: rule.name,
+        );
+      }
+    });
+
+    test('measures nothing when the corpus is not valid', () async {
+      final work = await copyOfFixtureCorpus();
+      File(p.join(work, 'corpus', fixtureSample, 'labels.yaml')).deleteSync();
+
+      final result = await run(work, ['measure']);
+
+      expect(result.exitCode, HarnessExitCodes.corpusNotValid);
+      expect(result.err, contains('labels.yaml: The file is missing.'));
+      expect(tablesIn(work), isEmpty);
+    });
+
+    test('lists a file that does not compile as not judged', () async {
+      final work = await copyOfFixtureCorpus();
+      File(
+        p.join(work, 'corpus', fixtureSample, 'package', 'lib', 'broken.dart'),
+      ).writeAsStringSync('int broken() => "text";\n');
+
+      final result = await run(work, ['measure']);
+
+      expect(result.exitCode, HarnessExitCodes.done);
+      expect(
+        result.out,
+        contains('- `corpus/$fixtureSample/package/lib/broken.dart`, line 1: '),
+      );
+    });
+  });
+
+  test('a sample package with no options file of its own is judged where '
+      'it is, although the repository around it excludes it from '
+      'analysis', () async {
+    final corpus = readCorpus(
+      fixtureCorpus(),
+      ruleNames: [for (final rule in ruleRegistry.rules) rule.name],
+    ).corpus;
+
+    final judged = await judgeSample(
+      corpus.samples.single,
+      corpusRoot: fixtureCorpus(),
+      rules: ruleRegistry,
+    );
+
+    expect(judged.notJudged, isEmpty);
+    expect(
+      {for (final report in judged.reports) report.rule},
+      {for (final rule in ruleRegistry.rules) rule.name},
+    );
+  });
+
+  test('is used wrongly with a command it does not have', () async {
+    final result = await run(repositoryRoot(), ['publish']);
+
+    expect(result.exitCode, HarnessExitCodes.usageError);
+  });
+
+  group('the corpus state', () {
+    test('is the same for the same files in another place', () async {
+      final one = await copyOfFixtureCorpus();
+      final other = await copyOfFixtureCorpus();
+
+      expect(
+        corpusStateOf(p.join(one, 'corpus')),
+        corpusStateOf(p.join(other, 'corpus')),
+      );
+    });
+
+    test('changes with a label, and not with a measurement table or with '
+        'what a tool leaves behind', () async {
+      final work = await copyOfFixtureCorpus();
+      final corpus = p.join(work, 'corpus');
+      final before = corpusStateOf(corpus);
+
+      await run(work, ['measure']);
+      File(p.join(corpus, fixtureSample, 'package', '.dart_tool', 'x.json'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{}');
+      expect(corpusStateOf(corpus), before);
+
+      File(
+        p.join(corpus, fixtureSample, 'labels.yaml'),
+      ).writeAsStringSync('complete: true\nlabels: []\n');
+      expect(corpusStateOf(corpus), isNot(before));
+    });
+  });
+}

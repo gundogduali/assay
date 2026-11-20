@@ -1,0 +1,6 @@
+# Harness test fixture: not a corpus task.
+id: harness-test-fixture
+number: 1
+title: Harness test fixture, not a corpus task
+kind: dart
+starter: false

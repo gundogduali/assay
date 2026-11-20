@@ -11,3 +11,10 @@ analyzer:
     # assay's own engine inside each of them.
     - packages/assay/test/fixtures/**
     - packages/assay_cli/test/fixtures/**
+    # The harness test fixture is hand-written with defects on purpose.
+    - tool/corpus_harness/test/fixtures/**
+    # A corpus sample is an agent's output, kept as it was written, and a
+    # starter project is a package of its own, three of them Flutter ones.
+    # The corpus harness judges the samples; nothing analyzes them from here.
+    - corpus/samples/**
+    - corpus/tasks/*/starter/**

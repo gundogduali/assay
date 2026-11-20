@@ -1,5 +1,7 @@
 name: assay_workspace
-description: The pub workspace that holds the assay and assay_cli packages.
+description: >-
+  The pub workspace that holds the assay and assay_cli packages and the
+  corpus harness.
 publish_to: none
 
 environment:
@@ -8,3 +10,4 @@ environment:
 workspace:
   - packages/assay
   - packages/assay_cli
+  - tool/corpus_harness

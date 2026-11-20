@@ -1,0 +1,6 @@
+name: harness_test_fixture
+description: A harness test fixture, written by hand. It is not a corpus sample.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0

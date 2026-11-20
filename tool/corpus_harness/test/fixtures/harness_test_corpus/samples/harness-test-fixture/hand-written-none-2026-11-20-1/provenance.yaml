@@ -1,0 +1,7 @@
+# Harness test fixture: written by hand, by no agent and no model.
+task: harness-test-fixture
+agent: hand-written
+agent_version: "none"
+provider: none
+model: none
+date: 2026-11-20
