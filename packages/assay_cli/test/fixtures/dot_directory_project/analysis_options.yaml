@@ -1,4 +1,6 @@
 # This fixture adopts the core preset through its development variant, which
 # loads assay's plugin by path. The directory `lib/.impl` holds a Dart file
-# that `lib/main.dart` imports.
+# that `lib/main.dart` imports. The directory `.history`, directly under the
+# project root, holds a copy of a file as an editor keeps it; it is not
+# source of the project.
 include: ../../../../../development_variants/core.yaml

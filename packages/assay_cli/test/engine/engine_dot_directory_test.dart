@@ -5,10 +5,13 @@ import 'package:test/test.dart';
 
 import '../support/memory_project.dart';
 
-/// A Dart file of the project is judged wherever it is: a leading dot in the
-/// name of its directory, or in its own name, hides it from the analyzer's
-/// listing of a project and not from assay's engine. Only the directories of
-/// tools and of version control stay out.
+/// A Dart file inside a source directory of the project is judged wherever
+/// it is there: a leading dot in the name of a directory below `lib`, or in
+/// its own name, hides it from the analyzer's listing of a project and not
+/// from assay's engine. What stays out are the directories directly under
+/// the project root whose name starts with a dot, which hold what editors
+/// and tools keep beside the source, and the directories of tools and of
+/// version control at any depth.
 void main() {
   final rules = RuleRegistry(const [AvoidDynamic(), AvoidNonNullAssertion()]);
 
@@ -145,11 +148,68 @@ analyzer:
     });
   });
 
+  group('the engine, on a project with Dart files in directories directly '
+      'under the project root whose name starts with a dot,', () {
+    const besideTheSource = {
+      // The local history of an editor: copies of the project's own files.
+      '.history/lib/main_20261120.dart': violating,
+      // A checkout of an SDK that a tool keeps in the project.
+      '.flutter/packages/flutter/lib/widgets.dart': violating,
+      '.idea/scratches/scratch.dart': violating,
+      '.config/.nested/deep.dart': violating,
+      '.scratch.d/notes.dart': 'this is not Dart at all',
+    };
+
+    test('judges none of them, whatever the directory is named, and does '
+        'not fail on what does not compile there', () async {
+      final result = await judge(besideTheSource);
+
+      expect(result.files.map((file) => file.path), [
+        'lib/.impl/hidden.dart',
+        'lib/main.dart',
+      ]);
+      expect(result.compileErrors, isEmpty);
+      expect(result.violations.map(place), violationsInHidden);
+    });
+
+    test('judges nothing for such a path among the paths it is given, as '
+        'for a path in a directory of tools', () async {
+      final result = await judge(
+        besideTheSource,
+        paths: ['.history', '.flutter/packages/flutter/lib/widgets.dart'],
+      );
+
+      expect(result.files, isEmpty);
+      expect(result.violations, isEmpty);
+      expect(result.verdict, Verdict.pass);
+    });
+
+    test('still judges a directory whose name starts with a dot below a '
+        'directory that has no such name, and a Dart file directly under '
+        'the project root whose own name starts with a dot', () async {
+      final result = await judge({
+        ...besideTheSource,
+        'example/.generated/routes.dart': violating,
+        'tool/.cache/x/.y/deep.dart': violating,
+        '.hidden.dart': violating,
+      });
+
+      expect(result.files.map((file) => file.path), [
+        '.hidden.dart',
+        'example/.generated/routes.dart',
+        'lib/.impl/hidden.dart',
+        'lib/main.dart',
+        'tool/.cache/x/.y/deep.dart',
+      ]);
+    });
+  });
+
   group('the engine, on a project with Dart files in the directories of '
       'tools and of version control,', () {
     const notOfTheProject = {
       '.dart_tool/build/generated/registrant.dart': violating,
       'example/.dart_tool/build/generated/registrant.dart': violating,
+      'packages/inner/.git/hooks/check.dart': violating,
       '.git/hooks/check.dart': violating,
       '.hg/store/check.dart': violating,
       '.svn/pristine/check.dart': violating,

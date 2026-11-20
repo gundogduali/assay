@@ -33,6 +33,11 @@ final class Project {
   /// they are in it: what a tool or a version-control system keeps there is
   /// not the project's source, although it can be Dart code.
   ///
+  /// Directly under the project root every directory whose name starts with
+  /// a dot is left out, these among them (see [dartFiles]). The names matter
+  /// below that, inside a source directory, where a directory whose name
+  /// starts with a dot is otherwise source.
+  ///
   /// They are the directory of the Dart and Flutter tools, with what code
   /// generators build; a package cache that is kept inside the project; the
   /// Flutter SDK that a version manager links into the project; the links
@@ -134,24 +139,38 @@ final class Project {
   );
 
   /// The absolute paths of the Dart files of the project, in the order of
-  /// their relative paths: every Dart file below the project root that is
-  /// not in one of the [directoriesOfTools].
+  /// their relative paths: every Dart file below the project root, except
+  /// in two kinds of directory. One is a directory directly under the
+  /// project root whose name starts with a dot, whatever the name is. The
+  /// other is one of the [directoriesOfTools], wherever it is.
+  ///
+  /// A directory directly under the project root whose name starts with a
+  /// dot is not a source directory of the project: it is where an editor
+  /// keeps its local history, a tool its checkout of an SDK, a person a
+  /// scratch area. The Dart files there can be copies of the project's own,
+  /// and they are nobody's to fix. A directory whose name starts with a dot
+  /// inside a source directory, such as `lib/.impl`, is source like the
+  /// files beside it and is listed, and so is a Dart file whose own name
+  /// starts with a dot.
   ///
   /// The files are found on the file system and not asked of the analyzer,
   /// for two reasons. The analyzer leaves out what any options file excludes
   /// from analysis, a nested one included, and a nested options file cannot
   /// configure assay. And the analyzer leaves out every file whose name, or
   /// the name of a directory above it, starts with a dot, although such a
-  /// file is source of the project like any other: another file can import
-  /// it. What the root options file excludes is taken out by the excluded
-  /// paths of the configuration, see [exclusionsOf].
+  /// file inside a source directory is source of the project like any
+  /// other: another file can import it. What the root options file excludes
+  /// is taken out by the excluded paths of the configuration, see
+  /// [exclusionsOf].
   ///
   /// Here the two hosts differ. The analyzer host reports nothing in a file
   /// that a nested options file excludes from analysis, nothing below a
   /// nested options file that does not carry the rule map, and nothing in a
   /// file that a leading dot hides: the analyzer applies its exclusions and
   /// the rule map itself, by the options file nearest to a file, and does
-  /// not analyze what a leading dot hides.
+  /// not analyze what a leading dot hides. On a directory directly under
+  /// the project root whose name starts with a dot the two hosts agree:
+  /// neither judges it.
   List<String> dartFiles() {
     final files = <String>[];
     _addDartFilesIn(_analyzed.getFolder(root), {}, files);
@@ -172,9 +191,12 @@ final class Project {
       // A directory that cannot be read holds nothing to judge.
       return;
     }
+    final isRoot = folder.path == root;
     for (final child in children) {
       if (child is Folder) {
-        if (directoriesOfTools.contains(child.shortName)) continue;
+        final name = child.shortName;
+        if (directoriesOfTools.contains(name)) continue;
+        if (isRoot && name.startsWith('.')) continue;
         _addDartFilesIn(child, entered, files);
       } else if (pathContext.extension(child.path) == '.dart') {
         files.add(child.path);

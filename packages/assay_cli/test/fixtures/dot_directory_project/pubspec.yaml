@@ -1,7 +1,8 @@
 name: dot_directory_project
 description: >-
-  A fixture project with a Dart file in a directory whose name starts with a
-  dot, judged by both hosts.
+  A fixture project with a Dart file in a directory below `lib` whose name
+  starts with a dot, and one in such a directory directly under the project
+  root, judged by both hosts.
 publish_to: none
 
 environment:

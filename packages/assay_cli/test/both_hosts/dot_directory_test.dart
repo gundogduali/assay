@@ -1,12 +1,17 @@
-/// Both hosts on a fixture project with a Dart file in a directory whose
-/// name starts with a dot: assay's engine through `check`, and the analyzer
-/// host through the standard analysis command.
+/// Both hosts on a fixture project with Dart files in directories whose name
+/// starts with a dot: assay's engine through `check`, and the analyzer host
+/// through the standard analysis command.
 ///
-/// Here the two hosts differ. assay's engine finds the files of a project
-/// itself and judges such a file like any other, because another file can
-/// import it. The analyzer does not analyze a file whose name, or the name
-/// of a directory above it, starts with a dot, so assay's plugin is never
-/// asked about it.
+/// Inside a source directory the two hosts differ. assay's engine finds the
+/// files of a project itself and judges a file in `lib/.impl` like any
+/// other, because another file can import it. The analyzer does not analyze
+/// a file whose name, or the name of a directory above it, starts with a
+/// dot, so assay's plugin is never asked about it.
+///
+/// Directly under the project root the two hosts agree. A directory there
+/// whose name starts with a dot, such as the local history of an editor in
+/// `.history`, is no source directory of the project, and neither host
+/// judges it.
 ///
 /// These tests are slow: the analysis server compiles assay's plugin on
 /// first use.
@@ -36,6 +41,18 @@ void main() {
       ]);
       expect(checked.result['summary'], containsPair('filesJudged', 2));
       expect(checked.exitCode, 1);
+    });
+
+    test('neither host judges the file in a directory directly under the '
+        'project root whose name starts with a dot', () {
+      const inHistory = '.history/lib/main_20261120.dart';
+
+      expect(
+        checked.result['files'],
+        isNot(contains(containsPair('path', inHistory))),
+      );
+      expect(checked.violations, isNot(contains(contains(inHistory))));
+      expect(analyzed.diagnostics, isNot(contains(contains(inHistory))));
     });
 
     // The documented difference between the two hosts on what a leading dot

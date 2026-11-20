@@ -312,6 +312,22 @@ plugins:
       );
     });
 
+    test('judges nothing, and passes, when it is given a path in a '
+        'directory directly under the project root whose name starts with '
+        'a dot', () async {
+      for (final path in ['.history', '.history/lib/main_20261120.dart']) {
+        final run = await _check('dot_directory_project', arguments: [path]);
+
+        expect(run.exitCode, 0, reason: path);
+        expect(
+          run.out,
+          'check of the given paths: pass. 0 blocking, 0 advisory; 0 files '
+          'judged, 0 not judged; rules switched off: none.\n',
+          reason: path,
+        );
+      }
+    });
+
     test('exits with 2 on a path that does not exist', () async {
       final run = await _check(
         'violating_project',
