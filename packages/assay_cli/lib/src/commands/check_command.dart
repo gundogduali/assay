@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:assay/assay.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/engine/engine.dart';
@@ -48,26 +47,18 @@ final class CheckCommand extends AssayCommand {
 
     final project = Project(environment.workingDirectory);
     try {
-      final configuration = project.readConfiguration(environment.rules);
-      if (configuration.hasErrors) {
-        for (final error in configuration.errors) {
-          environment.err.writeln(_describe(error, project));
-        }
-        return ExitCodes.configurationOrUsageError;
-      }
+      // A configuration in error is judged like any other: the engine then
+      // judges nothing, and the result names the configuration errors.
       final result = await Engine(rules: environment.rules).judge(
         project,
-        configuration,
+        project.readConfiguration(environment.rules),
         paths: [for (final path in arguments.rest) _pathOf(path, project)],
         command: name,
       );
       for (final target in targets) {
         _write(result, target, project);
       }
-      return switch (result.verdict) {
-        Verdict.pass => ExitCodes.pass,
-        Verdict.fail => ExitCodes.fail,
-      };
+      return ExitCodes.of(result);
     } finally {
       await project.dispose();
     }
@@ -103,15 +94,5 @@ final class CheckCommand extends AssayCommand {
     } else {
       File(project.absolutePath(file)).writeAsStringSync(report);
     }
-  }
-
-  /// One line for [error]: the file, the key and what is wrong.
-  static String _describe(ConfigurationError error, Project project) {
-    final path = project.pathOf(error.file);
-    final file = path != null && project.contains(path)
-        ? project.relativePath(path)
-        : '${error.file}';
-    final key = error.key;
-    return ['configuration error', file, ?key, error.message].join(': ');
   }
 }

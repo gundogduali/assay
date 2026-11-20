@@ -1,3 +1,5 @@
+import 'package:assay_cli/src/result/result.dart';
+
 /// The exit codes of the commands that judge.
 abstract final class ExitCodes {
   /// The judgement passes.
@@ -11,4 +13,17 @@ abstract final class ExitCodes {
 
   /// assay could not run.
   static const couldNotRun = 3;
+
+  /// The exit code of a command that judged and found [result]: the one of a
+  /// configuration error when the configuration is in error, and else the
+  /// one of the verdict.
+  static int of(AssayResult result) {
+    if (result.failedBecause.contains(FailureReason.configurationError)) {
+      return configurationOrUsageError;
+    }
+    return switch (result.verdict) {
+      Verdict.pass => pass,
+      Verdict.fail => fail,
+    };
+  }
 }

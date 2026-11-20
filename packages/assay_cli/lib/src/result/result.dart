@@ -1,4 +1,5 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:meta/meta.dart';
 
 /// Whether a judgement passes.
@@ -16,7 +17,10 @@ enum FailureReason {
   blockingViolation('blocking_violation'),
 
   /// A file does not compile.
-  compileError('compile_error');
+  compileError('compile_error'),
+
+  /// The configuration is in error, so nothing is judged.
+  configurationError('configuration_error');
 
   const FailureReason(this.key);
 
@@ -85,22 +89,45 @@ final class CompileError {
   final String message;
 }
 
-/// One violation in a result: what the rule returned, with the rule's tier
-/// and the file as the result names it.
+/// What a violation in a result comes from.
+enum ViolationSource {
+  /// A rule of assay, judged by assay's engine.
+  assay('assay'),
+
+  /// The standard analysis command: an SDK lint, or a warning of the
+  /// analyzer's own.
+  sdk('sdk'),
+
+  /// A cross-file check.
+  crossFile('cross_file');
+
+  const ViolationSource(this.key);
+
+  /// The name of the source in the result schema.
+  final String key;
+}
+
+/// One violation in a result: what the rule returned, with the rule's tier,
+/// the file as the result names it and the fingerprint of the violation.
 @immutable
 final class ResultViolation {
   /// Creates a violation of the rule named [rule].
   const ResultViolation({
     required this.rule,
+    required this.source,
     required this.tier,
     required this.file,
     required this.range,
     required this.message,
     required this.howToFix,
+    required this.fingerprint,
   });
 
   /// The name of the rule that is violated.
   final String rule;
+
+  /// What the violation comes from.
+  final ViolationSource source;
 
   /// The tier of that rule.
   final Tier tier;
@@ -116,6 +143,10 @@ final class ResultViolation {
 
   /// One line that says how to fix the violation.
   final String howToFix;
+
+  /// The identity by which the violation is recognised again after the code
+  /// around it has moved.
+  final Fingerprint fingerprint;
 
   @override
   String toString() => '$rule at $file:$range: $message';
@@ -134,15 +165,42 @@ final class ResultSuppression {
   final Suppression suppression;
 }
 
+/// One configuration error, as a result names it.
+@immutable
+final class ResultConfigurationError {
+  /// Creates the record of a configuration error.
+  const ResultConfigurationError({
+    required this.file,
+    required this.key,
+    required this.message,
+  });
+
+  /// The options file the entry in error is written in: its path relative to
+  /// the project root, with forward slashes, or its address when the file is
+  /// outside the project.
+  final String file;
+
+  /// The key of the entry, its parts joined by dots, such as
+  /// `assay.rules.avoid_dynamic.enabled`. `null` when the file as a whole is
+  /// in error.
+  final String? key;
+
+  /// What is wrong and what to do about it, in one line.
+  final String message;
+}
+
 /// The configuration a judgement was made under, as a result names it.
 @immutable
 final class ResultConfiguration {
-  /// Creates the record of a configuration.
-  const ResultConfiguration({
+  /// Creates the record of a configuration. Its lists are kept in the order
+  /// given.
+  ResultConfiguration({
     required this.optionsFile,
     required this.preset,
-    required this.rulesOff,
-  });
+    required Iterable<String> rulesOff,
+    required Iterable<ResultConfigurationError> errors,
+  }) : rulesOff = List.unmodifiable(rulesOff),
+       errors = List.unmodifiable(errors);
 
   /// The project's root options file, relative to the project root.
   final String optionsFile;
@@ -153,6 +211,9 @@ final class ResultConfiguration {
 
   /// The names of the rules that the project switched off.
   final List<String> rulesOff;
+
+  /// Every configuration error. When there is one, nothing is judged.
+  final List<ResultConfigurationError> errors;
 }
 
 /// What one judgement found: the one in-memory result that every reporter is
@@ -196,7 +257,7 @@ final class AssayResult {
 
   /// The violations that a suppression hides. They are no part of
   /// [violations] and of no count; they are kept so that they can be reported
-  /// on.
+  /// on. The ordinal of their fingerprints counts among them alone.
   final List<ResultViolation> hiddenViolations;
 
   /// Every suppression in the judged files.
@@ -218,10 +279,11 @@ final class AssayResult {
   List<FailureReason> get failedBecause => [
     if (blocking > 0) FailureReason.blockingViolation,
     if (filesNotJudged > 0) FailureReason.compileError,
+    if (configuration.errors.isNotEmpty) FailureReason.configurationError,
   ];
 
-  /// Whether the judgement passes: it fails on a blocking violation and on a
-  /// file that does not compile.
+  /// Whether the judgement passes: it fails on a blocking violation, on a
+  /// file that does not compile and on a configuration error.
   Verdict get verdict => failedBecause.isEmpty ? Verdict.pass : Verdict.fail;
 
   int _filesWith(FileStatus status) =>

@@ -80,3 +80,43 @@ final class ReportIntVariables extends Rule {
     ];
   }
 }
+
+/// An advisory test rule that reports every file as a whole: a violation
+/// with no meaningful line.
+final class ReportEveryFile extends Rule {
+  /// Creates the rule.
+  const ReportEveryFile();
+
+  @override
+  String get name => 'report_every_file';
+
+  @override
+  Tier get tier => Tier.advisory;
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  String get message => 'The file is reported.';
+
+  @override
+  String get howToFix => 'Delete the file.';
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
+      [
+        Violation(
+          rule: name,
+          file: unit.path,
+          range: const ViolationRange(
+            startLine: 1,
+            startColumn: 1,
+            endLine: 1,
+            endColumn: 1,
+          ),
+          message: message,
+          howToFix: howToFix,
+          isOfWholeFile: true,
+        ),
+      ];
+}

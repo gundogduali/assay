@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "assay.result/1",
+  "description": "What one judgement of assay found: the result that the JSON reporter writes. Within schema version 1 a field may be added, so a reader accepts fields it does not know. Removing a field, or changing what a field means, takes a new schema version.",
+  "type": "object",
+  "required": [
+    "schema",
+    "tool",
+    "command",
+    "scope",
+    "verdict",
+    "failedBecause",
+    "config",
+    "summary",
+    "files",
+    "compileErrors",
+    "violations",
+    "suppressions",
+    "configurationChanges"
+  ],
+  "properties": {
+    "schema": {
+      "description": "The name and the version of this schema.",
+      "const": "assay.result/1"
+    },
+    "tool": {
+      "description": "The tool that wrote the result.",
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"const": "assay"},
+        "version": {
+          "description": "The version of assay's command-line program.",
+          "type": "string"
+        }
+      }
+    },
+    "command": {
+      "description": "The command that judged.",
+      "enum": ["check", "gate", "cross-file", "metrics"]
+    },
+    "scope": {
+      "description": "What the judgement covers: the whole project, the changed files, or the paths the command was given.",
+      "enum": ["project", "changed", "paths"]
+    },
+    "verdict": {
+      "description": "Whether the judgement passes. It fails when `failedBecause` is not empty.",
+      "enum": ["pass", "fail"]
+    },
+    "failedBecause": {
+      "description": "The ways in which the judgement fails. Empty when it passes.",
+      "type": "array",
+      "items": {
+        "enum": [
+          "blocking_violation",
+          "compile_error",
+          "baseline_growth",
+          "configuration_error"
+        ]
+      }
+    },
+    "config": {
+      "description": "The configuration the judgement was made under.",
+      "type": "object",
+      "required": ["optionsFile", "preset", "rulesOff", "errors"],
+      "properties": {
+        "optionsFile": {
+          "description": "The project's root options file, relative to the project root.",
+          "type": "string"
+        },
+        "preset": {
+          "description": "The adopted preset, or null when the rules that are on are not those of a preset.",
+          "enum": ["core", "recommended", "strict", null]
+        },
+        "rulesOff": {
+          "description": "The names of the rules that the project switched off.",
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "errors": {
+          "description": "Every configuration error. When there is one, nothing is judged and `failedBecause` holds `configuration_error`.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "key", "message"],
+            "properties": {
+              "file": {
+                "description": "The options file the entry in error is written in: relative to the project root with forward slashes, or its address when it is outside the project.",
+                "type": "string"
+              },
+              "key": {
+                "description": "The key of the entry, its parts joined by dots, or null when the file as a whole is in error.",
+                "type": ["string", "null"]
+              },
+              "message": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "summary": {
+      "description": "The counts of the result.",
+      "type": "object",
+      "required": [
+        "filesJudged",
+        "filesNotJudged",
+        "blocking",
+        "advisory",
+        "newSuppressions",
+        "inBaseline",
+        "crossFile"
+      ],
+      "properties": {
+        "filesJudged": {"type": "integer", "minimum": 0},
+        "filesNotJudged": {
+          "description": "The files that do not compile.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "blocking": {
+          "description": "The violations of the blocking tier.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "advisory": {
+          "description": "The violations of the advisory tier.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "newSuppressions": {"type": "integer", "minimum": 0},
+        "inBaseline": {
+          "description": "The violations whose fingerprint is in the baseline.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "crossFile": {
+          "description": "The violations that come from a cross-file check.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "files": {
+      "description": "Every file the judgement covers. A file in an excluded path is not among them.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "changed", "status"],
+        "properties": {
+          "path": {
+            "description": "Relative to the project root, with forward slashes.",
+            "type": "string"
+          },
+          "changed": {
+            "description": "Whether the file is a changed file of the change under judgement.",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "`not_judged` for a file that does not compile: its compile errors are reported and no rule is applied to it.",
+            "enum": ["judged", "not_judged"]
+          }
+        }
+      }
+    },
+    "compileErrors": {
+      "description": "The compile errors of the files that are not judged.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "range", "code", "message"],
+        "properties": {
+          "file": {"type": "string"},
+          "range": {"$ref": "#/$defs/range"},
+          "code": {
+            "description": "The analyzer's name of the diagnostic.",
+            "type": "string"
+          },
+          "message": {"type": "string"}
+        }
+      }
+    },
+    "violations": {
+      "description": "The violations in the judged files. A violation that a suppression hides is not among them.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule",
+          "source",
+          "tier",
+          "file",
+          "range",
+          "message",
+          "howToFix",
+          "fingerprint",
+          "baseline",
+          "fixAvailable"
+        ],
+        "properties": {
+          "rule": {
+            "description": "The name of the rule, the SDK lint or the cross-file check that is violated.",
+            "type": "string"
+          },
+          "source": {
+            "description": "`assay` for a rule of assay, `sdk` for what the standard analysis command reports, `cross_file` for a cross-file check.",
+            "enum": ["assay", "sdk", "cross_file"]
+          },
+          "tier": {"enum": ["blocking", "advisory"]},
+          "file": {
+            "description": "Relative to the project root, with forward slashes.",
+            "type": "string"
+          },
+          "range": {"$ref": "#/$defs/range"},
+          "message": {"type": "string"},
+          "howToFix": {
+            "description": "One line that says how to fix the violation.",
+            "type": "string"
+          },
+          "fingerprint": {
+            "description": "The identity by which the violation is recognised again after the code around it has moved: the SHA-256 digest, in hexadecimal, of the rule, the file, the SHA-256 digest of the normalised text of the line the violation starts on, and the ordinal of the violation among those of the same rule in the same file with the same line digest.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "baseline": {
+            "description": "`known` when the fingerprint is in the baseline, `new` when a baseline was consulted and it is not, null when the baseline does not apply to the violation.",
+            "enum": ["new", "known", null]
+          },
+          "fixAvailable": {
+            "description": "Whether the rule has a fix for the violation.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "suppressions": {
+      "description": "Every suppression in the judged files.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "line", "scope", "codes", "justified", "new"],
+        "properties": {
+          "file": {"type": "string"},
+          "line": {
+            "description": "The one-based line the suppression comment starts on.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "scope": {
+            "description": "Whether the suppression is for one location or for the whole file.",
+            "enum": ["line", "file"]
+          },
+          "codes": {
+            "description": "The codes the suppression names, as written.",
+            "type": "array",
+            "items": {"type": "string"}
+          },
+          "justified": {
+            "description": "Whether a justification stands on the line directly above.",
+            "type": "boolean"
+          },
+          "new": {
+            "description": "Whether the suppression was added by the change under judgement.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "configurationChanges": {
+      "description": "The configuration changes made by the change under judgement.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "before", "after"],
+        "properties": {
+          "key": {"type": "string"},
+          "before": {"description": "The value before the change."},
+          "after": {"description": "The value after the change."}
+        }
+      }
+    },
+    "baseline": {
+      "description": "The state of the baseline. Present when the judgement consulted one.",
+      "type": "object",
+      "required": ["file", "size", "removedNow", "growth"],
+      "properties": {
+        "file": {"type": "string"},
+        "size": {"type": "integer", "minimum": 0},
+        "removedNow": {"type": "integer", "minimum": 0},
+        "growth": {"type": "array"}
+      }
+    },
+    "message": {
+      "description": "The text for an AI coding agent, and whether there is anything to hand over. Present in a result of the gate.",
+      "type": "object",
+      "required": ["text", "deliver"],
+      "properties": {
+        "text": {"type": "string"},
+        "deliver": {"type": "boolean"}
+      }
+    },
+    "report": {
+      "description": "Where the full report was written. Present in a result of the gate.",
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": {"type": "string"}
+      }
+    },
+    "metrics": {
+      "description": "The metric values. Present only in the metric report.",
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "range": {
+      "description": "A stretch of source. Lines and columns are one-based; the end is the position directly after the last character.",
+      "type": "object",
+      "required": ["startLine", "startColumn", "endLine", "endColumn"],
+      "properties": {
+        "startLine": {"type": "integer", "minimum": 1},
+        "startColumn": {"type": "integer", "minimum": 1},
+        "endLine": {"type": "integer", "minimum": 1},
+        "endColumn": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}

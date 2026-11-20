@@ -1,0 +1,362 @@
+import 'dart:convert';
+
+import 'package:assay_cli/assay_cli.dart';
+import 'package:test/test.dart';
+
+import '../support/json_schema.dart';
+import '../support/results.dart';
+
+/// The fields of result schema version 1, as the spec gives them: each by
+/// its place, with its type or its allowed values. See [describedFields] for
+/// the notation.
+///
+/// This table is frozen. A field may be added to the description of the
+/// schema, and then to this table. No entry of this table is removed or
+/// changed: that takes a new schema version, with a description and a table
+/// of its own.
+const _fieldsOfVersion1 = {
+  'schema': '="assay.result/1"',
+  'tool': 'object',
+  'tool.name': '="assay"',
+  'tool.version': 'string',
+  'command': 'check | gate | cross-file | metrics',
+  'scope': 'project | changed | paths',
+  'verdict': 'pass | fail',
+  'failedBecause': 'array',
+  'failedBecause[]':
+      'blocking_violation | compile_error | baseline_growth | '
+      'configuration_error',
+  'config': 'object',
+  'config.optionsFile': 'string',
+  'config.preset': 'core | recommended | strict | null',
+  'config.rulesOff': 'array',
+  'config.rulesOff[]': 'string',
+  'config.errors': 'array',
+  'config.errors[].file': 'string',
+  'config.errors[].key': 'string | null',
+  'config.errors[].message': 'string',
+  'summary': 'object',
+  'summary.filesJudged': 'integer >= 0',
+  'summary.filesNotJudged': 'integer >= 0',
+  'summary.blocking': 'integer >= 0',
+  'summary.advisory': 'integer >= 0',
+  'summary.newSuppressions': 'integer >= 0',
+  'summary.inBaseline': 'integer >= 0',
+  'summary.crossFile': 'integer >= 0',
+  'files': 'array',
+  'files[].path': 'string',
+  'files[].changed': 'boolean',
+  'files[].status': 'judged | not_judged',
+  'compileErrors': 'array',
+  'compileErrors[].file': 'string',
+  'compileErrors[].range': 'object',
+  'compileErrors[].range.startLine': 'integer >= 1',
+  'compileErrors[].range.startColumn': 'integer >= 1',
+  'compileErrors[].range.endLine': 'integer >= 1',
+  'compileErrors[].range.endColumn': 'integer >= 1',
+  'compileErrors[].code': 'string',
+  'compileErrors[].message': 'string',
+  'violations': 'array',
+  'violations[].rule': 'string',
+  'violations[].source': 'assay | sdk | cross_file',
+  'violations[].tier': 'blocking | advisory',
+  'violations[].file': 'string',
+  'violations[].range': 'object',
+  'violations[].range.startLine': 'integer >= 1',
+  'violations[].range.startColumn': 'integer >= 1',
+  'violations[].range.endLine': 'integer >= 1',
+  'violations[].range.endColumn': 'integer >= 1',
+  'violations[].message': 'string',
+  'violations[].howToFix': 'string',
+  'violations[].fingerprint': r'string ~ ^[0-9a-f]{64}$',
+  'violations[].baseline': 'new | known | null',
+  'violations[].fixAvailable': 'boolean',
+  'suppressions': 'array',
+  'suppressions[].file': 'string',
+  'suppressions[].line': 'integer >= 1',
+  'suppressions[].scope': 'line | file',
+  'suppressions[].codes': 'array',
+  'suppressions[].codes[]': 'string',
+  'suppressions[].justified': 'boolean',
+  'suppressions[].new': 'boolean',
+  'configurationChanges': 'array',
+  'configurationChanges[].key': 'string',
+  'configurationChanges[].before': 'any',
+  'configurationChanges[].after': 'any',
+  'baseline': 'optional object',
+  'baseline.file': 'string',
+  'baseline.size': 'integer >= 0',
+  'baseline.removedNow': 'integer >= 0',
+  'baseline.growth': 'array',
+  'message': 'optional object',
+  'message.text': 'string',
+  'message.deliver': 'boolean',
+  'report': 'optional object',
+  'report.path': 'string',
+  'metrics': 'optional object',
+};
+
+void main() {
+  final schema = readResultSchema();
+
+  group('the description of the result schema', () {
+    test('is of the version the JSON reporter writes', () {
+      expect(JsonReporter.schema, 'assay.result/1');
+      expect(schema['title'], JsonReporter.schema);
+    });
+
+    test('has every field of schema version 1, each with the type or the '
+        'values it had when the version was fixed', () {
+      final described = describedFields(schema);
+
+      for (final MapEntry(key: field, value: said)
+          in _fieldsOfVersion1.entries) {
+        expect(
+          described[field],
+          said,
+          reason:
+              'The field `$field` of ${JsonReporter.schema} was removed or '
+              'changed. A removal or a change of meaning takes a new schema '
+              'version; within a version a field can only be added.',
+        );
+      }
+    });
+  });
+
+  group('the comparison with the fields of schema version 1', () {
+    Map<String, Object?> copyOfSchema() =>
+        jsonDecode(jsonEncode(schema)) as Map<String, Object?>;
+
+    Map<String, Object?> violationIn(Map<String, Object?> schema) {
+      final properties = schema['properties']! as Map<String, Object?>;
+      final violations = properties['violations']! as Map<String, Object?>;
+      return violations['items']! as Map<String, Object?>;
+    }
+
+    test('notices a description that lost a field', () {
+      final changed = copyOfSchema();
+      (violationIn(changed)['properties']! as Map<String, Object?>).remove(
+        'fixAvailable',
+      );
+
+      expect(
+        describedFields(changed),
+        isNot(contains('violations[].fixAvailable')),
+      );
+    });
+
+    test('notices a description in which a document may leave a field '
+        'out', () {
+      final changed = copyOfSchema();
+      (violationIn(changed)['required']! as List<Object?>).remove('baseline');
+
+      expect(
+        describedFields(changed)['violations[].baseline'],
+        'optional new | known | null',
+      );
+    });
+
+    test('notices a description in which a field changed its values', () {
+      final changed = copyOfSchema();
+      final properties =
+          violationIn(changed)['properties']! as Map<String, Object?>;
+      (properties['tier']! as Map<String, Object?>)['enum'] = [
+        'blocking',
+        'advisory',
+        'informative',
+      ];
+
+      expect(
+        describedFields(changed)['violations[].tier'],
+        isNot(_fieldsOfVersion1['violations[].tier']),
+      );
+    });
+  });
+
+  group('what the JSON reporter writes', () {
+    final results = {
+      'a result with everything': resultWithEverything(),
+      'a result with nothing': resultOf(),
+      'a result of a project that passes': resultOf(
+        preset: 'strict',
+        files: const [
+          ResultFile(path: 'lib/a.dart', status: FileStatus.judged),
+        ],
+      ),
+    };
+
+    for (final MapEntry(key: name, value: result) in results.entries) {
+      test('matches the description of the schema, for $name', () {
+        expect(mismatches(_written(result), schema), isEmpty);
+      });
+    }
+
+    test('holds no field that the description does not have', () {
+      final described = describedFields(schema).keys.toSet();
+
+      expect(
+        _placesIn(
+          _written(resultWithEverything()),
+        ).toSet().difference(described),
+        isEmpty,
+      );
+    });
+
+    test('holds every field of schema version 1 that a document may not '
+        'leave out, but for the fields no command fills yet', () {
+      final written = _placesIn(_written(resultWithEverything())).toSet();
+      final owed = {
+        for (final MapEntry(key: field, value: said)
+            in _fieldsOfVersion1.entries)
+          if (!said.startsWith('optional ') &&
+              !_isUnderOptional(field) &&
+              !field.endsWith('[]'))
+            field,
+      };
+
+      expect(owed.difference(written), {
+        'configurationChanges[].key',
+        'configurationChanges[].before',
+        'configurationChanges[].after',
+      });
+    });
+  });
+
+  group('the schema test', () {
+    final written = _written(resultWithEverything());
+
+    test('fails when a field is removed', () {
+      for (final place in _placesIn(written)) {
+        final without = _changed(written, place, remove: true);
+
+        expect(
+          mismatches(without, schema),
+          isNotEmpty,
+          reason: 'A result without `$place` matched.',
+        );
+      }
+    });
+
+    test('fails when a field changes its type', () {
+      for (final place in _placesIn(written)) {
+        final changed = _changed(written, place, remove: false);
+
+        expect(
+          mismatches(changed, schema),
+          isNotEmpty,
+          reason: 'A result whose `$place` is a fraction matched.',
+        );
+      }
+    });
+
+    test('fails when a field takes a value the schema does not name', () {
+      Map<String, Object?> violationIn(Map<String, Object?> result) =>
+          (result['violations']! as List<Object?>).first!
+              as Map<String, Object?>;
+      final changes = <void Function(Map<String, Object?> result)>[
+        (result) => result['schema'] = 'assay.result/2',
+        (result) => result['verdict'] = 'passed',
+        (result) => result['scope'] = 'everything',
+        (result) => result['command'] = 'inspect',
+        (result) => (result['failedBecause']! as List<Object?>).add('bad_luck'),
+        (result) => (result['tool']! as Map<String, Object?>)['name'] = 'other',
+        (result) => violationIn(result)['tier'] = 'warning',
+        (result) => violationIn(result)['source'] = 'plugin',
+        (result) => violationIn(result)['baseline'] = 'old',
+        (result) => violationIn(result)['fingerprint'] = 'a867da13',
+        (result) =>
+            (violationIn(result)['range']!
+                    as Map<String, Object?>)['startLine'] =
+                0,
+      ];
+
+      for (final (index, change) in changes.indexed) {
+        final changed = _written(resultWithEverything());
+        change(changed);
+
+        expect(
+          mismatches(changed, schema),
+          hasLength(1),
+          reason: 'Change $index was not noticed.',
+        );
+      }
+    });
+
+    test('allows a field that is added within the version', () {
+      final added = _written(resultWithEverything());
+      added['elapsedMilliseconds'] = 12;
+      ((added['violations']! as List<Object?>).first!
+              as Map<String, Object?>)['documentation'] =
+          'https://assay.invalid/rules/avoid_dynamic';
+
+      expect(mismatches(added, schema), isEmpty);
+    });
+
+    test('refuses a description with a keyword it does not check', () {
+      expect(
+        () => mismatches(<String, Object?>{}, {'maxProperties': 3}),
+        throwsUnsupportedError,
+      );
+    });
+  });
+}
+
+/// What the JSON reporter writes for [result], decoded.
+Map<String, Object?> _written(AssayResult result) =>
+    jsonDecode(const JsonReporter().report(result)) as Map<String, Object?>;
+
+/// The place of every field in [document], in the notation of
+/// [describedFields]. Of a list, the first element stands for all.
+Iterable<String> _placesIn(Object? document, [String place = '']) sync* {
+  switch (document) {
+    case final Map<String, Object?> map:
+      for (final MapEntry(key: name, :value) in map.entries) {
+        final field = place.isEmpty ? name : '$place.$name';
+        yield field;
+        yield* _placesIn(value, field);
+      }
+    case [final first, ...]:
+      if (first is Map) {
+        yield* _placesIn(first, '$place[]');
+      }
+  }
+}
+
+/// Whether [field] is inside a field that a document may leave out.
+bool _isUnderOptional(String field) => _fieldsOfVersion1.entries.any(
+  (entry) =>
+      entry.value.startsWith('optional ') &&
+      field.startsWith(entry.key) &&
+      field != entry.key,
+);
+
+/// A copy of [document] in which the field at [place] is removed, or is a
+/// fraction, which is a value no field of the schema takes.
+Map<String, Object?> _changed(
+  Map<String, Object?> document,
+  String place, {
+  required bool remove,
+}) {
+  final copy = jsonDecode(jsonEncode(document)) as Map<String, Object?>;
+  final names = place.split('.');
+  var holder = copy;
+  for (final name in names.take(names.length - 1)) {
+    holder = _step(holder, name);
+  }
+  final last = names.last;
+  expect(holder, contains(last));
+  if (remove) {
+    holder.remove(last);
+  } else {
+    holder[last] = 3.5;
+  }
+  return copy;
+}
+
+/// The object that [holder] has under [name], where `name[]` stands for the
+/// first element of the list under `name`.
+Map<String, Object?> _step(Map<String, Object?> holder, String name) {
+  if (!name.endsWith('[]')) return holder[name]! as Map<String, Object?>;
+  final list = holder[name.substring(0, name.length - 2)]! as List<Object?>;
+  return list.first! as Map<String, Object?>;
+}

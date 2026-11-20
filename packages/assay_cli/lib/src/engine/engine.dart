@@ -1,6 +1,7 @@
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
 
@@ -14,8 +15,9 @@ const Set<String> rulesNoSuppressionSilences = {};
 ///
 /// It resolves each file through the analyzer library, runs every rule that
 /// the configuration switches on with that rule's parameters, and applies
-/// excluded paths and suppressions itself. A file that does not compile is
-/// not judged: its compile errors are reported and no rule is applied to it.
+/// excluded paths and suppressions itself, and gives every violation its
+/// fingerprint. A file that does not compile is not judged: its compile
+/// errors are reported and no rule is applied to it.
 final class Engine {
   /// Creates an engine that judges with [rules].
   ///
@@ -44,6 +46,9 @@ final class Engine {
   /// the scope of the result is the paths; otherwise it is the project.
   /// [command] is the name of the command the judgement is made for.
   ///
+  /// When [configuration] is in error, nothing is judged: the result names
+  /// the configuration errors, holds no file and fails.
+  ///
   /// Throws a [StateError] when [configuration] switches on a rule that
   /// [rules] does not have.
   Future<AssayResult> judge(
@@ -52,6 +57,33 @@ final class Engine {
     List<String> paths = const [],
     String command = 'check',
   }) async {
+    final scope = paths.isEmpty ? ResultScope.project : ResultScope.paths;
+    final resultConfiguration = ResultConfiguration(
+      optionsFile: project.relativePath(project.optionsFile),
+      preset: configuration.preset?.name,
+      rulesOff: [for (final rule in configuration.rulesOff) rule.name],
+      errors: [
+        for (final error in configuration.errors)
+          ResultConfigurationError(
+            file: _fileOf(error, project),
+            key: error.key,
+            message: error.message,
+          ),
+      ],
+    );
+    if (configuration.hasErrors) {
+      return AssayResult(
+        command: command,
+        scope: scope,
+        configuration: resultConfiguration,
+        files: const [],
+        compileErrors: const [],
+        violations: const [],
+        hiddenViolations: const [],
+        suppressions: const [],
+      );
+    }
+
     final rulesOn = [
       for (final configured in configuration.rulesOn)
         (rule: _ruleNamed(configured.name), parameters: configured.parameters),
@@ -92,34 +124,72 @@ final class Engine {
             for (final violation in rule.violationsIn(unit, parameters))
               (rule: rule, violation: violation),
       ]..sort((a, b) => _compare(a.violation, b.violation));
-      for (final (:rule, :violation) in found) {
-        (_isSilenced(violation, inFile) ? hiddenViolations : violations).add(
-          ResultViolation(
-            rule: violation.rule,
-            tier: rule.tier,
-            file: file,
-            range: violation.range,
-            message: violation.message,
-            howToFix: violation.howToFix,
-          ),
-        );
+      final reported = <({Rule rule, Violation violation})>[];
+      final hidden = <({Rule rule, Violation violation})>[];
+      for (final one in found) {
+        (_isSilenced(one.violation, inFile) ? hidden : reported).add(one);
       }
+      // The reported violations and the hidden ones are counted apart: an
+      // ordinal says which of the reported violations on identical lines one
+      // is, and a hidden violation takes no place among them.
+      violations.addAll(_fingerprinted(reported, unit, file));
+      hiddenViolations.addAll(_fingerprinted(hidden, unit, file));
     }
 
     return AssayResult(
       command: command,
-      scope: paths.isEmpty ? ResultScope.project : ResultScope.paths,
-      configuration: ResultConfiguration(
-        optionsFile: project.relativePath(project.optionsFile),
-        preset: configuration.preset?.name,
-        rulesOff: [for (final rule in configuration.rulesOff) rule.name],
-      ),
+      scope: scope,
+      configuration: resultConfiguration,
       files: files,
       compileErrors: compileErrors,
       violations: violations,
       hiddenViolations: hiddenViolations,
       suppressions: suppressions,
     );
+  }
+
+  /// The violations of [found] as a result carries them: each with the tier
+  /// of its rule, with [file] and with its fingerprint.
+  ///
+  /// [found] holds violations in the resolved compilation unit [unit], in
+  /// source order. The ordinal of a fingerprint counts among them alone.
+  static List<ResultViolation> _fingerprinted(
+    List<({Rule rule, Violation violation})> found,
+    ResolvedUnit unit,
+    String file,
+  ) {
+    final fingerprints = fingerprintsOf([
+      for (final (rule: _, :violation) in found)
+        (
+          rule: violation.rule,
+          file: file,
+          line: violation.isOfWholeFile
+              ? ''
+              : lineAt(unit.content, unit.lineInfo, violation.range.startLine),
+        ),
+    ]);
+    return [
+      for (final (index, (:rule, :violation)) in found.indexed)
+        ResultViolation(
+          rule: violation.rule,
+          source: ViolationSource.assay,
+          tier: rule.tier,
+          file: file,
+          range: violation.range,
+          message: violation.message,
+          howToFix: violation.howToFix,
+          fingerprint: fingerprints[index],
+        ),
+    ];
+  }
+
+  /// The options file of [error] as a result names it: relative to the root
+  /// of [project], or by its address when it is outside the project.
+  static String _fileOf(ConfigurationError error, Project project) {
+    final path = project.pathOf(error.file);
+    return path != null && project.contains(path)
+        ? project.relativePath(path)
+        : '${error.file}';
   }
 
   Rule _ruleNamed(String name) =>

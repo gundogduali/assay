@@ -8,6 +8,10 @@ import 'package:assay_cli/src/result/result.dart';
 /// its compile errors; then the files with violations, the blocking ones
 /// before the advisory ones in each. A closing summary line names the scope,
 /// the verdict, the counts and the rules that are switched off.
+///
+/// For a result whose configuration is in error it prints the configuration
+/// errors, each with its file and its key, and a summary line that says that
+/// nothing was judged.
 final class ConsoleReporter implements Reporter {
   /// Creates the reporter. It writes colour only when [colour] is set, which
   /// is for a terminal.
@@ -19,6 +23,7 @@ final class ConsoleReporter implements Reporter {
   @override
   String report(AssayResult result) {
     final blocks = [
+      ?_configurationErrors(result.configuration.errors),
       for (final file in _sorted(result.files, (file) => file.path))
         if (file.status == FileStatus.notJudged)
           _notJudged(file.path, result.compileErrors),
@@ -28,6 +33,20 @@ final class ConsoleReporter implements Reporter {
       _summary(result),
     ];
     return '${blocks.join('\n\n')}\n';
+  }
+
+  /// The block of [errors], or `null` when there is none.
+  String? _configurationErrors(List<ResultConfigurationError> errors) {
+    if (errors.isEmpty) return null;
+    return [
+      for (final error in errors)
+        [
+          _paint('configuration error', _red),
+          error.file,
+          ?error.key,
+          error.message,
+        ].join(': '),
+    ].join('\n');
   }
 
   String _notJudged(String file, List<CompileError> compileErrors) {
@@ -70,6 +89,11 @@ final class ConsoleReporter implements Reporter {
       Verdict.pass => _paint('pass', _green),
       Verdict.fail => _paint('fail', _red),
     };
+    final errors = result.configuration.errors.length;
+    if (errors > 0) {
+      return '${result.command} of $scope: $verdict. '
+          '${_count(errors, 'configuration error')}, so nothing was judged.';
+    }
     final rulesOff = result.configuration.rulesOff;
     return '${result.command} of $scope: $verdict. '
         '${result.blocking} blocking, ${result.advisory} advisory; '

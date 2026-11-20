@@ -199,6 +199,56 @@ check of the project: fail. 0 blocking, 0 advisory; 0 files judged, 1 not judged
       );
     });
 
+    test('prints each configuration error with its file and its key, and '
+        'says that nothing was judged', () {
+      final text = const ConsoleReporter().report(
+        _result(
+          errors: const [
+            ResultConfigurationError(
+              file: 'analysis_options.yaml',
+              key: 'assay.rules.avoid_dynamic.max',
+              message: 'The rule `avoid_dynamic` has no rule parameter `max`.',
+            ),
+            ResultConfigurationError(
+              file: 'options/shared.yaml',
+              key: null,
+              message: 'The options file is not a map.',
+            ),
+          ],
+        ),
+      );
+
+      expect(text, '''
+configuration error: analysis_options.yaml: assay.rules.avoid_dynamic.max: The rule `avoid_dynamic` has no rule parameter `max`.
+configuration error: options/shared.yaml: The options file is not a map.
+
+check of the project: fail. 2 configuration errors, so nothing was judged.
+''');
+    });
+
+    test('counts a single configuration error in the summary line', () {
+      final text = const ConsoleReporter().report(
+        _result(
+          scope: ResultScope.paths,
+          errors: const [
+            ResultConfigurationError(
+              file: 'analysis_options.yaml',
+              key: null,
+              message: 'No preset is adopted.',
+            ),
+          ],
+        ),
+      );
+
+      expect(
+        text,
+        endsWith(
+          '\n\ncheck of the given paths: fail. 1 configuration error, so '
+          'nothing was judged.\n',
+        ),
+      );
+    });
+
     final mixed = _result(
       files: [_judged('lib/a.dart'), _notJudged('lib/broken.dart')],
       compileErrors: [_compileError('lib/broken.dart', line: 1, column: 1)],
@@ -237,6 +287,22 @@ check of the project: fail. 0 blocking, 0 advisory; 0 files judged, 1 not judged
         const ConsoleReporter().report(mixed),
       );
     });
+
+    test('colours a configuration error for a terminal', () {
+      final coloured = const ConsoleReporter(colour: true).report(
+        _result(
+          errors: const [
+            ResultConfigurationError(
+              file: 'analysis_options.yaml',
+              key: null,
+              message: 'No preset is adopted.',
+            ),
+          ],
+        ),
+      );
+
+      expect(coloured, startsWith('\x1B[31mconfiguration error\x1B[0m: '));
+    });
   });
 }
 
@@ -252,6 +318,7 @@ AssayResult _result({
   List<ResultViolation> violations = const [],
   ResultScope scope = ResultScope.project,
   List<String> rulesOff = const [],
+  List<ResultConfigurationError> errors = const [],
 }) => AssayResult(
   command: 'check',
   scope: scope,
@@ -259,6 +326,7 @@ AssayResult _result({
     optionsFile: 'analysis_options.yaml',
     preset: null,
     rulesOff: rulesOff,
+    errors: errors,
   ),
   files: files,
   compileErrors: compileErrors,
@@ -301,6 +369,7 @@ ResultViolation _violation(
   String howToFix = 'A way to fix it.',
 }) => ResultViolation(
   rule: rule,
+  source: ViolationSource.assay,
   tier: tier,
   file: file,
   range: ViolationRange(
@@ -311,4 +380,5 @@ ResultViolation _violation(
   ),
   message: message,
   howToFix: howToFix,
+  fingerprint: Fingerprint(rule: rule, file: file, lineDigest: '', ordinal: 0),
 );

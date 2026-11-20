@@ -10,6 +10,7 @@ final class Violation {
     required this.range,
     required this.message,
     required this.howToFix,
+    this.isOfWholeFile = false,
   });
 
   /// The name of the rule that is violated.
@@ -28,6 +29,12 @@ final class Violation {
   /// One line that says how to fix the violation.
   final String howToFix;
 
+  /// Whether the violation is of the file as a whole, such as a file over
+  /// its length limit. No line of the file is then what is wrong: [range]
+  /// only says where the violation is shown, and the fingerprint of the
+  /// violation uses the empty text in place of a line.
+  final bool isOfWholeFile;
+
   @override
   bool operator ==(Object other) =>
       other is Violation &&
@@ -35,10 +42,12 @@ final class Violation {
       other.file == file &&
       other.range == range &&
       other.message == message &&
-      other.howToFix == howToFix;
+      other.howToFix == howToFix &&
+      other.isOfWholeFile == isOfWholeFile;
 
   @override
-  int get hashCode => Object.hash(rule, file, range, message, howToFix);
+  int get hashCode =>
+      Object.hash(rule, file, range, message, howToFix, isOfWholeFile);
 
   @override
   String toString() => '$rule at $file:$range: $message';

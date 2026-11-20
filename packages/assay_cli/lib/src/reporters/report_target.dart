@@ -1,4 +1,5 @@
 import 'package:assay_cli/src/reporters/console_reporter.dart';
+import 'package:assay_cli/src/reporters/json_reporter.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 
 /// The reporters a command can be asked for, by the name the `--reporter`
@@ -8,6 +9,7 @@ import 'package:assay_cli/src/reporters/reporter.dart';
 /// goes to a terminal that shows colour.
 final Map<String, Reporter Function({required bool onTerminal})> reporters = {
   'console': ({required onTerminal}) => ConsoleReporter(colour: onTerminal),
+  'json': ({required onTerminal}) => const JsonReporter(),
 };
 
 /// The reporter a command writes with when it is asked for none.

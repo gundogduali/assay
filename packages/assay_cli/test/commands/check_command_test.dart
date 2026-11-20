@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:assay_cli/assay_cli.dart';
@@ -5,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/fixtures.dart';
+import '../support/json_schema.dart';
 
 void main() {
   group('check, on a fixture project with violations,', () {
@@ -72,20 +74,23 @@ check of the project: fail. 3 blocking, 0 advisory; 5 files judged, 0 not judged
       );
     });
 
-    test('exits with 2 on a configuration error, and prints the file and '
-        'the key of each error to standard error', () async {
+    test('exits with 2 on a configuration error, judges nothing and prints '
+        'the file and the key of each error in its report', () async {
       final run = await _check('misconfigured_project');
 
       expect(run.exitCode, 2);
-      expect(run.out, isEmpty);
-      expect(run.err.trimRight().split('\n'), [
+      expect(run.out.trimRight().split('\n'), [
         'configuration error: analysis_options.yaml: assay.excluded: The '
             '`assay:` key has no key `excluded`. Its keys are `exclude`, '
             '`rules` and `cross_file`.',
         'configuration error: analysis_options.yaml: '
             'assay.rules.avoid_non_null_assertion.max: The rule '
             '`avoid_non_null_assertion` has no rule parameter named `max`.',
+        '',
+        'check of the project: fail. 2 configuration errors, so nothing was '
+            'judged.',
       ]);
+      expect(run.err, isEmpty);
     });
 
     test('exits with 2 in a directory that adopts no preset, and points to '
@@ -97,10 +102,11 @@ check of the project: fail. 3 blocking, 0 advisory; 5 files judged, 0 not judged
 
       expect(run.exitCode, 2);
       expect(
-        run.err,
+        run.out,
         startsWith('configuration error: analysis_options.yaml: '),
       );
-      expect(run.err, contains('dart run assay_cli:assay init'));
+      expect(run.out, contains('dart run assay_cli:assay init'));
+      expect(run.err, isEmpty);
     });
 
     test('judges only the paths it is given, and names that scope', () async {
@@ -217,6 +223,279 @@ check of the project: fail. 3 blocking, 0 advisory; 5 files judged, 0 not judged
       expect(piped.out, isNot(contains('\x1B')));
       expect(onTerminal.out, contains('\x1B[31mblocking\x1B[0m'));
       expect(File(file).readAsStringSync(), piped.out);
+    });
+  });
+
+  group('check, asked for the JSON reporter on a fixture project with '
+      'violations,', () {
+    late _Run run;
+    late Map<String, Object?> result;
+
+    setUpAll(() async {
+      run = await _check(
+        'violating_project',
+        arguments: ['--reporter', 'json'],
+      );
+      result = jsonDecode(run.out) as Map<String, Object?>;
+    });
+
+    test('exits with 1 and writes nothing but the result to standard '
+        'output', () {
+      expect(run.exitCode, 1);
+      expect(run.err, isEmpty);
+    });
+
+    test('writes a result that matches the description of schema version '
+        '1', () {
+      expect(result['schema'], 'assay.result/1');
+      expect(mismatches(result, readResultSchema()), isEmpty);
+    });
+
+    test('writes the tool, the command, the scope, the verdict and the '
+        'configuration', () {
+      expect(result['tool'], {'name': 'assay', 'version': assayVersion});
+      expect(result['command'], 'check');
+      expect(result['scope'], 'project');
+      expect(result['verdict'], 'fail');
+      expect(result['failedBecause'], ['blocking_violation']);
+      expect(result['config'], {
+        'optionsFile': 'analysis_options.yaml',
+        'preset': null,
+        'rulesOff': <Object?>[],
+        'errors': <Object?>[],
+      });
+    });
+
+    test('writes the counts and the files with their status', () {
+      expect(result['summary'], {
+        'filesJudged': 5,
+        'filesNotJudged': 0,
+        'blocking': 3,
+        'advisory': 0,
+        'newSuppressions': 0,
+        'inBaseline': 0,
+        'crossFile': 0,
+      });
+      expect(result['files'], [
+        for (final path in [
+          'lib/clean.dart',
+          'lib/interop/ffi.dart',
+          'lib/suppressed.dart',
+          'lib/suppressed_for_file.dart',
+          'lib/violating.dart',
+        ])
+          {'path': path, 'changed': false, 'status': 'judged'},
+      ]);
+      expect(result['compileErrors'], isEmpty);
+    });
+
+    test('writes every violation with its fingerprint', () {
+      Map<String, Object?> violation(
+        String file,
+        int line,
+        String fingerprint,
+      ) => {
+        'rule': 'avoid_non_null_assertion',
+        'source': 'assay',
+        'tier': 'blocking',
+        'file': file,
+        'range': {
+          'startLine': line,
+          'startColumn': 14,
+          'endLine': line,
+          'endColumn': 15,
+        },
+        'message':
+            "The '!' operator throws at run time when the value is null.",
+        'howToFix':
+            "Handle the null case: test for null, or use '??', '?.' or a "
+            'null-check pattern.',
+        'fingerprint': fingerprint,
+        'baseline': null,
+        'fixAvailable': false,
+      };
+
+      // The fingerprints were computed outside assay, from the rule, the
+      // file, the line `return text!.length;` and the ordinal.
+      expect(result['violations'], [
+        violation(
+          'lib/suppressed.dart',
+          14,
+          '2b8cfec8818a09227faff39602b283dd09d429ef5fcc6853a64bb0d030d98b2f',
+        ),
+        violation(
+          'lib/suppressed.dart',
+          20,
+          '73b9a786e4c3888914c0951999ace46189108c93abb9618cba6313c9b6f4b753',
+        ),
+        violation(
+          'lib/violating.dart',
+          2,
+          'c2213049c32c7582e1d6c4db6b0abb2873f57c7b050b5dba52c6a8954faae04b',
+        ),
+      ]);
+    });
+
+    test('writes every suppression', () {
+      expect(result['suppressions'], [
+        for (final (line, code, justified) in [
+          (3, 'assay/avoid_non_null_assertion', true),
+          (8, 'assay/avoid_non_null_assertion', false),
+          (13, 'avoid_non_null_assertion', true),
+          (18, 'assay/avoid_non_null_assertion', false),
+        ])
+          {
+            'file': 'lib/suppressed.dart',
+            'line': line,
+            'scope': 'line',
+            'codes': [code],
+            'justified': justified,
+            'new': false,
+          },
+        {
+          'file': 'lib/suppressed_for_file.dart',
+          'line': 2,
+          'scope': 'file',
+          'codes': ['assay/avoid_non_null_assertion'],
+          'justified': true,
+          'new': false,
+        },
+      ]);
+      expect(result['configurationChanges'], isEmpty);
+    });
+  });
+
+  group('check, asked for the JSON reporter,', () {
+    late Directory reports;
+
+    setUp(() async {
+      reports = await Directory.systemTemp.createTemp('assay_reports_');
+    });
+
+    tearDown(() => reports.delete(recursive: true));
+
+    test('writes a passing result for a clean project', () async {
+      final run = await _check(
+        'clean_project',
+        arguments: ['--reporter', 'json'],
+      );
+      final result = jsonDecode(run.out) as Map<String, Object?>;
+
+      expect(run.exitCode, 0);
+      expect(mismatches(result, readResultSchema()), isEmpty);
+      expect(result['verdict'], 'pass');
+      expect(result['failedBecause'], isEmpty);
+      expect(result['violations'], isEmpty);
+    });
+
+    test('writes the compile errors of a file that is not judged', () async {
+      final run = await _check(
+        'broken_project',
+        arguments: ['--reporter', 'json'],
+      );
+      final result = jsonDecode(run.out) as Map<String, Object?>;
+
+      expect(run.exitCode, 1);
+      expect(mismatches(result, readResultSchema()), isEmpty);
+      expect(result['failedBecause'], ['compile_error']);
+      expect(result['files'], [
+        {'path': 'lib/broken.dart', 'changed': false, 'status': 'not_judged'},
+        {'path': 'lib/fine.dart', 'changed': false, 'status': 'judged'},
+      ]);
+      expect(result['compileErrors'], [
+        {
+          'file': 'lib/broken.dart',
+          'range': {
+            'startLine': 2,
+            'startColumn': 22,
+            'endLine': 2,
+            'endColumn': 36,
+          },
+          'code': 'invalid_assignment',
+          'message': contains("can't be assigned"),
+        },
+      ]);
+    });
+
+    test('exits with 2 on a configuration error, and writes a result that '
+        'fails because of it and names each error', () async {
+      final run = await _check(
+        'misconfigured_project',
+        arguments: ['--reporter', 'json'],
+      );
+      final result = jsonDecode(run.out) as Map<String, Object?>;
+
+      expect(run.exitCode, 2);
+      expect(run.err, isEmpty);
+      expect(mismatches(result, readResultSchema()), isEmpty);
+      expect(result['verdict'], 'fail');
+      expect(result['failedBecause'], ['configuration_error']);
+      expect(result['files'], isEmpty);
+      expect(result['violations'], isEmpty);
+      expect((result['config']! as Map<String, Object?>)['errors'], [
+        {
+          'file': 'analysis_options.yaml',
+          'key': 'assay.excluded',
+          'message':
+              'The `assay:` key has no key `excluded`. Its keys are '
+              '`exclude`, `rules` and `cross_file`.',
+        },
+        {
+          'file': 'analysis_options.yaml',
+          'key': 'assay.rules.avoid_non_null_assertion.max',
+          'message':
+              'The rule `avoid_non_null_assertion` has no rule parameter '
+              'named `max`.',
+        },
+      ]);
+    });
+
+    test('names the scope of the paths it is given', () async {
+      final run = await _check(
+        'violating_project',
+        arguments: ['--reporter', 'json', 'lib/violating.dart'],
+      );
+      final result = jsonDecode(run.out) as Map<String, Object?>;
+
+      expect(run.exitCode, 1);
+      expect(mismatches(result, readResultSchema()), isEmpty);
+      expect(result['scope'], 'paths');
+      expect(result['files'], hasLength(1));
+    });
+
+    test('writes the result to a file when the option names one', () async {
+      final file = p.join(reports.path, 'result.json');
+
+      final run = await _check(
+        'violating_project',
+        arguments: ['--reporter', 'json:$file'],
+      );
+
+      expect(run.exitCode, 1);
+      expect(run.out, isEmpty);
+      expect(
+        File(file).readAsStringSync(),
+        (await _check(
+          'violating_project',
+          arguments: ['--reporter', 'json'],
+        )).out,
+      );
+    });
+
+    test('runs beside the console reporter in one call', () async {
+      final file = p.join(reports.path, 'result.json');
+
+      final run = await _check(
+        'violating_project',
+        arguments: ['--reporter', 'console', '--reporter', 'json:$file'],
+      );
+      final result =
+          jsonDecode(File(file).readAsStringSync()) as Map<String, Object?>;
+
+      expect(run.exitCode, 1);
+      expect(run.out, (await _check('violating_project')).out);
+      expect(mismatches(result, readResultSchema()), isEmpty);
+      expect(result['violations'], hasLength(3));
     });
   });
 
