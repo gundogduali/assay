@@ -20,5 +20,6 @@ export 'src/rule_registry.dart';
 export 'src/rules/avoid_dynamic.dart';
 export 'src/rules/avoid_non_null_assertion.dart';
 export 'src/rules/avoid_swallowed_errors.dart';
+export 'src/rules/no_placeholder_implementation.dart';
 export 'src/suppression/suppression.dart';
 export 'src/suppression/suppression_scanner.dart';

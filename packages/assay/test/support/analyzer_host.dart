@@ -17,12 +17,18 @@ import 'package:test/test.dart';
 ///
 /// [parameters] is the provider the plugin adapter takes the rule parameters
 /// from; without one the rule has its defaults.
+///
+/// The analyzer host resolves against the mock SDK of the analyzer's
+/// rule-testing package, which declares only a part of `dart:core`.
+/// [coreDeclarations] is Dart source that the test adds to that library, for
+/// a rule that depends on a declaration the mock SDK leaves out.
 Future<void> inAnalyzerHost(
   Rule rule,
   Future<void> Function(AnalyzerHost host) body, {
   RuleParameterProvider parameters = const DefaultRuleParameters(),
+  String coreDeclarations = '',
 }) async {
-  final host = AnalyzerHost._(rule, parameters)..setUp();
+  final host = AnalyzerHost._(rule, parameters, coreDeclarations)..setUp();
   try {
     await body(host);
   } finally {
@@ -36,12 +42,31 @@ Future<void> inAnalyzerHost(
 /// The members of the analyzer's rule-testing package are all available, among
 /// them `testFile` and `result`.
 final class AnalyzerHost extends AnalysisRuleTest {
-  AnalyzerHost._(Rule rule, RuleParameterProvider parameters)
-    : _adapter = RuleAdapter(rule, parameters: parameters) {
+  AnalyzerHost._(
+    Rule rule,
+    RuleParameterProvider parameters,
+    this._coreDeclarations,
+  ) : _adapter = RuleAdapter(rule, parameters: parameters) {
     this.rule = _adapter;
   }
 
   final RuleAdapter _adapter;
+
+  /// Dart source to add to the `dart:core` of the mock SDK.
+  final String _coreDeclarations;
+
+  @override
+  void setUp() {
+    super.setUp();
+    if (_coreDeclarations.isEmpty) return;
+    // The mock SDK is source in the test's own file system, and nothing has
+    // read it before the first file is resolved.
+    final core = sdkRoot
+        .getFolder('lib')
+        .getFolder('core')
+        .getFile('core.dart');
+    core.writeAsStringSync('${core.readAsStringSync()}\n$_coreDeclarations');
+  }
 
   /// Asserts that [source] gets one violation of the rule at each of [places]
   /// and no other.
