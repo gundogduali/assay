@@ -1,11 +1,7 @@
-import 'dart:io';
-
 import 'package:assay_cli/src/commands/assay_command.dart';
-import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
-import 'package:assay_cli/src/result/result.dart';
 
 /// `check [paths…]`: judges the project, or the given paths, with assay's
 /// engine only: assay's rules, no SDK lints.
@@ -55,10 +51,7 @@ final class CheckCommand extends AssayCommand {
         paths: [for (final path in arguments.rest) _pathOf(path, project)],
         command: name,
       );
-      for (final target in targets) {
-        _write(result, target, project);
-      }
-      return ExitCodes.of(result);
+      return writeReports(result, targets, project);
     } finally {
       await project.dispose();
     }
@@ -82,17 +75,5 @@ final class CheckCommand extends AssayCommand {
       usageException('There is no file or directory at `$path`.');
     }
     return absolute;
-  }
-
-  void _write(AssayResult result, ReportTarget target, Project project) {
-    final report = target
-        .reporterFor(outIsTerminal: environment.outIsTerminal)
-        .report(result);
-    final file = target.file;
-    if (file == null) {
-      environment.out.write(report);
-    } else {
-      File(project.absolutePath(file)).writeAsStringSync(report);
-    }
   }
 }

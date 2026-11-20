@@ -330,17 +330,29 @@ plugins:
       expect(run.err, contains('outside the project'));
     });
 
-    test('exits with 3 when it cannot write a report', () async {
+    test('exits with 3 when it cannot write a report file, names the path '
+        'and the cause, and still shows the verdict', () async {
+      // The path is one of a directory, which no file can be written at.
       final run = await _check(
-        'clean_project',
-        arguments: [
-          '--reporter',
-          'console:${p.join('no_such_directory', 'report.txt')}',
-        ],
+        'violating_project',
+        arguments: ['--reporter', 'json:lib'],
       );
 
       expect(run.exitCode, 3);
-      expect(run.err, startsWith('assay could not run: '));
+      expect(run.out, isEmpty);
+      final [failure, verdict] = run.err.trimRight().split('\n');
+      expect(
+        failure,
+        allOf(
+          startsWith('assay could not write the report to `lib`: '),
+          hasLength(greaterThan(46)),
+        ),
+      );
+      expect(
+        verdict,
+        'check of the project: fail. 5 blocking, 0 advisory; 5 files judged, '
+        '0 not judged; rules switched off: none.',
+      );
     });
   });
 
@@ -714,6 +726,93 @@ plugins:
           arguments: ['--reporter', 'json'],
         )).out,
       );
+    });
+
+    test('creates the directory of a report file where it does not exist, '
+        'every missing one above it too, and exits with the code of the '
+        'verdict', () async {
+      final file = p.join(reports.path, 'nodir', 'deeper', 'result.json');
+
+      final run = await _check(
+        'violating_project',
+        arguments: ['--reporter', 'json:$file'],
+      );
+
+      expect(run.exitCode, 1);
+      expect(run.out, isEmpty);
+      expect(run.err, isEmpty);
+      expect(
+        File(file).readAsStringSync(),
+        (await _check(
+          'violating_project',
+          arguments: ['--reporter', 'json'],
+        )).out,
+      );
+    });
+
+    test('creates the directory of a report file that is named relative '
+        'to the project root', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': 'include: package:assay/core.yaml\n',
+        'lib/clean.dart': 'int one() => 1;\n',
+      });
+
+      final run = await _run([
+        'check',
+        '--reporter',
+        'json:nodir/out.json',
+      ], workingDirectory: project);
+
+      expect(run.exitCode, 0);
+      expect(run.err, isEmpty);
+      final result =
+          jsonDecode(
+                File(p.join(project, 'nodir', 'out.json')).readAsStringSync(),
+              )
+              as Map<String, Object?>;
+      expect(result['verdict'], 'pass');
+    });
+
+    test('still writes the other reports when one report file cannot be '
+        'written, and exits with 3', () async {
+      final file = p.join(reports.path, 'result.json');
+      final after = p.join(reports.path, 'after.json');
+      // A file stands where the directory of this report would have to be.
+      final blocked = p.join(file, 'report.txt');
+
+      final run = await _check(
+        'violating_project',
+        arguments: [
+          '--reporter',
+          'console',
+          '--reporter',
+          'json:$file',
+          '--reporter',
+          'console:$blocked',
+          '--reporter',
+          'json:$after',
+        ],
+      );
+
+      expect(run.exitCode, 3);
+      expect(run.out, (await _check('violating_project')).out);
+      expect(
+        run.err,
+        startsWith('assay could not write the report to `$blocked`: '),
+      );
+      expect(
+        run.err,
+        endsWith(
+          '\ncheck of the project: fail. 5 blocking, 0 advisory; 5 files '
+          'judged, 0 not judged; rules switched off: none.\n',
+        ),
+      );
+      for (final written in [file, after]) {
+        final result =
+            jsonDecode(File(written).readAsStringSync())
+                as Map<String, Object?>;
+        expect(result['verdict'], 'fail', reason: written);
+      }
     });
 
     test('runs beside the console reporter in one call', () async {

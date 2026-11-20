@@ -30,7 +30,7 @@ final class ConsoleReporter implements Reporter {
       for (final file in _sorted(result.files, (file) => file.path))
         if (file.status == FileStatus.judged)
           ?_violationsIn(file.path, result.violations),
-      _summary(result),
+      summary(result),
     ];
     return '${blocks.join('\n\n')}\n';
   }
@@ -80,7 +80,10 @@ final class ConsoleReporter implements Reporter {
     ].join('\n');
   }
 
-  String _summary(AssayResult result) {
+  /// The summary line of [result]: the command, the scope and the verdict,
+  /// with the counts and the rules that are switched off, or with the
+  /// number of configuration errors when nothing was judged.
+  String summary(AssayResult result) {
     final scope = switch (result.scope) {
       ResultScope.project => 'the project',
       ResultScope.paths => 'the given paths',

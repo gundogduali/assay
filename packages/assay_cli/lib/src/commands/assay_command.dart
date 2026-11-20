@@ -1,5 +1,12 @@
+import 'dart:io';
+
 import 'package:args/command_runner.dart';
 import 'package:assay_cli/src/commands/environment.dart';
+import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/reporters/console_reporter.dart';
+import 'package:assay_cli/src/reporters/report_target.dart';
+import 'package:assay_cli/src/result/result.dart';
 
 /// A command of the command-line program. Its result is its exit code.
 abstract class AssayCommand extends Command<int> {
@@ -11,4 +18,48 @@ abstract class AssayCommand extends Command<int> {
 
   @override
   void printUsage() => environment.out.writeln(usage);
+
+  /// Writes [result] with each of [targets], the values of a `--reporter`
+  /// option, and returns the exit code of the command that judged.
+  ///
+  /// A report with no file goes to standard output. A report file is named
+  /// by a path that is absolute or relative to the root of [project]; the
+  /// directories above it that do not exist are created.
+  ///
+  /// When a report file cannot be written all the same, the other reports
+  /// are still written, standard error names the path and the cause and
+  /// shows the verdict, and the exit code is the one of a program that could
+  /// not run. Else it is the exit code of the verdict.
+  int writeReports(
+    AssayResult result,
+    List<ReportTarget> targets,
+    Project project,
+  ) {
+    final failures = <String>[];
+    for (final target in targets) {
+      final report = target
+          .reporterFor(outIsTerminal: environment.outIsTerminal)
+          .report(result);
+      final file = target.file;
+      if (file == null) {
+        environment.out.write(report);
+        continue;
+      }
+      try {
+        File(project.absolutePath(file))
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync(report);
+      } on FileSystemException catch (exception) {
+        final cause = exception.osError?.message ?? '';
+        failures.add(
+          'assay could not write the report to `$file`: '
+          '${exception.message}${cause.isEmpty ? '' : ' ($cause)'}.',
+        );
+      }
+    }
+    if (failures.isEmpty) return ExitCodes.of(result);
+    failures.forEach(environment.err.writeln);
+    environment.err.writeln(const ConsoleReporter().summary(result));
+    return ExitCodes.couldNotRun;
+  }
 }

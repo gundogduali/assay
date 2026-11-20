@@ -11,7 +11,8 @@ abstract final class ExitCodes {
   /// The configuration is in error, or the command was used wrongly.
   static const configurationOrUsageError = 2;
 
-  /// assay could not run.
+  /// assay could not run, or could not write a report file it was asked
+  /// for.
   static const couldNotRun = 3;
 
   /// The exit code of a command that judged and found [result]: the one of a
