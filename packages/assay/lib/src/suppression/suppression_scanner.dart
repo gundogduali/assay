@@ -32,10 +32,12 @@ List<Suppression> _suppressionsIn(
       _Comment.of(token, lineInfo, content),
   ];
   // The comment that has each line to itself, if there is one: only such a
-  // comment can be a justification.
+  // comment can be a justification. A block comment of several lines has
+  // them all to itself; it is listed at the line it ends on.
   final ownLine = <int, _Comment>{
     for (final comment in comments)
-      if (comment.startsItsLine) comment.line: comment,
+      if (comment.startsItsLine && comment.endsItsLine)
+        comment.endLine: comment,
   };
   return [
     for (final comment in comments)
@@ -75,7 +77,9 @@ final class _Comment {
   _Comment._({
     required this.line,
     required this.column,
+    required this.endLine,
     required this.startsItsLine,
+    required this.endsItsLine,
     required this.named,
     required this.isPlain,
   });
@@ -83,25 +87,49 @@ final class _Comment {
   factory _Comment.of(Token token, LineInfo lineInfo, String content) {
     final location = lineInfo.getLocation(token.offset);
     final lineStart = lineInfo.getOffsetOfLine(location.lineNumber - 1);
+    final endLine = lineInfo.getLocation(token.end).lineNumber;
+    final nextLineStart = endLine < lineInfo.lineCount
+        ? lineInfo.getOffsetOfLine(endLine)
+        : content.length;
     final named = _NamedCodes.of(token.lexeme);
     return _Comment._(
       line: location.lineNumber,
       column: location.columnNumber,
+      endLine: endLine,
       startsItsLine: content.substring(lineStart, token.offset).trim().isEmpty,
+      endsItsLine: content.substring(token.end, nextLineStart).trim().isEmpty,
       named: named,
-      isPlain: named == null && _plainComment.hasMatch(token.lexeme),
+      isPlain:
+          named == null &&
+          (_plainLineComment.hasMatch(token.lexeme) ||
+              _plainBlockComment.hasMatch(token.lexeme)),
     );
   }
 
   /// An end-of-line comment that is not a documentation comment and has some
   /// text.
-  static final _plainComment = RegExp(r'^//(?!/)\s*\S');
+  static final _plainLineComment = RegExp(r'^//(?!/)\s*\S');
 
+  /// A block comment that is not a documentation comment and has some text:
+  /// more than white space and the stars of its frame before its end.
+  static final _plainBlockComment = RegExp(r'^/\*(?!\*)[\s*]*[^\s*](?!$)');
+
+  /// The one-based line the comment starts on.
   final int line;
+
+  /// The one-based column the comment starts at.
   final int column;
+
+  /// The one-based line the comment ends on: [line], unless the comment is a
+  /// block comment of several lines.
+  final int endLine;
 
   /// Whether nothing but white space stands before the comment on its line.
   final bool startsItsLine;
+
+  /// Whether nothing but white space stands after the comment on the line
+  /// it ends on.
+  final bool endsItsLine;
 
   /// What the comment silences, or `null` when it is not a suppression.
   final _NamedCodes? named;

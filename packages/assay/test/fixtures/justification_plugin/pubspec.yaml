@@ -1,0 +1,12 @@
+name: assay_justification_fixture
+description: >-
+  A fixture plugin: assay's plugin with suppression_requires_justification in
+  place of assay's rule registry, which does not list that rule yet.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  assay:
+    path: ../../..

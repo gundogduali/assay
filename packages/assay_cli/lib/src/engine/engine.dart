@@ -8,8 +8,15 @@ import 'package:assay_cli/src/result/result.dart';
 /// The rules that no suppression silences in assay's engine.
 ///
 /// A suppression that names one of them is recorded like any other and hides
-/// nothing: the rule is always judged.
-const Set<String> rulesNoSuppressionSilences = {};
+/// nothing: the rule is always judged. Neither does a blanket form hide a
+/// violation of one of them.
+///
+/// The one such rule is `suppression_requires_justification`: a suppression
+/// of it would take the need for a justification away from every other
+/// suppression it covers.
+const Set<String> rulesNoSuppressionSilences = {
+  SuppressionRequiresJustification.ruleName,
+};
 
 /// assay's own engine: the command-line host's way of judging a project.
 ///
@@ -31,6 +38,13 @@ final class Engine {
   /// The prefix a suppression names a rule of assay with: the name of
   /// assay's analyzer plugin. The unprefixed form silences no rule of assay.
   static const pluginPrefix = 'assay';
+
+  /// The blanket form that silences every rule of assay where it applies.
+  ///
+  /// The engine follows the analyzer host. There a rule of assay is a lint
+  /// whatever its tier, so this form silences it, and the forms that name
+  /// warnings or hints do not.
+  static const blanketForm = 'type=lint';
 
   /// The rules the engine judges with. The names in a configuration are
   /// resolved through them.
@@ -202,14 +216,17 @@ final class Engine {
   /// Whether one of [suppressions], the suppressions of the file [violation]
   /// is in, hides it.
   ///
-  /// Only the prefixed form of the rule's name silences a rule of assay, and
-  /// nothing silences a rule of [neverSilenced].
+  /// The prefixed form of the rule's name silences a rule of assay, and so
+  /// does [blanketForm]; the unprefixed form does not. Nothing silences a
+  /// rule of [neverSilenced].
   bool _isSilenced(Violation violation, List<Suppression> suppressions) {
     if (neverSilenced.contains(violation.rule)) return false;
     final code = '$pluginPrefix/${violation.rule}';
+    final line = violation.range.startLine;
     return suppressions.any(
       (suppression) =>
-          suppression.silences(code, line: violation.range.startLine),
+          suppression.silences(code, line: line) ||
+          suppression.silences(blanketForm, line: line),
     );
   }
 

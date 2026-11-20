@@ -234,6 +234,81 @@ void main() {}
       );
     });
 
+    test('is justified by a block comment that has the line directly above '
+        'to itself', () {
+      expect(
+        justified('''
+/* The caller has already tested the text for null. */
+// ignore: assay/avoid_non_null_assertion
+int length(String? text) => text!.length;
+'''),
+        isTrue,
+      );
+    });
+
+    test('is justified by a block comment of several lines that ends on the '
+        'line directly above', () {
+      expect(
+        justified('''
+/*
+ * The caller has already tested the text for null.
+ */
+int length(String? text) => text!.length; // ignore: assay/avoid_non_null_assertion
+'''),
+        isTrue,
+      );
+    });
+
+    test('is not justified by a block comment that is a documentation '
+        'comment, has no text or shares its line with code', () {
+      expect(
+        justified('''
+/** The length of the text, which the caller has tested for null. */
+// ignore: assay/avoid_non_null_assertion
+int length(String? text) => text!.length;
+'''),
+        isFalse,
+      );
+      expect(
+        justified('''
+/*
+ *
+ */
+// ignore: assay/avoid_non_null_assertion
+int length(String? text) => text!.length;
+'''),
+        isFalse,
+      );
+      expect(
+        justified('''
+/* The caller has already tested the text for null. */ var count = 0;
+// ignore: assay/avoid_non_null_assertion
+int length(String? text) => text!.length;
+'''),
+        isFalse,
+      );
+      expect(
+        justified('''
+var count = 0; /* The caller has already tested the text for null. */
+// ignore: assay/avoid_non_null_assertion
+int length(String? text) => text!.length;
+'''),
+        isFalse,
+      );
+    });
+
+    test('is not justified by a block comment that ends further up', () {
+      expect(
+        justified('''
+/* The caller has already tested the text for null. */
+
+// ignore: assay/avoid_non_null_assertion
+int length(String? text) => text!.length;
+'''),
+        isFalse,
+      );
+    });
+
     test('is not justified with nothing above it', () {
       expect(justified('// ignore_for_file: assay/avoid_dynamic\n'), isFalse);
       expect(

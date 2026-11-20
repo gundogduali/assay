@@ -1,0 +1,7 @@
+# This fixture enables the plugin and the rule itself. Fixtures adopt the
+# development variant of a preset once presets exist.
+plugins:
+  assay:
+    path: ../../..
+    diagnostics:
+      avoid_non_null_assertion: true

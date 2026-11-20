@@ -57,6 +57,61 @@ void main() {
       expect(run.exitCode, 0);
     });
   });
+
+  // A point left open, as the analysis server answers it.
+  // assay's engine follows this answer; `engine_blanket_form_test.dart` and
+  // `engine_test.dart` in the `assay_cli` package state its half.
+  group('the standard analysis command, on a fixture project that suppresses '
+      'a rule of assay in every form,', () {
+    test('is silenced by the prefixed form and by the blanket form '
+        '`type=lint`, and by nothing else: not the unprefixed form, not '
+        '`type=warning`, not `type=hint`', () async {
+      final run = await _analyze('suppressed_project');
+
+      expect(run.diagnostics.map((diagnostic) => diagnostic.place), [
+        'avoid_non_null_assertion lib/for_file_by_other_forms.dart:4:35',
+        'avoid_non_null_assertion lib/for_one_location.dart:7:37',
+        'avoid_non_null_assertion lib/for_one_location.dart:15:43',
+      ]);
+    });
+  });
+
+  // the one place where the two hosts differ on suppressions. Do
+  // not "fix" this test: the analyzer applies suppressions itself, before
+  // assay sees them, so a suppression that names
+  // `suppression_requires_justification` silences the rule in the editor and
+  // in the standard analysis command. assay's engine ignores such a
+  // suppression and always judges the rule;
+  // `check_unsuppressible_rule_test.dart` in the `assay_cli` package states
+  // that half on the same three forms.
+  group('the standard analysis command, on a fixture project that tries to '
+      'silence suppression_requires_justification (the documented '
+      "divergence from assay's engine),", () {
+    test('honours a suppression of the rule for the whole file, one for one '
+        'location and a blanket form, and reports only the file that has '
+        'none', () async {
+      final run = await _analyze('justification_project');
+
+      expect(run.diagnostics, [
+        _Diagnostic(
+          code: 'suppression_requires_justification',
+          severity: 'WARNING',
+          file: 'lib/reported.dart',
+          line: 2,
+          column: 22,
+          message:
+              'This suppression has no justification: the line directly '
+              'above it is not a plain comment that says why it is needed.',
+          correction:
+              'Fix what the suppression hides and delete it, or write the '
+              "reason in a '//' comment on the line directly above the "
+              'suppression (above the code line, when the suppression ends '
+              'one); each suppression needs its own.',
+        ),
+      ]);
+      expect(run.exitCode, isNot(0));
+    });
+  });
 }
 
 /// Resolves the fixture project named [fixture] and runs the standard
@@ -168,6 +223,9 @@ final class _Diagnostic {
 
   @override
   int get hashCode => Object.hashAll(_fields);
+
+  /// The rule and the place of the diagnostic.
+  String get place => '$code $file:$line:$column';
 
   @override
   String toString() =>
