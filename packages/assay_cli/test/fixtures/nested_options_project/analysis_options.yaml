@@ -1,0 +1,4 @@
+# This fixture adopts the core preset through its development variant, which
+# loads assay's plugin by path. Two directories below `lib` hold an options
+# file of their own.
+include: ../../../../../development_variants/core.yaml

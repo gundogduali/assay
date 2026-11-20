@@ -1,0 +1,20 @@
+name: nested_options_project
+description: >-
+  A fixture project with nested options files, which cannot configure
+  assay, judged by both hosts.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay:
+    path: ../../../../assay
+  assay_cli:
+    path: ../../..
+
+# Until a version is published, the `assay` that `assay_cli` asks for is the
+# one beside it.
+dependency_overrides:
+  assay:
+    path: ../../../../assay

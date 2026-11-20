@@ -1,0 +1,6 @@
+# A nested options file that tries to switch a rule off for its directory. It
+# cannot configure assay: assay's engine judges the directory with the rules
+# of the root options file.
+assay:
+  rules:
+    avoid_dynamic: {enabled: false}

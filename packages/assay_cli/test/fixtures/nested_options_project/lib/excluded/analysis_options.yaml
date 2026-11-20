@@ -1,0 +1,5 @@
+# A nested options file that excludes its directory from analysis. It cannot
+# configure assay: assay's engine judges the directory all the same.
+analyzer:
+  exclude:
+    - "**"

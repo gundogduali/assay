@@ -113,30 +113,79 @@ final class Project {
     pathContext.split(pathContext.relative(path, from: root)),
   );
 
-  /// The absolute paths of the Dart files the analyzer analyzes in the
-  /// project, in the order of their relative paths. The analyzer leaves out
-  /// what `analyzer.exclude` covers and what is in a directory whose name
-  /// starts with a dot.
+  /// The absolute paths of the Dart files of the project, in the order of
+  /// their relative paths: every Dart file below the project root that is
+  /// not in a directory whose name starts with a dot and whose own name does
+  /// not start with one.
+  ///
+  /// The files are found on the file system and not asked of the analyzer,
+  /// because the analyzer leaves out what any options file excludes from
+  /// analysis, a nested one included, and a nested options file cannot
+  /// configure assay. What the root options file excludes is taken out by
+  /// the excluded paths of the configuration, see [exclusionsOf].
+  ///
+  /// Here the two hosts differ. The analyzer host reports nothing in a file
+  /// that a nested options file excludes from analysis, and nothing below a
+  /// nested options file that does not carry the rule map: the analyzer
+  /// applies its exclusions and the rule map itself, by the options file
+  /// nearest to a file.
   List<String> dartFiles() {
-    final files = <String>{
-      for (final context in _contexts.contexts)
-        for (final file in context.contextRoot.analyzedFiles())
-          if (pathContext.extension(file) == '.dart') file,
-    };
-    return files.toList()
-      ..sort((a, b) => relativePath(a).compareTo(relativePath(b)));
+    final files = <String>[];
+    _addDartFilesIn(_analyzed.getFolder(root), {}, files);
+    return files..sort((a, b) => relativePath(a).compareTo(relativePath(b)));
+  }
+
+  /// Adds the Dart files in and below [folder] to [files]. [entered] holds
+  /// the directories that led to [folder], each by the path behind every
+  /// link, so that a link back to one of them is not followed.
+  void _addDartFilesIn(Folder folder, Set<String> entered, List<String> files) {
+    final String target;
+    final List<Resource> children;
+    try {
+      target = folder.resolveSymbolicLinksSync().path;
+      if (!entered.add(target)) return;
+      children = folder.getChildren();
+    } on FileSystemException {
+      // A directory that cannot be read holds nothing to judge.
+      return;
+    }
+    for (final child in children) {
+      if (child.shortName.startsWith('.')) continue;
+      if (child is Folder) {
+        _addDartFilesIn(child, entered, files);
+      } else if (pathContext.extension(child.path) == '.dart') {
+        files.add(child.path);
+      }
+    }
+    entered.remove(target);
   }
 
   /// The resolved compilation unit of the Dart file at the absolute [path].
   ///
   /// Throws a [StateError] when the analyzer cannot resolve the file.
   Future<ResolvedUnitResult> resolve(String path) async {
-    final result = await _contexts
-        .contextFor(path)
-        .currentSession
-        .getResolvedUnit(path);
+    final result = await _contextOf(path).currentSession.getResolvedUnit(path);
     if (result is ResolvedUnitResult) return result;
     throw StateError('The analyzer did not resolve $path: $result');
+  }
+
+  /// The analyzer's context for the file at the absolute [path]: the one
+  /// whose root is nearest above the file.
+  ///
+  /// The analyzer itself names no context for a file that an options file
+  /// excludes from analysis, and resolves the file all the same in the
+  /// context it is asked in.
+  AnalysisContext _contextOf(String path) {
+    AnalysisContext? nearest;
+    for (final context in _contexts.contexts) {
+      final contextRoot = context.contextRoot.root;
+      if (!contextRoot.contains(path)) continue;
+      if (nearest == null ||
+          nearest.contextRoot.root.path.length < contextRoot.path.length) {
+        nearest = context;
+      }
+    }
+    return nearest ?? _rootContext;
   }
 
   /// The resolved compilation unit of the Dart file at the absolute [path],
