@@ -52,9 +52,19 @@ abstract base class Rule {
   /// A violation of this rule that covers [entity], a node or a token of
   /// [unit].
   @protected
-  Violation violationAt(ResolvedUnit unit, SyntacticEntity entity) {
-    final start = unit.lineInfo.getLocation(entity.offset);
-    final end = unit.lineInfo.getLocation(entity.end);
+  Violation violationAt(ResolvedUnit unit, SyntacticEntity entity) =>
+      violationBetween(unit, entity, entity);
+
+  /// A violation of this rule that covers the source from the start of
+  /// [first] to the end of [last], two nodes or tokens of [unit].
+  @protected
+  Violation violationBetween(
+    ResolvedUnit unit,
+    SyntacticEntity first,
+    SyntacticEntity last,
+  ) {
+    final start = unit.lineInfo.getLocation(first.offset);
+    final end = unit.lineInfo.getLocation(last.end);
     return Violation(
       rule: name,
       file: unit.path,
