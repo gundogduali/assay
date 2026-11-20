@@ -4,7 +4,6 @@ import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/file_system/file_system.dart';
 import 'package:analyzer/file_system/physical_file_system.dart';
 import 'package:assay/assay.dart';
-import 'package:assay/assay.dart' as assay show readConfiguration;
 import 'package:path/path.dart' as p;
 
 /// The project a command works on: one analysis root, the directory the
@@ -27,12 +26,22 @@ final class Project {
       );
 
   /// The name of the options file that configures a project.
-  static const optionsFileName = 'analysis_options.yaml';
+  static const optionsFileName = OptionsFiles.fileName;
 
   /// The absolute, normalized path of the project root.
   final String root;
 
   final ResourceProvider _provider;
+
+  /// The options files of the project, read as the analyzer host reads
+  /// them. A `package:` address is resolved as the analyzer resolves it for
+  /// this project.
+  late final OptionsFiles _optionsFiles = OptionsFiles(
+    rootOptionsFile: optionsFile,
+    resourceProvider: _provider,
+    packageFileOf: (address) =>
+        _rootContext.currentSession.uriConverter.uriToPath(address),
+  );
 
   /// The analyzer's contexts for the project, created when first needed.
   AnalysisContextCollection? _created;
@@ -56,28 +65,24 @@ final class Project {
   /// it for this project. A project with no root options file is read as one
   /// with an empty file.
   Configuration readConfiguration(RuleRegistry rules) =>
-      assay.readConfiguration(
-        optionsFile: pathContext.toUri(optionsFile),
-        text: _read(optionsFile) ?? '',
-        readIncluded: (address) {
-          final path = pathOf(address);
-          return path == null ? null : _read(path);
-        },
-        rules: rules,
-      );
+      _optionsFiles.readConfiguration(rules);
 
   /// The excluded paths of [configuration], a configuration of this project.
   Exclusions exclusionsOf(Configuration configuration) =>
-      Exclusions(configuration, pathOf: pathOf, pathContext: pathContext);
+      _optionsFiles.exclusionsOf(configuration);
 
   /// The path of the file at [address], or `null` when the address is of no
   /// file: a `package:` address of a package the project does not have, or an
   /// address that is neither of a package nor of a file.
-  String? pathOf(Uri address) => switch (address.scheme) {
-    'file' => pathContext.fromUri(address),
-    'package' => _rootContext.currentSession.uriConverter.uriToPath(address),
-    _ => null,
-  };
+  String? pathOf(Uri address) => _optionsFiles.pathOf(address);
+
+  /// The options file at [address] as a result and `config` name it: by its
+  /// path relative to the project root, with forward slashes, or by its
+  /// address when the file is outside the project.
+  String nameOf(Uri address) {
+    final path = pathOf(address);
+    return path != null && contains(path) ? relativePath(path) : '$address';
+  }
 
   /// The absolute, normalized path of [path], a path that is absolute or
   /// relative to the project root.
@@ -130,9 +135,4 @@ final class Project {
   }
 
   AnalysisContext get _rootContext => _contexts.contextFor(root);
-
-  String? _read(String path) {
-    final file = _provider.getFile(path);
-    return file.exists ? file.readAsStringSync() : null;
-  }
 }

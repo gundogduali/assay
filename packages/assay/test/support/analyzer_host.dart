@@ -8,6 +8,7 @@ library;
 import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:analyzer/source/line_info.dart';
 import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
+import 'package:analyzer_testing/utilities/utilities.dart';
 import 'package:assay/assay.dart';
 import 'package:assay/src/plugin/rule_adapter.dart';
 import 'package:assay/src/plugin/rule_parameter_provider.dart';
@@ -101,6 +102,27 @@ final class AnalyzerHost extends AnalysisRuleTest {
               offsetOf(place.startLine, place.startColumn),
         ),
     ]);
+  }
+
+  /// Gives the project of the test the root options file [options], written
+  /// as a project writes it: an `include:`, an `assay:` key.
+  ///
+  /// What switches the rule under test on for the analyzer stays in the file,
+  /// so [options] has no `analyzer:` and no `linter:` key of its own. The
+  /// file is written before the first source is resolved.
+  void writeOptions(String options) {
+    newAnalysisOptionsYamlFile(
+      testPackageRootPath,
+      '${analysisOptionsContent(rules: [_adapter.name])}\n$options',
+    );
+  }
+
+  /// The violations of the rule under test in [source], placed in the file
+  /// at [path], a path relative to the root of the project of the test, with
+  /// forward slashes.
+  Future<List<Diagnostic>> violationsAt(String path, String source) async {
+    final file = newFile('$testPackageRootPath/$path', source);
+    return violationsAmong((await resolveFile(file.path)).diagnostics);
   }
 
   /// Every diagnostic the analyzer host has for [source], the analyzer's own

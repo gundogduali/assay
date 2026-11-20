@@ -79,7 +79,7 @@ final class Engine {
       errors: [
         for (final error in configuration.errors)
           ResultConfigurationError(
-            file: _fileOf(error, project),
+            file: project.nameOf(error.file),
             key: error.key,
             message: error.message,
           ),
@@ -195,15 +195,6 @@ final class Engine {
           fingerprint: fingerprints[index],
         ),
     ];
-  }
-
-  /// The options file of [error] as a result names it: relative to the root
-  /// of [project], or by its address when it is outside the project.
-  static String _fileOf(ConfigurationError error, Project project) {
-    final path = project.pathOf(error.file);
-    return path != null && project.contains(path)
-        ? project.relativePath(path)
-        : '${error.file}';
   }
 
   Rule _ruleNamed(String name) =>
