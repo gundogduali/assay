@@ -5,3 +5,8 @@ analyzer:
     strict-casts: true
     strict-inference: true
     strict-raw-types: true
+  exclude:
+    # Fixture projects carry violations on purpose and load plugins of their
+    # own. The tests that use them run the standard analysis command inside
+    # each of them.
+    - packages/assay/test/fixtures/**

@@ -33,6 +33,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.14.18"
+  analyzer_testing:
+    dependency: transitive
+    description:
+      name: analyzer_testing
+      sha256: "720c64dfc39917f2c9fc753b5316dfd86118ca8d24a97e6440e116e072b07ec9"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.3"
   args:
     dependency: transitive
     description:

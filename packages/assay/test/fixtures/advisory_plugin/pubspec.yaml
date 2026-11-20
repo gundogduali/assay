@@ -1,0 +1,13 @@
+name: assay_advisory_fixture
+description: >-
+  A fixture plugin: assay's plugin with one advisory test rule in place of
+  assay's rule registry.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  analyzer: ">=14.2.0 <15.0.0"
+  assay:
+    path: ../../..

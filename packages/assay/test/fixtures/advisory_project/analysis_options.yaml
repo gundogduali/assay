@@ -1,0 +1,5 @@
+plugins:
+  assay_advisory_fixture:
+    path: ../advisory_plugin
+    diagnostics:
+      report_target_functions: true

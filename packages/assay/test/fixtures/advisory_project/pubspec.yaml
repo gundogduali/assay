@@ -1,0 +1,12 @@
+name: advisory_project
+description: >-
+  A fixture project with one violation of an advisory test rule, judged by the
+  standard analysis command with the fixture plugin loaded by path.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_advisory_fixture:
+    path: ../advisory_plugin

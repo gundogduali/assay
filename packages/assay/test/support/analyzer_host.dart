@@ -1,0 +1,115 @@
+/// Runs a rule in the analyzer host for a test, through the analyzer's own
+/// rule-testing package.
+///
+/// That package sees only the plugin adapter, so every test here judges the
+/// rule and the adapter together.
+library;
+
+import 'package:analyzer/diagnostic/diagnostic.dart';
+import 'package:analyzer/source/line_info.dart';
+import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
+import 'package:assay/assay.dart';
+import 'package:assay/src/plugin/rule_adapter.dart';
+import 'package:assay/src/plugin/rule_parameter_provider.dart';
+import 'package:test/test.dart';
+
+/// Runs [body] against [rule] in the analyzer host.
+///
+/// [parameters] is the provider the plugin adapter takes the rule parameters
+/// from; without one the rule has its defaults.
+Future<void> inAnalyzerHost(
+  Rule rule,
+  Future<void> Function(AnalyzerHost host) body, {
+  RuleParameterProvider parameters = const DefaultRuleParameters(),
+}) async {
+  final host = AnalyzerHost._(rule, parameters)..setUp();
+  try {
+    await body(host);
+  } finally {
+    await host.tearDown();
+  }
+}
+
+/// The analyzer host of one test: an in-memory package in which the rule under
+/// test is switched on.
+///
+/// The members of the analyzer's rule-testing package are all available, among
+/// them `testFile` and `result`.
+final class AnalyzerHost extends AnalysisRuleTest {
+  AnalyzerHost._(Rule rule, RuleParameterProvider parameters)
+    : _adapter = RuleAdapter(rule, parameters: parameters) {
+    this.rule = _adapter;
+  }
+
+  final RuleAdapter _adapter;
+
+  /// Asserts that [source] gets one violation of the rule at each of [places]
+  /// and no other.
+  ///
+  /// Like assay's own rule-test harness, this refuses source that does not
+  /// compile and leaves aside what the analyzer itself reports below error
+  /// severity, such as dead code.
+  Future<void> assertViolations(
+    String source,
+    List<ViolationRange> places,
+  ) async {
+    final diagnostics = await diagnosticsOf(source);
+    final errors = diagnostics.where(
+      (diagnostic) => diagnostic.severity == Severity.error,
+    );
+    if (errors.isNotEmpty) {
+      fail(
+        'The source of the test does not compile:\n'
+        '${errors.map((error) => '${error.offset}: ${error.message}').join('\n')}',
+      );
+    }
+
+    final lines = LineInfo.fromContent(source);
+    int offsetOf(int line, int column) =>
+        lines.getOffsetOfLine(line - 1) + column - 1;
+
+    assertDiagnosticsIn(violationsAmong(diagnostics), [
+      for (final place in places)
+        lint(
+          offsetOf(place.startLine, place.startColumn),
+          offsetOf(place.endLine, place.endColumn) -
+              offsetOf(place.startLine, place.startColumn),
+        ),
+    ]);
+  }
+
+  /// Every diagnostic the analyzer host has for [source], the analyzer's own
+  /// among them.
+  Future<List<Diagnostic>> diagnosticsOf(String source) async {
+    testFile.writeAsStringSync(source);
+    result = await resolveFile(testFile.path);
+    return result.diagnostics;
+  }
+
+  /// The members of [diagnostics] that are violations of the rule under test.
+  List<Diagnostic> violationsAmong(List<Diagnostic> diagnostics) => [
+    for (final diagnostic in diagnostics)
+      if (diagnostic.diagnosticCode == _adapter.diagnosticCode) diagnostic,
+  ];
+}
+
+/// A provider that a test sets: the rule parameters every rule gets, and the
+/// files that are in an excluded path.
+final class SetRuleParameters implements RuleParameterProvider {
+  /// Creates a provider that gives every rule its defaults with [values] over
+  /// them, and judges no file whose path [isExcluded] accepts.
+  const SetRuleParameters({this.values = const {}, this.isExcluded});
+
+  /// The rule parameters of the test, by name.
+  final Map<String, Object?> values;
+
+  /// Whether the file at a path is in an excluded path. Without it, no file
+  /// is.
+  final bool Function(String path)? isExcluded;
+
+  @override
+  RuleParameters? parametersFor(Rule rule, ResolvedUnit unit) =>
+      (isExcluded?.call(unit.path) ?? false)
+      ? null
+      : RuleParameters(rule.parameterSchema, values);
+}

@@ -1,0 +1,12 @@
+name: blocking_project
+description: >-
+  A fixture project with one violation of a blocking rule, judged by the
+  standard analysis command with assay's plugin loaded by path.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay:
+    path: ../../..
