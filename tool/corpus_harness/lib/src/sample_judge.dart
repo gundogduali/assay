@@ -8,23 +8,28 @@ import 'package:corpus_harness/src/measurement.dart';
 import 'package:path/path.dart' as p;
 
 /// The configuration every corpus sample is judged under, whatever its own
-/// options file says: every rule of [rules] on, each with its default rule
-/// parameters, and assay's default excluded paths.
+/// options file says about rules: every rule of [rules] on, each with its
+/// default rule parameters, and assay's default excluded paths.
 ///
 /// It is read from no options file. No preset holds every rule of a rule
 /// registry, and only a preset carries the rule map that an options file
 /// can set; the measurement states its configuration itself. [optionsFile]
 /// is the address of the root options file of the sample's package, which
 /// the excluded paths are relative to.
+///
+/// One thing is taken from the sample: [analyzerExclude], what its own
+/// options files exclude from analysis. A file the sample excludes, such as
+/// generated code, is not judged and gives no report.
 Configuration measurementConfiguration(
   RuleRegistry rules, {
   required Uri optionsFile,
+  List<AnalyzerExcludePattern> analyzerExclude = const [],
 }) => Configuration(
   optionsFile: optionsFile,
   preset: null,
   ruleMapFile: null,
   exclude: const ConfiguredValue(defaultExcludePatterns, null),
-  analyzerExclude: const [],
+  analyzerExclude: analyzerExclude,
   rules: [
     for (final rule in rules.rules)
       RuleConfiguration(
@@ -59,6 +64,7 @@ Configuration measurementConfiguration(
 /// the files that are not judged.
 ///
 /// The sample's package is judged where it is and nothing in it is written.
+/// What the sample's own options files exclude from analysis is not judged.
 /// Its files are resolved as the analyzer resolves them, so a package with
 /// dependencies needs them fetched first.
 Future<JudgedSample> judgeSample(
@@ -87,9 +93,13 @@ Future<JudgedSample> judgeSample(
 
   final project = Project(root, resourceProvider: provider);
   try {
+    // The sample's own options files are read for what they exclude from
+    // analysis, and for nothing else: what they say about rules is left
+    // aside, and so is every configuration error in them.
     final configuration = measurementConfiguration(
       rules,
       optionsFile: context.toUri(project.optionsFile),
+      analyzerExclude: project.readConfiguration(rules).analyzerExclude,
     );
     final result = await Engine(
       rules: rules,

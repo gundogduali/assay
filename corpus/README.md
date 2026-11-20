@@ -120,7 +120,7 @@ Checks the corpus without judging any code, and exits with 1 and one line per pr
 
 ### `measure`
 
-Validates first and measures nothing when the corpus is not valid. Then it judges every sample's `package/` with assay's engine, with every rule of the rule registry on, each with its default rule parameters, whatever options file the sample has. It calls no agent and no model.
+Validates first and measures nothing when the corpus is not valid. Then it judges every sample's `package/` with assay's engine, with every rule of the rule registry on, each with its default rule parameters, whatever the sample's own options file says about rules. One thing is taken from the sample: what its own options files exclude from analysis (`analyzer.exclude`, in its root options file and in the files that file includes) is not judged. A generated file that a sample excludes gives no report and is not listed as not judged. assay's default excluded paths, the common generated-file patterns, apply to every sample as well. It calls no agent and no model.
 
 - A report on a labelled defect of a class its rule names is a **true report**: the label is in the same file and shares at least one line with the report.
 - Every other report is what its adjudication says, or still lacks one.

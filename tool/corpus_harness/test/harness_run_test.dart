@@ -254,6 +254,97 @@ void main() {
     );
   });
 
+  group('a sample package with an options file of its own', () {
+    /// Judges the one sample of a copy of the harness test fixture whose
+    /// package has [files] added, each by its path relative to the package.
+    Future<JudgedSample> judgeWith(Map<String, String> files) async {
+      final work = await copyOfFixtureCorpus();
+      final corpusRoot = p.join(work, 'corpus');
+      for (final MapEntry(key: path, value: text) in files.entries) {
+        File(
+            p.joinAll([
+              corpusRoot,
+              fixtureSample,
+              'package',
+              ...path.split('/'),
+            ]),
+          )
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync(text);
+      }
+      final corpus = readCorpus(
+        corpusRoot,
+        ruleNames: [for (final rule in ruleRegistry.rules) rule.name],
+      ).corpus;
+      return judgeSample(
+        corpus.samples.single,
+        corpusRoot: corpusRoot,
+        rules: ruleRegistry,
+      );
+    }
+
+    const generated = 'dynamic generated = 1;\n';
+    const broken = 'int broken() => "text";\n';
+
+    test('is not judged in what the sample excludes from analysis: no '
+        'report comes from there and no file there is listed as not '
+        'judged', () async {
+      final judged = await judgeWith({
+        'analysis_options.yaml': '''
+include: shared.yaml
+analyzer:
+  exclude:
+    - lib/generated/**
+''',
+        'shared.yaml': '''
+analyzer:
+  exclude:
+    - "**/*.pb.dart"
+''',
+        'lib/generated/model.dart': generated,
+        'lib/generated/broken.dart': broken,
+        'lib/wire.pb.dart': generated,
+        'lib/written.dart': generated,
+      });
+
+      expect(
+        {for (final report in judged.reports) report.file},
+        {'lib/stock.dart', 'lib/written.dart'},
+      );
+      expect(judged.notJudged, isEmpty);
+    });
+
+    test('is judged with every rule on and with the default rule '
+        'parameters all the same: what the sample says about rules is '
+        'left aside', () async {
+      final withoutOptions = await judgeWith(const {});
+      final judged = await judgeWith({
+        'analysis_options.yaml': '''
+plugins:
+  assay:
+    path: ../assay
+    diagnostics:
+      avoid_dynamic: false
+assay:
+  exclude: ["lib/**"]
+  rules:
+    avoid_non_null_assertion: {enabled: false}
+    no_such_rule: {enabled: false}
+''',
+      });
+
+      expect(withoutOptions.reports, isNotEmpty);
+      expect(
+        [for (final report in judged.reports) report.fingerprint],
+        [for (final report in withoutOptions.reports) report.fingerprint],
+      );
+      expect(
+        {for (final report in judged.reports) report.rule},
+        {for (final rule in ruleRegistry.rules) rule.name},
+      );
+    });
+  });
+
   test('is used wrongly with a command it does not have', () async {
     final result = await run(repositoryRoot(), ['publish']);
 
