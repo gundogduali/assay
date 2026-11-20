@@ -9,12 +9,19 @@ enum ConfigurationErrorKind {
   /// itself.
   invalidInclude,
 
-  /// No preset is adopted and no file has a `plugins.assay` entry.
+  /// No preset is adopted.
   noPreset,
 
   /// The project's own options file, or a file it includes that is not a
-  /// preset, has a `plugins.assay` entry that replaces a preset's.
-  pluginEntryReplacesPreset,
+  /// preset, has a `plugins.assay` entry, or a `plugins` section that clears
+  /// the entry of a preset. Only a preset carries that entry.
+  pluginEntryOutsidePreset,
+
+  /// A file that is named like a preset and carries a `plugins.assay` entry
+  /// cannot be compared with that preset, because the preset the `assay`
+  /// package ships cannot be read. Whether the file is the development
+  /// variant of the preset is then unknown.
+  presetNotComparable,
 
   /// A key that the `assay:` key does not have.
   unknownKey,

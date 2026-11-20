@@ -77,16 +77,15 @@ void main() {
     final preset = _read(presetFile);
     final variant = _read(variantFile);
 
+    // The comparison is the configuration reader's own: it takes a file as
+    // the development variant of a preset exactly when this holds.
     test('equals the preset apart from the source of the plugin', () {
-      Map<String, Object?> withoutPluginSource(Map<String, Object?> options) {
-        final copy = jsonDecode(jsonEncode(options)) as Map<String, Object?>;
-        (_at(copy, ['plugins', 'assay'])! as Map<String, Object?>)
-          ..remove('version')
-          ..remove('path');
-        return copy;
-      }
-
       expect(withoutPluginSource(variant), withoutPluginSource(preset));
+      expect(
+        sameContent(withoutPluginSource(variant), withoutPluginSource(preset)),
+        isTrue,
+      );
+      expect(sameContent(variant, preset), isFalse);
     });
 
     test('loads the plugin by path, from the assay package of this '
@@ -125,6 +124,7 @@ void main() {
       final configuration = _readProject(
         'include: ../development_variants/core.yaml\n',
         files: {
+          'package:assay/core.yaml': presetFile.readAsStringSync(),
           '../development_variants/core.yaml': variantFile.readAsStringSync(),
         },
       );
@@ -162,7 +162,7 @@ plugins:
 
         expect(
           configuration.errors.map((error) => (error.kind, error.key)),
-          [(ConfigurationErrorKind.pluginEntryReplacesPreset, 'plugins.assay')],
+          [(ConfigurationErrorKind.pluginEntryOutsidePreset, 'plugins.assay')],
           reason: address,
         );
         expect(
@@ -170,6 +170,40 @@ plugins:
           blockingRules,
           reason: address,
         );
+      }
+    });
+
+    test('is no preset any more with one rule switched off in it, or with '
+        'one SDK lint more: its entry is then a configuration error', () {
+      final text = variantFile.readAsStringSync();
+      const ruleOn = 'avoid_dynamic: true';
+      const lintOff = 'document_ignores: false';
+      expect(text, contains(ruleOn));
+      expect(text, contains(lintOff));
+
+      for (final changed in [
+        text.replaceFirst(ruleOn, 'avoid_dynamic: false'),
+        text.replaceFirst(lintOff, '$lintOff\n    avoid_print: true'),
+      ]) {
+        final configuration = _readProject(
+          'include: ../development_variants/core.yaml\n',
+          files: {
+            'package:assay/core.yaml': presetFile.readAsStringSync(),
+            '../development_variants/core.yaml': changed,
+          },
+        );
+
+        expect(
+          configuration.errors.map((error) => (error.kind, '${error.file}')),
+          [
+            (
+              ConfigurationErrorKind.pluginEntryOutsidePreset,
+              '../development_variants/core.yaml',
+            ),
+          ],
+        );
+        expect(configuration.preset, isNull);
+        expect(configuration.rulesOn, isEmpty);
       }
     });
   });

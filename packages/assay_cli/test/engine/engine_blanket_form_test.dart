@@ -23,13 +23,10 @@ void main() {
     String source, {
     Set<String> neverSilenced = const {},
   }) async {
-    final project = memoryProject({
-      'analysis_options.yaml': pluginEntry([
-        'avoid_non_null_assertion',
-        'report_named_functions',
-      ]),
-      'lib/source.dart': source,
-    });
+    final project = memoryProject(
+      {'analysis_options.yaml': adoptsPreset, 'lib/source.dart': source},
+      rulesOn: ['avoid_non_null_assertion', 'report_named_functions'],
+    );
     try {
       final configuration = project.readConfiguration(rules);
       expect(configuration.errors, isEmpty);

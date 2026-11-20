@@ -330,8 +330,11 @@ void other() {}
 int lengthOf(String? text) => text!.length;
 ''';
 
+    /// Judges the project whose preset switches on the rules named
+    /// [rulesOn] and whose root options file is [options].
     Future<AssayResult> judge(
-      String options, {
+      List<String> rulesOn, {
+      String options = adoptsPreset,
       RuleRegistry? engineRules,
       Map<String, String> files = const {},
     }) async {
@@ -339,7 +342,7 @@ int lengthOf(String? text) => text!.length;
         'analysis_options.yaml': options,
         'lib/source.dart': source,
         ...files,
-      });
+      }, rulesOn: rulesOn);
       try {
         final configuration = project.readConfiguration(rules);
         expect(configuration.errors, isEmpty);
@@ -353,9 +356,10 @@ int lengthOf(String? text) => text!.length;
 
     test('runs each rule that is on, and gives each violation the tier of '
         'its rule', () async {
-      final result = await judge(
-        pluginEntry(['avoid_non_null_assertion', 'report_named_functions']),
-      );
+      final result = await judge([
+        'avoid_non_null_assertion',
+        'report_named_functions',
+      ]);
 
       expect(
         result.violations.map((violation) => (violation.rule, violation.tier)),
@@ -369,14 +373,14 @@ int lengthOf(String? text) => text!.length;
     });
 
     test('passes a project that has advisory violations only', () async {
-      final result = await judge(pluginEntry(['report_named_functions']));
+      final result = await judge(['report_named_functions']);
 
       expect(result.violations.map(_place), ['lib/source.dart 1:1']);
       expect(result.verdict, Verdict.pass);
     });
 
     test('runs no rule that the rule map does not switch on', () async {
-      final result = await judge(pluginEntry(['avoid_non_null_assertion']));
+      final result = await judge(['avoid_non_null_assertion']);
 
       expect(result.violations.map((violation) => violation.rule), [
         'avoid_non_null_assertion',
@@ -384,12 +388,16 @@ int lengthOf(String? text) => text!.length;
     });
 
     test('runs no rule that the project switched off, and names it', () async {
-      final result = await judge('''
-${pluginEntry(['avoid_non_null_assertion', 'report_named_functions'])}
+      final result = await judge(
+        ['avoid_non_null_assertion', 'report_named_functions'],
+        options:
+            '''
+$adoptsPreset
 assay:
   rules:
     avoid_non_null_assertion: {enabled: false}
-''');
+''',
+      );
 
       expect(result.violations.map((violation) => violation.rule), [
         'report_named_functions',
@@ -398,12 +406,16 @@ assay:
     });
 
     test('runs a rule with the rule parameters of the configuration', () async {
-      final result = await judge('''
-${pluginEntry(['report_named_functions'])}
+      final result = await judge(
+        ['report_named_functions'],
+        options:
+            '''
+$adoptsPreset
 assay:
   rules:
     report_named_functions: {names: [other]}
-''');
+''',
+      );
 
       expect(result.violations.map(_place), ['lib/source.dart 3:1']);
     });
@@ -411,11 +423,12 @@ assay:
     test('reads a configuration that an included file of a package '
         'sets', () async {
       final result = await judge(
-        'include: package:shared_options/options.yaml\n',
+        ['report_named_functions'],
+        options: 'include: package:shared_options/options.yaml\n',
         files: {
           'shared_options/lib/options.yaml':
               '''
-${pluginEntry(['report_named_functions'])}
+$adoptsPreset
 assay:
   exclude: ["shared_options/**"]
   rules:
@@ -430,10 +443,9 @@ assay:
     test('refuses a configuration that switches on a rule it does not '
         'have', () async {
       await expectLater(
-        judge(
-          pluginEntry(['report_named_functions']),
-          engineRules: RuleRegistry(const [AvoidNonNullAssertion()]),
-        ),
+        judge([
+          'report_named_functions',
+        ], engineRules: RuleRegistry(const [AvoidNonNullAssertion()])),
         throwsStateError,
       );
     });

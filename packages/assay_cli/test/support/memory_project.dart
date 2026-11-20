@@ -9,12 +9,20 @@ import 'package:analyzer/file_system/physical_file_system.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 
-/// The plugin entry that switches on the rules named [rules], as a project
-/// writes it in its own options file when it adopts no preset.
-String pluginEntry(Iterable<String> rules) => [
+/// The line by which the root options file of a memory project adopts the
+/// preset that the project's own `assay` package ships.
+const adoptsPreset = 'include: package:assay/core.yaml\n';
+
+/// Where a memory project holds the preset file of its `assay` package: the
+/// file at the address `package:assay/core.yaml`, by its path relative to
+/// the project root.
+const presetPath = 'assay/lib/core.yaml';
+
+/// The text of a preset file that switches on the rules named [rules].
+String presetOf(Iterable<String> rules) => [
   'plugins:',
   '  assay:',
-  '    path: assay',
+  '    version: 0.1.0',
   '    diagnostics:',
   for (final rule in rules) '      $rule: true',
   '',
@@ -23,10 +31,18 @@ String pluginEntry(Iterable<String> rules) => [
 /// A project made of [files]: the text of each file by its path relative to
 /// the project root, with forward slashes.
 ///
+/// The project has an `assay` package of its own among its packages, whose
+/// `core` preset switches on the rules named [rulesOn]: a test judges with
+/// rules that the preset of the real package does not hold. A project whose
+/// root options file is [adoptsPreset] has exactly those rules on.
+///
 /// The files are resolved for real by the analyzer library, against the Dart
 /// SDK that runs the test. Nothing else on the machine takes part: the
 /// project root is a directory that does not exist on disk.
-Project memoryProject(Map<String, String> files) {
+Project memoryProject(
+  Map<String, String> files, {
+  Iterable<String> rulesOn = const [],
+}) {
   final root = p.join(
     p.rootPrefix(Directory.current.absolute.path),
     'assay_memory_project',
@@ -35,6 +51,7 @@ Project memoryProject(Map<String, String> files) {
   final all = {
     'analysis_options.yaml': '',
     '.dart_tool/package_config.json': _packageConfig,
+    presetPath: presetOf(rulesOn),
     ...files,
   };
   for (final MapEntry(key: path, value: content) in all.entries) {
@@ -54,6 +71,12 @@ const _packageConfig = '''
     {
       "name": "memory_project",
       "rootUri": "../",
+      "packageUri": "lib/",
+      "languageVersion": "3.11"
+    },
+    {
+      "name": "assay",
+      "rootUri": "../assay/",
       "packageUri": "lib/",
       "languageVersion": "3.11"
     },

@@ -23,7 +23,10 @@ import 'package:assay/src/rule_registry.dart';
 /// no rule judges a file in an excluded path. A configuration error takes
 /// nothing away: the configuration then holds the preset's value, or the
 /// default, for the entry in error, and no rule is switched off because of
-/// it.
+/// it. That holds for a `plugins.assay` entry outside a preset as well, and
+/// for a file named like a preset that cannot be compared with it: the
+/// analyzer host cannot show the error, and every rule the analyzer runs
+/// still judges.
 ///
 /// The configuration is read once for each analysis session. The analyzer
 /// starts a new session whenever a file it analyzes changes, and builds its
@@ -51,6 +54,28 @@ final class ConfiguredRuleParameters implements RuleParameterProvider {
   }
 }
 
+/// The options files of the project that [session] analyzes, as the analyzer
+/// host reads them.
+///
+/// The root options file is the options file of the analysis root. A
+/// `package:` address is resolved as the analyzer resolves it for the
+/// project, through the session's own converter. That is also how the
+/// configuration reader gets the preset the `assay` package of the project
+/// ships, at `package:assay/<preset>.yaml`, to compare a development variant
+/// with; a project without the `assay` package among its packages has no
+/// such file.
+OptionsFiles optionsFilesOf(AnalysisSession session) {
+  final root = session.analysisContext.contextRoot;
+  final provider = session.resourceProvider;
+  return OptionsFiles(
+    rootOptionsFile:
+        root.optionsFile?.path ??
+        provider.pathContext.join(root.root.path, OptionsFiles.fileName),
+    resourceProvider: provider,
+    packageFileOf: session.uriConverter.uriToPath,
+  );
+}
+
 /// The configuration of one project with its excluded paths.
 final class _ProjectConfiguration {
   _ProjectConfiguration(this._configuration, this._exclusions);
@@ -60,15 +85,7 @@ final class _ProjectConfiguration {
     AnalysisSession session,
     RuleRegistry rules,
   ) {
-    final root = session.analysisContext.contextRoot;
-    final provider = session.resourceProvider;
-    final files = OptionsFiles(
-      rootOptionsFile:
-          root.optionsFile?.path ??
-          provider.pathContext.join(root.root.path, OptionsFiles.fileName),
-      resourceProvider: provider,
-      packageFileOf: session.uriConverter.uriToPath,
-    );
+    final files = optionsFilesOf(session);
     final configuration = files.readConfiguration(rules);
     return _ProjectConfiguration(
       configuration,

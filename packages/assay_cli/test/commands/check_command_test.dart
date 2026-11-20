@@ -179,6 +179,91 @@ plugins:
       );
     });
 
+    test('exits with 2 and judges nothing when a hand-written file that is '
+        "named like a preset replaces the preset's rule map", () async {
+      for (final preset in [
+        'package:assay/core.yaml',
+        developmentVariantAddress('core'),
+      ]) {
+        final project = await temporaryProject({
+          'analysis_options.yaml': 'include: [$preset, config/core.yaml]\n',
+          'config/core.yaml': '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_dynamic: false
+''',
+          'lib/violating.dart': 'dynamic value = 1;\n',
+        });
+
+        final run = await _run(['check'], workingDirectory: project);
+
+        expect(run.exitCode, 2, reason: preset);
+        expect(
+          run.out,
+          startsWith('configuration error: config/core.yaml: plugins.assay: '),
+          reason: preset,
+        );
+        expect(
+          run.out,
+          endsWith(
+            '\ncheck of the project: fail. 1 configuration error, so nothing '
+            'was judged.\n',
+          ),
+          reason: preset,
+        );
+      }
+    });
+
+    test('exits with 2 and judges nothing when a file that is not a preset '
+        'carries the plugins.assay entry and no preset is adopted', () async {
+      const entry = '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_dynamic: false
+      avoid_non_null_assertion: true
+''';
+      final ownFile = await temporaryProject({
+        'analysis_options.yaml': entry,
+        'lib/violating.dart': 'dynamic value = 1;\n',
+      });
+      final includedFile = await temporaryProject({
+        'analysis_options.yaml': 'include: local.yaml\n',
+        'local.yaml': entry,
+        'lib/violating.dart': 'dynamic value = 1;\n',
+      });
+
+      final own = await _run(['check'], workingDirectory: ownFile);
+      final included = await _run(['check'], workingDirectory: includedFile);
+
+      expect(own.exitCode, 2);
+      expect(
+        own.out,
+        startsWith(
+          'configuration error: analysis_options.yaml: plugins.assay: ',
+        ),
+      );
+      expect(included.exitCode, 2);
+      expect(
+        included.out,
+        startsWith('configuration error: local.yaml: plugins.assay: '),
+      );
+      for (final run in [own, included]) {
+        expect(run.out, contains('`include: package:assay/core.yaml`'));
+        expect(run.out, contains('`assay:` key'));
+        expect(
+          run.out,
+          endsWith(
+            '\ncheck of the project: fail. 1 configuration error, so nothing '
+            'was judged.\n',
+          ),
+        );
+      }
+    });
+
     test('exits with 2 in a directory that adopts no preset, and points to '
         '`init`', () async {
       final empty = await Directory.systemTemp.createTemp('assay_check_');

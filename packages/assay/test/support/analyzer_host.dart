@@ -104,6 +104,14 @@ final class AnalyzerHost extends AnalysisRuleTest {
     ]);
   }
 
+  /// Gives the project of the test the `assay` package among its packages,
+  /// with the preset named [name] in it: the file that the address
+  /// `package:assay/<name>.yaml` names then holds [content].
+  void shipPreset(String name, String content) {
+    newPackage('assay').addFile('lib/$name.yaml', content);
+    writeTestPackageConfig2();
+  }
+
   /// Gives the project of the test the root options file [options], written
   /// as a project writes it: an `include:`, an `assay:` key.
   ///

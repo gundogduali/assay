@@ -3,7 +3,8 @@
 ///
 /// The source lives in memory only. It is resolved for real by the analyzer
 /// library, against the Dart SDK that runs the test, and judged by the engine
-/// under a configuration that switches on the rule under test alone. A rule
+/// under a configuration that switches on the rule under test alone: the
+/// in-memory project adopts a preset that holds that one rule. A rule
 /// is therefore tested here as `check` runs it: with its rule parameters read
 /// from the `assay:` key, and with suppressions applied.
 library;
@@ -35,17 +36,20 @@ Future<List<ResultViolation>> violationsOf(
 }) async {
   final rules = RuleRegistry([rule]);
   // JSON is YAML, so the rule parameters are written as they are.
-  final project = memoryProject({
-    'analysis_options.yaml':
-        '''
-${pluginEntry([rule.name])}
+  final project = memoryProject(
+    {
+      'analysis_options.yaml':
+          '''
+$adoptsPreset
 assay:
   exclude: []
   rules:
     ${rule.name}: ${jsonEncode(parameters)}
 ''',
-    path: source,
-  });
+      path: source,
+    },
+    rulesOn: [rule.name],
+  );
   try {
     final configuration = project.readConfiguration(rules);
     if (configuration.hasErrors) {

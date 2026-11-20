@@ -148,9 +148,9 @@ void main() {
       List<String> rulesOn = const ['avoid_non_null_assertion'],
     }) async {
       final project = memoryProject({
-        'analysis_options.yaml': pluginEntry(rulesOn),
+        'analysis_options.yaml': adoptsPreset,
         path: source,
-      });
+      }, rulesOn: rulesOn);
       try {
         final result = await Engine(
           rules: rules,

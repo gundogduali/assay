@@ -9,29 +9,40 @@ import '../support/analyzer_host.dart';
 import '../support/workspace.dart';
 
 /// The plugin adapter bound to the `assay:` key, in the analyzer host: the
-/// rule under test is `avoid_dynamic`, and the project of each test adopts a
-/// preset through a file that lies beside it.
+/// rule under test is `avoid_dynamic`, and the project of each test has the
+/// `assay` package among its packages, whose `core` preset it adopts.
 void main() {
   const dynamicVariable = 'dynamic value = 1;\n';
   const jsonMap = 'Map<String, dynamic> decoded = {};\n';
 
-  /// Runs [body] in a project whose root options file is [options]. The
-  /// project can include the `core` preset as `../presets/core.yaml`; the
-  /// file there holds [preset], which is the preset assay ships unless given.
+  /// Runs [body] in a project whose root options file is [options].
+  ///
+  /// The project has the `assay` package among its packages, so that it can
+  /// include the `core` preset as `package:assay/core.yaml`; the file there
+  /// holds [preset], which is the preset assay ships unless given. With
+  /// [withAssayPackage] false the project has no such package. [files] holds
+  /// the text of further options files, each by its path relative to the
+  /// directory above the project root.
   Future<void> inProject(
     String options,
     Future<void> Function(AnalyzerHost host) body, {
     String? preset,
+    bool withAssayPackage = true,
+    Map<String, String> files = const {},
   }) => inAnalyzerHost(
     const AvoidDynamic(),
     parameters: ConfiguredRuleParameters(ruleRegistry),
     (host) async {
-      host
-        ..newFile(
-          '${p.posix.dirname(host.testPackageRootPath)}/presets/core.yaml',
-          preset ?? _shippedCorePreset(),
-        )
-        ..writeOptions(options);
+      if (withAssayPackage) {
+        host.shipPreset('core', preset ?? _shippedCorePreset());
+      }
+      for (final MapEntry(key: path, value: text) in files.entries) {
+        host.newFile(
+          '${p.posix.dirname(host.testPackageRootPath)}/$path',
+          text,
+        );
+      }
+      host.writeOptions(options);
       await body(host);
     },
   );
@@ -39,7 +50,7 @@ void main() {
   group('the plugin adapter, bound to the assay: key,', () {
     test('reports a rule that the adopted preset switches on, under the '
         "rule's default parameters", () async {
-      await inProject('include: ../presets/core.yaml\n', (host) async {
+      await inProject('include: package:assay/core.yaml\n', (host) async {
         expect(await host.violationsAt('lib/a.dart', dynamicVariable), [
           isNotNull,
         ]);
@@ -51,7 +62,7 @@ void main() {
         'file', () async {
       await inProject(
         '''
-include: ../presets/core.yaml
+include: package:assay/core.yaml
 assay:
   rules:
     avoid_dynamic: {enabled: false}
@@ -68,7 +79,7 @@ assay:
         'reports beside it', () async {
       await inProject(
         '''
-include: ../presets/core.yaml
+include: package:assay/core.yaml
 assay:
   exclude: ["lib/legacy/**"]
 ''',
@@ -89,7 +100,7 @@ assay:
         'still reports beside it', () async {
       await inProject(
         '''
-include: ../presets/core.yaml
+include: package:assay/core.yaml
 assay:
   rules:
     avoid_dynamic: {exclude: ["lib/interop/**"]}
@@ -109,7 +120,7 @@ assay:
 
     test('reports nothing in a generated file, which assay.exclude covers '
         'by default', () async {
-      await inProject('include: ../presets/core.yaml\n', (host) async {
+      await inProject('include: package:assay/core.yaml\n', (host) async {
         expect(
           await host.violationsAt('lib/model.g.dart', dynamicVariable),
           isEmpty,
@@ -120,7 +131,7 @@ assay:
     test('hands the rule a rule parameter that the project sets', () async {
       await inProject(
         '''
-include: ../presets/core.yaml
+include: package:assay/core.yaml
 assay:
   rules:
     avoid_dynamic: {allow_json_maps: false}
@@ -133,10 +144,76 @@ assay:
 
     test('hands the rule a rule parameter that the preset sets', () async {
       await inProject(
-        'include: ../presets/core.yaml\n',
+        'include: package:assay/core.yaml\n',
         preset: _presetThatForbidsJsonMaps,
         (host) async {
           expect(await host.violationsAt('lib/a.dart', jsonMap), hasLength(1));
+        },
+      );
+    });
+  });
+
+  group('the configuration that the plugin adapter reads in the analyzer '
+      'host', () {
+    /// The configuration of the project of [host], read as the adapter
+    /// reads it: through the session that analyzes a file of the project.
+    Future<Configuration> configurationIn(AnalyzerHost host) async {
+      final file = host.newFile(
+        '${host.testPackageRootPath}/lib/a.dart',
+        dynamicVariable,
+      );
+      final session = (await host.resolveFile(file.path)).session;
+      return optionsFilesOf(session).readConfiguration(ruleRegistry);
+    }
+
+    test('takes the development variant of a preset as that preset: it '
+        'compares it with the preset the assay package of the project '
+        'ships, which the analyzer resolves for it', () async {
+      await inProject(
+        'include: ../presets/core.yaml\n',
+        files: {'presets/core.yaml': _developmentVariantOfCore()},
+        (host) async {
+          final configuration = await configurationIn(host);
+
+          expect(configuration.errors, isEmpty);
+          expect(configuration.preset?.preset, Preset.core);
+          expect(configuration.preset?.isDevelopmentVariant, isTrue);
+          expect(configuration.rule('avoid_dynamic')?.isOn, isTrue);
+        },
+      );
+    });
+
+    test('is in error for a hand-written file named like the preset, and '
+        'for a development variant in a project without the assay '
+        'package', () async {
+      await inProject(
+        'include: [package:assay/core.yaml, ../config/core.yaml]\n',
+        files: {
+          'config/core.yaml': _developmentVariantOfCore().replaceFirst(
+            'avoid_dynamic: true',
+            'avoid_dynamic: false',
+          ),
+        },
+        (host) async {
+          final configuration = await configurationIn(host);
+
+          expect(configuration.errors.map((error) => error.kind), [
+            ConfigurationErrorKind.pluginEntryOutsidePreset,
+          ]);
+          expect(configuration.rule('avoid_dynamic')?.isOn, isTrue);
+        },
+      );
+      await inProject(
+        'include: ../presets/core.yaml\n',
+        withAssayPackage: false,
+        files: {'presets/core.yaml': _developmentVariantOfCore()},
+        (host) async {
+          final configuration = await configurationIn(host);
+
+          expect(configuration.errors.map((error) => error.kind), [
+            ConfigurationErrorKind.presetNotComparable,
+          ]);
+          expect(configuration.rulesOff, isEmpty);
         },
       );
     });
@@ -146,7 +223,7 @@ assay:
     test("falls back to the preset's value for the entry in error", () async {
       await inProject(
         '''
-include: ../presets/core.yaml
+include: package:assay/core.yaml
 assay:
   rules:
     avoid_dynamic: {allow_json_maps: sometimes}
@@ -162,7 +239,7 @@ assay:
         'error', () async {
       await inProject(
         '''
-include: ../presets/core.yaml
+include: package:assay/core.yaml
 assay:
   rules:
     avoid_dynamic: {allow_json_maps: sometimes}
@@ -186,22 +263,23 @@ assay:
         'excluded: ["lib/**"]',
         'exclude: lib',
       ]) {
-        await inProject('include: ../presets/core.yaml\nassay:\n  $assay\n', (
-          host,
-        ) async {
-          expect(
-            await host.violationsAt('lib/a.dart', dynamicVariable),
-            hasLength(1),
-            reason: assay,
-          );
-        });
+        await inProject(
+          'include: package:assay/core.yaml\nassay:\n  $assay\n',
+          (host) async {
+            expect(
+              await host.violationsAt('lib/a.dart', dynamicVariable),
+              hasLength(1),
+              reason: assay,
+            );
+          },
+        );
       }
     });
 
     test('still applies the entries beside the one in error', () async {
       await inProject(
         '''
-include: ../presets/core.yaml
+include: package:assay/core.yaml
 assay:
   rules:
     avoid_dynamic: {enabled: false, max: 3}
@@ -225,6 +303,80 @@ assay:
       });
     });
 
+    test('judges under the development variant of a preset, included by '
+        'path, as under the preset', () async {
+      await inProject(
+        '''
+include: ../presets/core.yaml
+assay:
+  rules:
+    avoid_dynamic: {allow_json_maps: false, exclude: ["lib/interop/**"]}
+''',
+        files: {'presets/core.yaml': _developmentVariantOfCore()},
+        (host) async {
+          expect(await host.violationsAt('lib/a.dart', jsonMap), hasLength(1));
+          expect(
+            await host.violationsAt('lib/interop/ffi.dart', dynamicVariable),
+            isEmpty,
+          );
+        },
+      );
+    });
+
+    test('never switches a rule off because of a plugins.assay entry '
+        'outside a preset: not for a hand-written file named like the '
+        "preset, not for an entry in the project's own file, with a preset "
+        'or with none', () async {
+      const entry = '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_dynamic: false
+''';
+      for (final options in [
+        'include: [package:assay/core.yaml, ../config/core.yaml]\n',
+        'include: ../config/core.yaml\n',
+        'include: package:assay/core.yaml\n$entry',
+        entry,
+      ]) {
+        await inProject(options, files: {'config/core.yaml': entry}, (
+          host,
+        ) async {
+          expect(
+            await host.violationsAt('lib/a.dart', dynamicVariable),
+            hasLength(1),
+            reason: options,
+          );
+        });
+      }
+    });
+
+    test('still reports, and still applies the assay: key, where the '
+        'preset that a development variant is compared with cannot be '
+        'read: the project has no assay package', () async {
+      await inProject(
+        '''
+include: ../presets/core.yaml
+assay:
+  rules:
+    avoid_dynamic: {exclude: ["lib/interop/**"]}
+''',
+        withAssayPackage: false,
+        files: {'presets/core.yaml': _developmentVariantOfCore()},
+        (host) async {
+          expect(
+            await host.violationsAt('lib/a.dart', dynamicVariable),
+            hasLength(1),
+          );
+          expect(
+            await host.violationsAt('lib/interop/ffi.dart', dynamicVariable),
+            isEmpty,
+          );
+        },
+      );
+    });
+
     test('still reports in a project with no assay: key and no preset, '
         'where only the analyzer switched the rule on', () async {
       await inProject('', (host) async {
@@ -240,6 +392,12 @@ assay:
 /// The `core` preset as the `assay` package ships it.
 String _shippedCorePreset() => File(
   p.join(workspacePackages()['assay'] ?? '', 'lib', 'core.yaml'),
+).readAsStringSync();
+
+/// The development variant of the `core` preset, as this repository holds
+/// it.
+String _developmentVariantOfCore() => File(
+  p.join(workspaceRoot(), 'development_variants', 'core.yaml'),
 ).readAsStringSync();
 
 /// A preset file that sets a rule parameter, as `recommended` and `strict`

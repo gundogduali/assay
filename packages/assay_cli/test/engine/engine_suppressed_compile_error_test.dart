@@ -18,13 +18,13 @@ void main() {
   ]);
 
   Future<AssayResult> judge(Map<String, String> files) async {
-    final project = memoryProject({
-      'analysis_options.yaml': pluginEntry([
+    final project = memoryProject(
+      {'analysis_options.yaml': adoptsPreset, ...files},
+      rulesOn: [
         'avoid_non_null_assertion',
         'suppression_requires_justification',
-      ]),
-      ...files,
-    });
+      ],
+    );
     try {
       final configuration = project.readConfiguration(rules);
       expect(configuration.errors, isEmpty);

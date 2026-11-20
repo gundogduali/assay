@@ -6,6 +6,17 @@ void main() {
   final optionsFile = Uri.parse('file:///project/analysis_options.yaml');
   final rules = RuleRegistry(const [AvoidNonNullAssertion()]);
 
+  /// The preset file the `assay` package of these tests ships.
+  const presetFiles = {
+    'package:assay/core.yaml': '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_non_null_assertion: true
+''',
+  };
+
   /// The excluded paths of a project whose root options file holds [text].
   /// [included] holds the text of every other options file, by address.
   Exclusions exclusionsOf(
@@ -15,7 +26,7 @@ void main() {
     final configuration = readConfiguration(
       optionsFile: optionsFile,
       text: text,
-      readIncluded: (address) => included['$address'],
+      readIncluded: (address) => {...presetFiles, ...included}['$address'],
       rules: rules,
     );
     expect(configuration.errors, isEmpty);
@@ -30,18 +41,13 @@ void main() {
     );
   }
 
-  const pluginEntry = '''
-plugins:
-  assay:
-    path: /assay
-    diagnostics:
-      avoid_non_null_assertion: true
-''';
+  // The project of each test adopts a preset that switches the one rule on.
+  const adoptsPreset = 'include: package:assay/core.yaml\n';
 
   group('the excluded paths of a configuration', () {
     test('hold the generated files when the project sets no '
         '`assay.exclude`', () {
-      final exclusions = exclusionsOf(pluginEntry);
+      final exclusions = exclusionsOf(adoptsPreset);
 
       expect(exclusions.excludesFile('/project/lib/model.g.dart'), isTrue);
       expect(
@@ -54,7 +60,7 @@ plugins:
     test('hold the paths of `assay.exclude`, relative to the project '
         'root', () {
       final exclusions = exclusionsOf('''
-$pluginEntry
+$adoptsPreset
 assay:
   exclude: ["lib/legacy/**"]
 ''');
@@ -66,7 +72,7 @@ assay:
     test("leave the generated files in when the project's own list "
         'replaces the default', () {
       final exclusions = exclusionsOf('''
-$pluginEntry
+$adoptsPreset
 assay:
   exclude: ["lib/legacy/**"]
 ''');
@@ -81,7 +87,7 @@ assay:
         included: {
           'package:shared/options.yaml':
               '''
-$pluginEntry
+$adoptsPreset
 assay:
   exclude: ["test/**"]
 ''',
@@ -97,7 +103,7 @@ assay:
 
     test('hold the paths of `analyzer.exclude`', () {
       final exclusions = exclusionsOf('''
-$pluginEntry
+$adoptsPreset
 analyzer:
   exclude:
     - build/**
@@ -114,7 +120,7 @@ analyzer:
         included: {
           'file:///project/tool/options.yaml':
               '''
-$pluginEntry
+$adoptsPreset
 analyzer:
   exclude:
     - scratch/**
@@ -128,7 +134,7 @@ analyzer:
 
     test("hold a rule's own `exclude` for that rule only", () {
       final exclusions = exclusionsOf('''
-$pluginEntry
+$adoptsPreset
 assay:
   rules:
     avoid_non_null_assertion: {exclude: ["lib/interop/**"]}
@@ -160,12 +166,12 @@ assay:
         optionsFile: optionsFile,
         text:
             '''
-$pluginEntry
+$adoptsPreset
 analyzer:
   exclude:
     - lib/**
 ''',
-        readIncluded: (_) => null,
+        readIncluded: (address) => presetFiles['$address'],
         rules: rules,
       );
       final exclusions = Exclusions(

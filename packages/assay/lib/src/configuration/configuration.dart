@@ -53,7 +53,9 @@ final class AdoptedPreset {
   final Uri file;
 
   /// Whether the file is the development variant of the preset: a file of
-  /// the preset's name that is not the one the `assay` package ships.
+  /// the preset's name that is not the one the `assay` package ships, and
+  /// whose content is identical to that one's apart from the source of the
+  /// plugin.
   final bool isDevelopmentVariant;
 
   /// The name of the preset, as a project writes it.
@@ -89,7 +91,7 @@ enum RuleState {
   switchedOff,
 
   /// The rule map in effect does not switch the rule on: the adopted preset
-  /// does not contain it, or no rule map is in effect.
+  /// does not contain it, or no preset is adopted.
   notSwitchedOn,
 }
 
@@ -202,12 +204,12 @@ final class Configuration {
   /// The address of the project's root options file.
   final Uri optionsFile;
 
-  /// The adopted preset, or `null` when the rule map in effect is not one of
-  /// a preset.
+  /// The adopted preset, or `null` when no preset is adopted.
   final AdoptedPreset? preset;
 
-  /// The address of the file whose `plugins.assay` entry is in effect: its
-  /// rule map says which rules are on. `null` when no file has an entry.
+  /// The address of the preset file whose `plugins.assay` entry is in
+  /// effect: its rule map says which rules are on. `null` when no preset is
+  /// adopted. No other file's entry is ever in effect.
   final Uri? ruleMapFile;
 
   /// The path globs of `assay.exclude`: the paths no rule and no metric

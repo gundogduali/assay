@@ -228,7 +228,136 @@ plugins:
           '\nconfiguration errors:\n'
           '  local.yaml: plugins.assay: This file is not a preset and '
           'replaces the entry of the adopted preset `core`, which drops its '
-          'rule map. Remove it and tune assay under the `assay:` key.\n',
+          'rule map. Remove it, and switch a rule off or tune it under the '
+          'top-level `assay:` key.\n',
+        ),
+      );
+    });
+
+    test('exits with 2 on a hand-written file that is named like a preset '
+        'and included over the preset or over its development variant: '
+        "it is no preset, and the preset's rule map stays", () async {
+      for (final (preset, head) in [
+        (
+          'package:assay/core.yaml',
+          'preset: core\nrule map: package:assay/core.yaml\n',
+        ),
+        (
+          developmentVariantAddress('core'),
+          'preset: core, the development variant\n'
+              'rule map: ${developmentVariantAddress('core')}\n',
+        ),
+      ]) {
+        final project = await temporaryProject({
+          'analysis_options.yaml': 'include: [$preset, config/core.yaml]\n',
+          'config/core.yaml': '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_dynamic: false
+''',
+        });
+
+        final run = await _config(project);
+
+        expect(run.exitCode, 2, reason: preset);
+        expect(
+          run.out,
+          startsWith('options file: analysis_options.yaml\n$head'),
+        );
+        expect(run.out, contains('\nrules on:\n  avoid_dynamic  blocking\n'));
+        expect(run.out, contains('\nrules switched off: none\n'));
+        expect(
+          run.out,
+          endsWith(
+            '\nconfiguration errors:\n'
+            '  config/core.yaml: plugins.assay: This file is named like the '
+            'preset `core` but differs from `package:assay/core.yaml` in '
+            'more than the source of the plugin, so it is not a preset and '
+            'replaces the entry of the adopted preset `core`, which drops '
+            'its rule map. Remove it, and switch a rule off or tune it '
+            'under the top-level `assay:` key.\n',
+          ),
+        );
+      }
+    });
+
+    test('exits with 2 on a plugins.assay entry where no preset is '
+        'adopted, in the project\'s own file or in an included one: no '
+        'rule is on, and the error says what to do instead', () async {
+      const entry = '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_dynamic: false
+      avoid_non_null_assertion: true
+''';
+      for (final (files, file, start) in [
+        (
+          {'analysis_options.yaml': entry},
+          'analysis_options.yaml',
+          "The project's own file is not a preset",
+        ),
+        (
+          {
+            'analysis_options.yaml': 'include: local.yaml\n',
+            'local.yaml': entry,
+          },
+          'local.yaml',
+          'This file is not a preset',
+        ),
+      ]) {
+        final run = await _config(await temporaryProject(files));
+
+        expect(run.exitCode, 2, reason: file);
+        expect(
+          run.out,
+          startsWith(
+            'options file: analysis_options.yaml\n'
+            'preset: none\n'
+            'rule map: none\n',
+          ),
+        );
+        expect(run.out, contains('\nrules on: none\n'));
+        expect(run.out, contains('\nrules switched off: none\n'));
+        expect(
+          run.out,
+          endsWith(
+            '\nconfiguration errors:\n'
+            '  $file: plugins.assay: $start, and only a preset carries a '
+            '`plugins.assay` entry. Remove it, adopt a preset with '
+            '`include: package:assay/core.yaml`, and switch a rule off or '
+            'tune it under the top-level `assay:` key.\n',
+          ),
+        );
+      }
+    });
+
+    test('exits with 2 on a file named like a preset in a project that '
+        'has no assay package to compare it with', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml':
+            'include: ${developmentVariantAddress('core')}\n',
+        '.dart_tool/package_config.json':
+            '{"configVersion": 2, "packages": []}',
+      });
+
+      final run = await _config(project);
+
+      expect(run.exitCode, 2);
+      expect(run.out, contains('\npreset: none\n'));
+      expect(
+        run.out,
+        endsWith(
+          '\nconfiguration errors:\n'
+          '  ${developmentVariantAddress('core')}: plugins.assay: This file '
+          'is named like the preset `core`, and whether it is the '
+          'development variant of that preset cannot be told: the preset '
+          '`package:assay/core.yaml` cannot be read to compare it with. '
+          'Add `assay` to the `dev_dependencies` of the project and fetch '
+          'its packages.\n',
         ),
       );
     });

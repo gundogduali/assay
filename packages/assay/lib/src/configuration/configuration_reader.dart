@@ -1,5 +1,6 @@
 import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/configuration/configuration_error.dart';
+import 'package:assay/src/configuration/preset_content.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_registry.dart';
@@ -17,7 +18,11 @@ import 'package:yaml/yaml.dart';
 /// checked against.
 ///
 /// The reader touches no file system and reads no options file other than
-/// the root one and the files its `include:` chain reaches.
+/// the root one, the files its `include:` chain reaches, and the preset that
+/// a file of a preset's name is compared with. It asks [readIncluded] for
+/// that preset by the address `package:assay/<preset>.yaml`, which is how
+/// both hosts hand it the preset file the `assay` package of the project
+/// ships.
 Configuration readConfiguration({
   required Uri optionsFile,
   required String text,
@@ -28,35 +33,46 @@ Configuration readConfiguration({
   return reading.configuration();
 }
 
-/// The `plugins.assay` entry of one options file.
+/// The `plugins.assay` entry of a preset file. No other file's entry is ever
+/// in effect.
 final class _PluginEntry {
-  _PluginEntry(this.file, this.ruleMap);
+  _PluginEntry(this.preset, this.ruleMap);
 
-  final Uri file;
+  /// The preset the entry is the entry of, with the file it is written in.
+  final AdoptedPreset preset;
 
   /// Its rule map: every name it lists, with whether it switches the name
   /// on.
   final Map<String, bool> ruleMap;
 
+  Uri get file => preset.file;
+
   /// Whether the rule map switches on the rule named [name].
   bool switchesOn(String name) => ruleMap[name] ?? false;
-
-  /// The preset this entry is the entry of, or `null` when [file] is not a
-  /// preset file: the project's own file, or a file of another name.
-  AdoptedPreset? presetIn(Uri optionsFile) {
-    if (file == optionsFile || file.pathSegments.isEmpty) return null;
-    for (final preset in Preset.values) {
-      if (file.pathSegments.last != '${preset.name}.yaml') continue;
-      return AdoptedPreset(
-        preset: preset,
-        file: file,
-        isDevelopmentVariant:
-            file != Uri.parse('package:assay/${preset.name}.yaml'),
-      );
-    }
-    return null;
-  }
 }
+
+/// What an options file is to the reader: a preset file, or any other file.
+final class _FileKind {
+  const _FileKind.preset(AdoptedPreset this.preset) : namedLike = null;
+
+  const _FileKind.other({this.namedLike}) : preset = null;
+
+  /// The preset the file is: the one the `assay` package ships, or a
+  /// development variant of it. `null` for any other file.
+  final AdoptedPreset? preset;
+
+  /// The preset whose name a file that is not a preset has, when it has
+  /// one: its content differs from that preset's in more than the source of
+  /// the plugin.
+  final Preset? namedLike;
+}
+
+/// A `plugins.assay` entry written in a file that is not a preset.
+typedef _EntryOutsidePreset = ({
+  Uri file,
+  Preset? namedLike,
+  bool namesPluginSource,
+});
 
 /// The state of one read: what the files applied so far produce.
 ///
@@ -76,8 +92,13 @@ final class _Reading {
   /// it sets is unknown.
   bool _chainIsIncomplete = false;
 
-  /// The `plugins.assay` entry in effect.
+  /// The `plugins.assay` entry in effect: the one of a preset file.
   _PluginEntry? _entry;
+
+  /// The `plugins.assay` entries of the files that are not presets, as far
+  /// as no preset's entry replaced them: a preset that is included after
+  /// such a file replaces its entry whole, as the analyzer reads it.
+  final List<_EntryOutsidePreset> _entriesOutsidePreset = [];
 
   /// The rule parameters that the files set, by rule name and then by the
   /// name of the rule parameter. An entry in error is never among them.
@@ -99,7 +120,7 @@ final class _Reading {
     if (options == null) return;
     _applyIncludes(_root, options, {_root});
     _applyAnalyzerExclude(_root, options.nodes['analyzer']);
-    _applyPluginsOf(_root, options.nodes['plugins']);
+    _applyPluginsOf(_root, options);
     _applyAssay(_root, options.nodes['assay']);
   }
 
@@ -110,7 +131,7 @@ final class _Reading {
     );
     return Configuration(
       optionsFile: _root,
-      preset: _entry?.presetIn(_root),
+      preset: _entry?.preset,
       ruleMapFile: _entry?.file,
       exclude: _exclude,
       analyzerExclude: List.unmodifiable(_analyzerExclude),
@@ -196,7 +217,7 @@ final class _Reading {
       if (included == null) continue;
       _applyIncludes(address, included, {...chain, address});
       _applyAnalyzerExclude(address, included.nodes['analyzer']);
-      _applyPluginsOf(address, included.nodes['plugins']);
+      _applyPluginsOf(address, included);
       _applyAssay(address, included.nodes['assay']);
     }
   }
@@ -238,11 +259,57 @@ final class _Reading {
     }
   }
 
-  /// Applies the `plugins` section of [file] as the analyzer does: a
-  /// `plugins.assay` entry replaces the one in effect whole, and a section
-  /// that is not a map clears it.
-  void _applyPlugins(Uri file, YamlNode? plugins) {
+  /// Applies the `plugins` section of [options], the content of [file]: the
+  /// project's own file or a file it includes.
+  ///
+  /// Only a preset carries a `plugins.assay` entry. The entry of a preset
+  /// file is applied as the analyzer applies it: it replaces the one in
+  /// effect whole. An entry in any other file is an error, and the entry in
+  /// effect stays: at once where a preset's entry is in effect, which it
+  /// would replace, and once every file is applied where none is (see
+  /// [_checkRuleMap]). So it is where a section that is not a map would
+  /// clear the entry of a preset.
+  void _applyPluginsOf(Uri file, YamlMap options) {
+    final plugins = options.nodes['plugins'];
     if (plugins == null) return;
+    final entry = plugins is YamlMap ? plugins.nodes['assay'] : null;
+    // A section that holds the entries of other plugins only changes nothing.
+    if (plugins is YamlMap && entry == null) return;
+    final kind = _kindOf(file, options);
+    if (kind == null) return;
+    final preset = kind.preset;
+    if (preset != null) {
+      _applyPresetPlugins(preset, plugins);
+      return;
+    }
+    final adopted = _entry?.preset;
+    if (entry == null) {
+      // The section is not a map, which clears the entry in effect.
+      if (adopted != null) _reportReplaces(file, kind, 'plugins', adopted);
+      return;
+    }
+    final outside = (
+      file: file,
+      namedLike: kind.namedLike,
+      namesPluginSource: _namesPluginSource(entry),
+    );
+    if (adopted == null) {
+      _entriesOutsidePreset.add(outside);
+    } else if (outside.namesPluginSource) {
+      _reportReplaces(file, kind, 'plugins.assay', adopted);
+    } else {
+      _reportOutsidePreset(
+        outside,
+        'the rule map of the adopted preset `${adopted.name}` stays as it is',
+        'Remove it, and $_tuneUnderAssay',
+      );
+    }
+  }
+
+  /// Applies the `plugins` section of the preset file [preset] as the
+  /// analyzer does: its `plugins.assay` entry replaces the one in effect
+  /// whole, and a section that is not a map clears it.
+  void _applyPresetPlugins(AdoptedPreset preset, YamlNode plugins) {
     if (plugins is! YamlMap) {
       _entry = null;
       return;
@@ -250,60 +317,151 @@ final class _Reading {
     final entry = plugins.nodes['assay'];
     if (entry == null || !_namesPluginSource(entry)) return;
     _entry = _PluginEntry(
-      file,
+      preset,
       entry is YamlMap ? _ruleMapOf(entry.nodes['diagnostics']) : const {},
     );
+    _entriesOutsidePreset.clear();
   }
 
-  /// Applies the `plugins` section of [file], the project's own file or a
-  /// file it includes.
+  /// What [file], whose content is [options], is to the reader, or `null`
+  /// when that cannot be told, which is an error.
   ///
-  /// Where the project's own file would replace or clear an included entry,
-  /// it is an error and the included entry stays in effect. So it is where
-  /// an included file that is not a preset would replace or clear the entry
-  /// of a preset: the file is as much the project's as its own file is, and
-  /// the preset's rule map would be dropped the same way.
-  void _applyPluginsOf(Uri file, YamlNode? plugins) {
-    final inEffect = _entry;
-    final preset = inEffect?.presetIn(_root);
-    final replaces = plugins is! YamlMap || plugins.nodes['assay'] != null;
-    final isOwn = file == _root;
-    final isFree = isOwn ? inEffect == null : preset == null || _isPreset(file);
-    if (plugins == null || inEffect == null || !replaces || isFree) {
-      _applyPlugins(file, plugins);
-      return;
+  /// A preset is the file at `package:assay/<preset>.yaml`, which the
+  /// `assay` package ships. A development variant of a preset is a file of
+  /// the preset's name anywhere else whose content is identical to that
+  /// preset's apart from the source of the plugin. A file of a preset's name
+  /// whose content differs is not a preset, and neither is the project's own
+  /// file.
+  _FileKind? _kindOf(Uri file, YamlMap options) {
+    if (file == _root || file.pathSegments.isEmpty) {
+      return const _FileKind.other();
     }
-    final replaced = preset == null
-        ? 'the entry of `${inEffect.file}`'
-        : 'the entry of the adopted preset `${preset.name}`';
-    _error(
-      ConfigurationErrorKind.pluginEntryReplacesPreset,
-      file,
-      plugins is YamlMap ? 'plugins.assay' : 'plugins',
-      '${isOwn ? "The project's own file" : 'This file is not a preset and'} '
-      'replaces $replaced, which drops its rule map. '
-      'Remove it and tune assay under the `assay:` key.',
-    );
+    for (final preset in Preset.values) {
+      if (file.pathSegments.last != '${preset.name}.yaml') continue;
+      final shipped = Uri.parse('package:assay/${preset.name}.yaml');
+      if (file == shipped) {
+        return _FileKind.preset(
+          AdoptedPreset(
+            preset: preset,
+            file: file,
+            isDevelopmentVariant: false,
+          ),
+        );
+      }
+      final shippedContent = _contentOf(shipped);
+      if (shippedContent == null) {
+        _chainIsIncomplete = true;
+        _error(
+          ConfigurationErrorKind.presetNotComparable,
+          file,
+          'plugins.assay',
+          'This file is named like the preset `${preset.name}`, and whether '
+              'it is the development variant of that preset cannot be told: '
+              'the preset `$shipped` cannot be read to compare it with. Add '
+              '`assay` to the `dev_dependencies` of the project and fetch '
+              'its packages.',
+        );
+        return null;
+      }
+      final isVariant = sameContent(
+        withoutPluginSource(_plain(options)),
+        withoutPluginSource(shippedContent),
+      );
+      return isVariant
+          ? _FileKind.preset(
+              AdoptedPreset(
+                preset: preset,
+                file: file,
+                isDevelopmentVariant: true,
+              ),
+            )
+          : _FileKind.other(namedLike: preset);
+    }
+    return const _FileKind.other();
   }
 
-  /// Whether [file] is a preset file: a preset the `assay` package ships, or
-  /// a development variant of one, told as [_PluginEntry.presetIn] tells it.
-  bool _isPreset(Uri file) =>
-      _PluginEntry(file, const {}).presetIn(_root) != null;
+  /// The content of the options file at [address] as plain maps, lists and
+  /// scalars, or `null` when the file cannot be read or is no options file.
+  Map<String, Object?>? _contentOf(Uri address) {
+    final text = _readIncluded(address);
+    if (text == null) return null;
+    try {
+      final options = loadYamlNode(text, sourceUrl: address);
+      return options is YamlMap
+          ? {for (final (key, value) in _entriesOf(options)) key: _plain(value)}
+          : null;
+    } on YamlException {
+      return null;
+    }
+  }
 
-  /// Reports what only shows once every file is applied: that no rule map
-  /// is in effect, or that the one in effect names an unknown rule.
+  /// Reports that [file], which is of [kind] and no preset, replaces or
+  /// clears at [key] the entry of the adopted preset [adopted].
+  void _reportReplaces(
+    Uri file,
+    _FileKind kind,
+    String key,
+    AdoptedPreset adopted,
+  ) => _error(
+    ConfigurationErrorKind.pluginEntryOutsidePreset,
+    file,
+    key,
+    '${_notAPreset(file, kind.namedLike)} and replaces the entry of the '
+    'adopted preset `${adopted.name}`, which drops its rule map. Remove it, '
+    'and $_tuneUnderAssay',
+  );
+
+  /// Reports the `plugins.assay` entry [outside], which no preset's entry
+  /// replaces. [whatStays] says what the entry leaves as it is where the
+  /// analyzer ignores it, and [whatToDo] what to do about the entry.
+  void _reportOutsidePreset(
+    _EntryOutsidePreset outside,
+    String whatStays,
+    String whatToDo,
+  ) => _error(
+    ConfigurationErrorKind.pluginEntryOutsidePreset,
+    outside.file,
+    'plugins.assay',
+    outside.namesPluginSource
+        ? '${_notAPreset(outside.file, outside.namedLike)}, and only a '
+              'preset carries a `plugins.assay` entry. $whatToDo'
+        : 'This `plugins.assay` entry names no plugin source, so the '
+              'analyzer ignores it: it has no effect, and $whatStays. It is '
+              'not allowed all the same: only a preset carries a '
+              '`plugins.assay` entry. $whatToDo',
+  );
+
+  /// The start of a message about [file], which is not a preset and may be
+  /// named like the preset [namedLike].
+  String _notAPreset(Uri file, Preset? namedLike) {
+    if (file == _root) return "The project's own file is not a preset";
+    if (namedLike == null) return 'This file is not a preset';
+    return 'This file is named like the preset `${namedLike.name}` but '
+        'differs from `package:assay/${namedLike.name}.yaml` in more than '
+        'the source of the plugin, so it is not a preset';
+  }
+
+  /// Reports what only shows once every file is applied: a `plugins.assay`
+  /// entry outside a preset that no preset's entry replaced, that no preset
+  /// is adopted, or that the rule map in effect names an unknown rule.
   void _checkRuleMap() {
+    for (final outside in _entriesOutsidePreset) {
+      _reportOutsidePreset(
+        outside,
+        'no rule map is in effect',
+        'Remove it, adopt a preset with `include: package:assay/core.yaml`, '
+            'and $_tuneUnderAssay',
+      );
+    }
     final entry = _entry;
     if (entry == null) {
-      if (_chainIsIncomplete) return;
+      if (_chainIsIncomplete || _entriesOutsidePreset.isNotEmpty) return;
       _error(
         ConfigurationErrorKind.noPreset,
         _root,
         'include',
-        'No preset is adopted and no `plugins.assay` entry switches a rule '
-            'on, so assay judges nothing. Run `dart run assay_cli:assay '
-            'init` to adopt a preset.',
+        'No preset is adopted, so assay judges nothing. Run `dart run '
+            'assay_cli:assay init` to adopt a preset.',
       );
       return;
     }
@@ -535,21 +693,19 @@ final class _Reading {
     return ConfiguredValue(RuleState.notSwitchedOn, entry.file);
   }
 
-  void _reportNotInPreset(Rule rule, _PluginEntry entry, Uri file) {
-    final adopted = entry.presetIn(_root);
-    final ruleMap = adopted == null
-        ? 'The rule map of `${entry.file}`'
-        : 'The adopted preset `${adopted.name}`';
-    _error(
-      ConfigurationErrorKind.ruleNotInPreset,
-      file,
-      'assay.rules.${rule.name}.enabled',
-      '$ruleMap does not contain the rule `${rule.name}`, so `enabled: true` '
-          'cannot switch it on. The preset '
-          '`${Preset.firstContaining(rule.tier).name}` contains it.',
-    );
-  }
+  void _reportNotInPreset(Rule rule, _PluginEntry entry, Uri file) => _error(
+    ConfigurationErrorKind.ruleNotInPreset,
+    file,
+    'assay.rules.${rule.name}.enabled',
+    'The adopted preset `${entry.preset.name}` does not contain the rule '
+        '`${rule.name}`, so `enabled: true` cannot switch it on. The preset '
+        '`${Preset.firstContaining(rule.tier).name}` contains it.',
+  );
 }
+
+/// What a project does in place of a `plugins.assay` entry of its own.
+const _tuneUnderAssay =
+    'switch a rule off or tune it under the top-level `assay:` key.';
 
 /// The two kinds of value that `enabled` and `exclude` take wherever the
 /// `assay:` key has them: for a rule, for a cross-file check, and

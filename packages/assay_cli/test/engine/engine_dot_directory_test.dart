@@ -24,18 +24,19 @@ int hiddenLength(String? text) {
     String rootOptions = '',
     List<String> paths = const [],
   }) async {
-    final project = memoryProject({
-      'analysis_options.yaml':
-          '${pluginEntry(['avoid_dynamic', 'avoid_non_null_assertion'])}'
-          '$rootOptions',
-      'lib/main.dart': '''
+    final project = memoryProject(
+      {
+        'analysis_options.yaml': '$adoptsPreset$rootOptions',
+        'lib/main.dart': '''
 import '.impl/hidden.dart';
 
 int lengthOf(String? text) => hiddenLength(text);
 ''',
-      'lib/.impl/hidden.dart': violating,
-      ...files,
-    });
+        'lib/.impl/hidden.dart': violating,
+        ...files,
+      },
+      rulesOn: ['avoid_dynamic', 'avoid_non_null_assertion'],
+    );
     try {
       final configuration = project.readConfiguration(rules);
       expect(configuration.errors, isEmpty);

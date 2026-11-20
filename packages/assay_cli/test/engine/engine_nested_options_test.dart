@@ -23,13 +23,14 @@ int lengthOf(String? text) {
     String rootOptions = '',
     List<String> paths = const [],
   }) async {
-    final project = memoryProject({
-      'analysis_options.yaml':
-          '${pluginEntry(['avoid_dynamic', 'avoid_non_null_assertion'])}'
-          '$rootOptions',
-      'lib/clean.dart': 'int one() => 1;\n',
-      ...files,
-    });
+    final project = memoryProject(
+      {
+        'analysis_options.yaml': '$adoptsPreset$rootOptions',
+        'lib/clean.dart': 'int one() => 1;\n',
+        ...files,
+      },
+      rulesOn: ['avoid_dynamic', 'avoid_non_null_assertion'],
+    );
     try {
       final configuration = project.readConfiguration(rules);
       expect(configuration.errors, isEmpty);

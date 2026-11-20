@@ -11,6 +11,7 @@ export 'src/configuration/configuration_reader.dart';
 export 'src/configuration/exclusions.dart';
 export 'src/configuration/options_files.dart';
 export 'src/configuration/path_globs.dart';
+export 'src/configuration/preset_content.dart';
 export 'src/rule_core/documentation.dart';
 export 'src/rule_core/resolved_unit.dart';
 export 'src/rule_core/rule.dart';

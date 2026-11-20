@@ -7,17 +7,52 @@ import 'package:corpus_harness/src/corpus.dart';
 import 'package:corpus_harness/src/measurement.dart';
 import 'package:path/path.dart' as p;
 
-/// The options every corpus sample is judged under, whatever its own options
-/// file says: every rule of [rules] on, each with its default rule
+/// The configuration every corpus sample is judged under, whatever its own
+/// options file says: every rule of [rules] on, each with its default rule
 /// parameters, and assay's default excluded paths.
-String measurementOptions(RuleRegistry rules) => [
-  'plugins:',
-  '  assay:',
-  '    path: assay',
-  '    diagnostics:',
-  for (final rule in rules.rules) '      ${rule.name}: true',
-  '',
-].join('\n');
+///
+/// It is read from no options file. No preset holds every rule of a rule
+/// registry, and only a preset carries the rule map that an options file
+/// can set; the measurement states its configuration itself. [optionsFile]
+/// is the address of the root options file of the sample's package, which
+/// the excluded paths are relative to.
+Configuration measurementConfiguration(
+  RuleRegistry rules, {
+  required Uri optionsFile,
+}) => Configuration(
+  optionsFile: optionsFile,
+  preset: null,
+  ruleMapFile: null,
+  exclude: const ConfiguredValue(defaultExcludePatterns, null),
+  analyzerExclude: const [],
+  rules: [
+    for (final rule in rules.rules)
+      RuleConfiguration(
+        name: rule.name,
+        state: const ConfiguredValue(RuleState.on, null),
+        parameters: RuleParameters(rule.parameterSchema),
+        parameterValues: {
+          for (final parameter in rule.parameterSchema.parameters)
+            parameter.name: ConfiguredValue(parameter.defaultValue, null),
+        },
+      ),
+  ],
+  crossFileChecks: [
+    for (final check in CrossFileCheck.values)
+      CrossFileCheckConfiguration(
+        check: check,
+        enabled: ConfiguredValue(
+          RuleParameterSchema.enabled.defaultValue,
+          null,
+        ),
+        exclude: ConfiguredValue(
+          RuleParameterSchema.exclude.defaultValue,
+          null,
+        ),
+      ),
+  ],
+  errors: const [],
+);
 
 /// Judges the corpus sample [sample] of the corpus at the directory
 /// [corpusRoot] with assay's engine and [rules], and returns its reports and
@@ -26,9 +61,6 @@ String measurementOptions(RuleRegistry rules) => [
 /// The sample's package is judged where it is and nothing in it is written.
 /// Its files are resolved as the analyzer resolves them, so a package with
 /// dependencies needs them fetched first.
-///
-/// Throws a [StateError] when the measurement options are in error, which
-/// only a defect of the harness can cause.
 Future<JudgedSample> judgeSample(
   CorpusSample sample, {
   required String corpusRoot,
@@ -55,18 +87,10 @@ Future<JudgedSample> judgeSample(
 
   final project = Project(root, resourceProvider: provider);
   try {
-    final configuration = readConfiguration(
+    final configuration = measurementConfiguration(
+      rules,
       optionsFile: context.toUri(project.optionsFile),
-      text: measurementOptions(rules),
-      readIncluded: (_) => null,
-      rules: rules,
     );
-    if (configuration.hasErrors) {
-      throw StateError(
-        'The measurement options are in error: '
-        '${configuration.errors.map((error) => error.message).join(' ')}',
-      );
-    }
     final result = await Engine(
       rules: rules,
     ).judge(project, configuration, command: 'measure');
