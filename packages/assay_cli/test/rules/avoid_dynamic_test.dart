@@ -193,19 +193,54 @@ Table<String, dynamic>? table;
       ]);
     });
 
-    test('a type alias whose type arguments do not make a '
-        'Map<String, dynamic>', () async {
+    test('a type alias whose type arguments are not written as the String '
+        'and the dynamic of a Map<String, dynamic>', () async {
       final violations = await violationsOf(rule, '''
 typedef Keyed<V> = Map<String, V>;
 
 typedef Flipped<V, K> = Map<K, V>;
 
+typedef Lookup<K, V> = Map<K, V>;
+
+typedef Named<A, V> = Map<String, V>;
+
 Keyed<dynamic> json = {};
 
 Flipped<String, dynamic> flipped = {};
+
+Lookup<String, dynamic> lookup = {};
+
+Named<int, dynamic> named = {};
 ''');
 
-      expect(violations, [reportedAt(7, 17)]);
+      expect(violations, [
+        reportedAt(9, 7),
+        reportedAt(11, 17),
+        reportedAt(15, 12),
+      ]);
+    });
+
+    test('a dynamic type argument of a call whose result is a '
+        'Map<String, dynamic> without the pair being written', () async {
+      final violations = await violationsOf(rule, '''
+Map<String, T> make<T>() => {};
+
+Map<K, V> pair<K, V>() => {};
+
+final made = make<dynamic>();
+
+final listed = <dynamic>[];
+
+final paired = pair<String, dynamic>();
+
+final swapped = pair<dynamic, String>();
+''');
+
+      expect(violations, [
+        reportedAt(5, 19),
+        reportedAt(7, 17),
+        reportedAt(11, 22),
+      ]);
     });
 
     test('Map<String, dynamic> when allow_json_maps is false', () async {

@@ -20,8 +20,11 @@ import 'package:assay/src/rule_core/violation.dart';
 /// alias names, as a bound, as the type an extension is on, or as an
 /// expression.
 ///
-/// With [allowJsonMaps], a `dynamic` type argument that makes a
-/// `Map<String, dynamic>` is not reported either.
+/// With [allowJsonMaps], the `dynamic` of a written `Map<String, dynamic>`
+/// is not reported either: the second of the two type arguments `String` and
+/// `dynamic`, written on a type, a map literal or a call that is a
+/// `Map<String, dynamic>`. A `dynamic` type argument that makes such a map
+/// without that pair being written is reported like any other.
 ///
 /// Each violation covers the word `dynamic` itself.
 final class AvoidDynamic extends Rule {
@@ -77,7 +80,7 @@ final class _DynamicCollector extends RecursiveAstVisitor<void> {
 
   final List<Token> _words;
 
-  /// Whether a type argument that makes a `Map<String, dynamic>` is left out.
+  /// Whether the `dynamic` of a written `Map<String, dynamic>` is left out.
   final bool allowJsonMaps;
 
   @override
@@ -93,7 +96,7 @@ final class _DynamicCollector extends RecursiveAstVisitor<void> {
 
   bool _isReported(NamedType node) => switch (node.parent) {
     final TypeArgumentList arguments =>
-      !(allowJsonMaps && _isOfJsonMap(arguments)),
+      !(allowJsonMaps && _isValueOfJsonMap(node, arguments)),
     // The word is the type of a cast or of a type test.
     AsExpression() || IsExpression() => false,
     CastPattern() || WildcardPattern() || CatchClause() => false,
@@ -105,9 +108,21 @@ final class _DynamicCollector extends RecursiveAstVisitor<void> {
     _ => true,
   };
 
-  /// Whether [arguments] are written directly on something whose type is
-  /// `Map<String, dynamic>`: a type, a map literal or a call.
-  static bool _isOfJsonMap(TypeArgumentList arguments) {
+  /// Whether [node], the word `dynamic` among [arguments], is the value type
+  /// of a written `Map<String, dynamic>`.
+  ///
+  /// That is the case when [arguments] are exactly two, the first of them
+  /// is `String` and [node] is the second, and they are written directly on
+  /// something whose type is `Map<String, dynamic>`: a type, a map literal
+  /// or a call. One `dynamic` that a declaration elsewhere turns into such a
+  /// map, as in `make<dynamic>()` for a `Map<String, T> make<T>()`, is not:
+  /// nothing at that place spells the map.
+  static bool _isValueOfJsonMap(NamedType node, TypeArgumentList arguments) {
+    if (arguments.arguments case [final key, final value]) {
+      if (!identical(value, node) || !_isString(key.type)) return false;
+    } else {
+      return false;
+    }
     final type = switch (arguments.parent) {
       final NamedType owner => owner.type,
       final Expression owner => owner.staticType,
@@ -115,10 +130,14 @@ final class _DynamicCollector extends RecursiveAstVisitor<void> {
     };
     if (type is! InterfaceType || !type.isDartCoreMap) return false;
     final [key, value] = type.typeArguments;
-    return key.isDartCoreString &&
-        key.nullabilitySuffix == NullabilitySuffix.none &&
-        value is DynamicType;
+    return _isString(key) && value is DynamicType;
   }
+
+  /// Whether [type] is the type `String`, which is not nullable.
+  static bool _isString(DartType? type) =>
+      type != null &&
+      type.isDartCoreString &&
+      type.nullabilitySuffix == NullabilitySuffix.none;
 
   static const _dynamicWord = 'dynamic';
 }

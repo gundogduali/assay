@@ -167,19 +167,47 @@ Table<String, dynamic>? table;
       );
     });
 
-    test('a type alias whose type arguments do not make a '
-        'Map<String, dynamic>', () async {
+    test('a type alias whose type arguments are not written as the String '
+        'and the dynamic of a Map<String, dynamic>', () async {
       await expectViolations(
         '''
 typedef Keyed<V> = Map<String, V>;
 
 typedef Flipped<V, K> = Map<K, V>;
 
+typedef Lookup<K, V> = Map<K, V>;
+
+typedef Named<A, V> = Map<String, V>;
+
 Keyed<dynamic> json = {};
 
 Flipped<String, dynamic> flipped = {};
+
+Lookup<String, dynamic> lookup = {};
+
+Named<int, dynamic> named = {};
 ''',
-        [at(7, 17)],
+        [at(9, 7), at(11, 17), at(15, 12)],
+      );
+    });
+
+    test('a dynamic type argument of a call whose result is a '
+        'Map<String, dynamic> without the pair being written', () async {
+      await expectViolations(
+        '''
+Map<String, T> make<T>() => {};
+
+Map<K, V> pair<K, V>() => {};
+
+final made = make<dynamic>();
+
+final listed = <dynamic>[];
+
+final paired = pair<String, dynamic>();
+
+final swapped = pair<dynamic, String>();
+''',
+        [at(5, 19), at(7, 17), at(11, 22)],
       );
     });
 
