@@ -9,6 +9,16 @@ import 'package:path/path.dart' as p;
 String fixtureProject(String name) =>
     p.join(packageRoot(), 'test', 'fixtures', name);
 
+/// The root directory of assay's workspace, which holds both packages and
+/// the development variants of the presets.
+String workspaceRoot() => p.dirname(p.dirname(packageRoot()));
+
+/// The address of the development variant of the preset named [preset], as
+/// `config` and a result name a file outside the project.
+String developmentVariantAddress(String preset) => p
+    .toUri(p.join(workspaceRoot(), 'development_variants', '$preset.yaml'))
+    .toString();
+
 /// The root directory of the `assay_cli` package.
 String packageRoot() {
   final library = Isolate.resolvePackageUriSync(

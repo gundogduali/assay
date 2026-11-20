@@ -1,5 +1,8 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
+
+import 'support/fixtures.dart';
 
 void main() {
   test('assay_cli takes its rules from the rule registry of assay', () {
@@ -7,5 +10,22 @@ void main() {
 
     expect(rule?.name, 'avoid_non_null_assertion');
     expect(rule?.tier, Tier.blocking);
+  });
+
+  test('the command-line program judges with the five rules of the rule '
+      'registry unless it is given others', () async {
+    final out = StringBuffer();
+
+    await runAssay(
+      ['config'],
+      workingDirectory: fixtureProject('clean_project'),
+      out: out,
+      err: StringBuffer(),
+    );
+
+    for (final rule in ruleRegistry.rules) {
+      expect('$out', contains(rule.name));
+    }
+    expect(ruleRegistry.rules, hasLength(5));
   });
 }

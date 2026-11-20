@@ -1,6 +1,7 @@
 import 'package:args/command_runner.dart';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/commands/check_command.dart';
+import 'package:assay_cli/src/commands/config_command.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 
@@ -50,6 +51,7 @@ final class _Runner extends CommandRunner<int> {
         'Holds Dart and Flutter code to strict, measurable standards.',
       ) {
     addCommand(CheckCommand(_environment));
+    addCommand(ConfigCommand(_environment));
   }
 
   final CommandEnvironment _environment;
