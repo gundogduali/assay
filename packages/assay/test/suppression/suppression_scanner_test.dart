@@ -413,4 +413,72 @@ var second = 2; // ignore: assay/avoid_global_mutable_state, unused_import
       expect(forFile.silences('unused_import', line: 40), isFalse);
     });
   });
+
+  group('the text of a file without its suppressions', () {
+    test('has every suppression comment turned into a plain comment, for '
+        'one location and for a file', () {
+      const source = '''
+// A reason.
+// ignore_for_file: unused_import, undefined_identifier
+import 'dart:io';
+
+int total() {
+  // ignore: undefined_function
+  return rest() + missing; //ignore: type=lint
+}
+''';
+
+      final text = withoutSuppressions(source);
+
+      expect(text, '''
+// A reason.
+// _gnore_for_file: unused_import, undefined_identifier
+import 'dart:io';
+
+int total() {
+  // _gnore: undefined_function
+  return rest() + missing; //_gnore: type=lint
+}
+''');
+      expect(scanSuppressions(text ?? source), isEmpty);
+    });
+
+    test('keeps its length and its lines, so that a place in it is the same '
+        'place in the file', () {
+      const source =
+          'int a = missing; // ignore: undefined_identifier\r\n'
+          '/// ignore: undefined_identifier\r\n'
+          'int b = missing;\r\n';
+
+      final text = withoutSuppressions(source) ?? '';
+
+      expect(text, hasLength(source.length));
+      expect(text.indexOf('missing;\r\n'), source.indexOf('missing;\r\n'));
+      expect('\n'.allMatches(text), hasLength(3));
+    });
+
+    test('has a comment turned that starts as a suppression and names no '
+        'code', () {
+      expect(
+        withoutSuppressions('// ignore: \nint a = 1;\n'),
+        '// _gnore: \nint a = 1;\n',
+      );
+    });
+
+    test('is not there for a file that has no suppression: not for the '
+        'word in a string, in code or in the middle of a comment', () {
+      expect(withoutSuppressions('int a = 1;\n'), isNull);
+      expect(
+        withoutSuppressions('''
+// We ignore: nothing. See "// ignore: unused_import" in the guide.
+/* ignore: unused_import */
+const ignore = '// ignore: unused_import';
+const text = \'\'\'
+// ignore_for_file: unused_import
+\'\'\';
+'''),
+        isNull,
+      );
+    });
+  });
 }

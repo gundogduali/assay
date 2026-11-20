@@ -2,6 +2,7 @@ import 'package:analyzer/dart/analysis/analysis_context.dart';
 import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/file_system/file_system.dart';
+import 'package:analyzer/file_system/overlay_file_system.dart';
 import 'package:analyzer/file_system/physical_file_system.dart';
 import 'package:assay/assay.dart';
 import 'package:path/path.dart' as p;
@@ -33,6 +34,16 @@ final class Project {
 
   final ResourceProvider _provider;
 
+  /// What the analyzer reads the project through: the project's file system,
+  /// with a text held in memory over a file for as long as the file is
+  /// resolved without its suppressions.
+  late final OverlayResourceProvider _analyzed = OverlayResourceProvider(
+    _provider,
+  );
+
+  /// Counts the texts held over files, so that each has a stamp of its own.
+  int _textsHeld = 0;
+
   /// The options files of the project, read as the analyzer host reads
   /// them. A `package:` address is resolved as the analyzer resolves it for
   /// this project.
@@ -49,7 +60,7 @@ final class Project {
   AnalysisContextCollection get _contexts =>
       _created ??= AnalysisContextCollection(
         includedPaths: [root],
-        resourceProvider: _provider,
+        resourceProvider: _analyzed,
       );
 
   /// The path style of the project's file system.
@@ -126,6 +137,59 @@ final class Project {
         .getResolvedUnit(path);
     if (result is ResolvedUnitResult) return result;
     throw StateError('The analyzer did not resolve $path: $result');
+  }
+
+  /// The resolved compilation unit of the Dart file at the absolute [path],
+  /// resolved without the suppressions of the file, or `null` when the file
+  /// has no suppression.
+  ///
+  /// The analyzer hands out no diagnostic that a suppression of the file
+  /// names, and a compile error is such a diagnostic. Its public API has no
+  /// way to ask for the diagnostics unfiltered, so the file is resolved from
+  /// a text held in memory in which no comment is a suppression any more
+  /// (see [withoutSuppressions]). Every place in the result is the same
+  /// place in the file. Nothing is written, and the analyzer reads the file
+  /// as it is again when this returns.
+  ///
+  /// Throws a [StateError] when the analyzer cannot resolve the file.
+  Future<ResolvedUnitResult?> resolveWithoutSuppressions(String path) async {
+    final text = withoutSuppressions(_textOf(path));
+    if (text == null) return null;
+    await _hold(path, text);
+    try {
+      return await resolve(path);
+    } finally {
+      await _hold(path, null);
+    }
+  }
+
+  /// The text of the file at the absolute [path]; empty for a file that
+  /// cannot be read, as the analyzer takes it.
+  String _textOf(String path) {
+    try {
+      return _analyzed.getFile(path).readAsStringSync();
+    } on FileSystemException {
+      return '';
+    }
+  }
+
+  /// Makes the analyzer read [text] in place of the file at the absolute
+  /// [path], or the file itself again when [text] is `null`.
+  Future<void> _hold(String path, String? text) async {
+    if (text == null) {
+      _analyzed.removeOverlay(path);
+    } else {
+      _analyzed.setOverlay(
+        path,
+        content: text,
+        modificationStamp: ++_textsHeld,
+      );
+    }
+    // A file of one context can be a file another context reads as well.
+    for (final context in _contexts.contexts) {
+      context.changeFile(path);
+      await context.applyPendingFileChanges();
+    }
   }
 
   /// Releases what the analyzer holds for the project.

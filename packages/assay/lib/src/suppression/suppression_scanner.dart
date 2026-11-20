@@ -22,6 +22,45 @@ List<Suppression> scanSuppressions(String source) {
 List<Suppression> suppressionsOf(ResolvedUnit unit) =>
     _suppressionsIn(unit.unit, unit.lineInfo, unit.content);
 
+/// [source] with every suppression comment in it turned into a plain
+/// comment, or `null` when [source] has no such comment.
+///
+/// One letter of each comment changes and nothing else, so the text keeps
+/// its length and its lines: a place in it is the same place in [source].
+/// A host asks the analyzer for the compile errors of this text, because
+/// the analyzer hands out no diagnostic that a suppression names, a compile
+/// error included.
+///
+/// Every comment that starts as a suppression is turned, also one that
+/// names no code: whatever the analyzer could take for a suppression is
+/// gone from the text.
+String? withoutSuppressions(String source) {
+  // A text without the word has no suppression, and is not parsed for one.
+  if (!source.contains(_suppressionWord)) return null;
+  final parsed = parseString(content: source, throwIfDiagnostics: false);
+  final text = StringBuffer();
+  var copied = 0;
+  for (final token in _commentTokensOf(parsed.unit)) {
+    final marker = _anyMarker.matchAsPrefix(token.lexeme);
+    if (marker == null) continue;
+    final word = token.offset + marker.end - '${marker.group(1)}:'.length;
+    text
+      ..write(source.substring(copied, word))
+      ..write('_');
+    copied = word + 1;
+  }
+  if (copied == 0) return null;
+  text.write(source.substring(copied));
+  return '$text';
+}
+
+/// The word both forms of a suppression start with.
+const _suppressionWord = 'ignore';
+
+/// How a comment starts that the analyzer could take for a suppression, for
+/// one location or for a file, with any number of slashes.
+final _anyMarker = RegExp('//+ *($_suppressionWord(?:_for_file)?):');
+
 List<Suppression> _suppressionsIn(
   CompilationUnit unit,
   LineInfo lineInfo,

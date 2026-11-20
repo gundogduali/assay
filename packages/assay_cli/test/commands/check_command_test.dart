@@ -7,6 +7,7 @@ import 'package:test/test.dart';
 
 import '../support/fixtures.dart';
 import '../support/json_schema.dart';
+import '../support/temporary_project.dart';
 
 void main() {
   group('check, on a fixture project with violations,', () {
@@ -84,6 +85,45 @@ check of the project: fail. 5 blocking, 0 advisory; 5 files judged, 0 not judged
         run.out,
         endsWith(
           'check of the project: fail. 0 blocking, 0 advisory; 1 file '
+          'judged, 1 not judged; rules switched off: none.\n',
+        ),
+      );
+    });
+
+    test('exits with 1 on a file whose compile errors a justified '
+        'suppression names, and reports it as not judged', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': 'include: package:assay/core.yaml\n',
+        'lib/broken.dart': '''
+// The generator is not run in this checkout.
+// ignore_for_file: undefined_identifier, undefined_function, return_of_invalid_type
+int total() => missingValue + computeRest();
+String name() => 42;
+''',
+      });
+
+      final run = await _run(['check'], workingDirectory: project);
+
+      expect(run.exitCode, 1);
+      expect(
+        run.out,
+        startsWith(
+          'lib/broken.dart: not judged, it does not compile\n'
+          '  3:16  compile error  undefined_identifier  ',
+        ),
+      );
+      expect(
+        run.out,
+        contains('\n  3:31  compile error  undefined_function  '),
+      );
+      expect(
+        run.out,
+        contains('\n  4:18  compile error  return_of_invalid_type  '),
+      );
+      expect(
+        run.out,
+        endsWith(
+          'check of the project: fail. 0 blocking, 0 advisory; 0 files '
           'judged, 1 not judged; rules switched off: none.\n',
         ),
       );

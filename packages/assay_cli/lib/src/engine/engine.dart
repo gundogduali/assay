@@ -24,7 +24,8 @@ const Set<String> rulesNoSuppressionSilences = {
 /// the configuration switches on with that rule's parameters, and applies
 /// excluded paths and suppressions itself, and gives every violation its
 /// fingerprint. A file that does not compile is not judged: its compile
-/// errors are reported and no rule is applied to it.
+/// errors are reported and no rule is applied to it. No suppression changes
+/// that: a compile error fails the file also where a suppression names it.
 final class Engine {
   /// Creates an engine that judges with [rules].
   ///
@@ -117,7 +118,14 @@ final class Engine {
     for (final path in project.dartFiles()) {
       if (!isAsked(path) || exclusions.excludesFile(path)) continue;
       final file = project.relativePath(path);
-      final resolved = await project.resolve(path);
+      // The analyzer hands out no compile error that a suppression of the
+      // file names. A file with a suppression is therefore asked for its
+      // compile errors without its suppressions first; that answer holds
+      // them all.
+      final unsuppressed = await project.resolveWithoutSuppressions(path);
+      final resolved = unsuppressed == null || !_hasCompileError(unsuppressed)
+          ? await project.resolve(path)
+          : unsuppressed;
       final errors = _compileErrorsOf(resolved, file);
       if (errors.isNotEmpty) {
         files.add(ResultFile(path: file, status: FileStatus.notJudged));
@@ -220,6 +228,10 @@ final class Engine {
           suppression.silences(blanketForm, line: line),
     );
   }
+
+  static bool _hasCompileError(ResolvedUnitResult resolved) => resolved
+      .diagnostics
+      .any((diagnostic) => diagnostic.severity == Severity.error);
 
   /// The error-severity diagnostics of [resolved], the file a result names
   /// [file], in source order.
