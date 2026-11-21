@@ -655,6 +655,27 @@ $rules
       expect(error.message, contains('avoid_dynamik'));
     });
 
+    test('a misspelt rule name, with the rule it is closest to', () {
+      final error = readWithRules(
+        '    no_placeholder_implementaton: {enabled: false}',
+      ).errors.single;
+
+      expect(error.kind, ConfigurationErrorKind.unknownRule);
+      expect(
+        error.message,
+        'assay has no rule named `no_placeholder_implementaton`. '
+        'Did you mean `no_placeholder_implementation`?',
+      );
+    });
+
+    test('a rule name close to no rule, without a suggestion', () {
+      final error = readWithRules(
+        '    prefer_tabs: {enabled: false}',
+      ).errors.single;
+
+      expect(error.message, 'assay has no rule named `prefer_tabs`.');
+    });
+
     test('a rule parameter the rule does not have', () {
       final error = readWithRules(
         '    avoid_dynamic: {allow_maps: false}',
