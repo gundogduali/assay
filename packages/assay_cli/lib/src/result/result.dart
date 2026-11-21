@@ -366,6 +366,11 @@ final class GateMessage {
   /// Creates a message.
   const GateMessage({required this.text, required this.deliver});
 
+  /// The most characters a message has: about 8,000. The hook protocol of
+  /// an agent caps the text a hook hands to the model, and cuts what is over
+  /// its cap down to a short preview.
+  static const budget = 8000;
+
   /// The text for the agent: plain text without escape codes.
   final String text;
 
@@ -389,6 +394,8 @@ final class GateDetails {
     required Iterable<BaselineGrowthRecord> growthRecords,
     required Iterable<NewSuppression> newSuppressions,
     required Iterable<ConfigurationChange> configurationChanges,
+    required this.message,
+    required this.reportPath,
   }) : failedBecause = List.unmodifiable(failedBecause),
        inBaseline = Set.unmodifiable(inBaseline),
        baselineGrowth = List.unmodifiable(baselineGrowth),
@@ -414,6 +421,13 @@ final class GateDetails {
 
   /// The changes the change made to the configuration.
   final List<ConfigurationChange> configurationChanges;
+
+  /// What the gate tells an agent.
+  final GateMessage message;
+
+  /// The path of the full report, relative to the project root, with
+  /// forward slashes: the console form of the result, with nothing cut.
+  final String reportPath;
 }
 
 /// What one judgement found: the one in-memory result that every reporter is

@@ -1,6 +1,7 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
+import 'package:assay_cli/src/gate/gate_message.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:meta/meta.dart';
 
@@ -134,11 +135,23 @@ final class GateInput {
 @immutable
 final class GateOutcome {
   /// Creates an outcome.
-  const GateOutcome({required this.result});
+  const GateOutcome({required this.result, required this.delivered});
 
   /// The result of the gate: the verdict and the ways in which it fails,
-  /// with everything that was judged.
+  /// with everything that was judged, the message and the path of the full
+  /// report.
   final AssayResult result;
+
+  /// The session's record of what was delivered, with what [message]
+  /// covers added: what the caller stores for the next gate run of the
+  /// session.
+  final DeliveredRecord delivered;
+
+  /// What the gate tells an agent, and whether there is anything to hand
+  /// over.
+  GateMessage get message =>
+      result.gate?.message ??
+      (throw StateError('The result of the gate has no message.'));
 }
 
 /// Decides the gate for [input]. It is pure: it reads no file, runs no
@@ -175,6 +188,35 @@ GateOutcome decideGate(GateInput input) {
       violation.source != ViolationSource.crossFile &&
       (atTurnEnd || !inBaseline.contains(violation.fingerprint));
 
+  final failedBecause = [
+    if (judged.violations.any(fails)) FailureReason.blockingViolation,
+    if (judged.files.any(
+      (file) => file.status == FileStatus.notJudged && judged.fails(file.path),
+    ))
+      FailureReason.compileError,
+    if (atTurnEnd && growth.isNotEmpty) FailureReason.baselineGrowth,
+    if (configurationErrors.isNotEmpty) FailureReason.configurationError,
+  ];
+  final growthRecords =
+      baseline?.growthRecords ?? const <BaselineGrowthRecord>[];
+  final (:message, :delivered) = composeGateMessage(
+    GateMessageParts(
+      scope: input.scope,
+      failedBecause: failedBecause,
+      configurationErrors: configurationErrors,
+      files: judged.files,
+      compileErrors: judged.compileErrors,
+      violations: judged.violations,
+      inBaseline: inBaseline,
+      baselineGrowth: growth,
+      growthRecords: growthRecords,
+      newSuppressions: input.newSuppressions,
+      configurationChanges: input.configurationChanges,
+      reportPath: input.reportPath,
+    ),
+    input.delivered,
+  );
+
   final configuration = input.analysis.configuration;
   return GateOutcome(
     result: AssayResult(
@@ -194,23 +236,17 @@ GateOutcome decideGate(GateInput input) {
       hiddenViolations: judged.hiddenViolations,
       suppressions: judged.suppressions,
       gate: GateDetails(
-        failedBecause: [
-          if (judged.violations.any(fails)) FailureReason.blockingViolation,
-          if (judged.files.any(
-            (file) =>
-                file.status == FileStatus.notJudged && judged.fails(file.path),
-          ))
-            FailureReason.compileError,
-          if (atTurnEnd && growth.isNotEmpty) FailureReason.baselineGrowth,
-          if (configurationErrors.isNotEmpty) FailureReason.configurationError,
-        ],
+        failedBecause: failedBecause,
         inBaseline: inBaseline,
         baselineGrowth: growth,
-        growthRecords: baseline?.growthRecords ?? const [],
+        growthRecords: growthRecords,
         newSuppressions: input.newSuppressions,
         configurationChanges: input.configurationChanges,
+        message: message,
+        reportPath: input.reportPath,
       ),
     ),
+    delivered: delivered,
   );
 }
 
