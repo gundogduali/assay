@@ -5,6 +5,7 @@
 library;
 
 export 'src/baseline/baseline.dart';
+export 'src/baseline/baseline_matching.dart';
 export 'src/changes/changed_files_source.dart';
 export 'src/changes/git_changed_files.dart';
 export 'src/command_runner.dart';
