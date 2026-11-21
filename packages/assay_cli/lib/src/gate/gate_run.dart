@@ -4,6 +4,8 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/ledger_changed_files.dart';
+import 'package:assay_cli/src/changes/new_suppressions.dart';
+import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
 import 'package:assay_cli/src/gate/gate_decision.dart';
@@ -88,8 +90,9 @@ final class Gate {
   /// message and judges nothing. The changed files are found, and of them
   /// the Dart files of the project that the configuration does not exclude
   /// are kept. The two engines run on those and what they found is merged.
-  /// Then the gate decides, writes the full report and brings the session's
-  /// record of what was delivered up to date. With no changed file to
+  /// The new suppressions are found, by comparing the changed files with
+  /// their before-state. Then the gate decides, writes the full report and
+  /// brings the session's record of what was delivered up to date. With no changed file to
   /// judge the gate passes, and no engine is run.
   ///
   /// [session] is the identifier of the session whose change is judged.
@@ -119,6 +122,9 @@ final class Gate {
       configuration,
       files: changes?.judged ?? const [],
     );
+    final newSuppressions = changes == null
+        ? const <NewSuppression>[]
+        : _newSuppressionsOf(project, changes);
     final run = _decided(
       project,
       judged,
@@ -131,14 +137,13 @@ final class Gate {
           session: judgedSession,
         ),
         changedFiles: changes?.judged ?? const [],
-        // Three parts of the judgement at turn end are not found yet, and
-        // each goes in here once it is. The new suppressions, as
-        // `newSuppressions`: the suppressions of the changed files that
-        // their before-state does not hold. The changes the change made to
-        // the configuration, as `configurationChanges`: the options file
+        newSuppressions: newSuppressions,
+        // Two parts of the judgement at turn end are not found yet, and
+        // each goes in here once it is. The changes the change made to the
+        // configuration, as `configurationChanges`: the options file
         // against its before-state. And baseline growth, as `baseline`:
-        // the baseline file against the before-state of the baseline. All
-        // three before-states are answers of `changes.source`.
+        // the baseline file against the before-state of the baseline. Both
+        // before-states are answers of `changes.source`.
         delivered: judgedSession == null
             ? null
             : DeliveredRecord.of(store.read(judgedSession)),
@@ -182,6 +187,27 @@ final class Gate {
       judged: changed.where(judgedHere.contains).toList(),
     );
   }
+
+  /// The new suppressions of [changes]: the suppressions in the changed
+  /// files the gate judges that the before-state of their file does not
+  /// hold.
+  ///
+  /// They are read from the text of each file, so also from one that does
+  /// not compile. The before-state is asked only for a file that holds a
+  /// suppression now: no other file can hold a new one.
+  static List<NewSuppression> _newSuppressionsOf(
+    Project project,
+    _Changes changes,
+  ) => [
+    for (final file in changes.judged)
+      if (placedSuppressionsOf(project.textOf(project.absolutePath(file)))
+          case final now when now.isNotEmpty)
+        ...newSuppressionsOf(
+          file: file,
+          now: now,
+          before: changes.source.beforeStateOf(file),
+        ),
+  ];
 
   /// Where the changed files of [session] in [project] come from, in words
   /// as well, and what to warn of when it is not where they should.

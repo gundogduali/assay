@@ -16,7 +16,11 @@ List<String> _newIn(String now, {required String before}) =>
 /// The new suppressions of [_file], which holds [now], against the
 /// before-state [before], each as `<line> <codes>`.
 List<String> _newAgainst(String now, BeforeState before) => [
-  for (final added in newSuppressionsOf(file: _file, now: now, before: before))
+  for (final added in newSuppressionsOf(
+    file: _file,
+    now: placedSuppressionsOf(now),
+    before: before,
+  ))
     '${added.suppression.line} ${added.suppression.codes.join(', ')}',
 ];
 
@@ -38,7 +42,7 @@ void main() {
 
       final found = newSuppressionsOf(
         file: _file,
-        now: now,
+        now: placedSuppressionsOf(now),
         before: const BeforeText(before),
       );
 
@@ -265,7 +269,7 @@ void main() {
     test('is what a new suppression carries, in its published form', () {
       final found = newSuppressionsOf(
         file: _file,
-        now: text,
+        now: placedSuppressionsOf(text),
         before: const NoBeforeState(),
       );
 

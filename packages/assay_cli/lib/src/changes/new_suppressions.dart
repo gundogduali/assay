@@ -109,9 +109,9 @@ List<SuppressionIdentity> suppressionIdentitiesOf(
   return identities;
 }
 
-/// The new suppressions of the changed file [file]: the suppressions in
-/// [now], the text the file holds, that [before], its before-state, does
-/// not hold. They are in source order.
+/// The new suppressions of the changed file [file]: those of [now], the
+/// suppressions the file holds in source order, that [before], its
+/// before-state, does not hold. They are in source order.
 ///
 /// A suppression is new when the before-state holds none with its
 /// [SuppressionIdentity]. One that only moved, because lines were added or
@@ -124,19 +124,18 @@ List<SuppressionIdentity> suppressionIdentitiesOf(
 /// under-reports.
 List<NewSuppression> newSuppressionsOf({
   required String file,
-  required String now,
+  required List<PlacedSuppression> now,
   required BeforeState before,
 }) {
-  final suppressions = placedSuppressionsOf(now);
-  if (suppressions.isEmpty) return const [];
+  if (now.isEmpty) return const [];
   final held = suppressionIdentitiesOf(file, switch (before) {
     BeforeText(:final text) => placedSuppressionsOf(text),
     BeforeSuppressions(:final suppressions) => suppressions,
     NoBeforeState() || UnknownBeforeState() => const [],
   }).toSet();
-  final identities = suppressionIdentitiesOf(file, suppressions);
+  final identities = suppressionIdentitiesOf(file, now);
   return [
-    for (final (index, placed) in suppressions.indexed)
+    for (final (index, placed) in now.indexed)
       if (!held.contains(identities[index]))
         NewSuppression(
           file: file,
