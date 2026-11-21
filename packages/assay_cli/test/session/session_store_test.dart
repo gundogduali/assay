@@ -75,6 +75,30 @@ void main() {
       expect(state['count'], 2);
     });
 
+    test('writes nothing when a write hands back the state it was given', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('never-written', (state) => state)
+        ..update('session-1', (state) => state.withEntry('entry', 'kept'));
+      // A time long ago, so that a file written again is told from it.
+      final file = File(
+        p.joinAll([
+          root,
+          ...p.posix.split(SessionStore.directory),
+          's-session-1.json',
+        ]),
+      )..setLastModifiedSync(DateTime.utc(2020));
+
+      final state = store.update('session-1', (state) => state);
+
+      expect(state['entry'], 'kept');
+      expect(file.lastModifiedSync().toUtc(), DateTime.utc(2020));
+      expect(
+        _filesBelow(root),
+        isNot(contains(endsWith('never-written.json'))),
+      );
+    });
+
     test('keeps two sessions apart, whatever their identifiers are', () {
       final store = SessionStore(_temporaryRoot());
       const sessions = [

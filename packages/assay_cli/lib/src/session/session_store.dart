@@ -58,7 +58,9 @@ final class SessionStore {
   ///
   /// [change] is given the state as it is in the store at that moment, and
   /// no other command writes for the session before the new state is in
-  /// place. When [change] throws, nothing is written.
+  /// place. When [change] throws, nothing is written; and nothing is
+  /// written when it hands back the state it was given, which is how a
+  /// command says, with the state before it, that it has nothing to add.
   ///
   /// Throws a [SessionStoreException] when the state cannot be read, and a
   /// [JsonUnsupportedObjectError] when [change] gives an entry that is no
@@ -72,7 +74,9 @@ final class SessionStore {
     final lock = File('${state.path}.lock').openSync(mode: FileMode.write);
     try {
       lock.lockSync(FileLock.blockingExclusive);
-      final next = change(_read(session));
+      final current = _read(session);
+      final next = change(current);
+      if (identical(next, current)) return current;
       final text = '${_encoder.convert(next._toJson())}\n';
       // The text is whole before it takes the place of the old one.
       final written = File('${state.path}.$pid.new')
