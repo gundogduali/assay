@@ -1,10 +1,12 @@
 import 'package:args/command_runner.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/commands/baseline_command.dart';
 import 'package:assay_cli/src/commands/check_command.dart';
 import 'package:assay_cli/src/commands/config_command.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/commands/ledger_command.dart';
 
 /// Runs the command-line program with [arguments] and returns its exit code.
 ///
@@ -13,8 +15,11 @@ import 'package:assay_cli/src/commands/exit_codes.dart';
 /// whether [out] is a terminal that shows colour, and [noColour] whether the
 /// environment variable `NO_COLOR` asks for no colour. [rules] are the rules
 /// it judges with: assay's rule registry unless given. [now] gives the
-/// moment a growth record of the baseline is dated with: the clock of the
-/// machine unless given.
+/// moment a growth record of the baseline is dated with, and a session is
+/// first observed at: the clock of the machine unless given. [git] is how
+/// git is run, and [readInput] reads standard input to its end, which a
+/// command does that a hook of an agent starts: the standard input of the
+/// program unless given.
 ///
 /// The exit code is the one of the command. It is 2 when the program was
 /// used wrongly and 3 when it could not run.
@@ -27,6 +32,8 @@ Future<int> runAssay(
   bool noColour = false,
   RuleRegistry? rules,
   DateTime Function()? now,
+  GitProgram git = const GitProgram(),
+  Future<String> Function() readInput = readStandardInput,
 }) async {
   final environment = CommandEnvironment(
     workingDirectory: workingDirectory,
@@ -36,6 +43,8 @@ Future<int> runAssay(
     noColour: noColour,
     rules: rules ?? ruleRegistry,
     now: now ?? DateTime.now,
+    git: git,
+    readInput: readInput,
   );
   try {
     return await _Runner(environment).run(arguments) ?? ExitCodes.pass;
@@ -61,6 +70,7 @@ final class _Runner extends CommandRunner<int> {
     addCommand(CheckCommand(_environment));
     addCommand(ConfigCommand(_environment));
     addCommand(BaselineCommand(_environment));
+    addCommand(LedgerCommand(_environment));
   }
 
   final CommandEnvironment _environment;

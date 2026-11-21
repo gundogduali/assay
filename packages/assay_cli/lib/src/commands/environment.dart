@@ -1,7 +1,11 @@
-import 'package:assay/assay.dart';
+import 'dart:convert';
+import 'dart:io';
 
-/// What a command is run with: where it runs, where it writes, the rules it
-/// judges with and its clock.
+import 'package:assay/assay.dart';
+import 'package:assay_cli/src/changes/git_changed_files.dart';
+
+/// What a command is run with: where it runs, where it writes and what it
+/// reads, the rules it judges with, its clock and how it runs git.
 final class CommandEnvironment {
   /// Creates the environment of one run of the command-line program.
   const CommandEnvironment({
@@ -12,6 +16,8 @@ final class CommandEnvironment {
     required this.noColour,
     required this.rules,
     this.now = DateTime.now,
+    this.git = const GitProgram(),
+    this.readInput = readStandardInput,
   });
 
   /// The directory the command runs in: the project root.
@@ -36,4 +42,16 @@ final class CommandEnvironment {
   /// The moment a command takes for now: what a growth record of the
   /// baseline is dated with.
   final DateTime Function() now;
+
+  /// How the commands run git.
+  final GitProgram git;
+
+  /// Reads standard input to its end, as text: what a hook of an agent
+  /// hands to the command it starts.
+  final Future<String> Function() readInput;
 }
+
+/// Standard input of the program, read to its end, as text. What is not
+/// text is read as far as it is.
+Future<String> readStandardInput() =>
+    const Utf8Decoder(allowMalformed: true).bind(stdin).join();
