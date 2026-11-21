@@ -43,6 +43,7 @@ final class CheckCommand extends AssayCommand {
 
     final project = Project(environment.workingDirectory);
     try {
+      versionAgreementWith(project);
       // A configuration in error is judged like any other: the engine then
       // judges nothing, and the result names the configuration errors.
       final result = await Engine(rules: environment.rules).judge(

@@ -6,6 +6,7 @@ import 'package:analyzer/file_system/overlay_file_system.dart';
 import 'package:analyzer/file_system/physical_file_system.dart';
 import 'package:assay/assay.dart';
 import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
 
 /// The project a command works on: one analysis root, the directory the
 /// command runs in, with the analyzer library's view of it.
@@ -28,6 +29,8 @@ final class Project {
 
   /// The name of the options file that configures a project.
   static const optionsFileName = OptionsFiles.fileName;
+
+  static const _assayPackage = 'assay';
 
   /// The names of the directories that hold no file of the project, wherever
   /// they are in it: what a tool or a version-control system keeps there is
@@ -106,6 +109,38 @@ final class Project {
   /// The excluded paths of [configuration], a configuration of this project.
   Exclusions exclusionsOf(Configuration configuration) =>
       _optionsFiles.exclusionsOf(configuration);
+
+  /// The version of the `assay` package the project resolves: the package
+  /// its preset and the analyzer plugin of its editor come from. It is the
+  /// version in the pubspec of the package that the analyzer finds for this
+  /// project at `package:assay/`, whatever the package's source is: a
+  /// version from the package repository, or a path.
+  ///
+  /// `null` when the project has no `assay` package among its packages, or
+  /// when the pubspec of the package cannot be read or states no version.
+  String? get resolvedAssayVersion {
+    final library = pathOf(Uri.parse('package:$_assayPackage/core.yaml'));
+    if (library == null) return null;
+    // The file is in the package's library directory, directly below the
+    // package root.
+    final packageRoot = pathContext.dirname(pathContext.dirname(library));
+    final pubspec = _provider.getFile(
+      pathContext.join(packageRoot, 'pubspec.yaml'),
+    );
+    try {
+      final content = loadYaml(pubspec.readAsStringSync());
+      if (content case YamlMap(
+        value: {'name': _assayPackage, 'version': final String version},
+      )) {
+        return version;
+      }
+    } on FileSystemException {
+      // No pubspec to read a version from.
+    } on YamlException {
+      // A pubspec that is not YAML states no version.
+    }
+    return null;
+  }
 
   /// The path of the file at [address], or `null` when the address is of no
   /// file: a `package:` address of a package the project does not have, or an

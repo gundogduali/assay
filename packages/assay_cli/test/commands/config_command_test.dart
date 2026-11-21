@@ -18,13 +18,17 @@ void main() {
       expect(run.err, isEmpty);
     });
 
-    test('prints the preset, the rules on and off, every rule parameter '
-        'with the file its value came from, and the configuration '
-        'errors', () {
+    test('prints the preset, the versions, the rules on and off, every '
+        'rule parameter with the file its value came from, and the '
+        'configuration errors', () {
       expect(run.out, '''
 options file: analysis_options.yaml
 preset: core, the development variant
 rule map: ${developmentVariantAddress('core')}
+
+versions:
+  this program: assay_cli $assayVersion
+  the project resolves: assay $assayVersion
 
 excluded paths:
   assay.exclude: ["**/*.g.dart","**/*.freezed.dart","**/*.gen.dart","**/*.mocks.dart","**/app_localizations.dart","**/app_localizations_*.dart"]  (default)

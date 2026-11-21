@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/commands/version_agreement.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
@@ -18,6 +19,15 @@ abstract class AssayCommand extends Command<int> {
 
   @override
   void printUsage() => environment.out.writeln(usage);
+
+  /// Whether the program and [project] have the same version of assay.
+  /// When they differ, one line on standard error says so; nothing else
+  /// changes, and the exit code of the command stays its own.
+  VersionAgreement versionAgreementWith(Project project) {
+    final agreement = VersionAgreement(project: project.resolvedAssayVersion);
+    if (agreement.warning case final warning?) environment.err.writeln(warning);
+    return agreement;
+  }
 
   /// Writes [result] with each of [targets], the values of a `--reporter`
   /// option, and returns the exit code of the command that judged.
