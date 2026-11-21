@@ -113,8 +113,8 @@ final class Engine {
     final hiddenViolations = <ResultViolation>[];
     final suppressions = <ResultSuppression>[];
 
-    for (final path in project.dartFiles()) {
-      if (!isAsked(path) || exclusions.excludesFile(path)) continue;
+    for (final path in project.judgedFiles(configuration)) {
+      if (!isAsked(path)) continue;
       final file = project.relativePath(path);
       // The analyzer hands out no compile error that a suppression of the
       // file names. A file with a suppression is therefore asked for its

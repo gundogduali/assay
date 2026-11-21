@@ -225,6 +225,21 @@ final class Project {
     return files..sort((a, b) => relativePath(a).compareTo(relativePath(b)));
   }
 
+  /// The absolute paths of the files of the project that are judged under
+  /// [configuration], a configuration of this project, in the order of
+  /// their relative paths: the [dartFiles] that are in no excluded path.
+  ///
+  /// It is the one answer to which files assay's engine judges, for a
+  /// judgement of the whole project and for the changed files that the gate
+  /// keeps at turn end alike.
+  List<String> judgedFiles(Configuration configuration) {
+    final exclusions = exclusionsOf(configuration);
+    return [
+      for (final path in dartFiles())
+        if (!exclusions.excludesFile(path)) path,
+    ];
+  }
+
   /// Adds the Dart files in and below [folder] to [files]. [entered] holds
   /// the directories that led to [folder], each by the path behind every
   /// link, so that a link back to one of them is not followed.

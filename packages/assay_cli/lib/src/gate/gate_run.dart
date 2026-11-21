@@ -1,12 +1,19 @@
 import 'dart:io';
 
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/changes/changed_files_source.dart';
+import 'package:assay_cli/src/changes/git_changed_files.dart';
+import 'package:assay_cli/src/changes/ledger_changed_files.dart';
 import 'package:assay_cli/src/engine/engine.dart';
+import 'package:assay_cli/src/gate/delivered_record.dart';
 import 'package:assay_cli/src/gate/gate_decision.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
+import 'package:assay_cli/src/session/session_observation.dart';
+import 'package:assay_cli/src/session/session_store.dart';
 import 'package:meta/meta.dart';
 
 /// The gate, run on a project: what ties the two engines, the decision and
@@ -15,18 +22,25 @@ import 'package:meta/meta.dart';
 /// A run judges with both engines side by side: assay's own
 /// engine for assay's rules, and the standard analysis command, called
 /// once, for the SDK lints and the compile errors. It merges what the two
-/// found, decides, and writes the full report under `.dart_tool/assay/`.
-/// It edits no source file and applies no fix.
+/// found, decides, and writes the full report under `.dart_tool/assay/`,
+/// where the state of a session is kept as well. It edits no source file
+/// and applies no fix.
 ///
 /// A run that could not judge never passes. It throws the
 /// [SecondEngineFailure] of a standard analysis command that could not be
-/// run or did not end within its time limit.
+/// run or did not end within its time limit, the [GitFailure] of a git that
+/// did not say which files changed, and a [SessionStoreException] when the
+/// state of a session cannot be read.
 final class Gate {
   /// Creates the gate that judges with [rules] and with the second engine
-  /// that [secondEngine] makes for them.
+  /// that [secondEngine] makes for them. [now] gives the moment a session
+  /// is first observed at, which is the clock's unless given, and [git] is
+  /// how git is run.
   Gate({
     required this.rules,
     required SecondEngine Function(RuleRegistry rules) secondEngine,
+    this.now = DateTime.now,
+    this.git = const GitProgram(),
   }) : _secondEngine = secondEngine;
 
   /// The name of the command a result of the gate names.
@@ -36,6 +50,12 @@ final class Gate {
   final RuleRegistry rules;
 
   final SecondEngine Function(RuleRegistry rules) _secondEngine;
+
+  /// The moment the gate takes for now.
+  final DateTime Function() now;
+
+  /// How the gate runs git.
+  final GitProgram git;
 
   /// The project judgement: judges every file of [project] with both
   /// engines. It is the judgement of CI.
@@ -56,6 +76,108 @@ final class Gate {
         // also one that the baseline file of the project holds. What the
         // baseline says of the violations goes in here as `baseline`.
       ),
+    );
+  }
+
+  /// The judgement at turn end: judges the changed files of [session] in
+  /// [project] with both engines.
+  ///
+  /// The steps are those of the turn-end judgement. The configuration is
+  /// loaded, and when it is in error the gate fails with the error as its
+  /// message and judges nothing. The changed files are found, and of them
+  /// the Dart files of the project that the configuration does not exclude
+  /// are kept. The two engines run on those and what they found is merged.
+  /// Then the gate decides, writes the full report and brings the session's
+  /// record of what was delivered up to date. With no changed file to
+  /// judge the gate passes, and no engine is run.
+  ///
+  /// [session] is the identifier of the session whose change is judged.
+  /// Without one it is the most recently observed session of the project.
+  /// The session is observed here as by the hook after an edit: a session
+  /// that is seen first by the gate is first observed now.
+  ///
+  /// Throws a [NoChangeToJudge] when nothing says what the change is.
+  Future<GateRun> judgeChanges(Project project, {String? session}) async {
+    final total = Stopwatch()..start();
+    final store = SessionStore(project.root);
+    final judgedSession = session ?? mostRecentlyObservedSession(project.root);
+    if (judgedSession != null) {
+      observeSession(
+        projectRoot: project.root,
+        session: judgedSession,
+        now: now,
+        git: git,
+      );
+    }
+    final configuration = project.readConfiguration(rules);
+    final changes = configuration.errors.isEmpty
+        ? _changesOf(project, configuration, judgedSession)
+        : null;
+    final judged = await _judged(
+      project,
+      configuration,
+      files: changes?.judged ?? const [],
+    );
+    final run = _decided(
+      project,
+      judged,
+      total,
+      (analysis) => GateInput(
+        scope: ResultScope.changed,
+        analysis: analysis,
+        reportPath: GateReports.pathOf(
+          scope: ResultScope.changed,
+          session: judgedSession,
+        ),
+        changedFiles: changes?.judged ?? const [],
+        // Three parts of the judgement at turn end are not found yet, and
+        // each goes in here once it is. The new suppressions, as
+        // `newSuppressions`: the suppressions of the changed files that
+        // their before-state does not hold. The changes the change made to
+        // the configuration, as `configurationChanges`: the options file
+        // against its before-state. And baseline growth, as `baseline`:
+        // the baseline file against the before-state of the baseline. All
+        // three before-states are answers of `changes.source`.
+        delivered: judgedSession == null
+            ? null
+            : DeliveredRecord.of(store.read(judgedSession)),
+      ),
+      notes: [?changes?.note],
+    );
+    if (judgedSession != null) {
+      store.update(judgedSession, run.outcome.delivered.storedIn);
+    }
+    return run;
+  }
+
+  /// The changed files of the change under judgement in [project], and
+  /// which of them the gate judges under [configuration].
+  _Changes _changesOf(
+    Project project,
+    Configuration configuration,
+    String? session,
+  ) {
+    if (session == null) {
+      throw const NoChangeToJudge(
+        'the project is in no git repository, and no session of an agent '
+        'was observed in it',
+      );
+    }
+    final source = LedgerChangedFiles.of(project.root, session: session);
+    final changed = source.changedFiles();
+    // What the gate keeps is what assay's engine judges: the store's own
+    // files and whatever else is under `.dart_tool/` are never among them.
+    final judgedHere = {
+      for (final path in project.judgedFiles(configuration))
+        project.relativePath(path),
+    };
+    return _Changes(
+      source: source,
+      from:
+          'from the session ledger of the session `$session`, as the '
+          'project is in no git repository',
+      changed: changed,
+      judged: changed.where(judgedHere.contains).toList(),
     );
   }
 
@@ -120,8 +242,9 @@ final class Gate {
     Project project,
     _Judged judged,
     Stopwatch total,
-    GateInput Function(AssayResult analysis) input,
-  ) {
+    GateInput Function(AssayResult analysis) input, {
+    List<String> notes = const [],
+  }) {
     final watch = Stopwatch()..start();
     final outcome = decideGate(input(judged.merged()));
     final timings = GateTimings(
@@ -132,7 +255,15 @@ final class Gate {
     );
     String? reportFailure;
     try {
-      GateReports(project.root).write(outcome, closing: '${timings.text}\n');
+      GateReports(project.root).write(
+        outcome,
+        closing: [
+          for (final note in notes)
+            ...ConsoleStyle.plain.wrapped(note, first: ''),
+          timings.text,
+          '',
+        ].join('\n'),
+      );
     } on FileSystemException catch (exception) {
       final cause = exception.osError?.message ?? '';
       reportFailure =
@@ -142,9 +273,61 @@ final class Gate {
     return GateRun(
       outcome: outcome,
       timings: timings,
+      notes: notes,
       reportFailure: reportFailure,
     );
   }
+}
+
+/// The changed files of one change under judgement, and where they came
+/// from.
+final class _Changes {
+  _Changes({
+    required this.source,
+    required this.from,
+    required this.changed,
+    required this.judged,
+  });
+
+  /// Where the changed files came from, which also answers what a file and
+  /// the baseline were before the change.
+  final ChangedFilesSource source;
+
+  /// [source] in words, as the middle of a sentence.
+  final String from;
+
+  /// Every changed file, by its path relative to the project root.
+  final List<String> changed;
+
+  /// The changed files the gate judges: the Dart files of the project that
+  /// the configuration does not exclude.
+  final List<String> judged;
+
+  /// What a person is told of the changed files: where they came from, how
+  /// many there are and how many of them are judged.
+  String get note {
+    final count = changed.isEmpty
+        ? 'None changed.'
+        : '${changed.length} changed, ${judged.length} of them judged: the '
+              'Dart files that the configuration does not exclude.';
+    return 'Changed files: $from. $count';
+  }
+}
+
+/// Nothing says what the change under judgement is, so the judgement at
+/// turn end has nothing to judge. It is never taken for a change without a
+/// changed file: that would pass.
+@immutable
+final class NoChangeToJudge implements Exception {
+  /// Creates the exception; [why] says what is missing, as the end of a
+  /// sentence.
+  const NoChangeToJudge(this.why);
+
+  /// What is missing.
+  final String why;
+
+  @override
+  String toString() => why;
 }
 
 /// What the two engines found in one run of the gate.
@@ -196,6 +379,7 @@ final class GateRun {
   const GateRun({
     required this.outcome,
     required this.timings,
+    this.notes = const [],
     this.reportFailure,
   });
 
@@ -205,6 +389,11 @@ final class GateRun {
 
   /// How long the parts of the run took.
   final GateTimings timings;
+
+  /// What a person is told of the run besides its result, each a sentence
+  /// or two of plain text: where the changed files came from. The full
+  /// report closes with them and the timings.
+  final List<String> notes;
 
   /// What to tell the person when the full report could not be written, or
   /// `null` when it was written.
