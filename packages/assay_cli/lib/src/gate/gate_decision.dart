@@ -201,7 +201,8 @@ GateOutcome decideGate(GateInput input) {
   final failedBecause = [
     if (judged.violations.any(fails)) FailureReason.blockingViolation,
     if (judged.files.any(
-      (file) => file.status == FileStatus.notJudged && judged.fails(file.path),
+      (file) =>
+          file.status == FileStatus.notJudged && judged.isInScope(file.path),
     ))
       FailureReason.compileError,
     if (atTurnEnd && growth.isNotEmpty) FailureReason.baselineGrowth,
@@ -269,8 +270,8 @@ final class _Judged {
     required this.violations,
     required this.hiddenViolations,
     required this.suppressions,
-    required bool Function(String file) fails,
-  }) : _fails = fails;
+    required bool Function(String file) isInScope,
+  }) : _isInScope = isInScope;
 
   factory _Judged.of(GateInput input) {
     final analysis = input.analysis;
@@ -281,7 +282,7 @@ final class _Judged {
     // Whether a blocking violation or a compile error in [file] fails the
     // gate: in a changed file at turn end, anywhere in the project
     // judgement.
-    bool isJudged(String file) => !atTurnEnd || isChanged(file);
+    bool isInScope(String file) => !atTurnEnd || isChanged(file);
 
     // The two engines report the same compile error alike.
     final compileErrors = <CompileError>{
@@ -291,7 +292,7 @@ final class _Judged {
     final notCompiling = {for (final error in compileErrors) error.file};
     final files = <String, ResultFile>{
       for (final file in analysis.files)
-        if (isJudged(file.path))
+        if (isInScope(file.path))
           file.path: ResultFile(
             path: file.path,
             status: notCompiling.contains(file.path)
@@ -324,7 +325,7 @@ final class _Judged {
     bool compiles(String file) => files[file]?.status != FileStatus.notJudged;
     bool isReported(ResultViolation violation) =>
         violation.source == ViolationSource.crossFile ||
-        (isJudged(violation.file) && compiles(violation.file));
+        (isInScope(violation.file) && compiles(violation.file));
 
     return _Judged._(
       files: files.values.toList(),
@@ -336,10 +337,10 @@ final class _Judged {
       hiddenViolations: analysis.hiddenViolations.where(isReported).toList(),
       suppressions: [
         for (final suppression in analysis.suppressions)
-          if (isJudged(suppression.file) && compiles(suppression.file))
+          if (isInScope(suppression.file) && compiles(suppression.file))
             suppression,
       ],
-      fails: isJudged,
+      isInScope: isInScope,
     );
   }
 
@@ -348,9 +349,10 @@ final class _Judged {
   final List<ResultViolation> violations;
   final List<ResultViolation> hiddenViolations;
   final List<ResultSuppression> suppressions;
-  final bool Function(String file) _fails;
+  final bool Function(String file) _isInScope;
 
-  /// Whether a blocking violation or a compile error in [file] fails the
-  /// gate.
-  bool fails(String file) => _fails(file);
+  /// Whether [file] is one the gate judges: a blocking violation in it, or
+  /// that it does not compile, fails the gate. It is a changed file at turn
+  /// end, and any file in the project judgement.
+  bool isInScope(String file) => _isInScope(file);
 }

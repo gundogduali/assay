@@ -213,8 +213,7 @@ final class _Composer {
         ? steps.single
         : '${steps.take(steps.length - 1).join(', ')}, and ${steps.last}';
     return _atTurnEnd
-        ? 'Next: $what. The gate judges the changed files again when the '
-              'turn ends.'
+        ? 'Next: $what. The gate judges again when the turn ends.'
         : 'Next: $what, then run `assay gate` again.';
   }
 

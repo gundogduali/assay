@@ -70,7 +70,7 @@ void main() {
         'once, what is only reported, and the path of the full report', () {
       expect(decideGate(failing).message.text, '''
 assay gate: FAIL - scope: changed files - 4 blocking, 1 advisory, 1 file not judged, 3 changed files
-Next: fix the compile errors and the blocking violations. The gate judges the changed files again when the turn ends.
+Next: fix the compile errors and the blocking violations. The gate judges again when the turn ends.
 
 Compile errors (2) - 1 file not judged; rules are applied to a file once it compiles
 lib/src/cart.dart
@@ -177,8 +177,8 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
       expect(
         text.split('\n')[1],
         'Next: fix the compile errors and the blocking violations, and '
-        'remove the entries added to the baseline. The gate judges the '
-        'changed files again when the turn ends.',
+        'remove the entries added to the baseline. The gate judges again '
+        'when the turn ends.',
       );
     });
 
@@ -416,7 +416,7 @@ Full report'''),
       expect(inError.deliver, isTrue);
       expect(inError.text, '''
 assay gate: FAIL - scope: changed files - 2 configuration errors, nothing is judged reliably
-Next: correct the configuration errors. The gate judges the changed files again when the turn ends.
+Next: correct the configuration errors. The gate judges again when the turn ends.
 
 Configuration errors (2)
 analysis_options.yaml: assay.rules.avoid_dynamic.max

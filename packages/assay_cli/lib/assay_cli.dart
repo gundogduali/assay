@@ -1,5 +1,6 @@
 /// The command-line host of assay: its own engine, the result it builds, the
-/// reporters and the commands.
+/// reporters and the commands; and for the gate the second engine, the
+/// decision with its message, and the per-session store.
 library;
 
 export 'src/command_runner.dart';
