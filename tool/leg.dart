@@ -3,8 +3,8 @@
 ///     dart tool/leg.dart
 ///
 /// It resolves the dependencies of the workspace, checks the formatting,
-/// runs the standard analysis command, the tests of every package, the
-/// end-to-end tests, and the validation of the corpus. It prints what each
+/// runs the standard analysis command, the tests of every package that has
+/// tests, the end-to-end tests, and the validation of the corpus. It prints what each
 /// step took and exits with 0 only when every step passed.
 ///
 /// The CI matrix in `.github/workflows/ci.yaml` runs this script once per
@@ -19,6 +19,13 @@ import 'dart:io';
 /// corpus sample stays exactly as its agent wrote it, and a starter project
 /// stays as its corpus task was given.
 const _formatted = ['packages', 'tool'];
+
+/// The packages whose tests the leg runs. `packages/assay_lints` is not
+/// among them, and is covered all the same: it holds the preset files and no
+/// code, so it has no dependencies to run a test with, and the tests of its
+/// presets, of its pubspec and of the version it shares with the two others
+/// are among those of `packages/assay`.
+const _tested = ['packages/assay', 'packages/assay_cli', 'tool/corpus_harness'];
 
 const _skipFormat = '--skip-format';
 
@@ -44,11 +51,7 @@ Future<void> main(List<String> arguments) async {
         ..._formatted,
       ]),
     _Step('run the standard analysis command', ['analyze', '--fatal-infos']),
-    for (final package in const [
-      'packages/assay',
-      'packages/assay_cli',
-      'tool/corpus_harness',
-    ])
+    for (final package in _tested)
       _Step('run the tests of $package', [
         'test',
         '--exclude-tags',

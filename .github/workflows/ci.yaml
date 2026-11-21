@@ -5,8 +5,10 @@
 #   dart tool/leg.dart
 #
 # It resolves the dependencies, checks the formatting, runs the standard
-# analysis command, the tests of every package, the end-to-end tests and the
-# validation of the corpus.
+# analysis command, the tests of every package that has tests, the end-to-end
+# tests and the validation of the corpus. The package of the presets,
+# `packages/assay_lints`, holds no code: its tests are among those of
+# `packages/assay`.
 name: ci
 
 on:
