@@ -1,5 +1,7 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/reporters/gate_text.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
 
@@ -15,8 +17,15 @@ import 'package:assay_cli/src/result/result.dart';
 /// - the files with violations, each violation by its place and its rule;
 /// - the rules that are violated, each once, with how often and in which
 ///   tier, and with its message and its how-to-fix text;
+/// - for a result of the gate: the entries the change added to the
+///   baseline under their growth records, the suppressions it added, and
+///   the changes it made to the configuration;
 /// - the verdict with the counts, and one line that says what to do next
 ///   when the judgement fails.
+///
+/// A result of the gate names its scope in the first line, and the project
+/// judgement closes with a line on the files that no turn touched. The
+/// report of the gate is its full report: nothing in it is cut.
 ///
 /// A block with nothing in it is left out, so a clean project is the first
 /// line and the verdict. The message and the how-to-fix text of a rule are
@@ -49,11 +58,20 @@ final class ConsoleReporter implements Reporter {
       ]),
       for (final file in _sorted(result.files, (file) => file.path))
         if (file.status == FileStatus.notJudged)
-          _notJudged(file.path, result.compileErrors),
+          _notJudged(
+            file.path,
+            result.compileErrors,
+            fails: _failsWhenNotCompiling(file, result),
+          ),
       for (final MapEntry(key: file, value: inFile) in byFile.entries)
-        _violationsIn(file, inFile, legend),
+        _violationsIn(file, inFile, legend, result),
       ?_rules(legend),
-      [verdict(result), ...?_next(result)].join('\n'),
+      if (result.gate case final gate?) ...[
+        ?_baselineGrowth(gate),
+        ?_newSuppressions(gate),
+        ?_configurationChanges(gate),
+      ],
+      [verdict(result), ...?_next(result), ...?_closing(result)].join('\n'),
     ];
     return '${blocks.join('\n\n')}\n';
   }
@@ -69,18 +87,27 @@ final class ConsoleReporter implements Reporter {
     final withViolations = {
       for (final violation in result.violations) violation.file,
     }.length;
+    // Where the baseline applies, what it knows is counted apart.
+    final known = _knownWhereTheBaselineApplies(result);
+    int notKnown(Tier tier) => result.violations
+        .where(
+          (violation) =>
+              violation.tier == tier && !known.contains(violation.fingerprint),
+        )
+        .length;
     final counts = errors > 0
         ? [
             ConsoleStyle.count(errors, 'configuration error'),
             'nothing was judged',
           ]
         : [
-            '${result.blocking} blocking',
-            '${result.advisory} advisory',
+            '${notKnown(Tier.blocking)} blocking',
+            '${notKnown(Tier.advisory)} advisory',
             '$withViolations of '
                 '${ConsoleStyle.count(result.filesJudged, 'file')}',
             if (result.filesNotJudged > 0)
               '${result.filesNotJudged} not judged',
+            if (known.isNotEmpty) '${known.length} $inBaseline',
           ];
     return '$verdict  ${style.joined(counts)}';
   }
@@ -99,8 +126,15 @@ final class ConsoleReporter implements Reporter {
         preset,
       ConsoleStyle.count(configuration.rulesOn.length, 'rule'),
       switch (result.scope) {
+        ResultScope.project when result.gate != null =>
+          '$files in the whole project',
         ResultScope.project => files,
-        ResultScope.changed => '$files among the changed files',
+        ResultScope.changed => ConsoleStyle.count(
+          result.files
+              .where((file) => file.changed && file.status == FileStatus.judged)
+              .length,
+          'changed file',
+        ),
         ResultScope.paths => '$files in the given paths',
       },
     ];
@@ -118,22 +152,58 @@ final class ConsoleReporter implements Reporter {
     ].join('\n');
   }
 
-  String _notJudged(String file, List<CompileError> compileErrors) {
+  /// The block of [file], which is not judged, with its compile errors.
+  /// [fails] says whether the judgement fails by it: it does not for a file
+  /// that is not a changed file, at turn end.
+  String _notJudged(
+    String file,
+    List<CompileError> compileErrors, {
+    required bool fails,
+  }) {
     final errors = compileErrors.where((error) => error.file == file).toList()
       ..sort((a, b) => _compareRanges(a.range, b.range));
     final width = _widthOf(errors.map((error) => error.range));
     final chip = style.joined([
       'not judged',
       ConsoleStyle.count(errors.length, 'compile error'),
+      if (!fails) 'not a changed file',
     ]);
+    final paint = fails ? style.red : style.yellow;
+    final mark = fails ? style.failMark : style.noticeMark;
     return [
-      style.heading(file, style.red('[$chip]'), column: _chipColumn),
+      style.heading(file, paint('[$chip]'), column: _chipColumn),
       for (final error in errors) ...[
-        '  ${style.red(style.failMark)} ${_place(error.range, width)}  '
-            '${error.code}',
+        '  ${paint(mark)} ${_place(error.range, width)}  ${error.code}',
         ...style.wrapped(error.message, first: _below(width)),
       ],
     ].join('\n');
+  }
+
+  /// Whether the judgement of [result] fails by [file], which does not
+  /// compile: the gate at turn end fails by a changed file only.
+  static bool _failsWhenNotCompiling(ResultFile file, AssayResult result) =>
+      result.scope != ResultScope.changed || file.changed;
+
+  /// The fingerprints of the violations of [result] that the baseline
+  /// knows and does not let fail: none at turn end, where the baseline does
+  /// not apply to a changed file.
+  static Set<Fingerprint> _knownWhereTheBaselineApplies(AssayResult result) =>
+      result.scope == ResultScope.changed
+      ? const {}
+      : result.gate?.inBaseline ?? const {};
+
+  /// What the gate says of [violation] in particular, in its row.
+  static List<String> _marksOf(ResultViolation violation, AssayResult result) {
+    final known =
+        result.gate?.inBaseline.contains(violation.fingerprint) ?? false;
+    final blocksAllTheSame =
+        result.scope == ResultScope.changed &&
+        violation.tier == Tier.blocking &&
+        violation.source != ViolationSource.crossFile;
+    return [
+      if (known) blocksAllTheSame ? inBaselineOfChangedFile : inBaseline,
+      if (violation.fixAvailable) fixAvailable,
+    ];
   }
 
   /// The block of the violations [inFile], which are those of [file].
@@ -141,13 +211,15 @@ final class ConsoleReporter implements Reporter {
     String file,
     List<ResultViolation> inFile,
     _Legend legend,
+    AssayResult result,
   ) {
     final width = _widthOf(inFile.map((violation) => violation.range));
     return [
       style.heading(file, style.chip('${inFile.length}'), column: _chipColumn),
       for (final violation in inFile) ...[
         '  ${_markOf(violation.tier)} ${_place(violation.range, width)}  '
-            '${violation.rule}',
+            '${violation.rule}'
+            '${[for (final mark in _marksOf(violation, result)) '  ${style.chip(mark)}'].join()}',
         if (legend.of(violation.rule).message == null)
           ...style.wrapped(violation.message, first: _below(width)),
         if (legend.of(violation.rule).howToFix == null)
@@ -174,6 +246,56 @@ final class ConsoleReporter implements Reporter {
     ].join('\n');
   }
 
+  /// The block of the entries the change added to the baseline, each under
+  /// its growth record, or `null` when there is none.
+  String? _baselineGrowth(GateDetails gate) {
+    if (gate.baselineGrowth.isEmpty) return null;
+    return [
+      _titled('Baseline growth', gate.baselineGrowth.length),
+      for (final (:record, :entries) in growthByRecord(
+        gate.baselineGrowth,
+        gate.growthRecords,
+      )) ...[
+        '  $record',
+        for (final entry in entries) '    ${growthEntryText(entry)}',
+      ],
+    ].join('\n');
+  }
+
+  /// The block of the suppressions the change added, by file, or `null`
+  /// when there is none.
+  String? _newSuppressions(GateDetails gate) {
+    if (gate.newSuppressions.isEmpty) return null;
+    final byFile = <String, List<Suppression>>{};
+    for (final added in _sorted(gate.newSuppressions, (added) => added.file)) {
+      (byFile[added.file] ??= []).add(added.suppression);
+    }
+    return [
+      _titled('New suppressions', gate.newSuppressions.length),
+      for (final MapEntry(key: file, value: inFile) in byFile.entries) ...[
+        '  $file',
+        for (final suppression
+            in inFile..sort((a, b) => a.line.compareTo(b.line)))
+          '    ${suppressionText(suppression)}',
+      ],
+    ].join('\n');
+  }
+
+  /// The block of the changes the change made to the configuration, or
+  /// `null` when there is none.
+  String? _configurationChanges(GateDetails gate) {
+    if (gate.configurationChanges.isEmpty) return null;
+    return [
+      _titled('Configuration changes', gate.configurationChanges.length),
+      for (final change in gate.configurationChanges)
+        '  ${configurationChangeText(change, arrow: style.arrow)}',
+    ].join('\n');
+  }
+
+  /// The line that heads a block of the gate: [title] and [count].
+  String _titled(String title, int count) =>
+      '${style.bold(title)}  ${style.chip('$count')}';
+
   /// The one line that says what to do about a judgement that fails, or
   /// `null` for one that passes.
   List<String>? _next(AssayResult result) {
@@ -184,15 +306,31 @@ final class ConsoleReporter implements Reporter {
       if (reasons.contains(FailureReason.blockingViolation))
         'the blocking violations',
     ];
+    final steps = [
+      if (toFix.isNotEmpty) 'fix ${toFix.join(' and ')}',
+      if (reasons.contains(FailureReason.baselineGrowth))
+        'remove the entries added to the baseline',
+    ];
     final what = reasons.contains(FailureReason.configurationError)
         // Nothing was judged, so there is nothing else to name.
         ? 'correct the configuration errors'
-        : 'fix ${toFix.join(' and ')}';
+        : steps.join(' and ');
+    final command = [
+      'assay ${result.command}',
+      if (result.scope == ResultScope.changed) '--scope changed',
+    ].join(' ');
     return style.wrapped(
-      '$what, then run `assay ${result.command}` again.',
+      '$what, then run `$command` again.',
       first: '  Next: ',
     );
   }
+
+  /// The line the project judgement of the gate closes with, or `null` for
+  /// any other result.
+  List<String>? _closing(AssayResult result) =>
+      result.gate == null || result.scope != ResultScope.project
+      ? null
+      : style.wrapped(projectJudgementClosing, first: '  ', paint: style.dim);
 
   /// A how-to-fix text behind the arrow, its first line starting with
   /// [indent]. An empty text is no line: a violation from the standard

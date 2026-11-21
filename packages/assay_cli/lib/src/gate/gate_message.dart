@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
+import 'package:assay_cli/src/reporters/gate_text.dart';
 import 'package:assay_cli/src/result/result.dart';
 
 /// What a message of the gate is composed from: what the gate judged and
@@ -119,9 +120,7 @@ final class _Composer {
       _next(anythingNew: sections.isNotEmpty),
     ].join('\n');
     final foot = [
-      if (!_atTurnEnd)
-        'Files that no turn touched are judged only here, in the project '
-            'judgement: the gate at turn end judges the changed files.',
+      if (!_atTurnEnd) projectJudgementClosing,
       'Full report: ${parts.reportPath}',
     ].join('\n');
 
@@ -252,7 +251,7 @@ final class _Composer {
               marks: [
                 if (_atTurnEnd &&
                     parts.inBaseline.contains(violation.fingerprint))
-                  'in the baseline; blocks because its file was changed',
+                  inBaselineOfChangedFile,
               ],
             ),
         ],
@@ -271,7 +270,7 @@ final class _Composer {
         items: [
           for (final added in _sortedSuppressions())
             _Item.of(
-              [_suppressionLine(added.suppression)],
+              ['  ${suppressionText(added.suppression)}'],
               group: added.file,
               key: 'suppression:${added.identity}',
             ),
@@ -283,10 +282,7 @@ final class _Composer {
         items: [
           for (final change in parts.configurationChanges)
             _Item.of(
-              [
-                '  ${change.key}: ${_valueOf(change.before)} -> '
-                    '${_valueOf(change.after)}',
-              ],
+              ['  ${configurationChangeText(change)}'],
               key:
                   'configuration:${change.key}:${jsonEncode(change.before)}:'
                   '${jsonEncode(change.after)}',
@@ -373,42 +369,15 @@ final class _Composer {
   int get _wholeProjectCount =>
       _crossFile.length + _reportedCompileErrors.length;
 
-  /// The entries added to the baseline, each under its growth record: the
-  /// records given first, then those an entry names and none was given
-  /// for, and last the entries without a stamp.
-  List<_Item> _growthItems() {
-    final records = {for (final record in parts.growthRecords) record.seq};
-    int rank(BaselineGrowthEntry entry) => switch (entry.addedIn) {
-      null => 2,
-      final seq when records.contains(seq) => 0,
-      _ => 1,
-    };
-    final entries = parts.baselineGrowth.indexed.toList()
-      ..sort((a, b) {
-        final byRank = rank(a.$2).compareTo(rank(b.$2));
-        if (byRank != 0) return byRank;
-        final bySeq = (a.$2.addedIn ?? 0).compareTo(b.$2.addedIn ?? 0);
-        return bySeq != 0 ? bySeq : a.$1.compareTo(b.$1);
-      });
-    String headingOf(int? seq) {
-      if (seq == null) return 'no growth record';
-      for (final record in parts.growthRecords) {
-        if (record.seq == seq) {
-          return 'growth record $seq of '
-              '${record.at.toUtc().toIso8601String()}, '
-              '${_count(record.added, 'entry', 'entries')} added';
-        }
-      }
-      return 'growth record $seq';
-    }
-
-    return [
-      for (final (_, entry) in entries)
-        _Item.of([
-          '  ${entry.file}: ${entry.rule}',
-        ], group: headingOf(entry.addedIn)),
-    ];
-  }
+  /// The entries added to the baseline, each under its growth record.
+  List<_Item> _growthItems() => [
+    for (final (:record, :entries) in growthByRecord(
+      parts.baselineGrowth,
+      parts.growthRecords,
+    ))
+      for (final entry in entries)
+        _Item.of(['  ${growthEntryText(entry)}'], group: record),
+  ];
 
   List<NewSuppression> _sortedSuppressions() =>
       parts.newSuppressions.toList()..sort((a, b) {
@@ -420,24 +389,9 @@ final class _Composer {
             : a.suppression.column.compareTo(b.suppression.column);
       });
 
-  static String _suppressionLine(Suppression suppression) {
-    final form = switch (suppression.scope) {
-      SuppressionScope.line => 'ignore',
-      SuppressionScope.file => 'ignore_for_file',
-    };
-    final justified = suppression.isJustified
-        ? 'justified'
-        : 'no justification';
-    return '  ${suppression.line} $form: ${suppression.codes.join(', ')} - '
-        '$justified';
-  }
-
   static String _compileErrorLine(CompileError error) =>
       '  ${error.range.startLine}:${error.range.startColumn} ${error.code}: '
       '${error.message}';
-
-  static String _valueOf(Object? value) =>
-      value == null ? '(not set)' : jsonEncode(value);
 
   /// In the order of the files, and in source order in each.
   static List<ResultViolation> _sortedViolations(
@@ -609,7 +563,7 @@ final class _ViolationItem extends _Item {
     final saysFix = violation.howToFix.isNotEmpty && !said.contains(fix);
     final all = [
       if (violation.source == ViolationSource.sdk) 'sdk',
-      if (violation.fixAvailable) 'fix available',
+      if (violation.fixAvailable) fixAvailable,
       ...marks,
     ];
     final place = '${violation.range.startLine}:${violation.range.startColumn}';

@@ -297,6 +297,20 @@ final class _Judged {
         changed: isChanged(file),
       );
     }
+    // A result of a cross-file check can be in a file that nothing else
+    // named.
+    for (final violation in [
+      ...analysis.violations,
+      ...wholeProject.violations,
+    ]) {
+      if (violation.source == ViolationSource.crossFile) {
+        files[violation.file] ??= ResultFile(
+          path: violation.file,
+          status: FileStatus.judged,
+          changed: isChanged(violation.file),
+        );
+      }
+    }
     bool compiles(String file) => files[file]?.status != FileStatus.notJudged;
     bool isReported(ResultViolation violation) =>
         violation.source == ViolationSource.crossFile ||
