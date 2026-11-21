@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/session/session_base.dart';
 import 'package:meta/meta.dart';
@@ -91,9 +92,6 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// The session base the working tree is compared with.
   final SessionBase base;
 
-  /// The path of the baseline file, relative to the project root.
-  static const _baselineFile = 'assay_baseline.json';
-
   /// The most files that one call of git is given by name.
   static const _filesInOneCall = 100;
 
@@ -155,7 +153,7 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// The baseline file at the session base, and none where there was no
   /// baseline file.
   @override
-  BeforeState baselineBefore() => beforeStateOf(_baselineFile);
+  BeforeState baselineBefore() => beforeStateOf(Baseline.fileName);
 
   /// The files of the project that git tracks and whose content in the
   /// working tree is not their content at [commit], without those that are

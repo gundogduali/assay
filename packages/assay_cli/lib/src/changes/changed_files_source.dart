@@ -27,7 +27,9 @@ abstract interface class ChangedFilesSource {
   BeforeState beforeStateOf(String file);
 
   /// The before-state of the baseline: what the baseline was before the
-  /// change under judgement, or that there was no baseline.
+  /// change under judgement, or that there was no baseline. Its text is
+  /// the text of the baseline file as it was, to be read with
+  /// `Baseline.parse`.
   BeforeState baselineBefore();
 }
 
