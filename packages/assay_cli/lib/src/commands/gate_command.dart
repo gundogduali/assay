@@ -116,6 +116,7 @@ final class GateCommand extends AssayCommand {
   /// An agent is answered in the protocol of its hooks instead, by its
   /// agent adapter, which makes its answer of the same [GateRun].
   int _answer(GateRun run, List<ReportTarget> targets, Project project) {
+    run.warnings.forEach(environment.err.writeln);
     final result = run.outcome.result;
     final exitCode = writeReports(result, targets, project);
     final toStandardOutput = targets.any(

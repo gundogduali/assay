@@ -1,0 +1,354 @@
+/// The command `gate --scope changed` in a project that is in a git
+/// repository, with assay's own engine for real and a standard analysis
+/// command that is recorded: the changed files come from git, compared with
+/// the session base. Each repository is a throwaway one in a temporary
+/// directory outside the project.
+library;
+
+import 'dart:io';
+
+import 'package:assay_cli/assay_cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import '../support/console_text.dart';
+import '../support/gate_runs.dart';
+import '../support/standard_analysis.dart';
+import '../support/temporary_project.dart';
+import '../support/throwaway_repository.dart';
+
+const _session = 'abc123';
+
+const _report = '.dart_tool/assay/reports/gate-changed-s-abc123.txt';
+
+const _changed = ['--scope', 'changed', '--reporter', 'json'];
+
+const _ofSession = [..._changed, '--session', _session];
+
+/// A project in a throwaway repository, all of it committed: a blocking
+/// violation of a rule of assay in `lib/untouched.dart` and none in
+/// `lib/changing.dart` and `lib/clean.dart`, with [files] added or in place
+/// of those.
+///
+/// The repository does not ignore `.dart_tool/`, so that what assay keeps
+/// there is among the files git names as changed.
+Future<ThrowawayRepository> _repository([
+  Map<String, String> files = const {},
+]) async {
+  final root = await temporaryProject({
+    'analysis_options.yaml': adoptsCore,
+    'lib/changing.dart': assertionFixed,
+    'lib/untouched.dart': assertion,
+    'lib/clean.dart': 'int one() => 1;\n',
+    ...files,
+  });
+  return ThrowawayRepository.at(root)..commit();
+}
+
+/// The first twelve characters of [commit], as the gate names a commit.
+String _short(String commit) => commit.substring(0, 12);
+
+void main() {
+  group('gate --scope changed, in a project in a repository, takes the '
+      'changed files from git:', () {
+    test('a file that differs from the session base and has a blocking '
+        'violation fails the gate', () async {
+      final repository = await _repository();
+      final base = repository.currentCommit;
+      // The session is first observed here, with what is checked out.
+      final before = await runGate(repository.root, _ofSession);
+      repository.write('lib/changing.dart', assertion);
+
+      final run = await runGate(repository.root, _ofSession);
+
+      expect(before.exitCode, 0);
+      expect(filesOf(before.result), isEmpty);
+      expect(run.exitCode, 1);
+      expect(run.err, isEmpty);
+      expect(run.result, containsPair('scope', 'changed'));
+      expect(run.result, containsPair('failedBecause', ['blocking_violation']));
+      expect(filesOf(run.result), ['lib/changing.dart judged changed']);
+      expect(violationsOf(run.result), [
+        'blocking assay avoid_non_null_assertion lib/changing.dart:1:35',
+      ]);
+      expect(
+        SessionObservation.of(
+          SessionStore(repository.root).read(_session),
+        )?.base,
+        SessionBase.commit(base),
+      );
+    });
+
+    test('the same file passes once it is fixed', () async {
+      final repository = await _repository();
+      await runGate(repository.root, _ofSession);
+      repository.write('lib/changing.dart', assertion);
+      final failing = await runGate(repository.root, _ofSession);
+      repository.write(
+        'lib/changing.dart',
+        'int lengthOf(String? text) => text == null ? 0 : text.length;\n',
+      );
+
+      final run = await runGate(repository.root, _ofSession);
+
+      expect(failing.exitCode, 1);
+      expect(run.exitCode, 0);
+      expect(filesOf(run.result), ['lib/changing.dart judged changed']);
+      expect(violationsOf(run.result), isEmpty);
+    });
+
+    test('a file with a blocking violation that does not differ from the '
+        'session base does not matter at turn end', () async {
+      final repository = await _repository();
+      await runGate(repository.root, _ofSession);
+      repository.write('lib/clean.dart', 'int one() => 1;\nint two() => 2;\n');
+
+      final run = await runGate(repository.root, _ofSession);
+
+      expect(run.exitCode, 0);
+      expect(filesOf(run.result), ['lib/clean.dart judged changed']);
+    });
+
+    test('a new file that git does not track yet is a changed file', () async {
+      final repository = await _repository();
+      await runGate(repository.root, _ofSession);
+      repository.write('lib/added.dart', assertion);
+
+      final run = await runGate(repository.root, _ofSession);
+
+      expect(run.exitCode, 1);
+      expect(filesOf(run.result), ['lib/added.dart judged changed']);
+    });
+
+    test('what the session committed after it was first observed is still '
+        'part of the change: the session base stays', () async {
+      final repository = await _repository();
+      await runGate(repository.root, _ofSession);
+      repository
+        ..write('lib/changing.dart', assertion)
+        ..commit('The agent commits during its turn');
+
+      final run = await runGate(repository.root, _ofSession);
+
+      expect(run.exitCode, 1);
+      expect(filesOf(run.result), ['lib/changing.dart judged changed']);
+    });
+
+    test("what assay itself keeps under .dart_tool/, and any other file "
+        'there, is not judged where the repository does not ignore that '
+        'directory', () async {
+      final repository = await _repository();
+      await runGate(repository.root, _ofSession);
+      repository
+        ..write('lib/changing.dart', assertion)
+        ..write('.dart_tool/build/generated.dart', assertion);
+      final analysis = RecordedRuns(stdout: reportOf(const []));
+
+      final run = await runGate(
+        repository.root,
+        _ofSession,
+        analysis: analysis,
+      );
+
+      expect(
+        repository.git(['status', '--porcelain', '--untracked-files=all']),
+        contains('.dart_tool/assay/sessions/'),
+      );
+      expect(filesOf(run.result), ['lib/changing.dart judged changed']);
+      expect(analysis.calls.single.arguments, [
+        'analyze',
+        '--format=json',
+        p.join(repository.root, 'lib', 'changing.dart'),
+      ]);
+    });
+
+    test('and says so, with the session base, below the console report '
+        'and in the full report', () async {
+      final repository = await _repository({'.gitignore': '.dart_tool/\n'});
+      final base = repository.currentCommit;
+      await runGate(repository.root, _ofSession);
+      repository
+        ..write('lib/changing.dart', assertion)
+        ..write('README.md', '# A project\n');
+      const note =
+          '2 changed, 1 of them judged: the Dart files that the '
+          'configuration does not exclude. ';
+
+      final run = await runGate(repository.root, [
+        '--scope',
+        'changed',
+        '--session',
+        _session,
+      ]);
+
+      expect(run.exitCode, 1);
+      expect(
+        unbroken(run.out),
+        endsWith(
+          'Changed files: from git, compared with the session base '
+          '${_short(base)} of the session `abc123`. $note'
+          'Full report: $_report ',
+        ),
+      );
+      expect(
+        unbroken(fullReportOf(repository.root, _report)),
+        contains(
+          'Changed files: from git, compared with the session base '
+          '${_short(base)} of the session `abc123`. ${note}Timings: ',
+        ),
+      );
+    });
+  });
+
+  group('gate --scope changed, run by hand in a repository in which no '
+      'session was observed,', () {
+    test('compares the working tree with the commit that is checked out, '
+        'says so, and keeps nothing for a session', () async {
+      final repository = await _repository();
+      repository.write('lib/changing.dart', assertion);
+
+      final run = await runGate(repository.root, ['--scope', 'changed']);
+      final judged = await runGate(repository.root, _changed);
+      final committed = repository.commit('By hand');
+      final after = await runGate(repository.root, ['--scope', 'changed']);
+
+      expect(run.exitCode, 1);
+      expect(filesOf(judged.result), ['lib/changing.dart judged changed']);
+      expect(
+        judged.result,
+        containsPair('report', {
+          'path': '.dart_tool/assay/reports/gate-changed.txt',
+        }),
+      );
+      expect(
+        unbroken(run.out),
+        contains(
+          'Changed files: from git, compared with the commit that is '
+          'checked out, ',
+        ),
+      );
+      expect(unbroken(run.out), contains(', as no session is known. '));
+      expect(after.exitCode, 0);
+      expect(
+        unbroken(after.out),
+        contains(
+          'compared with the commit that is checked out, '
+          '${_short(committed)}, as no session is known. ',
+        ),
+      );
+      expect(SessionStore(repository.root).sessions(), isEmpty);
+    });
+  });
+
+  group('gate --scope changed, when git does not say which files '
+      'changed,', () {
+    test('exits with 3: no answer of git is never taken for no changed '
+        'files', () async {
+      final repository = await _repository();
+      repository.write('lib/changing.dart', assertion);
+      // A git that knows the repository and fails when asked what differs.
+      final failing = File(p.join(temporaryDirectory(), 'git.sh'))
+        ..writeAsStringSync(
+          '#!/bin/sh\n'
+          'case "\$1" in\n'
+          '  diff-index|ls-files) echo "fatal: the index is broken" >&2; '
+          'exit 128;;\n'
+          'esac\n'
+          'exec git "\$@"\n',
+        );
+      Process.runSync('chmod', ['+x', failing.path]);
+
+      final run = await runGate(
+        repository.root,
+        _ofSession,
+        git: GitProgram(
+          executable: failing.path,
+          environment: hermeticEnvironment,
+        ),
+      );
+
+      expect(run.exitCode, 3);
+      expect(run.out, isEmpty);
+      expect(
+        run.err,
+        allOf(
+          startsWith(
+            'assay could not run: The changed files cannot be read from '
+            'git: ',
+          ),
+          contains('fatal: the index is broken'),
+        ),
+      );
+    }, testOn: '!windows');
+
+    test('falls back to the session ledger where there is a `.git` and '
+        'git gives no answer about the project, and says so plainly: on '
+        'standard error, below the console report and in the full '
+        'report', () async {
+      final repository = await _repository();
+      repository.write('lib/changing.dart', assertion);
+      recordFileTouch(
+        projectRoot: repository.root,
+        touch: FileTouch(
+          session: _session,
+          file: p.join(repository.root, 'lib', 'changing.dart'),
+          change: const FileWritten(content: assertion, existedBefore: true),
+        ),
+        now: () => theDayOfTheGate,
+        git: const GitProgram(executable: 'no-such-git-program'),
+      );
+      final where = p.join(repository.root, '.git');
+
+      final run = await runGate(repository.root, [
+        '--scope',
+        'changed',
+        '--session',
+        _session,
+      ], git: const GitProgram(executable: 'no-such-git-program'));
+
+      expect(run.exitCode, 1);
+      expect(
+        run.err,
+        'warning: there is a `.git` at `$where`, but git has nothing to say '
+        'about this project, so the changed files are taken from the '
+        'session ledger of the session `abc123`, which does not see a file '
+        'that a shell command wrote. Run `git status` in the project to '
+        'see why.\n',
+      );
+      const note =
+          'Changed files: from the session ledger of the session `abc123`, '
+          'as git has nothing to say about the project although there is a '
+          '`.git` at ';
+      expect(unbroken(run.out), contains(note));
+      expect(unbroken(fullReportOf(repository.root, _report)), contains(note));
+      expect(
+        unbroken(run.out),
+        contains('assay gate * core * 5 rules * 1 changed file '),
+      );
+    });
+
+    test('exits with 3 where there is a `.git`, git gives no answer and '
+        'no session is known whose session ledger could say '
+        'instead', () async {
+      final repository = await _repository();
+      repository.write('lib/changing.dart', assertion);
+
+      final run = await runGate(
+        repository.root,
+        _changed,
+        git: const GitProgram(executable: 'no-such-git-program'),
+      );
+
+      expect(run.exitCode, 3);
+      expect(run.out, isEmpty);
+      expect(
+        run.err,
+        'assay could not run: The changed files cannot be read from git: '
+        'there is a `.git` at `${p.join(repository.root, '.git')}`, but git '
+        'has nothing to say about this project, and no session is known '
+        'whose session ledger could say instead. Run `git status` in the '
+        'project to see why.\n',
+      );
+    });
+  });
+}

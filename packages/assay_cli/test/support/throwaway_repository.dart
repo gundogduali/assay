@@ -52,8 +52,13 @@ final class ThrowawayRepository {
   ThrowawayRepository._(this.root);
 
   /// Creates a repository with no commit in a new temporary directory.
-  factory ThrowawayRepository.create() {
-    final repository = ThrowawayRepository._(temporaryDirectory())
+  factory ThrowawayRepository.create() =>
+      ThrowawayRepository.at(temporaryDirectory());
+
+  /// Makes a repository with no commit of the directory [root], a temporary
+  /// directory outside the project: what is in it is not committed yet.
+  factory ThrowawayRepository.at(String root) {
+    final repository = ThrowawayRepository._(root)
       ..git(['-c', 'init.defaultBranch=main', 'init', '--quiet'])
       ..git(['config', 'user.name', 'A test'])
       ..git(['config', 'user.email', 'test@example.invalid']);

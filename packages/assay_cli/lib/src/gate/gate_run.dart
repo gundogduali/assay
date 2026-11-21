@@ -101,17 +101,17 @@ final class Gate {
     final total = Stopwatch()..start();
     final store = SessionStore(project.root);
     final judgedSession = session ?? mostRecentlyObservedSession(project.root);
-    if (judgedSession != null) {
-      observeSession(
-        projectRoot: project.root,
-        session: judgedSession,
-        now: now,
-        git: git,
-      );
-    }
+    final observation = judgedSession == null
+        ? null
+        : observeSession(
+            projectRoot: project.root,
+            session: judgedSession,
+            now: now,
+            git: git,
+          );
     final configuration = project.readConfiguration(rules);
     final changes = configuration.errors.isEmpty
-        ? _changesOf(project, configuration, judgedSession)
+        ? _changesOf(project, configuration, judgedSession, observation)
         : null;
     final judged = await _judged(
       project,
@@ -143,6 +143,7 @@ final class Gate {
             : DeliveredRecord.of(store.read(judgedSession)),
       ),
       notes: [?changes?.note],
+      warnings: [?changes?.warning],
     );
     if (judgedSession != null) {
       store.update(judgedSession, run.outcome.delivered.storedIn);
@@ -152,18 +153,19 @@ final class Gate {
 
   /// The changed files of the change under judgement in [project], and
   /// which of them the gate judges under [configuration].
+  ///
+  /// They come from git where the project is in a repository: what differs
+  /// from the session base of [session], which [observation] holds, and
+  /// from the commit that is checked out where there is no session base.
+  /// Where git has nothing to say about the project they come from the
+  /// session ledger of [session].
   _Changes _changesOf(
     Project project,
     Configuration configuration,
     String? session,
+    SessionObservation? observation,
   ) {
-    if (session == null) {
-      throw const NoChangeToJudge(
-        'the project is in no git repository, and no session of an agent '
-        'was observed in it',
-      );
-    }
-    final source = LedgerChangedFiles.of(project.root, session: session);
+    final (:source, :from, :warning) = _sourceOf(project, session, observation);
     final changed = source.changedFiles();
     // What the gate keeps is what assay's engine judges: the store's own
     // files and whatever else is under `.dart_tool/` are never among them.
@@ -173,12 +175,106 @@ final class Gate {
     };
     return _Changes(
       source: source,
-      from:
-          'from the session ledger of the session `$session`, as the '
-          'project is in no git repository',
+      from: from,
+      warning: warning,
       changed: changed,
       judged: changed.where(judgedHere.contains).toList(),
     );
+  }
+
+  /// Where the changed files of [session] in [project] come from, in words
+  /// as well, and what to warn of when it is not where they should.
+  ({ChangedFilesSource source, String from, String? warning}) _sourceOf(
+    Project project,
+    String? session,
+    SessionObservation? observation,
+  ) {
+    final sessionBase = observation?.base;
+    final fromGit = GitChangedFiles.of(
+      project.root,
+      base: sessionBase,
+      git: git,
+    );
+    if (fromGit != null) {
+      final whose = session == null
+          ? 'no session is known'
+          : 'the session `$session` has no session base';
+      return (
+        source: fromGit,
+        from: switch ((sessionBase, fromGit.base.commit)) {
+          (_?, final commit?) =>
+            'from git, compared with the session base ${_short(commit)} of '
+                'the session `$session`',
+          (_?, null) =>
+            'from git, in a repository that had no commit when the session '
+                '`$session` was first observed, so every file counts as '
+                'changed',
+          (null, final commit?) =>
+            'from git, compared with the commit that is checked out, '
+                '${_short(commit)}, as $whose',
+          (null, null) =>
+            'from git, in a repository with no commit, so every file counts '
+                'as changed, as $whose',
+        },
+        warning: null,
+      );
+    }
+
+    final repository = _repositoryAbove(project.root);
+    if (session == null) {
+      if (repository == null) {
+        throw const NoChangeToJudge(
+          'the project is in no git repository, and no session of an agent '
+          'was observed in it',
+        );
+      }
+      // Git would say what changed, and does not. Nothing else can.
+      throw GitFailure(
+        'The changed files cannot be read from git: there is a `.git` at '
+        '`$repository`, but git has nothing to say about this project, and '
+        'no session is known whose session ledger could say instead. '
+        '$_seeWhy',
+      );
+    }
+    final ledger = 'the session ledger of the session `$session`';
+    return (
+      source: LedgerChangedFiles.of(project.root, session: session),
+      from: repository == null
+          ? 'from $ledger, as the project is in no git repository'
+          : 'from $ledger, as git has nothing to say about the project '
+                'although there is a `.git` at `$repository`',
+      warning: repository == null
+          ? null
+          : 'warning: there is a `.git` at `$repository`, but git has '
+                'nothing to say about this project, so the changed files '
+                'are taken from $ledger, which does not see a file that a '
+                'shell command wrote. $_seeWhy',
+    );
+  }
+
+  static const _seeWhy = 'Run `git status` in the project to see why.';
+
+  /// The first characters of the name of [commit]: enough to tell it by.
+  static String _short(String commit) =>
+      commit.length <= 12 ? commit : commit.substring(0, 12);
+
+  /// The `.git` of the repository the directory [root] looks to be in: the
+  /// nearest one at or above it, or `null` when there is none. It says
+  /// that git should know the project, also where git does not answer: it
+  /// is not installed, it refuses a repository that another user owns, or
+  /// the repository ignores the directory of the project.
+  static String? _repositoryAbove(String root) {
+    var directory = Directory(root).absolute;
+    while (true) {
+      final candidate = '${directory.path}${Platform.pathSeparator}.git';
+      if (FileSystemEntity.typeSync(candidate) !=
+          FileSystemEntityType.notFound) {
+        return candidate;
+      }
+      final parent = directory.parent;
+      if (parent.path == directory.path) return null;
+      directory = parent;
+    }
   }
 
   /// Runs both engines on [project] under [configuration] and merges what
@@ -244,6 +340,7 @@ final class Gate {
     Stopwatch total,
     GateInput Function(AssayResult analysis) input, {
     List<String> notes = const [],
+    List<String> warnings = const [],
   }) {
     final watch = Stopwatch()..start();
     final outcome = decideGate(input(judged.merged()));
@@ -274,6 +371,7 @@ final class Gate {
       outcome: outcome,
       timings: timings,
       notes: notes,
+      warnings: warnings,
       reportFailure: reportFailure,
     );
   }
@@ -285,6 +383,7 @@ final class _Changes {
   _Changes({
     required this.source,
     required this.from,
+    required this.warning,
     required this.changed,
     required this.judged,
   });
@@ -295,6 +394,10 @@ final class _Changes {
 
   /// [source] in words, as the middle of a sentence.
   final String from;
+
+  /// What to warn the person of, or `null`: that the changed files do not
+  /// come from git although the project looks to be in a repository.
+  final String? warning;
 
   /// Every changed file, by its path relative to the project root.
   final List<String> changed;
@@ -380,6 +483,7 @@ final class GateRun {
     required this.outcome,
     required this.timings,
     this.notes = const [],
+    this.warnings = const [],
     this.reportFailure,
   });
 
@@ -394,6 +498,10 @@ final class GateRun {
   /// or two of plain text: where the changed files came from. The full
   /// report closes with them and the timings.
   final List<String> notes;
+
+  /// What the person is warned of, each one line for standard error. A
+  /// warning changes no verdict.
+  final List<String> warnings;
 
   /// What to tell the person when the full report could not be written, or
   /// `null` when it was written.
