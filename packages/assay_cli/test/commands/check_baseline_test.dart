@@ -260,6 +260,31 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files * 2 in the baseline
     });
   });
 
+  group('check, against a baseline,', () {
+    test('removes the entries of a rule the project switched off: its '
+        'engine judged the file and found no such violation', () async {
+      writeIn(
+        project,
+        'analysis_options.yaml',
+        'include: package:assay_lints/core.yaml\n'
+            'assay:\n'
+            '  rules:\n'
+            '    report_named_functions:\n'
+            '      enabled: false\n',
+      );
+
+      final (:exitCode, :result) = await _checkedAsJson(project);
+
+      expect(exitCode, 0);
+      expect(_violationsOf(result), [(1, 'known'), (2, 'known')]);
+      expect(result['baseline'], containsPair('removedNow', 1));
+      expect(baselineOf(project).entries, {
+        entryFor('avoid_non_null_assertion', firstAssertion),
+        entryFor('avoid_non_null_assertion', secondAssertion),
+      });
+    });
+  });
+
   group('check, against a baseline, never removes', () {
     test('the entry of a file it did not judge because the file is outside '
         'the given paths', () async {
