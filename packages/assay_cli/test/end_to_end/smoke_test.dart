@@ -2,7 +2,8 @@
 /// adopts the core preset, judged by both hosts as a project's developer
 /// reaches them. The analyzer host is the real standard analysis command,
 /// `dart analyze`, with assay's plugin loaded by the analysis server. The
-/// command-line host is the real program, `dart run assay_cli:assay check`.
+/// command-line host is the real program, `assay check`, started outside the
+/// project's packages as the globally activated command is.
 ///
 /// The test prints the time each host needs on the fixture. Each rule walks
 /// the syntax tree itself, so the analyzer host pays one traversal per rule
@@ -87,7 +88,7 @@ void main() {
                 'so the plugin may have been compiled before this run.',
           '  analyzer host, dart analyze, second run, the plugin is '
               'compiled: ${_seconds(second)}',
-          "  assay's engine, dart run assay_cli:assay check: "
+          "  assay's engine, assay check started from source: "
               '${_seconds(program)}',
         ].join('\n'),
       );
@@ -110,8 +111,8 @@ void main() {
     });
 
     test('shows the same five violations in the real '
-        '`dart run assay_cli:assay check --reporter json`, with the verdict '
-        'fail and the exit code 1', () {
+        '`assay check --reporter json`, with the verdict fail and the exit '
+        'code 1', () {
       expect(checked.violations, _violations);
       expect(checked.result['verdict'], 'fail');
       expect(checked.result['failedBecause'], ['blocking_violation']);

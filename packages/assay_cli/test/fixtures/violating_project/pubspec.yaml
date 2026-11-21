@@ -10,11 +10,3 @@ environment:
 dev_dependencies:
   assay:
     path: ../../../../assay
-  assay_cli:
-    path: ../../..
-
-# Until a version is published, the `assay` that `assay_cli` asks for is the
-# one beside it.
-dependency_overrides:
-  assay:
-    path: ../../../../assay

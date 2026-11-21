@@ -40,14 +40,17 @@ Future<CheckRun> checkFixture(String fixture) async {
 }
 
 /// What the real command-line program gave in the fixture project named
-/// [fixture]: `dart run assay_cli:assay check --reporter json`, started from
-/// the project root as a project that depends on `assay_cli` starts it.
+/// [fixture]: `assay check --reporter json`, started from the project root.
+///
+/// The program is started from its source in this workspace, with the
+/// packages of the workspace. That is how the globally activated command
+/// `assay` runs: with packages of its own, and not among the
+/// packages of the project it judges.
 ///
 /// The fixture has to be resolved first, see [resolveFixture].
 Future<CheckRun> runCheckProgram(String fixture) async {
   final run = await _dart([
-    'run',
-    'assay_cli:assay',
+    p.join(packageRoot(), 'bin', 'assay.dart'),
     'check',
     '--reporter',
     'json',
