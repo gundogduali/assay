@@ -511,6 +511,60 @@ Rules
 x FAIL'''),
       );
     });
+    test('print no line for a how-to-fix text that is empty, as it is for a '
+        'violation from the standard analysis command that came without a '
+        'correction', () {
+      final text = plain.report(
+        resultOf(
+          files: [_judged('lib/a.dart')],
+          violations: [
+            _violation(
+              'lib/a.dart',
+              line: 4,
+              column: 1,
+              rule: 'an_sdk_lint',
+              message: 'One message.',
+              howToFix: '',
+            ),
+            _violation(
+              'lib/a.dart',
+              line: 5,
+              column: 1,
+              rule: 'another_sdk_lint',
+              message: 'A second message.',
+              howToFix: '',
+            ),
+            _violation(
+              'lib/a.dart',
+              line: 6,
+              column: 1,
+              rule: 'another_sdk_lint',
+              message: 'A third message.',
+              howToFix: '',
+            ),
+          ],
+        ),
+      );
+
+      expect(
+        text,
+        contains('''
+lib/a.dart                               [3]
+  x 4:1  an_sdk_lint
+  x 5:1  another_sdk_lint
+         A second message.
+  x 6:1  another_sdk_lint
+         A third message.
+
+Rules
+  an_sdk_lint       [x1 blocking]
+    One message.
+  another_sdk_lint  [x2 blocking]
+
+x FAIL'''),
+      );
+      expect(text, isNot(contains('->')));
+    });
   });
 
   group('a file that is not judged, in the console report,', () {

@@ -22,7 +22,7 @@ import 'package:assay_cli/src/result/result.dart';
 /// line and the verdict. The message and the how-to-fix text of a rule are
 /// printed once, with the rule, and not with each violation. Where the
 /// violations of one rule differ in either text, each of them carries its
-/// own instead.
+/// own instead. A how-to-fix text that is empty is not printed at all.
 ///
 /// The text is drawn in the [style] it is created with.
 final class ConsoleReporter implements Reporter {
@@ -194,13 +194,16 @@ final class ConsoleReporter implements Reporter {
   }
 
   /// A how-to-fix text behind the arrow, its first line starting with
-  /// [indent].
-  List<String> _fix(String howToFix, String indent) => style.wrapped(
-    '${style.arrow} $howToFix',
-    first: indent,
-    rest: '$indent${' ' * (style.arrow.length + 1)}',
-    paint: style.dim,
-  );
+  /// [indent]. An empty text is no line: a violation from the standard
+  /// analysis command has one when the command gave no correction.
+  List<String> _fix(String howToFix, String indent) => howToFix.isEmpty
+      ? const []
+      : style.wrapped(
+          '${style.arrow} $howToFix',
+          first: indent,
+          rest: '$indent${' ' * (style.arrow.length + 1)}',
+          paint: style.dim,
+        );
 
   String _markOf(Tier tier) => switch (tier) {
     Tier.blocking => style.red(style.failMark),
