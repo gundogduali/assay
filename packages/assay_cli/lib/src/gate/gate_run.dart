@@ -309,6 +309,13 @@ final class Gate {
     // own while assay's engine judges in this one, so the wait is the
     // longer of the two.
     final started = _secondEngine(rules).judge(project, files: files);
+    // A process of the operating system is started from the event loop and
+    // not by the call that asks for it, and assay's engine keeps the loop
+    // to itself for as long as it judges. The loop turns once here, so
+    // that the command is running before the engine begins: without this
+    // the command would start when the engine has ended, and the wait
+    // would be the sum of the two.
+    await Future<void>.delayed(Duration.zero);
     final watch = Stopwatch()..start();
     final own = await engine.judge(
       project,
@@ -524,7 +531,9 @@ final class GateTimings {
   final Duration ownEngine;
 
   /// How long the second engine took: the standard analysis command, from
-  /// its start to its report.
+  /// the call that starts it to the moment its report is read. The report
+  /// is read when assay's own engine lets go of the event loop, so this is
+  /// never much less than [ownEngine], however early the command ended.
   final Duration secondEngine;
 
   /// How long merging and deciding took.

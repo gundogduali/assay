@@ -299,6 +299,44 @@ void main() {
     });
   });
 
+  group('gate, with a standard analysis command that is a program of the '
+      'operating system,', () {
+    test("has the program running while assay's own engine judges: a "
+        'program is started from the event loop, and the gate lets it '
+        'start before its own engine takes the loop', () async {
+      final signals = Directory.systemTemp.createTempSync('assay_gate_');
+      addTearDown(() => signals.deleteSync(recursive: true));
+      final running = File(p.join(signals.path, 'running'));
+      // A standard analysis command that says that it runs, and reports
+      // nothing.
+      final command = File(p.join(signals.path, 'analyze.sh'))
+        ..writeAsStringSync(
+          '#!/bin/sh\n'
+          'touch "${running.path}"\n'
+          'echo \'{"version":1,"diagnostics":[]}\'\n',
+        );
+      Process.runSync('chmod', ['+x', command.path]);
+      final rules = RuleRegistry([
+        const AvoidNonNullAssertion(),
+        _WaitsForTheCommand(running),
+      ]);
+      final root = await _project(presetPackageWith(rules));
+
+      final run = await runGate(
+        root,
+        ['--reporter', 'json'],
+        rules: rules,
+        secondEngine: (rules) =>
+            SecondEngine(rules: rules, dartExecutable: command.path),
+      );
+
+      expect(run.exitCode, 1);
+      expect(violationsOf(run.result), [
+        'blocking assay avoid_non_null_assertion lib/violating.dart:1:35',
+      ]);
+    }, testOn: '!windows');
+  });
+
   group('gate exits with', () {
     test('2 on a configuration error: nothing is judged, no engine is run, '
         'and the result still says that the gate failed, with '
@@ -636,6 +674,44 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
       ]);
     });
   });
+}
+
+/// A rule that holds assay's own engine, and with it the whole program,
+/// until the file [running] exists, which the standard analysis command
+/// creates when it runs. It reports a file it judged without the command
+/// running beside it.
+final class _WaitsForTheCommand extends Rule {
+  const _WaitsForTheCommand(this.running);
+
+  final File running;
+
+  @override
+  String get name => 'waits_for_the_command';
+
+  @override
+  Tier get tier => Tier.blocking;
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  String get message =>
+      'The standard analysis command did not run beside the engine.';
+
+  @override
+  String get howToFix => 'Start the command before the engine judges.';
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+    final waiting = Stopwatch()..start();
+    while (!running.existsSync()) {
+      if (waiting.elapsed > const Duration(seconds: 10)) {
+        return [violationAt(unit, unit.unit)];
+      }
+      sleep(const Duration(milliseconds: 10));
+    }
+    return const [];
+  }
 }
 
 /// A rule that reports nothing and completes [judged] when it has judged a
