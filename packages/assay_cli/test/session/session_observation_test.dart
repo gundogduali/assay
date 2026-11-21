@@ -198,6 +198,38 @@ void main() {
     });
   });
 
+  group('the most recently observed session', () {
+    test('is none in a project in which no session was observed', () {
+      final root = temporaryDirectory();
+      // A state that holds something else is not an observation.
+      SessionStore(
+        root,
+      ).update('session-0', (state) => state.withEntry('x', 1));
+
+      expect(mostRecentlyObservedSession(root), isNull);
+    });
+
+    test('is the one that was first observed last, whatever was observed '
+        'again since', () {
+      final root = temporaryDirectory();
+      _observe(root, 'session-b', _first);
+      _observe(root, 'session-a', _later);
+      // Seen again, and first observed when it was.
+      _observe(root, 'session-b', _later.add(const Duration(hours: 1)));
+
+      expect(mostRecentlyObservedSession(root), 'session-a');
+    });
+
+    test('is one and the same of two sessions first observed at the same '
+        'moment', () {
+      final root = temporaryDirectory();
+      _observe(root, 'session-a', _first);
+      _observe(root, 'session-b', _first);
+
+      expect(mostRecentlyObservedSession(root), 'session-b');
+    });
+  });
+
   group('the changed files of an observed session', () {
     test('count what the session committed after it was first observed', () {
       final repository = ThrowawayRepository.create()
