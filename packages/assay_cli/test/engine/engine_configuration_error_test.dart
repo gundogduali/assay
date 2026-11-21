@@ -56,6 +56,43 @@ void main() {
     });
   });
 
+  group('the engine, given a configuration error that something else than '
+      'the configuration reader found,', () {
+    const unreadableBaseline = ResultConfigurationError(
+      file: 'assay_baseline.json',
+      key: null,
+      message: 'The baseline file cannot be read: it is not JSON.',
+    );
+
+    test('judges nothing, though the configuration itself is in order, and '
+        'names that error', () async {
+      final rules = RuleRegistry(const [AvoidNonNullAssertion()]);
+      final project = memoryProject(
+        {
+          'analysis_options.yaml': adoptsPreset,
+          'lib/a.dart': 'int first(int? value) => value!;\n',
+        },
+        rulesOn: const ['avoid_non_null_assertion'],
+      );
+      try {
+        final configuration = project.readConfiguration(rules);
+        final result = await Engine(rules: rules).judge(
+          project,
+          configuration,
+          otherConfigurationErrors: const [unreadableBaseline],
+        );
+
+        expect(configuration.hasErrors, isFalse);
+        expect(result.files, isEmpty);
+        expect(result.violations, isEmpty);
+        expect(result.failedBecause, [FailureReason.configurationError]);
+        expect(result.configuration.errors, [unreadableBaseline]);
+      } finally {
+        await project.dispose();
+      }
+    });
+  });
+
   group('a configuration error in a result', () {
     final rules = RuleRegistry(const [AvoidNonNullAssertion()]);
 
