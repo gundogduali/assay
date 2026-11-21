@@ -1,6 +1,7 @@
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/temporary_project.dart';
 
@@ -18,42 +19,141 @@ void main() {
       expect(run.err, isEmpty);
     });
 
-    test('prints the preset, the versions, the rules on and off, every '
-        'rule parameter with the file its value came from, and the '
-        'configuration errors', () {
+    test('prints a summary: the preset, the root options file, the '
+        'versions, the rules with their tier, a rule parameter only where '
+        'its value is not the default, the excluded paths cut short, and '
+        'that there is no configuration error', () {
       expect(run.out, '''
-options file: analysis_options.yaml
-preset: core, the development variant
-rule map: ${developmentVariantAddress('core')}
+assay config
 
-versions:
-  this program: assay_cli $assayVersion
-  the project resolves: assay_lints $assayVersion
+  Preset    core (development variant)
+  Options   analysis_options.yaml
+  Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-excluded paths:
-  assay.exclude: ["**/*.g.dart","**/*.freezed.dart","**/*.gen.dart","**/*.mocks.dart","**/app_localizations.dart","**/app_localizations_*.dart"]  (default)
-  analyzer.exclude: []
+Rules  [5 on * 0 off]
+  + avoid_dynamic                       blocking
+      exclude: ["lib/interop/**"]
+      allow_json_maps: false
+  + avoid_non_null_assertion            blocking
+  + avoid_swallowed_errors              blocking
+  + no_placeholder_implementation       blocking
+  + suppression_requires_justification  blocking
 
-rules on:
-  avoid_dynamic  blocking
-    exclude: ["lib/interop/**"]  (analysis_options.yaml)
-    allow_json_maps: false  (options/shared.yaml)
-  avoid_non_null_assertion  blocking
-    exclude: []  (default)
-  avoid_swallowed_errors  blocking
-    exclude: []  (default)
-  no_placeholder_implementation  blocking
-    exclude: []  (default)
-    markers: ["TODO","FIXME"]  (default)
-  suppression_requires_justification  blocking
-    exclude: []  (default)
+Excluded paths  [6 patterns]
+  assay     **/*.g.dart  **/*.freezed.dart  +4
+  analyzer  none
 
-rules switched off: none
-
-rules the rule map does not switch on: none
-
-configuration errors: none
+ok No configuration errors
 ''');
+    });
+
+    test('writes ASCII characters only, and no line wider than 80 '
+        'columns', () {
+      expect(nonAsciiIn(run.out), isEmpty);
+      expect(widestLine(run.out), lessThanOrEqualTo(80));
+    });
+  });
+
+  group('config --verbose, on a fixture project that adopts the core preset '
+      'through a chain of options files,', () {
+    late _Run run;
+
+    setUpAll(() async {
+      run = await _config(fixtureProject('tuned_project'), ['--verbose']);
+    });
+
+    test('exits with 0', () {
+      expect(run.exitCode, 0);
+      expect(run.err, isEmpty);
+    });
+
+    test('prints in the same layout what the summary leaves out: the file '
+        'of the rule map, every rule parameter with the file its value '
+        'came from or that it is the default, and every pattern of the '
+        'excluded paths with the file that declares it', () {
+      expect(run.out, '''
+assay config
+
+  Preset    core (development variant)
+  Options   analysis_options.yaml
+  Rule map  ${developmentVariantAddress('core')}
+  Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
+
+Rules  [5 on * 0 off]
+  + avoid_dynamic                       blocking
+      exclude: ["lib/interop/**"]  (analysis_options.yaml)
+      allow_json_maps: false  (options/shared.yaml)
+  + avoid_non_null_assertion            blocking
+      exclude: []  (default)
+  + avoid_swallowed_errors              blocking
+      exclude: []  (default)
+  + no_placeholder_implementation       blocking
+      exclude: []  (default)
+      markers: ["TODO","FIXME"]  (default)
+  + suppression_requires_justification  blocking
+      exclude: []  (default)
+
+Excluded paths  [6 patterns]
+  assay     (default)
+    **/*.g.dart
+    **/*.freezed.dart
+    **/*.gen.dart
+    **/*.mocks.dart
+    **/app_localizations.dart
+    **/app_localizations_*.dart
+  analyzer  none
+
+ok No configuration errors
+''');
+    });
+  });
+
+  group('config, in the form for a terminal,', () {
+    test('draws the same layout with Unicode marks', () async {
+      final run = await _config(fixtureProject('switched_off_project'), [
+        '--color=always',
+      ]);
+
+      expect(withoutColour(run.out), '''
+assay config
+
+  Preset    core (development variant)
+  Options   analysis_options.yaml
+  Versions  assay_cli $assayVersion = assay_lints $assayVersion  ✓
+
+Rules  [4 on · 1 off]
+  ● avoid_non_null_assertion            blocking
+  ● avoid_swallowed_errors              blocking
+  ● no_placeholder_implementation       blocking
+  ● suppression_requires_justification  blocking
+  ○ avoid_dynamic                       blocking  off in analysis_options.yaml
+
+Excluded paths  [6 patterns]
+  assay     **/*.g.dart  **/*.freezed.dart  +4
+  analyzer  none
+
+✓ No configuration errors
+''');
+    });
+
+    test('colours the marks, dims what is secondary, and colours nothing '
+        'when standard output is not a terminal', () async {
+      final project = fixtureProject('switched_off_project');
+      final onTerminal = await _config(project, [], true);
+      final forced = await _config(project, ['--color=always']);
+      final piped = await _config(project);
+
+      expect(onTerminal.out, forced.out);
+      expect(forced.out, startsWith('\x1B[1massay config\x1B[0m\n'));
+      expect(forced.out, contains('  \x1B[32m●\x1B[0m avoid_non_null_'));
+      expect(forced.out, contains('  \x1B[33m○\x1B[0m avoid_dynamic '));
+      expect(forced.out, contains('\x1B[2m[4 on · 1 off]\x1B[0m'));
+      expect(
+        forced.out,
+        endsWith('\x1B[32m✓\x1B[0m No configuration errors\n'),
+      );
+      expect(piped.out, isNot(contains('\x1B')));
+      expect((await _config(project, ['--color=never'], true)).out, piped.out);
     });
   });
 
@@ -66,29 +166,100 @@ configuration errors: none
       expect(
         run.out,
         contains(
-          '\nrules switched off:\n'
-          '  avoid_dynamic  blocking  (analysis_options.yaml)\n',
+          '\nRules  [4 on * 1 off]\n'
+          '  + avoid_non_null_assertion            blocking\n',
         ),
       );
       expect(
         run.out,
         contains(
-          '\nrules on:\n'
-          '  avoid_non_null_assertion  blocking\n',
+          '\n  - avoid_dynamic                       blocking  '
+          'off in analysis_options.yaml\n',
+        ),
+      );
+      expect(run.out, isNot(contains('+ avoid_dynamic')));
+    });
+
+    test('names the excluded paths, and with --verbose the file each '
+        'pattern came from', () async {
+      final summary = await _config(fixtureProject('violating_project'));
+      final verbose = await _config(fixtureProject('violating_project'), [
+        '--verbose',
+      ]);
+
+      expect(
+        summary.out,
+        contains(
+          '\nExcluded paths  [2 patterns]\n'
+          '  assay     lib/legacy/**\n'
+          '  analyzer  lib/vendored/**\n',
+        ),
+      );
+      expect(
+        verbose.out,
+        contains(
+          '\nExcluded paths  [2 patterns]\n'
+          '  assay     (analysis_options.yaml)\n'
+          '    lib/legacy/**\n'
+          '  analyzer  (analysis_options.yaml)\n'
+          '    lib/vendored/**\n',
         ),
       );
     });
 
-    test('names the excluded paths with the file each list came '
-        'from', () async {
+    test('prints the exclude of a rule that an options file sets, and '
+        'nothing below a rule that is left as it is', () async {
       final run = await _config(fixtureProject('violating_project'));
 
       expect(
         run.out,
         contains(
-          '\nexcluded paths:\n'
-          '  assay.exclude: ["lib/legacy/**"]  (analysis_options.yaml)\n'
-          '  analyzer.exclude: ["lib/vendored/**"]  (analysis_options.yaml)\n',
+          '  + avoid_dynamic                       blocking\n'
+          '  + avoid_non_null_assertion            blocking\n'
+          '      exclude: ["lib/interop/**"]\n'
+          '  + avoid_swallowed_errors              blocking\n',
+        ),
+      );
+    });
+
+    test('cuts a list of excluded paths short after two patterns, and '
+        'counts the patterns of every options file of the chain', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': '''
+include: [package:assay_lints/core.yaml, shared.yaml]
+analyzer:
+  exclude:
+    - build/**
+    - lib/generated/**
+''',
+        'shared.yaml': '''
+analyzer:
+  exclude:
+    - lib/vendored/**
+''',
+      });
+
+      final summary = await _config(project);
+      final verbose = await _config(project, ['--verbose']);
+
+      expect(
+        summary.out,
+        contains(
+          '\nExcluded paths  [9 patterns]\n'
+          '  assay     **/*.g.dart  **/*.freezed.dart  +4\n'
+          '  analyzer  ',
+        ),
+      );
+      expect(summary.out, contains(RegExp(r'\n  analyzer  \S+  \S+  \+1\n')));
+      expect(
+        verbose.out,
+        allOf(
+          contains('\n  analyzer  (shared.yaml)\n    lib/vendored/**\n'),
+          contains(
+            '\n  analyzer  (analysis_options.yaml)\n'
+            '    build/**\n'
+            '    lib/generated/**\n',
+          ),
         ),
       );
     });
@@ -105,13 +276,19 @@ configuration errors: none
       expect(
         run.out,
         startsWith(
-          'options file: analysis_options.yaml\n'
-          'preset: core\n'
-          'rule map: package:assay_lints/core.yaml\n',
+          'assay config\n'
+          '\n'
+          '  Preset    core\n'
+          '  Options   analysis_options.yaml\n'
+          '  Versions  ',
         ),
       );
-      expect(run.out, contains('\nrules on:\n  avoid_dynamic  blocking\n'));
-      expect(run.out, endsWith('\nconfiguration errors: none\n'));
+      expect(run.out, contains(_coreRulesOn));
+      expect(run.out, endsWith('\n\nok No configuration errors\n'));
+      expect(
+        (await _config(project, ['--verbose'])).out,
+        contains('\n  Rule map  package:assay_lints/core.yaml\n'),
+      );
     });
 
     test('exits with 2 on a configuration error, names each error with its '
@@ -123,33 +300,45 @@ configuration errors: none
       expect(run.err, isEmpty);
       expect(
         run.out,
-        endsWith(
-          '\nconfiguration errors:\n'
-          '  analysis_options.yaml: assay.excluded: The `assay:` key has no '
-          'key `excluded`. Its keys are `exclude`, `rules` and '
-          '`cross_file`.\n'
-          '  analysis_options.yaml: '
-          'assay.rules.avoid_non_null_assertion.max: The rule '
-          '`avoid_non_null_assertion` has no rule parameter named `max`.\n',
-        ),
+        endsWith('''
+
+Configuration errors  [2]
+  x analysis_options.yaml: assay.excluded
+    The `assay:` key has no key `excluded`. Its keys are `exclude`, `rules` and
+    `cross_file`.
+  x analysis_options.yaml: assay.rules.avoid_non_null_assertion.max
+    The rule `avoid_non_null_assertion` has no rule parameter named `max`.
+'''),
       );
+      expect(run.out, isNot(contains('No configuration errors')));
       expect(
         run.out,
         startsWith(
-          'options file: analysis_options.yaml\n'
-          'preset: core, the development variant\n',
+          'assay config\n'
+          '\n'
+          '  Preset    core (development variant)\n'
+          '  Options   analysis_options.yaml\n',
         ),
       );
       // The entries in error change nothing: the rule is on, and
       // `assay.exclude` has its default.
+      expect(run.out, contains(_coreRulesOn));
       expect(
         run.out,
+        contains('  assay     **/*.g.dart  **/*.freezed.dart  +4\n'),
+      );
+      final verbose = await _config(fixtureProject('misconfigured_project'), [
+        '--verbose',
+      ]);
+      expect(verbose.exitCode, 2);
+      expect(
+        verbose.out,
         contains(
-          '  avoid_non_null_assertion  blocking\n'
-          '    exclude: []  (default)\n',
+          '  + avoid_non_null_assertion            blocking\n'
+          '      exclude: []  (default)\n',
         ),
       );
-      expect(run.out, contains('  assay.exclude: ["**/*.g.dart",'));
+      expect(verbose.out, contains('  assay     (default)\n    **/*.g.dart\n'));
     });
 
     test('exits with 2 and names the error in an included file by that '
@@ -170,12 +359,18 @@ assay:
       expect(
         run.out,
         endsWith(
-          '\nconfiguration errors:\n'
-          '  options/team.yaml: assay.rules.avoid_dynamic.allow_json_maps: '
-          'The value has the wrong type: expected true or false.\n',
+          '\n\n'
+          'Configuration errors  [1]\n'
+          '  x options/team.yaml: assay.rules.avoid_dynamic.allow_json_maps\n'
+          '    The value has the wrong type: expected true or false.\n',
         ),
       );
-      expect(run.out, contains('    allow_json_maps: true  (default)\n'));
+      // The value in effect is the default, so the summary leaves it out.
+      expect(run.out, isNot(contains('allow_json_maps: ')));
+      expect(
+        (await _config(project, ['--verbose'])).out,
+        contains('      allow_json_maps: true  (default)\n'),
+      );
     });
 
     test("exits with 2 on a plugins.assay entry in the project's own file "
@@ -194,9 +389,13 @@ plugins:
       final run = await _config(project);
 
       expect(run.exitCode, 2);
-      expect(run.out, contains('\nrule map: package:assay_lints/core.yaml\n'));
-      expect(run.out, contains('  suppression_requires_justification  '));
-      expect(run.out, contains('\n  analysis_options.yaml: plugins.assay: '));
+      expect(run.out, contains('\n  Preset    core\n'));
+      expect(run.out, contains(_coreRulesOn));
+      expect(run.out, contains('\n  x analysis_options.yaml: plugins.assay\n'));
+      expect(
+        (await _config(project, ['--verbose'])).out,
+        contains('\n  Rule map  package:assay_lints/core.yaml\n'),
+      );
     });
 
     test('exits with 2 on a plugins.assay entry in an included file that '
@@ -220,21 +419,23 @@ plugins:
       expect(
         run.out,
         startsWith(
-          'options file: analysis_options.yaml\n'
-          'preset: core\n'
-          'rule map: package:assay_lints/core.yaml\n',
+          'assay config\n'
+          '\n'
+          '  Preset    core\n'
+          '  Options   analysis_options.yaml\n',
         ),
       );
-      expect(run.out, contains('\nrules on:\n  avoid_dynamic  blocking\n'));
+      expect(run.out, contains(_coreRulesOn));
       expect(
         run.out,
-        endsWith(
-          '\nconfiguration errors:\n'
-          '  local.yaml: plugins.assay: This file is not a preset and '
-          'replaces the entry of the adopted preset `core`, which drops its '
-          'rule map. Remove it, and switch a rule off or tune it under the '
-          'top-level `assay:` key.\n',
-        ),
+        endsWith('''
+
+Configuration errors  [1]
+  x local.yaml: plugins.assay
+    This file is not a preset and replaces the entry of the adopted preset
+    `core`, which drops its rule map. Remove it, and switch a rule off or tune
+    it under the top-level `assay:` key.
+'''),
       );
     });
 
@@ -244,12 +445,15 @@ plugins:
       for (final (preset, head) in [
         (
           'package:assay_lints/core.yaml',
-          'preset: core\nrule map: package:assay_lints/core.yaml\n',
+          '  Preset    core\n'
+              '  Options   analysis_options.yaml\n'
+              '  Rule map  package:assay_lints/core.yaml\n',
         ),
         (
           developmentVariantAddress('core'),
-          'preset: core, the development variant\n'
-              'rule map: ${developmentVariantAddress('core')}\n',
+          '  Preset    core (development variant)\n'
+              '  Options   analysis_options.yaml\n'
+              '  Rule map  ${developmentVariantAddress('core')}\n',
         ),
       ]) {
         final project = await temporaryProject({
@@ -263,25 +467,29 @@ plugins:
 ''',
         });
 
-        final run = await _config(project);
+        final run = await _config(project, ['--verbose']);
 
         expect(run.exitCode, 2, reason: preset);
+        expect(run.out, startsWith('assay config\n\n$head'));
+        expect(run.out, contains('\nRules  [5 on * 0 off]\n'));
+        expect(run.out, contains('\n  + avoid_dynamic  '));
         expect(
           run.out,
-          startsWith('options file: analysis_options.yaml\n$head'),
+          contains(
+            '\n\n'
+            'Configuration errors  [1]\n'
+            '  x config/core.yaml: plugins.assay\n',
+          ),
         );
-        expect(run.out, contains('\nrules on:\n  avoid_dynamic  blocking\n'));
-        expect(run.out, contains('\nrules switched off: none\n'));
         expect(
-          run.out,
+          unbroken(run.out),
           endsWith(
-            '\nconfiguration errors:\n'
-            '  config/core.yaml: plugins.assay: This file is named like the '
+            ' This file is named like the '
             'preset `core` but differs from `package:assay_lints/core.yaml` in '
             'more than the source of the plugin, so it is not a preset and '
             'replaces the entry of the adopted preset `core`, which drops '
             'its rule map. Remove it, and switch a rule off or tune it '
-            'under the top-level `assay:` key.\n',
+            'under the top-level `assay:` key. ',
           ),
         );
       }
@@ -319,21 +527,24 @@ plugins:
         expect(
           run.out,
           startsWith(
-            'options file: analysis_options.yaml\n'
-            'preset: none\n'
-            'rule map: none\n',
+            'assay config\n'
+            '\n'
+            '  Preset    none\n'
+            '  Options   analysis_options.yaml\n',
           ),
         );
-        expect(run.out, contains('\nrules on: none\n'));
-        expect(run.out, contains('\nrules switched off: none\n'));
         expect(
           run.out,
+          contains('\nRules  [0 on * 0 off * 5 not in the rule map]\n'),
+        );
+        expect(run.out, contains('\n  x $file: plugins.assay\n'));
+        expect(
+          unbroken(run.out),
           endsWith(
-            '\nconfiguration errors:\n'
-            '  $file: plugins.assay: $start, and only a preset carries a '
+            ' $start, and only a preset carries a '
             '`plugins.assay` entry. Remove it, adopt a preset with '
             '`include: package:assay_lints/core.yaml`, and switch a rule off '
-            'or tune it under the top-level `assay:` key.\n',
+            'or tune it under the top-level `assay:` key. ',
           ),
         );
       }
@@ -351,17 +562,20 @@ plugins:
       final run = await _config(project);
 
       expect(run.exitCode, 2);
-      expect(run.out, contains('\npreset: none\n'));
+      expect(run.out, contains('\n  Preset    none\n'));
       expect(
         run.out,
+        contains('\n  x ${developmentVariantAddress('core')}: plugins.assay\n'),
+      );
+      expect(
+        unbroken(run.out),
         endsWith(
-          '\nconfiguration errors:\n'
-          '  ${developmentVariantAddress('core')}: plugins.assay: This file '
+          ' This file '
           'is named like the preset `core`, and whether it is the '
           'development variant of that preset cannot be told: the preset '
           '`package:assay_lints/core.yaml` cannot be read to compare it with. '
           'Add `assay_lints` to the `dev_dependencies` of the project and '
-          'fetch its packages.\n',
+          'fetch its packages. ',
         ),
       );
     });
@@ -376,20 +590,33 @@ plugins:
       expect(
         run.out,
         startsWith(
-          'options file: analysis_options.yaml\n'
-          'preset: none\n'
-          'rule map: none\n',
+          'assay config\n'
+          '\n'
+          '  Preset    none\n'
+          '  Options   analysis_options.yaml\n',
         ),
       );
-      expect(run.out, contains('\nrules on: none\n'));
       expect(
         run.out,
-        contains(
-          '\nrules the rule map does not switch on:\n'
-          '  avoid_dynamic  blocking\n',
-        ),
+        contains('''
+
+Rules  [0 on * 0 off * 5 not in the rule map]
+  - avoid_dynamic                       blocking  not in the rule map
+  - avoid_non_null_assertion            blocking  not in the rule map
+  - avoid_swallowed_errors              blocking  not in the rule map
+  - no_placeholder_implementation       blocking  not in the rule map
+  - suppression_requires_justification  blocking  not in the rule map
+
+'''),
       );
-      expect(run.out, contains('Run `assay init` to adopt a preset.'));
+      expect(
+        unbroken(run.out),
+        contains('Run `assay init` to adopt a preset.'),
+      );
+      expect(
+        (await _config(project, ['--verbose'])).out,
+        contains('\n  Rule map  none\n'),
+      );
     });
 
     test('exits with 2 when it is given an argument', () async {
@@ -398,6 +625,14 @@ plugins:
       expect(run.exitCode, 2);
       expect(run.out, isEmpty);
       expect(run.err, contains('takes no argument'));
+    });
+
+    test('exits with 2 on an option it does not have', () async {
+      final run = await _config(fixtureProject('clean_project'), ['--loud']);
+
+      expect(run.exitCode, 2);
+      expect(run.out, isEmpty);
+      expect(run.err, contains('loud'));
     });
 
     test('is listed among the commands of the program', () async {
@@ -409,13 +644,33 @@ plugins:
   });
 }
 
+/// The block of the rules, in the plain form, when the five rules of the
+/// core preset are on and none carries a rule parameter that is printed.
+const _coreRulesOn = '''
+
+Rules  [5 on * 0 off]
+  + avoid_dynamic                       blocking
+  + avoid_non_null_assertion            blocking
+  + avoid_swallowed_errors              blocking
+  + no_placeholder_implementation       blocking
+  + suppression_requires_justification  blocking
+
+''';
+
 typedef _Run = ({int exitCode, String out, String err});
 
 /// Runs `config` with [arguments] in the project at [project].
-Future<_Run> _config(String project, [List<String> arguments = const []]) =>
-    _run(['config', ...arguments], project);
+Future<_Run> _config(
+  String project, [
+  List<String> arguments = const [],
+  bool outIsTerminal = false,
+]) => _run(['config', ...arguments], project, outIsTerminal: outIsTerminal);
 
-Future<_Run> _run(List<String> arguments, String workingDirectory) async {
+Future<_Run> _run(
+  List<String> arguments,
+  String workingDirectory, {
+  bool outIsTerminal = false,
+}) async {
   final out = StringBuffer();
   final err = StringBuffer();
   final exitCode = await runAssay(
@@ -423,6 +678,7 @@ Future<_Run> _run(List<String> arguments, String workingDirectory) async {
     workingDirectory: workingDirectory,
     out: out,
     err: err,
+    outIsTerminal: outIsTerminal,
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }

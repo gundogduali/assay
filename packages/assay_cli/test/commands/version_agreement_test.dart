@@ -66,15 +66,23 @@ void main() {
       expect(
         run.out,
         contains(
-          '\nversions:\n'
-          '  this program: assay_cli $assayVersion\n'
-          '  the project resolves: assay_lints $older\n'
-          '  They differ, so the editor and the command line can disagree. '
-          'Run `dart pub global activate assay_cli $older` to bring them '
-          'into line.\n',
+          '\n'
+          '  Versions  assay_cli $assayVersion != assay_lints $older  !\n'
+          '            They differ, so the editor and the command line can '
+          'disagree. Run\n'
+          '            `dart pub global activate assay_cli $older` to bring '
+          'them into line.\n'
+          '\n',
         ),
       );
       expect(run.err, warning);
+      expect(
+        (await _run(['config', '--color=always'], project)).out,
+        contains(
+          'assay_cli $assayVersion ≠ assay_lints $older  '
+          '\x1B[33m!\x1B[0m\n',
+        ),
+      );
     });
   });
 
@@ -94,9 +102,9 @@ void main() {
       expect(
         run.out,
         contains(
-          '\nversions:\n'
-          '  this program: assay_cli $assayVersion\n'
-          '  the project resolves: assay_lints $assayVersion\n'
+          '\n'
+          '  Versions  assay_cli $assayVersion = assay_lints $assayVersion  '
+          'ok\n'
           '\n',
         ),
       );
@@ -127,9 +135,9 @@ void main() {
       expect(
         run.out,
         contains(
-          '\nversions:\n'
-          '  this program: assay_cli $assayVersion\n'
-          '  the project resolves: no assay_lints package\n'
+          '\n'
+          '  Versions  assay_cli $assayVersion * the project resolves no '
+          'assay_lints package\n'
           '\n',
         ),
       );
