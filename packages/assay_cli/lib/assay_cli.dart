@@ -3,7 +3,8 @@
 /// decision with its message, the per-session store with the moment a
 /// session was first observed, the changed files from git, the session
 /// ledger with the command that records in it and the changed files it
-/// gives, and the run that ties them together.
+/// gives, the new suppressions of a change, and the run that ties them
+/// together.
 library;
 
 export 'src/agent_adapters/claude_code_after_edit.dart';

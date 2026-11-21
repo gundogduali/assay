@@ -127,7 +127,11 @@
           "type": "integer",
           "minimum": 0
         },
-        "newSuppressions": {"type": "integer", "minimum": 0},
+        "newSuppressions": {
+          "description": "The suppressions the change under judgement added. Only the gate at turn end finds one. One in a changed file that is not judged is counted here and has no entry in `suppressions`.",
+          "type": "integer",
+          "minimum": 0
+        },
         "inBaseline": {
           "description": "The violations whose fingerprint is in the baseline.",
           "type": "integer",
