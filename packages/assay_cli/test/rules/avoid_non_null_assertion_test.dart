@@ -21,12 +21,15 @@ void main() {
       expect(rule.scope, RuleScope.dart);
     });
 
-    test('no rule parameters beyond the common two', () {
-      expect(rule.parameterSchema.own, isEmpty);
+    test('the rule parameter allow_guarded, true by default', () {
       expect(
         rule.parameterSchema.parameters.map((parameter) => parameter.name),
-        ['enabled', 'exclude'],
+        ['enabled', 'exclude', 'allow_guarded'],
       );
+
+      final allowGuarded = rule.parameterSchema.find('allow_guarded');
+      expect(allowGuarded, isA<BoolRuleParameter>());
+      expect(allowGuarded?.defaultValue, isTrue);
     });
 
     test('a message and a how-to-fix text of one line each', () {
@@ -1411,6 +1414,65 @@ String called(Node node) {
 ''');
 
       expect(violations, isEmpty);
+    });
+  });
+
+  group('avoid_non_null_assertion with allow_guarded', () {
+    test('false, reports every assertion, guarded or not', () async {
+      final violations = await violationsOf(
+        rule,
+        '''
+class Node {
+  Node? next;
+  String? label;
+}
+
+String early(Node node) {
+  if (node.label == null) return '';
+  return node.label!;
+}
+
+String conditional(Node node) => node.label != null ? node.label! : '';
+
+bool operand(Node node) => node.label != null && node.label!.isEmpty;
+
+String unguarded(Node node) => node.label!;
+''',
+        parameters: {'allow_guarded': false},
+      );
+
+      expect(violations, [
+        reportedAt(8, 20),
+        reportedAt(11, 65),
+        reportedAt(13, 60),
+        reportedAt(15, 42),
+      ]);
+    });
+
+    test('true, reports as it does by default', () async {
+      final violations = await violationsOf(
+        rule,
+        '''
+class Node {
+  Node? next;
+  String? label;
+}
+
+String early(Node node) {
+  if (node.label == null) return '';
+  return node.label!;
+}
+
+String conditional(Node node) => node.label != null ? node.label! : '';
+
+bool operand(Node node) => node.label != null && node.label!.isEmpty;
+
+String unguarded(Node node) => node.label!;
+''',
+        parameters: {'allow_guarded': true},
+      );
+
+      expect(violations, [reportedAt(15, 42)]);
     });
   });
 }

@@ -11,9 +11,9 @@ import 'package:assay/src/rule_core/violation.dart';
 /// Reports each use of the `!` null-assertion operator, as a postfix operator
 /// on an expression and as a null-assert pattern.
 ///
-/// An assertion is not reported when a null test of the same expression
-/// guards it. The exemption is decided from the syntax alone and takes the
-/// narrower reading wherever there are two:
+/// With [allowGuarded], an assertion is not reported when a null test of the
+/// same expression guards it. The exemption is decided from the syntax alone
+/// and takes the narrower reading wherever there are two:
 ///
 /// - The expression is a chain of names: identifiers and property accesses
 ///   with `.`, with or without a leading `this.` and parentheses. A call, a
@@ -35,6 +35,16 @@ final class AvoidNonNullAssertion extends Rule {
   /// Creates the rule.
   const AvoidNonNullAssertion();
 
+  /// The rule parameter that allows an assertion which a null test of the
+  /// same expression guards.
+  static const allowGuarded = BoolRuleParameter(
+    name: 'allow_guarded',
+    defaultValue: true,
+    description:
+        'Whether an assertion guarded by a null test of the same expression '
+        'is allowed.',
+  );
+
   @override
   String get name => 'avoid_non_null_assertion';
 
@@ -54,9 +64,18 @@ final class AvoidNonNullAssertion extends Rule {
       'null-check pattern.';
 
   @override
+  RuleParameterSchema get parameterSchema =>
+      const RuleParameterSchema([allowGuarded]);
+
+  @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final operators = <Token>[];
-    unit.unit.accept(_NullAssertionCollector(operators));
+    unit.unit.accept(
+      _NullAssertionCollector(
+        operators,
+        allowGuarded: parameters.valueOf(allowGuarded),
+      ),
+    );
     return [for (final operator in operators) violationAt(unit, operator)];
   }
 }
@@ -64,15 +83,18 @@ final class AvoidNonNullAssertion extends Rule {
 /// Collects the `!` token of every null assertion that is reported, in
 /// source order.
 final class _NullAssertionCollector extends RecursiveAstVisitor<void> {
-  _NullAssertionCollector(this._operators);
+  _NullAssertionCollector(this._operators, {required this.allowGuarded});
 
   final List<Token> _operators;
+
+  /// Whether an assertion that a null test guards is left out.
+  final bool allowGuarded;
 
   @override
   void visitPostfixExpression(PostfixExpression node) {
     super.visitPostfixExpression(node);
     if (node.operator.type != TokenType.BANG) return;
-    if (_isGuarded(node)) return;
+    if (allowGuarded && _isGuarded(node)) return;
     _operators.add(node.operator);
   }
 

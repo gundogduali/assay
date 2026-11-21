@@ -16,9 +16,17 @@ void main() {
     endColumn: column + 1,
   );
 
-  /// Asserts that the rule reports [source] at exactly [places].
-  Future<void> expectViolations(String source, List<ViolationRange> places) =>
-      inAnalyzerHost(rule, (host) => host.assertViolations(source, places));
+  /// Asserts that the rule reports [source] at exactly [places], under the
+  /// rule parameters [parameters] over its defaults.
+  Future<void> expectViolations(
+    String source,
+    List<ViolationRange> places, {
+    Map<String, Object?> parameters = const {},
+  }) => inAnalyzerHost(
+    rule,
+    (host) => host.assertViolations(source, places),
+    parameters: SetRuleParameters(values: parameters),
+  );
 
   group('avoid_non_null_assertion reports in the analyzer host', () {
     test('a null assertion on a variable', () async {
@@ -1312,6 +1320,57 @@ String called(Node node) {
   return node.label!;
 }
 ''', const []);
+    });
+  });
+
+  group('avoid_non_null_assertion in the analyzer host with '
+      'allow_guarded', () {
+    test('false, reports every assertion, guarded or not', () async {
+      await expectViolations(
+        '''
+class Node {
+  Node? next;
+  String? label;
+}
+
+String early(Node node) {
+  if (node.label == null) return '';
+  return node.label!;
+}
+
+String conditional(Node node) => node.label != null ? node.label! : '';
+
+bool operand(Node node) => node.label != null && node.label!.isEmpty;
+
+String unguarded(Node node) => node.label!;
+''',
+        [at(8, 20), at(11, 65), at(13, 60), at(15, 42)],
+        parameters: {'allow_guarded': false},
+      );
+    });
+
+    test('true, reports as it does by default', () async {
+      await expectViolations(
+        '''
+class Node {
+  Node? next;
+  String? label;
+}
+
+String early(Node node) {
+  if (node.label == null) return '';
+  return node.label!;
+}
+
+String conditional(Node node) => node.label != null ? node.label! : '';
+
+bool operand(Node node) => node.label != null && node.label!.isEmpty;
+
+String unguarded(Node node) => node.label!;
+''',
+        [at(15, 42)],
+        parameters: {'allow_guarded': true},
+      );
     });
   });
 }

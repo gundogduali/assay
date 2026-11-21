@@ -85,6 +85,7 @@ Rules  [5 on * 0 off]
       allow_json_maps: false  (options/shared.yaml)
   + avoid_non_null_assertion            blocking
       exclude: []  (default)
+      allow_guarded: true  (default)
   + avoid_swallowed_errors              blocking
       exclude: []  (default)
   + no_placeholder_implementation       blocking
