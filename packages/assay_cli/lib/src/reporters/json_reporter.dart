@@ -108,8 +108,7 @@ final class JsonReporter implements Reporter {
           },
           'codes': recorded.suppression.codes,
           'justified': recorded.suppression.isJustified,
-          // Nothing finds a new suppression yet.
-          'new': false,
+          'new': result.isNew(recorded),
         },
     ],
     // No result lists the configuration changes yet.

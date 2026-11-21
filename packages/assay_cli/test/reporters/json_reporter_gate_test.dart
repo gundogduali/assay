@@ -78,6 +78,43 @@ void main() {
       );
     });
 
+    test('says of each suppression whether it is a new suppression', () {
+      final added = newSuppressionIn('lib/a.dart', justified: false);
+      final written = _decoded(
+        decideGate(
+          gateInput(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            suppressions: [
+              recorded(newSuppressionIn('lib/a.dart', line: 4)),
+              recorded(added),
+            ],
+            newSuppressions: [added],
+          ),
+        ).result,
+      );
+
+      expect(written['suppressions'], [
+        {
+          'file': 'lib/a.dart',
+          'line': 4,
+          'scope': 'line',
+          'codes': ['assay/avoid_dynamic'],
+          'justified': true,
+          'new': false,
+        },
+        {
+          'file': 'lib/a.dart',
+          'line': 20,
+          'scope': 'line',
+          'codes': ['assay/avoid_dynamic'],
+          'justified': false,
+          'new': true,
+        },
+      ]);
+      expect(written['summary'], containsPair('newSuppressions', 1));
+    });
+
     test('carries the message with whether it is to be handed over, and '
         'the path of the full report, after the other fields', () {
       expect(written['message'], {

@@ -12,12 +12,13 @@ const reportPath = '.dart_tool/assay/reports/gate-changed.txt';
 /// The input of a gate decision with the parts given, and nothing else.
 ///
 /// The merged analysis result is made of [files], [compileErrors],
-/// [violations] and [analysisConfigurationErrors].
+/// [violations], [suppressions] and [analysisConfigurationErrors].
 GateInput gateInput({
   ResultScope scope = ResultScope.changed,
   List<ResultFile> files = const [],
   List<CompileError> compileErrors = const [],
   List<ResultViolation> violations = const [],
+  List<ResultSuppression> suppressions = const [],
   List<ResultConfigurationError> analysisConfigurationErrors = const [],
   List<String> changedFiles = const [],
   List<NewSuppression> newSuppressions = const [],
@@ -35,6 +36,7 @@ GateInput gateInput({
     files: files,
     compileErrors: compileErrors,
     violations: violations,
+    suppressions: suppressions,
   ),
   changedFiles: changedFiles,
   newSuppressions: newSuppressions,
@@ -151,6 +153,11 @@ NewSuppression newSuppressionIn(
   ),
   identity: 'the suppression of $code on line $line of $file',
 );
+
+/// [added], a suppression the change added, as the analysis result records
+/// it among the suppressions of its file.
+ResultSuppression recorded(NewSuppression added) =>
+    ResultSuppression(file: added.file, suppression: added.suppression);
 
 /// A baseline that [added] entries were added to by the change, with the
 /// growth record of that addition, and that knows the violations [known].

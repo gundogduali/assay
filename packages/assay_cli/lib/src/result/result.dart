@@ -531,6 +531,21 @@ final class AssayResult {
             violation.fingerprint,
       };
 
+  /// Whether [recorded], one of [suppressions], is a new suppression: one
+  /// that the change under judgement added. Only the gate at turn end finds
+  /// one, so it is `false` everywhere else.
+  bool isNew(ResultSuppression recorded) =>
+      _newSuppressions.contains(_placeOf(recorded.file, recorded.suppression));
+
+  late final Set<(String, int, int)> _newSuppressions = {
+    for (final added in gate?.newSuppressions ?? const <NewSuppression>[])
+      _placeOf(added.file, added.suppression),
+  };
+
+  /// Where a suppression stands: no two of a result stand in one place.
+  static (String, int, int) _placeOf(String file, Suppression suppression) =>
+      (file, suppression.line, suppression.column);
+
   /// This result with what [baseline] says of it.
   AssayResult withBaseline(ResultBaseline baseline) => AssayResult(
     command: command,
