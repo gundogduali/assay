@@ -1,4 +1,6 @@
+import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
+import 'package:assay_cli/src/ledger/baseline_mark.dart';
 import 'package:assay_cli/src/session/session_base.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 import 'package:meta/meta.dart';
@@ -7,21 +9,24 @@ import 'package:meta/meta.dart';
 /// [projectRoot] is observed now, and returns what the per-session store
 /// holds of the moment it was first observed.
 ///
-/// The first call for a session writes the time and, where the project is
-/// in a git repository, the session base: the commit that is checked out.
-/// Both are recorded once. A later call writes nothing and returns what
-/// the first one recorded, whatever has been committed since; and of
-/// commands that observe a session at the same time, one records the
-/// moment and the others return it.
+/// The first call for a session writes the time, the baseline mark of the
+/// session ledger and, where the project is in a git repository, the
+/// session base: the commit that is checked out. All of it is recorded
+/// once, in one write. A later call writes nothing and returns what the
+/// first one recorded, whatever has been committed since; and of commands
+/// that observe a session at the same time, one records the moment and the
+/// others return it.
 ///
 /// It is what every command calls that sees a session: the hook after an
 /// edit and the gate at turn end. Whatever else is taken at the moment a
-/// session is first observed, such as the marks of the session ledger, is
-/// added to the same write here, so that whichever command sees the session
-/// first takes all of it.
+/// session is first observed is added to the same write here, so that
+/// whichever command sees the session first takes all of it.
 ///
 /// [now] gives the time, which is the clock's unless given, and [git] is
-/// how git is run.
+/// how git is run. A baseline file that cannot be read does not keep the
+/// session from being observed: its baseline mark then says that the
+/// baseline is not known, and the call that takes the mark tells
+/// [onUnreadableBaseline] why.
 ///
 /// Throws a [SessionStoreException] when the state of the session cannot
 /// be read.
@@ -30,6 +35,7 @@ SessionObservation observeSession({
   required String session,
   DateTime Function() now = DateTime.now,
   GitProgram git = const GitProgram(),
+  void Function(BaselineException failure)? onUnreadableBaseline,
 }) {
   final store = SessionStore(projectRoot);
   final seen = SessionObservation.of(store.read(session));
@@ -38,12 +44,16 @@ SessionObservation observeSession({
     firstObserved: now().toUtc(),
     base: GitChangedFiles.of(projectRoot, git: git)?.base,
   );
+  final mark = BaselineMark.taken(
+    projectRoot,
+    onUnreadable: onUnreadableBaseline,
+  );
   // Another command can have observed the session since it was read; the
   // state inside the write is the one that counts.
   final state = store.update(
     session,
     (state) => SessionObservation.of(state) == null
-        ? observation._storedIn(state)
+        ? mark.storedIn(observation._storedIn(state))
         : state,
   );
   return SessionObservation.of(state) ?? observation;

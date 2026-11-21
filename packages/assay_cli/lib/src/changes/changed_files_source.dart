@@ -29,7 +29,9 @@ abstract interface class ChangedFilesSource {
   /// The before-state of the baseline: what the baseline was before the
   /// change under judgement, or that there was no baseline. Its text is
   /// the text of the baseline file as it was, to be read with
-  /// `Baseline.parse`.
+  /// `Baseline.parse`. It is an [UnknownBeforeState] where the session
+  /// ledger could not read the baseline file when it took the baseline
+  /// mark.
   BeforeState baselineBefore();
 }
 
@@ -73,4 +75,25 @@ final class NoBeforeState extends BeforeState {
 
   @override
   String toString() => 'NoBeforeState()';
+}
+
+/// The before-state of something that was there before the change, where
+/// what it held is not known: before-state unknown.
+///
+/// The session ledger gives it for a file whose earlier content the hook
+/// after an edit could not recover, and for a baseline it could not read.
+/// What is judged against it is over-reported and never under-reported:
+/// every suppression in such a file counts as a new suppression.
+final class UnknownBeforeState extends BeforeState {
+  /// Creates the before-state that is not known.
+  const UnknownBeforeState();
+
+  @override
+  bool operator ==(Object other) => other is UnknownBeforeState;
+
+  @override
+  int get hashCode => (UnknownBeforeState).hashCode;
+
+  @override
+  String toString() => 'UnknownBeforeState()';
 }
