@@ -7,7 +7,9 @@
 /// together.
 library;
 
+export 'src/agent_adapters/agent_adapter.dart';
 export 'src/agent_adapters/claude_code_after_edit.dart';
+export 'src/agent_adapters/claude_code_turn_end.dart';
 export 'src/baseline/baseline.dart';
 export 'src/baseline/baseline_file.dart';
 export 'src/baseline/baseline_matching.dart';

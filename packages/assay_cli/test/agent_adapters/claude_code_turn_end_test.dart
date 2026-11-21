@@ -1,0 +1,311 @@
+/// The agent adapter of Claude Code at turn end, in memory: the hook input
+/// and a gate result built by hand in, standard output, standard error and
+/// an exit code out.
+library;
+
+import 'dart:convert';
+
+import 'package:assay_cli/assay_cli.dart';
+import 'package:test/test.dart';
+
+import '../support/gate_inputs.dart';
+
+const _adapter = ClaudeCodeAdapter();
+
+/// The input Claude Code gives a hook of its event `Stop`, which runs when
+/// the agent has finished responding, with [more] added or in place of its
+/// fields. The fields are the ones its hook documentation names.
+String _hookInput([Map<String, Object?> more = const {}]) => jsonEncode({
+  'session_id': 'abc123',
+  'transcript_path': '/Users/someone/.claude/projects/p/abc123.jsonl',
+  'cwd': '/work/project',
+  'permission_mode': 'default',
+  'hook_event_name': 'Stop',
+  'stop_hook_active': false,
+  'last_assistant_message': 'I have completed the refactoring.',
+  'background_tasks': <Object?>[],
+  'session_crons': <Object?>[],
+  ...more,
+});
+
+/// The same input without the field named [field].
+String _hookInputWithout(String field) => jsonEncode(
+  (jsonDecode(_hookInput()) as Map<String, Object?>)..remove(field),
+);
+
+/// Matches the [FormatException] of an input that is not a turn-end input,
+/// whose message [message] matches.
+Matcher _malformed(Object message) => throwsA(
+  isA<FormatException>().having((e) => e.message, 'message', message),
+);
+
+/// What [answer] holds on standard output, read as the one JSON object a
+/// hook of Claude Code may print there.
+Map<String, Object?> _jsonOf(HookAnswer answer) {
+  expect(answer.out, endsWith('}\n'));
+  expect(answer.out.trim(), isNot(contains('\n')));
+  return jsonDecode(answer.out) as Map<String, Object?>;
+}
+
+/// A gate result that fails on a blocking violation in a changed file.
+AssayResult _failing() => decideGate(
+  gateInput(
+    files: [judged('lib/a.dart')],
+    changedFiles: ['lib/a.dart'],
+    violations: [violationIn('lib/a.dart')],
+  ),
+).result;
+
+/// A gate result that passes with an advisory violation in a changed file,
+/// which [delivered] says was handed over before, or was not.
+AssayResult _passing({bool delivered = false}) {
+  final input = gateInput(
+    files: [judged('lib/a.dart')],
+    changedFiles: ['lib/a.dart'],
+    violations: [advisoryIn('lib/a.dart')],
+  );
+  if (!delivered) return decideGate(input).result;
+  return decideGate(
+    gateInput(
+      files: [judged('lib/a.dart')],
+      changedFiles: ['lib/a.dart'],
+      violations: [advisoryIn('lib/a.dart')],
+      delivered: decideGate(input).delivered,
+    ),
+  ).result;
+}
+
+void main() {
+  group('what the agent adapter of Claude Code answers at turn end', () {
+    test('to a gate that fails: exit code 0 and a JSON object that blocks '
+        'the stop with the message as its reason, so that the agent does '
+        'not stop and sees the message', () {
+      final result = _failing();
+
+      final answer = _adapter.answerTo(result);
+
+      expect(result.verdict, Verdict.fail);
+      expect(answer.exitCode, 0);
+      expect(answer.err, isEmpty);
+      expect(_jsonOf(answer), {
+        'decision': 'block',
+        'reason': result.gate?.message.text,
+      });
+      expect(
+        _jsonOf(answer)['reason'],
+        allOf(
+          startsWith('assay gate: FAIL - scope: changed files - 1 blocking'),
+          contains('lib/a.dart'),
+          contains('avoid_dynamic'),
+        ),
+      );
+    });
+
+    test('to a gate that passes with something new to hand over: exit '
+        'code 0 and a JSON object that carries the message as additional '
+        'context of the event, so that the agent sees it and goes on for '
+        'one round', () {
+      final result = _passing();
+
+      final answer = _adapter.answerTo(result);
+
+      expect(result.verdict, Verdict.pass);
+      expect(answer.exitCode, 0);
+      expect(answer.err, isEmpty);
+      expect(_jsonOf(answer), {
+        'hookSpecificOutput': {
+          'hookEventName': 'Stop',
+          'additionalContext': result.gate?.message.text,
+        },
+      });
+      expect(
+        result.gate?.message.text,
+        allOf(
+          startsWith('assay gate: PASS - scope: changed files - 0 blocking'),
+          contains('max_function_length'),
+        ),
+      );
+    });
+
+    test('to a gate that passes with nothing new: exit code 0 and no '
+        'output, so that the agent stops', () {
+      final result = _passing(delivered: true);
+
+      final answer = _adapter.answerTo(result);
+
+      expect(result.verdict, Verdict.pass);
+      expect(result.gate?.message.deliver, isFalse);
+      expect(answer.exitCode, 0);
+      expect(answer.out, isEmpty);
+      expect(answer.err, isEmpty);
+    });
+
+    test('when assay could not run: the error on standard error, nothing '
+        'on standard output, and an exit code that is neither 0, which '
+        'would say that the gate judged, nor 2, which blocks the stop', () {
+      final answer = _adapter.couldNotRun(
+        'The standard analysis command did not end within 300 seconds.',
+      );
+
+      expect(answer.exitCode, 3);
+      expect(answer.out, isEmpty);
+      expect(
+        answer.err,
+        'assay could not run: The standard analysis command did not end '
+        'within 300 seconds.\n',
+      );
+    });
+
+    test('to a configuration error: it is a gate that fails, so the agent '
+        'is blocked with the error, its file and its key as the message', () {
+      final result = decideGate(
+        gateInput(analysisConfigurationErrors: [configurationError]),
+      ).result;
+
+      final answer = _adapter.answerTo(result);
+
+      expect(answer.exitCode, 0);
+      expect(answer.err, isEmpty);
+      expect(_jsonOf(answer).keys, ['decision', 'reason']);
+      expect(_jsonOf(answer), containsPair('decision', 'block'));
+      expect(
+        _jsonOf(answer)['reason'],
+        allOf(
+          startsWith('assay gate: FAIL'),
+          contains('analysis_options.yaml'),
+          contains('assay.rules.avoid_dynamic.max'),
+          contains(
+            'The rule `avoid_dynamic` has no rule parameter named `max`.',
+          ),
+        ),
+      );
+    });
+
+    test('within the budget of about 8,000 characters, and so within the '
+        'cap of 10,000 that the protocol puts on additional context, for '
+        'both answers', () {
+      const files = ['lib/a.dart', 'lib/b.dart'];
+      List<ResultViolation> many({required bool blocking}) => [
+        for (var index = 0; index < 600; index++)
+          blocking
+              ? violationIn(files[index % 2], line: index + 1)
+              : advisoryIn(files[index % 2], line: index + 1),
+      ];
+      AssayResult resultOf(List<ResultViolation> violations) => decideGate(
+        gateInput(
+          files: files.map(judged).toList(),
+          changedFiles: files,
+          violations: violations,
+        ),
+      ).result;
+
+      final block = _jsonOf(_adapter.answerTo(resultOf(many(blocking: true))));
+      final handOver = _jsonOf(
+        _adapter.answerTo(resultOf(many(blocking: false))),
+      );
+
+      final reason = block['reason']! as String;
+      final context =
+          (handOver['hookSpecificOutput']!
+                  as Map<String, Object?>)['additionalContext']!
+              as String;
+      for (final text in [reason, context]) {
+        expect(text, contains('more in the full report'));
+        expect(text.length, lessThanOrEqualTo(8000));
+        expect(text.length, greaterThan(7000));
+      }
+    });
+
+    test('with a message that holds quotes, line breaks and characters '
+        'outside ASCII as one JSON object on one line', () {
+      const message = 'Do not write "dynamic" here:\n\tça va — 日本語 \\ done.';
+      final result = decideGate(
+        gateInput(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+          violations: [violationIn('lib/a.dart', message: message)],
+        ),
+      ).result;
+
+      final answer = _adapter.answerTo(result);
+
+      expect(_jsonOf(answer)['reason'], contains(message));
+    });
+  });
+
+  group("what Claude Code's hook input at turn end says", () {
+    test('the session, the directory the agent works in, and that the '
+        'agent is not continuing because of an earlier block', () {
+      final turnEnd = _adapter.readTurnEnd(_hookInput());
+
+      expect(turnEnd.session, 'abc123');
+      expect(turnEnd.workingDirectory, '/work/project');
+      expect(turnEnd.alreadyContinuing, isFalse);
+    });
+
+    test('that the agent is already continuing because of an earlier '
+        'block', () {
+      final turnEnd = _adapter.readTurnEnd(
+        _hookInput({'stop_hook_active': true}),
+      );
+
+      expect(turnEnd.alreadyContinuing, isTrue);
+    });
+
+    test('is read without the fields the judgement does not need: the '
+        'directory and whether the agent is continuing', () {
+      final turnEnd = _adapter.readTurnEnd(
+        jsonEncode({'session_id': 'abc123', 'hook_event_name': 'Stop'}),
+      );
+
+      expect(turnEnd.session, 'abc123');
+      expect(turnEnd.workingDirectory, isNull);
+      expect(turnEnd.alreadyContinuing, isFalse);
+    });
+
+    test('is malformed when it is not a JSON object', () {
+      expect(
+        () => _adapter.readTurnEnd(''),
+        _malformed(startsWith('The hook input is not JSON')),
+      );
+      expect(
+        () => _adapter.readTurnEnd('[]'),
+        _malformed('The hook input is not a JSON object'),
+      );
+    });
+
+    test('is malformed without a session identifier: nothing else says '
+        'whose change is judged', () {
+      expect(
+        () => _adapter.readTurnEnd(_hookInputWithout('session_id')),
+        _malformed('The hook input has no `session_id`'),
+      );
+      expect(
+        () => _adapter.readTurnEnd(_hookInput({'session_id': ''})),
+        _malformed('The hook input names an empty `session_id`'),
+      );
+      expect(
+        () => _adapter.readTurnEnd(_hookInput({'session_id': 7})),
+        _malformed('The hook input has a `session_id` that is not a text'),
+      );
+    });
+
+    test('is malformed when it is the input of another event', () {
+      expect(
+        () => _adapter.readTurnEnd(
+          _hookInput({'hook_event_name': 'PostToolUse'}),
+        ),
+        _malformed(
+          'The hook input is the one of the event `PostToolUse`, and not of '
+          '`Stop`',
+        ),
+      );
+      expect(
+        () => _adapter.readTurnEnd(_hookInputWithout('hook_event_name')),
+        _malformed(
+          'The hook input is the one of the event `null`, and not of `Stop`',
+        ),
+      );
+    });
+  });
+}
