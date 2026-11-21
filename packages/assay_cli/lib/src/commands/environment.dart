@@ -1,7 +1,7 @@
 import 'package:assay/assay.dart';
 
-/// What a command is run with: where it runs, where it writes and the rules
-/// it judges with.
+/// What a command is run with: where it runs, where it writes, the rules it
+/// judges with and its clock.
 final class CommandEnvironment {
   /// Creates the environment of one run of the command-line program.
   const CommandEnvironment({
@@ -11,6 +11,7 @@ final class CommandEnvironment {
     required this.outIsTerminal,
     required this.noColour,
     required this.rules,
+    this.now = DateTime.now,
   });
 
   /// The directory the command runs in: the project root.
@@ -31,4 +32,8 @@ final class CommandEnvironment {
 
   /// The rules the commands judge with.
   final RuleRegistry rules;
+
+  /// The moment a command takes for now: what a growth record of the
+  /// baseline is dated with.
+  final DateTime Function() now;
 }

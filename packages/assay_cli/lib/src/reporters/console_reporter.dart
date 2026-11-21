@@ -56,7 +56,7 @@ final class ConsoleReporter implements Reporter {
     final byFile = _violationsByFile(_listed(result));
     final legend = _Legend.of(byFile.values.expand((inFile) => inFile));
     final blocks = [
-      _head(result),
+      head(result),
       ?style.configurationErrors([
         for (final error in result.configuration.errors)
           (file: error.file, key: error.key, message: error.message),
@@ -122,8 +122,10 @@ final class ConsoleReporter implements Reporter {
     return '$verdict  ${style.joined(counts)}';
   }
 
-  /// The first line, and the rules that are switched off below it.
-  String _head(AssayResult result) {
+  /// The first line of [result], and the rules that are switched off below
+  /// it: the command, the adopted preset, the number of rules that are on
+  /// and the number of files judged.
+  String head(AssayResult result) {
     final configuration = result.configuration;
     final preset = configuration.preset;
     final files = ConsoleStyle.count(result.filesJudged, 'file');

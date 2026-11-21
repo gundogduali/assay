@@ -61,8 +61,13 @@ final class Engine {
   /// the scope of the result is the paths; otherwise it is the project.
   /// [command] is the name of the command the judgement is made for.
   ///
-  /// When [configuration] is in error, nothing is judged: the result names
-  /// the configuration errors, holds no file and fails.
+  /// [otherConfigurationErrors] are the configuration errors that something
+  /// else than the configuration reader found, such as a baseline file that
+  /// cannot be read.
+  ///
+  /// When [configuration] is in error, or there is another configuration
+  /// error, nothing is judged: the result names the configuration errors,
+  /// holds no file and fails.
   ///
   /// Throws a [StateError] when [configuration] switches on a rule that
   /// [rules] does not have.
@@ -71,6 +76,7 @@ final class Engine {
     Configuration configuration, {
     List<String> paths = const [],
     String command = 'check',
+    List<ResultConfigurationError> otherConfigurationErrors = const [],
   }) async {
     final scope = paths.isEmpty ? ResultScope.project : ResultScope.paths;
     final resultConfiguration = ResultConfiguration(
@@ -87,9 +93,10 @@ final class Engine {
             key: error.key,
             message: error.message,
           ),
+        ...otherConfigurationErrors,
       ],
     );
-    if (configuration.hasErrors) {
+    if (resultConfiguration.errors.isNotEmpty) {
       return AssayResult(
         command: command,
         scope: scope,

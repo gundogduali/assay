@@ -1,11 +1,13 @@
 /// The command-line host of assay: its own engine, the result it builds, the
-/// reporters and the commands; and for the gate the second engine, the
+/// reporters, the baseline and the commands; and for the gate the second engine, the
 /// decision with its message, the per-session store with the moment a
 /// session was first observed, and the changed files from git.
 library;
 
 export 'src/baseline/baseline.dart';
+export 'src/baseline/baseline_file.dart';
 export 'src/baseline/baseline_matching.dart';
+export 'src/baseline/baseline_run.dart';
 export 'src/changes/changed_files_source.dart';
 export 'src/changes/git_changed_files.dart';
 export 'src/command_runner.dart';

@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:assay_cli/src/baseline/baseline.dart';
+import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/commands/version_agreement.dart';
@@ -58,6 +60,50 @@ abstract class AssayCommand extends Command<int> {
     );
     if (agreement.warning case final warning?) environment.err.writeln(warning);
     return agreement;
+  }
+
+  /// Whether assay's engine, the one engine of this command, is responsible
+  /// for the rule named [rule]: it is for the rules the program judges
+  /// with, switched on or not. An entry of the baseline for any other rule,
+  /// such as an SDK lint, is not this command's to remove.
+  bool ownEngineJudges(String rule) => environment.rules.find(rule) != null;
+
+  /// Reads [file], the baseline file of the project.
+  ///
+  /// The baseline is `null` for a project without a baseline file. A file
+  /// that cannot be read is a configuration error, which is returned and
+  /// not thrown: with it nothing is judged, and the file is never taken for
+  /// an empty baseline.
+  ({Baseline? baseline, List<ResultConfigurationError> errors}) readBaseline(
+    BaselineFile file,
+  ) {
+    try {
+      return (baseline: file.read(), errors: const []);
+    } on BaselineException catch (exception) {
+      return (
+        baseline: null,
+        errors: [
+          ResultConfigurationError(
+            file: Baseline.fileName,
+            key: null,
+            message: exception.message,
+          ),
+        ],
+      );
+    }
+  }
+
+  /// Writes [baseline] to [file], and returns `null`, or what to tell the
+  /// person when the file cannot be written.
+  String? writeBaseline(BaselineFile file, Baseline baseline) {
+    try {
+      file.write(baseline);
+      return null;
+    } on FileSystemException catch (exception) {
+      final cause = exception.osError?.message ?? '';
+      return 'assay could not write the baseline to `${Baseline.fileName}`: '
+          '${exception.message}${cause.isEmpty ? '' : ' ($cause)'}.';
+    }
   }
 
   /// Writes [result] with each of [targets], the values of a `--reporter`
