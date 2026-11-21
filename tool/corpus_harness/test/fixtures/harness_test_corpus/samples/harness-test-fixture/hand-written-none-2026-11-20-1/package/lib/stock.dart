@@ -43,4 +43,7 @@ class Stock {
 
   /// The value of the whole stock.
   int value() => throw UnimplementedError();
+
+  /// How many of [article] there are, or zero.
+  int held(String article) => _counts[article] == null ? 0 : _counts[article]!;
 }

@@ -1,13 +1,13 @@
 # Harness test fixture: adjudications of a hand-written file. Two of its
 # reports are left without one, so that a run has something to list.
 adjudications:
-  - fingerprint: e45701483f25cdd5c12fb9473384ea6c02312757027bb4ad94ec8134313a91dc
+  - fingerprint: 8b1cc2c21b61006ea934168974b0f3b4dc4f626e184c2c03d8b690da38c7cf80
     rule: avoid_non_null_assertion
     file: lib/stock.dart
-    line: 42
-    text: "int remarkLength() => remark == null ? 0 : remark!.length;"
+    line: 48
+    text: "int held(String article) => _counts[article] == null ? 0 : _counts[article]!;"
     verdict: false_positive
-    note: The value was compared with null in the same expression.
+    note: The entry was compared with null in the same expression.
     adjudicated_by: harness-test-fixture
     adjudicated_on: 2026-11-20
   - fingerprint: bc22ecc1bddea661930c98970f1abb9480b77dae3848b35ce781868aaef76cc7
