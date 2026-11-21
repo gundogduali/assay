@@ -4,6 +4,7 @@
 /// session was first observed, and the changed files from git.
 library;
 
+export 'src/baseline/baseline.dart';
 export 'src/changes/changed_files_source.dart';
 export 'src/changes/git_changed_files.dart';
 export 'src/command_runner.dart';
