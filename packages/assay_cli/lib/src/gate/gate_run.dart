@@ -15,6 +15,7 @@ import 'package:assay_cli/src/second_engine/second_engine.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 import 'package:meta/meta.dart';
+import 'package:path/path.dart' as p;
 
 /// The gate, run on a project: what ties the two engines, the decision and
 /// the full report together.
@@ -266,7 +267,7 @@ final class Gate {
   static String? _repositoryAbove(String root) {
     var directory = Directory(root).absolute;
     while (true) {
-      final candidate = '${directory.path}${Platform.pathSeparator}.git';
+      final candidate = p.join(directory.path, '.git');
       if (FileSystemEntity.typeSync(candidate) !=
           FileSystemEntityType.notFound) {
         return candidate;

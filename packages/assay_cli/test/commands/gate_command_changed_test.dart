@@ -435,6 +435,16 @@ void main() {
       expect(run.err, contains('Usage: assay gate [arguments]'));
     });
 
+    test('exits with 2 when the session it is given has no name', () async {
+      final root = await _project();
+
+      final run = await runGate(root, [..._changed, '--session', '']);
+
+      expect(run.exitCode, 2);
+      expect(run.out, isEmpty);
+      expect(run.err, startsWith('`--session` names no session.'));
+    });
+
     test('exits with 2 when a session is named for the project '
         'judgement, which is of no session', () async {
       final root = await _project();

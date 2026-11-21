@@ -56,8 +56,8 @@ final class GateCommand extends AssayCommand {
 
   @override
   String get description =>
-      "Judges the project with assay's rules, the SDK lints and the "
-      'compiler: the gate.';
+      'The gate: judges the project, or the changed files of a session, '
+      "with assay's rules, the SDK lints and the compiler.";
 
   @override
   Future<int> run() async {

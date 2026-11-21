@@ -240,6 +240,47 @@ void main() {
     });
   });
 
+  group('gate --scope changed, in a repository with no commit yet,', () {
+    test('judges every file of the project, since nothing existed before, '
+        'and says so', () async {
+      final root = await temporaryProject({
+        'analysis_options.yaml': adoptsCore,
+        'lib/untouched.dart': assertion,
+        'lib/clean.dart': 'int one() => 1;\n',
+      });
+      ThrowawayRepository.at(root);
+
+      final byHand = await runGate(root, ['--scope', 'changed']);
+      final ofSession = await runGate(root, [
+        '--scope',
+        'changed',
+        '--session',
+        _session,
+      ]);
+
+      expect(byHand.exitCode, 1);
+      expect(
+        unbroken(byHand.out),
+        allOf(
+          contains('assay gate * core * 5 rules * 2 changed files '),
+          contains(
+            'Changed files: from git, in a repository with no commit, so '
+            'every file counts as changed, as no session is known. ',
+          ),
+        ),
+      );
+      expect(ofSession.exitCode, 1);
+      expect(
+        unbroken(ofSession.out),
+        contains(
+          'Changed files: from git, in a repository that had no commit when '
+          'the session `abc123` was first observed, so every file counts as '
+          'changed. ',
+        ),
+      );
+    });
+  });
+
   group('gate --scope changed, when git does not say which files '
       'changed,', () {
     test('exits with 3: no answer of git is never taken for no changed '
