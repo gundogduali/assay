@@ -1,0 +1,304 @@
+/// The command `gate` on a fixture project with both engines for real:
+/// assay's own engine, and the real standard analysis command with assay's
+/// plugin loaded by the analysis server.
+///
+/// The fixture adopts the core preset through its development variant,
+/// raises the SDK lint `unawaited_futures` to a warning and switches on
+/// `prefer_single_quotes` at info. It is clean apart from a blocking
+/// violation in `lib/untouched.dart`, which no test changes. Each test
+/// judges a copy of it in a temporary directory outside the project, as it
+/// is or as a throwaway repository.
+///
+/// These tests are slow: they start the standard analysis command, and the
+/// analysis server compiles assay's plugin when it sees the copy first.
+@Tags(['slow'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:assay_cli/assay_cli.dart';
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import '../support/fixtures.dart';
+import '../support/gate_runs.dart';
+import '../support/throwaway_repository.dart';
+
+const _fixture = 'gate_project';
+
+const _session = 'abc123';
+
+const _ofSession = [
+  '--scope',
+  'changed',
+  '--session',
+  _session,
+  '--reporter',
+  'json',
+];
+
+/// A file whose future nobody awaits: a violation of the SDK lint that the
+/// fixture raises to a warning, at 4:3.
+const _unawaited =
+    'Future<void> save() async {}\n'
+    '\n'
+    'Future<void> run() async {\n'
+    '  save();\n'
+    '}\n';
+
+/// A file with double quotes: a violation of the SDK lint at info, at 1:18.
+const _doubleQuotes = 'const greeting = "hello";\n';
+
+/// A copy of the fixture project in a temporary directory, with its
+/// packages resolved, and its root directory. The directory is deleted
+/// when the test is over.
+///
+/// Every copy is at the same path. The analysis server compiles assay's
+/// plugin once for each project root it sees, which takes ten seconds and
+/// more, and keeps what it compiled: at a path of its own each test would
+/// pay that again. The path is one for this checkout of assay, so that the
+/// tests of two checkouts can run at the same time.
+Future<String> _copyOfFixture() async {
+  final checkout = sha256.convert(utf8.encode(packageRoot())).toString();
+  final copy = Directory(
+    p.join(
+      Directory.systemTemp.resolveSymbolicLinksSync(),
+      'assay_gate_fixture_${checkout.substring(0, 12)}',
+    ),
+  );
+  if (copy.existsSync()) copy.deleteSync(recursive: true);
+  addTearDown(() => copy.deleteSync(recursive: true));
+
+  final fixture = fixtureProject(_fixture);
+  // The copy names by their absolute paths what the fixture names by paths
+  // relative to itself.
+  String absolute(String relative) =>
+      p.normalize(p.join(fixture, p.joinAll(p.posix.split(relative))));
+  const presets = '../../../../assay_lints';
+  const variant = '../../../../../development_variants/core.yaml';
+  final files = {
+    'pubspec.yaml': (String text) =>
+        text.replaceFirst('path: $presets', 'path: ${absolute(presets)}'),
+    'analysis_options.yaml': (String text) =>
+        text.replaceFirst('include: $variant', 'include: ${absolute(variant)}'),
+    'lib/clean.dart': (String text) => text,
+    'lib/untouched.dart': (String text) => text,
+  };
+  for (final MapEntry(key: file, value: adapted) in files.entries) {
+    final from = File(p.join(fixture, p.joinAll(p.posix.split(file))));
+    writeFile(copy.path, file, adapted(from.readAsStringSync()));
+  }
+  // Every package the fixture needs is one the workspace itself resolved.
+  final resolution = await Process.run(Platform.resolvedExecutable, [
+    'pub',
+    'get',
+    '--offline',
+  ], workingDirectory: copy.path);
+  if (resolution.exitCode != 0) {
+    fail('The copy of $_fixture did not resolve:\n${resolution.stderr}');
+  }
+  return copy.path;
+}
+
+/// Runs `gate` with [arguments] in the project at [root], with the real
+/// standard analysis command as the second engine.
+Future<GateRunOutcome> _gate(String root, List<String> arguments) => runGate(
+  root,
+  arguments,
+  secondEngine: (rules) => SecondEngine(rules: rules),
+);
+
+/// Records in the session ledger that the agent wrote [content] to the
+/// file of the project at [root] at [file], and writes it.
+void _agentWrites(String root, String file, String content) {
+  final existedBefore = File(
+    p.join(root, p.joinAll(p.posix.split(file))),
+  ).existsSync();
+  writeFile(root, file, content);
+  recordFileTouch(
+    projectRoot: root,
+    touch: FileTouch(
+      session: _session,
+      file: p.join(root, p.joinAll(p.posix.split(file))),
+      change: FileWritten(content: content, existedBefore: existedBefore),
+    ),
+    now: () => theDayOfTheGate,
+    git: hermeticGit,
+  );
+}
+
+/// The source files of the project at [root] with what they hold: every
+/// file outside `.dart_tool/`, the directory of the repository and the
+/// lockfile that resolving the packages writes.
+Map<String, String> _sourceOf(String root) => filesBelow(
+  root,
+  isLeftOut: (path) =>
+      path.startsWith('.dart_tool/') ||
+      path.startsWith('.git/') ||
+      path == 'pubspec.lock',
+);
+
+void main() {
+  group('gate --scope changed with both engines for real, in a project in '
+      'no repository,', () {
+    test('fails on a file of the session ledger with a blocking violation, '
+        'passes once the file is fixed, and never judges the file with a '
+        'blocking violation that the session did not touch', () async {
+      final root = await _copyOfFixture();
+      _agentWrites(root, 'lib/feature.dart', assertion);
+
+      final failing = await _gate(root, _ofSession);
+      _agentWrites(root, 'lib/feature.dart', assertionFixed);
+      final passing = await _gate(root, _ofSession);
+
+      expect(failing.err, isEmpty);
+      expect(failing.exitCode, 1);
+      expect(
+        failing.result,
+        containsPair('failedBecause', ['blocking_violation']),
+      );
+      expect(filesOf(failing.result), ['lib/feature.dart judged changed']);
+      expect(violationsOf(failing.result), [
+        'blocking assay avoid_non_null_assertion lib/feature.dart:1:35',
+      ]);
+      expect(passing.exitCode, 0);
+      expect(filesOf(passing.result), ['lib/feature.dart judged changed']);
+      expect(violationsOf(passing.result), isEmpty);
+      expect(messageOf(passing.result).deliver, isFalse);
+    });
+
+    test('fails on a changed file that does not compile and lists it as '
+        'not judged: its compile error is reported once, and no violation '
+        'in it', () async {
+      final root = await _copyOfFixture();
+      _agentWrites(root, 'lib/feature.dart', '$doesNotCompile$assertion');
+
+      final run = await _gate(root, _ofSession);
+
+      expect(run.exitCode, 1);
+      expect(run.result, containsPair('failedBecause', ['compile_error']));
+      expect(filesOf(run.result), ['lib/feature.dart not_judged changed']);
+      expect(
+        [
+          for (final error in run.result?['compileErrors'] as List<Object?>)
+            if (error case {
+              'file': final String file,
+              'code': final String code,
+              'range': {'startLine': final int line},
+            })
+              '$code $file:$line',
+        ],
+        ['expected_token lib/feature.dart:2'],
+      );
+      expect(violationsOf(run.result), isEmpty);
+    });
+
+    test('fails on a blocking SDK lint in a changed file, and reports an '
+        'advisory one without failing', () async {
+      final root = await _copyOfFixture();
+      _agentWrites(root, 'lib/greeting.dart', _doubleQuotes);
+
+      final advisory = await _gate(root, _ofSession);
+      _agentWrites(root, 'lib/saving.dart', _unawaited);
+      final blocking = await _gate(root, _ofSession);
+
+      expect(advisory.exitCode, 0);
+      expect(violationsOf(advisory.result), [
+        'advisory sdk prefer_single_quotes lib/greeting.dart:1:18',
+      ]);
+      expect(messageOf(advisory.result).deliver, isTrue);
+      expect(blocking.exitCode, 1);
+      expect(
+        blocking.result,
+        containsPair('failedBecause', ['blocking_violation']),
+      );
+      expect(violationsOf(blocking.result), [
+        'advisory sdk prefer_single_quotes lib/greeting.dart:1:18',
+        'blocking sdk unawaited_futures lib/saving.dart:4:3',
+      ]);
+    });
+
+    test('edits no source file: after a run that fails and one that '
+        'passes, the source files of the project are as they were', () async {
+      final root = await _copyOfFixture();
+      _agentWrites(root, 'lib/feature.dart', '$assertion$_doubleQuotes');
+      final before = _sourceOf(root);
+
+      final failing = await _gate(root, _ofSession);
+      final project = await _gate(root, ['--reporter', 'json']);
+
+      expect(failing.exitCode, 1);
+      expect(project.exitCode, 1);
+      expect(_sourceOf(root), before);
+      expect(before.keys, contains('lib/feature.dart'));
+    });
+  });
+
+  group('gate --scope changed with both engines for real, in a project in '
+      'a throwaway repository,', () {
+    test('fails on a file that differs from the session base and has a '
+        'blocking violation, passes once the file is fixed, and never '
+        'judges the committed file with a blocking violation', () async {
+      final root = await _copyOfFixture();
+      writeFile(root, '.gitignore', '.dart_tool/\n');
+      final repository = ThrowawayRepository.at(root)..commit();
+      // The session is first observed with what is checked out.
+      final before = await _gate(root, _ofSession);
+      repository.write('lib/clean.dart', assertion);
+
+      final failing = await _gate(root, _ofSession);
+      repository.write('lib/clean.dart', assertionFixed);
+      final passing = await _gate(root, _ofSession);
+
+      expect(before.exitCode, 0);
+      expect(filesOf(before.result), isEmpty);
+      expect(failing.err, isEmpty);
+      expect(failing.exitCode, 1);
+      expect(filesOf(failing.result), ['lib/clean.dart judged changed']);
+      expect(violationsOf(failing.result), [
+        'blocking assay avoid_non_null_assertion lib/clean.dart:1:35',
+      ]);
+      expect(passing.exitCode, 0);
+      expect(filesOf(passing.result), ['lib/clean.dart judged changed']);
+      expect(violationsOf(passing.result), isEmpty);
+    });
+  });
+
+  group('gate --scope project with both engines for real', () {
+    test('judges the file that no session touched too, and every '
+        'violation of both engines in the project', () async {
+      final root = await _copyOfFixture();
+      writeFile(root, 'lib/greeting.dart', _doubleQuotes);
+      writeFile(root, 'lib/saving.dart', _unawaited);
+
+      final run = await _gate(root, [
+        '--scope',
+        'project',
+        '--reporter',
+        'json',
+      ]);
+
+      expect(run.err, isEmpty);
+      expect(run.exitCode, 1);
+      expect(run.result, containsPair('scope', 'project'));
+      expect(run.result, containsPair('failedBecause', ['blocking_violation']));
+      expect(filesOf(run.result), [
+        'lib/clean.dart judged',
+        'lib/greeting.dart judged',
+        'lib/saving.dart judged',
+        'lib/untouched.dart judged',
+      ]);
+      expect(violationsOf(run.result), [
+        'advisory sdk prefer_single_quotes lib/greeting.dart:1:18',
+        'blocking sdk unawaited_futures lib/saving.dart:4:3',
+        'blocking assay avoid_non_null_assertion lib/untouched.dart:1:35',
+      ]);
+      expect(
+        fullReportOf(root, '.dart_tool/assay/reports/gate-project.txt'),
+        contains('assay gate * core (development variant) * 5 rules * 4 files'),
+      );
+    });
+  });
+}

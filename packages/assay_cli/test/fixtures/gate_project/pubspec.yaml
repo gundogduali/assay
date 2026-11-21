@@ -1,0 +1,14 @@
+name: gate_project
+description: >-
+  A fixture project for the gate with both engines for real. It is clean
+  apart from one blocking violation of a rule of assay in a file that no
+  test changes. The tests copy it to a temporary directory, change files
+  there and judge the change.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

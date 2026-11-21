@@ -1,0 +1,15 @@
+# This fixture adopts the core preset through its development variant, which
+# loads assay's plugin by path. It switches on two SDK lints of its own and
+# raises one of them to a warning, as a preset does for an SDK lint that is
+# blocking: `unawaited_futures` is blocking here and
+# `prefer_single_quotes` is advisory.
+include: ../../../../../development_variants/core.yaml
+
+analyzer:
+  errors:
+    unawaited_futures: warning
+
+linter:
+  rules:
+    prefer_single_quotes: true
+    unawaited_futures: true
