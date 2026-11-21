@@ -1,6 +1,6 @@
 # The development variant of the core preset of assay: the preset file
-# `packages/assay/lib/core.yaml`, with the plugin loaded by path instead of
-# by version.
+# `packages/assay_lints/lib/core.yaml`, with the plugin loaded by path
+# instead of by version.
 #
 # It exists for this repository only: for its fixture projects, which include
 # it by path. No package publishes it and a user's project never includes it.

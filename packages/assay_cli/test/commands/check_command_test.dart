@@ -93,7 +93,7 @@ check of the project: fail. 5 blocking, 0 advisory; 5 files judged, 0 not judged
     test('exits with 1 on a file whose compile errors a justified '
         'suppression names, and reports it as not judged', () async {
       final project = await temporaryProject({
-        'analysis_options.yaml': 'include: package:assay/core.yaml\n',
+        'analysis_options.yaml': 'include: package:assay_lints/core.yaml\n',
         'lib/broken.dart': '''
 // The generator is not run in this checkout.
 // ignore_for_file: undefined_identifier, undefined_function, return_of_invalid_type
@@ -152,7 +152,7 @@ String name() => 42;
         "not a preset replaces the preset's rule map", () async {
       final project = await temporaryProject({
         'analysis_options.yaml':
-            'include: [package:assay/core.yaml, local.yaml]\n',
+            'include: [package:assay_lints/core.yaml, local.yaml]\n',
         'local.yaml': '''
 plugins:
   assay:
@@ -182,7 +182,7 @@ plugins:
     test('exits with 2 and judges nothing when a hand-written file that is '
         "named like a preset replaces the preset's rule map", () async {
       for (final preset in [
-        'package:assay/core.yaml',
+        'package:assay_lints/core.yaml',
         developmentVariantAddress('core'),
       ]) {
         final project = await temporaryProject({
@@ -252,7 +252,7 @@ plugins:
         startsWith('configuration error: local.yaml: plugins.assay: '),
       );
       for (final run in [own, included]) {
-        expect(run.out, contains('`include: package:assay/core.yaml`'));
+        expect(run.out, contains('`include: package:assay_lints/core.yaml`'));
         expect(run.out, contains('`assay:` key'));
         expect(
           run.out,
@@ -769,7 +769,7 @@ plugins:
     test('creates the directory of a report file that is named relative '
         'to the project root', () async {
       final project = await temporaryProject({
-        'analysis_options.yaml': 'include: package:assay/core.yaml\n',
+        'analysis_options.yaml': 'include: package:assay_lints/core.yaml\n',
         'lib/clean.dart': 'int one() => 1;\n',
       });
 

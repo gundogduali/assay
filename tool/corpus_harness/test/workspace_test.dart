@@ -18,8 +18,8 @@ void main() {
     expect(_pubspecOf(packageRoot())['publish_to'], 'none');
   });
 
-  test('neither package of assay depends on the corpus harness, or keeps '
-      'the corpus inside it', () {
+  test('no package of assay depends on the corpus harness, or keeps the '
+      'corpus inside it', () {
     final packages = Directory(p.join(repositoryRoot(), 'packages'))
         .listSync()
         .whereType<Directory>()
@@ -27,7 +27,7 @@ void main() {
           (package) => File(p.join(package.path, 'pubspec.yaml')).existsSync(),
         )
         .toList();
-    expect(packages, hasLength(2));
+    expect(packages, hasLength(3));
 
     for (final package in packages) {
       final pubspec = _pubspecOf(package.path);

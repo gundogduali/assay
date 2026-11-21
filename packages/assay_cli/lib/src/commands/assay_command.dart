@@ -24,7 +24,9 @@ abstract class AssayCommand extends Command<int> {
   /// When they differ, one line on standard error says so; nothing else
   /// changes, and the exit code of the command stays its own.
   VersionAgreement versionAgreementWith(Project project) {
-    final agreement = VersionAgreement(project: project.resolvedAssayVersion);
+    final agreement = VersionAgreement(
+      project: project.resolvedAssayLintsVersion,
+    );
     if (agreement.warning case final warning?) environment.err.writeln(warning);
     return agreement;
   }

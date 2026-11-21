@@ -20,9 +20,9 @@ import 'package:yaml/yaml.dart';
 /// The reader touches no file system and reads no options file other than
 /// the root one, the files its `include:` chain reaches, and the preset that
 /// a file of a preset's name is compared with. It asks [readIncluded] for
-/// that preset by the address `package:assay/<preset>.yaml`, which is how
-/// both hosts hand it the preset file the `assay` package of the project
-/// ships.
+/// that preset by the address `package:assay_lints/<preset>.yaml`, which is
+/// how both hosts hand it the preset file the `assay_lints` package of the
+/// project ships.
 Configuration readConfiguration({
   required Uri optionsFile,
   required String text,
@@ -57,7 +57,7 @@ final class _FileKind {
 
   const _FileKind.other({this.namedLike}) : preset = null;
 
-  /// The preset the file is: the one the `assay` package ships, or a
+  /// The preset the file is: the one the `assay_lints` package ships, or a
   /// development variant of it. `null` for any other file.
   final AdoptedPreset? preset;
 
@@ -326,10 +326,10 @@ final class _Reading {
   /// What [file], whose content is [options], is to the reader, or `null`
   /// when that cannot be told, which is an error.
   ///
-  /// A preset is the file at `package:assay/<preset>.yaml`, which the
-  /// `assay` package ships. A development variant of a preset is a file of
-  /// the preset's name anywhere else whose content is identical to that
-  /// preset's apart from the source of the plugin. A file of a preset's name
+  /// A preset is the file at `package:assay_lints/<preset>.yaml`, which the
+  /// `assay_lints` package ships. A development variant of a preset is a
+  /// file of the preset's name anywhere else whose content is identical to
+  /// that preset's apart from the source of the plugin. A file of a preset's name
   /// whose content differs is not a preset, and neither is the project's own
   /// file.
   _FileKind? _kindOf(Uri file, YamlMap options) {

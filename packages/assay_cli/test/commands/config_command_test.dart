@@ -28,7 +28,7 @@ rule map: ${developmentVariantAddress('core')}
 
 versions:
   this program: assay_cli $assayVersion
-  the project resolves: assay $assayVersion
+  the project resolves: assay_lints $assayVersion
 
 excluded paths:
   assay.exclude: ["**/*.g.dart","**/*.freezed.dart","**/*.gen.dart","**/*.mocks.dart","**/app_localizations.dart","**/app_localizations_*.dart"]  (default)
@@ -93,10 +93,10 @@ configuration errors: none
       );
     });
 
-    test('names the preset a project adopts as package:assay/core.yaml, '
+    test('names the preset a project adopts as package:assay_lints/core.yaml, '
         'and does not call it a development variant', () async {
       final project = await temporaryProject({
-        'analysis_options.yaml': 'include: package:assay/core.yaml\n',
+        'analysis_options.yaml': 'include: package:assay_lints/core.yaml\n',
       });
 
       final run = await _config(project);
@@ -107,7 +107,7 @@ configuration errors: none
         startsWith(
           'options file: analysis_options.yaml\n'
           'preset: core\n'
-          'rule map: package:assay/core.yaml\n',
+          'rule map: package:assay_lints/core.yaml\n',
         ),
       );
       expect(run.out, contains('\nrules on:\n  avoid_dynamic  blocking\n'));
@@ -157,7 +157,7 @@ configuration errors: none
       final project = await temporaryProject({
         'analysis_options.yaml': 'include: options/team.yaml\n',
         'options/team.yaml': '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {allow_json_maps: sometimes}
@@ -182,7 +182,7 @@ assay:
         "over a preset's, and keeps the preset's rule map", () async {
       final project = await temporaryProject({
         'analysis_options.yaml': '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 plugins:
   assay:
     path: ../assay
@@ -194,7 +194,7 @@ plugins:
       final run = await _config(project);
 
       expect(run.exitCode, 2);
-      expect(run.out, contains('\nrule map: package:assay/core.yaml\n'));
+      expect(run.out, contains('\nrule map: package:assay_lints/core.yaml\n'));
       expect(run.out, contains('  suppression_requires_justification  '));
       expect(run.out, contains('\n  analysis_options.yaml: plugins.assay: '));
     });
@@ -204,7 +204,7 @@ plugins:
         "preset's rule map", () async {
       final project = await temporaryProject({
         'analysis_options.yaml':
-            'include: [package:assay/core.yaml, local.yaml]\n',
+            'include: [package:assay_lints/core.yaml, local.yaml]\n',
         'local.yaml': '''
 plugins:
   assay:
@@ -222,7 +222,7 @@ plugins:
         startsWith(
           'options file: analysis_options.yaml\n'
           'preset: core\n'
-          'rule map: package:assay/core.yaml\n',
+          'rule map: package:assay_lints/core.yaml\n',
         ),
       );
       expect(run.out, contains('\nrules on:\n  avoid_dynamic  blocking\n'));
@@ -243,8 +243,8 @@ plugins:
         "it is no preset, and the preset's rule map stays", () async {
       for (final (preset, head) in [
         (
-          'package:assay/core.yaml',
-          'preset: core\nrule map: package:assay/core.yaml\n',
+          'package:assay_lints/core.yaml',
+          'preset: core\nrule map: package:assay_lints/core.yaml\n',
         ),
         (
           developmentVariantAddress('core'),
@@ -277,7 +277,7 @@ plugins:
           endsWith(
             '\nconfiguration errors:\n'
             '  config/core.yaml: plugins.assay: This file is named like the '
-            'preset `core` but differs from `package:assay/core.yaml` in '
+            'preset `core` but differs from `package:assay_lints/core.yaml` in '
             'more than the source of the plugin, so it is not a preset and '
             'replaces the entry of the adopted preset `core`, which drops '
             'its rule map. Remove it, and switch a rule off or tune it '
@@ -332,15 +332,15 @@ plugins:
             '\nconfiguration errors:\n'
             '  $file: plugins.assay: $start, and only a preset carries a '
             '`plugins.assay` entry. Remove it, adopt a preset with '
-            '`include: package:assay/core.yaml`, and switch a rule off or '
-            'tune it under the top-level `assay:` key.\n',
+            '`include: package:assay_lints/core.yaml`, and switch a rule off '
+            'or tune it under the top-level `assay:` key.\n',
           ),
         );
       }
     });
 
     test('exits with 2 on a file named like a preset in a project that '
-        'has no assay package to compare it with', () async {
+        'has no assay_lints package to compare it with', () async {
       final project = await temporaryProject({
         'analysis_options.yaml':
             'include: ${developmentVariantAddress('core')}\n',
@@ -359,9 +359,9 @@ plugins:
           '  ${developmentVariantAddress('core')}: plugins.assay: This file '
           'is named like the preset `core`, and whether it is the '
           'development variant of that preset cannot be told: the preset '
-          '`package:assay/core.yaml` cannot be read to compare it with. '
-          'Add `assay` to the `dev_dependencies` of the project and fetch '
-          'its packages.\n',
+          '`package:assay_lints/core.yaml` cannot be read to compare it with. '
+          'Add `assay_lints` to the `dev_dependencies` of the project and '
+          'fetch its packages.\n',
         ),
       );
     });

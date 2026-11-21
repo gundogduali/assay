@@ -28,8 +28,11 @@ enum Preset {
   /// Every rule, with tight limits.
   strict;
 
-  /// The name of the package that ships the presets.
-  static const package = 'assay';
+  /// The name of the package that ships the presets. It holds the preset
+  /// files only and depends on no package, so that a project can depend on
+  /// it whatever else it depends on. It is not the `assay` package of the
+  /// rules and the plugin, which a project does not depend on.
+  static const package = 'assay_lints';
 
   /// The address of the preset file the package ships: what a project
   /// writes after `include:` to adopt the preset.
@@ -60,7 +63,7 @@ final class AdoptedPreset {
   final Uri file;
 
   /// Whether the file is the development variant of the preset: a file of
-  /// the preset's name that is not the one the `assay` package ships, and
+  /// the preset's name that is not the one the `assay_lints` package ships, and
   /// whose content is identical to that one's apart from the source of the
   /// plugin.
   final bool isDevelopmentVariant;

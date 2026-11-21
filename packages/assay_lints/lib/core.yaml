@@ -1,12 +1,17 @@
 # The core preset of assay: the blocking rules, and no SDK lint.
 #
-# A project adopts it with
+# A project adds `assay_lints` to its `dev_dependencies`, adopts the preset
+# with
 #
-#   include: package:assay/core.yaml
+#   include: package:assay_lints/core.yaml
 #
 # and tunes assay under the top-level `assay:` key of its own options file.
 # It never writes a `plugins.assay` entry of its own: that entry would replace
 # this one whole and drop the rule map below.
+#
+# The entry names the analyzer plugin, the `assay` package, in exactly the
+# version of this package. The analysis server fetches it into a resolution
+# of its own, so the project does not depend on `assay`.
 plugins:
   assay:
     version: 0.1.0-dev

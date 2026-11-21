@@ -7,9 +7,10 @@ import 'package:assay_cli/src/commands/version_agreement.dart';
 import 'package:assay_cli/src/project/project.dart';
 
 /// `config`: prints the configuration in effect, which is the one both hosts
-/// use: the preset, the version of the program and the version of assay the
-/// project resolves, the rules that are on and off, every rule parameter
-/// with the options file its value came from, and every configuration error.
+/// use: the preset, the version of the program and the version of
+/// `assay_lints` the project resolves, the rules that are on and off, every
+/// rule parameter with the options file its value came from, and every
+/// configuration error.
 ///
 /// It is the authoritative view of what assay judges with. The analyzer
 /// still lists a rule as enabled that the project switched off under the
@@ -82,7 +83,7 @@ final class _Printed {
     ].join('\n');
   }
 
-  /// The version of the program and the one of the `assay` package the
+  /// The version of the program and the one of the `assay_lints` package the
   /// project resolves, and what follows when they differ.
   String _versionsBlock() {
     final project = _versions.project;
@@ -91,9 +92,9 @@ final class _Printed {
       'versions:',
       '  this program: assay_cli ${_versions.program}',
       if (project == null)
-        '  the project resolves: no assay package'
+        '  the project resolves: no assay_lints package'
       else
-        '  the project resolves: assay $project',
+        '  the project resolves: assay_lints $project',
       if (consequence != null) '  They differ, $consequence',
     ].join('\n');
   }

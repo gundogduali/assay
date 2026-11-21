@@ -9,9 +9,14 @@ import 'package:path/path.dart' as p;
 String fixtureProject(String name) =>
     p.join(packageRoot(), 'test', 'fixtures', name);
 
-/// The root directory of assay's workspace, which holds both packages and
+/// The root directory of assay's workspace, which holds its packages and
 /// the development variants of the presets.
 String workspaceRoot() => p.dirname(p.dirname(packageRoot()));
+
+/// The root directory of the `assay_lints` package of this workspace, which
+/// ships the presets.
+String presetPackageRoot() =>
+    p.join(workspaceRoot(), 'packages', 'assay_lints');
 
 /// The address of the development variant of the preset named [preset], as
 /// `config` and a result name a file outside the project.

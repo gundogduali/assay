@@ -18,9 +18,9 @@ enum ConfigurationErrorKind {
   pluginEntryOutsidePreset,
 
   /// A file that is named like a preset and carries a `plugins.assay` entry
-  /// cannot be compared with that preset, because the preset the `assay`
-  /// package ships cannot be read. Whether the file is the development
-  /// variant of the preset is then unknown.
+  /// cannot be compared with that preset, because the preset the
+  /// `assay_lints` package ships cannot be read. Whether the file is the
+  /// development variant of the preset is then unknown.
   presetNotComparable,
 
   /// A key that the `assay:` key does not have.

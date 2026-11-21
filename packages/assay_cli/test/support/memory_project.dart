@@ -10,13 +10,13 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 
 /// The line by which the root options file of a memory project adopts the
-/// preset that the project's own `assay` package ships.
-const adoptsPreset = 'include: package:assay/core.yaml\n';
+/// preset that the project's own `assay_lints` package ships.
+const adoptsPreset = 'include: package:assay_lints/core.yaml\n';
 
-/// Where a memory project holds the preset file of its `assay` package: the
-/// file at the address `package:assay/core.yaml`, by its path relative to
-/// the project root.
-const presetPath = 'assay/lib/core.yaml';
+/// Where a memory project holds the preset file of its `assay_lints`
+/// package: the file at the address `package:assay_lints/core.yaml`, by its
+/// path relative to the project root.
+const presetPath = 'assay_lints/lib/core.yaml';
 
 /// The text of a preset file that switches on the rules named [rules].
 String presetOf(Iterable<String> rules) => [
@@ -31,9 +31,9 @@ String presetOf(Iterable<String> rules) => [
 /// A project made of [files]: the text of each file by its path relative to
 /// the project root, with forward slashes.
 ///
-/// The project has an `assay` package of its own among its packages, whose
-/// `core` preset switches on the rules named [rulesOn]: a test judges with
-/// rules that the preset of the real package does not hold. A project whose
+/// The project has an `assay_lints` package of its own among its packages,
+/// whose `core` preset switches on the rules named [rulesOn]: a test judges
+/// with rules that the preset of the real package does not hold. A project whose
 /// root options file is [adoptsPreset] has exactly those rules on.
 ///
 /// The files are resolved for real by the analyzer library, against the Dart
@@ -75,8 +75,8 @@ const _packageConfig = '''
       "languageVersion": "3.11"
     },
     {
-      "name": "assay",
-      "rootUri": "../assay/",
+      "name": "assay_lints",
+      "rootUri": "../assay_lints/",
       "packageUri": "lib/",
       "languageVersion": "3.11"
     },

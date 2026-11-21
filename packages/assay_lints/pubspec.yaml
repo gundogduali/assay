@@ -1,0 +1,10 @@
+name: assay_lints
+description: >-
+  The presets of assay: the options files a project includes to adopt
+  assay's rules. It holds no code and depends on no package.
+version: 0.1.0-dev
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0

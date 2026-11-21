@@ -108,15 +108,18 @@ final class Project {
   Exclusions exclusionsOf(Configuration configuration) =>
       _optionsFiles.exclusionsOf(configuration);
 
-  /// The version of the `assay` package the project resolves: the package
-  /// its preset and the analyzer plugin of its editor come from. It is the
-  /// version in the pubspec of the package that the analyzer finds for this
-  /// project at `package:assay/`, whatever the package's source is: a
-  /// version from the package repository, or a path.
+  /// The version of the `assay_lints` package the project resolves: the
+  /// package its preset comes from, and so the version of the analyzer
+  /// plugin of its editor, which every preset names in exactly its own
+  /// version. It is the version in the pubspec of the package that the
+  /// analyzer finds for this project at `package:assay_lints/`, whatever the
+  /// package's source is: a version from the package repository, or a path.
   ///
-  /// `null` when the project has no `assay` package among its packages, or
-  /// when the pubspec of the package cannot be read or states no version.
-  String? get resolvedAssayVersion {
+  /// `null` when the project has no `assay_lints` package among its
+  /// packages, or when the pubspec of the package cannot be read or states
+  /// no version. An `assay` package among the project's packages says
+  /// nothing here: a project does not adopt its preset from it.
+  String? get resolvedAssayLintsVersion {
     final library = pathOf(Preset.core.address);
     if (library == null) return null;
     // The file is in the package's library directory, directly below the

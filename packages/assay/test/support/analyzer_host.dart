@@ -104,11 +104,11 @@ final class AnalyzerHost extends AnalysisRuleTest {
     ]);
   }
 
-  /// Gives the project of the test the `assay` package among its packages,
-  /// with the preset named [name] in it: the file that the address
-  /// `package:assay/<name>.yaml` names then holds [content].
+  /// Gives the project of the test the `assay_lints` package among its
+  /// packages, with the preset named [name] in it: the file that the address
+  /// `package:assay_lints/<name>.yaml` names then holds [content].
   void shipPreset(String name, String content) {
-    newPackage('assay').addFile('lib/$name.yaml', content);
+    newPackage(Preset.package).addFile('lib/$name.yaml', content);
     writeTestPackageConfig2();
   }
 

@@ -6,9 +6,9 @@ void main() {
   final optionsFile = Uri.parse('file:///project/analysis_options.yaml');
   final rules = RuleRegistry(const [AvoidNonNullAssertion()]);
 
-  /// The preset file the `assay` package of these tests ships.
+  /// The preset file the `assay_lints` package of these tests ships.
   const presetFiles = {
-    'package:assay/core.yaml': '''
+    'package:assay_lints/core.yaml': '''
 plugins:
   assay:
     version: 0.1.0
@@ -42,7 +42,7 @@ plugins:
   }
 
   // The project of each test adopts a preset that switches the one rule on.
-  const adoptsPreset = 'include: package:assay/core.yaml\n';
+  const adoptsPreset = 'include: package:assay_lints/core.yaml\n';
 
   group('the excluded paths of a configuration', () {
     test('hold the generated files when the project sets no '

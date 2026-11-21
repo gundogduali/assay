@@ -6,9 +6,9 @@ void main() {
     test('says which rules are on, from the plugins.assay entry of the '
         'adopted preset', () {
       final configuration = _read(
-        'include: package:assay/recommended.yaml',
+        'include: package:assay_lints/recommended.yaml',
         files: {
-          'package:assay/recommended.yaml': '''
+          'package:assay_lints/recommended.yaml': '''
 plugins:
   assay:
     version: 0.1.0
@@ -23,7 +23,7 @@ plugins:
       expect(configuration.preset?.preset, Preset.recommended);
       expect(
         configuration.ruleMapFile,
-        Uri.parse('package:assay/recommended.yaml'),
+        Uri.parse('package:assay_lints/recommended.yaml'),
       );
       expect(_namesOf(configuration.rulesOn), ['avoid_dynamic', 'avoid_late']);
       expect(
@@ -35,9 +35,9 @@ plugins:
     test('is read as the analyzer reads it: a list switches every name on, '
         'a severity switches a rule on, false and disable do not', () {
       final asList = _read(
-        'include: package:assay/recommended.yaml',
+        'include: package:assay_lints/recommended.yaml',
         files: {
-          'package:assay/recommended.yaml': '''
+          'package:assay_lints/recommended.yaml': '''
 plugins:
   assay:
     path: ../assay
@@ -48,9 +48,9 @@ plugins:
         },
       );
       final asMap = _read(
-        'include: package:assay/recommended.yaml',
+        'include: package:assay_lints/recommended.yaml',
         files: {
-          'package:assay/recommended.yaml': '''
+          'package:assay_lints/recommended.yaml': '''
 plugins:
   assay:
     version: ^1.0.0
@@ -71,9 +71,10 @@ plugins:
     test('is the entry of the preset nearest the project, which replaces '
         'the one of a preset included before it whole', () {
       final configuration = _read(
-        'include: [package:assay/core.yaml, package:assay/recommended.yaml]',
+        'include: [package:assay_lints/core.yaml, '
+        'package:assay_lints/recommended.yaml]',
         files: {
-          'package:assay/core.yaml': '''
+          'package:assay_lints/core.yaml': '''
 plugins:
   assay:
     version: 0.1.0
@@ -81,7 +82,7 @@ plugins:
       avoid_dynamic: true
       avoid_non_null_assertion: true
 ''',
-          'package:assay/recommended.yaml': '''
+          'package:assay_lints/recommended.yaml': '''
 plugins:
   assay:
     version: 0.1.0
@@ -95,7 +96,7 @@ plugins:
       expect(configuration.preset?.preset, Preset.recommended);
       expect(
         configuration.ruleMapFile,
-        Uri.parse('package:assay/recommended.yaml'),
+        Uri.parse('package:assay_lints/recommended.yaml'),
       );
       expect(_namesOf(configuration.rulesOn), ['avoid_late']);
       expect(
@@ -107,16 +108,17 @@ plugins:
     test('is not replaced by an entry that names no plugin source, which '
         'the analyzer does not take as an entry', () {
       final configuration = _read(
-        'include: [package:assay/core.yaml, package:assay/recommended.yaml]',
+        'include: [package:assay_lints/core.yaml, '
+        'package:assay_lints/recommended.yaml]',
         files: {
-          'package:assay/core.yaml': '''
+          'package:assay_lints/core.yaml': '''
 plugins:
   assay:
     version: 0.1.0
     diagnostics:
       avoid_dynamic: true
 ''',
-          'package:assay/recommended.yaml': '''
+          'package:assay_lints/recommended.yaml': '''
 plugins:
   assay:
     diagnostics:
@@ -125,7 +127,10 @@ plugins:
         },
       );
 
-      expect(configuration.ruleMapFile, Uri.parse('package:assay/core.yaml'));
+      expect(
+        configuration.ruleMapFile,
+        Uri.parse('package:assay_lints/core.yaml'),
+      );
       expect(_namesOf(configuration.rulesOn), ['avoid_dynamic']);
     });
   });
@@ -134,14 +139,17 @@ plugins:
     test('is followed to a package: address', () {
       final asked = <String>[];
       final configuration = _read(
-        'include: package:assay/core.yaml',
-        files: {'package:assay/core.yaml': _core},
+        'include: package:assay_lints/core.yaml',
+        files: {'package:assay_lints/core.yaml': _core},
         asked: asked,
       );
 
       expect(configuration.errors, isEmpty);
-      expect(asked, ['package:assay/core.yaml']);
-      expect(configuration.ruleMapFile, Uri.parse('package:assay/core.yaml'));
+      expect(asked, ['package:assay_lints/core.yaml']);
+      expect(
+        configuration.ruleMapFile,
+        Uri.parse('package:assay_lints/core.yaml'),
+      );
       expect(_namesOf(configuration.rulesOn), [
         'avoid_dynamic',
         'avoid_non_null_assertion',
@@ -156,8 +164,8 @@ plugins:
         'include: config/team.yaml',
         files: {
           'config/team.yaml': 'include: shared/base.yaml',
-          'config/shared/base.yaml': 'include: package:assay/core.yaml',
-          'package:assay/core.yaml': _core,
+          'config/shared/base.yaml': 'include: package:assay_lints/core.yaml',
+          'package:assay_lints/core.yaml': _core,
         },
         asked: asked,
       );
@@ -166,7 +174,7 @@ plugins:
       expect(asked, [
         'config/team.yaml',
         'config/shared/base.yaml',
-        'package:assay/core.yaml',
+        'package:assay_lints/core.yaml',
       ]);
       expect(configuration.preset?.preset, Preset.core);
       expect(configuration.rulesOn, hasLength(3));
@@ -195,9 +203,9 @@ plugins:
       final configuration = _read(
         'include: [first.yaml, second.yaml]',
         files: {
-          'first.yaml': 'include: package:assay/core.yaml',
-          'second.yaml': 'include: package:assay/core.yaml',
-          'package:assay/core.yaml':
+          'first.yaml': 'include: package:assay_lints/core.yaml',
+          'second.yaml': 'include: package:assay_lints/core.yaml',
+          'package:assay_lints/core.yaml':
               '''
 $_core
 analyzer:
@@ -218,8 +226,8 @@ assay:
     test('with an address that is no address is a configuration error and '
         'does not stop the read', () {
       final configuration = _read(
-        'include: ["::", package:assay/core.yaml]',
-        files: {'package:assay/core.yaml': _core},
+        'include: ["::", package:assay_lints/core.yaml]',
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       final error = configuration.errors.single;
@@ -233,9 +241,9 @@ assay:
         'file is not read', () {
       final asked = <String>[];
       final configuration = _read(
-        'include: package:assay/core.yaml',
+        'include: package:assay_lints/core.yaml',
         files: {
-          'package:assay/core.yaml': _core,
+          'package:assay_lints/core.yaml': _core,
           'lib/analysis_options.yaml': '''
 assay:
   rules:
@@ -245,16 +253,16 @@ assay:
         asked: asked,
       );
 
-      expect(asked, ['package:assay/core.yaml']);
+      expect(asked, ['package:assay_lints/core.yaml']);
       expect(configuration.rule('avoid_dynamic')?.state.value, RuleState.on);
     });
   });
 
   group('the adopted preset', () {
-    test('is named for each of the three presets the assay package '
+    test('is named for each of the three presets the assay_lints package '
         'ships', () {
       for (final preset in Preset.values) {
-        final address = 'package:assay/${preset.name}.yaml';
+        final address = 'package:assay_lints/${preset.name}.yaml';
         final configuration = _read(
           'include: $address',
           files: {address: _core},
@@ -275,14 +283,17 @@ assay:
       final configuration = _read(
         'include: ../../presets/strict.yaml',
         files: {
-          'package:assay/strict.yaml': _core,
+          'package:assay_lints/strict.yaml': _core,
           '../../presets/strict.yaml': _coreByPath,
         },
         asked: asked,
       );
 
       // The reader asks for the preset the package ships, to compare.
-      expect(asked, ['../../presets/strict.yaml', 'package:assay/strict.yaml']);
+      expect(asked, [
+        '../../presets/strict.yaml',
+        'package:assay_lints/strict.yaml',
+      ]);
 
       expect(configuration.errors, isEmpty);
       expect(configuration.preset?.preset, Preset.strict);
@@ -297,7 +308,7 @@ assay:
         'preset: its entry is a configuration error', () {
       final configuration = _read(
         'include: team.yaml',
-        files: {'package:assay/core.yaml': _core, 'team.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core, 'team.yaml': _core},
       );
 
       final error = configuration.errors.single;
@@ -320,7 +331,7 @@ assay:
         final configuration = _read(
           'include: config/core.yaml',
           files: {
-            'package:assay/core.yaml': _core,
+            'package:assay_lints/core.yaml': _core,
             'config/core.yaml': variant,
           },
         );
@@ -344,14 +355,14 @@ assay:
         final alone = _read(
           'include: config/core.yaml',
           files: {
-            'package:assay/core.yaml': _core,
+            'package:assay_lints/core.yaml': _core,
             'config/core.yaml': handWritten,
           },
         );
         final overThePreset = _read(
-          'include: [package:assay/core.yaml, config/core.yaml]',
+          'include: [package:assay_lints/core.yaml, config/core.yaml]',
           files: {
-            'package:assay/core.yaml': _core,
+            'package:assay_lints/core.yaml': _core,
             'config/core.yaml': handWritten,
           },
         );
@@ -369,7 +380,7 @@ assay:
             error.message,
             startsWith(
               'This file is named like the preset `core` but differs from '
-              '`package:assay/core.yaml` in more than the source of the '
+              '`package:assay_lints/core.yaml` in more than the source of the '
               'plugin, so it is not a preset',
             ),
           );
@@ -387,8 +398,8 @@ assay:
         'cannot be read to compare it with, and never a preset', () {
       for (final shipped in [
         const <String, String>{},
-        {'package:assay/core.yaml': 'plugins: [unclosed'},
-        {'package:assay/core.yaml': '- a list\n'},
+        {'package:assay_lints/core.yaml': 'plugins: [unclosed'},
+        {'package:assay_lints/core.yaml': '- a list\n'},
       ]) {
         final configuration = _read(
           'include: config/core.yaml',
@@ -399,8 +410,14 @@ assay:
         expect(error.kind, ConfigurationErrorKind.presetNotComparable);
         expect(error.file, Uri.parse('config/core.yaml'));
         expect(error.key, 'plugins.assay');
-        expect(error.message, contains('`package:assay/core.yaml`'));
-        expect(error.message, contains('`dev_dependencies`'));
+        expect(error.message, contains('`package:assay_lints/core.yaml`'));
+        expect(
+          error.message,
+          endsWith(
+            'Add `assay_lints` to the `dev_dependencies` of the project and '
+            'fetch its packages.',
+          ),
+        );
         expect(configuration.preset, isNull);
         expect(configuration.rulesOn, isEmpty);
         expect(configuration.rulesOff, isEmpty);
@@ -411,16 +428,16 @@ assay:
         'other, when it has no plugins.assay entry', () {
       final asked = <String>[];
       final configuration = _read(
-        'include: [package:assay/core.yaml, config/core.yaml]',
+        'include: [package:assay_lints/core.yaml, config/core.yaml]',
         files: {
-          'package:assay/core.yaml': _core,
+          'package:assay_lints/core.yaml': _core,
           'config/core.yaml': 'linter:\n  rules: [avoid_print]\n',
         },
         asked: asked,
       );
 
       expect(configuration.errors, isEmpty);
-      expect(asked, ['package:assay/core.yaml', 'config/core.yaml']);
+      expect(asked, ['package:assay_lints/core.yaml', 'config/core.yaml']);
       expect(configuration.preset?.isDevelopmentVariant, isFalse);
     });
   });
@@ -429,8 +446,8 @@ assay:
     test('leaves every rule parameter at its default, which comes from no '
         'file', () {
       final configuration = _read(
-        'include: package:assay/core.yaml',
-        files: {'package:assay/core.yaml': _core},
+        'include: package:assay_lints/core.yaml',
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       final values =
@@ -452,12 +469,12 @@ assay:
         'file as its origin', () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {allow_json_maps: false, exclude: ["lib/interop/**"]}
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       expect(configuration.errors, isEmpty);
@@ -483,14 +500,14 @@ assay:
 ''';
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
     no_placeholder_implementation: {markers: [XXX]}
 ''',
-        files: {'package:assay/core.yaml': preset},
+        files: {'package:assay_lints/core.yaml': preset},
       );
-      final presetFile = Uri.parse('package:assay/core.yaml');
+      final presetFile = Uri.parse('package:assay_lints/core.yaml');
 
       expect(configuration.errors, isEmpty);
       final placeholder = configuration
@@ -509,12 +526,12 @@ assay:
         'them', () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
     no_placeholder_implementation: {markers: [XXX], exclude: ["tool/**"]}
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       final parameters = configuration
@@ -535,12 +552,12 @@ assay:
         'on', () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {enabled: false}
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       expect(configuration.errors, isEmpty);
@@ -560,12 +577,12 @@ assay:
         'configuration error that names the preset which does', () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_late: {enabled: true}
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       final error = configuration.errors.single;
@@ -583,12 +600,12 @@ assay:
     test('set to true for a rule the preset contains changes nothing', () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {enabled: true}
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       expect(configuration.errors, isEmpty);
@@ -599,12 +616,12 @@ assay:
         'nothing', () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_late: {enabled: false}
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       expect(configuration.errors, isEmpty);
@@ -619,12 +636,12 @@ assay:
   group('a configuration error, with its file and its key, is', () {
     Configuration readWithRules(String rules) => _read(
       '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
 $rules
 ''',
-      files: {'package:assay/core.yaml': _core},
+      files: {'package:assay_lints/core.yaml': _core},
     );
 
     test('a rule name that no known rule has', () {
@@ -668,13 +685,13 @@ $rules
     });
 
     test('a section of the wrong type', () {
-      const preset = {'package:assay/core.yaml': _core};
+      const preset = {'package:assay_lints/core.yaml': _core};
       final noMap = _read('''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay: 3
 ''', files: preset).errors.single;
       final noRuleMap = _read('''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules: [avoid_dynamic]
 ''', files: preset).errors.single;
@@ -688,11 +705,11 @@ assay:
     test('a key the assay: key does not have', () {
       final error = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   exlude: ["lib/legacy/**"]
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       ).errors.single;
 
       expect(error.kind, ConfigurationErrorKind.unknownKey);
@@ -702,9 +719,9 @@ assay:
 
     test('reported for the included file it is written in', () {
       final error = _read(
-        'include: [package:assay/core.yaml, config/team.yaml]',
+        'include: [package:assay_lints/core.yaml, config/team.yaml]',
         files: {
-          'package:assay/core.yaml': _core,
+          'package:assay_lints/core.yaml': _core,
           'config/team.yaml': '''
 assay:
   rules:
@@ -749,12 +766,12 @@ assay:
 ''';
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
     no_placeholder_implementation: {markers: 3, exclude: ["tool/**"]}
 ''',
-        files: {'package:assay/core.yaml': preset},
+        files: {'package:assay_lints/core.yaml': preset},
       );
 
       expect(configuration.errors, hasLength(1));
@@ -762,19 +779,22 @@ assay:
           .rule('no_placeholder_implementation')
           ?.parameterValues;
       expect(values?['markers']?.value, ['HACK']);
-      expect(values?['markers']?.file, Uri.parse('package:assay/core.yaml'));
+      expect(
+        values?['markers']?.file,
+        Uri.parse('package:assay_lints/core.yaml'),
+      );
       expect(values?['exclude']?.value, ['tool/**']);
     });
 
     test('gives the default for an entry in error that no preset sets', () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {allow_json_maps: sometimes}
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       expect(configuration.errors, hasLength(1));
@@ -789,13 +809,13 @@ assay:
       // YAML reads `no` as a string, not as `false`.
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {enabled: no}
     avoid_non_null_assertion: false
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       expect(configuration.errors.map((error) => error.key), [
@@ -812,14 +832,14 @@ assay:
         "preset's rule map stays in effect", () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 plugins:
   assay:
     path: ../assay
     diagnostics:
       avoid_late: true
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       final error = configuration.errors.single;
@@ -828,7 +848,10 @@ plugins:
       expect(error.key, 'plugins.assay');
       expect(error.message, contains('`core`'));
       expect(configuration.preset?.preset, Preset.core);
-      expect(configuration.ruleMapFile, Uri.parse('package:assay/core.yaml'));
+      expect(
+        configuration.ruleMapFile,
+        Uri.parse('package:assay_lints/core.yaml'),
+      );
       expect(_namesOf(configuration.rulesOn), [
         'avoid_dynamic',
         'avoid_non_null_assertion',
@@ -841,13 +864,13 @@ plugins:
         "it replaces the preset's entry", () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 plugins:
   assay:
     diagnostics:
       avoid_dynamic: false
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       final error = configuration.errors.single;
@@ -887,8 +910,8 @@ plugins:
         error.message,
         "The project's own file is not a preset, and only a preset carries "
         'a `plugins.assay` entry. Remove it, adopt a preset with `include: '
-        'package:assay/core.yaml`, and switch a rule off or tune it under '
-        'the top-level `assay:` key.',
+        'package:assay_lints/core.yaml`, and switch a rule off or tune it '
+        'under the top-level `assay:` key.',
       );
       expect(configuration.preset, isNull);
       expect(configuration.ruleMapFile, isNull);
@@ -909,7 +932,10 @@ plugins:
       expect(error.kind, ConfigurationErrorKind.pluginEntryOutsidePreset);
       expect(error.message, contains('names no plugin source'));
       expect(error.message, contains('it has no effect'));
-      expect(error.message, contains('`include: package:assay/core.yaml`'));
+      expect(
+        error.message,
+        contains('`include: package:assay_lints/core.yaml`'),
+      );
       expect(error.message, isNot(contains('replaces')));
       expect(configuration.rulesOn, isEmpty);
     });
@@ -918,10 +944,10 @@ plugins:
         "preset's entry", () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 plugins:
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       final error = configuration.errors.single;
@@ -934,11 +960,11 @@ plugins:
     test("is no error beside another plugin's entry", () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 plugins:
   another_plugin: ^1.0.0
 ''',
-        files: {'package:assay/core.yaml': _core},
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       expect(configuration.errors, isEmpty);
@@ -958,8 +984,8 @@ plugins:
     test("that replaces a preset's entry is a configuration error in that "
         "file, and the preset's rule map stays in effect", () {
       final configuration = _read(
-        'include: [package:assay/core.yaml, local.yaml]',
-        files: {'package:assay/core.yaml': _core, 'local.yaml': local},
+        'include: [package:assay_lints/core.yaml, local.yaml]',
+        files: {'package:assay_lints/core.yaml': _core, 'local.yaml': local},
       );
 
       final error = configuration.errors.single;
@@ -969,7 +995,10 @@ plugins:
       expect(error.message, contains('`core`'));
       expect(error.toString(), startsWith('local.yaml: plugins.assay: '));
       expect(configuration.preset?.preset, Preset.core);
-      expect(configuration.ruleMapFile, Uri.parse('package:assay/core.yaml'));
+      expect(
+        configuration.ruleMapFile,
+        Uri.parse('package:assay_lints/core.yaml'),
+      );
       expect(_namesOf(configuration.rulesOn), [
         'avoid_dynamic',
         'avoid_non_null_assertion',
@@ -982,7 +1011,7 @@ plugins:
       final configuration = _read(
         'include: [../../presets/core.yaml, local.yaml]',
         files: {
-          'package:assay/core.yaml': _core,
+          'package:assay_lints/core.yaml': _core,
           '../../presets/core.yaml': _coreByPath,
           'local.yaml': local,
         },
@@ -999,8 +1028,8 @@ plugins:
       final configuration = _read(
         'include: config/team.yaml',
         files: {
-          'package:assay/core.yaml': _core,
-          'config/team.yaml': 'include: package:assay/core.yaml\n$local',
+          'package:assay_lints/core.yaml': _core,
+          'config/team.yaml': 'include: package:assay_lints/core.yaml\n$local',
         },
       );
 
@@ -1015,9 +1044,9 @@ plugins:
         "rules, and when an empty plugins section clears the preset's "
         'entry', () {
       final listsRules = _read(
-        'include: [package:assay/core.yaml, local.yaml]',
+        'include: [package:assay_lints/core.yaml, local.yaml]',
         files: {
-          'package:assay/core.yaml': _core,
+          'package:assay_lints/core.yaml': _core,
           'local.yaml': '''
 plugins:
   assay:
@@ -1027,8 +1056,11 @@ plugins:
         },
       );
       final clears = _read(
-        'include: [package:assay/core.yaml, local.yaml]',
-        files: {'package:assay/core.yaml': _core, 'local.yaml': 'plugins:\n'},
+        'include: [package:assay_lints/core.yaml, local.yaml]',
+        files: {
+          'package:assay_lints/core.yaml': _core,
+          'local.yaml': 'plugins:\n',
+        },
       );
 
       expect(listsRules.errors.single.key, 'plugins.assay');
@@ -1054,9 +1086,10 @@ plugins:
     test('is reported once for a file that the chain reaches by two '
         'ways', () {
       final configuration = _read(
-        'include: [package:assay/core.yaml, local.yaml, config/team.yaml]',
+        'include: '
+        '[package:assay_lints/core.yaml, local.yaml, config/team.yaml]',
         files: {
-          'package:assay/core.yaml': _core,
+          'package:assay_lints/core.yaml': _core,
           'local.yaml': local,
           'config/team.yaml': 'include: ../local.yaml\n',
         },
@@ -1068,8 +1101,8 @@ plugins:
     test("is no error when a preset's entry replaces it: the preset is "
         'included after it', () {
       final configuration = _read(
-        'include: [local.yaml, package:assay/core.yaml]',
-        files: {'package:assay/core.yaml': _core, 'local.yaml': local},
+        'include: [local.yaml, package:assay_lints/core.yaml]',
+        files: {'package:assay_lints/core.yaml': _core, 'local.yaml': local},
       );
 
       expect(configuration.errors, isEmpty);
@@ -1079,9 +1112,9 @@ plugins:
 
     test("is no error beside another plugin's entry", () {
       final besideAnother = _read(
-        'include: [package:assay/core.yaml, local.yaml]',
+        'include: [package:assay_lints/core.yaml, local.yaml]',
         files: {
-          'package:assay/core.yaml': _core,
+          'package:assay_lints/core.yaml': _core,
           'local.yaml': 'plugins:\n  another_plugin: ^1.0.0\n',
         },
       );
@@ -1105,8 +1138,8 @@ plugins:
         error.message,
         'This file is not a preset, and only a preset carries a '
         '`plugins.assay` entry. Remove it, adopt a preset with `include: '
-        'package:assay/core.yaml`, and switch a rule off or tune it under '
-        'the top-level `assay:` key.',
+        'package:assay_lints/core.yaml`, and switch a rule off or tune it '
+        'under the top-level `assay:` key.',
       );
       expect(configuration.preset, isNull);
       expect(configuration.ruleMapFile, isNull);
@@ -1169,9 +1202,9 @@ assay:
   test('a rule map that names a rule assay does not have is a configuration '
       'error with the file of the rule map', () {
     final configuration = _read(
-      'include: package:assay/core.yaml',
+      'include: package:assay_lints/core.yaml',
       files: {
-        'package:assay/core.yaml': '''
+        'package:assay_lints/core.yaml': '''
 plugins:
   assay:
     version: 0.1.0
@@ -1184,7 +1217,7 @@ plugins:
 
     final error = configuration.errors.single;
     expect(error.kind, ConfigurationErrorKind.unknownRule);
-    expect(error.file, Uri.parse('package:assay/core.yaml'));
+    expect(error.file, Uri.parse('package:assay_lints/core.yaml'));
     expect(error.key, 'plugins.assay.diagnostics.avoid_everything');
     expect(_namesOf(configuration.rulesOn), ['avoid_dynamic']);
   });
@@ -1193,8 +1226,8 @@ plugins:
     test('as an include: is a configuration error in the file that '
         'includes it, and the other files are still read', () {
       final configuration = _read(
-        'include: [package:assay/core.yaml, config/missing.yaml]',
-        files: {'package:assay/core.yaml': _core},
+        'include: [package:assay_lints/core.yaml, config/missing.yaml]',
+        files: {'package:assay_lints/core.yaml': _core},
       );
 
       final error = configuration.errors.single;
@@ -1211,9 +1244,9 @@ plugins:
       final configuration = _read(
         'include: first.yaml',
         files: {
-          'first.yaml': 'include: [second.yaml, package:assay/core.yaml]',
+          'first.yaml': 'include: [second.yaml, package:assay_lints/core.yaml]',
           'second.yaml': 'include: first.yaml',
-          'package:assay/core.yaml': _core,
+          'package:assay_lints/core.yaml': _core,
         },
       );
 
@@ -1238,10 +1271,10 @@ plugins:
     test('because it is not a map is a configuration error in that file, '
         'and the files after it are still read', () {
       final configuration = _read(
-        'include: [config/list.yaml, package:assay/core.yaml]',
+        'include: [config/list.yaml, package:assay_lints/core.yaml]',
         files: {
           'config/list.yaml': '- avoid_dynamic',
-          'package:assay/core.yaml': _core,
+          'package:assay_lints/core.yaml': _core,
         },
       );
 
@@ -1254,7 +1287,7 @@ plugins:
 
     test('is the one error when it leaves no rule map: nothing can say '
         'whether a preset is adopted', () {
-      final configuration = _read('include: package:assay/core.yaml');
+      final configuration = _read('include: package:assay_lints/core.yaml');
 
       expect(configuration.errors.map((error) => error.kind), [
         ConfigurationErrorKind.invalidInclude,
@@ -1263,12 +1296,12 @@ plugins:
   });
 
   group('assay.exclude', () {
-    const preset = {'package:assay/core.yaml': _core};
+    const preset = {'package:assay_lints/core.yaml': _core};
 
     test('defaults to the common generated-file patterns, which come from '
         'no file', () {
       final configuration = _read(
-        'include: package:assay/core.yaml',
+        'include: package:assay_lints/core.yaml',
         files: preset,
       );
 
@@ -1302,7 +1335,7 @@ plugins:
 
     test("is replaced, not extended, by a project's own list", () {
       final configuration = _read('''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   exclude: ["lib/legacy/**"]
 ''', files: preset);
@@ -1315,12 +1348,12 @@ assay:
     test("is the project's list over a preset's list", () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   exclude: []
 ''',
         files: {
-          'package:assay/core.yaml':
+          'package:assay_lints/core.yaml':
               '''
 $_core
 assay:
@@ -1336,7 +1369,7 @@ assay:
     test('that is not a list of strings is a configuration error, and the '
         'default stays in effect', () {
       final configuration = _read('''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   exclude: lib/legacy/**
 ''', files: preset);
@@ -1361,9 +1394,9 @@ analyzer:
     - lib/generated/**
 ''',
         files: {
-          'package:assay/core.yaml': _core,
+          'package:assay_lints/core.yaml': _core,
           'config/team.yaml': '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 analyzer:
   exclude: ["build/**", "**/*.pb.dart"]
 ''',
@@ -1387,10 +1420,13 @@ analyzer:
 
     test('is empty when no file has one, and what the analyzer cannot read '
         'is left to the analyzer to report', () {
-      const preset = {'package:assay/core.yaml': _core};
-      final none = _read('include: package:assay/core.yaml', files: preset);
+      const preset = {'package:assay_lints/core.yaml': _core};
+      final none = _read(
+        'include: package:assay_lints/core.yaml',
+        files: preset,
+      );
       final malformed = _read('''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 analyzer:
   exclude: lib/generated/**
 ''', files: preset);
@@ -1402,12 +1438,12 @@ analyzer:
   });
 
   group('assay.cross_file', () {
-    const preset = {'package:assay/core.yaml': _core};
+    const preset = {'package:assay_lints/core.yaml': _core};
 
     test('has the four cross-file checks, each on and excluding nothing '
         'unless a file says otherwise', () {
       final configuration = _read(
-        'include: package:assay/core.yaml',
+        'include: package:assay_lints/core.yaml',
         files: preset,
       );
 
@@ -1427,14 +1463,14 @@ analyzer:
         'the chain', () {
       final configuration = _read(
         '''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   cross_file:
     unused_code: {enabled: false}
     unused_l10n: {exclude: ["lib/l10n/legacy/**"]}
 ''',
         files: {
-          'package:assay/core.yaml':
+          'package:assay_lints/core.yaml':
               '''
 $_core
 assay:
@@ -1451,7 +1487,10 @@ assay:
       expect(unusedCode.enabled.value, isFalse);
       expect(unusedCode.enabled.file, _root);
       expect(unusedCode.exclude.value, ['tool/**']);
-      expect(unusedCode.exclude.file, Uri.parse('package:assay/core.yaml'));
+      expect(
+        unusedCode.exclude.file,
+        Uri.parse('package:assay_lints/core.yaml'),
+      );
       final unusedL10n = configuration.crossFileCheck(
         CrossFileCheck.unusedL10n,
       );
@@ -1467,7 +1506,7 @@ assay:
         'wrong type, each with its key, and switches no check off for '
         'it', () {
       final configuration = _read('''
-include: package:assay/core.yaml
+include: package:assay_lints/core.yaml
 assay:
   cross_file:
     unused_cod: {enabled: false}

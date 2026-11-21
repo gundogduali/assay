@@ -60,10 +60,10 @@ final class ConfiguredRuleParameters implements RuleParameterProvider {
 /// The root options file is the options file of the analysis root. A
 /// `package:` address is resolved as the analyzer resolves it for the
 /// project, through the session's own converter. That is also how the
-/// configuration reader gets the preset the `assay` package of the project
-/// ships, at `package:assay/<preset>.yaml`, to compare a development variant
-/// with; a project without the `assay` package among its packages has no
-/// such file.
+/// configuration reader gets the preset the `assay_lints` package of the
+/// project ships, at `package:assay_lints/<preset>.yaml`, to compare a
+/// development variant with; a project without the `assay_lints` package
+/// among its packages has no such file.
 OptionsFiles optionsFilesOf(AnalysisSession session) {
   final root = session.analysisContext.contextRoot;
   final provider = session.resourceProvider;

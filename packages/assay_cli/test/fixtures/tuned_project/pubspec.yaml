@@ -8,5 +8,5 @@ environment:
   sdk: ^3.11.0
 
 dev_dependencies:
-  assay:
-    path: ../../../../assay
+  assay_lints:
+    path: ../../../../assay_lints
