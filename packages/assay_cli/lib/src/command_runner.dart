@@ -9,8 +9,9 @@ import 'package:assay_cli/src/commands/exit_codes.dart';
 ///
 /// [workingDirectory] is the directory the program runs in, which is the
 /// project root. The program writes to [out] and [err]; [outIsTerminal] says
-/// whether [out] is a terminal that shows colour. [rules] are the rules it
-/// judges with: assay's rule registry unless given.
+/// whether [out] is a terminal that shows colour, and [noColour] whether the
+/// environment variable `NO_COLOR` asks for no colour. [rules] are the rules
+/// it judges with: assay's rule registry unless given.
 ///
 /// The exit code is the one of the command. It is 2 when the program was
 /// used wrongly and 3 when it could not run.
@@ -20,6 +21,7 @@ Future<int> runAssay(
   required StringSink out,
   required StringSink err,
   bool outIsTerminal = false,
+  bool noColour = false,
   RuleRegistry? rules,
 }) async {
   final environment = CommandEnvironment(
@@ -27,6 +29,7 @@ Future<int> runAssay(
     out: out,
     err: err,
     outIsTerminal: outIsTerminal,
+    noColour: noColour,
     rules: rules ?? ruleRegistry,
   );
   try {

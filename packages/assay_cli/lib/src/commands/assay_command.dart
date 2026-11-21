@@ -6,19 +6,48 @@ import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/commands/version_agreement.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
+import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
 import 'package:assay_cli/src/result/result.dart';
 
 /// A command of the command-line program. Its result is its exit code.
 abstract class AssayCommand extends Command<int> {
   /// Creates a command that runs in [environment].
-  AssayCommand(this.environment);
+  AssayCommand(this.environment) {
+    argParser.addOption(
+      _colourOption,
+      help: 'The form of what is written for a person to read.',
+      allowed: [for (final choice in ColourChoice.values) choice.name],
+      allowedHelp: {
+        ColourChoice.auto.name:
+            'The form for a terminal when standard output is one, without '
+            'colour when NO_COLOR is set; else the plain form.',
+        ColourChoice.always.name:
+            'The form for a terminal: colour and Unicode marks.',
+        ColourChoice.never.name:
+            'The plain form: no colour, ASCII characters only.',
+      },
+      defaultsTo: ColourChoice.auto.name,
+    );
+  }
+
+  static const _colourOption = 'color';
 
   /// What the command is run with.
   final CommandEnvironment environment;
 
   @override
   void printUsage() => environment.out.writeln(usage);
+
+  /// The style of what the command writes to standard output for a person
+  /// to read: the one the `--color` option asks for.
+  ConsoleStyle get style => ConsoleStyle.of(
+    ColourChoice.named(
+      argResults?.option(_colourOption) ?? ColourChoice.auto.name,
+    ),
+    outIsTerminal: environment.outIsTerminal,
+    noColour: environment.noColour,
+  );
 
   /// Whether the program and [project] have the same version of assay.
   /// When they differ, one line on standard error says so; nothing else
@@ -49,9 +78,7 @@ abstract class AssayCommand extends Command<int> {
   ) {
     final failures = <String>[];
     for (final target in targets) {
-      final report = target
-          .reporterFor(outIsTerminal: environment.outIsTerminal)
-          .report(result);
+      final report = target.reporterFor(style: style).report(result);
       final file = target.file;
       if (file == null) {
         environment.out.write(report);
@@ -71,7 +98,7 @@ abstract class AssayCommand extends Command<int> {
     }
     if (failures.isEmpty) return ExitCodes.of(result);
     failures.forEach(environment.err.writeln);
-    environment.err.writeln(const ConsoleReporter().summary(result));
+    environment.err.writeln(const ConsoleReporter().verdict(result));
     return ExitCodes.couldNotRun;
   }
 }

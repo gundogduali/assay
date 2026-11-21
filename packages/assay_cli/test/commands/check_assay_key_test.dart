@@ -31,7 +31,7 @@ void main() {
       });
     });
 
-    test('names the rule that is switched off in the summary line of the '
+    test('names the rule that is switched off below the first line of the '
         'console report', () async {
       final out = StringBuffer();
 
@@ -44,9 +44,19 @@ void main() {
 
       expect(
         '$out',
+        startsWith(
+          'assay check * core (development variant) * 4 rules * 3 files\n'
+          '  Rules switched off: avoid_dynamic\n'
+          '\n',
+        ),
+      );
+      expect(
+        '$out',
         endsWith(
-          'check of the project: fail. 1 blocking, 0 advisory; 3 files '
-          'judged, 0 not judged; rules switched off: avoid_dynamic.\n',
+          '\n'
+          'x FAIL  1 blocking * 0 advisory * 1 of 3 files\n'
+          '  Next: fix the blocking violations, then run `assay check` '
+          'again.\n',
         ),
       );
     });

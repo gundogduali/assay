@@ -8,6 +8,8 @@ import 'package:assay_cli/assay_cli.dart';
 AssayResult resultOf({
   ResultScope scope = ResultScope.project,
   String? preset,
+  bool presetIsDevelopmentVariant = false,
+  List<String> rulesOn = const [],
   List<String> rulesOff = const [],
   List<ResultConfigurationError> configurationErrors = const [],
   List<ResultFile> files = const [],
@@ -21,6 +23,8 @@ AssayResult resultOf({
   configuration: ResultConfiguration(
     optionsFile: 'analysis_options.yaml',
     preset: preset,
+    presetIsDevelopmentVariant: presetIsDevelopmentVariant,
+    rulesOn: rulesOn,
     rulesOff: rulesOff,
     errors: configurationErrors,
   ),

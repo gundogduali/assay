@@ -76,6 +76,9 @@ final class Engine {
     final resultConfiguration = ResultConfiguration(
       optionsFile: project.relativePath(project.optionsFile),
       preset: configuration.preset?.name,
+      presetIsDevelopmentVariant:
+          configuration.preset?.isDevelopmentVariant ?? false,
+      rulesOn: [for (final rule in configuration.rulesOn) rule.name],
       rulesOff: [for (final rule in configuration.rulesOff) rule.name],
       errors: [
         for (final error in configuration.errors)

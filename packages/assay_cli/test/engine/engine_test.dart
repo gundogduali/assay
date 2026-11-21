@@ -171,6 +171,14 @@ void main() {
       expect(result.scope, ResultScope.project);
       expect(result.configuration.optionsFile, 'analysis_options.yaml');
       expect(result.configuration.preset, 'core');
+      expect(result.configuration.presetIsDevelopmentVariant, isTrue);
+      expect(result.configuration.rulesOn, [
+        'avoid_dynamic',
+        'avoid_non_null_assertion',
+        'avoid_swallowed_errors',
+        'no_placeholder_implementation',
+        'suppression_requires_justification',
+      ]);
       expect(result.configuration.rulesOff, isEmpty);
     });
   });
@@ -402,6 +410,8 @@ assay:
       expect(result.violations.map((violation) => violation.rule), [
         'report_named_functions',
       ]);
+      expect(result.configuration.presetIsDevelopmentVariant, isFalse);
+      expect(result.configuration.rulesOn, ['report_named_functions']);
       expect(result.configuration.rulesOff, ['avoid_non_null_assertion']);
     });
 

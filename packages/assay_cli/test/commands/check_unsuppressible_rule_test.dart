@@ -35,28 +35,28 @@ void main() {
         'for one location and under a blanket form', () async {
       final run = await check();
 
-      const message =
-          'This suppression has no justification: the line directly above '
-          'it is not a plain comment that says why it is needed.';
-      const howToFix =
-          'fix: Fix what the suppression hides and delete it, or write the '
-          "reason in a '//' comment on the line directly above the "
-          'suppression (above the code line, when the suppression ends '
-          'one); each suppression needs its own.';
       expect(run.out, '''
-lib/blanket_form.dart
-  5:24  blocking  suppression_requires_justification  $message
-        $howToFix
+assay check * core (development variant) * 5 rules * 4 files
 
-lib/for_file.dart
-  5:24  blocking  suppression_requires_justification  $message
-        $howToFix
+lib/blanket_form.dart                    [1]
+  x 5:24  suppression_requires_justification
 
-lib/for_one_location.dart
-  4:3  blocking  suppression_requires_justification  $message
-       $howToFix
+lib/for_file.dart                        [1]
+  x 5:24  suppression_requires_justification
 
-check of the project: fail. 3 blocking, 0 advisory; 4 files judged, 0 not judged; rules switched off: none.
+lib/for_one_location.dart                [1]
+  x 4:3  suppression_requires_justification
+
+Rules
+  suppression_requires_justification  [x3 blocking]
+    This suppression has no justification: the line directly above it is not a
+    plain comment that says why it is needed.
+    -> Fix what the suppression hides and delete it, or write the reason in a
+       '//' comment on the line directly above the suppression (above the code
+       line, when the suppression ends one); each suppression needs its own.
+
+x FAIL  3 blocking * 0 advisory * 3 of 4 files
+  Next: fix the blocking violations, then run `assay check` again.
 ''');
       expect(run.err, isEmpty);
     });

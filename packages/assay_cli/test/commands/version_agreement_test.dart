@@ -44,7 +44,7 @@ void main() {
       ], await _projectResolvingPresets(version: older, source: _violating));
 
       expect(passing.exitCode, 0);
-      expect(passing.out, contains('check of the project: pass.'));
+      expect(passing.out, contains('\nok PASS  0 blocking * '));
       expect(failing.exitCode, 1);
       expect(failing.out, contains('avoid_non_null_assertion'));
       expect(failing.err, warning);
@@ -231,7 +231,8 @@ void main() {
 
       expect(run.exitCode, 1);
       expect(run.out, contains('avoid_non_null_assertion'));
-      expect(run.out, isNot(contains('configuration error')));
+      expect(run.out, isNot(contains('onfiguration error')));
+      expect(run.out, startsWith('assay check * core * 5 rules * 1 file\n'));
       expect(run.err, isEmpty);
     });
   });

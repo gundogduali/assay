@@ -9,6 +9,7 @@ final class CommandEnvironment {
     required this.out,
     required this.err,
     required this.outIsTerminal,
+    required this.noColour,
     required this.rules,
   });
 
@@ -23,6 +24,10 @@ final class CommandEnvironment {
 
   /// Whether standard output is a terminal that shows colour.
   final bool outIsTerminal;
+
+  /// Whether the person asked every program for no colour, through the
+  /// environment variable `NO_COLOR`.
+  final bool noColour;
 
   /// The rules the commands judge with.
   final RuleRegistry rules;

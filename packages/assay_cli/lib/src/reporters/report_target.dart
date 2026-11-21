@@ -1,15 +1,16 @@
 import 'package:assay_cli/src/reporters/console_reporter.dart';
+import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/json_reporter.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 
 /// The reporters a command can be asked for, by the name the `--reporter`
 /// option takes. A reporter is added here.
 ///
-/// A reporter is built for where its report goes: [onTerminal] says that it
-/// goes to a terminal that shows colour.
-final Map<String, Reporter Function({required bool onTerminal})> reporters = {
-  'console': ({required onTerminal}) => ConsoleReporter(colour: onTerminal),
-  'json': ({required onTerminal}) => const JsonReporter(),
+/// A reporter is built for where its report goes: the style is the one of
+/// that place, which only a reporter that writes for a person uses.
+final Map<String, Reporter Function(ConsoleStyle style)> reporters = {
+  'console': (style) => ConsoleReporter(style: style),
+  'json': (style) => const JsonReporter(),
 };
 
 /// The reporter a command writes with when it is asked for none.
@@ -46,12 +47,11 @@ final class ReportTarget {
   /// The file the report goes to, or `null` for standard output.
   final String? file;
 
-  /// The reporter of this target. [outIsTerminal] says whether standard
-  /// output is a terminal that shows colour; a report that goes to a file
-  /// never carries colour.
-  Reporter reporterFor({required bool outIsTerminal}) {
+  /// The reporter of this target. [style] is the style of standard output;
+  /// a report that goes to a file is always in the plain form.
+  Reporter reporterFor({required ConsoleStyle style}) {
     final create = reporters[reporter];
     if (create == null) throw StateError('No reporter is named `$reporter`.');
-    return create(onTerminal: file == null && outIsTerminal);
+    return create(file == null ? style : ConsoleStyle.plain);
   }
 }

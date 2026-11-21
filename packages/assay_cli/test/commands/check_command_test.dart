@@ -5,6 +5,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/json_schema.dart';
 import '../support/temporary_project.dart';
@@ -24,34 +25,41 @@ void main() {
     // The fixture adopts the core preset, so every blocking rule judges it:
     // its two suppressions without a justification are violations beside
     // the three uses of the '!' operator that no suppression hides.
-    test('prints the violations by file and the summary line to standard '
-        'output', () {
-      const unjustified =
-          'This suppression has no justification: the line directly above '
-          'it is not a plain comment that says why it is needed.';
-      const justify =
-          'fix: Fix what the suppression hides and delete it, or write the '
-          "reason in a '//' comment on the line directly above the "
-          'suppression (above the code line, when the suppression ends '
-          'one); each suppression needs its own.';
+    test('prints the violations under their files, each violated rule once '
+        'with its real message and how-to-fix text, and the verdict, to '
+        'standard output', () {
       expect(run.out, '''
-lib/suppressed.dart
-  8:24   blocking  suppression_requires_justification  $unjustified
-         $justify
-  14:14  blocking  avoid_non_null_assertion  The '!' operator throws at run time when the value is null.
-         fix: Handle the null case: test for null, or use '??', '?.' or a null-check pattern.
-  18:3   blocking  suppression_requires_justification  $unjustified
-         $justify
-  20:14  blocking  avoid_non_null_assertion  The '!' operator throws at run time when the value is null.
-         fix: Handle the null case: test for null, or use '??', '?.' or a null-check pattern.
+assay check * core (development variant) * 5 rules * 5 files
 
-lib/violating.dart
-  2:14  blocking  avoid_non_null_assertion  The '!' operator throws at run time when the value is null.
-        fix: Handle the null case: test for null, or use '??', '?.' or a null-check pattern.
+lib/suppressed.dart                      [4]
+  x 8:24   suppression_requires_justification
+  x 14:14  avoid_non_null_assertion
+  x 18:3   suppression_requires_justification
+  x 20:14  avoid_non_null_assertion
 
-check of the project: fail. 5 blocking, 0 advisory; 5 files judged, 0 not judged; rules switched off: none.
+lib/violating.dart                       [1]
+  x 2:14  avoid_non_null_assertion
+
+Rules
+  suppression_requires_justification  [x2 blocking]
+    This suppression has no justification: the line directly above it is not a
+    plain comment that says why it is needed.
+    -> Fix what the suppression hides and delete it, or write the reason in a
+       '//' comment on the line directly above the suppression (above the code
+       line, when the suppression ends one); each suppression needs its own.
+  avoid_non_null_assertion            [x3 blocking]
+    The '!' operator throws at run time when the value is null.
+    -> Handle the null case: test for null, or use '??', '?.' or a null-check
+       pattern.
+
+x FAIL  5 blocking * 0 advisory * 2 of 5 files
+  Next: fix the blocking violations, then run `assay check` again.
 ''');
       expect(run.err, isEmpty);
+    });
+
+    test('writes no line wider than 80 columns', () {
+      expect(widestLine(run.out), lessThanOrEqualTo(80));
     });
   });
 
@@ -60,11 +68,11 @@ check of the project: fail. 5 blocking, 0 advisory; 5 files judged, 0 not judged
       final run = await _check('clean_project');
 
       expect(run.exitCode, 0);
-      expect(
-        run.out,
-        'check of the project: pass. 0 blocking, 0 advisory; 1 file judged, '
-        '0 not judged; rules switched off: none.\n',
-      );
+      expect(run.out, '''
+assay check * core (development variant) * 5 rules * 1 file
+
+ok PASS  0 blocking * 0 advisory * 0 of 1 file
+''');
       expect(run.err, isEmpty);
     });
 
@@ -76,16 +84,21 @@ check of the project: fail. 5 blocking, 0 advisory; 5 files judged, 0 not judged
       expect(
         run.out,
         startsWith(
-          'lib/broken.dart: not judged, it does not compile\n'
-          '  2:22  compile error  invalid_assignment  ',
+          'assay check * core (development variant) * 5 rules * 1 file\n'
+          '\n'
+          'lib/broken.dart                          '
+          '[not judged * 1 compile error]\n'
+          '  x 2:22  invalid_assignment\n'
+          '          A value of type ',
         ),
       );
       expect(run.out, isNot(contains('avoid_non_null_assertion')));
       expect(
         run.out,
         endsWith(
-          'check of the project: fail. 0 blocking, 0 advisory; 1 file '
-          'judged, 1 not judged; rules switched off: none.\n',
+          '\n\n'
+          'x FAIL  0 blocking * 0 advisory * 0 of 1 file * 1 not judged\n'
+          '  Next: fix the compile errors, then run `assay check` again.\n',
         ),
       );
     });
@@ -108,23 +121,21 @@ String name() => 42;
       expect(
         run.out,
         startsWith(
-          'lib/broken.dart: not judged, it does not compile\n'
-          '  3:16  compile error  undefined_identifier  ',
+          'assay check * core * 5 rules * 0 files\n'
+          '\n'
+          'lib/broken.dart                          '
+          '[not judged * 3 compile errors]\n'
+          '  x 3:16  undefined_identifier\n',
         ),
       );
-      expect(
-        run.out,
-        contains('\n  3:31  compile error  undefined_function  '),
-      );
-      expect(
-        run.out,
-        contains('\n  4:18  compile error  return_of_invalid_type  '),
-      );
+      expect(run.out, contains('\n  x 3:31  undefined_function\n'));
+      expect(run.out, contains('\n  x 4:18  return_of_invalid_type\n'));
       expect(
         run.out,
         endsWith(
-          'check of the project: fail. 0 blocking, 0 advisory; 0 files '
-          'judged, 1 not judged; rules switched off: none.\n',
+          '\n\n'
+          'x FAIL  0 blocking * 0 advisory * 0 of 0 files * 1 not judged\n'
+          '  Next: fix the compile errors, then run `assay check` again.\n',
         ),
       );
     });
@@ -134,17 +145,19 @@ String name() => 42;
       final run = await _check('misconfigured_project');
 
       expect(run.exitCode, 2);
-      expect(run.out.trimRight().split('\n'), [
-        'configuration error: analysis_options.yaml: assay.excluded: The '
-            '`assay:` key has no key `excluded`. Its keys are `exclude`, '
-            '`rules` and `cross_file`.',
-        'configuration error: analysis_options.yaml: '
-            'assay.rules.avoid_non_null_assertion.max: The rule '
-            '`avoid_non_null_assertion` has no rule parameter named `max`.',
-        '',
-        'check of the project: fail. 2 configuration errors, so nothing was '
-            'judged.',
-      ]);
+      expect(run.out, '''
+assay check * core (development variant) * 5 rules * 0 files
+
+Configuration errors  [2]
+  x analysis_options.yaml: assay.excluded
+    The `assay:` key has no key `excluded`. Its keys are `exclude`, `rules` and
+    `cross_file`.
+  x analysis_options.yaml: assay.rules.avoid_non_null_assertion.max
+    The rule `avoid_non_null_assertion` has no rule parameter named `max`.
+
+x FAIL  2 configuration errors * nothing was judged
+  Next: correct the configuration errors, then run `assay check` again.
+''');
       expect(run.err, isEmpty);
     });
 
@@ -168,15 +181,11 @@ plugins:
       expect(run.exitCode, 2);
       expect(
         run.out,
-        startsWith('configuration error: local.yaml: plugins.assay: '),
-      );
-      expect(
-        run.out,
-        endsWith(
-          '\ncheck of the project: fail. 1 configuration error, so nothing '
-          'was judged.\n',
+        contains(
+          '\nConfiguration errors  [1]\n  x local.yaml: plugins.assay\n',
         ),
       );
+      expect(run.out, endsWith(_nothingJudged));
     });
 
     test('exits with 2 and judges nothing when a hand-written file that is '
@@ -202,17 +211,10 @@ plugins:
         expect(run.exitCode, 2, reason: preset);
         expect(
           run.out,
-          startsWith('configuration error: config/core.yaml: plugins.assay: '),
+          contains('\n  x config/core.yaml: plugins.assay\n'),
           reason: preset,
         );
-        expect(
-          run.out,
-          endsWith(
-            '\ncheck of the project: fail. 1 configuration error, so nothing '
-            'was judged.\n',
-          ),
-          reason: preset,
-        );
+        expect(run.out, endsWith(_nothingJudged), reason: preset);
       }
     });
 
@@ -240,27 +242,17 @@ plugins:
       final included = await _run(['check'], workingDirectory: includedFile);
 
       expect(own.exitCode, 2);
-      expect(
-        own.out,
-        startsWith(
-          'configuration error: analysis_options.yaml: plugins.assay: ',
-        ),
-      );
+      expect(own.out, contains('\n  x analysis_options.yaml: plugins.assay\n'));
+      expect(own.out, startsWith('assay check * no preset * 0 rules * '));
       expect(included.exitCode, 2);
-      expect(
-        included.out,
-        startsWith('configuration error: local.yaml: plugins.assay: '),
-      );
+      expect(included.out, contains('\n  x local.yaml: plugins.assay\n'));
       for (final run in [own, included]) {
-        expect(run.out, contains('`include: package:assay_lints/core.yaml`'));
-        expect(run.out, contains('`assay:` key'));
         expect(
-          run.out,
-          endsWith(
-            '\ncheck of the project: fail. 1 configuration error, so nothing '
-            'was judged.\n',
-          ),
+          unbroken(run.out),
+          contains('`include: package:assay_lints/core.yaml`'),
         );
+        expect(unbroken(run.out), contains('`assay:` key'));
+        expect(run.out, endsWith(_nothingJudged));
       }
     });
 
@@ -274,9 +266,17 @@ plugins:
       expect(run.exitCode, 2);
       expect(
         run.out,
-        startsWith('configuration error: analysis_options.yaml: '),
+        startsWith(
+          'assay check * no preset * 0 rules * 0 files\n'
+          '\n'
+          'Configuration errors  [1]\n'
+          '  x analysis_options.yaml',
+        ),
       );
-      expect(run.out, contains('Run `assay init` to adopt a preset.'));
+      expect(
+        unbroken(run.out),
+        contains('Run `assay init` to adopt a preset.'),
+      );
       expect(run.err, isEmpty);
     });
 
@@ -287,11 +287,11 @@ plugins:
       );
 
       expect(run.exitCode, 0);
-      expect(
-        run.out,
-        'check of the given paths: pass. 0 blocking, 0 advisory; 2 files '
-        'judged, 0 not judged; rules switched off: none.\n',
-      );
+      expect(run.out, '''
+assay check * core (development variant) * 5 rules * 2 files in the given paths
+
+ok PASS  0 blocking * 0 advisory * 0 of 2 files
+''');
     });
 
     test('judges a file in a directory whose name starts with a dot when '
@@ -302,12 +302,22 @@ plugins:
       );
 
       expect(run.exitCode, 1);
-      expect(run.out, startsWith('lib/.impl/hidden.dart\n  2:9   blocking  '));
+      expect(
+        run.out,
+        contains(
+          '\n'
+          'lib/.impl/hidden.dart                    [2]\n'
+          '  x 2:9   avoid_dynamic\n'
+          '  x 3:14  avoid_non_null_assertion\n',
+        ),
+      );
       expect(
         run.out,
         endsWith(
-          'check of the given paths: fail. 2 blocking, 0 advisory; 1 file '
-          'judged, 0 not judged; rules switched off: none.\n',
+          '\n\n'
+          'x FAIL  2 blocking * 0 advisory * 1 of 1 file\n'
+          '  Next: fix the blocking violations, then run `assay check` '
+          'again.\n',
         ),
       );
     });
@@ -321,8 +331,10 @@ plugins:
         expect(run.exitCode, 0, reason: path);
         expect(
           run.out,
-          'check of the given paths: pass. 0 blocking, 0 advisory; 0 files '
-          'judged, 0 not judged; rules switched off: none.\n',
+          'assay check * core (development variant) * 5 rules * 0 files in '
+          'the given paths\n'
+          '\n'
+          'ok PASS  0 blocking * 0 advisory * 0 of 0 files\n',
           reason: path,
         );
       }
@@ -364,11 +376,7 @@ plugins:
           hasLength(greaterThan(46)),
         ),
       );
-      expect(
-        verdict,
-        'check of the project: fail. 5 blocking, 0 advisory; 5 files judged, '
-        '0 not judged; rules switched off: none.',
-      );
+      expect(verdict, 'x FAIL  5 blocking * 0 advisory * 2 of 5 files');
     });
   });
 
@@ -411,7 +419,10 @@ plugins:
       );
 
       expect(run.exitCode, 0);
-      expect(run.out, startsWith('check of the project: pass.'));
+      expect(
+        run.out,
+        endsWith('\nok PASS  0 blocking * 0 advisory * 0 of 1 file\n'),
+      );
       expect(File(first).readAsStringSync(), run.out);
       expect(File(second).readAsStringSync(), run.out);
     });
@@ -427,7 +438,9 @@ plugins:
       expect(run.err, contains('teletype'));
     });
 
-    test('colours the console report on a terminal only', () async {
+    test('writes the console report in the form for a terminal when '
+        'standard output is one, and in the plain form to a file all the '
+        'same', () async {
       final file = p.join(reports.path, 'report.txt');
 
       final piped = await _check('violating_project');
@@ -438,8 +451,121 @@ plugins:
       );
 
       expect(piped.out, isNot(contains('\x1B')));
-      expect(onTerminal.out, contains('\x1B[31mblocking\x1B[0m'));
+      expect(nonAsciiIn(piped.out), isEmpty);
+      expect(onTerminal.out, contains('\x1B[31m✗ FAIL\x1B[0m'));
       expect(File(file).readAsStringSync(), piped.out);
+    });
+  });
+
+  group('the --color option', () {
+    test('is auto unless given: the plain form when standard output is not '
+        'a terminal, and the form for a terminal when it is one', () async {
+      final piped = await _check('violating_project');
+      final asked = await _check(
+        'violating_project',
+        arguments: ['--color=auto'],
+      );
+      final onTerminal = await _check(
+        'violating_project',
+        arguments: ['--color', 'auto'],
+        outIsTerminal: true,
+      );
+
+      expect(asked.out, piped.out);
+      expect(piped.out, contains('\nx FAIL  5 blocking * 0 advisory * '));
+      expect(onTerminal.out, contains('\x1B[31m✗ FAIL\x1B[0m  5 blocking · '));
+    });
+
+    test('with always, forces the form for a terminal, colour and Unicode '
+        'marks, where standard output is not one', () async {
+      final piped = await _check(
+        'violating_project',
+        arguments: ['--color=always'],
+      );
+      final onTerminal = await _check('violating_project', outIsTerminal: true);
+
+      expect(piped.exitCode, 1);
+      expect(piped.out, onTerminal.out);
+      expect(
+        withoutColour(piped.out),
+        startsWith(
+          'assay check · core (development variant) · 5 rules · 5 files\n'
+          '\n'
+          'lib/suppressed.dart                      [4]\n'
+          '  ✗ 8:24   suppression_requires_justification\n',
+        ),
+      );
+    });
+
+    test('with never, forces the plain form on a terminal', () async {
+      final piped = await _check('violating_project');
+      final onTerminal = await _check(
+        'violating_project',
+        arguments: ['--color=never'],
+        outIsTerminal: true,
+      );
+
+      expect(onTerminal.exitCode, 1);
+      expect(onTerminal.out, piped.out);
+    });
+
+    test('with auto, keeps the Unicode marks and writes no colour on a '
+        'terminal when NO_COLOR is set', () async {
+      final coloured = await _check('violating_project', outIsTerminal: true);
+      final run = await _check(
+        'violating_project',
+        outIsTerminal: true,
+        noColour: true,
+      );
+
+      expect(run.out, isNot(contains('\x1B')));
+      expect(run.out, withoutColour(coloured.out));
+      expect(run.out, contains('\n✗ FAIL  5 blocking · 0 advisory · '));
+    });
+
+    test('with always, colours although NO_COLOR is set: the option is the '
+        'narrower wish', () async {
+      final run = await _check(
+        'clean_project',
+        arguments: ['--color=always'],
+        noColour: true,
+      );
+
+      expect(run.out, contains('\x1B[32m✓ PASS\x1B[0m'));
+    });
+
+    test('changes nothing in a report that goes to a file, and nothing in '
+        'the JSON report', () async {
+      final reports = await Directory.systemTemp.createTemp('assay_reports_');
+      addTearDown(() => reports.delete(recursive: true));
+      final file = p.join(reports.path, 'report.txt');
+
+      final plain = await _check('violating_project');
+      final json = await _check(
+        'violating_project',
+        arguments: ['--reporter', 'json'],
+      );
+      final forced = await _check(
+        'violating_project',
+        arguments: [
+          '--color=always',
+          '--reporter',
+          'json',
+          '--reporter',
+          'console:$file',
+        ],
+      );
+
+      expect(forced.out, json.out);
+      expect(File(file).readAsStringSync(), plain.out);
+    });
+
+    test('exits with 2 on a value it does not have', () async {
+      final run = await _check('clean_project', arguments: ['--color=loud']);
+
+      expect(run.exitCode, 2);
+      expect(run.out, isEmpty);
+      expect(run.err, contains('loud'));
     });
   });
 
@@ -818,10 +944,7 @@ plugins:
       );
       expect(
         run.err,
-        endsWith(
-          '\ncheck of the project: fail. 5 blocking, 0 advisory; 5 files '
-          'judged, 0 not judged; rules switched off: none.\n',
-        ),
+        endsWith('\nx FAIL  5 blocking * 0 advisory * 2 of 5 files\n'),
       );
       for (final written in [file, after]) {
         final result =
@@ -878,6 +1001,13 @@ plugins:
   });
 }
 
+/// How the plain console report of a judgement ends whose configuration has
+/// one error.
+const _nothingJudged =
+    '\n\n'
+    'x FAIL  1 configuration error * nothing was judged\n'
+    '  Next: correct the configuration errors, then run `assay check` again.\n';
+
 typedef _Run = ({int exitCode, String out, String err});
 
 /// Runs `check` with [arguments] in the fixture project named [fixture].
@@ -885,10 +1015,12 @@ Future<_Run> _check(
   String fixture, {
   List<String> arguments = const [],
   bool outIsTerminal = false,
+  bool noColour = false,
 }) => _run(
   ['check', ...arguments],
   workingDirectory: fixtureProject(fixture),
   outIsTerminal: outIsTerminal,
+  noColour: noColour,
 );
 
 /// Runs the command-line program with [arguments] in [workingDirectory].
@@ -896,6 +1028,7 @@ Future<_Run> _run(
   List<String> arguments, {
   required String workingDirectory,
   bool outIsTerminal = false,
+  bool noColour = false,
 }) async {
   final out = StringBuffer();
   final err = StringBuffer();
@@ -905,6 +1038,7 @@ Future<_Run> _run(
     out: out,
     err: err,
     outIsTerminal: outIsTerminal,
+    noColour: noColour,
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }
