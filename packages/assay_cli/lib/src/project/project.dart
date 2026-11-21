@@ -30,8 +30,6 @@ final class Project {
   /// The name of the options file that configures a project.
   static const optionsFileName = OptionsFiles.fileName;
 
-  static const _assayPackage = 'assay';
-
   /// The names of the directories that hold no file of the project, wherever
   /// they are in it: what a tool or a version-control system keeps there is
   /// not the project's source, although it can be Dart code.
@@ -119,7 +117,7 @@ final class Project {
   /// `null` when the project has no `assay` package among its packages, or
   /// when the pubspec of the package cannot be read or states no version.
   String? get resolvedAssayVersion {
-    final library = pathOf(Uri.parse('package:$_assayPackage/core.yaml'));
+    final library = pathOf(Preset.core.address);
     if (library == null) return null;
     // The file is in the package's library directory, directly below the
     // package root.
@@ -130,7 +128,7 @@ final class Project {
     try {
       final content = loadYaml(pubspec.readAsStringSync());
       if (content case YamlMap(
-        value: {'name': _assayPackage, 'version': final String version},
+        value: {'name': Preset.package, 'version': final String version},
       )) {
         return version;
       }

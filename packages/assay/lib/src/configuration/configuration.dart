@@ -28,6 +28,13 @@ enum Preset {
   /// Every rule, with tight limits.
   strict;
 
+  /// The name of the package that ships the presets.
+  static const package = 'assay';
+
+  /// The address of the preset file the package ships: what a project
+  /// writes after `include:` to adopt the preset.
+  Uri get address => Uri.parse('package:$package/$name.yaml');
+
   /// The first preset that contains a rule of [tier].
   static Preset firstContaining(Tier tier) => switch (tier) {
     Tier.blocking => core,

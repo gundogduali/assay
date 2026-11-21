@@ -338,7 +338,7 @@ final class _Reading {
     }
     for (final preset in Preset.values) {
       if (file.pathSegments.last != '${preset.name}.yaml') continue;
-      final shipped = Uri.parse('package:assay/${preset.name}.yaml');
+      final shipped = preset.address;
       if (file == shipped) {
         return _FileKind.preset(
           AdoptedPreset(
@@ -358,8 +358,8 @@ final class _Reading {
           'This file is named like the preset `${preset.name}`, and whether '
               'it is the development variant of that preset cannot be told: '
               'the preset `$shipped` cannot be read to compare it with. Add '
-              '`assay` to the `dev_dependencies` of the project and fetch '
-              'its packages.',
+              '`${Preset.package}` to the `dev_dependencies` of the project '
+              'and fetch its packages.',
         );
         return null;
       }
@@ -437,8 +437,8 @@ final class _Reading {
     if (file == _root) return "The project's own file is not a preset";
     if (namedLike == null) return 'This file is not a preset';
     return 'This file is named like the preset `${namedLike.name}` but '
-        'differs from `package:assay/${namedLike.name}.yaml` in more than '
-        'the source of the plugin, so it is not a preset';
+        'differs from `${namedLike.address}` in more than the source of '
+        'the plugin, so it is not a preset';
   }
 
   /// Reports what only shows once every file is applied: a `plugins.assay`
@@ -449,7 +449,7 @@ final class _Reading {
       _reportOutsidePreset(
         outside,
         'no rule map is in effect',
-        'Remove it, adopt a preset with `include: package:assay/core.yaml`, '
+        'Remove it, adopt a preset with `include: ${Preset.core.address}`, '
             'and $_tuneUnderAssay',
       );
     }
