@@ -6,7 +6,9 @@ import 'package:assay_cli/src/commands/check_command.dart';
 import 'package:assay_cli/src/commands/config_command.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/commands/gate_command.dart';
 import 'package:assay_cli/src/commands/ledger_command.dart';
+import 'package:assay_cli/src/second_engine/second_engine.dart';
 
 /// Runs the command-line program with [arguments] and returns its exit code.
 ///
@@ -19,7 +21,9 @@ import 'package:assay_cli/src/commands/ledger_command.dart';
 /// first observed at: the clock of the machine unless given. [git] is how
 /// git is run, and [readInput] reads standard input to its end, which a
 /// command does that a hook of an agent starts: the standard input of the
-/// program unless given.
+/// program unless given. [secondEngine] makes the second engine of the
+/// gate for the rules it is given: the standard analysis command with its
+/// time limit unless given.
 ///
 /// The exit code is the one of the command. It is 2 when the program was
 /// used wrongly and 3 when it could not run.
@@ -34,6 +38,7 @@ Future<int> runAssay(
   DateTime Function()? now,
   GitProgram git = const GitProgram(),
   Future<String> Function() readInput = readStandardInput,
+  SecondEngine Function(RuleRegistry rules)? secondEngine,
 }) async {
   final environment = CommandEnvironment(
     workingDirectory: workingDirectory,
@@ -45,6 +50,7 @@ Future<int> runAssay(
     now: now ?? DateTime.now,
     git: git,
     readInput: readInput,
+    secondEngine: secondEngine,
   );
   try {
     return await _Runner(environment).run(arguments) ?? ExitCodes.pass;
@@ -68,6 +74,7 @@ final class _Runner extends CommandRunner<int> {
         'Holds Dart and Flutter code to strict, measurable standards.',
       ) {
     addCommand(CheckCommand(_environment));
+    addCommand(GateCommand(_environment));
     addCommand(ConfigCommand(_environment));
     addCommand(BaselineCommand(_environment));
     addCommand(LedgerCommand(_environment));

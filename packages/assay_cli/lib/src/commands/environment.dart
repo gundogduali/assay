@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
+import 'package:assay_cli/src/second_engine/second_engine.dart';
 
 /// What a command is run with: where it runs, where it writes and what it
-/// reads, the rules it judges with, its clock and how it runs git.
+/// reads, the rules it judges with, its clock, how it runs git and the
+/// second engine of the gate.
 final class CommandEnvironment {
   /// Creates the environment of one run of the command-line program.
   const CommandEnvironment({
@@ -18,7 +20,8 @@ final class CommandEnvironment {
     this.now = DateTime.now,
     this.git = const GitProgram(),
     this.readInput = readStandardInput,
-  });
+    SecondEngine Function(RuleRegistry rules)? secondEngine,
+  }) : secondEngine = secondEngine ?? _secondEngine;
 
   /// The directory the command runs in: the project root.
   final String workingDirectory;
@@ -49,6 +52,15 @@ final class CommandEnvironment {
   /// Reads standard input to its end, as text: what a hook of an agent
   /// hands to the command it starts.
   final Future<String> Function() readInput;
+
+  /// Makes the second engine of the gate, which drops the diagnostics
+  /// named like one of the rules it is given: the standard analysis
+  /// command of the Dart SDK that runs assay, with the time limit of
+  /// [SecondEngine.defaultTimeLimit], unless given.
+  final SecondEngine Function(RuleRegistry rules) secondEngine;
+
+  static SecondEngine _secondEngine(RuleRegistry rules) =>
+      SecondEngine(rules: rules);
 }
 
 /// Standard input of the program, read to its end, as text. What is not

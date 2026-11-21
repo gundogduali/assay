@@ -35,6 +35,37 @@ abstract class AssayCommand extends Command<int> {
 
   static const _colourOption = 'color';
 
+  static const _reporterOption = 'reporter';
+
+  /// Gives the command the `--reporter` option: the reporters its result
+  /// is written with, see [reportTargets] and [writeReports].
+  void addReporterOption() => argParser.addMultiOption(
+    _reporterOption,
+    valueHelp: 'name[:file]',
+    help:
+        'The reporter to write the result with, and the file to write it '
+        'to instead of standard output. Repeatable. The reporters are: '
+        "${reporters.keys.join(', ')}.",
+    defaultsTo: [defaultReporter],
+    splitCommas: false,
+  );
+
+  /// The values of the `--reporter` option the command was given. A value
+  /// that names no reporter is a usage error.
+  List<ReportTarget> get reportTargets => [
+    for (final value
+        in argResults?.multiOption(_reporterOption) ?? const <String>[])
+      _targetOf(value),
+  ];
+
+  ReportTarget _targetOf(String value) {
+    try {
+      return ReportTarget.parse(value);
+    } on FormatException catch (exception) {
+      usageException(exception.message);
+    }
+  }
+
   /// What the command is run with.
   final CommandEnvironment environment;
 

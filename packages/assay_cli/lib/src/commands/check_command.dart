@@ -7,7 +7,6 @@ import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
-import 'package:assay_cli/src/reporters/report_target.dart';
 import 'package:assay_cli/src/result/result.dart';
 
 /// `check [paths…]`: judges the project, or the given paths, with assay's
@@ -21,16 +20,7 @@ import 'package:assay_cli/src/result/result.dart';
 final class CheckCommand extends AssayCommand {
   /// Creates the command.
   CheckCommand(super.environment) {
-    argParser.addMultiOption(
-      _reporterOption,
-      valueHelp: 'name[:file]',
-      help:
-          'The reporter to write the result with, and the file to write it '
-          'to instead of standard output. Repeatable. The reporters are: '
-          "${reporters.keys.join(', ')}.",
-      defaultsTo: [defaultReporter],
-      splitCommas: false,
-    );
+    addReporterOption();
     argParser.addFlag(
       _noBaselineFlag,
       negatable: false,
@@ -39,8 +29,6 @@ final class CheckCommand extends AssayCommand {
           'and counts, and nothing is removed from the baseline.',
     );
   }
-
-  static const _reporterOption = 'reporter';
 
   static const _noBaselineFlag = 'no-baseline';
 
@@ -58,10 +46,7 @@ final class CheckCommand extends AssayCommand {
   Future<int> run() async {
     final arguments = argResults;
     if (arguments == null) throw StateError('The command has no arguments.');
-    final targets = [
-      for (final value in arguments.multiOption(_reporterOption))
-        _targetOf(value),
-    ];
+    final targets = reportTargets;
 
     final project = Project(environment.workingDirectory);
     try {
@@ -121,14 +106,6 @@ final class CheckCommand extends AssayCommand {
       return ExitCodes.couldNotRun;
     } finally {
       await project.dispose();
-    }
-  }
-
-  ReportTarget _targetOf(String value) {
-    try {
-      return ReportTarget.parse(value);
-    } on FormatException catch (exception) {
-      usageException(exception.message);
     }
   }
 

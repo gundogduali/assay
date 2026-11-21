@@ -79,22 +79,10 @@ final class Engine {
     List<ResultConfigurationError> otherConfigurationErrors = const [],
   }) async {
     final scope = paths.isEmpty ? ResultScope.project : ResultScope.paths;
-    final resultConfiguration = ResultConfiguration(
-      optionsFile: project.relativePath(project.optionsFile),
-      preset: configuration.preset?.name,
-      presetIsDevelopmentVariant:
-          configuration.preset?.isDevelopmentVariant ?? false,
-      rulesOn: [for (final rule in configuration.rulesOn) rule.name],
-      rulesOff: [for (final rule in configuration.rulesOff) rule.name],
-      errors: [
-        for (final error in configuration.errors)
-          ResultConfigurationError(
-            file: project.nameOf(error.file),
-            key: error.key,
-            message: error.message,
-          ),
-        ...otherConfigurationErrors,
-      ],
+    final resultConfiguration = configurationOf(
+      project,
+      configuration,
+      otherConfigurationErrors: otherConfigurationErrors,
     );
     if (resultConfiguration.errors.isNotEmpty) {
       return AssayResult(
@@ -181,6 +169,32 @@ final class Engine {
       suppressions: suppressions,
     );
   }
+
+  /// [configuration], the configuration of [project], as a result names the
+  /// configuration it was made under, with [otherConfigurationErrors] among
+  /// its errors. It is what a result carries that was made without a file
+  /// being judged.
+  ResultConfiguration configurationOf(
+    Project project,
+    Configuration configuration, {
+    List<ResultConfigurationError> otherConfigurationErrors = const [],
+  }) => ResultConfiguration(
+    optionsFile: project.relativePath(project.optionsFile),
+    preset: configuration.preset?.name,
+    presetIsDevelopmentVariant:
+        configuration.preset?.isDevelopmentVariant ?? false,
+    rulesOn: [for (final rule in configuration.rulesOn) rule.name],
+    rulesOff: [for (final rule in configuration.rulesOff) rule.name],
+    errors: [
+      for (final error in configuration.errors)
+        ResultConfigurationError(
+          file: project.nameOf(error.file),
+          key: error.key,
+          message: error.message,
+        ),
+      ...otherConfigurationErrors,
+    ],
+  );
 
   /// The violations of [found] as a result carries them: each with the tier
   /// of its rule, with [file] and with its fingerprint.

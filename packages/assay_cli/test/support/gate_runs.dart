@@ -1,0 +1,194 @@
+/// The command `gate` run in a project, for the tests of the command: with a
+/// standard analysis command that is recorded, so that no program is
+/// started, or with the real one.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:assay/assay.dart';
+import 'package:assay_cli/assay_cli.dart';
+import 'package:path/path.dart' as p;
+
+import 'standard_analysis.dart';
+import 'throwaway_repository.dart';
+
+/// What one run of `gate` gave: its exit code, what it wrote, and its
+/// result as the JSON reporter writes it when standard output holds one.
+typedef GateRunOutcome = ({
+  int exitCode,
+  String out,
+  String err,
+  Map<String, Object?>? result,
+});
+
+/// The moment a gate run takes for now, unless it is given another.
+final theDayOfTheGate = DateTime.utc(2026, 11, 22, 10);
+
+/// The line by which a project adopts the core preset of the `assay_lints`
+/// package among its packages.
+const adoptsCore = 'include: package:assay_lints/core.yaml\n';
+
+/// A Dart file with one violation of the blocking rule
+/// `avoid_non_null_assertion`, at 1:35.
+const assertion = 'int lengthOf(String? text) => text!.length;\n';
+
+/// The same function without the violation.
+const assertionFixed = 'int lengthOf(String? text) => text?.length ?? 0;\n';
+
+/// A Dart file that does not compile: a statement without its semicolon.
+const doesNotCompile = 'int broken() {\n  return 1\n}\n';
+
+/// The files that give a temporary project an `assay_lints` package of its
+/// own, whose `core` preset switches on exactly [rules]: for a gate run
+/// that judges with rules the real preset does not hold. They take the
+/// place of the package configuration of the temporary project. The package
+/// is of the program's own version unless it is given another [version].
+Map<String, String> presetPackageWith(
+  RuleRegistry rules, {
+  String version = assayVersion,
+}) => {
+  '.dart_tool/package_config.json': jsonEncode({
+    'configVersion': 2,
+    'packages': [
+      {
+        'name': 'assay_lints',
+        'rootUri': '../assay_lints/',
+        'packageUri': 'lib/',
+        'languageVersion': '3.11',
+      },
+      {
+        'name': 'temporary_project',
+        'rootUri': '../',
+        'packageUri': 'lib/',
+        'languageVersion': '3.11',
+      },
+    ],
+  }),
+  'assay_lints/pubspec.yaml': 'name: assay_lints\nversion: $version\n',
+  'assay_lints/lib/core.yaml': [
+    'plugins:',
+    '  assay:',
+    '    version: $version',
+    '    diagnostics:',
+    for (final rule in rules.rules) '      ${rule.name}: true',
+    '',
+  ].join('\n'),
+};
+
+/// Runs the command-line program with [arguments] in the project at
+/// [root], with no standard analysis command to start: for what a test
+/// needs of another command than `gate`.
+Future<({int exitCode, String out, String err})> runProgram(
+  String root,
+  List<String> arguments,
+) async {
+  final out = StringBuffer();
+  final err = StringBuffer();
+  final exitCode = await runAssay(
+    arguments,
+    workingDirectory: root,
+    out: out,
+    err: err,
+    now: () => theDayOfTheGate,
+    git: hermeticGit,
+  );
+  return (exitCode: exitCode, out: '$out', err: '$err');
+}
+
+/// Runs `gate` with [arguments] in the project at [root].
+///
+/// The standard analysis command is not started: the second engine is
+/// answered with [analysis], which reports nothing unless given. With
+/// [secondEngine] the second engine is the one that function makes, for a
+/// test of the real command or of one that fails in a way of its own.
+Future<GateRunOutcome> runGate(
+  String root,
+  List<String> arguments, {
+  RecordedRuns? analysis,
+  SecondEngine Function(RuleRegistry rules)? secondEngine,
+  DateTime? now,
+  GitProgram? git,
+  RuleRegistry? rules,
+}) async {
+  final out = StringBuffer();
+  final err = StringBuffer();
+  final answered = analysis ?? RecordedRuns(stdout: reportOf(const []));
+  final exitCode = await runAssay(
+    ['gate', ...arguments],
+    workingDirectory: root,
+    out: out,
+    err: err,
+    rules: rules,
+    now: () => now ?? theDayOfTheGate,
+    git: git ?? hermeticGit,
+    secondEngine:
+        secondEngine ??
+        (rules) => SecondEngine(rules: rules, run: answered.run),
+  );
+  final text = '$out';
+  return (
+    exitCode: exitCode,
+    out: text,
+    err: '$err',
+    result: text.trimLeft().startsWith('{')
+        ? jsonDecode(text) as Map<String, Object?>
+        : null,
+  );
+}
+
+/// The violations of [result], a result as the JSON reporter writes it,
+/// each as `<tier> <source> <rule> <file>:<line>:<column>`.
+List<String> violationsOf(Map<String, Object?>? result) => [
+  for (final violation in result?['violations'] as List<Object?>? ?? const [])
+    if (violation case {
+      'rule': final String rule,
+      'source': final String source,
+      'tier': final String tier,
+      'file': final String file,
+      'range': {'startLine': final int line, 'startColumn': final int column},
+    })
+      '$tier $source $rule $file:$line:$column',
+];
+
+/// The files of [result], a result as the JSON reporter writes it, each as
+/// `<path> <status>` and, for a changed file, ` changed`.
+List<String> filesOf(Map<String, Object?>? result) => [
+  for (final file in result?['files'] as List<Object?>? ?? const [])
+    if (file case {
+      'path': final String path,
+      'status': final String status,
+      'changed': final bool changed,
+    })
+      '$path $status${changed ? ' changed' : ''}',
+];
+
+/// The text of the message of [result], a result as the JSON reporter
+/// writes it, and whether it is to be handed over.
+({String text, bool deliver}) messageOf(Map<String, Object?>? result) =>
+    switch (result?['message']) {
+      {'text': final String text, 'deliver': final bool deliver} => (
+        text: text,
+        deliver: deliver,
+      ),
+      _ => throw StateError('The result has no message.'),
+    };
+
+/// The full report of the gate that the project at [root] holds at [path],
+/// a path relative to the root with forward slashes.
+String fullReportOf(String root, String path) =>
+    File(p.joinAll([root, ...p.posix.split(path)])).readAsStringSync();
+
+/// Every file below [root] with what it holds, by its path relative to
+/// [root] with forward slashes, without the files in the directories that
+/// [isLeftOut] names by such a path.
+Map<String, String> filesBelow(
+  String root, {
+  bool Function(String path)? isLeftOut,
+}) => {
+  for (final entity in Directory(root).listSync(recursive: true))
+    if (entity is File)
+      if (p.posix.joinAll(p.split(p.relative(entity.path, from: root)))
+          case final path when !(isLeftOut?.call(path) ?? false))
+        path: base64Encode(entity.readAsBytesSync()),
+};
