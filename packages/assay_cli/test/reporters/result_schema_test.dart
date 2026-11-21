@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
+import '../support/gate_inputs.dart';
 import '../support/json_schema.dart';
 import '../support/results.dart';
 
@@ -177,6 +178,23 @@ void main() {
     final results = {
       'a result with everything': resultWithEverything(),
       'a result with nothing': resultOf(),
+      'a result of the gate that fails': decideGate(
+        gateInput(
+          files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
+          changedFiles: ['lib/a.dart', 'lib/broken.dart'],
+          compileErrors: [compileErrorIn('lib/broken.dart')],
+          violations: [violationIn('lib/a.dart'), advisoryIn('lib/a.dart')],
+          baseline: baselineWith(added: 1),
+          newSuppressions: [newSuppressionIn('lib/a.dart')],
+          configurationChanges: const [ruleSwitchedOff],
+          wholeProject: WholeProjectResults(
+            violations: [crossFileIn('lib/untouched.dart')],
+          ),
+        ),
+      ).result,
+      'a result of the project judgement of the gate': decideGate(
+        gateInput(scope: ResultScope.project, files: [judged('lib/a.dart')]),
+      ).result,
       'a result of a project that passes': resultOf(
         preset: 'strict',
         files: const [

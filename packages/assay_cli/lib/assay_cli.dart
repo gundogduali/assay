@@ -8,6 +8,7 @@ export 'src/engine/engine.dart';
 export 'src/fingerprint/fingerprint.dart';
 export 'src/gate/delivered_record.dart';
 export 'src/gate/gate_decision.dart';
+export 'src/gate/gate_reports.dart';
 export 'src/project/project.dart';
 export 'src/reporters/console_reporter.dart';
 export 'src/reporters/console_style.dart';

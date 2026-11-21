@@ -52,20 +52,17 @@ final class JsonReporter implements Reporter {
       'filesNotJudged': result.filesNotJudged,
       'blocking': result.blocking,
       'advisory': result.advisory,
-      // Nothing finds a new suppression, consults a baseline or runs a
-      // cross-file check yet.
-      'newSuppressions': 0,
-      'inBaseline': 0,
-      'crossFile': 0,
+      // Only the gate finds a new suppression and is told what the
+      // baseline knows.
+      'newSuppressions': result.gate?.newSuppressions.length ?? 0,
+      'inBaseline': result.gate?.inBaseline.length ?? 0,
+      'crossFile': result.violations
+          .where((violation) => violation.source == ViolationSource.crossFile)
+          .length,
     },
     'files': [
       for (final file in result.files)
-        {
-          'path': file.path,
-          // No command judges a change yet, so no file is a changed file.
-          'changed': false,
-          'status': file.status.key,
-        },
+        {'path': file.path, 'changed': file.changed, 'status': file.status.key},
     ],
     'compileErrors': [
       for (final error in result.compileErrors)
@@ -90,9 +87,9 @@ final class JsonReporter implements Reporter {
           'message': violation.message,
           'howToFix': violation.howToFix,
           'fingerprint': violation.fingerprint.published,
-          // No baseline is consulted yet, and no rule has a fix yet.
+          // No result says yet what the baseline holds of each violation.
           'baseline': null,
-          'fixAvailable': false,
+          'fixAvailable': violation.fixAvailable,
         },
     ],
     'suppressions': [
@@ -110,8 +107,12 @@ final class JsonReporter implements Reporter {
           'new': false,
         },
     ],
-    // No command judges a change yet.
+    // No result lists the configuration changes yet.
     'configurationChanges': const <Object?>[],
+    if (result.gate case final gate?) ...{
+      'message': {'text': gate.message.text, 'deliver': gate.message.deliver},
+      'report': {'path': gate.reportPath},
+    },
   };
 
   static Map<String, Object?> _range(ViolationRange range) => {

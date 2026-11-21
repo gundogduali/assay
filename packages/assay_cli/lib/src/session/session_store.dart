@@ -125,15 +125,18 @@ final class SessionStore {
     };
   }
 
-  /// The file that holds the state of [session]. Its name is the
-  /// identifier where that is plain, and else a digest of it: an identifier
-  /// comes from outside and can hold anything.
-  File _fileOf(String session) {
-    final name = _plainIdentifier.hasMatch(session)
-        ? 's-$session'
-        : 'h-${sha256.convert(utf8.encode(session))}';
-    return File(p.join(_directory, '$name.json'));
-  }
+  /// The name that stands for [session] in the name of a file: the
+  /// identifier itself where it is plain, and else a digest of it. An
+  /// identifier comes from outside and can hold anything; the name holds
+  /// lower-case letters, digits, `_` and `-` only, and two sessions never
+  /// have the same.
+  static String fileNameOf(String session) => _plainIdentifier.hasMatch(session)
+      ? 's-$session'
+      : 'h-${sha256.convert(utf8.encode(session))}';
+
+  /// The file that holds the state of [session].
+  File _fileOf(String session) =>
+      File(p.join(_directory, '${fileNameOf(session)}.json'));
 }
 
 /// What the per-session store keeps for one session: entries, each a JSON

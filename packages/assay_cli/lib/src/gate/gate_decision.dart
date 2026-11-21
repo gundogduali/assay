@@ -2,6 +2,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
 import 'package:assay_cli/src/gate/gate_message.dart';
+import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:meta/meta.dart';
 
@@ -149,9 +150,18 @@ final class GateOutcome {
 
   /// What the gate tells an agent, and whether there is anything to hand
   /// over.
-  GateMessage get message =>
-      result.gate?.message ??
-      (throw StateError('The result of the gate has no message.'));
+  GateMessage get message => _gate.message;
+
+  /// The path the full report is to be written to, relative to the project
+  /// root, with forward slashes: the one the message names.
+  String get reportPath => _gate.reportPath;
+
+  /// The full report: the console form of [result] in the plain form, with
+  /// nothing cut.
+  String get fullReport => const ConsoleReporter().report(result);
+
+  GateDetails get _gate =>
+      result.gate ?? (throw StateError('The result is not one of the gate.'));
 }
 
 /// Decides the gate for [input]. It is pure: it reads no file, runs no
