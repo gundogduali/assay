@@ -269,6 +269,82 @@ void main() {
     });
   });
 
+  group('the sessions of the per-session store', () {
+    test('are none for a project nothing was written in', () {
+      expect(SessionStore(_temporaryRoot()).sessions(), isEmpty);
+    });
+
+    test('are the sessions something was written for, each with its '
+        'state, whatever their identifiers are', () {
+      final root = _temporaryRoot();
+      const sessions = ['session-1', 'Session 1/../x', 'b'];
+      final store = SessionStore(root);
+      for (final session in sessions) {
+        store.update(session, (state) => state.withEntry('who', session));
+      }
+
+      final listed = SessionStore(root).sessions();
+
+      expect(
+        {for (final state in listed) state.session: state['who']},
+        {for (final session in sessions) session: session},
+      );
+    });
+
+    test('are not taken from the files a write leaves beside a state', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 1));
+      final directory = p.dirname(
+        p.join(root, _filesBelow(root).firstWhere((f) => f.endsWith('.json'))),
+      );
+      File(p.join(directory, 's-other.json.123.new')).writeAsStringSync('{');
+
+      expect(
+        [for (final state in store.sessions()) state.session],
+        ['session-1'],
+      );
+    });
+
+    test('say which file cannot be read, and leave no session out in '
+        'silence', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 1))
+        ..update('session-2', (state) => state.withEntry('entry', 2));
+      final file = _filesBelow(
+        root,
+      ).firstWhere((file) => file.endsWith('s-session-2.json'));
+      File(p.join(root, file)).writeAsStringSync('{"schema": "assay.sess');
+
+      expect(
+        store.sessions,
+        throwsA(
+          isA<SessionStoreException>().having(
+            (exception) => exception.message,
+            'message',
+            contains('s-session-2.json'),
+          ),
+        ),
+      );
+    });
+
+    test('do not hold a state under the name of another session', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 1));
+      final file = File(
+        p.join(
+          root,
+          _filesBelow(root).firstWhere((file) => file.endsWith('.json')),
+        ),
+      );
+      file.copySync(p.join(file.parent.path, 's-copy.json'));
+
+      expect(store.sessions, throwsA(isA<SessionStoreException>()));
+    });
+  });
+
   group('the record of what was delivered, in the per-session store,', () {
     test('is empty for a session that nothing was delivered in', () {
       final store = SessionStore(_temporaryRoot());

@@ -46,6 +46,9 @@ final class SessionStore {
 
   static const _encoder = JsonEncoder.withIndent('  ');
 
+  /// What the name of a file that holds a state ends with.
+  static const _extension = '.json';
+
   /// What is kept for [session]: nothing, for a session that nothing was
   /// written for.
   ///
@@ -93,17 +96,46 @@ final class SessionStore {
     }
   }
 
-  SessionState _read(String session) {
-    final file = _fileOf(session);
+  /// The state of every session something is kept for, in the order of
+  /// the identifiers of the sessions. There is none in a project nothing
+  /// was written in.
+  ///
+  /// Throws a [SessionStoreException] when one of the states cannot be
+  /// read: a session is never left out in silence.
+  List<SessionState> sessions() {
+    final List<FileSystemEntity> entries;
+    try {
+      entries = Directory(_directory).listSync(followLinks: false);
+    } on PathNotFoundException {
+      return const [];
+    }
+    return [
+      for (final file in entries.whereType<File>())
+        if (p.extension(file.path) == _extension) ?_stateIn(file),
+    ]..sort((a, b) => a.session.compareTo(b.session));
+  }
+
+  SessionState _read(String session) =>
+      _stateIn(_fileOf(session), session) ?? SessionState._(session, const {});
+
+  /// The state that [file] holds, or `null` when there is no such file.
+  /// [session] is the session the file is read for; without one the file
+  /// says itself whose state it holds.
+  ///
+  /// Throws a [SessionStoreException] when the state cannot be read, and
+  /// when it is the state of another session than the one the file is
+  /// named after.
+  SessionState? _stateIn(File file, [String? session]) {
     final String text;
     try {
       text = file.readAsStringSync();
     } on PathNotFoundException {
-      return SessionState._(session, const {});
+      return null;
     }
+    final whose = session == null ? 'a session' : 'the session `$session`';
     Never unreadable(String why) => throw SessionStoreException(
-      'The state of the session `$session` in `${file.path}` cannot be '
-      'read: $why. Remove the file to start the session anew.',
+      'The state of $whose in `${file.path}` cannot be read: $why. Remove '
+      'the file to start the session anew.',
     );
     final Object? content;
     try {
@@ -111,16 +143,18 @@ final class SessionStore {
     } on FormatException catch (exception) {
       unreadable('it is not JSON (${exception.message})');
     }
+    bool isNamedAfter(String stored) =>
+        p.basename(file.path) == '${fileNameOf(stored)}$_extension';
     return switch (content) {
       {
         'schema': schema,
         'session': final String stored,
         'entries': final Map<String, Object?> entries,
       }
-          when stored == session =>
-        SessionState._(session, entries),
+          when isNamedAfter(stored) =>
+        SessionState._(stored, entries),
       {'schema': schema, 'session': final String stored}
-          when stored != session =>
+          when !isNamedAfter(stored) =>
         unreadable('it holds the state of the session `$stored`'),
       {'schema': final Object other} when other != schema => unreadable(
         'it is written as `$other`, and this version of assay reads `$schema`',
@@ -140,7 +174,7 @@ final class SessionStore {
 
   /// The file that holds the state of [session].
   File _fileOf(String session) =>
-      File(p.join(_directory, '${fileNameOf(session)}.json'));
+      File(p.join(_directory, '${fileNameOf(session)}$_extension'));
 }
 
 /// What the per-session store keeps for one session: entries, each a JSON
