@@ -27,7 +27,12 @@ final class GitProgram {
 ///
 /// The change under judgement is what differs between the session base and
 /// the working tree, whether it is committed, staged or neither, together
-/// with the untracked files that git does not ignore.
+/// with the untracked files that git does not ignore. A file differs by its
+/// content: one that was written again as it was, or that only became
+/// executable, is not a changed file.
+///
+/// The source only reads. It never writes to the index, the working tree
+/// or a reference of the repository.
 final class GitChangedFiles implements ChangedFilesSource {
   GitChangedFiles._(this._git, this._projectRoot, this.base);
 
@@ -183,7 +188,7 @@ final class GitChangedFiles implements ChangedFilesSource {
       final bothFiles = _isFileMode(modeBefore) && _isFileMode(modeNow);
       if (bothFiles && _isNoObject(now)) {
         unread[path] = before;
-      } else if (before != now) {
+      } else if (_isNoObject(now) || before != now) {
         differing.add(path);
       }
     }

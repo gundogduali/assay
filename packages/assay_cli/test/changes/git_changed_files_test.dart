@@ -76,6 +76,23 @@ void main() {
       ]);
     });
 
+    test('have a file among them that git was told of and holds no '
+        'content of yet', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/untouched.dart', 'int same = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('lib/announced.dart', 'int created = 1;\n')
+        ..git(['add', '--intent-to-add', 'lib/announced.dart'])
+        ..write('lib/staged.dart', 'int created = 2;\n')
+        ..git(['add', 'lib/staged.dart']);
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.changedFiles(), ['lib/announced.dart', 'lib/staged.dart']);
+      expect(source.beforeStateOf('lib/announced.dart'), const NoBeforeState());
+    });
+
     test('do not have a file among them that the session deleted', () {
       final repository = ThrowawayRepository.create()
         ..write('lib/deleted.dart', 'int gone = 1;\n')
@@ -96,9 +113,10 @@ void main() {
     });
 
     test('do not have a file among them that was written again as it '
-        'was', () {
+        'was, or that only became executable', () {
       final repository = ThrowawayRepository.create()
         ..write('lib/rewritten.dart', 'int same = 1;\n')
+        ..write('lib/executable.dart', 'int same = 3;\n')
         ..write('lib/back_again.dart', 'int same = 2;\n');
       final base = SessionBase.commit(repository.commit());
       // The file is as it was, and git's record of when it was last
@@ -112,6 +130,10 @@ void main() {
       File(
         p.join(repository.root, 'lib', 'rewritten.dart'),
       ).setLastModifiedSync(DateTime.now().add(const Duration(hours: 1)));
+      if (!Platform.isWindows) {
+        final file = p.join(repository.root, 'lib', 'executable.dart');
+        expect(Process.runSync('chmod', ['+x', file]).exitCode, 0);
+      }
 
       final source = _sourceOf(repository.root, base: base);
 
