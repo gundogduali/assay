@@ -3,6 +3,7 @@
 /// and what it starts the command with.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:assay/assay.dart';
@@ -472,6 +473,86 @@ void main() {
             '3ff8e68f77faf93541d15419bcc1ba07e9f2a5a14fcfe95b79f1de0eed6abd44',
           ),
         ],
+      );
+    });
+  });
+
+  group('the second engine gives the standard analysis command a time '
+      'limit, and says that the command could not be run', () {
+    test(
+      'when the command has not ended within the limit: a command that '
+      'hangs never holds the gate, and is never taken for a result',
+      () async {
+        final project = memoryProject({'lib/a.dart': 'int one = 1;\n'});
+        final never = Completer<ProgramRun>();
+        final watch = Stopwatch()..start();
+
+        final outcome = await SecondEngine(
+          rules: ruleRegistry,
+          run: (executable, arguments, {required workingDirectory}) =>
+              never.future,
+          timeLimit: const Duration(milliseconds: 40),
+        ).judge(project);
+
+        expect(
+          outcome,
+          isA<SecondEngineFailure>().having(
+            (failure) => failure.reason,
+            'reason',
+            'The standard analysis command did not end within 0.04 seconds '
+                'and was stopped.',
+          ),
+        );
+        expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      },
+    );
+
+    test(
+      'and ends the program it started when the limit is reached',
+      () async {
+        final root = await temporaryProject({'lib/a.dart': 'int one = 1;\n'});
+        final started = File(p.join(root, 'started'));
+        // A program that says which process it is and then hangs.
+        final hangs = File(p.join(root, 'hangs.sh'))
+          ..writeAsStringSync(
+            '#!/bin/sh\necho \$\$ > "${started.path}"\nexec sleep 60\n',
+          );
+        Process.runSync('chmod', ['+x', hangs.path]);
+        final project = Project(root);
+        addTearDown(project.dispose);
+
+        final outcome = await SecondEngine(
+          rules: ruleRegistry,
+          dartExecutable: hangs.path,
+          timeLimit: const Duration(seconds: 2),
+        ).judge(project);
+
+        expect(
+          outcome,
+          isA<SecondEngineFailure>().having(
+            (failure) => failure.reason,
+            'reason',
+            contains('did not end within 2 seconds'),
+          ),
+        );
+        final process = started.readAsStringSync().trim();
+        // The program is gone: no signal can be sent to it any more.
+        var gone = false;
+        for (var tries = 0; tries < 50 && !gone; tries++) {
+          gone = Process.runSync('kill', ['-0', process]).exitCode != 0;
+          if (!gone)
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        expect(gone, isTrue, reason: 'The process $process still runs.');
+      },
+      testOn: '!windows',
+    );
+
+    test('of five minutes unless it is given another', () {
+      expect(SecondEngine.defaultTimeLimit, const Duration(minutes: 5));
+      expect(
+        SecondEngine(rules: ruleRegistry).timeLimit,
+        SecondEngine.defaultTimeLimit,
       );
     });
   });

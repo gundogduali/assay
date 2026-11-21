@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,7 +16,8 @@ typedef ProgramRun = ({int exitCode, String stdout, String stderr});
 /// gives what it wrote when it has ended.
 ///
 /// It throws a [ProcessException] when the program cannot be started, and a
-/// [FormatException] when what the program wrote is not text.
+/// [FormatException] when what the program wrote is not text. A runner that
+/// ends a program which runs too long throws a [TimeoutException].
 typedef ProgramRunner =
     Future<ProgramRun> Function(
       String executable,
@@ -44,19 +46,33 @@ typedef ProgramRunner =
 ///   own and for a severity the project set in its options file.
 ///
 /// The plugin's work during the call is thrown away.
+///
+/// The command gets a time limit. An analysis server that hangs would
+/// otherwise hold the gate for ever; a command that has not ended within
+/// the limit is stopped, and the call ends as one that could not be run.
 final class SecondEngine {
   /// Creates a second engine that drops the diagnostics named like one of
   /// [rules].
   ///
   /// [dartExecutable] is the `dart` program whose `analyze` command is run:
   /// the one that runs assay unless given. [run] starts it; it is a new
-  /// process of the operating system unless given.
+  /// process of the operating system unless given, which is ended when it
+  /// has run for [timeLimit]. The limit holds for a [run] that is given as
+  /// well: the call does not wait for it any longer.
   SecondEngine({
     required this.rules,
     String? dartExecutable,
     ProgramRunner? run,
+    this.timeLimit = defaultTimeLimit,
   }) : dartExecutable = dartExecutable ?? Platform.resolvedExecutable,
-       _run = run ?? _runProgram;
+       _run = run ?? _processRunner(timeLimit);
+
+  /// How long the standard analysis command may run unless a second engine
+  /// is given another limit. The command needs seconds on a project of
+  /// half a million lines, and a quarter of a minute more when the analysis
+  /// server compiles the plugin first; the limit is far above both, so it
+  /// ends only a command that hangs.
+  static const defaultTimeLimit = Duration(minutes: 5);
 
   /// assay's rules: a diagnostic under the name of one of them is dropped.
   final RuleRegistry rules;
@@ -64,6 +80,11 @@ final class SecondEngine {
   /// The `dart` program whose `analyze` command is the standard analysis
   /// command.
   final String dartExecutable;
+
+  /// How long the standard analysis command may run. A command that has
+  /// not ended by then is stopped and the call returns a
+  /// [SecondEngineFailure]: never a result, and never nothing.
+  final Duration timeLimit;
 
   final ProgramRunner _run;
 
@@ -133,7 +154,12 @@ final class SecondEngine {
         'analyze',
         _machineReadable,
         ...paths,
-      ], workingDirectory: project.root);
+      ], workingDirectory: project.root).timeout(timeLimit);
+    } on TimeoutException {
+      throw _CommandFailed(
+        'The standard analysis command did not end within '
+        '${_secondsOf(timeLimit)} and was stopped',
+      );
     } on ProcessException catch (exception) {
       throw _CommandFailed(
         'The standard analysis command could not be started with '
@@ -258,23 +284,39 @@ final class SecondEngine {
     ];
   }
 
-  static Future<ProgramRun> _runProgram(
-    String executable,
-    List<String> arguments, {
-    required String workingDirectory,
-  }) async {
-    final run = await Process.run(
-      executable,
-      arguments,
-      workingDirectory: workingDirectory,
-      stdoutEncoding: utf8,
-      stderrEncoding: utf8,
-    );
-    return (
-      exitCode: run.exitCode,
-      stdout: '${run.stdout}',
-      stderr: '${run.stderr}',
-    );
+  /// The runner that starts a new process of the operating system and ends
+  /// it when it has run for [timeLimit].
+  static ProgramRunner _processRunner(Duration timeLimit) =>
+      (executable, arguments, {required workingDirectory}) async {
+        final process = await Process.start(
+          executable,
+          arguments,
+          workingDirectory: workingDirectory,
+        );
+        // What the program writes is read as it comes, so that the program
+        // is never held up by a pipe that is full. What is left unread when
+        // the program is ended is of no use to anyone.
+        final stdout = process.stdout.transform(utf8.decoder).join();
+        final stderr = process.stderr.transform(utf8.decoder).join();
+        unawaited(stdout.then((_) {}, onError: (_) {}));
+        unawaited(stderr.then((_) {}, onError: (_) {}));
+        final exitCode = await process.exitCode.timeout(
+          timeLimit,
+          onTimeout: () {
+            process.kill();
+            throw TimeoutException('The program ran too long', timeLimit);
+          },
+        );
+        return (exitCode: exitCode, stdout: await stdout, stderr: await stderr);
+      };
+
+  /// [limit] in seconds, as a failure names it.
+  static String _secondsOf(Duration limit) {
+    final milliseconds = limit.inMilliseconds;
+    if (milliseconds == Duration.millisecondsPerSecond) return '1 second';
+    return milliseconds % Duration.millisecondsPerSecond == 0
+        ? '${limit.inSeconds} seconds'
+        : '${milliseconds / Duration.millisecondsPerSecond} seconds';
   }
 }
 
