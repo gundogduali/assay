@@ -1,0 +1,296 @@
+import 'package:assay/assay.dart';
+import 'package:assay_cli/src/fingerprint/fingerprint.dart';
+import 'package:assay_cli/src/gate/delivered_record.dart';
+import 'package:assay_cli/src/result/result.dart';
+import 'package:meta/meta.dart';
+
+/// What the baseline says about a judgement of the gate.
+@immutable
+final class GateBaseline {
+  /// Creates the state of a baseline. Its lists are kept in the order given.
+  GateBaseline({
+    Iterable<Fingerprint> known = const [],
+    Iterable<BaselineGrowthEntry> growth = const [],
+    Iterable<BaselineGrowthRecord> growthRecords = const [],
+  }) : known = Set.unmodifiable(known),
+       growth = List.unmodifiable(growth),
+       growthRecords = List.unmodifiable(growthRecords);
+
+  /// The fingerprints of the violations of the judgement that the baseline
+  /// knows.
+  final Set<Fingerprint> known;
+
+  /// The entries that are in the baseline now and were not before the
+  /// change under judgement.
+  final List<BaselineGrowthEntry> growth;
+
+  /// The growth records that [growth] belongs to.
+  final List<BaselineGrowthRecord> growthRecords;
+}
+
+/// The whole-project results of a judgement at turn end: what a pass over
+/// the whole project found, also in files the change did not touch
+///. They are reported and never fail the gate.
+@immutable
+final class WholeProjectResults {
+  /// Creates the whole-project results. Its lists are kept in the order
+  /// given.
+  WholeProjectResults({
+    Iterable<ResultViolation> violations = const [],
+    Iterable<CompileError> compileErrors = const [],
+  }) : violations = List.unmodifiable(violations),
+       compileErrors = List.unmodifiable(compileErrors);
+
+  /// No whole-project result.
+  static final WholeProjectResults none = WholeProjectResults();
+
+  /// The results of the cross-file checks, without those the baseline
+  /// knows.
+  final List<ResultViolation> violations;
+
+  /// The compile errors in files the change did not touch.
+  final List<CompileError> compileErrors;
+}
+
+/// Everything a decision of the gate is made from.
+@immutable
+final class GateInput {
+  /// Creates the input of one decision.
+  ///
+  /// [scope] is [ResultScope.changed] for the judgement at turn end and
+  /// [ResultScope.project] for the project judgement; the gate judges no
+  /// given paths, so [ResultScope.paths] is an [ArgumentError].
+  GateInput({
+    required this.scope,
+    required this.analysis,
+    required this.reportPath,
+    Iterable<String> changedFiles = const [],
+    Iterable<NewSuppression> newSuppressions = const [],
+    Iterable<ConfigurationChange> configurationChanges = const [],
+    this.baseline,
+    WholeProjectResults? wholeProject,
+    Iterable<ResultConfigurationError> configurationErrors = const [],
+    DeliveredRecord? delivered,
+  }) : changedFiles = Set.unmodifiable(changedFiles),
+       newSuppressions = List.unmodifiable(newSuppressions),
+       configurationChanges = List.unmodifiable(configurationChanges),
+       wholeProject = wholeProject ?? WholeProjectResults.none,
+       configurationErrors = List.unmodifiable(configurationErrors),
+       delivered = delivered ?? DeliveredRecord.empty {
+    if (scope == ResultScope.paths) {
+      throw ArgumentError.value(
+        scope,
+        'scope',
+        'The gate judges the changed files or the project.',
+      );
+    }
+  }
+
+  /// What the gate judges: the changed files, at turn end, or the project.
+  final ResultScope scope;
+
+  /// The merged analysis result: the files with their status, the compile
+  /// errors, and the violations of assay's engine and of the standard
+  /// analysis command together, with the configuration they were found
+  /// under. Its command, its scope and its verdict are not read.
+  ///
+  /// It need not be tidy. A compile error that both engines reported counts
+  /// once; a file with a compile error is not judged whatever its status
+  /// says, and the violations in it are dropped; and at turn end whatever
+  /// is in a file that is not a changed file is left out.
+  final AssayResult analysis;
+
+  /// The path the full report is written to, relative to the project root,
+  /// with forward slashes. The decision names it and writes nothing.
+  final String reportPath;
+
+  /// The changed files of the change under judgement, each by its path
+  /// relative to the project root, with forward slashes. Not read in the
+  /// project judgement.
+  final Set<String> changedFiles;
+
+  /// The suppressions the change added.
+  final List<NewSuppression> newSuppressions;
+
+  /// The changes the change made to the configuration.
+  final List<ConfigurationChange> configurationChanges;
+
+  /// What the baseline says, or `null` when no baseline was consulted.
+  final GateBaseline? baseline;
+
+  /// The whole-project results.
+  final WholeProjectResults wholeProject;
+
+  /// The configuration errors that something else than the analysis found,
+  /// such as a baseline file that cannot be read. Those of the
+  /// configuration of [analysis] count as well.
+  final List<ResultConfigurationError> configurationErrors;
+
+  /// The session's record of what earlier gate runs delivered.
+  final DeliveredRecord delivered;
+}
+
+/// What a decision of the gate gives.
+@immutable
+final class GateOutcome {
+  /// Creates an outcome.
+  const GateOutcome({required this.result});
+
+  /// The result of the gate: the verdict and the ways in which it fails,
+  /// with everything that was judged.
+  final AssayResult result;
+}
+
+/// Decides the gate for [input]. It is pure: it reads no file, runs no
+/// engine and writes nothing.
+///
+/// At turn end ([ResultScope.changed]) the gate fails on a blocking
+/// violation in a changed file, on a changed file that does not compile, on
+/// baseline growth and on a configuration error. The baseline does not
+/// apply to a changed file, and nothing in any other file fails
+/// the gate.
+///
+/// In the project judgement ([ResultScope.project]) it fails on a blocking
+/// violation that the baseline does not know, on a file that does not
+/// compile and on a configuration error.
+///
+/// Advisory violations, new suppressions, configuration changes and
+/// whole-project results never fail it.
+GateOutcome decideGate(GateInput input) {
+  final judged = _Judged.of(input);
+  final baseline = input.baseline;
+  final configurationErrors = [
+    ...input.analysis.configuration.errors,
+    ...input.configurationErrors,
+  ];
+  final atTurnEnd = input.scope == ResultScope.changed;
+  final growth = baseline?.growth ?? const <BaselineGrowthEntry>[];
+  final inBaseline = {
+    for (final violation in judged.violations)
+      if (baseline?.known.contains(violation.fingerprint) ?? false)
+        violation.fingerprint,
+  };
+  bool fails(ResultViolation violation) =>
+      violation.tier == Tier.blocking &&
+      violation.source != ViolationSource.crossFile &&
+      (atTurnEnd || !inBaseline.contains(violation.fingerprint));
+
+  final configuration = input.analysis.configuration;
+  return GateOutcome(
+    result: AssayResult(
+      command: 'gate',
+      scope: input.scope,
+      configuration: ResultConfiguration(
+        optionsFile: configuration.optionsFile,
+        preset: configuration.preset,
+        presetIsDevelopmentVariant: configuration.presetIsDevelopmentVariant,
+        rulesOn: configuration.rulesOn,
+        rulesOff: configuration.rulesOff,
+        errors: configurationErrors,
+      ),
+      files: judged.files,
+      compileErrors: judged.compileErrors,
+      violations: judged.violations,
+      hiddenViolations: judged.hiddenViolations,
+      suppressions: judged.suppressions,
+      gate: GateDetails(
+        failedBecause: [
+          if (judged.violations.any(fails)) FailureReason.blockingViolation,
+          if (judged.files.any(
+            (file) =>
+                file.status == FileStatus.notJudged && judged.fails(file.path),
+          ))
+            FailureReason.compileError,
+          if (atTurnEnd && growth.isNotEmpty) FailureReason.baselineGrowth,
+          if (configurationErrors.isNotEmpty) FailureReason.configurationError,
+        ],
+        inBaseline: inBaseline,
+        baselineGrowth: growth,
+        growthRecords: baseline?.growthRecords ?? const [],
+        newSuppressions: input.newSuppressions,
+        configurationChanges: input.configurationChanges,
+      ),
+    ),
+  );
+}
+
+/// The analysis result and the whole-project results of an input, tidied:
+/// what the gate judges and what it only reports.
+final class _Judged {
+  _Judged._({
+    required this.files,
+    required this.compileErrors,
+    required this.violations,
+    required this.hiddenViolations,
+    required this.suppressions,
+    required bool Function(String file) fails,
+  }) : _fails = fails;
+
+  factory _Judged.of(GateInput input) {
+    final analysis = input.analysis;
+    final wholeProject = input.wholeProject;
+    final atTurnEnd = input.scope == ResultScope.changed;
+    bool isChanged(String file) =>
+        atTurnEnd && input.changedFiles.contains(file);
+    // Whether a blocking violation or a compile error in [file] fails the
+    // gate: in a changed file at turn end, anywhere in the project
+    // judgement.
+    bool isJudged(String file) => !atTurnEnd || isChanged(file);
+
+    // The two engines report the same compile error alike.
+    final compileErrors = <CompileError>{
+      ...analysis.compileErrors,
+      ...wholeProject.compileErrors,
+    }.toList();
+    final notCompiling = {for (final error in compileErrors) error.file};
+    final files = <String, ResultFile>{
+      for (final file in analysis.files)
+        if (isJudged(file.path))
+          file.path: ResultFile(
+            path: file.path,
+            status: notCompiling.contains(file.path)
+                ? FileStatus.notJudged
+                : file.status,
+            changed: isChanged(file.path),
+          ),
+    };
+    for (final file in notCompiling) {
+      files[file] ??= ResultFile(
+        path: file,
+        status: FileStatus.notJudged,
+        changed: isChanged(file),
+      );
+    }
+    bool compiles(String file) => files[file]?.status != FileStatus.notJudged;
+    bool isReported(ResultViolation violation) =>
+        violation.source == ViolationSource.crossFile ||
+        (isJudged(violation.file) && compiles(violation.file));
+
+    return _Judged._(
+      files: files.values.toList(),
+      compileErrors: compileErrors,
+      violations: [
+        ...analysis.violations,
+        ...wholeProject.violations,
+      ].where(isReported).toList(),
+      hiddenViolations: analysis.hiddenViolations.where(isReported).toList(),
+      suppressions: [
+        for (final suppression in analysis.suppressions)
+          if (isJudged(suppression.file) && compiles(suppression.file))
+            suppression,
+      ],
+      fails: isJudged,
+    );
+  }
+
+  final List<ResultFile> files;
+  final List<CompileError> compileErrors;
+  final List<ResultViolation> violations;
+  final List<ResultViolation> hiddenViolations;
+  final List<ResultSuppression> suppressions;
+  final bool Function(String file) _fails;
+
+  /// Whether a blocking violation or a compile error in [file] fails the
+  /// gate.
+  bool fails(String file) => _fails(file);
+}

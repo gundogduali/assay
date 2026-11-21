@@ -32,10 +32,7 @@ final class JsonReporter implements Reporter {
     'schema': schema,
     'tool': {'name': toolName, 'version': assayVersion},
     'command': result.command,
-    'scope': switch (result.scope) {
-      ResultScope.project => 'project',
-      ResultScope.paths => 'paths',
-    },
+    'scope': result.scope.key,
     'verdict': switch (result.verdict) {
       Verdict.pass => 'pass',
       Verdict.fail => 'fail',

@@ -100,6 +100,7 @@ final class ConsoleReporter implements Reporter {
       ConsoleStyle.count(configuration.rulesOn.length, 'rule'),
       switch (result.scope) {
         ResultScope.project => files,
+        ResultScope.changed => '$files among the changed files',
         ResultScope.paths => '$files in the given paths',
       },
     ];

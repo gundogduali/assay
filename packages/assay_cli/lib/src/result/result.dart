@@ -19,6 +19,10 @@ enum FailureReason {
   /// A file does not compile.
   compileError('compile_error'),
 
+  /// The change under judgement adds entries to the baseline. Only the gate
+  /// at turn end fails in this way.
+  baselineGrowth('baseline_growth'),
+
   /// The configuration is in error, so nothing is judged.
   configurationError('configuration_error');
 
@@ -31,10 +35,18 @@ enum FailureReason {
 /// What a judgement covers.
 enum ResultScope {
   /// The whole project.
-  project,
+  project('project'),
+
+  /// The changed files: what the gate judges at turn end.
+  changed('changed'),
 
   /// The paths the command was given.
-  paths,
+  paths('paths');
+
+  const ResultScope(this.key);
+
+  /// The name of the scope in the result schema.
+  final String key;
 }
 
 /// Whether rules were applied to a file.
@@ -56,13 +68,21 @@ enum FileStatus {
 @immutable
 final class ResultFile {
   /// Creates the record of the file at [path].
-  const ResultFile({required this.path, required this.status});
+  const ResultFile({
+    required this.path,
+    required this.status,
+    this.changed = false,
+  });
 
   /// The path of the file relative to the project root, with forward slashes.
   final String path;
 
   /// Whether rules were applied to the file.
   final FileStatus status;
+
+  /// Whether the file is a changed file of the change under judgement. Only
+  /// the gate at turn end judges a change, so it is `false` everywhere else.
+  final bool changed;
 }
 
 /// One error-severity diagnostic of a file that does not compile.
@@ -87,6 +107,22 @@ final class CompileError {
 
   /// The analyzer's message.
   final String message;
+
+  /// Two compile errors are equal when they are alike in every part: the
+  /// two engines of the gate report the same compile error alike.
+  @override
+  bool operator ==(Object other) =>
+      other is CompileError &&
+      other.file == file &&
+      other.range == range &&
+      other.code == code &&
+      other.message == message;
+
+  @override
+  int get hashCode => Object.hash(file, range, code, message);
+
+  @override
+  String toString() => '$code at $file:$range: $message';
 }
 
 /// What a violation in a result comes from.
@@ -121,6 +157,7 @@ final class ResultViolation {
     required this.message,
     required this.howToFix,
     required this.fingerprint,
+    this.fixAvailable = false,
   });
 
   /// The name of the rule that is violated.
@@ -149,6 +186,9 @@ final class ResultViolation {
   /// The identity by which the violation is recognised again after the code
   /// around it has moved.
   final Fingerprint fingerprint;
+
+  /// Whether a fix removes the violation.
+  final bool fixAvailable;
 
   @override
   String toString() => '$rule at $file:$range: $message';
@@ -229,6 +269,153 @@ final class ResultConfiguration {
   final List<ResultConfigurationError> errors;
 }
 
+/// A suppression that the change under judgement added.
+@immutable
+final class NewSuppression {
+  /// Creates the record of [suppression], which the change added to [file].
+  const NewSuppression({
+    required this.file,
+    required this.suppression,
+    required this.identity,
+  });
+
+  /// The path of the file relative to the project root, with forward slashes.
+  final String file;
+
+  /// The suppression as the suppression scanner read it.
+  final Suppression suppression;
+
+  /// The identity by which the suppression is recognised again after the
+  /// code around it has moved, as the comparison with the state before the
+  /// change made it. The gate hands a new suppression to an agent once per
+  /// session by it.
+  final String identity;
+}
+
+/// One change of the configuration that the change under judgement made.
+@immutable
+final class ConfigurationChange {
+  /// Creates the record of a configuration change.
+  const ConfigurationChange({
+    required this.key,
+    required this.before,
+    required this.after,
+  });
+
+  /// The key of the entry, its parts joined by dots, such as
+  /// `assay.rules.avoid_dynamic.enabled`.
+  final String key;
+
+  /// The value before the change, as JSON holds it; `null` when the entry
+  /// was not there.
+  final Object? before;
+
+  /// The value after the change, as JSON holds it; `null` when the entry is
+  /// gone.
+  final Object? after;
+}
+
+/// One growth record of the baseline: the trace that one run of the command
+/// that adds entries leaves in the baseline file.
+@immutable
+final class BaselineGrowthRecord {
+  /// Creates a growth record.
+  const BaselineGrowthRecord({
+    required this.seq,
+    required this.at,
+    required this.added,
+  });
+
+  /// The sequence number of the record in the baseline file.
+  final int seq;
+
+  /// When the entries were added.
+  final DateTime at;
+
+  /// How many entries the run added.
+  final int added;
+}
+
+/// One entry of the baseline that is there now and was not there before the
+/// change under judgement.
+@immutable
+final class BaselineGrowthEntry {
+  /// Creates the record of an added entry.
+  const BaselineGrowthEntry({
+    required this.rule,
+    required this.file,
+    required this.addedIn,
+  });
+
+  /// The name of the rule of the violation the entry stands for.
+  final String rule;
+
+  /// The file of that violation, relative to the project root, with forward
+  /// slashes.
+  final String file;
+
+  /// The sequence number of the growth record the entry is stamped with, or
+  /// `null` for an entry without a stamp, as one written by hand can be.
+  final int? addedIn;
+}
+
+/// What the gate tells an agent: the ordered text within the budget, and
+/// whether there is anything to hand over.
+@immutable
+final class GateMessage {
+  /// Creates a message.
+  const GateMessage({required this.text, required this.deliver});
+
+  /// The text for the agent: plain text without escape codes.
+  final String text;
+
+  /// Whether [text] is to be handed to the agent. It is `false` when the
+  /// gate passes and nothing is new since the earlier gate runs of the
+  /// session: the agent then stops.
+  final bool deliver;
+}
+
+/// What only the gate knows of a result: why it fails, what the baseline
+/// says, what the change added besides violations, and what is handed to
+/// an agent.
+@immutable
+final class GateDetails {
+  /// Creates the gate's part of a result. Its lists are kept in the order
+  /// given.
+  GateDetails({
+    required Iterable<FailureReason> failedBecause,
+    required Iterable<Fingerprint> inBaseline,
+    required Iterable<BaselineGrowthEntry> baselineGrowth,
+    required Iterable<BaselineGrowthRecord> growthRecords,
+    required Iterable<NewSuppression> newSuppressions,
+    required Iterable<ConfigurationChange> configurationChanges,
+  }) : failedBecause = List.unmodifiable(failedBecause),
+       inBaseline = Set.unmodifiable(inBaseline),
+       baselineGrowth = List.unmodifiable(baselineGrowth),
+       growthRecords = List.unmodifiable(growthRecords),
+       newSuppressions = List.unmodifiable(newSuppressions),
+       configurationChanges = List.unmodifiable(configurationChanges);
+
+  /// The ways in which the gate fails; empty when it passes.
+  final List<FailureReason> failedBecause;
+
+  /// The fingerprints of the violations of the result that the baseline
+  /// knows.
+  final Set<Fingerprint> inBaseline;
+
+  /// The entries the change added to the baseline.
+  final List<BaselineGrowthEntry> baselineGrowth;
+
+  /// The growth records that [baselineGrowth] belongs to.
+  final List<BaselineGrowthRecord> growthRecords;
+
+  /// The suppressions the change added.
+  final List<NewSuppression> newSuppressions;
+
+  /// The changes the change made to the configuration.
+  final List<ConfigurationChange> configurationChanges;
+}
+
 /// What one judgement found: the one in-memory result that every reporter is
 /// a projection of.
 @immutable
@@ -243,6 +430,7 @@ final class AssayResult {
     required Iterable<ResultViolation> violations,
     required Iterable<ResultViolation> hiddenViolations,
     required Iterable<ResultSuppression> suppressions,
+    this.gate,
   }) : files = List.unmodifiable(files),
        compileErrors = List.unmodifiable(compileErrors),
        violations = List.unmodifiable(violations),
@@ -277,6 +465,10 @@ final class AssayResult {
   /// Every suppression in the judged files.
   final List<ResultSuppression> suppressions;
 
+  /// What only the gate knows of the result; `null` for the result of any
+  /// other command.
+  final GateDetails? gate;
+
   /// How many files were judged.
   int get filesJudged => _filesWith(FileStatus.judged);
 
@@ -290,14 +482,21 @@ final class AssayResult {
   int get advisory => _violationsOf(Tier.advisory);
 
   /// The ways in which the judgement fails; empty when it passes.
-  List<FailureReason> get failedBecause => [
-    if (blocking > 0) FailureReason.blockingViolation,
-    if (filesNotJudged > 0) FailureReason.compileError,
-    if (configuration.errors.isNotEmpty) FailureReason.configurationError,
-  ];
+  ///
+  /// The gate decides them itself: it judges a change, or the project
+  /// against a baseline, so not every blocking violation and not every file
+  /// that does not compile fails it.
+  List<FailureReason> get failedBecause =>
+      gate?.failedBecause ??
+      [
+        if (blocking > 0) FailureReason.blockingViolation,
+        if (filesNotJudged > 0) FailureReason.compileError,
+        if (configuration.errors.isNotEmpty) FailureReason.configurationError,
+      ];
 
-  /// Whether the judgement passes: it fails on a blocking violation, on a
-  /// file that does not compile and on a configuration error.
+  /// Whether the judgement passes. Outside the gate it fails on a blocking
+  /// violation, on a file that does not compile and on a configuration
+  /// error.
   Verdict get verdict => failedBecause.isEmpty ? Verdict.pass : Verdict.fail;
 
   int _filesWith(FileStatus status) =>
