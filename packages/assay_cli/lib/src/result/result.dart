@@ -141,7 +141,9 @@ final class ResultViolation {
   /// What is wrong at this place.
   final String message;
 
-  /// One line that says how to fix the violation.
+  /// One line that says how to fix the violation. It is empty for a
+  /// violation from the standard analysis command for which the command
+  /// gave no correction text.
   final String howToFix;
 
   /// The identity by which the violation is recognised again after the code

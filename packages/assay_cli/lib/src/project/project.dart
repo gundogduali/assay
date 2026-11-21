@@ -89,6 +89,18 @@ final class Project {
         resourceProvider: _analyzed,
       );
 
+  /// The path of the project root behind every link that leads to it: the
+  /// path by which a program that follows links names the root. It is
+  /// [root] itself when no link leads to the root, and when the root cannot
+  /// be read.
+  String get rootBehindLinks {
+    try {
+      return _provider.getFolder(root).resolveSymbolicLinksSync().path;
+    } on FileSystemException {
+      return root;
+    }
+  }
+
   /// The path style of the project's file system.
   p.Context get pathContext => _provider.pathContext;
 
@@ -283,7 +295,7 @@ final class Project {
   ///
   /// Throws a [StateError] when the analyzer cannot resolve the file.
   Future<ResolvedUnitResult?> resolveWithoutSuppressions(String path) async {
-    final text = withoutSuppressions(_textOf(path));
+    final text = withoutSuppressions(textOf(path));
     if (text == null) return null;
     await _hold(path, text);
     try {
@@ -295,7 +307,7 @@ final class Project {
 
   /// The text of the file at the absolute [path]; empty for a file that
   /// cannot be read, as the analyzer takes it.
-  String _textOf(String path) {
+  String textOf(String path) {
     try {
       return _analyzed.getFile(path).readAsStringSync();
     } on FileSystemException {
