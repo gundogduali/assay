@@ -283,6 +283,27 @@ void main() {
       }
     });
 
+    test('is there in a linked working tree with no branch checked out, '
+        'and names the changed files of that working tree only', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/a.dart', 'int before = 1;\n');
+      final checkedOut = repository.commit();
+      final linked = temporaryDirectory();
+      repository
+        ..git(['worktree', 'add', '--quiet', '--detach', linked])
+        ..write('lib/a.dart', 'int elsewhere = 3;\n');
+      writeFile(linked, 'lib/new.dart', 'int created = 1;\n');
+
+      final source = _sourceOf(linked);
+
+      expect(source.base, SessionBase.commit(checkedOut));
+      expect(source.changedFiles(), ['lib/new.dart']);
+      expect(
+        source.beforeStateOf('lib/a.dart'),
+        const BeforeText('int before = 1;\n'),
+      );
+    });
+
     test('compares with the current commit for a session with no recorded '
         'session base', () {
       final repository = ThrowawayRepository.create()
