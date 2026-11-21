@@ -1,0 +1,182 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart';
+import 'package:path/path.dart' as p;
+
+/// The one store of what assay keeps for each session of an AI coding
+/// agent, under `.dart_tool/assay/` of the project.
+///
+/// A session is known by the identifier the agent gives it. What is kept
+/// for it is a set of entries, each under a name and each a JSON value: the
+/// record of what the gate delivered is one, and whatever else is kept per
+/// session is another entry of the same store.
+///
+/// One file holds the state of one session. A write puts the whole state
+/// into a new file and moves that over the old one, so a reader finds the
+/// state before the write or the state after it and never a part of either.
+/// Each write holds a lock of the operating system from reading the state to
+/// replacing it, so of two commands that write at the same time the second
+/// builds on what the first wrote, and no write is lost. The lock ends with
+/// the process that holds it.
+///
+/// The lock keeps other processes out, not other isolates of the same
+/// process. Every call is synchronous for that reason: within one isolate
+/// nothing runs between the reading and the replacing.
+final class SessionStore {
+  /// Creates the store of the project at the directory [projectRoot].
+  /// Nothing is written before the first [update].
+  SessionStore(String projectRoot)
+    : _directory = p.joinAll([projectRoot, ...p.posix.split(directory)]);
+
+  /// The directory of the store, relative to the project root, with
+  /// forward slashes.
+  static const directory = '.dart_tool/assay/sessions';
+
+  /// The name and the version of the form a state is written in.
+  static const schema = 'assay.session/1';
+
+  final String _directory;
+
+  /// An identifier that is the name of its file as it is: nothing in it
+  /// leads out of the directory, and no two of them differ only in what a
+  /// file system may take for the same.
+  static final _plainIdentifier = RegExp(r'^[a-z0-9_-]{1,64}$');
+
+  static const _encoder = JsonEncoder.withIndent('  ');
+
+  /// What is kept for [session]: nothing, for a session that nothing was
+  /// written for.
+  ///
+  /// Throws a [SessionStoreException] when the state cannot be read. It is
+  /// never taken for an empty one: that would drop what was kept.
+  SessionState read(String session) => _read(session);
+
+  /// Replaces what is kept for [session] with what [change] makes of it,
+  /// and returns the new state.
+  ///
+  /// [change] is given the state as it is in the store at that moment, and
+  /// no other command writes for the session before the new state is in
+  /// place. When [change] throws, nothing is written.
+  ///
+  /// Throws a [SessionStoreException] when the state cannot be read, and a
+  /// [JsonUnsupportedObjectError] when [change] gives an entry that is no
+  /// JSON value.
+  SessionState update(
+    String session,
+    SessionState Function(SessionState state) change,
+  ) {
+    Directory(_directory).createSync(recursive: true);
+    final state = _fileOf(session);
+    final lock = File('${state.path}.lock').openSync(mode: FileMode.write);
+    try {
+      lock.lockSync(FileLock.blockingExclusive);
+      final next = change(_read(session));
+      final text = '${_encoder.convert(next._toJson())}\n';
+      // The text is whole before it takes the place of the old one.
+      final written = File('${state.path}.$pid.new')
+        ..writeAsStringSync(text, flush: true);
+      try {
+        written.renameSync(state.path);
+      } on FileSystemException {
+        written.deleteSync();
+        rethrow;
+      }
+      return next;
+    } finally {
+      lock.closeSync();
+    }
+  }
+
+  SessionState _read(String session) {
+    final file = _fileOf(session);
+    final String text;
+    try {
+      text = file.readAsStringSync();
+    } on PathNotFoundException {
+      return SessionState._(session, const {});
+    }
+    Never unreadable(String why) => throw SessionStoreException(
+      'The state of the session `$session` in `${file.path}` cannot be '
+      'read: $why. Remove the file to start the session anew.',
+    );
+    final Object? content;
+    try {
+      content = jsonDecode(text);
+    } on FormatException catch (exception) {
+      unreadable('it is not JSON (${exception.message})');
+    }
+    return switch (content) {
+      {
+        'schema': schema,
+        'session': final String stored,
+        'entries': final Map<String, Object?> entries,
+      }
+          when stored == session =>
+        SessionState._(session, entries),
+      {'schema': schema, 'session': final String stored}
+          when stored != session =>
+        unreadable('it holds the state of the session `$stored`'),
+      {'schema': final Object other} when other != schema => unreadable(
+        'it is written as `$other`, and this version of assay reads `$schema`',
+      ),
+      _ => unreadable('it does not have the parts of a state'),
+    };
+  }
+
+  /// The file that holds the state of [session]. Its name is the
+  /// identifier where that is plain, and else a digest of it: an identifier
+  /// comes from outside and can hold anything.
+  File _fileOf(String session) {
+    final name = _plainIdentifier.hasMatch(session)
+        ? 's-$session'
+        : 'h-${sha256.convert(utf8.encode(session))}';
+    return File(p.join(_directory, '$name.json'));
+  }
+}
+
+/// What the per-session store keeps for one session: entries, each a JSON
+/// value under a name.
+@immutable
+final class SessionState {
+  SessionState._(this.session, Map<String, Object?> entries)
+    : _entries = Map.unmodifiable(entries);
+
+  /// The identifier of the session.
+  final String session;
+
+  final Map<String, Object?> _entries;
+
+  /// Whether nothing is kept for the session.
+  bool get isEmpty => _entries.isEmpty;
+
+  /// The value of the entry named [entry] as JSON holds it, or `null` when
+  /// there is no such entry.
+  Object? operator [](String entry) => _entries[entry];
+
+  /// This state with [value] as the entry named [entry]. [value] is a JSON
+  /// value: a text, a number, a truth value, `null`, or a list or a map of
+  /// such.
+  SessionState withEntry(String entry, Object? value) =>
+      SessionState._(session, {..._entries, entry: value});
+
+  Map<String, Object?> _toJson() => {
+    'schema': SessionStore.schema,
+    'session': session,
+    'entries': _entries,
+  };
+}
+
+/// The per-session store holds something it cannot read.
+@immutable
+final class SessionStoreException implements Exception {
+  /// Creates the exception that [message] describes.
+  const SessionStoreException(this.message);
+
+  /// What cannot be read, where it is and what to do about it.
+  final String message;
+
+  @override
+  String toString() => message;
+}

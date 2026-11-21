@@ -1,0 +1,306 @@
+import 'dart:io';
+
+import 'package:assay_cli/assay_cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import '../support/fixtures.dart';
+
+/// A project root in a temporary directory, deleted when the test is over.
+String _temporaryRoot() {
+  final root = Directory.systemTemp.createTempSync('assay_session_store_');
+  addTearDown(() => root.deleteSync(recursive: true));
+  return root.resolveSymbolicLinksSync();
+}
+
+/// Every file below [root], by its path relative to it, with forward
+/// slashes.
+List<String> _filesBelow(String root) => [
+  for (final entity in Directory(root).listSync(recursive: true))
+    if (entity is File)
+      p.posix.joinAll(p.split(p.relative(entity.path, from: root))),
+]..sort();
+
+void main() {
+  group('the per-session store', () {
+    test('gives back what was written for a session, to another command '
+        'as well', () {
+      final root = _temporaryRoot();
+      const entry = {
+        'text': 'a text',
+        'number': 3,
+        'flag': true,
+        'nothing': null,
+        'list': ['one', 2],
+      };
+
+      final written = SessionStore(
+        root,
+      ).update('session-1', (state) => state.withEntry('an entry', entry));
+      final read = SessionStore(root).read('session-1');
+
+      expect(written['an entry'], entry);
+      expect(read.session, 'session-1');
+      expect(read['an entry'], entry);
+    });
+
+    test('has nothing for a session that nothing was written for', () {
+      final state = SessionStore(_temporaryRoot()).read('never seen');
+
+      expect(state.session, 'never seen');
+      expect(state.isEmpty, isTrue);
+      expect(state['delivered'], isNull);
+    });
+
+    test('keeps the entries of a session that a write does not name', () {
+      final store = SessionStore(_temporaryRoot())
+        ..update('session-1', (state) => state.withEntry('base', 'abc123'))
+        ..update('session-1', (state) => state.withEntry('delivered', ['x']));
+
+      final state = store.read('session-1');
+      expect(state['base'], 'abc123');
+      expect(state['delivered'], ['x']);
+      expect(state.isEmpty, isFalse);
+    });
+
+    test('hands a write the state as it is in the store', () {
+      final store = SessionStore(_temporaryRoot())
+        ..update('session-1', (state) => state.withEntry('count', 1));
+
+      final state = store.update(
+        'session-1',
+        (state) => state.withEntry('count', (state['count']! as int) + 1),
+      );
+
+      expect(state['count'], 2);
+    });
+
+    test('keeps two sessions apart, whatever their identifiers are', () {
+      final store = SessionStore(_temporaryRoot());
+      const sessions = [
+        '0b5c8f6e-6d0f-4f43-9a55-0e7e2b0c6a11',
+        '0b5c8f6e-6d0f-4f43-9a55-0e7e2b0c6a12',
+        'Session',
+        'session',
+        '../session',
+        'a/b',
+        r'a\b',
+        '',
+        'a session with spaces',
+      ];
+
+      for (final session in sessions) {
+        store.update(session, (state) => state.withEntry('who', session));
+      }
+
+      for (final session in sessions) {
+        final state = store.read(session);
+        expect(state.session, session);
+        expect(state['who'], session, reason: 'the session `$session`');
+      }
+    });
+
+    test('writes under .dart_tool/assay/ of the project and nowhere '
+        'else, whatever the identifier of a session is', () {
+      final root = _temporaryRoot();
+      final project = p.join(root, 'project');
+      Directory(project).createSync();
+
+      SessionStore(project)
+        ..update('session-1', (state) => state.withEntry('entry', 1))
+        ..update('../../outside', (state) => state.withEntry('entry', 2))
+        ..update('/absolute', (state) => state.withEntry('entry', 3));
+
+      final files = _filesBelow(root);
+      expect(files, isNotEmpty);
+      expect(
+        files,
+        everyElement(startsWith('project/.dart_tool/assay/sessions/')),
+      );
+    });
+
+    test('leaves no file of its own work behind, and the state as it was '
+        'when a write does not come about', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 'kept'));
+      final before = _filesBelow(root);
+
+      expect(
+        () => store.update('session-1', (state) => throw StateError('no')),
+        throwsStateError,
+      );
+      expect(
+        () => store.update(
+          'session-1',
+          (state) => state.withEntry('entry', Object()),
+        ),
+        throwsA(anything),
+      );
+
+      expect(_filesBelow(root), before);
+      expect(store.read('session-1')['entry'], 'kept');
+      expect(
+        before.where((file) => file.endsWith('.json')),
+        hasLength(1),
+        reason: 'One file holds the state of the session.',
+      );
+    });
+
+    test('says which file it cannot read, and does not take it for an '
+        'empty state', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 1));
+      final file = _filesBelow(
+        root,
+      ).singleWhere((file) => file.endsWith('.json'));
+      File(p.join(root, file)).writeAsStringSync('{"schema": "assay.sess');
+
+      expect(
+        () => store.read('session-1'),
+        throwsA(
+          isA<SessionStoreException>().having(
+            (exception) => exception.message,
+            'message',
+            contains(p.basename(file)),
+          ),
+        ),
+      );
+      expect(
+        () => store.update('session-1', (state) => state),
+        throwsA(isA<SessionStoreException>()),
+      );
+    });
+
+    test('does not read the state of another version of the store', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 1));
+      final file = _filesBelow(
+        root,
+      ).singleWhere((file) => file.endsWith('.json'));
+      File(p.join(root, file)).writeAsStringSync(
+        '{"schema": "assay.session/2", "session": "session-1", '
+        '"entries": {}}',
+      );
+
+      expect(
+        () => store.read('session-1'),
+        throwsA(isA<SessionStoreException>()),
+      );
+    });
+
+    test('loses no write of commands that write at the same time, and '
+        'never shows a reader a half-written state', () async {
+      final root = _temporaryRoot();
+      final signals = _temporaryRoot();
+      // A state large enough for a write of it to take a while.
+      final padding = 'padding ' * 40000;
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('padding', padding));
+      const writers = ['first', 'second', 'third', 'fourth'];
+      const writesOfEach = 40;
+      String ready(String writer) => p.join(signals, 'ready-$writer');
+      final go = p.join(signals, 'go');
+
+      var running = writers.length;
+      final runs = Future.wait([
+        for (final writer in writers)
+          Process.run(Platform.resolvedExecutable, [
+            p.join('test', 'support', 'session_store_writer.dart'),
+            root,
+            'session-1',
+            writer,
+            '$writesOfEach',
+            ready(writer),
+            go,
+          ], workingDirectory: packageRoot()).whenComplete(() => running--),
+      ]);
+      // The writers start writing together, once each of them runs.
+      while (running == writers.length &&
+          !writers.every((writer) => File(ready(writer)).existsSync())) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      File(go).createSync();
+      // A reader beside the writers: every state it reads is a whole one.
+      var reads = 0;
+      while (running > 0) {
+        expect(store.read('session-1')['padding'], padding);
+        reads++;
+        await Future<void>.delayed(Duration.zero);
+      }
+      for (final run in await runs) {
+        expect(run.exitCode, 0, reason: '${run.stderr}');
+      }
+
+      expect(reads, greaterThan(writers.length));
+      expect(
+        store.read('session-1')['items'],
+        unorderedEquals([
+          for (final writer in writers)
+            for (var index = 0; index < writesOfEach; index++) '$writer-$index',
+        ]),
+      );
+    });
+  });
+
+  group('the record of what was delivered, in the per-session store,', () {
+    test('is empty for a session that nothing was delivered in', () {
+      final store = SessionStore(_temporaryRoot());
+
+      expect(
+        DeliveredRecord.of(store.read('session-1')),
+        DeliveredRecord.empty,
+      );
+    });
+
+    test('comes back as it was stored', () {
+      final root = _temporaryRoot();
+      final record = DeliveredRecord(const ['a fingerprint', 'another']);
+
+      SessionStore(root).update('session-1', record.storedIn);
+
+      expect(DeliveredRecord.of(SessionStore(root).read('session-1')), record);
+    });
+
+    test('is stored together with what another gate run of the session '
+        'stored in the meantime', () {
+      final store = SessionStore(_temporaryRoot());
+      // Two gate runs read the record at the same moment.
+      final read = DeliveredRecord.of(store.read('session-1'));
+
+      store
+        ..update('session-1', read.adding(const ['of the first']).storedIn)
+        ..update('session-1', read.adding(const ['of the second']).storedIn);
+
+      expect(DeliveredRecord.of(store.read('session-1')).keys, {
+        'of the first',
+        'of the second',
+      });
+    });
+
+    test('is kept apart for each session', () {
+      final store = SessionStore(_temporaryRoot())
+        ..update('session-1', DeliveredRecord(const ['one']).storedIn);
+
+      expect(
+        DeliveredRecord.of(store.read('session-2')),
+        DeliveredRecord.empty,
+      );
+    });
+
+    test('cannot be read from an entry that is no list of texts', () {
+      final store = SessionStore(_temporaryRoot())
+        ..update(
+          'session-1',
+          (state) => state.withEntry(DeliveredRecord.entry, {'not': 'a list'}),
+        );
+
+      expect(
+        () => DeliveredRecord.of(store.read('session-1')),
+        throwsA(isA<SessionStoreException>()),
+      );
+    });
+  });
+}
