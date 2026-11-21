@@ -8,6 +8,7 @@ export 'src/engine/engine.dart';
 export 'src/fingerprint/fingerprint.dart';
 export 'src/project/project.dart';
 export 'src/reporters/console_reporter.dart';
+export 'src/reporters/console_style.dart';
 export 'src/reporters/json_reporter.dart';
 export 'src/reporters/report_target.dart';
 export 'src/reporters/reporter.dart';
