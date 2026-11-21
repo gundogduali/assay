@@ -549,7 +549,14 @@ final class _Reading {
         );
         continue;
       }
-      final parameters = _sectionAt(file, key, value);
+      if (value case YamlScalar(value: final bool enabled)) {
+        (_ruleValues[rule.name] ??= {})[_enabled.name] = ConfiguredValue(
+          enabled,
+          file,
+        );
+        continue;
+      }
+      final parameters = _entryAt(file, key, value);
       if (parameters == null) continue;
       for (final (parameterName, raw) in _entriesOf(parameters)) {
         _applyRuleParameter(file, rule, parameterName, raw);
@@ -601,7 +608,11 @@ final class _Reading {
         );
         continue;
       }
-      final entries = _sectionAt(file, key, value);
+      if (value case YamlScalar(value: final bool enabled)) {
+        _checkEnabled[check] = ConfiguredValue(enabled, file);
+        continue;
+      }
+      final entries = _entryAt(file, key, value);
       if (entries == null) continue;
       for (final (entry, raw) in _entriesOf(entries)) {
         _applyCrossFileEntry(file, check, entry, raw);
@@ -653,6 +664,16 @@ final class _Reading {
     if (node == null || node.value == null) return null;
     if (node is YamlMap) return node;
     _wrongType(file, key, 'a map');
+    return null;
+  }
+
+  /// The map written for one rule or one cross-file check at [key] of
+  /// [file]. Such an entry is a map, or the short form `true` or `false`,
+  /// which the caller has already taken; anything else is an error.
+  YamlMap? _entryAt(Uri file, String key, YamlNode? node) {
+    if (node == null || node.value == null) return null;
+    if (node is YamlMap) return node;
+    _wrongType(file, key, 'a map, `true` or `false`');
     return null;
   }
 

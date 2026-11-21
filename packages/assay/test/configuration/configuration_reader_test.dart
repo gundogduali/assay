@@ -633,6 +633,94 @@ assay:
     });
   });
 
+  group('the short form of a rule entry', () {
+    Configuration readWithRules(String rules) => _read(
+      '''
+include: package:assay_lints/core.yaml
+assay:
+  rules:
+$rules
+''',
+      files: {'package:assay_lints/core.yaml': _core},
+    );
+
+    test('`false` switches the rule off, as `{enabled: false}` does', () {
+      final configuration = readWithRules('    avoid_dynamic: false');
+
+      expect(configuration.errors, isEmpty);
+      final rule = configuration.rule('avoid_dynamic');
+      expect(rule?.state.value, RuleState.switchedOff);
+      expect(rule?.state.file, _root);
+      expect(rule?.parameters.enabled, isFalse);
+      expect(_namesOf(configuration.rulesOff), ['avoid_dynamic']);
+    });
+
+    test('`true` leaves a rule of the preset on', () {
+      final configuration = readWithRules('    avoid_dynamic: true');
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.rule('avoid_dynamic')?.state.value, RuleState.on);
+    });
+
+    test('`true` over an earlier `false` switches the rule on again', () {
+      final configuration = _read(
+        '''
+include: package:assay_lints/core.yaml
+assay:
+  rules:
+    avoid_dynamic: true
+''',
+        files: {
+          'package:assay_lints/core.yaml':
+              '''
+$_core
+assay:
+  rules:
+    avoid_dynamic: false
+''',
+        },
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.rule('avoid_dynamic')?.state.value, RuleState.on);
+    });
+
+    test('a value that is neither a map nor true or false is of the wrong '
+        'type', () {
+      final error = readWithRules('    avoid_dynamic: 3').errors.single;
+
+      expect(error.kind, ConfigurationErrorKind.wrongType);
+      expect(error.key, 'assay.rules.avoid_dynamic');
+      expect(
+        error.message,
+        'The value has the wrong type: expected a map, `true` or `false`.',
+      );
+      expect(
+        readWithRules('    avoid_dynamic: 3').rule('avoid_dynamic')?.isOn,
+        isTrue,
+      );
+    });
+
+    test('`false` switches a cross-file check off', () {
+      final configuration = _read(
+        '''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    unused_code: false
+''',
+        files: {'package:assay_lints/core.yaml': _core},
+      );
+
+      expect(configuration.errors, isEmpty);
+      final unusedCode = configuration.crossFileCheck(
+        CrossFileCheck.unusedCode,
+      );
+      expect(unusedCode.enabled.value, isFalse);
+      expect(unusedCode.enabled.file, _root);
+    });
+  });
+
   group('a configuration error, with its file and its key, is', () {
     Configuration readWithRules(String rules) => _read(
       '''
@@ -697,8 +785,10 @@ $rules
       expect(error.message, contains('a list of strings'));
     });
 
-    test('a rule whose entry is not a map of rule parameters', () {
-      final error = readWithRules('    avoid_dynamic: false').errors.single;
+    test('a rule whose entry is neither a map of rule parameters nor true '
+        'or false', () {
+      // YAML reads `off` as a string, not as `false`.
+      final error = readWithRules('    avoid_dynamic: off').errors.single;
 
       expect(error.kind, ConfigurationErrorKind.wrongType);
       expect(error.file, _root);
@@ -834,7 +924,7 @@ include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {enabled: no}
-    avoid_non_null_assertion: false
+    avoid_non_null_assertion: no
 ''',
         files: {'package:assay_lints/core.yaml': _core},
       );
@@ -1532,7 +1622,7 @@ assay:
   cross_file:
     unused_cod: {enabled: false}
     unused_code: {max: 3, enabled: off}
-    unused_files: false
+    unused_files: 3
 ''', files: preset);
 
       expect(
