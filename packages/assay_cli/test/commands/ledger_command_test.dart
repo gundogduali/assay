@@ -469,11 +469,27 @@ void main() {
   });
 
   group('ledger record, used wrongly,', () {
-    test('says how it is used and exits with 2, as every command', () async {
+    test('says how it is used and exits with 2, as every command, when no '
+        'agent is named', () async {
       final root = temporaryDirectory();
       final input = _newFile(p.join(root, 'lib', 'a.dart'), 'int a = 1;\n');
 
       final noAgent = await _record(root, input, arguments: const []);
+
+      expect(noAgent.exitCode, 2);
+      expect(noAgent.out, isEmpty);
+      expect(noAgent.err, startsWith('`ledger record` needs `--agent`'));
+      expect(noAgent.err, contains('Usage: assay ledger record'));
+      expect(_filesBelow(root), isEmpty);
+    });
+
+    test('never exits with 2 once an agent is named, as the hook of an '
+        'agent that it then is: to Claude Code that exit code hands '
+        'standard error to the agent. It could not run, says so in one '
+        'line and exits with 3', () async {
+      final root = temporaryDirectory();
+      final input = _newFile(p.join(root, 'lib', 'a.dart'), 'int a = 1;\n');
+
       final unknownAgent = await _record(
         root,
         input,
@@ -484,13 +500,24 @@ void main() {
         input,
         arguments: const ['--agent', 'claude-code', 'lib/a.dart'],
       );
+      final unknownOption = await _record(
+        root,
+        input,
+        arguments: const ['--agent=claude-code', '--no-such-option'],
+      );
 
-      for (final run in [noAgent, unknownAgent, argument]) {
-        expect(run.exitCode, 2);
+      for (final run in [unknownAgent, argument, unknownOption]) {
+        expect(run.exitCode, 3);
         expect(run.out, isEmpty);
-        expect(run.err, contains('Usage: assay ledger record'));
+        expect(run.err, startsWith('assay could not run: '));
+        expect(run.err, isNot(contains('Usage: ')));
+        expect(LineSplitter.split(run.err), hasLength(1));
       }
-      expect(noAgent.err, startsWith('`ledger record` needs `--agent`'));
+      expect(
+        argument.err,
+        'assay could not run: `ledger record` takes no argument, and was '
+        'given `lib/a.dart`.\n',
+      );
       expect(_filesBelow(root), isEmpty);
     });
   });

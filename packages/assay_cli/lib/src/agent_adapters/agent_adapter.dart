@@ -63,3 +63,15 @@ final class HookAnswer {
   /// The exit code of the hook.
   final int exitCode;
 }
+
+/// The option by which the command line is told the agent whose hook
+/// starts it.
+const agentOption = 'agent';
+
+/// Whether [arguments], those of the command-line program, name an agent:
+/// the program is then started by a hook of that agent, and what it writes
+/// and how it ends is read by the agent and not by a person.
+bool namesAnAgent(List<String> arguments) => arguments.any(
+  (argument) =>
+      argument == '--$agentOption' || argument.startsWith('--$agentOption='),
+);

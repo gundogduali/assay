@@ -1,5 +1,6 @@
 import 'package:args/command_runner.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/commands/baseline_command.dart';
 import 'package:assay_cli/src/commands/check_command.dart';
@@ -26,7 +27,9 @@ import 'package:assay_cli/src/second_engine/second_engine.dart';
 /// time limit unless given.
 ///
 /// The exit code is the one of the command. It is 2 when the program was
-/// used wrongly and 3 when it could not run.
+/// used wrongly and 3 when it could not run. Started by a hook of an agent,
+/// which is when [arguments] name the agent, it is 3 when the program was
+/// used wrongly as well, and standard error says so in one line.
 Future<int> runAssay(
   List<String> arguments, {
   required String workingDirectory,
@@ -55,6 +58,14 @@ Future<int> runAssay(
   try {
     return await _Runner(environment).run(arguments) ?? ExitCodes.pass;
   } on UsageException catch (exception) {
+    if (namesAnAgent(arguments)) {
+      // A hook of an agent that is wired wrongly could not run. It never
+      // ends with the exit code of a usage error: to Claude Code a hook
+      // that ends with 2 blocks what the agent does, with standard error
+      // as the reason, and the usage is no verdict of the gate.
+      err.writeln('assay could not run: ${exception.message}');
+      return ExitCodes.couldNotRun;
+    }
     err
       ..writeln(exception.message)
       ..writeln()

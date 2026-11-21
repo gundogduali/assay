@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/claude_code_after_edit.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
@@ -45,14 +46,12 @@ final class LedgerCommand extends Command<int> {
 final class _RecordCommand extends Command<int> {
   _RecordCommand(this._environment) {
     argParser.addOption(
-      _agentOption,
+      agentOption,
       help: 'The agent whose hook input is read from standard input.',
       valueHelp: 'agent',
       allowed: _readers.keys,
     );
   }
-
-  static const _agentOption = 'agent';
 
   /// By the name of an agent, what reads the input its hook after an edit
   /// hands over.
@@ -76,9 +75,9 @@ final class _RecordCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final reader = _readers[argResults?.option(_agentOption)];
+    final reader = _readers[argResults?.option(agentOption)];
     if (reader == null) {
-      usageException('`ledger record` needs `--$_agentOption`.');
+      usageException('`ledger record` needs `--$agentOption`.');
     }
     if (argResults?.rest case [final first, ...]) {
       usageException(
