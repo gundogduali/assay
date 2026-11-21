@@ -1,0 +1,19 @@
+# This fixture adopts the core preset through its development variant, which
+# loads assay's plugin by path. It switches on two SDK lints of its own and
+# raises one of them to a warning, as a preset does for an SDK lint that is
+# blocking.
+#
+# `lib/broken.dart` has a syntax error on purpose. The formatter refuses such
+# a file and has no way to leave one out, but it skips a directory whose name
+# starts with a dot. That is why this fixture is in one. The analyzer judges
+# the project all the same, because it is run in the project root.
+include: ../../../../../development_variants/core.yaml
+
+analyzer:
+  errors:
+    unawaited_futures: warning
+
+linter:
+  rules:
+    prefer_single_quotes: true
+    unawaited_futures: true

@@ -1,0 +1,16 @@
+name: second_engine_project
+description: >-
+  A fixture project for the second engine: the standard analysis command,
+  with assay's plugin loaded, reports a syntax error, an SDK lint raised to
+  a warning, an SDK lint at info, a warning of the analyzer's own and a
+  violation of a rule of assay. Its directory name starts with a dot so that
+  the formatter leaves the project alone: it refuses a file that does not
+  parse.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints
