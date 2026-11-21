@@ -1,3 +1,4 @@
+import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:meta/meta.dart';
 
 /// Where the gate learns which files the change under judgement changed,
@@ -75,6 +76,36 @@ final class NoBeforeState extends BeforeState {
 
   @override
   String toString() => 'NoBeforeState()';
+}
+
+/// The before-state of a file of which only the suppressions are known:
+/// those it held before the change. It is what the session ledger gives
+/// for a file the agent touched, since it keeps no content.
+final class BeforeSuppressions extends BeforeState {
+  /// Creates the before-state of a file that held [suppressions], in source
+  /// order.
+  BeforeSuppressions(Iterable<PlacedSuppression> suppressions)
+    : suppressions = List.unmodifiable(suppressions);
+
+  /// The suppressions the file held before the change, in source order,
+  /// each with the text of the line it applies to. Empty for a file that
+  /// held none, and for a file that is not Dart source.
+  final List<PlacedSuppression> suppressions;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BeforeSuppressions &&
+      other.suppressions.length == suppressions.length &&
+      [
+        for (final (index, suppression) in suppressions.indexed)
+          suppression == other.suppressions[index],
+      ].every((isSame) => isSame);
+
+  @override
+  int get hashCode => Object.hashAll(suppressions);
+
+  @override
+  String toString() => 'BeforeSuppressions(${suppressions.length})';
 }
 
 /// The before-state of something that was there before the change, where

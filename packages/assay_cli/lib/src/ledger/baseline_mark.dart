@@ -19,10 +19,17 @@ import 'package:meta/meta.dart';
 /// baseline file.
 @immutable
 final class BaselineMark {
-  /// Creates the mark of a baseline that was [before] when the session was
-  /// first observed: its text, that there was none, or that it is not
-  /// known.
-  const BaselineMark(this.before);
+  /// Creates the mark of a baseline whose file held [text] when the session
+  /// was first observed.
+  BaselineMark.held(String text) : before = BeforeText(text);
+
+  /// Creates the mark of a project that had no baseline file when the
+  /// session was first observed.
+  const BaselineMark.noBaseline() : before = const NoBeforeState();
+
+  /// Creates the mark that says the baseline is not known: its file could
+  /// not be read when the session was first observed.
+  const BaselineMark.unknown() : before = const UnknownBeforeState();
 
   /// Takes the mark of the project at the directory [projectRoot] now, with
   /// the baseline reader.
@@ -35,14 +42,12 @@ final class BaselineMark {
   }) {
     try {
       final baseline = BaselineFile(projectRoot).read();
-      return BaselineMark(
-        baseline == null
-            ? const NoBeforeState()
-            : BeforeText(baseline.toText()),
-      );
+      return baseline == null
+          ? const BaselineMark.noBaseline()
+          : BaselineMark.held(baseline.toText());
     } on BaselineException catch (failure) {
       onUnreadable?.call(failure);
-      return const BaselineMark(UnknownBeforeState());
+      return const BaselineMark.unknown();
     }
   }
 
@@ -61,11 +66,9 @@ final class BaselineMark {
   /// Throws a [SessionStoreException] when the entry is no baseline mark.
   static BaselineMark? of(SessionState state) => switch (state[entry]) {
     null => null,
-    {'baseline': _none} => const BaselineMark(NoBeforeState()),
-    {'baseline': _unknown} => const BaselineMark(UnknownBeforeState()),
-    {'baseline': _held, 'text': final String text} => BaselineMark(
-      BeforeText(text),
-    ),
+    {'baseline': _none} => const BaselineMark.noBaseline(),
+    {'baseline': _unknown} => const BaselineMark.unknown(),
+    {'baseline': _held, 'text': final String text} => BaselineMark.held(text),
     _ => throw SessionStoreException(
       'The entry `$entry` of the session `${state.session}` in the '
       'per-session store is not a baseline mark.',
@@ -84,7 +87,7 @@ final class BaselineMark {
       state.withEntry(entry, switch (before) {
         BeforeText(:final text) => {'baseline': _held, 'text': text},
         NoBeforeState() => {'baseline': _none},
-        UnknownBeforeState() => {'baseline': _unknown},
+        _ => {'baseline': _unknown},
       });
 
   @override
