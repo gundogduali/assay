@@ -276,7 +276,7 @@ plugins:
         run.out,
         startsWith('configuration error: analysis_options.yaml: '),
       );
-      expect(run.out, contains('dart run assay_cli:assay init'));
+      expect(run.out, contains('Run `assay init` to adopt a preset.'));
       expect(run.err, isEmpty);
     });
 
@@ -871,7 +871,7 @@ plugins:
       ], workingDirectory: fixtureProject('clean_project'));
 
       expect(run.exitCode, 0);
-      expect(run.out, contains('dart run assay_cli:assay <command>'));
+      expect(run.out, contains('Usage: assay <command> [arguments]'));
       expect(run.out, contains('check'));
       expect(run.err, isEmpty);
     });

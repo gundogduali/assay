@@ -460,8 +460,8 @@ final class _Reading {
         ConfigurationErrorKind.noPreset,
         _root,
         'include',
-        'No preset is adopted, so assay judges nothing. Run `dart run '
-            'assay_cli:assay init` to adopt a preset.',
+        'No preset is adopted, so assay judges nothing. Run `assay init` to '
+            'adopt a preset.',
       );
       return;
     }

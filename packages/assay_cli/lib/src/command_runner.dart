@@ -47,7 +47,7 @@ Future<int> runAssay(
 final class _Runner extends CommandRunner<int> {
   _Runner(this._environment)
     : super(
-        'dart run assay_cli:assay',
+        'assay',
         'Holds Dart and Flutter code to strict, measurable standards.',
       ) {
     addCommand(CheckCommand(_environment));

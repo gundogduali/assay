@@ -385,7 +385,7 @@ plugins:
           '  avoid_dynamic  blocking\n',
         ),
       );
-      expect(run.out, contains('dart run assay_cli:assay init'));
+      expect(run.out, contains('Run `assay init` to adopt a preset.'));
     });
 
     test('exits with 2 when it is given an argument', () async {

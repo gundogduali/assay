@@ -1145,7 +1145,7 @@ plugins:
         expect(error.kind, ConfigurationErrorKind.noPreset);
         expect(error.file, _root);
         expect(error.key, 'include');
-        expect(error.message, contains('dart run assay_cli:assay init'));
+        expect(error.message, contains('Run `assay init` to adopt a preset.'));
         expect(configuration.preset, isNull);
         expect(configuration.ruleMapFile, isNull);
         expect(configuration.rulesOn, isEmpty);

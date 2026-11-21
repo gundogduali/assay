@@ -19,3 +19,8 @@ dependencies:
 
 dev_dependencies:
   test: ^1.25.0
+
+# `dart pub global activate assay_cli` installs the program as the command
+# `assay`.
+executables:
+  assay:
