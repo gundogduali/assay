@@ -4,6 +4,7 @@
 /// session was first observed, and the changed files from git.
 library;
 
+export 'src/agent_adapters/claude_code_after_edit.dart';
 export 'src/baseline/baseline.dart';
 export 'src/baseline/baseline_file.dart';
 export 'src/baseline/baseline_matching.dart';
@@ -18,6 +19,7 @@ export 'src/gate/delivered_record.dart';
 export 'src/gate/gate_decision.dart';
 export 'src/gate/gate_reports.dart';
 export 'src/ledger/baseline_mark.dart';
+export 'src/ledger/file_touch.dart';
 export 'src/project/project.dart';
 export 'src/reporters/console_reporter.dart';
 export 'src/reporters/console_style.dart';
