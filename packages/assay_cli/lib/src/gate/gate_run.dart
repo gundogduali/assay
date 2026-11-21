@@ -91,17 +91,27 @@ final class Gate {
   /// the Dart files of the project that the configuration does not exclude
   /// are kept. The two engines run on those and what they found is merged.
   /// The new suppressions are found, by comparing the changed files with
-  /// their before-state. Then the gate decides, writes the full report and
-  /// brings the session's record of what was delivered up to date. With no changed file to
-  /// judge the gate passes, and no engine is run.
+  /// their before-state. Then the gate decides and writes the full report.
+  /// With no changed file to judge the gate passes, and no engine is run.
   ///
   /// [session] is the identifier of the session whose change is judged.
   /// Without one it is the most recently observed session of the project.
   /// The session is observed here as by the hook after an edit: a session
   /// that is seen first by the gate is first observed now.
   ///
+  /// [toAgent] says that the agent of the session is handed the message of
+  /// this run, as it is at turn end. Only then is the session's record of
+  /// what was delivered brought up to date. A run that a person starts by
+  /// hand reads the record and leaves it as it is: it shows what the agent
+  /// would be told and tells the agent nothing, so the next gate run at
+  /// turn end still hands over what is new.
+  ///
   /// Throws a [NoChangeToJudge] when nothing says what the change is.
-  Future<GateRun> judgeChanges(Project project, {String? session}) async {
+  Future<GateRun> judgeChanges(
+    Project project, {
+    String? session,
+    bool toAgent = false,
+  }) async {
     final total = Stopwatch()..start();
     final store = SessionStore(project.root);
     final judgedSession = session ?? mostRecentlyObservedSession(project.root);
@@ -151,7 +161,7 @@ final class Gate {
       notes: [?changes?.note],
       warnings: [?changes?.warning],
     );
-    if (judgedSession != null) {
+    if (toAgent && judgedSession != null) {
       store.update(judgedSession, run.outcome.delivered.storedIn);
     }
     return run;

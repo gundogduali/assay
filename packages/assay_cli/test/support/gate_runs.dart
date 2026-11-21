@@ -102,9 +102,12 @@ Future<({int exitCode, String out, String err})> runProgram(
 /// answered with [analysis], which reports nothing unless given. With
 /// [secondEngine] the second engine is the one that function makes, for a
 /// test of the real command or of one that fails in a way of its own.
+/// Standard input holds [input], which is nothing unless given: what the
+/// hook of an agent hands over.
 Future<GateRunOutcome> runGate(
   String root,
   List<String> arguments, {
+  String input = '',
   RecordedRuns? analysis,
   SecondEngine Function(RuleRegistry rules)? secondEngine,
   DateTime? now,
@@ -122,6 +125,7 @@ Future<GateRunOutcome> runGate(
     rules: rules,
     now: () => now ?? theDayOfTheGate,
     git: git ?? hermeticGit,
+    readInput: () async => input,
     secondEngine:
         secondEngine ??
         (rules) => SecondEngine(rules: rules, run: answered.run),
@@ -136,6 +140,26 @@ Future<GateRunOutcome> runGate(
         : null,
   );
 }
+
+/// The input Claude Code gives a hook of its event `Stop`, at turn end, in
+/// the session [session], with [more] added or in place of its fields. The
+/// fields are the ones its hook documentation names.
+String claudeCodeTurnEndInput({
+  String session = 'abc123',
+  bool alreadyContinuing = false,
+  Map<String, Object?> more = const {},
+}) => jsonEncode({
+  'session_id': session,
+  'transcript_path': '/Users/someone/.claude/projects/p/$session.jsonl',
+  'cwd': '/work/project',
+  'permission_mode': 'default',
+  'hook_event_name': 'Stop',
+  'stop_hook_active': alreadyContinuing,
+  'last_assistant_message': 'I have completed the refactoring.',
+  'background_tasks': <Object?>[],
+  'session_crons': <Object?>[],
+  ...more,
+});
 
 /// The violations of [result], a result as the JSON reporter writes it,
 /// each as `<tier> <source> <rule> <file>:<line>:<column>`.

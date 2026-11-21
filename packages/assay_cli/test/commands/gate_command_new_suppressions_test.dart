@@ -173,7 +173,7 @@ void main() {
     });
 
     test('hands a new suppression over once in a session when it passes, '
-        'and lists it in every result', () async {
+        'at turn end, and lists it in every result', () async {
       final root = await _project();
       _agentEdits(
         root,
@@ -181,10 +181,16 @@ void main() {
         before: _first,
         after: '$_justification$_suppression$_first',
       );
-      await runGate(root, _ofSession);
+      final atTurnEnd = await runGate(root, [
+        '--agent',
+        'claude-code',
+      ], input: claudeCodeTurnEndInput(session: _session));
 
       final again = await runGate(root, _ofSession);
 
+      expect(atTurnEnd.exitCode, 0);
+      expect(atTurnEnd.out, contains('"additionalContext":'));
+      expect(atTurnEnd.out, contains('New suppressions (1 new)'));
       expect(again.exitCode, 0);
       expect(messageOf(again.result).deliver, isFalse);
       expect(messageOf(again.result).text, isNot(contains('lib/suppressed')));

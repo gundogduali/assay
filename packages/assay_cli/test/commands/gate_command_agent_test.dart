@@ -1,0 +1,446 @@
+/// The command `gate --agent claude-code`, the turn-end hook of that agent,
+/// with assay's own engine for real and a standard analysis command that is
+/// recorded: what it reads from the hook input, and what it answers the
+/// agent with in each case. The same command with the real standard
+/// analysis command is in `gate_command_fixture_test.dart`.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:assay/assay.dart';
+import 'package:assay_cli/assay_cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import '../support/gate_runs.dart';
+import '../support/standard_analysis.dart';
+import '../support/temporary_project.dart';
+import '../support/throwaway_repository.dart';
+
+const _session = 'abc123';
+
+const _report = '.dart_tool/assay/reports/gate-changed-s-abc123.txt';
+
+const _asHook = ['--agent', 'claude-code'];
+
+/// A project in no repository, with a blocking violation of a rule of
+/// assay in `lib/violating.dart` and in `lib/untouched.dart` and none in
+/// `lib/clean.dart`, with [files] added or in place of those.
+Future<String> _project([Map<String, String> files = const {}]) =>
+    temporaryProject({
+      'analysis_options.yaml': adoptsCore,
+      'lib/violating.dart': assertion,
+      'lib/untouched.dart': assertion,
+      'lib/clean.dart': 'int one() => 1;\n',
+      ...files,
+    });
+
+/// Records in the session ledger of [session] that the agent wrote the
+/// file of the project at [root] at [file], a path relative to the root
+/// with forward slashes, as the hook after an edit does.
+void _touch(String root, String file, {String session = _session}) {
+  final path = p.joinAll([root, ...p.posix.split(file)]);
+  recordFileTouch(
+    projectRoot: root,
+    touch: FileTouch(
+      session: session,
+      file: path,
+      change: FileWritten(
+        content: File(path).readAsStringSync(),
+        existedBefore: true,
+      ),
+    ),
+    now: () => theDayOfTheGate,
+    git: hermeticGit,
+  );
+}
+
+/// A standard analysis command that reports one advisory violation, of an
+/// SDK lint, in `lib/clean.dart` of the project at [root].
+RecordedRuns _advisory(String root) => RecordedRuns(
+  stdout: reportOf([
+    diagnostic(
+      code: 'prefer_single_quotes',
+      file: p.join(root, 'lib', 'clean.dart'),
+    ),
+  ]),
+  exitCode: 1,
+);
+
+/// Runs `gate --agent claude-code` in the project at [root], as the hook
+/// at turn end does, with [input] on standard input: the turn-end input of
+/// the session [_session] unless given.
+Future<GateRunOutcome> _hook(
+  String root, {
+  String? input,
+  List<String> arguments = _asHook,
+  RecordedRuns? analysis,
+  SecondEngine Function(RuleRegistry rules)? secondEngine,
+  RuleRegistry? rules,
+}) => runGate(
+  root,
+  arguments,
+  input: input ?? claudeCodeTurnEndInput(),
+  analysis: analysis,
+  secondEngine: secondEngine,
+  rules: rules,
+);
+
+/// What [run] printed on standard output, as the one JSON object a hook of
+/// Claude Code may print there: on one line, with nothing around it.
+Map<String, Object?> _decisionOf(GateRunOutcome run) {
+  expect(run.out, allOf(startsWith('{'), endsWith('}\n')));
+  expect(LineSplitter.split(run.out), hasLength(1));
+  return jsonDecode(run.out) as Map<String, Object?>;
+}
+
+/// The reason [run] blocks the stop of the agent with.
+String _reasonOf(GateRunOutcome run) {
+  final decision = _decisionOf(run);
+  expect(decision.keys, ['decision', 'reason']);
+  expect(decision, containsPair('decision', 'block'));
+  return decision['reason']! as String;
+}
+
+/// The text [run] hands to the agent without blocking its stop.
+String _handedOverBy(GateRunOutcome run) {
+  final decision = _decisionOf(run);
+  expect(decision.keys, ['hookSpecificOutput']);
+  final output = decision['hookSpecificOutput']! as Map<String, Object?>;
+  expect(output.keys, ['hookEventName', 'additionalContext']);
+  expect(output, containsPair('hookEventName', 'Stop'));
+  return output['additionalContext']! as String;
+}
+
+/// Expects that [run] let the agent stop and told it nothing.
+void _expectSilent(GateRunOutcome run) {
+  expect(run.exitCode, 0);
+  expect(run.out, isEmpty);
+  expect(run.err, isEmpty);
+}
+
+/// Expects that [run] could not run, for a reason that [error] matches:
+/// nothing for the agent, the reason for the person, and an exit code that
+/// does not block.
+void _expectCouldNotRun(GateRunOutcome run, Object error) {
+  expect(run.exitCode, 3);
+  expect(run.out, isEmpty);
+  expect(run.err, startsWith('assay could not run: '));
+  expect(run.err, isNot(contains('Usage: ')));
+  expect(run.err.substring('assay could not run: '.length), error);
+}
+
+void main() {
+  group('gate --agent claude-code reads the hook input at turn end from '
+      'standard input:', () {
+    test('it judges the changed files of the session the input names, '
+        'without a scope being named, and blocks the stop of the agent '
+        'with the message of a gate that fails', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+      _touch(root, 'lib/clean.dart', session: 'another');
+
+      final run = await _hook(root);
+
+      expect(run.exitCode, 0);
+      expect(run.err, isEmpty);
+      final reason = _reasonOf(run);
+      expect(
+        reason,
+        startsWith(
+          'assay gate: FAIL - scope: changed files - 1 blocking, 0 advisory, '
+          '1 changed file\n',
+        ),
+      );
+      expect(reason, contains('lib/violating.dart'));
+      expect(reason, contains('avoid_non_null_assertion'));
+      expect(reason, isNot(contains('lib/untouched.dart')));
+      expect(reason, endsWith('\nFull report: $_report'));
+      expect(fullReportOf(root, _report), contains('lib/violating.dart'));
+    });
+
+    test('it lets the agent stop and says nothing when the gate passes '
+        'with nothing new', () async {
+      final root = await _project();
+      _touch(root, 'lib/clean.dart');
+
+      _expectSilent(await _hook(root));
+    });
+
+    test('it hands what is new to the agent when the gate passes, without '
+        'blocking its stop, once: the next call says nothing', () async {
+      final root = await _project();
+      _touch(root, 'lib/clean.dart');
+
+      final first = await _hook(root, analysis: _advisory(root));
+      final second = await _hook(root, analysis: _advisory(root));
+
+      expect(first.exitCode, 0);
+      expect(first.err, isEmpty);
+      final handedOver = _handedOverBy(first);
+      expect(
+        handedOver,
+        startsWith(
+          'assay gate: PASS - scope: changed files - 0 blocking, 1 advisory, '
+          '1 changed file\n',
+        ),
+      );
+      expect(handedOver, contains('prefer_single_quotes'));
+      _expectSilent(second);
+    });
+
+    test('it judges on every call, also when the agent is already '
+        'continuing because of an earlier block: the answer is the '
+        'same', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+
+      final first = await _hook(root);
+      final continuing = [
+        for (var call = 0; call < 3; call++)
+          await _hook(
+            root,
+            input: claudeCodeTurnEndInput(alreadyContinuing: true),
+          ),
+      ];
+
+      for (final run in continuing) {
+        expect(run.exitCode, 0);
+        expect(_reasonOf(run), _reasonOf(first));
+      }
+    });
+
+    test('it blocks the stop on a configuration error, which is a gate '
+        'that fails, with the error, its file and its key as the '
+        'message', () async {
+      final root = await _project({
+        'analysis_options.yaml':
+            '${adoptsCore}assay:\n  excluded:\n    - lib/legacy/**\n',
+      });
+      final analysis = RecordedRuns(stdout: reportOf(const []));
+
+      final run = await _hook(root, analysis: analysis);
+
+      expect(run.exitCode, 0);
+      expect(run.err, isEmpty);
+      final reason = _reasonOf(run);
+      expect(reason, startsWith('assay gate: FAIL'));
+      expect(reason, contains('analysis_options.yaml'));
+      expect(reason, contains('assay.excluded'));
+      expect(reason, contains('The `assay:` key has no key `excluded`.'));
+      expect(analysis.calls, isEmpty);
+    });
+  });
+
+  group('gate --agent claude-code, when assay could not run, lets the '
+      'agent stop and shows the person the error:', () {
+    test('on a hook input that is malformed', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+
+      _expectCouldNotRun(
+        await _hook(root, input: ''),
+        startsWith('The hook input is not JSON'),
+      );
+      _expectCouldNotRun(
+        await _hook(
+          root,
+          input: claudeCodeTurnEndInput(more: {'session_id': null}),
+        ),
+        'The hook input has no `session_id`.\n',
+      );
+      _expectCouldNotRun(
+        await _hook(
+          root,
+          input: claudeCodeTurnEndInput(
+            more: {'hook_event_name': 'SubagentStop'},
+          ),
+        ),
+        'The hook input is the one of the event `SubagentStop`, and not of '
+        '`Stop`.\n',
+      );
+    });
+
+    test('when the standard analysis command gave no report', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+
+      final run = await _hook(
+        root,
+        analysis: RecordedRuns(stderr: 'No pubspec.', exitCode: 64),
+      );
+
+      _expectCouldNotRun(
+        run,
+        'The standard analysis command gave no report (exit code 64: No '
+        'pubspec.).\n',
+      );
+    });
+
+    test('when the standard analysis command does not end within its '
+        'time limit', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+
+      final run = await _hook(
+        root,
+        secondEngine: (rules) => SecondEngine(
+          rules: rules,
+          run: (executable, arguments, {required workingDirectory}) =>
+              Completer<ProgramRun>().future,
+          timeLimit: const Duration(milliseconds: 40),
+        ),
+      );
+
+      _expectCouldNotRun(
+        run,
+        'The standard analysis command did not end within 0.04 seconds and '
+        'was stopped.\n',
+      );
+    });
+
+    test('when the state of the session cannot be read', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+      for (final file in Directory(
+        p.join(root, '.dart_tool', 'assay', 'sessions'),
+      ).listSync(recursive: true).whereType<File>()) {
+        file.writeAsStringSync('not a state');
+      }
+
+      final run = await _hook(root);
+
+      _expectCouldNotRun(run, isNotEmpty);
+    });
+
+    test('when it is used wrongly: never with the exit code 2, which '
+        'would block the stop with the usage as the reason', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+
+      final runs = {
+        for (final arguments in [
+          [..._asHook, '--session', _session],
+          [..._asHook, '--scope', 'project'],
+          [..._asHook, '--reporter', 'json'],
+          [..._asHook, 'lib'],
+          [..._asHook, '--no-such-option'],
+          ['--agent', 'another'],
+          ['--agent=another'],
+          ['--agent'],
+        ])
+          arguments.join(' '): await _hook(root, arguments: arguments),
+      };
+
+      for (final run in runs.values) {
+        _expectCouldNotRun(run, isNotEmpty);
+      }
+      expect(
+        runs['--agent claude-code --session abc123']?.err,
+        'assay could not run: `--agent` takes the session from the hook '
+        'input, and was given `--session` as well.\n',
+      );
+      expect(
+        runs['--agent claude-code --scope project']?.err,
+        'assay could not run: `--agent` judges the changed files of a '
+        'session, and was given `--scope project`.\n',
+      );
+      expect(
+        runs['--agent claude-code --reporter json']?.err,
+        'assay could not run: `--agent` answers the agent in the protocol '
+        'of its hooks, and was given `--reporter` as well.\n',
+      );
+    });
+  });
+
+  group('gate --agent claude-code prints nothing but its answer on '
+      'standard output:', () {
+    test('a warning goes to standard error, and the answer stays the one '
+        'JSON object', () async {
+      final rules = RuleRegistry(const [AvoidNonNullAssertion()]);
+      final root = await _project(presetPackageWith(rules, version: '0.0.1'));
+      _touch(root, 'lib/violating.dart');
+
+      final run = await _hook(root, rules: rules);
+
+      expect(run.exitCode, 0);
+      expect(run.err, startsWith('warning: this program is assay_cli '));
+      expect(_reasonOf(run), isNot(contains('warning')));
+    });
+
+    test('a full report that cannot be written goes to standard error, '
+        'and the gate that fails blocks the stop all the same', () async {
+      final root = await _project({'.dart_tool/assay/reports': 'no directory'});
+      _touch(root, 'lib/violating.dart');
+
+      final run = await _hook(root);
+
+      expect(run.exitCode, 0);
+      expect(
+        run.err,
+        startsWith('assay could not write the full report to `$_report`: '),
+      );
+      expect(_reasonOf(run), startsWith('assay gate: FAIL'));
+    });
+
+    test('`--scope changed` beside `--agent` says what it implies, and '
+        'changes nothing', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+
+      final run = await _hook(
+        root,
+        arguments: [..._asHook, '--scope', 'changed'],
+      );
+
+      expect(run.exitCode, 0);
+      expect(_reasonOf(run), startsWith('assay gate: FAIL - scope: changed'));
+    });
+  });
+
+  group('only the turn-end hook of an agent records what was delivered:', () {
+    test('a run by hand shows what the agent would be told and leaves the '
+        'record of the session as it is, so that the agent is still '
+        'handed it', () async {
+      final root = await _project();
+      _touch(root, 'lib/clean.dart');
+      const byHand = [
+        '--scope',
+        'changed',
+        '--session',
+        _session,
+        '--reporter',
+        'json',
+      ];
+
+      final first = await runGate(root, byHand, analysis: _advisory(root));
+      final second = await runGate(root, byHand, analysis: _advisory(root));
+      final hook = await _hook(root, analysis: _advisory(root));
+      final afterHook = await runGate(root, byHand, analysis: _advisory(root));
+
+      expect(messageOf(first.result).deliver, isTrue);
+      expect(messageOf(second.result).deliver, isTrue);
+      expect(_handedOverBy(hook), messageOf(first.result).text);
+      // By hand, a person sees what the agent would be told now: nothing.
+      expect(messageOf(afterHook.result).deliver, isFalse);
+    });
+
+    test('a round that fails records what it showed, so a gate that '
+        'passes afterwards does not hand it over again', () async {
+      final root = await _project();
+      _touch(root, 'lib/clean.dart');
+      _touch(root, 'lib/violating.dart');
+
+      final failing = await _hook(root, analysis: _advisory(root));
+      File(
+        p.join(root, 'lib', 'violating.dart'),
+      ).writeAsStringSync(assertionFixed);
+      final passing = await _hook(root, analysis: _advisory(root));
+
+      expect(_reasonOf(failing), contains('prefer_single_quotes'));
+      _expectSilent(passing);
+    });
+  });
+}

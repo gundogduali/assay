@@ -1,3 +1,6 @@
+import 'package:args/args.dart';
+import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
+import 'package:assay_cli/src/agent_adapters/claude_code_turn_end.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
@@ -20,6 +23,13 @@ import 'package:assay_cli/src/result/result.dart';
 /// could not run, which includes a standard analysis command that could not
 /// be started or did not end within its time limit, and a report that could
 /// not be written.
+///
+/// With `--agent` it is the turn-end hook of that agent. It reads the hook
+/// input from standard input, judges the changed files of the session the
+/// input names, and answers in the protocol of the agent's hooks, through
+/// its agent adapter: what it writes and what it exits with is the
+/// adapter's to say, and none of the above. Only such a run brings the
+/// session's record of what was delivered up to date.
 final class GateCommand extends AssayCommand {
   /// Creates the command.
   GateCommand(super.environment) {
@@ -44,12 +54,27 @@ final class GateCommand extends AssayCommand {
           'The most recently observed session unless given.',
       valueHelp: 'identifier',
     );
+    argParser.addOption(
+      agentOption,
+      help:
+          'The agent whose turn-end hook starts the command: the hook input '
+          'is read from standard input, the changed files of its session '
+          'are judged, and the agent is answered in the protocol of its '
+          'hooks.',
+      valueHelp: 'agent',
+      allowed: _adapters.keys,
+    );
     addReporterOption();
   }
 
   static const _scopeOption = 'scope';
 
   static const _sessionOption = 'session';
+
+  /// By the name of an agent, its agent adapter.
+  static const _adapters = <String, AgentAdapter>{
+    ClaudeCodeAdapter.name: ClaudeCodeAdapter(),
+  };
 
   @override
   String get name => Gate.command;
@@ -66,6 +91,9 @@ final class GateCommand extends AssayCommand {
     if (arguments.rest case [final first, ...]) {
       usageException('`$name` takes no argument, and was given `$first`.');
     }
+    if (_adapters[arguments.option(agentOption)] case final adapter?) {
+      return _runAsHook(adapter, arguments);
+    }
     final targets = reportTargets;
     final atTurnEnd = arguments.option(_scopeOption) == ResultScope.changed.key;
     final session = arguments.option(_sessionOption);
@@ -80,15 +108,7 @@ final class GateCommand extends AssayCommand {
       usageException('`--$_sessionOption` names no session.');
     }
 
-    final project = Project(environment.workingDirectory);
-    try {
-      versionAgreementWith(project);
-      final gate = Gate(
-        rules: environment.rules,
-        secondEngine: environment.secondEngine,
-        now: environment.now,
-        git: environment.git,
-      );
+    return _inProject((project, gate) async {
       final GateRun run;
       try {
         run = atTurnEnd
@@ -103,9 +123,95 @@ final class GateCommand extends AssayCommand {
         );
       }
       return _answer(run, targets, project);
+    });
+  }
+
+  /// Runs [judge] with the project the command runs in and the gate that
+  /// judges it. Whether the program and the project have the same version
+  /// of assay is said first, on standard error.
+  Future<int> _inProject(
+    Future<int> Function(Project project, Gate gate) judge,
+  ) async {
+    final project = Project(environment.workingDirectory);
+    try {
+      versionAgreementWith(project);
+      return await judge(
+        project,
+        Gate(
+          rules: environment.rules,
+          secondEngine: environment.secondEngine,
+          now: environment.now,
+          git: environment.git,
+        ),
+      );
     } finally {
       await project.dispose();
     }
+  }
+
+  /// Runs the command as the turn-end hook of the agent of [adapter]: the
+  /// judgement at turn end of the session that the hook input on standard
+  /// input names, answered as [adapter] says.
+  ///
+  /// Standard output holds the answer and nothing else. What a person is
+  /// told besides goes to standard error, and changes no answer: a warning,
+  /// and that the full report could not be written. When assay could not
+  /// run, whatever the cause, the answer is the one [adapter] has for
+  /// that: nothing was judged, and the agent is not held.
+  Future<int> _runAsHook(AgentAdapter adapter, ArgResults arguments) async {
+    if (arguments.wasParsed(_sessionOption)) {
+      usageException(
+        '`--$agentOption` takes the session from the hook input, and was '
+        'given `--$_sessionOption` as well.',
+      );
+    }
+    final scope = arguments.option(_scopeOption);
+    if (scope != ResultScope.changed.key && arguments.wasParsed(_scopeOption)) {
+      usageException(
+        '`--$agentOption` judges the changed files of a session, and was '
+        'given `--$_scopeOption $scope`.',
+      );
+    }
+    const reporter = AssayCommand.reporterOption;
+    if (arguments.wasParsed(reporter)) {
+      usageException(
+        '`--$agentOption` answers the agent in the protocol of its hooks, '
+        'and was given `--$reporter` as well.',
+      );
+    }
+
+    final TurnEnd turnEnd;
+    try {
+      turnEnd = adapter.readTurnEnd(await environment.readInput());
+    } on FormatException catch (exception) {
+      return _write(adapter.couldNotRun('${exception.message}.'));
+    }
+    try {
+      return await _inProject((project, gate) async {
+        // The gate judges on every call, also when the agent is already
+        // continuing because of an earlier block, and wherever the agent
+        // works: what else the input says changes no judgement.
+        final run = await gate.judgeChanges(
+          project,
+          session: turnEnd.session,
+          toAgent: true,
+        );
+        run.warnings.forEach(environment.err.writeln);
+        if (run.reportFailure case final failure?) {
+          environment.err.writeln(failure);
+        }
+        return _write(adapter.answerTo(run.outcome.result));
+      });
+    } on Object catch (error) {
+      return _write(adapter.couldNotRun('$error'));
+    }
+  }
+
+  /// Writes [answer] and returns its exit code.
+  int _write(HookAnswer answer) {
+    environment.out.write(answer.out);
+    environment.err.write(answer.err);
+    return answer.exitCode;
   }
 
   /// Writes the result of [run] with each of [targets] and returns the exit

@@ -35,12 +35,13 @@ abstract class AssayCommand extends Command<int> {
 
   static const _colourOption = 'color';
 
-  static const _reporterOption = 'reporter';
+  /// The name of the option that [addReporterOption] adds.
+  static const reporterOption = 'reporter';
 
   /// Gives the command the `--reporter` option: the reporters its result
   /// is written with, see [reportTargets] and [writeReports].
   void addReporterOption() => argParser.addMultiOption(
-    _reporterOption,
+    reporterOption,
     valueHelp: 'name[:file]',
     help:
         'The reporter to write the result with, and the file to write it '
@@ -54,7 +55,7 @@ abstract class AssayCommand extends Command<int> {
   /// that names no reporter is a usage error.
   List<ReportTarget> get reportTargets => [
     for (final value
-        in argResults?.multiOption(_reporterOption) ?? const <String>[])
+        in argResults?.multiOption(reporterOption) ?? const <String>[])
       _targetOf(value),
   ];
 

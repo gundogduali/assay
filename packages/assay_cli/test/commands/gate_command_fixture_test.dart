@@ -104,9 +104,15 @@ Future<String> _copyOfFixture() async {
 
 /// Runs `gate` with [arguments] in the project at [root], with the real
 /// standard analysis command as the second engine.
-Future<GateRunOutcome> _gate(String root, List<String> arguments) => runGate(
+/// Standard input holds [input], which is nothing unless given.
+Future<GateRunOutcome> _gate(
+  String root,
+  List<String> arguments, {
+  String input = '',
+}) => runGate(
   root,
   arguments,
+  input: input,
   secondEngine: (rules) => SecondEngine(rules: rules),
 );
 
@@ -325,6 +331,88 @@ void main() {
       expect(passing.exitCode, 0);
       expect(filesOf(passing.result), ['lib/clean.dart judged changed']);
       expect(violationsOf(passing.result), isEmpty);
+    });
+  });
+
+  group('the two hooks of Claude Code with both engines for real, each '
+      'with a sample of its hook input on standard input:', () {
+    test('gate --agent claude-code blocks the stop of the agent on a file '
+        'that ledger record --agent claude-code recorded, with the message '
+        'as the reason, and lets the agent stop without a word once the '
+        'file is fixed', () async {
+      final root = await _copyOfFixture();
+      Future<void> agentWrites(String content) async {
+        final file = p.join(root, 'lib', 'feature.dart');
+        final existedBefore = File(file).existsSync();
+        writeFile(root, 'lib/feature.dart', content);
+        final afterEdit = await runAssay(
+          ['ledger', 'record', '--agent', 'claude-code'],
+          workingDirectory: root,
+          out: StringBuffer(),
+          err: StringBuffer(),
+          now: () => theDayOfTheGate,
+          git: hermeticGit,
+          readInput: () async => jsonEncode({
+            'session_id': _session,
+            'transcript_path': '/Users/someone/.claude/projects/p/s.jsonl',
+            'cwd': root,
+            'permission_mode': 'default',
+            'hook_event_name': 'PostToolUse',
+            'tool_name': 'Write',
+            'tool_input': {'file_path': file, 'content': content},
+            'tool_response': {
+              'filePath': file,
+              'type': existedBefore ? 'update' : 'create',
+            },
+            'tool_use_id': 'toolu_01ABC123',
+            'duration_ms': 12,
+          }),
+        );
+        expect(afterEdit, 0);
+      }
+
+      Future<GateRunOutcome> turnEnds({bool alreadyContinuing = false}) =>
+          _gate(
+            root,
+            ['--agent', 'claude-code'],
+            input: claudeCodeTurnEndInput(
+              session: _session,
+              alreadyContinuing: alreadyContinuing,
+              more: {'cwd': root},
+            ),
+          );
+
+      await agentWrites('$assertion$_doubleQuotes');
+      final blocked = await turnEnds();
+      await agentWrites('$assertionFixed$_doubleQuotes');
+      final released = await turnEnds(alreadyContinuing: true);
+
+      expect(blocked.err, isEmpty);
+      expect(blocked.exitCode, 0);
+      expect(LineSplitter.split(blocked.out), hasLength(1));
+      final decision = jsonDecode(blocked.out) as Map<String, Object?>;
+      expect(decision.keys, ['decision', 'reason']);
+      expect(decision, containsPair('decision', 'block'));
+      expect(
+        decision['reason'],
+        allOf(
+          startsWith(
+            'assay gate: FAIL - scope: changed files - 1 blocking, 1 '
+            'advisory, 1 changed file\n',
+          ),
+          contains('  1:35 avoid_non_null_assertion: '),
+          contains('prefer_single_quotes'),
+          isNot(contains('lib/untouched.dart')),
+          endsWith(
+            'Full report: .dart_tool/assay/reports/gate-changed-s-abc123.txt',
+          ),
+        ),
+      );
+      // The advisory violation was shown in the round that failed, so
+      // nothing is new, and the agent stops.
+      expect(released.err, isEmpty);
+      expect(released.exitCode, 0);
+      expect(released.out, isEmpty);
     });
   });
 

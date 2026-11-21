@@ -321,10 +321,10 @@ void main() {
     });
   });
 
-  group('gate --scope changed keeps the record of what it delivered in the '
-      'session:', () {
-    test('a gate that passes hands an advisory violation over once, and '
-        'has nothing to hand over on the next run', () async {
+  group('gate --scope changed reads the record of what the turn-end hook '
+      'delivered in the session, and leaves it as it is:', () {
+    test('an advisory violation is to be handed over until the hook has '
+        'handed it over, and then no more', () async {
       final root = await _project();
       _touch(root, 'lib/clean.dart');
       RecordedRuns advisory() => RecordedRuns(
@@ -336,32 +336,36 @@ void main() {
         ]),
         exitCode: 1,
       );
+      Future<GateRunOutcome> byHand([String session = _session]) => runGate(
+        root,
+        [..._changed, '--session', session],
+        analysis: advisory(),
+      );
+      Set<String> delivered() =>
+          DeliveredRecord.of(SessionStore(root).read(_session)).keys;
 
-      final first = await runGate(root, [
-        ..._changed,
-        '--session',
-        _session,
-      ], analysis: advisory());
-      final second = await runGate(root, [
-        ..._changed,
-        '--session',
-        _session,
-      ], analysis: advisory());
-      final other = await runGate(root, [
-        ..._changed,
-        '--session',
-        'another',
-      ], analysis: advisory());
+      final first = await byHand();
+      final second = await byHand();
+      final nothingYet = delivered();
+      final hook = await runGate(
+        root,
+        ['--agent', 'claude-code'],
+        input: claudeCodeTurnEndInput(),
+        analysis: advisory(),
+      );
+      final third = await byHand();
+      final other = await byHand('another');
 
       expect(first.exitCode, 0);
       expect(messageOf(first.result).deliver, isTrue);
       expect(messageOf(first.result).text, contains('prefer_single_quotes'));
-      expect(second.exitCode, 0);
-      expect(messageOf(second.result).deliver, isFalse);
-      expect(
-        DeliveredRecord.of(SessionStore(root).read(_session)).keys,
-        hasLength(1),
-      );
+      expect(messageOf(second.result).deliver, isTrue);
+      expect(nothingYet, isEmpty);
+      expect(hook.exitCode, 0);
+      expect(hook.out, contains('prefer_single_quotes'));
+      expect(third.exitCode, 0);
+      expect(messageOf(third.result).deliver, isFalse);
+      expect(delivered(), hasLength(1));
       // Another session has a record of its own, and no changed file here.
       expect(messageOf(other.result).deliver, isFalse);
       expect(filesOf(other.result), isEmpty);
