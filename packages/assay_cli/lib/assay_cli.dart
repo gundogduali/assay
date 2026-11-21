@@ -1,7 +1,9 @@
 /// The command-line host of assay: its own engine, the result it builds, the
 /// reporters, the baseline and the commands; and for the gate the second engine, the
 /// decision with its message, the per-session store with the moment a
-/// session was first observed, and the changed files from git.
+/// session was first observed, the changed files from git, and the session
+/// ledger with the command that records in it and the changed files it
+/// gives.
 library;
 
 export 'src/agent_adapters/claude_code_after_edit.dart';
@@ -11,6 +13,7 @@ export 'src/baseline/baseline_matching.dart';
 export 'src/baseline/baseline_run.dart';
 export 'src/changes/changed_files_source.dart';
 export 'src/changes/git_changed_files.dart';
+export 'src/changes/ledger_changed_files.dart';
 export 'src/changes/placed_suppression.dart';
 export 'src/command_runner.dart';
 export 'src/commands/exit_codes.dart';

@@ -113,19 +113,7 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// that did not exist there.
   @override
   BeforeState beforeStateOf(String file) {
-    final path = p.posix.normalize(file);
-    if (file.isEmpty ||
-        path == '.' ||
-        path == '..' ||
-        path.startsWith('../') ||
-        p.posix.isAbsolute(path) ||
-        p.isAbsolute(file)) {
-      throw ArgumentError.value(
-        file,
-        'file',
-        'Not a path inside the project, relative to its root',
-      );
-    }
+    final path = pathInsideProject(file);
     final commit = base.commit;
     if (commit == null) return const NoBeforeState();
     // The path is taken as it is: a name can hold what git would otherwise

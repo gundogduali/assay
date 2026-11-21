@@ -1,5 +1,6 @@
 import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:meta/meta.dart';
+import 'package:path/path.dart' as p;
 
 /// Where the gate learns which files the change under judgement changed,
 /// and what was there before the change: git where the project
@@ -34,6 +35,27 @@ abstract interface class ChangedFilesSource {
   /// ledger could not read the baseline file when it took the baseline
   /// mark.
   BeforeState baselineBefore();
+}
+
+/// [file], a path relative to the project root with forward slashes, as a
+/// source of changed files names a file: without a step that leads nowhere.
+///
+/// Throws an [ArgumentError] when [file] is not a path inside the project.
+String pathInsideProject(String file) {
+  final path = p.posix.normalize(file);
+  if (file.isEmpty ||
+      path == '.' ||
+      path == '..' ||
+      path.startsWith('../') ||
+      p.posix.isAbsolute(path) ||
+      p.isAbsolute(file)) {
+    throw ArgumentError.value(
+      file,
+      'file',
+      'Not a path inside the project, relative to its root',
+    );
+  }
+  return path;
 }
 
 /// What something was before the change under judgement.
