@@ -3,6 +3,8 @@
 /// decision with its message, and the per-session store.
 library;
 
+export 'src/changes/changed_files_source.dart';
+export 'src/changes/git_changed_files.dart';
 export 'src/command_runner.dart';
 export 'src/commands/exit_codes.dart';
 export 'src/engine/engine.dart';
@@ -18,5 +20,6 @@ export 'src/reporters/report_target.dart';
 export 'src/reporters/reporter.dart';
 export 'src/result/result.dart';
 export 'src/second_engine/second_engine.dart';
+export 'src/session/session_base.dart';
 export 'src/session/session_store.dart';
 export 'src/version.dart';

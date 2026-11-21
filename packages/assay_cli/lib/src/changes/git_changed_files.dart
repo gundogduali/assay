@@ -1,0 +1,325 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:assay_cli/src/changes/changed_files_source.dart';
+import 'package:assay_cli/src/session/session_base.dart';
+import 'package:meta/meta.dart';
+import 'package:path/path.dart' as p;
+
+/// How assay runs git.
+@immutable
+final class GitProgram {
+  /// Creates the way to run git: the program [executable], which is the
+  /// `git` of the search path unless given, in [environment], which is the
+  /// environment of assay's own process unless given.
+  const GitProgram({this.executable = 'git', this.environment});
+
+  /// The program that is run.
+  final String executable;
+
+  /// The environment git runs in, or `null` for the environment of assay's
+  /// own process.
+  final Map<String, String>? environment;
+}
+
+/// The changed files of a project that is in a git repository, with what
+/// they looked like before.
+///
+/// The change under judgement is what differs between the session base and
+/// the working tree, whether it is committed, staged or neither, together
+/// with the untracked files that git does not ignore.
+final class GitChangedFiles implements ChangedFilesSource {
+  GitChangedFiles._(this._git, this._projectRoot, this.base);
+
+  /// The source for the project at the directory [projectRoot], or `null`
+  /// when git has nothing to say about the project and the caller falls
+  /// back to the session ledger.
+  ///
+  /// [base] is the session base of the session whose change is judged.
+  /// Without one, for a session with no recorded session base, it is the
+  /// commit that is checked out now.
+  ///
+  /// There is no source when [projectRoot] is not in the working tree of a
+  /// repository, when git cannot be run, and when the repository the
+  /// project is in ignores the project's directory: git then knows none of
+  /// the project's files. Which repository the project is in is decided by
+  /// its directory alone, also when the environment names a repository, as
+  /// it does for a program that git itself starts.
+  static GitChangedFiles? of(
+    String projectRoot, {
+    SessionBase? base,
+    GitProgram git = const GitProgram(),
+  }) {
+    final run = _Git(git, projectRoot);
+    final place = run.linesIfDone([
+      'rev-parse',
+      '--is-inside-work-tree',
+      '--show-cdup',
+    ]);
+    if (place == null || place.firstOrNull != 'true') return null;
+    final isBelowTheRoot = place.length > 1 && place[1].isNotEmpty;
+    if (isBelowTheRoot &&
+        run.linesIfDone(['check-ignore', '--quiet', '--', '.']) != null) {
+      return null;
+    }
+    return GitChangedFiles._(run, projectRoot, base ?? _currentCommit(run));
+  }
+
+  /// The commit that is checked out, as a session base.
+  static SessionBase _currentCommit(_Git git) {
+    final commit = git.linesIfDone([
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      'HEAD^{commit}',
+    ]);
+    return switch (commit) {
+      [final name] => SessionBase.commit(name),
+      _ => const SessionBase.noCommit(),
+    };
+  }
+
+  final _Git _git;
+
+  final String _projectRoot;
+
+  /// The session base the working tree is compared with.
+  final SessionBase base;
+
+  /// The path of the baseline file, relative to the project root.
+  static const _baselineFile = 'assay_baseline.json';
+
+  /// The most files that one call of git is given by name.
+  static const _filesInOneCall = 100;
+
+  @override
+  List<String> changedFiles() {
+    const untracked = ['--others', '--exclude-standard'];
+    final changed = switch (base.commit) {
+      // Nothing existed before: every file git tracks is a changed file.
+      null => _git.records(['ls-files', '-z', '--cached', ...untracked]),
+      final commit => [
+        ..._differingFrom(commit),
+        ..._git.records(['ls-files', '-z', ...untracked]),
+      ],
+    };
+    return changed.toSet().where(_isFile).toList()..sort();
+  }
+
+  /// What the file at [file] held at the session base, and none for a file
+  /// that did not exist there.
+  @override
+  BeforeState beforeStateOf(String file) {
+    final path = p.posix.normalize(file);
+    if (file.isEmpty ||
+        path == '.' ||
+        path == '..' ||
+        path.startsWith('../') ||
+        p.posix.isAbsolute(path) ||
+        p.isAbsolute(file)) {
+      throw ArgumentError.value(
+        file,
+        'file',
+        'Not a path inside the project, relative to its root',
+      );
+    }
+    final commit = base.commit;
+    if (commit == null) return const NoBeforeState();
+    // The path is taken as it is: a name can hold what git would otherwise
+    // read as a pattern.
+    final entries = _git.records([
+      '--literal-pathspecs',
+      'ls-tree',
+      '-z',
+      commit,
+      '--',
+      path,
+    ]);
+    for (final entry in entries) {
+      final [mode, kind, name] = entry
+          .substring(0, entry.indexOf('\t'))
+          .split(' ');
+      final isTheFile = entry.substring(entry.indexOf('\t') + 1) == path;
+      if (isTheFile && kind == 'blob' && _isFileMode(mode)) {
+        return BeforeText(_git.text(['cat-file', 'blob', name]));
+      }
+    }
+    return const NoBeforeState();
+  }
+
+  /// The baseline file at the session base, and none where there was no
+  /// baseline file.
+  @override
+  BeforeState baselineBefore() => beforeStateOf(_baselineFile);
+
+  /// The files of the project that git tracks and whose content in the
+  /// working tree is not their content at [commit], without those that are
+  /// gone from the working tree.
+  ///
+  /// The comparison is the one of git's own that reads the index and never
+  /// writes it. It names a file that was written again as it was, because
+  /// the index no longer knows what is in the file; each of those is
+  /// compared by its content here.
+  Iterable<String> _differingFrom(String commit) {
+    final records = _git.records([
+      'diff-index',
+      '-z',
+      '--no-renames',
+      '--relative',
+      '--ignore-submodules=all',
+      commit,
+      '--',
+    ]);
+    final differing = <String>[];
+    // By its path, the content at the commit of each file whose content in
+    // the working tree git did not look at.
+    final unread = <String, String>{};
+    for (var index = 0; index + 1 < records.length; index += 2) {
+      final path = records[index + 1];
+      final [modeBefore, modeNow, before, now, status] = records[index]
+          .substring(1)
+          .split(' ');
+      if (status == 'D') continue;
+      final bothFiles = _isFileMode(modeBefore) && _isFileMode(modeNow);
+      if (bothFiles && _isNoObject(now)) {
+        unread[path] = before;
+      } else if (before != now) {
+        differing.add(path);
+      }
+    }
+    final paths = unread.keys.where(_isFile).toList();
+    for (var start = 0; start < paths.length; start += _filesInOneCall) {
+      final some = paths.skip(start).take(_filesInOneCall).toList();
+      final names = _git.lines(['hash-object', '--', ...some]);
+      for (final (index, path) in some.indexed) {
+        if (names[index] != unread[path]) differing.add(path);
+      }
+    }
+    return differing;
+  }
+
+  /// Whether [mode], the mode git keeps for an entry, is that of a file
+  /// with content of its own: not of a link and not of another repository.
+  static bool _isFileMode(String mode) => mode.startsWith('100');
+
+  /// Whether [name] is the name git writes where it has no object.
+  static bool _isNoObject(String name) => name.replaceAll('0', '').isEmpty;
+
+  /// Whether there is a file at [path], a path relative to the project
+  /// root with forward slashes.
+  bool _isFile(String path) => FileSystemEntity.isFileSync(
+    p.joinAll([_projectRoot, ...p.posix.split(path)]),
+  );
+}
+
+/// Git, run in one directory, whatever repository the environment names.
+final class _Git {
+  _Git(GitProgram program, this._directory)
+    : _executable = program.executable,
+      _environment = {
+        for (final MapEntry(:key, :value)
+            in (program.environment ?? Platform.environment).entries)
+          if (!_namesTheRepository.contains(key.toUpperCase())) key: value,
+      };
+
+  /// The variables of the environment that tell git which repository it
+  /// works on, and where in it. Git sets them for a program that it starts
+  /// itself, such as a hook.
+  static const _namesTheRepository = {
+    'GIT_DIR',
+    'GIT_WORK_TREE',
+    'GIT_IMPLICIT_WORK_TREE',
+    'GIT_INDEX_FILE',
+    'GIT_OBJECT_DIRECTORY',
+    'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+    'GIT_COMMON_DIR',
+    'GIT_PREFIX',
+  };
+
+  final String _executable;
+  final String _directory;
+  final Map<String, String> _environment;
+
+  /// What git wrote when run with [arguments]: the texts that each end
+  /// with a zero byte.
+  ///
+  /// Throws a [GitFailure] when git does not do it.
+  List<String> records(List<String> arguments) =>
+      text(arguments).split('\x00')..removeLast();
+
+  /// What git wrote when run with [arguments], line by line.
+  ///
+  /// Throws a [GitFailure] when git does not do it.
+  List<String> lines(List<String> arguments) =>
+      const LineSplitter().convert(text(arguments));
+
+  /// What git wrote when run with [arguments], line by line, or `null`
+  /// when git cannot be run or does not do it.
+  List<String>? linesIfDone(List<String> arguments) {
+    final run = _run(arguments);
+    return run == null || run.exitCode != 0
+        ? null
+        : const LineSplitter().convert(_decoded(run.stdout));
+  }
+
+  /// What git wrote when run with [arguments].
+  ///
+  /// Throws a [GitFailure] when git does not do it.
+  String text(List<String> arguments) {
+    final run = _run(arguments);
+    if (run != null && run.exitCode == 0) return _decoded(run.stdout);
+    final why = run == null
+        ? 'it could not be started'
+        : 'it ended with the exit code ${run.exitCode}'
+              '${_firstLineOf(_decoded(run.stderr))}';
+    throw GitFailure(
+      'The changed files cannot be read from git: '
+      '`$_executable ${arguments.join(' ')}` in `$_directory` did not run '
+      'as expected, $why.',
+    );
+  }
+
+  /// Runs git with [arguments], or returns `null` when it cannot be
+  /// started.
+  ProcessResult? _run(List<String> arguments) {
+    try {
+      return Process.runSync(
+        _executable,
+        arguments,
+        workingDirectory: _directory,
+        environment: _environment,
+        includeParentEnvironment: false,
+        stdoutEncoding: null,
+        stderrEncoding: null,
+      );
+    } on ProcessException {
+      return null;
+    }
+  }
+
+  /// The text of [bytes], which a program wrote. A file name or a file
+  /// that is not text is read as far as it is.
+  static String _decoded(Object? bytes) => switch (bytes) {
+    final List<int> bytes => utf8.decode(bytes, allowMalformed: true),
+    _ => '',
+  };
+
+  static String _firstLineOf(String text) {
+    final line = const LineSplitter().convert(text.trim()).firstOrNull;
+    return line == null ? '' : ' and said: $line';
+  }
+}
+
+/// Git did not answer a question about the changed files. It is never
+/// taken for an answer: no changed files would be a judgement of nothing.
+@immutable
+final class GitFailure implements Exception {
+  /// Creates the failure that [message] describes.
+  const GitFailure(this.message);
+
+  /// What git was asked, where, and what it said.
+  final String message;
+
+  @override
+  String toString() => message;
+}

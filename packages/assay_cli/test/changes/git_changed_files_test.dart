@@ -1,0 +1,492 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:assay_cli/assay_cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import '../support/throwaway_repository.dart';
+
+/// The source of changed files of the project at [root], from git, for a
+/// session whose session base is [base].
+GitChangedFiles _sourceOf(String root, {SessionBase? base}) {
+  final source = GitChangedFiles.of(root, base: base, git: hermeticGit);
+  if (source == null) fail('`$root` is taken to be in no repository.');
+  return source;
+}
+
+/// Every file below [root], those of the repository itself among them: by
+/// its path, what it holds and when it was last written.
+Map<String, String> _everythingIn(String root) => {
+  for (final entity in Directory(
+    root,
+  ).listSync(recursive: true)..sort((a, b) => a.path.compareTo(b.path)))
+    if (entity is File)
+      p.relative(entity.path, from: root):
+          '${entity.lastModifiedSync().toIso8601String()} '
+          '${base64.encode(entity.readAsBytesSync())}',
+};
+
+void main() {
+  group('the changed files from git', () {
+    test('are the files that differ from the session base', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/modified.dart', 'int before = 1;\n')
+        ..write('lib/untouched.dart', 'int same = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository.write('lib/modified.dart', 'int after = 2;\n');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.changedFiles(), ['lib/modified.dart']);
+    });
+
+    test('count a file that a commit after the session base changed', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/committed.dart', 'int before = 1;\n')
+        ..write('lib/untouched.dart', 'int same = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('lib/committed.dart', 'int after = 2;\n')
+        ..write('lib/added.dart', 'int added = 3;\n')
+        ..commit('A commit of the agent');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.changedFiles(), ['lib/added.dart', 'lib/committed.dart']);
+    });
+
+    test('have the untracked files that git does not ignore among them, '
+        'and none that it ignores', () {
+      final repository = ThrowawayRepository.create()
+        ..write('.gitignore', '*.log\nbuild/\n')
+        ..write('lib/untouched.dart', 'int same = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('lib/new.dart', 'int created = 1;\n')
+        ..write('test/deep/new_test.dart', 'void main() {}\n')
+        ..write('run.log', 'ignored\n')
+        ..write('build/generated.dart', 'int ignored = 1;\n');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.changedFiles(), [
+        'lib/new.dart',
+        'test/deep/new_test.dart',
+      ]);
+    });
+
+    test('do not have a file among them that the session deleted', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/deleted.dart', 'int gone = 1;\n')
+        ..write('lib/deleted_and_committed.dart', 'int gone = 2;\n')
+        ..write('lib/modified.dart', 'int before = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..delete('lib/deleted_and_committed.dart')
+        ..commit('A commit of the agent')
+        ..delete('lib/deleted.dart')
+        ..write('lib/modified.dart', 'int after = 2;\n')
+        ..write('lib/created_and_deleted.dart', 'int short = 1;\n')
+        ..delete('lib/created_and_deleted.dart');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.changedFiles(), ['lib/modified.dart']);
+    });
+
+    test('do not have a file among them that was written again as it '
+        'was', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/rewritten.dart', 'int same = 1;\n')
+        ..write('lib/back_again.dart', 'int same = 2;\n');
+      final base = SessionBase.commit(repository.commit());
+      // The file is as it was, and git's record of when it was last
+      // written no longer holds.
+      repository
+        ..write('lib/back_again.dart', 'int different = 3;\n')
+        ..commit('A commit of the agent')
+        ..write('lib/back_again.dart', 'int same = 2;\n')
+        ..delete('lib/rewritten.dart')
+        ..write('lib/rewritten.dart', 'int same = 1;\n');
+      File(
+        p.join(repository.root, 'lib', 'rewritten.dart'),
+      ).setLastModifiedSync(DateTime.now().add(const Duration(hours: 1)));
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.changedFiles(), isEmpty);
+    });
+
+    test('are named from the project root, and are the files of the '
+        'project only, where the repository begins above the project', () {
+      final repository = ThrowawayRepository.create()
+        ..write('README.md', 'before\n')
+        ..write('app/lib/modified.dart', 'int before = 1;\n')
+        ..write('other/lib/modified.dart', 'int before = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('README.md', 'after\n')
+        ..write('app/lib/modified.dart', 'int after = 2;\n')
+        ..write('app/lib/new.dart', 'int created = 1;\n')
+        ..write('other/lib/modified.dart', 'int after = 2;\n')
+        ..write('other/lib/new.dart', 'int created = 1;\n');
+
+      final source = _sourceOf(p.join(repository.root, 'app'), base: base);
+
+      expect(source.changedFiles(), ['lib/modified.dart', 'lib/new.dart']);
+    });
+  });
+
+  group('the source of changed files from git', () {
+    test('is there for a project in a repository, and not for a directory '
+        'in none: the caller falls back to the session ledger', () {
+      final repository = ThrowawayRepository.create()..commit();
+      final noRepository = temporaryDirectory();
+      writeFile(noRepository, 'lib/a.dart', 'int a = 1;\n');
+
+      expect(GitChangedFiles.of(repository.root, git: hermeticGit), isNotNull);
+      expect(GitChangedFiles.of(noRepository, git: hermeticGit), isNull);
+      expect(
+        GitChangedFiles.of(p.join(noRepository, 'missing'), git: hermeticGit),
+        isNull,
+      );
+    });
+
+    test('is not there when git cannot be run', () {
+      final repository = ThrowawayRepository.create()..commit();
+
+      final source = GitChangedFiles.of(
+        repository.root,
+        git: GitProgram(
+          executable: 'a-program-that-is-not-installed',
+          environment: hermeticEnvironment,
+        ),
+      );
+
+      expect(source, isNull);
+    });
+
+    test('is not there for a project that the repository above it '
+        'ignores: git says nothing about its files', () {
+      final repository = ThrowawayRepository.create()
+        ..write('.gitignore', 'scratch/\n')
+        ..write('scratch/app/lib/a.dart', 'int a = 1;\n')
+        ..write('app/lib/a.dart', 'int a = 1;\n')
+        ..commit();
+      String project(String path) => p.join(repository.root, path);
+
+      expect(
+        GitChangedFiles.of(project('scratch/app'), git: hermeticGit),
+        isNull,
+      );
+      expect(GitChangedFiles.of(project('app'), git: hermeticGit), isNotNull);
+    });
+
+    test('goes by the directory of the project, whatever repository the '
+        'environment names', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/a.dart', 'int before = 1;\n')
+        ..commit()
+        ..write('lib/a.dart', 'int after = 2;\n');
+      final other = ThrowawayRepository.create()
+        ..write('lib/other.dart', 'int before = 1;\n')
+        ..commit()
+        ..write('lib/other.dart', 'int after = 2;\n');
+      final noRepository = temporaryDirectory();
+      // What git sets for a program that it starts itself, such as a hook.
+      final named = GitProgram(
+        environment: {
+          ...hermeticEnvironment,
+          'GIT_DIR': p.join(other.root, '.git'),
+          'GIT_WORK_TREE': other.root,
+          'GIT_INDEX_FILE': p.join(other.root, '.git', 'index'),
+          'GIT_PREFIX': 'lib/',
+        },
+      );
+
+      expect(GitChangedFiles.of(repository.root, git: named)?.changedFiles(), [
+        'lib/a.dart',
+      ]);
+      expect(GitChangedFiles.of(noRepository, git: named), isNull);
+    });
+
+    test('fails, and does not answer with no changed files, when git '
+        'does not have the session base', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/a.dart', 'int before = 1;\n')
+        ..commit()
+        ..write('lib/a.dart', 'int after = 2;\n');
+      const unknown = SessionBase.commit(
+        '0123456789abcdef0123456789abcdef01234567',
+      );
+
+      final source = _sourceOf(repository.root, base: unknown);
+
+      final failure = throwsA(
+        isA<GitFailure>().having(
+          (failure) => failure.message,
+          'message',
+          allOf(contains(unknown.commit), contains(repository.root)),
+        ),
+      );
+      expect(source.changedFiles, failure);
+      expect(() => source.beforeStateOf('lib/a.dart'), failure);
+      expect(source.baselineBefore, failure);
+    });
+
+    test('only reads: the repository and the working tree are as they '
+        'were, byte for byte', () {
+      final repository = ThrowawayRepository.create()
+        ..write('.gitignore', '*.log\n')
+        ..write('assay_baseline.json', '{"schema": "assay.baseline/1"}\n')
+        ..write('lib/modified.dart', 'int before = 1;\n')
+        ..write('lib/staged.dart', 'int before = 1;\n')
+        ..write('lib/rewritten.dart', 'int same = 1;\n')
+        ..write('lib/deleted.dart', 'int gone = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('lib/committed.dart', 'int created = 1;\n')
+        ..commit('A commit of the agent')
+        ..write('lib/modified.dart', 'int after = 2;\n')
+        ..write('lib/staged.dart', 'int after = 2;\n')
+        ..git(['add', 'lib/staged.dart'])
+        ..write('lib/untracked.dart', 'int created = 2;\n')
+        ..write('run.log', 'ignored\n')
+        ..delete('lib/deleted.dart')
+        // As it was, at another time: git would bring its index up to date
+        // for this file if it were asked the everyday way.
+        ..write('lib/rewritten.dart', 'int same = 1;\n');
+      File(
+        p.join(repository.root, 'lib', 'rewritten.dart'),
+      ).setLastModifiedSync(DateTime.now().add(const Duration(hours: 1)));
+      final before = _everythingIn(repository.root);
+
+      final source = _sourceOf(repository.root, base: base);
+      final changed = source.changedFiles();
+      for (final file in [...changed, 'lib/deleted.dart', 'lib/never.dart']) {
+        source.beforeStateOf(file);
+      }
+      source.baselineBefore();
+      _sourceOf(repository.root).changedFiles();
+
+      expect(changed, [
+        'lib/committed.dart',
+        'lib/modified.dart',
+        'lib/staged.dart',
+        'lib/untracked.dart',
+      ]);
+      final after = _everythingIn(repository.root);
+      expect(after.keys, before.keys);
+      for (final MapEntry(key: path, value: stamp) in before.entries) {
+        expect(after[path], stamp, reason: 'the file `$path`');
+      }
+    });
+
+    test('compares with the current commit for a session with no recorded '
+        'session base', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/committed.dart', 'int before = 1;\n')
+        ..write('lib/modified.dart', 'int before = 1;\n')
+        ..commit()
+        ..write('lib/committed.dart', 'int after = 2;\n');
+      final current = repository.commit('The current commit');
+      repository.write('lib/modified.dart', 'int after = 2;\n');
+
+      final source = _sourceOf(repository.root);
+
+      expect(source.base, SessionBase.commit(current));
+      expect(source.changedFiles(), ['lib/modified.dart']);
+    });
+
+    test('takes every file for changed in a repository that has no commit '
+        'yet', () {
+      final repository = ThrowawayRepository.create()
+        ..write('.gitignore', '*.log\n')
+        ..write('lib/staged.dart', 'int staged = 1;\n')
+        ..git(['add', 'lib/staged.dart'])
+        ..write('lib/untracked.dart', 'int untracked = 1;\n')
+        ..write('lib/staged_and_deleted.dart', 'int gone = 1;\n')
+        ..git(['add', 'lib/staged_and_deleted.dart'])
+        ..delete('lib/staged_and_deleted.dart')
+        ..write('run.log', 'ignored\n');
+
+      final source = _sourceOf(repository.root);
+
+      expect(source.base, const SessionBase.noCommit());
+      expect(source.changedFiles(), [
+        '.gitignore',
+        'lib/staged.dart',
+        'lib/untracked.dart',
+      ]);
+    });
+
+    test('still takes every file for changed when the session base is a '
+        'repository with no commit and the session has committed since', () {
+      final repository = ThrowawayRepository.create();
+      final base = _sourceOf(repository.root).base;
+      repository
+        ..write('lib/committed.dart', 'int committed = 1;\n')
+        ..commit('A commit of the agent')
+        ..write('lib/untracked.dart', 'int untracked = 1;\n');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.changedFiles(), [
+        'lib/committed.dart',
+        'lib/untracked.dart',
+      ]);
+    });
+  });
+
+  group('the before-state from git', () {
+    test('of a file is its content at the session base, also when a '
+        'commit has changed the file since', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/modified.dart', 'int before = 1;\n')
+        ..write('lib/committed.dart', '// ignore: a_rule\nint before = 1;\n')
+        ..write('lib/deleted.dart', 'int gone = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('lib/committed.dart', 'int between = 2;\n')
+        ..commit('A commit of the agent')
+        ..write('lib/committed.dart', 'int after = 3;\n')
+        ..write('lib/modified.dart', 'int after = 2;\n')
+        ..delete('lib/deleted.dart');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(
+        source.beforeStateOf('lib/modified.dart'),
+        const BeforeText('int before = 1;\n'),
+      );
+      expect(
+        source.beforeStateOf('lib/committed.dart'),
+        const BeforeText('// ignore: a_rule\nint before = 1;\n'),
+      );
+      expect(
+        source.beforeStateOf('lib/deleted.dart'),
+        const BeforeText('int gone = 1;\n'),
+      );
+    });
+
+    test('is none for a file that did not exist at the session base', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/old.dart', 'int old = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('lib/committed.dart', 'int created = 1;\n')
+        ..commit('A commit of the agent')
+        ..write('lib/untracked.dart', 'int created = 2;\n');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.beforeStateOf('lib/committed.dart'), const NoBeforeState());
+      expect(source.beforeStateOf('lib/untracked.dart'), const NoBeforeState());
+      expect(source.beforeStateOf('lib/never.dart'), const NoBeforeState());
+      expect(
+        source.beforeStateOf('lib'),
+        const NoBeforeState(),
+        reason: 'A directory is no file.',
+      );
+    });
+
+    test('of the baseline is the baseline file at the session base', () {
+      const before = '{"schema": "assay.baseline/1", "entries": []}\n';
+      final repository = ThrowawayRepository.create()
+        ..write('assay_baseline.json', before);
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('assay_baseline.json', '{"schema": "assay.baseline/1"}\n')
+        ..commit('A commit of the agent');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.baselineBefore(), const BeforeText(before));
+    });
+
+    test('of the baseline is no baseline where the file did not exist at '
+        'the session base', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/a.dart', 'int a = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('assay_baseline.json', '{"schema": "assay.baseline/1"}\n')
+        ..commit('A commit of the agent');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.baselineBefore(), const NoBeforeState());
+    });
+
+    test('can be asked for any file of the project, by its path from the '
+        'project root', () {
+      const options = 'include: package:assay_lints/core.yaml\n';
+      final repository = ThrowawayRepository.create()
+        ..write('analysis_options.yaml', 'include: of_the_repository.yaml\n')
+        ..write('assay_baseline.json', 'of the repository\n')
+        ..write('app/analysis_options.yaml', options)
+        ..write('app/lib/we*rd [name] ü.dart', 'int weird = 1;\n')
+        ..write('app/lib/weird.dart', 'int plain = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('app/analysis_options.yaml', 'include: another.yaml\n')
+        ..write('app/lib/we*rd [name] ü.dart', 'int changed = 2;\n');
+
+      final source = _sourceOf(p.join(repository.root, 'app'), base: base);
+
+      expect(
+        source.beforeStateOf('analysis_options.yaml'),
+        const BeforeText(options),
+      );
+      expect(
+        source.beforeStateOf('lib/we*rd [name] ü.dart'),
+        const BeforeText('int weird = 1;\n'),
+      );
+      expect(source.beforeStateOf('lib/we*.dart'), const NoBeforeState());
+      expect(source.baselineBefore(), const NoBeforeState());
+      expect(source.changedFiles(), [
+        'analysis_options.yaml',
+        'lib/we*rd [name] ü.dart',
+      ]);
+    });
+
+    test('cannot be asked for a path that is not inside the project', () {
+      final repository = ThrowawayRepository.create()
+        ..write('outside.dart', 'int outside = 1;\n')
+        ..write('app/lib/a.dart', 'int a = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+
+      final source = _sourceOf(p.join(repository.root, 'app'), base: base);
+
+      for (final path in [
+        '../outside.dart',
+        'lib/../../outside.dart',
+        p.join(repository.root, 'outside.dart'),
+        '.',
+        '',
+      ]) {
+        expect(
+          () => source.beforeStateOf(path),
+          throwsArgumentError,
+          reason: 'the path `$path`',
+        );
+      }
+    });
+
+    test('is none for every file where the session base is a repository '
+        'with no commit', () {
+      final repository = ThrowawayRepository.create();
+      final base = _sourceOf(repository.root).base;
+      repository
+        ..write('lib/committed.dart', 'int committed = 1;\n')
+        ..write('assay_baseline.json', '{"schema": "assay.baseline/1"}\n')
+        ..commit('A commit of the agent');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.beforeStateOf('lib/committed.dart'), const NoBeforeState());
+      expect(source.baselineBefore(), const NoBeforeState());
+    });
+  });
+}

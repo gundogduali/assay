@@ -1,0 +1,74 @@
+import 'package:meta/meta.dart';
+
+/// Where the gate learns which files the change under judgement changed,
+/// and what was there before the change: git where the project
+/// is in a repository, and the session ledger where it is not. Both give
+/// their answers through this interface.
+///
+/// Every path is relative to the project root, with forward slashes. The
+/// source names every changed file, of whatever kind and wherever it is in
+/// the project: keeping the Dart files inside the analysis root that are
+/// not excluded is the step of the gate.
+abstract interface class ChangedFilesSource {
+  /// The changed files of the change under judgement, in the order of
+  /// their paths. A file the change deleted is not among them: there is
+  /// nothing of it to judge.
+  ///
+  /// An empty list says that nothing was changed. It is not a judgement of
+  /// the whole project.
+  List<String> changedFiles();
+
+  /// The before-state of the file of the project at [file]: what the file
+  /// was before the change under judgement. It can be asked for any file
+  /// of the project, changed or not, the options file among them.
+  ///
+  /// Throws an [ArgumentError] when [file] is not a path inside the
+  /// project.
+  BeforeState beforeStateOf(String file);
+
+  /// The before-state of the baseline: what the baseline was before the
+  /// change under judgement, or that there was no baseline.
+  BeforeState baselineBefore();
+}
+
+/// What something was before the change under judgement.
+@immutable
+sealed class BeforeState {
+  const BeforeState();
+}
+
+/// The before-state of a file whose content before the change is known:
+/// its text.
+final class BeforeText extends BeforeState {
+  /// Creates the before-state of a file that held [text].
+  const BeforeText(this.text);
+
+  /// What the file held before the change. A file that is not text is read
+  /// as far as it is.
+  final String text;
+
+  @override
+  bool operator ==(Object other) => other is BeforeText && other.text == text;
+
+  @override
+  int get hashCode => text.hashCode;
+
+  @override
+  String toString() => 'BeforeText(${text.length} characters)';
+}
+
+/// The before-state of a file that did not exist before the change: there
+/// is none. For the baseline it says that there was no baseline.
+final class NoBeforeState extends BeforeState {
+  /// Creates the before-state of a file that did not exist.
+  const NoBeforeState();
+
+  @override
+  bool operator ==(Object other) => other is NoBeforeState;
+
+  @override
+  int get hashCode => (NoBeforeState).hashCode;
+
+  @override
+  String toString() => 'NoBeforeState()';
+}
