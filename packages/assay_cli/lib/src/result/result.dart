@@ -359,6 +359,38 @@ final class BaselineGrowthEntry {
   final int? addedIn;
 }
 
+/// What the baseline says of a result: the state of the baseline file after
+/// the run, and which violations of the result it holds.
+@immutable
+final class ResultBaseline {
+  /// Creates the baseline's part of a result. Its growth records are kept
+  /// in the order given.
+  ResultBaseline({
+    required this.file,
+    required this.size,
+    required this.removedNow,
+    required Iterable<BaselineGrowthRecord> growth,
+    required Iterable<Fingerprint> known,
+  }) : growth = List.unmodifiable(growth),
+       known = Set.unmodifiable(known);
+
+  /// The baseline file, relative to the project root, with forward slashes.
+  final String file;
+
+  /// How many entries the baseline holds after the run.
+  final int size;
+
+  /// How many entries the run removed because they no longer match.
+  final int removedNow;
+
+  /// The growth records of the baseline file.
+  final List<BaselineGrowthRecord> growth;
+
+  /// The fingerprints the baseline holds among those of the violations of
+  /// the result: the `known` violations. Every other violation is `new`.
+  final Set<Fingerprint> known;
+}
+
 /// What the gate tells an agent: the ordered text within the budget, and
 /// whether there is anything to hand over.
 @immutable
@@ -444,6 +476,7 @@ final class AssayResult {
     required Iterable<ResultViolation> violations,
     required Iterable<ResultViolation> hiddenViolations,
     required Iterable<ResultSuppression> suppressions,
+    this.baseline,
     this.gate,
   }) : files = List.unmodifiable(files),
        compileErrors = List.unmodifiable(compileErrors),
@@ -479,9 +512,38 @@ final class AssayResult {
   /// Every suppression in the judged files.
   final List<ResultSuppression> suppressions;
 
+  /// What the baseline says of the result; `null` when no baseline was
+  /// consulted: there is no baseline file, or the command was told to leave
+  /// it aside.
+  final ResultBaseline? baseline;
+
   /// What only the gate knows of the result; `null` for the result of any
   /// other command.
   final GateDetails? gate;
+
+  /// The fingerprints of the violations of the result that the baseline
+  /// holds: the `known` ones. The gate says which they are itself.
+  late final Set<Fingerprint> inBaseline =
+      gate?.inBaseline ??
+      {
+        for (final violation in violations)
+          if (baseline?.known.contains(violation.fingerprint) ?? false)
+            violation.fingerprint,
+      };
+
+  /// This result with what [baseline] says of it.
+  AssayResult withBaseline(ResultBaseline baseline) => AssayResult(
+    command: command,
+    scope: scope,
+    configuration: configuration,
+    files: files,
+    compileErrors: compileErrors,
+    violations: violations,
+    hiddenViolations: hiddenViolations,
+    suppressions: suppressions,
+    baseline: baseline,
+    gate: gate,
+  );
 
   /// How many files were judged.
   int get filesJudged => _filesWith(FileStatus.judged);
@@ -503,14 +565,19 @@ final class AssayResult {
   List<FailureReason> get failedBecause =>
       gate?.failedBecause ??
       [
-        if (blocking > 0) FailureReason.blockingViolation,
+        if (violations.any(
+          (violation) =>
+              violation.tier == Tier.blocking &&
+              !inBaseline.contains(violation.fingerprint),
+        ))
+          FailureReason.blockingViolation,
         if (filesNotJudged > 0) FailureReason.compileError,
         if (configuration.errors.isNotEmpty) FailureReason.configurationError,
       ];
 
   /// Whether the judgement passes. Outside the gate it fails on a blocking
-  /// violation, on a file that does not compile and on a configuration
-  /// error.
+  /// violation that the baseline does not hold, on a file that does not
+  /// compile and on a configuration error.
   Verdict get verdict => failedBecause.isEmpty ? Verdict.pass : Verdict.fail;
 
   int _filesWith(FileStatus status) =>

@@ -20,8 +20,13 @@ import 'package:assay_cli/src/result/result.dart';
 /// - for a result of the gate: the entries the change added to the
 ///   baseline under their growth records, the suppressions it added, and
 ///   the changes it made to the configuration;
-/// - the verdict with the counts, and one line that says what to do next
-///   when the judgement fails.
+/// - the verdict with the counts, one line that says what to do next when
+///   the judgement fails, and one that says what the run removed from the
+///   baseline when it removed anything.
+///
+/// A result judged against a baseline lists the violations the baseline
+/// does not hold; those it holds are counted in the verdict line. The full
+/// report of the gate lists them as well, each marked.
 ///
 /// A result of the gate names its scope in the first line, and the project
 /// judgement closes with a line on the files that no turn touched. The
@@ -48,7 +53,7 @@ final class ConsoleReporter implements Reporter {
 
   @override
   String report(AssayResult result) {
-    final byFile = _violationsByFile(result.violations);
+    final byFile = _violationsByFile(_listed(result));
     final legend = _Legend.of(byFile.values.expand((inFile) => inFile));
     final blocks = [
       _head(result),
@@ -71,7 +76,12 @@ final class ConsoleReporter implements Reporter {
         ?_newSuppressions(gate),
         ?_configurationChanges(gate),
       ],
-      [verdict(result), ...?_next(result), ...?_closing(result)].join('\n'),
+      [
+        verdict(result),
+        ...?_next(result),
+        ...?_removedFromBaseline(result),
+        ...?_closing(result),
+      ].join('\n'),
     ];
     return '${blocks.join('\n\n')}\n';
   }
@@ -85,7 +95,7 @@ final class ConsoleReporter implements Reporter {
     };
     final errors = result.configuration.errors.length;
     final withViolations = {
-      for (final violation in result.violations) violation.file,
+      for (final violation in _listed(result)) violation.file,
     }.length;
     // Where the baseline applies, what it knows is counted apart.
     final known = _knownWhereTheBaselineApplies(result);
@@ -188,14 +198,22 @@ final class ConsoleReporter implements Reporter {
   /// knows and does not let fail: none at turn end, where the baseline does
   /// not apply to a changed file.
   static Set<Fingerprint> _knownWhereTheBaselineApplies(AssayResult result) =>
-      result.scope == ResultScope.changed
-      ? const {}
-      : result.gate?.inBaseline ?? const {};
+      result.scope == ResultScope.changed ? const {} : result.inBaseline;
+
+  /// The violations of [result] that the report lists. The full report of
+  /// the gate lists every one. Any other command honours the baseline by
+  /// listing what the baseline does not hold: the violations it holds are
+  /// counted in the verdict line and are not printed one by one.
+  static Iterable<ResultViolation> _listed(AssayResult result) =>
+      result.gate != null
+      ? result.violations
+      : result.violations.where(
+          (violation) => !result.inBaseline.contains(violation.fingerprint),
+        );
 
   /// What the gate says of [violation] in particular, in its row.
   static List<String> _marksOf(ResultViolation violation, AssayResult result) {
-    final known =
-        result.gate?.inBaseline.contains(violation.fingerprint) ?? false;
+    final known = result.inBaseline.contains(violation.fingerprint);
     final blocksAllTheSame =
         result.scope == ResultScope.changed &&
         violation.tier == Tier.blocking &&
@@ -325,6 +343,21 @@ final class ConsoleReporter implements Reporter {
     );
   }
 
+  /// The line that says what the run removed from the baseline, or `null`
+  /// when it removed nothing: the run changed a file of the project.
+  List<String>? _removedFromBaseline(AssayResult result) {
+    final baseline = result.baseline;
+    if (baseline == null || baseline.removedNow == 0) return null;
+    final entries = baseline.removedNow == 1
+        ? '1 entry that no longer matches'
+        : '${baseline.removedNow} entries that no longer match';
+    return style.wrapped(
+      'Removed $entries from ${baseline.file}.',
+      first: '  ',
+      paint: style.dim,
+    );
+  }
+
   /// The line the project judgement of the gate closes with, or `null` for
   /// any other result.
   List<String>? _closing(AssayResult result) =>
@@ -352,7 +385,7 @@ final class ConsoleReporter implements Reporter {
   /// The violations of each file, the files in the order of their paths and
   /// the violations of a file in source order.
   static Map<String, List<ResultViolation>> _violationsByFile(
-    List<ResultViolation> violations,
+    Iterable<ResultViolation> violations,
   ) {
     final byFile = <String, List<ResultViolation>>{};
     for (final violation in _sorted(violations, (each) => each.file)) {

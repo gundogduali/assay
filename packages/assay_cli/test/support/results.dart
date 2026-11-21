@@ -17,6 +17,7 @@ AssayResult resultOf({
   List<ResultViolation> violations = const [],
   List<ResultViolation> hiddenViolations = const [],
   List<ResultSuppression> suppressions = const [],
+  ResultBaseline? baseline,
 }) => AssayResult(
   command: 'check',
   scope: scope,
@@ -33,7 +34,88 @@ AssayResult resultOf({
   violations: violations,
   hiddenViolations: hiddenViolations,
   suppressions: suppressions,
+  baseline: baseline,
 );
+
+/// A result of `check` against a baseline: a blocking violation the
+/// baseline does not hold, in `lib/new.dart`, and a blocking and an advisory
+/// one that it holds, in `lib/old.dart`. The baseline has four entries left
+/// after the run removed one, and two growth records.
+AssayResult resultAgainstBaseline() {
+  ResultViolation violation(
+    String file,
+    int line,
+    String rule,
+    Tier tier,
+    String message,
+    String howToFix,
+  ) => ResultViolation(
+    rule: rule,
+    source: ViolationSource.assay,
+    tier: tier,
+    file: file,
+    range: rangeAt(line, 9, 16),
+    message: message,
+    howToFix: howToFix,
+    fingerprint: Fingerprint(
+      rule: rule,
+      file: file,
+      lineDigest: 'the line $line',
+      ordinal: 0,
+    ),
+  );
+  final added = violation(
+    'lib/new.dart',
+    12,
+    'avoid_dynamic',
+    Tier.blocking,
+    'The type is dynamic.',
+    'Name the type.',
+  );
+  final knownBlocking = violation(
+    'lib/old.dart',
+    12,
+    'avoid_dynamic',
+    Tier.blocking,
+    'The type is dynamic.',
+    'Name the type.',
+  );
+  final knownAdvisory = violation(
+    'lib/old.dart',
+    40,
+    'max_function_length',
+    Tier.advisory,
+    'The function is 72 lines long; the limit is 60.',
+    'Split the function.',
+  );
+  return resultOf(
+    preset: 'core',
+    rulesOn: const ['avoid_dynamic', 'max_function_length'],
+    files: const [
+      ResultFile(path: 'lib/new.dart', status: FileStatus.judged),
+      ResultFile(path: 'lib/old.dart', status: FileStatus.judged),
+    ],
+    violations: [added, knownBlocking, knownAdvisory],
+    baseline: ResultBaseline(
+      file: 'assay_baseline.json',
+      size: 4,
+      removedNow: 1,
+      growth: [
+        BaselineGrowthRecord(
+          seq: 1,
+          at: DateTime.utc(2026, 11, 20, 12),
+          added: 4,
+        ),
+        BaselineGrowthRecord(
+          seq: 2,
+          at: DateTime.utc(2026, 11, 22, 9, 30),
+          added: 1,
+        ),
+      ],
+      known: [knownBlocking.fingerprint, knownAdvisory.fingerprint],
+    ),
+  );
+}
 
 /// A range on one line.
 ViolationRange rangeAt(int line, int startColumn, int endColumn) =>

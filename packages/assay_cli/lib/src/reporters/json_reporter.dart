@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/version.dart';
@@ -52,10 +53,9 @@ final class JsonReporter implements Reporter {
       'filesNotJudged': result.filesNotJudged,
       'blocking': result.blocking,
       'advisory': result.advisory,
-      // Only the gate finds a new suppression and is told what the
-      // baseline knows.
+      // Only the gate finds a new suppression.
       'newSuppressions': result.gate?.newSuppressions.length ?? 0,
-      'inBaseline': result.gate?.inBaseline.length ?? 0,
+      'inBaseline': result.inBaseline.length,
       'crossFile': result.violations
           .where((violation) => violation.source == ViolationSource.crossFile)
           .length,
@@ -87,8 +87,13 @@ final class JsonReporter implements Reporter {
           'message': violation.message,
           'howToFix': violation.howToFix,
           'fingerprint': violation.fingerprint.published,
-          // No result says yet what the baseline holds of each violation.
-          'baseline': null,
+          // The gate does not say yet where the baseline applies to a
+          // violation.
+          'baseline': result.baseline == null
+              ? null
+              : result.inBaseline.contains(violation.fingerprint)
+              ? 'known'
+              : 'new',
           'fixAvailable': violation.fixAvailable,
         },
     ],
@@ -109,6 +114,20 @@ final class JsonReporter implements Reporter {
     ],
     // No result lists the configuration changes yet.
     'configurationChanges': const <Object?>[],
+    if (result.baseline case final baseline?)
+      'baseline': {
+        'file': baseline.file,
+        'size': baseline.size,
+        'removedNow': baseline.removedNow,
+        'growth': [
+          for (final record in baseline.growth)
+            {
+              'seq': record.seq,
+              'at': growthTimeText(record.at),
+              'added': record.added,
+            },
+        ],
+      },
     if (result.gate case final gate?) ...{
       'message': {'text': gate.message.text, 'deliver': gate.message.deliver},
       'report': {'path': gate.reportPath},

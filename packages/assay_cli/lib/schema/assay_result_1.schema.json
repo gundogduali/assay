@@ -286,7 +286,30 @@
         "file": {"type": "string"},
         "size": {"type": "integer", "minimum": 0},
         "removedNow": {"type": "integer", "minimum": 0},
-        "growth": {"type": "array"}
+        "growth": {
+          "description": "The growth records of the baseline file: one for each run of the command that added entries.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["seq", "at", "added"],
+            "properties": {
+              "seq": {
+                "description": "The sequence number of the record in the baseline file.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "at": {
+                "description": "When the entries were added: a time in UTC, to the second.",
+                "type": "string"
+              },
+              "added": {
+                "description": "How many entries the run added.",
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
       }
     },
     "message": {

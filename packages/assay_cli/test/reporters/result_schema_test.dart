@@ -89,6 +89,9 @@ const _fieldsOfVersion1 = {
   'baseline.size': 'integer >= 0',
   'baseline.removedNow': 'integer >= 0',
   'baseline.growth': 'array',
+  'baseline.growth[].seq': 'integer >= 1',
+  'baseline.growth[].at': 'string',
+  'baseline.growth[].added': 'integer >= 0',
   'message': 'optional object',
   'message.text': 'string',
   'message.deliver': 'boolean',
@@ -178,6 +181,7 @@ void main() {
     final results = {
       'a result with everything': resultWithEverything(),
       'a result with nothing': resultOf(),
+      'a result of a check against a baseline': resultAgainstBaseline(),
       'a result of the gate that fails': decideGate(
         gateInput(
           files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
@@ -212,12 +216,24 @@ void main() {
     test('holds no field that the description does not have', () {
       final described = describedFields(schema).keys.toSet();
 
-      expect(
-        _placesIn(
-          _written(resultWithEverything()),
-        ).toSet().difference(described),
-        isEmpty,
-      );
+      for (final result in [resultWithEverything(), resultAgainstBaseline()]) {
+        expect(
+          _placesIn(_written(result)).toSet().difference(described),
+          isEmpty,
+        );
+      }
+    });
+
+    test('holds every field of the baseline of schema version 1 when a '
+        'baseline was consulted', () {
+      final written = _placesIn(_written(resultAgainstBaseline())).toSet();
+      final owed = {
+        for (final field in _fieldsOfVersion1.keys)
+          if (field.startsWith('baseline.')) field,
+      };
+
+      expect(owed, isNotEmpty);
+      expect(owed.difference(written), isEmpty);
     });
 
     test('holds every field of schema version 1 that a document may not '
@@ -242,10 +258,33 @@ void main() {
 
   group('the schema test', () {
     final written = _written(resultWithEverything());
+    final againstBaseline = _written(resultAgainstBaseline());
+    // Every field of a result that has everything, and every field of the
+    // baseline, which a document may leave out as a whole.
+    final fields = [
+      for (final place in _placesIn(written)) (written, place),
+      for (final place in _placesIn(againstBaseline))
+        if (place.startsWith('baseline.')) (againstBaseline, place),
+    ];
+
+    test('checks the fields of the baseline as well', () {
+      expect(
+        [for (final (_, place) in fields) place],
+        containsAll(<String>[
+          'baseline.file',
+          'baseline.size',
+          'baseline.removedNow',
+          'baseline.growth',
+          'baseline.growth[].seq',
+          'baseline.growth[].at',
+          'baseline.growth[].added',
+        ]),
+      );
+    });
 
     test('fails when a field is removed', () {
-      for (final place in _placesIn(written)) {
-        final without = _changed(written, place, remove: true);
+      for (final (document, place) in fields) {
+        final without = _changed(document, place, remove: true);
 
         expect(
           mismatches(without, schema),
@@ -256,8 +295,8 @@ void main() {
     });
 
     test('fails when a field changes its type', () {
-      for (final place in _placesIn(written)) {
-        final changed = _changed(written, place, remove: false);
+      for (final (document, place) in fields) {
+        final changed = _changed(document, place, remove: false);
 
         expect(
           mismatches(changed, schema),
