@@ -220,6 +220,68 @@ void main() {
       ]);
     });
 
+    test('lists a justified suppression that the change added as new and '
+        'passes, and fails on one without a justification, which it lists '
+        'as new as well', () async {
+      const suppressed =
+          '// ignore: assay/avoid_non_null_assertion\n'
+          '$assertion';
+      final root = await _copyOfFixture();
+      _agentWrites(
+        root,
+        'lib/justified.dart',
+        '// The caller has checked the text.\n$suppressed',
+      );
+
+      final passing = await _gate(root, _ofSession);
+      _agentWrites(root, 'lib/unjustified.dart', suppressed);
+      final failing = await _gate(root, _ofSession);
+
+      expect(passing.err, isEmpty);
+      expect(passing.exitCode, 0);
+      expect(violationsOf(passing.result), isEmpty);
+      expect(passing.result?['suppressions'], [
+        {
+          'file': 'lib/justified.dart',
+          'line': 2,
+          'scope': 'line',
+          'codes': ['assay/avoid_non_null_assertion'],
+          'justified': true,
+          'new': true,
+        },
+      ]);
+      expect(passing.result?['summary'], containsPair('newSuppressions', 1));
+      expect(messageOf(passing.result).deliver, isTrue);
+      expect(
+        messageOf(passing.result).text,
+        contains(
+          'New suppressions (1 new)\n'
+          'lib/justified.dart\n'
+          '  2 ignore: assay/avoid_non_null_assertion - justified\n',
+        ),
+      );
+      expect(failing.exitCode, 1);
+      expect(
+        failing.result,
+        containsPair('failedBecause', ['blocking_violation']),
+      );
+      expect(violationsOf(failing.result), [
+        'blocking assay suppression_requires_justification '
+            'lib/unjustified.dart:1:1',
+      ]);
+      expect(failing.result?['summary'], containsPair('newSuppressions', 2));
+      expect(
+        messageOf(failing.result).text,
+        contains(
+          'New suppressions (2)\n'
+          'lib/justified.dart\n'
+          '  2 ignore: assay/avoid_non_null_assertion - justified\n'
+          'lib/unjustified.dart\n'
+          '  1 ignore: assay/avoid_non_null_assertion - no justification\n',
+        ),
+      );
+    });
+
     test('edits no source file: after a run that fails and one that '
         'passes, the source files of the project are as they were', () async {
       final root = await _copyOfFixture();
