@@ -1,6 +1,7 @@
 /// The command-line host of assay: its own engine, the result it builds, the
 /// reporters and the commands; and for the gate the second engine, the
-/// decision with its message, and the per-session store.
+/// decision with its message, the per-session store with the moment a
+/// session was first observed, and the changed files from git.
 library;
 
 export 'src/changes/changed_files_source.dart';
@@ -21,5 +22,6 @@ export 'src/reporters/reporter.dart';
 export 'src/result/result.dart';
 export 'src/second_engine/second_engine.dart';
 export 'src/session/session_base.dart';
+export 'src/session/session_observation.dart';
 export 'src/session/session_store.dart';
 export 'src/version.dart';

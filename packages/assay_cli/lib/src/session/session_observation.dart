@@ -1,0 +1,108 @@
+import 'package:assay_cli/src/changes/git_changed_files.dart';
+import 'package:assay_cli/src/session/session_base.dart';
+import 'package:assay_cli/src/session/session_store.dart';
+import 'package:meta/meta.dart';
+
+/// Records that the session [session] of the project at the directory
+/// [projectRoot] is observed now, and returns what the per-session store
+/// holds of the moment it was first observed.
+///
+/// The first call for a session writes the time and, where the project is
+/// in a git repository, the session base: the commit that is checked out.
+/// Both are recorded once. A later call writes nothing and returns what
+/// the first one recorded, whatever has been committed since; and of
+/// commands that observe a session at the same time, one records the
+/// moment and the others return it.
+///
+/// It is what every command calls that sees a session: the hook after an
+/// edit and the gate at turn end. Whatever else is taken at the moment a
+/// session is first observed, such as the marks of the session ledger, is
+/// added to the same write here, so that whichever command sees the session
+/// first takes all of it.
+///
+/// [now] gives the time, which is the clock's unless given, and [git] is
+/// how git is run.
+///
+/// Throws a [SessionStoreException] when the state of the session cannot
+/// be read.
+SessionObservation observeSession({
+  required String projectRoot,
+  required String session,
+  DateTime Function() now = DateTime.now,
+  GitProgram git = const GitProgram(),
+}) {
+  final store = SessionStore(projectRoot);
+  final seen = SessionObservation.of(store.read(session));
+  if (seen != null) return seen;
+  final observation = SessionObservation(
+    firstObserved: now().toUtc(),
+    base: GitChangedFiles.of(projectRoot, git: git)?.base,
+  );
+  // Another command can have observed the session since it was read; the
+  // state inside the write is the one that counts.
+  final state = store.update(
+    session,
+    (state) => SessionObservation.of(state) == null
+        ? observation._storedIn(state)
+        : state,
+  );
+  return SessionObservation.of(state) ?? observation;
+}
+
+/// The moment a session was first observed, as the per-session store holds
+/// it: when it was, and what was checked out then.
+@immutable
+final class SessionObservation {
+  /// Creates the observation of a session first observed at
+  /// [firstObserved], with [base] as its session base.
+  const SessionObservation({required this.firstObserved, this.base});
+
+  /// The name of the entry of the per-session store that holds the time a
+  /// session was first observed at.
+  static const entry = 'firstObserved';
+
+  /// The observation that the per-session store keeps in [state], the
+  /// state of a session, or `null` for a session that was never observed.
+  ///
+  /// Throws a [SessionStoreException] when the entries are no observation.
+  static SessionObservation? of(SessionState state) {
+    final stored = state[entry];
+    if (stored == null) return null;
+    final at = stored is String ? DateTime.tryParse(stored) : null;
+    if (at == null) {
+      throw SessionStoreException(
+        'The entry `$entry` of the session `${state.session}` in the '
+        'per-session store is not the time a session was first observed '
+        'at.',
+      );
+    }
+    return SessionObservation(
+      firstObserved: at.toUtc(),
+      base: SessionBase.of(state),
+    );
+  }
+
+  /// When the session was first observed, in universal time.
+  final DateTime firstObserved;
+
+  /// The session base, or `null` for a session that was first observed
+  /// outside a repository.
+  final SessionBase? base;
+
+  SessionState _storedIn(SessionState state) {
+    final observed = state.withEntry(entry, firstObserved.toIso8601String());
+    return base?.storedIn(observed) ?? observed;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SessionObservation &&
+      other.firstObserved == firstObserved &&
+      other.base == base;
+
+  @override
+  int get hashCode => Object.hash(firstObserved, base);
+
+  @override
+  String toString() => 'SessionObservation($firstObserved, $base)';
+}
