@@ -43,10 +43,12 @@ AssayResult _resultOfEveryKind() => resultOf(
     violationIn(
       'lib/a.dart',
       line: 50,
-      rule: 'unawaited_futures',
-      source: ViolationSource.sdk,
-      message: 'Missing an await.',
-      howToFix: '',
+      of: const Reported(
+        rule: 'unawaited_futures',
+        source: ViolationSource.sdk,
+        message: 'Missing an await.',
+        howToFix: '',
+      ),
     ),
     violationIn('lib/a.dart', line: 60),
   ],
@@ -124,8 +126,10 @@ void main() {
             violations: [
               violationIn(
                 'lib/a.dart',
-                rule: 'unused_local_variable',
-                source: ViolationSource.sdk,
+                of: const Reported(
+                  rule: 'unused_local_variable',
+                  source: ViolationSource.sdk,
+                ),
               ),
               crossFileIn('lib/a.dart'),
             ],
@@ -327,10 +331,12 @@ void main() {
         violations: [
           violationIn(
             'lib/a "quoted" file.dart',
-            rule: rule,
-            source: ViolationSource.sdk,
-            message: message,
-            howToFix: '',
+            of: const Reported(
+              rule: rule,
+              source: ViolationSource.sdk,
+              message: message,
+              howToFix: '',
+            ),
           ),
         ],
       );

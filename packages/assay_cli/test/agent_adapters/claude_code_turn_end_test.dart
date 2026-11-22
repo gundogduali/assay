@@ -282,7 +282,9 @@ void main() {
         gateInput(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
-          violations: [violationIn('lib/a.dart', message: message)],
+          violations: [
+            violationIn('lib/a.dart', of: const Reported(message: message)),
+          ],
         ),
       ).result;
 

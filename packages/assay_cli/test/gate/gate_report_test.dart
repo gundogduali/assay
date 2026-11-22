@@ -29,7 +29,7 @@ void main() {
         violationIn(
           'lib/a.dart',
           line: index + 1,
-          message: 'The type of `variable_$index` is dynamic.',
+          of: Reported(message: 'The type of `variable_$index` is dynamic.'),
         ),
     ];
     final outcome = decideGate(

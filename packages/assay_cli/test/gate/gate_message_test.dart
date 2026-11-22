@@ -3,6 +3,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
+import '../support/results.dart';
 
 void main() {
   group('the message of a failing gate at turn end', () {
@@ -18,18 +19,17 @@ void main() {
         'lib/src/receipt.dart',
       ],
       compileErrors: [
-        compileErrorIn(
-          'lib/src/cart.dart',
-          line: 31,
-          column: 5,
+        CompileError(
+          file: 'lib/src/cart.dart',
+          range: rangeAt(31, 5, 9),
+          code: 'invalid_assignment',
           message:
               "A value of type 'String' can't be assigned to a variable of "
               "type 'int'.",
         ),
-        compileErrorIn(
-          'lib/src/cart.dart',
-          line: 18,
-          column: 12,
+        CompileError(
+          file: 'lib/src/cart.dart',
+          range: rangeAt(18, 12, 16),
           code: 'undefined_identifier',
           message: "Undefined name 'totl'.",
         ),
@@ -39,9 +39,11 @@ void main() {
           'lib/src/receipt.dart',
           line: 7,
           column: 5,
-          rule: 'avoid_swallowed_errors',
-          message: 'This catch clause discards the error it caught.',
-          howToFix: 'Rethrow, log, or carry it in the value you return.',
+          of: const Reported(
+            rule: 'avoid_swallowed_errors',
+            message: 'This catch clause discards the error it caught.',
+            howToFix: 'Rethrow, log, or carry it in the value you return.',
+          ),
         ),
         violationIn('lib/src/checkout.dart', line: 30, column: 3),
         violationIn('lib/src/checkout.dart'),
@@ -49,18 +51,22 @@ void main() {
           'lib/src/checkout.dart',
           line: 44,
           column: 7,
-          rule: 'unused_local_variable',
-          source: ViolationSource.sdk,
-          message: "The value of the local variable 'total' isn't used.",
-          howToFix: 'Try removing the variable or using it.',
+          of: const Reported(
+            rule: 'unused_local_variable',
+            source: ViolationSource.sdk,
+            message: "The value of the local variable 'total' isn't used.",
+            howToFix: 'Try removing the variable or using it.',
+          ),
         ),
         advisoryIn('lib/src/receipt.dart', line: 52),
         // The standard analysis command judges a file that does not
         // compile as well.
         violationIn(
           'lib/src/cart.dart',
-          rule: 'unused_import',
-          source: ViolationSource.sdk,
+          of: const Reported(
+            rule: 'unused_import',
+            source: ViolationSource.sdk,
+          ),
         ),
       ],
     );
@@ -114,12 +120,16 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
       baseline: baselineWith(added: 2),
       newSuppressions: [
         newSuppressionIn('lib/a.dart'),
-        newSuppressionIn(
+        newSuppression(
           'lib/a.dart',
-          line: 2,
-          code: 'unused_import',
-          justified: false,
-          scope: SuppressionScope.file,
+          const Suppression(
+            line: 2,
+            column: 3,
+            scope: SuppressionScope.file,
+            appliesToLine: null,
+            codes: ['unused_import'],
+            isJustified: false,
+          ),
         ),
       ],
       configurationChanges: const [
@@ -317,16 +327,20 @@ Blocking'''),
             violationIn(
               'lib/b.dart',
               line: 6,
-              rule: 'avoid_unused_parameters',
-              message: 'The parameter `first` is not used.',
-              howToFix: 'Remove the parameter.',
+              of: const Reported(
+                rule: 'avoid_unused_parameters',
+                message: 'The parameter `first` is not used.',
+                howToFix: 'Remove the parameter.',
+              ),
             ),
             violationIn(
               'lib/b.dart',
               line: 7,
-              rule: 'avoid_unused_parameters',
-              message: 'The parameter `second` is not used.',
-              howToFix: 'Remove the parameter.',
+              of: const Reported(
+                rule: 'avoid_unused_parameters',
+                message: 'The parameter `second` is not used.',
+                howToFix: 'Remove the parameter.',
+              ),
             ),
           ],
         ),
@@ -358,10 +372,12 @@ Full report'''),
           violations: [
             violationIn(
               'lib/a.dart',
-              rule: 'unused_element',
-              source: ViolationSource.sdk,
-              message: "The declaration '_old' isn't referenced.",
-              howToFix: '',
+              of: const Reported(
+                rule: 'unused_element',
+                source: ViolationSource.sdk,
+                message: "The declaration '_old' isn't referenced.",
+                howToFix: '',
+              ),
             ),
           ],
         ),
@@ -384,7 +400,11 @@ Full report'''),
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           violations: [
-            violationIn('lib/a.dart', line: 3, fixAvailable: true),
+            violationIn(
+              'lib/a.dart',
+              line: 3,
+              of: const Reported(fixAvailable: true),
+            ),
             violationIn('lib/a.dart', line: 4),
           ],
         ),

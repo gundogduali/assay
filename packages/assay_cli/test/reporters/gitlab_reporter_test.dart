@@ -298,7 +298,12 @@ void main() {
       final text = const GitlabReporter().report(
         resultOf(
           files: [judged(file)],
-          violations: [violationIn(file, rule: rule, message: message)],
+          violations: [
+            violationIn(
+              file,
+              of: const Reported(rule: rule, message: message),
+            ),
+          ],
         ),
       );
 

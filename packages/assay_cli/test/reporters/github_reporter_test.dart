@@ -46,8 +46,10 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
             violationIn(
               'lib/a.dart',
               line: 50,
-              rule: 'unawaited_futures',
-              source: ViolationSource.sdk,
+              of: const Reported(
+                rule: 'unawaited_futures',
+                source: ViolationSource.sdk,
+              ),
             ),
             crossFileIn('lib/a.dart'),
           ],
@@ -275,10 +277,12 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
           violations: [
             violationIn(
               'lib/a.dart',
-              rule: 'unawaited_futures',
-              source: ViolationSource.sdk,
-              message: 'Missing an await.',
-              howToFix: '',
+              of: const Reported(
+                rule: 'unawaited_futures',
+                source: ViolationSource.sdk,
+                message: 'Missing an await.',
+                howToFix: '',
+              ),
             ),
           ],
         ),
@@ -322,10 +326,12 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
           violations: [
             violationIn(
               'lib/a.dart',
-              message:
-                  '50% of "a::b", then\r\na new line\n'
-                  '::error file=lib/other.dart::Not a command.',
-              howToFix: 'Keep 100%.',
+              of: const Reported(
+                message:
+                    '50% of "a::b", then\r\na new line\n'
+                    '::error file=lib/other.dart::Not a command.',
+                howToFix: 'Keep 100%.',
+              ),
             ),
           ],
         ),
@@ -352,9 +358,11 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
           violations: [
             violationIn(
               file,
-              rule: 'rule,title=other::text',
-              message: 'A message.',
-              howToFix: '',
+              of: const Reported(
+                rule: 'rule,title=other::text',
+                message: 'A message.',
+                howToFix: '',
+              ),
             ),
           ],
         ),

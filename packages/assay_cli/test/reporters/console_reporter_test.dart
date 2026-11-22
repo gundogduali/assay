@@ -3,6 +3,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/console_text.dart';
+import '../support/gate_inputs.dart';
 import '../support/memory_project.dart';
 import '../support/results.dart';
 import '../support/test_rules.dart';
@@ -30,33 +31,41 @@ void main() {
           'lib/cart/cart_repository.dart',
           line: 57,
           column: 5,
-          rule: 'avoid_swallowed_errors',
-          message: 'This catch clause discards the error it caught.',
-          howToFix: 'Rethrow, log, or carry it in the value you return.',
+          of: _of(
+            'avoid_swallowed_errors',
+            message: 'This catch clause discards the error it caught.',
+            howToFix: 'Rethrow, log, or carry it in the value you return.',
+          ),
         ),
         _violation(
           'lib/core/api/client.dart',
           line: 12,
           column: 24,
-          rule: 'avoid_dynamic',
-          message: 'The type is dynamic.',
-          howToFix: 'Name the type.',
+          of: _of(
+            'avoid_dynamic',
+            message: 'The type is dynamic.',
+            howToFix: 'Name the type.',
+          ),
         ),
         _violation(
           'lib/cart/cart_repository.dart',
           line: 88,
           column: 3,
-          rule: 'no_placeholder_implementation',
-          message: 'This is a placeholder.',
-          howToFix: 'Write the implementation.',
+          of: _of(
+            'no_placeholder_implementation',
+            message: 'This is a placeholder.',
+            howToFix: 'Write the implementation.',
+          ),
         ),
         _violation(
           'lib/cart/cart_repository.dart',
           line: 42,
           column: 18,
-          rule: 'avoid_non_null_assertion',
-          message: "'!' throws at run time when the value is null.",
-          howToFix: "Test for null, or use '??', '?.' or a pattern.",
+          of: _of(
+            'avoid_non_null_assertion',
+            message: "'!' throws at run time when the value is null.",
+            howToFix: "Test for null, or use '??', '?.' or a pattern.",
+          ),
         ),
       ],
     );
@@ -252,8 +261,18 @@ assay check · core · 2 rules · 1 file
             _judged('lib/a.dart'),
           ],
           violations: [
-            _violation('lib/b.dart', line: 1, column: 1, rule: 'avoid_dynamic'),
-            _violation('lib/a.dart', line: 1, column: 1, rule: 'avoid_dynamic'),
+            _violation(
+              'lib/b.dart',
+              line: 1,
+              column: 1,
+              of: _of('avoid_dynamic'),
+            ),
+            _violation(
+              'lib/a.dart',
+              line: 1,
+              column: 1,
+              of: _of('avoid_dynamic'),
+            ),
           ],
         ),
       );
@@ -274,17 +293,26 @@ assay check · core · 2 rules · 1 file
             'lib/a.dart',
             line: 2,
             column: 1,
-            rule: 'avoid_late',
-            tier: Tier.advisory,
+            of: _of('avoid_late', tier: Tier.advisory),
           ),
-          _violation('lib/a.dart', line: 30, column: 5, rule: 'avoid_dynamic'),
+          _violation(
+            'lib/a.dart',
+            line: 30,
+            column: 5,
+            of: _of('avoid_dynamic'),
+          ),
           _violation(
             'lib/a.dart',
             line: 7,
             column: 9,
-            rule: 'avoid_non_null_assertion',
+            of: _of('avoid_non_null_assertion'),
           ),
-          _violation('lib/a.dart', line: 7, column: 3, rule: 'avoid_dynamic'),
+          _violation(
+            'lib/a.dart',
+            line: 7,
+            column: 3,
+            of: _of('avoid_dynamic'),
+          ),
         ],
       );
 
@@ -310,8 +338,13 @@ assay check · core · 2 rules · 1 file
         resultOf(
           files: [_judged(long), _judged('lib/a.dart')],
           violations: [
-            _violation(long, line: 1, column: 1, rule: 'avoid_dynamic'),
-            _violation('lib/a.dart', line: 1, column: 1, rule: 'avoid_dynamic'),
+            _violation(long, line: 1, column: 1, of: _of('avoid_dynamic')),
+            _violation(
+              'lib/a.dart',
+              line: 1,
+              column: 1,
+              of: _of('avoid_dynamic'),
+            ),
           ],
         ),
       );
@@ -331,23 +364,36 @@ assay check · core · 2 rules · 1 file
         resultOf(
           files: [_judged('lib/a.dart'), _judged('lib/b.dart')],
           violations: [
-            _violation('lib/b.dart', line: 1, column: 1, rule: 'avoid_dynamic'),
+            _violation(
+              'lib/b.dart',
+              line: 1,
+              column: 1,
+              of: _of('avoid_dynamic'),
+            ),
             _violation(
               'lib/b.dart',
               line: 2,
               column: 1,
-              rule: 'avoid_late',
-              tier: Tier.advisory,
+              of: _of('avoid_late', tier: Tier.advisory),
             ),
-            _violation('lib/a.dart', line: 9, column: 1, rule: 'avoid_dynamic'),
+            _violation(
+              'lib/a.dart',
+              line: 9,
+              column: 1,
+              of: _of('avoid_dynamic'),
+            ),
             _violation(
               'lib/a.dart',
               line: 3,
               column: 1,
-              rule: 'avoid_late',
-              tier: Tier.advisory,
+              of: _of('avoid_late', tier: Tier.advisory),
             ),
-            _violation('lib/a.dart', line: 5, column: 1, rule: 'avoid_dynamic'),
+            _violation(
+              'lib/a.dart',
+              line: 5,
+              column: 1,
+              of: _of('avoid_dynamic'),
+            ),
           ],
         ),
       );
@@ -387,16 +433,18 @@ Rules
               'lib/a.dart',
               line: 8,
               column: 24,
-              rule: 'suppression_requires_justification',
-              message:
-                  'This suppression has no justification: the line directly '
-                  'above it is not a plain comment that says why it is '
-                  'needed.',
-              howToFix:
-                  'Fix what the suppression hides and delete it, or write '
-                  "the reason in a '//' comment on the line directly above "
-                  'the suppression (above the code line, when the '
-                  'suppression ends one); each suppression needs its own.',
+              of: _of(
+                'suppression_requires_justification',
+                message:
+                    'This suppression has no justification: the line directly '
+                    'above it is not a plain comment that says why it is '
+                    'needed.',
+                howToFix:
+                    'Fix what the suppression hides and delete it, or write '
+                    "the reason in a '//' comment on the line directly above "
+                    'the suppression (above the code line, when the '
+                    'suppression ends one); each suppression needs its own.',
+              ),
             ),
           ],
         ),
@@ -427,21 +475,30 @@ Rules
               'lib/a.dart',
               line: 4,
               column: 1,
-              rule: 'max_function_length',
-              tier: Tier.advisory,
-              message: 'The function has 80 lines; the limit is 60.',
-              howToFix: 'Split the function.',
+              of: _of(
+                'max_function_length',
+                tier: Tier.advisory,
+                message: 'The function has 80 lines; the limit is 60.',
+                howToFix: 'Split the function.',
+              ),
             ),
             _violation(
               'lib/a.dart',
               line: 120,
               column: 3,
-              rule: 'max_function_length',
-              tier: Tier.advisory,
-              message: 'The function has 61 lines; the limit is 60.',
-              howToFix: 'Split the function.',
+              of: _of(
+                'max_function_length',
+                tier: Tier.advisory,
+                message: 'The function has 61 lines; the limit is 60.',
+                howToFix: 'Split the function.',
+              ),
             ),
-            _violation('lib/a.dart', line: 9, column: 1, rule: 'avoid_dynamic'),
+            _violation(
+              'lib/a.dart',
+              line: 9,
+              column: 1,
+              of: _of('avoid_dynamic'),
+            ),
           ],
         ),
       );
@@ -478,17 +535,17 @@ Rules
               'lib/a.dart',
               line: 4,
               column: 1,
-              rule: 'a_rule',
-              message: 'One message.',
-              howToFix: 'One way.',
+              of: _of('a_rule', message: 'One message.', howToFix: 'One way.'),
             ),
             _violation(
               'lib/a.dart',
               line: 5,
               column: 1,
-              rule: 'a_rule',
-              message: 'Another message.',
-              howToFix: 'Another way.',
+              of: _of(
+                'a_rule',
+                message: 'Another message.',
+                howToFix: 'Another way.',
+              ),
             ),
           ],
         ),
@@ -522,25 +579,27 @@ x FAIL'''),
               'lib/a.dart',
               line: 4,
               column: 1,
-              rule: 'an_sdk_lint',
-              message: 'One message.',
-              howToFix: '',
+              of: _of('an_sdk_lint', message: 'One message.', howToFix: ''),
             ),
             _violation(
               'lib/a.dart',
               line: 5,
               column: 1,
-              rule: 'another_sdk_lint',
-              message: 'A second message.',
-              howToFix: '',
+              of: _of(
+                'another_sdk_lint',
+                message: 'A second message.',
+                howToFix: '',
+              ),
             ),
             _violation(
               'lib/a.dart',
               line: 6,
               column: 1,
-              rule: 'another_sdk_lint',
-              message: 'A third message.',
-              howToFix: '',
+              of: _of(
+                'another_sdk_lint',
+                message: 'A third message.',
+                howToFix: '',
+              ),
             ),
           ],
         ),
@@ -579,17 +638,15 @@ x FAIL'''),
       ],
       compileErrors: [
         _compileError('lib/z_broken.dart'),
-        _compileError(
-          'lib/m_broken.dart',
-          line: 12,
-          column: 3,
+        CompileError(
+          file: 'lib/m_broken.dart',
+          range: rangeAt(12, 3, 4),
           code: 'undefined_identifier',
           message: "Undefined name 'missingValue'.",
         ),
-        _compileError(
-          'lib/m_broken.dart',
-          line: 3,
-          column: 15,
+        CompileError(
+          file: 'lib/m_broken.dart',
+          range: rangeAt(3, 15, 16),
           code: 'invalid_assignment',
           message:
               "A value of type 'String' can't be assigned to a variable of "
@@ -597,7 +654,7 @@ x FAIL'''),
         ),
       ],
       violations: [
-        _violation('lib/b.dart', line: 1, column: 1, rule: 'avoid_dynamic'),
+        _violation('lib/b.dart', line: 1, column: 1, of: _of('avoid_dynamic')),
       ],
     );
 
@@ -769,8 +826,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
               'lib/a.dart',
               line: 1,
               column: 1,
-              rule: 'avoid_late',
-              tier: Tier.advisory,
+              of: _of('avoid_late', tier: Tier.advisory),
             ),
           ],
         ),
@@ -867,7 +923,12 @@ ok PASS  0 blocking * 1 advisory * 1 of 1 file
       final result = resultOf(
         files: [_judged('lib/a.dart'), _judged('lib/b.dart')],
         violations: [
-          _violation('lib/a.dart', line: 1, column: 1, rule: 'avoid_dynamic'),
+          _violation(
+            'lib/a.dart',
+            line: 1,
+            column: 1,
+            of: _of('avoid_dynamic'),
+          ),
         ],
       );
 
@@ -1053,34 +1114,39 @@ ResultFile _judged(String path) =>
 ResultFile _notJudged(String path) =>
     ResultFile(path: path, status: FileStatus.notJudged);
 
-CompileError _compileError(
-  String file, {
-  int line = 1,
-  int column = 1,
-  String code = 'a_code',
-  String message = 'An error.',
-}) => CompileError(
+CompileError _compileError(String file) => CompileError(
   file: file,
-  range: rangeAt(line, column, column + 1),
-  code: code,
-  message: message,
+  range: rangeAt(1, 1, 2),
+  code: 'a_code',
+  message: 'An error.',
 );
+
+/// What a violation of [rule] reports in these tests: a message and a way
+/// to fix it that say nothing, unless given.
+Reported _of(
+  String rule, {
+  Tier tier = Tier.blocking,
+  String message = 'A message.',
+  String howToFix = 'A way to fix it.',
+}) => Reported(rule: rule, tier: tier, message: message, howToFix: howToFix);
 
 ResultViolation _violation(
   String file, {
   required int line,
   required int column,
-  required String rule,
-  Tier tier = Tier.blocking,
-  String message = 'A message.',
-  String howToFix = 'A way to fix it.',
+  required Reported of,
 }) => ResultViolation(
-  rule: rule,
+  rule: of.rule,
   source: ViolationSource.assay,
-  tier: tier,
+  tier: of.tier,
   file: file,
   range: rangeAt(line, column, column + 1),
-  message: message,
-  howToFix: howToFix,
-  fingerprint: Fingerprint(rule: rule, file: file, lineDigest: '', ordinal: 0),
+  message: of.message,
+  howToFix: of.howToFix,
+  fingerprint: Fingerprint(
+    rule: of.rule,
+    file: file,
+    lineDigest: '',
+    ordinal: 0,
+  ),
 );

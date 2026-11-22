@@ -19,7 +19,11 @@ void main() {
         compileErrors: [compileErrorIn('lib/broken.dart')],
         violations: [
           known,
-          violationIn('lib/a.dart', line: 4, fixAvailable: true),
+          violationIn(
+            'lib/a.dart',
+            line: 4,
+            of: const Reported(fixAvailable: true),
+          ),
           advisoryIn('lib/a.dart'),
         ],
         baseline: baselineWith(known: [known], added: 2),

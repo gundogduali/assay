@@ -58,102 +58,139 @@ ResultFile judged(String path) =>
 ResultFile notJudged(String path) =>
     ResultFile(path: path, status: FileStatus.notJudged);
 
-/// A compile error in [file].
+/// A compile error on [line] of [file].
 CompileError compileErrorIn(
   String file, {
   int line = 3,
-  int column = 15,
   String code = 'invalid_assignment',
   String message = "A value of type 'String' can't be assigned to 'int'.",
 }) => CompileError(
   file: file,
-  range: rangeAt(line, column, column + 4),
+  range: rangeAt(line, 15, 19),
   code: code,
   message: message,
 );
 
-/// A violation of [rule] in [file]. Its fingerprint is its own as long as
-/// no other violation of [rule] in [file] starts on [line].
+/// What a violation built by hand reports: the rule it is of, with the
+/// tier of the rule and where the violation comes from, what it says and
+/// how to fix it.
+final class Reported {
+  /// What a blocking violation of `avoid_dynamic` reports, with the parts
+  /// given in place of its own.
+  const Reported({
+    this.rule = 'avoid_dynamic',
+    this.tier = Tier.blocking,
+    this.source = ViolationSource.assay,
+    this.message = 'The type is dynamic.',
+    this.howToFix = 'Name the type.',
+    this.fixAvailable = false,
+  });
+
+  /// What an advisory violation of `max_function_length` reports, with the
+  /// parts given in place of its own.
+  const Reported.advisory({
+    this.rule = 'max_function_length',
+    this.message = 'The function is 72 lines long; the limit is 60.',
+    this.howToFix = 'Split the function.',
+  }) : tier = Tier.advisory,
+       source = ViolationSource.assay,
+       fixAvailable = false;
+
+  /// What a result of the cross-file check `unused_code` reports, with the
+  /// parts given in place of its own.
+  const Reported.crossFile({
+    this.rule = 'unused_code',
+    this.message = 'Nothing uses this function.',
+    this.howToFix = 'Remove it, or use it.',
+  }) : tier = Tier.advisory,
+       source = ViolationSource.crossFile,
+       fixAvailable = false;
+
+  /// The name of the rule.
+  final String rule;
+
+  /// The tier of the rule.
+  final Tier tier;
+
+  /// Where the violation comes from.
+  final ViolationSource source;
+
+  /// What the violation says.
+  final String message;
+
+  /// How to fix it.
+  final String howToFix;
+
+  /// Whether a fix can be applied by a tool.
+  final bool fixAvailable;
+}
+
+/// A violation in [file] that reports [of]: a blocking one of
+/// `avoid_dynamic` unless given. Its fingerprint is its own as long as no
+/// other violation of the same rule in [file] starts on [line].
 ResultViolation violationIn(
   String file, {
   int line = 12,
   int column = 9,
-  String rule = 'avoid_dynamic',
-  Tier tier = Tier.blocking,
-  ViolationSource source = ViolationSource.assay,
-  String message = 'The type is dynamic.',
-  String howToFix = 'Name the type.',
-  bool fixAvailable = false,
+  Reported of = const Reported(),
 }) => ResultViolation(
-  rule: rule,
-  source: source,
-  tier: tier,
+  rule: of.rule,
+  source: of.source,
+  tier: of.tier,
   file: file,
   range: rangeAt(line, column, column + 7),
-  message: message,
-  howToFix: howToFix,
+  message: of.message,
+  howToFix: of.howToFix,
   fingerprint: Fingerprint(
-    rule: rule,
+    rule: of.rule,
     file: file,
     lineDigest: 'the line $line',
     ordinal: 0,
   ),
-  fixAvailable: fixAvailable,
+  fixAvailable: of.fixAvailable,
 );
 
 /// An advisory violation in [file].
 ResultViolation advisoryIn(
   String file, {
   int line = 40,
-  String rule = 'max_function_length',
-  String message = 'The function is 72 lines long; the limit is 60.',
-  String howToFix = 'Split the function.',
-}) => violationIn(
-  file,
-  line: line,
-  column: 1,
-  rule: rule,
-  tier: Tier.advisory,
-  message: message,
-  howToFix: howToFix,
-);
+  Reported of = const Reported.advisory(),
+}) => violationIn(file, line: line, column: 1, of: of);
 
 /// A result of a cross-file check in [file].
 ResultViolation crossFileIn(
   String file, {
   int line = 5,
-  String rule = 'unused_code',
-  String message = 'Nothing uses this function.',
-  String howToFix = 'Remove it, or use it.',
-}) => violationIn(
-  file,
-  line: line,
-  column: 1,
-  rule: rule,
-  tier: Tier.advisory,
-  source: ViolationSource.crossFile,
-  message: message,
-  howToFix: howToFix,
-);
+  Reported of = const Reported.crossFile(),
+}) => violationIn(file, line: line, column: 1, of: of);
 
-/// A suppression of [code] that the change added on [line] of [file].
+/// [suppression], which the change added in [file].
+NewSuppression newSuppression(String file, Suppression suppression) =>
+    NewSuppression(
+      file: file,
+      suppression: suppression,
+      identity:
+          'the suppression of ${suppression.codes.join(', ')} on line '
+          '${suppression.line} of $file',
+    );
+
+/// A suppression of [code] for one location that the change added on
+/// [line] of [file].
 NewSuppression newSuppressionIn(
   String file, {
   int line = 20,
   String code = 'assay/avoid_dynamic',
   bool justified = true,
-  SuppressionScope scope = SuppressionScope.line,
-}) => NewSuppression(
-  file: file,
-  suppression: Suppression(
+}) => newSuppression(
+  file,
+  Suppression(
     line: line,
     column: 3,
-    scope: scope,
-    appliesToLine: scope == SuppressionScope.line ? line + 1 : null,
+    scope: SuppressionScope.line,
+    appliesToLine: line + 1,
     codes: [code],
     isJustified: justified,
   ),
-  identity: 'the suppression of $code on line $line of $file',
 );
 
 /// [added], a suppression the change added, as the analysis result records

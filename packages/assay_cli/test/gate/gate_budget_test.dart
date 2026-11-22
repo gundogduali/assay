@@ -29,11 +29,13 @@ List<ResultViolation> _blocking(int count) => [
     violationIn(
       'lib/file_${index % 10}.dart',
       line: index + 1,
-      rule: 'avoid_unused_parameters',
-      message:
-          'The parameter `parameter_$index` of this function is not used '
-          'anywhere in its body.',
-      howToFix: 'Remove the parameter.',
+      of: Reported(
+        rule: 'avoid_unused_parameters',
+        message:
+            'The parameter `parameter_$index` of this function is not used '
+            'anywhere in its body.',
+        howToFix: 'Remove the parameter.',
+      ),
     ),
 ];
 
@@ -44,10 +46,12 @@ List<ResultViolation> _advisory(int count) => [
     advisoryIn(
       'lib/file_${index % 10}.dart',
       line: index + 1,
-      message:
-          'The function `function_$index` is ${100 + index} lines long, and '
-          'the limit that the configuration of this project sets for a '
-          'function is 60 lines, which it is over by a wide margin.',
+      of: Reported.advisory(
+        message:
+            'The function `function_$index` is ${100 + index} lines long, and '
+            'the limit that the configuration of this project sets for a '
+            'function is 60 lines, which it is over by a wide margin.',
+      ),
     ),
 ];
 
@@ -74,10 +78,12 @@ void main() {
                 crossFileIn(
                   'lib/untouched.dart',
                   line: index + 1,
-                  message:
-                      'Nothing in the whole project uses the function '
-                      '`unused_$index`, which is declared here and exported '
-                      'by no library that another package could read.',
+                  of: Reported.crossFile(
+                    message:
+                        'Nothing in the whole project uses the function '
+                        '`unused_$index`, which is declared here and exported '
+                        'by no library that another package could read.',
+                  ),
                 ),
             ],
           ),

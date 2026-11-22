@@ -66,9 +66,11 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
             advisoryIn(
               'lib/a.dart',
               line: 90,
-              rule: 'no_magic_number',
-              message: 'The number 42 has no name.',
-              howToFix: 'Give it a name.',
+              of: const Reported.advisory(
+                rule: 'no_magic_number',
+                message: 'The number 42 has no name.',
+                howToFix: 'Give it a name.',
+              ),
             ),
           ],
           delivered: DeliveredRecord([old.fingerprint.published]),
@@ -175,7 +177,9 @@ Full report'''),
           advisoryIn(
             'lib/a.dart',
             line: index + 1,
-            message: 'The function `function_$index` is too long.',
+            of: Reported.advisory(
+              message: 'The function `function_$index` is too long.',
+            ),
           ),
       ];
       final outcome = decideGate(
@@ -247,10 +251,12 @@ Full report'''),
           advisoryIn(
             'lib/a.dart',
             line: index + 1,
-            message:
-                'The function `function_$index` is ${100 + index} lines '
-                'long, and the limit that the configuration of this project '
-                'sets for a function is 60 lines, which it is over by far.',
+            of: Reported.advisory(
+              message:
+                  'The function `function_$index` is ${100 + index} lines '
+                  'long, and the limit that the configuration of this project '
+                  'sets for a function is 60 lines, which it is over by far.',
+            ),
           ),
       ];
       final failed = decideGate(
@@ -262,9 +268,11 @@ Full report'''),
               violationIn(
                 'lib/a.dart',
                 line: index + 1,
-                message:
-                    'The type of `variable_$index` is dynamic, so nothing '
-                    'checks what is done with it.',
+                of: Reported(
+                  message:
+                      'The type of `variable_$index` is dynamic, so nothing '
+                      'checks what is done with it.',
+                ),
               ),
             ...advisory,
           ],

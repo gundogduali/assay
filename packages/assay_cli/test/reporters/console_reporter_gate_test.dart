@@ -19,12 +19,16 @@ void main() {
       baseline: baselineWith(added: 2),
       newSuppressions: [
         newSuppressionIn('lib/a.dart'),
-        newSuppressionIn(
+        newSuppression(
           'lib/a.dart',
-          line: 2,
-          code: 'unused_import',
-          justified: false,
-          scope: SuppressionScope.file,
+          const Suppression(
+            line: 2,
+            column: 3,
+            scope: SuppressionScope.file,
+            appliesToLine: null,
+            codes: ['unused_import'],
+            isJustified: false,
+          ),
         ),
         newSuppressionIn('lib/broken.dart', line: 7),
       ],
@@ -132,7 +136,11 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
           changedFiles: ['lib/a.dart'],
           violations: [
             known,
-            violationIn('lib/a.dart', line: 4, fixAvailable: true),
+            violationIn(
+              'lib/a.dart',
+              line: 4,
+              of: const Reported(fixAvailable: true),
+            ),
             violationIn('lib/a.dart', line: 5),
           ],
           baseline: baselineWith(known: [known]),

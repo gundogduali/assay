@@ -37,9 +37,11 @@ void main() {
           violations: [
             violationIn(
               'lib/a.dart',
-              rule: 'unused_local_variable',
-              source: ViolationSource.sdk,
-              howToFix: '',
+              of: const Reported(
+                rule: 'unused_local_variable',
+                source: ViolationSource.sdk,
+                howToFix: '',
+              ),
             ),
           ],
           changedFiles: ['lib/a.dart'],
@@ -194,8 +196,10 @@ void main() {
           violations: [
             violationIn(
               'lib/broken.dart',
-              rule: 'unused_import',
-              source: ViolationSource.sdk,
+              of: const Reported(
+                rule: 'unused_import',
+                source: ViolationSource.sdk,
+              ),
             ),
           ],
           changedFiles: ['lib/broken.dart'],
