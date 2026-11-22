@@ -6,7 +6,7 @@ import 'package:assay_cli/src/baseline/baseline_run.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
-import 'package:assay_cli/src/engine/engine.dart';
+import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
@@ -35,9 +35,15 @@ final class BaselineCommand extends Command<int> {
   void printUsage() => _environment.out.writeln(usage);
 }
 
-/// A command on the baseline. It judges the whole project with assay's
-/// engine, matches what it found with the baseline, and prints one summary
-/// for a person.
+/// A command on the baseline. It judges the whole project with both
+/// engines, as the gate does, so that it speaks for every
+/// violation the baseline holds: those of assay's rules, and the SDK lints
+/// and the analyzer's own warnings that the standard analysis command
+/// reports. It matches what they found with the baseline, and prints one
+/// summary for a person.
+///
+/// It could not run, and changes nothing, when the standard analysis
+/// command could not be run or did not end within its time limit.
 abstract class _BaselineSubcommand extends AssayCommand {
   _BaselineSubcommand(super.environment);
 
@@ -45,13 +51,14 @@ abstract class _BaselineSubcommand extends AssayCommand {
   String get commandLine => 'baseline $name';
 
   /// What the command does with [baseline], the baseline of the project or
-  /// `null` when it has none, and with [result], what the engine found:
-  /// what it prints, and its exit code.
+  /// `null` when it has none, and with [result], what the two engines
+  /// found: what it prints, and its exit code. [matchOf] says what a
+  /// baseline says of [result], and [result] of the baseline.
   int conclude(
     Baseline? baseline,
     AssayResult result,
+    BaselineMatch Function(Baseline baseline) matchOf,
     BaselineFile file,
-    Project project,
   );
 
   @override
@@ -66,18 +73,36 @@ abstract class _BaselineSubcommand extends AssayCommand {
       versionAgreementWith(project);
       final file = BaselineFile(project.root);
       final (:baseline, :errors) = readBaseline(file);
-      final result = await Engine(rules: environment.rules).judge(
-        project,
-        project.readConfiguration(environment.rules),
-        command: commandLine,
-        otherConfigurationErrors: errors,
-      );
+      final judged =
+          await BothEngines(
+            rules: environment.rules,
+            secondEngine: environment.secondEngine,
+          ).judge(
+            project,
+            project.readConfiguration(environment.rules),
+            command: commandLine,
+            otherConfigurationErrors: errors,
+          );
+      final result = judged.merged();
       if (result.configuration.errors.isNotEmpty) {
         // Nothing was judged, so nothing is known of the baseline.
         environment.out.write(reporter.report(result));
         return ExitCodes.configurationOrUsageError;
       }
-      return conclude(baseline, result, file, project);
+      return conclude(
+        baseline,
+        result,
+        (baseline) => matchBaseline(
+          baseline,
+          baselineRunOf(
+            result,
+            baseline: baseline,
+            project: project,
+            judgesRule: judged.judgesRule,
+          ),
+        ),
+        file,
+      );
     } finally {
       await project.dispose();
     }
@@ -85,21 +110,6 @@ abstract class _BaselineSubcommand extends AssayCommand {
 
   /// The reporter whose first line the command prints.
   ConsoleReporter get reporter => ConsoleReporter(style: style);
-
-  /// What the baseline says of [result], and [result] of [baseline].
-  BaselineMatch matchOf(
-    Baseline baseline,
-    AssayResult result,
-    Project project,
-  ) => matchBaseline(
-    baseline,
-    baselineRunOf(
-      result,
-      baseline: baseline,
-      project: project,
-      judgesRule: ownEngineJudges,
-    ),
-  );
 
   /// Prints [blocks] with an empty line between each two.
   void printBlocks(List<String> blocks) =>
@@ -152,11 +162,11 @@ final class _StatusCommand extends _BaselineSubcommand {
   int conclude(
     Baseline? baseline,
     AssayResult result,
+    BaselineMatch Function(Baseline baseline) matchOf,
     BaselineFile file,
-    Project project,
   ) {
     if (baseline == null) return concludeWithoutBaseline(result);
-    final match = matchOf(baseline, result, project);
+    final match = matchOf(baseline);
     final stale = match.noLongerMatching.length;
     printBlocks([
       reporter.head(result),
@@ -233,12 +243,12 @@ final class _UpdateCommand extends _BaselineSubcommand {
   int conclude(
     Baseline? baseline,
     AssayResult result,
+    BaselineMatch Function(Baseline baseline) matchOf,
     BaselineFile file,
-    Project project,
   ) {
     if (baseline == null && !_adds) return concludeWithoutBaseline(result);
     final before = baseline ?? Baseline.empty;
-    final match = matchOf(before, result, project);
+    final match = matchOf(before);
     final shrunk = before.without(match.noLongerMatching);
     final after = _adds
         ? shrunk.adding(match.newViolations, at: environment.now())

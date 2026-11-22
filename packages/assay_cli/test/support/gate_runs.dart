@@ -77,21 +77,33 @@ Map<String, String> presetPackageWith(
 };
 
 /// Runs the command-line program with [arguments] in the project at
-/// [root], with no standard analysis command to start: for what a test
-/// needs of another command than `gate`.
+/// [root], at the moment [now]: for what a test needs of another command
+/// than `gate`.
+///
+/// The standard analysis command is not started: a command that judges
+/// with both engines is answered with [analysis], which reports nothing
+/// unless given, or judges with the second engine that [secondEngine]
+/// makes.
 Future<({int exitCode, String out, String err})> runProgram(
   String root,
-  List<String> arguments,
-) async {
+  List<String> arguments, {
+  RecordedRuns? analysis,
+  SecondEngine Function(RuleRegistry rules)? secondEngine,
+  DateTime? now,
+}) async {
   final out = StringBuffer();
   final err = StringBuffer();
+  final answered = analysis ?? RecordedRuns(stdout: reportOf(const []));
   final exitCode = await runAssay(
     arguments,
     workingDirectory: root,
     out: out,
     err: err,
-    now: () => theDayOfTheGate,
+    now: () => now ?? theDayOfTheGate,
     git: hermeticGit,
+    secondEngine:
+        secondEngine ??
+        (rules) => SecondEngine(rules: rules, run: answered.run),
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }
