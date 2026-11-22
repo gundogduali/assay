@@ -202,6 +202,101 @@ void target() {
       });
     });
   });
+
+  group('a rule that throws for one file', () {
+    // assay's engine reports such a file as not judged. The analyzer host
+    // has no way to say that, so the rule is silent there; here the two
+    // hosts differ.
+    for (final (what, thrown) in <(String, Object)>[
+      ('an exception', const FormatException('no such syntax')),
+      ('an error, such as a stack overflow,', const StackOverflowError()),
+    ]) {
+      test('with $what reports nothing in that file, and what else the '
+          'analyzer host has for the file still arrives', () async {
+        await inAnalyzerHost(_ThrowsWhereAsked(thrown), (host) async {
+          final diagnostics = await host.diagnosticsOf('''
+void target() {
+  int count = 'three';
+}
+
+void throwsHere() {}
+''');
+
+          expect(host.violationsAmong(diagnostics), isEmpty);
+          expect(
+            diagnostics.where(
+              (diagnostic) => diagnostic.severity == Severity.error,
+            ),
+            hasLength(1),
+          );
+          // The analyzer may hand the adapter one file more than once.
+          expect(host.failures, isNotEmpty);
+          for (final failure in host.failures) {
+            expect(failure.error, same(thrown));
+            expect(failure.rule.name, 'throws_where_asked');
+            expect(failure.path, host.testFile.path);
+          }
+        });
+      });
+    }
+
+    test('still reports in every other file, and whoever listens is told '
+        'of the file it failed in', () async {
+      await inAnalyzerHost(const _ThrowsWhereAsked(FormatException('no')), (
+        host,
+      ) async {
+        final failing = '${host.testPackageLibPath}/failing.dart';
+        final judged = '${host.testPackageLibPath}/judged.dart';
+        host
+          ..newFile(failing, 'void target() {}\n\nvoid throwsHere() {}\n')
+          ..newFile(judged, 'void target() {}\n');
+
+        expect((await host.resolveFile(failing)).diagnostics, isEmpty);
+        expect((await host.resolveFile(judged)).diagnostics, hasLength(1));
+        expect({for (final failure in host.failures) failure.path}, {failing});
+      });
+    });
+  });
+}
+
+/// A test rule that reports every top-level function named `target`, and
+/// throws what the test gave it in a file that declares a function named
+/// `throwsHere`.
+final class _ThrowsWhereAsked extends Rule {
+  const _ThrowsWhereAsked(this._thrown);
+
+  final Object _thrown;
+
+  @override
+  Tier get tier => Tier.blocking;
+
+  @override
+  String get name => 'throws_where_asked';
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  String get message => 'A function is named target.';
+
+  @override
+  String get howToFix => 'Rename the function.';
+
+  @override
+  RuleParameterSchema get parameterSchema => const RuleParameterSchema();
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+    final functions = unit.unit.declarations.whereType<FunctionDeclaration>();
+    if (functions.any((function) => function.name.lexeme == 'throwsHere')) {
+      // The rule fails as a rule with a defect does, with whatever it is.
+      Error.throwWithStackTrace(_thrown, StackTrace.current);
+    }
+    return [
+      for (final function in functions)
+        if (function.name.lexeme == 'target') violationAt(unit, function),
+    ];
+  }
 }
 
 /// A test rule that reports every top-level function whose name starts with
