@@ -241,12 +241,7 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
   /// getter that holds a function declared to return a future. `null` when
   /// [function] is anything else.
   static SimpleIdentifier? _holderOfFutureFunction(Expression function) {
-    final holder = switch (function) {
-      SimpleIdentifier() => function,
-      PrefixedIdentifier(:final identifier) => identifier,
-      PropertyAccess(:final propertyName) => propertyName,
-      _ => null,
-    };
+    final holder = _nameIn(function);
     final declared = switch (holder?.element?.baseElement) {
       GetterElement(returnType: FunctionType(:final returnType)) => returnType,
       VariableElement(type: FunctionType(:final returnType)) => returnType,
@@ -294,13 +289,7 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
     if (_isLeftWithItsMethod(whole)) return true;
     final outer = whole.parent;
     if (outer is AssignmentExpression && outer.rightHandSide == whole) {
-      final isKept = switch (outer.writeElement?.baseElement) {
-        PropertyAccessorElement() ||
-        FieldElement() ||
-        TopLevelVariableElement() => true,
-        _ => false,
-      };
-      return isKept &&
+      return _isKept(outer) &&
           switch (outer.operator.type) {
             TokenType.QUESTION_QUESTION_EQ => true,
             TokenType.EQ => _isDecidedByCondition(outer),
@@ -311,6 +300,43 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
         outer is ExpressionStatement &&
         _isDecidedByCondition(outer);
   }
+
+  /// Whether what [assignment] writes to is kept from one build to the
+  /// next: a field or a top-level variable, or an entry of a collection that
+  /// one of them holds, as in `_futures[id] ??= load()`.
+  static bool _isKept(AssignmentExpression assignment) {
+    final written = assignment.leftHandSide.unParenthesized;
+    final kept = written is IndexExpression
+        ? _nameIn(_withoutNullAssertion(written.realTarget))?.element
+        : assignment.writeElement;
+    return switch (kept?.baseElement) {
+      PropertyAccessorElement() ||
+      FieldElement() ||
+      TopLevelVariableElement() => true,
+      _ => false,
+    };
+  }
+
+  /// The expression [expression] without the parentheses around it and the
+  /// null assertions on it.
+  static Expression _withoutNullAssertion(Expression expression) =>
+      switch (expression.unParenthesized) {
+        PostfixExpression(:final operand, :final operator)
+            when operator.type == TokenType.BANG =>
+          _withoutNullAssertion(operand),
+        final plain => plain,
+      };
+
+  /// The name in [expression] of the variable, the field or the getter that
+  /// it reads: the expression itself or its last part. `null` when
+  /// [expression] is anything but a name or a name on something.
+  static SimpleIdentifier? _nameIn(Expression expression) =>
+      switch (expression) {
+        SimpleIdentifier() => expression,
+        PrefixedIdentifier(:final identifier) => identifier,
+        PropertyAccess(:final propertyName) => propertyName,
+        _ => null,
+      };
 
   /// Whether [whole], in the method that is being walked, is left to the
   /// condition that the call of the method was left to. It is when that

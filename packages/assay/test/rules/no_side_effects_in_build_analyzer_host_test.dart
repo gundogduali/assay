@@ -178,6 +178,21 @@ void main() {
       );
     });
 
+    test('a future that ??= assigns to an entry of a map in a local '
+        'variable', () async {
+      await expectViolations(
+        '''
+  @override
+  Widget build(BuildContext context) {
+    final pending = <int, Future<int>>{};
+    pending[1] ??= load();
+    return const SizedBox();
+  }
+''',
+        [at(4, 20, 'load')],
+      );
+    });
+
     test('a future that build starts by calling a function, at the name of '
         'the function, at warning severity, with a message and a how-to-fix '
         'text that speak of the future', () async {
@@ -582,6 +597,24 @@ class Profile extends ScopedWidget {
     ownController ??= (TextEditingController()..text = 'name');
     return const SizedBox();
   }
+''', const []);
+    });
+
+    test('a controller and a future that ??= assigns to an entry of a map '
+        'that a field holds', () async {
+      await expectViolations('''
+  final controllers = <int, TextEditingController>{};
+  Map<int, Future<int>>? futures;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = _controllerFor(1);
+    final loaded = this.futures![7] ??= load();
+    return TextField(controller: first);
+  }
+
+  TextEditingController _controllerFor(int index) =>
+      controllers[index] ??= TextEditingController();
 ''', const []);
     });
 
