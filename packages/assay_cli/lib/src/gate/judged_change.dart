@@ -1,0 +1,68 @@
+import 'package:assay/assay.dart';
+import 'package:assay_cli/src/gate/both_engines.dart';
+import 'package:assay_cli/src/gate/change_under_judgement.dart';
+import 'package:assay_cli/src/gate/consulted_baseline.dart';
+import 'package:assay_cli/src/result/result.dart';
+
+/// What a run of the gate at turn end found before it decides: the change
+/// under judgement, what the two engines made of it, and what the run made
+/// of the baseline.
+final class JudgedChange {
+  /// Creates the record of a change that was judged.
+  JudgedChange({
+    required this.configuration,
+    required this.changes,
+    required this.engines,
+    required this.analysis,
+    required this.newSuppressions,
+    required this.consulted,
+  });
+
+  /// The configuration the change was judged under.
+  final Configuration configuration;
+
+  /// The changed files, or `null` under a configuration in error, where
+  /// they are not asked for and nothing is judged.
+  final ChangeUnderJudgement? changes;
+
+  /// What the two engines found in the changed files the gate judges.
+  final BothEnginesRun engines;
+
+  /// The merged analysis result of [engines].
+  final AssayResult analysis;
+
+  /// The suppressions the change added.
+  final List<NewSuppression> newSuppressions;
+
+  /// What the run made of the baseline, or `null` when it consulted none.
+  final ConsultedBaseline? consulted;
+
+  /// The paths of the change, or `null` where they have to be asked for
+  /// again. Under a configuration in error the changed files were not
+  /// asked for. So they have to be when this run removed entries from the
+  /// baseline: the baseline file is a file of the change, and what it
+  /// holds now is what the next run finds.
+  ChangedPaths? get paths {
+    final consulted = this.consulted;
+    return consulted != null && consulted.removed > 0 ? null : changes?.paths;
+  }
+
+  /// What a person is told of the run besides its result: where the
+  /// changed files came from, and that it is not known what the change
+  /// added to the baseline, where it is not.
+  List<String> get notes {
+    final consulted = this.consulted;
+    return [
+      ?changes?.note,
+      if (consulted != null && !consulted.beforeIsKnown)
+        _baselineBeforeNotKnown,
+    ];
+  }
+
+  /// What a run at turn end says when it cannot tell what the change added
+  /// to the baseline.
+  static const _baselineBeforeNotKnown =
+      'Baseline: what the baseline held before the change cannot be read, '
+      'so it is not known which entries the change added, and none counts '
+      'as added.';
+}

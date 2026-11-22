@@ -1,0 +1,147 @@
+import 'dart:io';
+
+import 'package:assay_cli/src/baseline/baseline.dart';
+import 'package:assay_cli/src/baseline/baseline_file.dart';
+import 'package:assay_cli/src/baseline/baseline_matching.dart';
+import 'package:assay_cli/src/changes/changed_files_source.dart';
+import 'package:assay_cli/src/failure_text.dart';
+import 'package:assay_cli/src/fingerprint/fingerprint.dart';
+import 'package:assay_cli/src/gate/gate_decision.dart';
+import 'package:assay_cli/src/result/result.dart';
+
+/// What the baseline of a project was before, and the name of the commit it
+/// was read at, or `null` where it was read at none.
+typedef BaselineBefore = ({BeforeState before, String? commit});
+
+/// What one run of the gate made of the baseline of the project.
+final class ConsultedBaseline {
+  ConsultedBaseline._({
+    required this.left,
+    required this.removed,
+    required this.known,
+    required this.grown,
+    required this.comparedWith,
+    required this.beforeIsKnown,
+    required this.failure,
+  });
+
+  /// Consults [baseline], which [file] holds, for the run of the gate that
+  /// [run] describes.
+  ///
+  /// The entries that no longer match are removed from the file: the run
+  /// speaks for the entry of a file it judged, and a file that is in the
+  /// project no longer is gone. When the file cannot be written, nothing
+  /// was removed, and the run says why.
+  ///
+  /// [grownSince] is what the baseline was before, and the commit it was
+  /// read at where it was read at one. What the baseline holds now and did
+  /// not hold then is how it grew. Where [grownSince] is `null`, and where
+  /// it holds no baseline that can be read, it is not known how the
+  /// baseline grew, and no entry counts as added.
+  static ConsultedBaseline of(
+    BaselineFile file,
+    Baseline baseline,
+    BaselineRun run, {
+    required BaselineBefore? grownSince,
+  }) {
+    final match = matchBaseline(baseline, run);
+    // The baseline shrinks by itself: what no longer matches goes as the
+    // gate runs.
+    final shrunk = baseline.without(match.noLongerMatching);
+    String? failure;
+    if (shrunk.size != baseline.size) {
+      try {
+        file.write(shrunk);
+      } on FileSystemException catch (exception) {
+        failure =
+            'assay could not write the baseline to `${Baseline.fileName}`: '
+            '${fileErrorText(exception)}.';
+      }
+    }
+    final left = failure == null ? shrunk : baseline;
+    final before = switch (grownSince?.before) {
+      NoBeforeState() => Baseline.empty,
+      BeforeText(:final text) => _baselineIn(text),
+      _ => null,
+    };
+    final held = before?.fingerprints;
+    return ConsultedBaseline._(
+      left: left,
+      removed: baseline.size - left.size,
+      known: match.known,
+      grown: [
+        if (held != null)
+          for (final entry in left.entries)
+            if (!held.contains(entry.fingerprint)) entry,
+      ],
+      comparedWith: before == null ? null : grownSince?.commit,
+      beforeIsKnown: before != null,
+      failure: failure,
+    );
+  }
+
+  /// The baseline that [text] holds, the text of a baseline file as it was
+  /// before, or `null` when it holds none that can be read.
+  static Baseline? _baselineIn(String text) {
+    try {
+      return Baseline.parse(text);
+    } on BaselineException {
+      return null;
+    }
+  }
+
+  /// The baseline as its file holds it after the run.
+  final Baseline left;
+
+  /// How many entries the run removed because they no longer match.
+  final int removed;
+
+  /// The fingerprints of the violations of the run that the baseline
+  /// holds.
+  final Set<Fingerprint> known;
+
+  /// The entries the baseline holds now and did not hold before.
+  final List<BaselineEntry> grown;
+
+  /// The commit the baseline before was read at, or `null` where it was
+  /// read at none.
+  final String? comparedWith;
+
+  /// Whether it is known what the baseline held before, so that [grown]
+  /// says how it grew.
+  final bool beforeIsKnown;
+
+  /// What to tell the person when the baseline file could not be written,
+  /// or `null` when it was written, or needed no writing.
+  final String? failure;
+
+  /// What the baseline says about the judgement, for the decision of the
+  /// gate: with the growth records that [grown] belongs to.
+  GateBaseline get forTheDecision {
+    final stamps = {for (final entry in grown) entry.addedIn};
+    return GateBaseline(
+      known: known,
+      growth: [
+        for (final entry in grown)
+          BaselineGrowthEntry(
+            fingerprint: entry.fingerprint,
+            addedIn: entry.addedIn,
+          ),
+      ],
+      growthRecords: left.growth.where((record) => stamps.contains(record.seq)),
+    );
+  }
+
+  /// The state of the baseline after the run, for the result.
+  ResultBaseline get state => ResultBaseline(
+    file: Baseline.fileName,
+    size: left.size,
+    removedNow: removed,
+    growth: left.growth,
+    known: known,
+    sincePreviousCommit: switch (comparedWith) {
+      final commit? => BaselineGrowthSince(commit: commit, added: grown.length),
+      null => null,
+    },
+  );
+}

@@ -14,7 +14,7 @@ import 'package:assay_cli/src/commands/gate_command.dart';
 import 'package:assay_cli/src/commands/init_command.dart';
 import 'package:assay_cli/src/commands/ledger_command.dart';
 import 'package:assay_cli/src/commands/session_command.dart';
-import 'package:assay_cli/src/gate/gate_run.dart';
+import 'package:assay_cli/src/gate/gate.dart';
 import 'package:assay_cli/src/gate/person_notice.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
 

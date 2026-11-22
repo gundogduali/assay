@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/claude_code_adapter.dart';
-import 'package:assay_cli/src/gate/gate_run.dart';
+import 'package:assay_cli/src/gate/gate.dart';
 import 'package:assay_cli/src/init/same_in_order.dart';
 import 'package:meta/meta.dart';
 
