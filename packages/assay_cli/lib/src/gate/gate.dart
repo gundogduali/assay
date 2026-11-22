@@ -177,14 +177,16 @@ final class Gate {
   /// session, which is handed the message of this run. Only then is the
   /// session observed here as by the other hooks, so that a session the
   /// gate sees first is first observed now; and only then is the session's
-  /// record of what was delivered brought up to date. Only then, too, does
+  /// record of what was delivered brought up to date, by the
+  /// [GateRun.recordAnswered] of the run, which the hook calls once its
+  /// answer is written. Only then, too, does
   /// the run say what the person is to be told, each thing once in a
   /// session: that the session was not observed from its start, so that
   /// what it committed before its session base is not judged, and how
   /// often the hook after an edit failed in it.
   ///
   /// Only then, too, is the agent blocked once in a state. A run that
-  /// fails stores the state it fails in, a `BlockedState`: the change
+  /// fails has the state it fails in stored, a `BlockedState`: the change
   /// under judgement and everything that made the gate fail. A run that
   /// fails in the state the session holds from its last block is
   /// [GateRun.released]: the agent has changed nothing since it was told

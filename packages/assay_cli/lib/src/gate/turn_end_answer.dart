@@ -19,12 +19,16 @@ import 'package:path/path.dart' as p;
 /// [session] answers it, in [project]: with whether the agent is released,
 /// and with what the person is told.
 ///
-/// The session's record of what was delivered and of what the person was
-/// told is brought up to date. A run that fails stores the state it fails
-/// in, and a run that fails in the state the session holds from its last
-/// block releases the agent; a run that passes forgets the state. [change]
-/// gives the paths of the change under judgement, and is asked only when
-/// the run fails.
+/// A run that fails in the state the session holds from its last block
+/// releases the agent. [change] gives the paths of the change under
+/// judgement, and is asked only when the run fails.
+///
+/// Nothing is written to the per-session store here. What the session
+/// keeps of the answer is written by [GateRun.recordAnswered] of the run
+/// that is returned, which the hook calls once the answer is out: the
+/// record of what was delivered and of what the person was told is brought
+/// up to date, a run that fails stores the state it fails in, and a run
+/// that passes forgets the state.
 GateRun answeredAtTurnEnd(
   Project project,
   ObservedSession session,
@@ -33,7 +37,8 @@ GateRun answeredAtTurnEnd(
 ) {
   final store = SessionStore(project.root);
   final observation = session.observation;
-  final told = ToldRecord.of(store.read(session.id));
+  final kept = store.read(session.id);
+  final told = ToldRecord.of(kept);
   final failures = HookLog(
     project.root,
   ).failuresOf(HookLog.afterEdit, since: observation.firstObserved);
@@ -41,19 +46,7 @@ GateRun answeredAtTurnEnd(
   final blockedIn = run.outcome.result.verdict == Verdict.fail
       ? _blockedStateOf(project, run.outcome.result, change)
       : null;
-  var released = false;
-  store.update(session.id, (state) {
-    // The state is compared and replaced in one write of the store.
-    released = blockedIn != null && blockedIn == BlockedState.of(state);
-    return ToldRecord(
-      firstSeenLate: late,
-      afterEditFailures: failures,
-    ).storedIn(
-      run.outcome.delivered.storedIn(
-        blockedIn?.storedIn(state) ?? BlockedState.forgottenIn(state),
-      ),
-    );
-  });
+  final released = blockedIn != null && blockedIn == BlockedState.of(kept);
   return run.answering(
     released: released,
     toPerson: [
@@ -61,6 +54,15 @@ GateRun answeredAtTurnEnd(
       if (late) firstSeenLateNotice(observation),
       if (failures > told.afterEditFailures) afterEditFailuresNotice(failures),
     ],
+    record: () => store.update(
+      session.id,
+      (state) =>
+          ToldRecord(firstSeenLate: late, afterEditFailures: failures).storedIn(
+            run.outcome.delivered.storedIn(
+              blockedIn?.storedIn(state) ?? BlockedState.forgottenIn(state),
+            ),
+          ),
+    ),
   );
 }
 

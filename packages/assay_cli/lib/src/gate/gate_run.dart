@@ -67,7 +67,8 @@ final class GateRun {
     this.released = false,
     this.reportFailure,
     this.baselineFailure,
-  });
+    void Function()? recordAnswered,
+  }) : _recordAnswered = recordAnswered;
 
   /// What the gate decided: the result, the message and the path of the
   /// full report.
@@ -112,20 +113,38 @@ final class GateRun {
   /// then, and the result says so.
   final String? baselineFailure;
 
+  final void Function()? _recordAnswered;
+
+  /// Records in the per-session store that the agent of the session was
+  /// answered with this run: what was delivered to it, what the person was
+  /// told, and the state it was blocked in, or that it was not blocked.
+  ///
+  /// The turn-end hook calls it once its answer is written, and never
+  /// before. An answer that did not get out, because the hook was ended
+  /// first, then leaves the store as it was, and the next turn end answers
+  /// the same again; a state that was stored first would release an agent
+  /// that was never told what fails. It does nothing for a run by hand,
+  /// which records nothing.
+  void recordAnswered() => _recordAnswered?.call();
+
   /// This run as the turn-end hook of an agent answers it: with whether
-  /// the agent is [released], and with [toPerson] as what the person is
-  /// told.
-  GateRun answering({required bool released, required List<String> toPerson}) =>
-      GateRun(
-        outcome: outcome,
-        timings: timings,
-        notes: notes,
-        warnings: warnings,
-        toPerson: toPerson,
-        released: released,
-        reportFailure: reportFailure,
-        baselineFailure: baselineFailure,
-      );
+  /// the agent is [released], with [toPerson] as what the person is told,
+  /// and with [record] as what [recordAnswered] does.
+  GateRun answering({
+    required bool released,
+    required List<String> toPerson,
+    required void Function() record,
+  }) => GateRun(
+    outcome: outcome,
+    timings: timings,
+    notes: notes,
+    warnings: warnings,
+    toPerson: toPerson,
+    released: released,
+    reportFailure: reportFailure,
+    baselineFailure: baselineFailure,
+    recordAnswered: record,
+  );
 }
 
 /// The gate's own timings of one run: what the full report closes with, so

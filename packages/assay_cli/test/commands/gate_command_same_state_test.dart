@@ -135,6 +135,37 @@ void _expectReleased(
 BlockedState? _blockedState(String root, {String session = _session}) =>
     BlockedState.of(SessionStore(root).read(session));
 
+/// A standard output that takes nothing: what the turn-end hook writes to
+/// when it is ended, or its agent is gone, before its answer is out.
+final class _BrokenOutput implements StringSink {
+  @override
+  void write(Object? object) =>
+      throw const FileSystemException('Broken pipe', 'standard output');
+
+  @override
+  void writeAll(Iterable<Object?> objects, [String separator = '']) =>
+      write(objects.join(separator));
+
+  @override
+  void writeCharCode(int charCode) => write(String.fromCharCode(charCode));
+
+  @override
+  void writeln([Object? object = '']) => write('$object\n');
+}
+
+/// Runs the turn-end hook in the project at [root] with a standard output
+/// that takes nothing, and returns its exit code: the answer of this run
+/// never reaches the agent.
+Future<int> _hookWhoseAnswerIsLost(String root) => runAssay(
+  ['gate', '--agent', 'claude-code'],
+  const RunSetup().environment(
+    root,
+    out: _BrokenOutput(),
+    err: StringBuffer(),
+    input: claudeCodeTurnEndInput(),
+  ),
+);
+
 void main() {
   group('gate --agent claude-code blocks the agent once in a state, and '
       'releases it, with a notice for the person, when the gate fails '
@@ -576,6 +607,52 @@ void main() {
       expect(_expectBlocked(first), contains('configuration error'));
       expect(_expectBlocked(second), _expectBlocked(first));
       expect(_blockedState(repository.root), isNull);
+    });
+  });
+
+  group('gate --agent claude-code, when its answer does not get out,', () {
+    test('keeps no state the agent was blocked in: the agent was never '
+        'told what fails, so the next turn end blocks it, and does not '
+        'release it', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+
+      final lost = await _hookWhoseAnswerIsLost(root);
+      final state = SessionStore(root).read(_session);
+      final next = await _hook(root);
+      final afterIt = await _hook(root);
+
+      expect(lost, 3);
+      expect(BlockedState.of(state), isNull);
+      expect(_expectBlocked(next), contains('assay gate: FAIL'));
+      expect(_decisionOf(afterIt).keys, ['systemMessage']);
+    });
+
+    test('keeps no record of what it would have delivered: what is new '
+        'and fails nothing is handed over at the next turn end', () async {
+      final root = await _project({
+        'lib/suppressed.dart':
+            '// The value is checked by the caller.\n'
+            '// ignore: assay/avoid_non_null_assertion\n'
+            'int lengthOf(String? text) => text!.length;\n',
+      });
+      _edit(
+        root,
+        'lib/clean.dart',
+        '// Checked by the caller.\n'
+            '// ignore: assay/avoid_non_null_assertion\n'
+            'int one(int? value) => value!;\n',
+      );
+
+      final lost = await _hookWhoseAnswerIsLost(root);
+      final delivered = DeliveredRecord.of(SessionStore(root).read(_session));
+      final next = await _hook(root);
+      final afterIt = await _hook(root);
+
+      expect(lost, 3);
+      expect(delivered.keys, isEmpty);
+      expect(_decisionOf(next).keys, ['hookSpecificOutput']);
+      expect(afterIt.out, isEmpty);
     });
   });
 }

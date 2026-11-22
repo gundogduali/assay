@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:args/args.dart';
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/agents.dart';
@@ -263,6 +265,9 @@ final class GateCommand extends AssayCommand {
   /// continuing because of an earlier block, and wherever the agent
   /// works: what else the input says changes no judgement, and it is not
   /// what releases an agent either.
+  ///
+  /// What the session keeps of the answer, the state the agent was blocked
+  /// in among it, is recorded after the answer is written.
   Future<int> _answerAsHook(
     AgentAdapter adapter,
     Project project,
@@ -277,7 +282,7 @@ final class GateCommand extends AssayCommand {
     run.warnings.forEach(environment.err.writeln);
     [?run.baselineFailure, ?run.reportFailure].forEach(environment.err.writeln);
     final toPerson = run.toPerson.join('\n');
-    return _write(
+    final exitCode = _write(
       // Whether the agent is released from a gate that still fails is
       // the gate's to say; the adapter gives either answer its form.
       run.released
@@ -287,6 +292,27 @@ final class GateCommand extends AssayCommand {
               toPerson: toPerson.isEmpty ? null : toPerson,
             ),
     );
+    await _recordAnswered(run);
+    return exitCode;
+  }
+
+  /// Records that the agent was answered with [run], once the answer is
+  /// out: standard output has taken all of it. A hook that is ended before
+  /// that has recorded nothing, so the next turn end answers again.
+  ///
+  /// What goes wrong here goes to standard error and changes no answer:
+  /// the answer is written, and a second one would leave the agent with
+  /// none it can read. The next turn end then answers the same again.
+  Future<void> _recordAnswered(GateRun run) async {
+    try {
+      if (environment.out case final IOSink out) await out.flush();
+      run.recordAnswered();
+    } on Object catch (error) {
+      environment.err.writeln(
+        'assay gate: what the session was answered could not be recorded, '
+        'so the next turn end answers the same again: $error',
+      );
+    }
   }
 
   /// Writes [answer] and returns its exit code.
