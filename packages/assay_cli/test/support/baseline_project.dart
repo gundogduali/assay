@@ -127,13 +127,12 @@ BaselineEntry entryFor(
   String line, {
   int addedIn = 1,
   String file = 'lib/old.dart',
-  int ordinal = 0,
 }) => BaselineEntry(
   fingerprint: Fingerprint(
     rule: rule,
     file: file,
     lineDigest: lineDigestOf(line),
-    ordinal: ordinal,
+    ordinal: 0,
   ),
   addedIn: addedIn,
 );

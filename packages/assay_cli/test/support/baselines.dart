@@ -17,13 +17,12 @@ Fingerprint fingerprintOf({
 }) => Fingerprint(rule: rule, file: file, lineDigest: digest, ordinal: ordinal);
 
 /// The entry of a baseline for a violation of [rule] in [file], on a line
-/// whose digest is [digest], stamped with the growth record [addedIn].
+/// whose digest is [digest], with no stamp of a growth record.
 BaselineEntry entryOf({
   required String file,
   String rule = 'avoid_dynamic',
   String digest = 'd0',
   int ordinal = 0,
-  int? addedIn,
 }) => BaselineEntry(
   fingerprint: fingerprintOf(
     file: file,
@@ -31,8 +30,14 @@ BaselineEntry entryOf({
     digest: digest,
     ordinal: ordinal,
   ),
-  addedIn: addedIn,
 );
+
+/// What a test changes of an entry built by hand.
+extension StampedEntry on BaselineEntry {
+  /// The entry stamped with the growth record [seq].
+  BaselineEntry stampedWith(int seq) =>
+      BaselineEntry(fingerprint: fingerprint, addedIn: seq);
+}
 
 /// The published form of a fingerprint as the spec defines it, worked out
 /// here and not by the code under test: the SHA-256 digest of the four

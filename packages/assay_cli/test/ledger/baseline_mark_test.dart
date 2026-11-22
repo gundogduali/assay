@@ -14,8 +14,8 @@ final _baseline = Baseline(
     BaselineGrowthRecord(seq: 1, at: DateTime.utc(2026, 11, 20, 12), added: 2),
   ],
   entries: [
-    entryOf(file: 'lib/a.dart', addedIn: 1),
-    entryOf(file: 'lib/b.dart', addedIn: 1),
+    entryOf(file: 'lib/a.dart').stampedWith(1),
+    entryOf(file: 'lib/b.dart').stampedWith(1),
   ],
 );
 

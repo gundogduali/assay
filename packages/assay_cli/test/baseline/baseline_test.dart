@@ -103,8 +103,8 @@ void main() {
           ),
         ],
         entries: [
-          entryOf(file: 'lib/b.dart', addedIn: 2),
-          entryOf(file: 'lib/a.dart', addedIn: 1),
+          entryOf(file: 'lib/b.dart').stampedWith(2),
+          entryOf(file: 'lib/a.dart').stampedWith(1),
         ],
       );
 
@@ -155,9 +155,9 @@ void main() {
           ),
         ],
         entries: [
-          entryOf(file: 'lib/a.dart', addedIn: 1),
-          entryOf(file: 'lib/a.dart', ordinal: 1, addedIn: 1),
-          entryOf(file: 'lib/b.dart', rule: 'max_file_length', addedIn: 2),
+          entryOf(file: 'lib/a.dart').stampedWith(1),
+          entryOf(file: 'lib/a.dart', ordinal: 1).stampedWith(1),
+          entryOf(file: 'lib/b.dart', rule: 'max_file_length').stampedWith(2),
         ],
       );
 
@@ -216,7 +216,7 @@ void main() {
     });
 
     test('keeps one entry of two with the same fingerprint', () {
-      final entry = entryOf(file: 'lib/a.dart', addedIn: 1);
+      final entry = entryOf(file: 'lib/a.dart').stampedWith(1);
       final twice = Baseline(entries: [entry]).toText().replaceFirst(
         '"entries": [\n',
         '"entries": [\n${_lineOf(entry)},\n',
@@ -225,7 +225,7 @@ void main() {
       expect(Baseline.parse(twice).entries, [entry]);
     });
 
-    final entryLine = _lineOf(entryOf(file: 'lib/a.dart', addedIn: 1));
+    final entryLine = _lineOf(entryOf(file: 'lib/a.dart').stampedWith(1));
     String withEntry(String entry) =>
         '{"schema": "assay.baseline/1", "growth": [], "entries": [$entry]}';
     final unreadable = {
@@ -320,8 +320,8 @@ void main() {
   });
 
   group('a baseline', () {
-    final first = entryOf(file: 'lib/a.dart', addedIn: 1);
-    final second = entryOf(file: 'lib/b.dart', addedIn: 1);
+    final first = entryOf(file: 'lib/a.dart').stampedWith(1);
+    final second = entryOf(file: 'lib/b.dart').stampedWith(1);
     final baseline = Baseline(
       growth: [
         BaselineGrowthRecord(
@@ -381,7 +381,7 @@ void main() {
     test('numbers a growth record after every number the file names, also '
         'one that only an entry names', () {
       final stamped = Baseline(
-        entries: [entryOf(file: 'lib/a.dart', addedIn: 7)],
+        entries: [entryOf(file: 'lib/a.dart').stampedWith(7)],
       );
 
       final grown = stamped.adding([
