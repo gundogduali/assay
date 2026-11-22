@@ -1,13 +1,11 @@
-import 'package:analyzer/dart/analysis/utilities.dart';
-import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
-import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:assay/src/rule_core/comment_tokens.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
+import 'package:assay/src/rules/code_text.dart';
 import 'package:assay/src/suppression/suppression_scanner.dart';
 
 /// Reports each comment that is code which was commented out.
@@ -169,7 +167,7 @@ final class NoCommentedOutCode extends Rule {
   ) {
     final text = StringBuffer(comments[start].text);
     var end = start;
-    while (!_isCode('$text')) {
+    while (!isDartCode('$text')) {
       final next = end + 1;
       if (next == comments.length ||
           !comments[end].isRun ||
@@ -233,151 +231,4 @@ final class _Comment {
     this.text = '${this.text}\n$text';
     endLine++;
   }
-}
-
-/// Whether [text], what a comment says, is Dart code and nothing else.
-bool _isCode(String text) =>
-    _codeEnd.hasMatch(text) &&
-    !_proseMark.hasMatch(text) &&
-    (_isStatements(text) || _isDeclarations(text) || _isMembers(text));
-
-/// Every statement, declaration, directive and class member ends with one
-/// of these, so a text without them is not parsed at all.
-final _codeEnd = RegExp('[;}]');
-
-/// What only prose holds: a line that starts with a word in capitals which
-/// a colon, a bracket or another word follows, as a marker comment does; or
-/// an abbreviation of single letters with dots, such as `e.g.`.
-final _proseMark = RegExp(
-  r'^[ \t]*[A-Z][A-Z0-9_]+(?:[:(]|[ \t]+[A-Za-z])'
-  r'|(?<![\w.])[A-Za-z]\.[A-Za-z]\.(?=[\s,:;)]|$)',
-  multiLine: true,
-);
-
-/// Whether [text] is statements: what stands in the body of a function.
-///
-/// The body it is tried in is asynchronous and is that of a loop, so that
-/// `await`, `yield`, `break` and `continue` are in place. A text with a
-/// statement that says nothing is not counted: `note: check();` is prose.
-bool _isStatements(String text) {
-  final parsed = parseString(
-    content: 'void f() async { for (;;) {\n$text\n}}',
-    throwIfDiagnostics: false,
-  );
-  if (parsed.errors.isNotEmpty) return false;
-  // The text may close the brackets it was put in and open others. It is
-  // statements only when the one loop is still all the function holds.
-  if (parsed.unit.declarations case [
-    FunctionDeclaration(
-      functionExpression: FunctionExpression(
-        body: BlockFunctionBody(
-          block: Block(
-            statements: [ForStatement(body: Block(:final statements))],
-          ),
-        ),
-      ),
-    ),
-  ]) {
-    return statements.isNotEmpty &&
-        !statements.any(_saysNothing) &&
-        !_namesProseAsType(parsed.unit);
-  }
-  return false;
-}
-
-/// Whether [statement] is one that code does not hold and prose can read
-/// as: a statement with a label, an empty statement, or an expression that
-/// only reads or computes a value, as `count == 0;` does.
-bool _saysNothing(Statement statement) {
-  if (statement is LabeledStatement || statement is EmptyStatement) {
-    return true;
-  }
-  if (statement is! ExpressionStatement) return false;
-  final expression = statement.expression.unParenthesized;
-  return expression is Identifier ||
-      expression is PropertyAccess ||
-      expression is IndexExpression ||
-      expression is Literal ||
-      expression is BinaryExpression ||
-      expression is AsExpression ||
-      expression is IsExpression;
-}
-
-/// Whether [text] is what stands at the top of a file: directives and
-/// declarations.
-bool _isDeclarations(String text) {
-  final parsed = parseString(content: text, throwIfDiagnostics: false);
-  final unit = parsed.unit;
-  return parsed.errors.isEmpty &&
-      (unit.directives.isNotEmpty || unit.declarations.isNotEmpty) &&
-      !_namesProseAsType(unit);
-}
-
-/// Whether [text] is members of a class. A method without a body is not
-/// counted: `Call dispose();` is prose, and reads as one.
-///
-/// A constructor parses only in a class of its own name, so the class the
-/// text is tried in is named after the first constructor it seems to hold.
-bool _isMembers(String text) {
-  final className = _constructorStart.firstMatch(text)?.group(1) ?? 'C';
-  final parsed = parseString(
-    content: 'class $className {\n$text\n}',
-    throwIfDiagnostics: false,
-  );
-  if (parsed.errors.isNotEmpty) return false;
-  // The text is members only when the one class is still all there is.
-  if (parsed.unit.declarations case [ClassDeclaration(:final body)]) {
-    return body.members.isNotEmpty &&
-        !body.members.any(
-          (member) =>
-              member is MethodDeclaration && member.body is EmptyFunctionBody,
-        ) &&
-        !_namesProseAsType(parsed.unit);
-  }
-  return false;
-}
-
-/// How a constructor starts a line: with the name of its class, which a
-/// bracket follows, or a dot, a name and a bracket.
-final _constructorStart = RegExp(
-  r'^[ \t]*(?:(?:const|factory|external)[ \t]+)*([A-Za-z_$][\w$]*)'
-  r'(?:\.[\w$]+)?[ \t]*\(',
-  multiLine: true,
-);
-
-/// Whether the code in [unit] names a type as only prose does: `was x = 5;`
-/// reads as a variable of the type `was`.
-bool _namesProseAsType(CompilationUnit unit) {
-  final finder = _ProseTypeFinder();
-  unit.accept(finder);
-  return finder.found;
-}
-
-/// Finds a type whose name starts in lower case and is none of Dart's own.
-final class _ProseTypeFinder extends RecursiveAstVisitor<void> {
-  /// Whether such a type was found.
-  bool found = false;
-
-  @override
-  void visitNamedType(NamedType node) {
-    final name = node.name.lexeme;
-    if (node.importPrefix == null &&
-        _lowerCaseStart.hasMatch(name) &&
-        !_lowerCaseTypes.contains(name)) {
-      found = true;
-    }
-    super.visitNamedType(node);
-  }
-
-  static final _lowerCaseStart = RegExp('^[a-z]');
-
-  /// The types of Dart whose names start in lower case.
-  static const _lowerCaseTypes = {
-    'bool',
-    'double',
-    'dynamic',
-    'int',
-    'num',
-    'void',
-  };
 }
