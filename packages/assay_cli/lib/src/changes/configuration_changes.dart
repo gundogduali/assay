@@ -13,6 +13,13 @@ import 'package:assay_cli/src/result/result.dart';
 ///   adopted. A development variant of a preset is that preset.
 /// - `assay.exclude` and `analyzer.exclude`: the path globs of the paths
 ///   that nothing judges.
+/// - `analyzer.errors.<code>`: the severity that the options files give a
+///   diagnostic of the standard analysis, as written, in lower case, such
+///   as `error`, `warning`, `info` or `ignore`; `null` where they give it
+///   none.
+/// - `linter.rules.<lint>`: whether an SDK lint is switched on, `true` or
+///   `false`, in whichever of the two forms of `linter.rules` it is named.
+///   A lint that no file names is off.
 /// - `assay.rules.<rule>.<rule parameter>` for every rule parameter of
 ///   every rule, the two common ones among them: `enabled`, the switch
 ///   that turns a single rule off, and `exclude`.
@@ -22,36 +29,69 @@ import 'package:assay_cli/src/result/result.dart';
 /// A value is the one in effect, whichever options file sets it and in
 /// whichever form: the default where none does, and for an entry in error
 /// the value the entry would have replaced. So a preset that gives a rule
-/// parameter another value changes that rule parameter as well. The rules a
-/// preset holds are not compared one by one: that a rule is not judged
-/// because another preset was adopted is what the change of `preset` says.
+/// parameter or a severity another value changes that one as well, and a
+/// file that is included names an SDK lint like the project's own file
+/// does.
+///
+/// What a preset holds is not compared one by one where another preset
+/// was adopted: that a rule is not judged because of it is what the change
+/// of `preset` says, and so is that an SDK lint is on under the one preset
+/// and off under the other. Such a lint is a change only where a file
+/// outside the presets decides it, before or after.
 ///
 /// A list is given whole, before and after, and is the same as another
 /// when it holds the same entries, in whatever order. A rule that only one
 /// of the two configurations knows is not compared.
 ///
-/// The changes are in the order of the keys above, the rules and the
+/// The changes are in the order of the keys above: the severities and the
+/// SDK lints each in the order of their names, the rules and the
 /// cross-file checks each in the order the configuration holds them in.
 List<ConfigurationChange> configurationChangesBetween(
   Configuration before,
   Configuration after,
 ) {
-  final was = _settingsOf(before);
+  final was = _settingsOf(before, comparedWith: after);
+  final saidByThePreset = _sdkLintsOnlyThePresetsDecide(before, after);
   return [
-    for (final MapEntry(:key, value: now) in _settingsOf(after).entries)
-      if (was.containsKey(key) && !_isSame(was[key], now))
+    for (final MapEntry(:key, value: now) in _settingsOf(
+      after,
+      comparedWith: before,
+    ).entries)
+      if (was.containsKey(key) &&
+          !_isSame(was[key], now) &&
+          !saidByThePreset.contains(key))
         ConfigurationChange(key: key, before: was[key], after: now),
   ];
 }
 
+/// The key of the severity of the diagnostic with [code].
+String _severityKey(String code) => 'analyzer.errors.$code';
+
+/// The key of the switch of the SDK lint named [lint].
+String _sdkLintKey(String lint) => 'linter.rules.$lint';
+
 /// What [configuration] has in effect, each value as JSON holds it, by its
 /// key, in the order of the keys.
-Map<String, Object?> _settingsOf(Configuration configuration) => {
+///
+/// A severity and an SDK lint have a key where [configuration] or the one
+/// it is [comparedWith] names them: a configuration that does not name one
+/// has no severity for the code, and has the lint off.
+Map<String, Object?> _settingsOf(
+  Configuration configuration, {
+  required Configuration comparedWith,
+}) => {
   'preset': configuration.preset?.name,
   'assay.exclude': configuration.exclude.value,
   'analyzer.exclude': [
     for (final declared in configuration.analyzerExclude) declared.pattern,
   ],
+  for (final code in _namedIn(
+    configuration.analyzerErrors,
+    comparedWith.analyzerErrors,
+  ))
+    _severityKey(code): configuration.analyzerErrors[code]?.value,
+  for (final lint in _namedIn(configuration.sdkLints, comparedWith.sdkLints))
+    _sdkLintKey(lint): configuration.sdkLints[lint]?.value ?? false,
   for (final rule in configuration.rules)
     for (final MapEntry(key: parameter, value: configured)
         in rule.parameterValues.entries)
@@ -63,6 +103,31 @@ Map<String, Object?> _settingsOf(Configuration configuration) => {
         configured.exclude.value,
   },
 };
+
+/// The names that [one] or [other] holds, in their order.
+List<String> _namedIn(Map<String, Object> one, Map<String, Object> other) =>
+    {...one.keys, ...other.keys}.toList()..sort();
+
+/// The keys of the SDK lints that only the presets decide, where [before]
+/// and [after] adopt two different presets, or one of them adopts none:
+/// before and after, the lint is named by a file of the adopted preset or
+/// by no file. None where the adopted preset is the same.
+Set<String> _sdkLintsOnlyThePresetsDecide(
+  Configuration before,
+  Configuration after,
+) {
+  if (before.preset?.name == after.preset?.name) return const {};
+  bool presetDecides(Configuration configuration, String lint) {
+    final file = configuration.sdkLints[lint]?.file;
+    return file == null || configuration.presetFiles.contains(file);
+  }
+
+  return {
+    for (final lint in _namedIn(before.sdkLints, after.sdkLints))
+      if (presetDecides(before, lint) && presetDecides(after, lint))
+        _sdkLintKey(lint),
+  };
+}
 
 /// Whether [one] and [other], two values of one key, are the same: two
 /// lists that hold the same entries, or two equal values.

@@ -7,8 +7,10 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 /// The preset files of the project of these tests, by their addresses: a
-/// core preset with the blocking rules, and a recommended preset that
-/// holds one rule more and gives a rule parameter another value.
+/// core preset with the blocking rules, a recommended preset that holds
+/// one rule more and gives a rule parameter another value, and a strict
+/// preset that names SDK lints besides, one of them through a file it
+/// includes, and gives a diagnostic a severity.
 const _presets = {
   'package:assay_lints/core.yaml': '''
 plugins:
@@ -30,23 +32,62 @@ assay:
   rules:
     avoid_dynamic: {allow_json_maps: false}
 ''',
+  'package:assay_lints/strict.yaml': '''
+include: sdk_lints.yaml
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      avoid_dynamic: true
+      avoid_non_null_assertion: true
+analyzer:
+  errors:
+    unused_import: error
+linter:
+  rules:
+    - avoid_print
+    - unawaited_futures
+''',
+  'package:assay_lints/sdk_lints.yaml': '''
+linter:
+  rules:
+    prefer_final_locals: true
+''',
 };
 
 const _adoptsCore = 'include: package:assay_lints/core.yaml\n';
 
-/// The configuration of a project whose root options file holds [text].
-Configuration _read(String text) => readConfiguration(
-  optionsFile: Uri.parse('file:///project/analysis_options.yaml'),
-  text: text,
-  readIncluded: (address) => _presets['$address'],
-  rules: ruleRegistry,
-);
+const _adoptsStrict = 'include: package:assay_lints/strict.yaml\n';
+
+/// The address of the options file of the project named [name].
+String _inProject(String name) => 'file:///project/$name';
+
+/// The configuration of a project whose root options file holds [text],
+/// and that has the options files [files] besides, each by its address. A
+/// file among them at the address of a preset is in place of that preset.
+Configuration _read(String text, [Map<String, String> files = const {}]) =>
+    readConfiguration(
+      optionsFile: Uri.parse(_inProject('analysis_options.yaml')),
+      text: text,
+      readIncluded: (address) => files['$address'] ?? _presets['$address'],
+      rules: ruleRegistry,
+    );
 
 /// The changes between the configuration of [before] and the one of
 /// [after], two texts of the root options file, each as
-/// `<key>: <before> -> <after>`.
-List<String> _changes({required String before, required String after}) => [
-  for (final change in configurationChangesBetween(_read(before), _read(after)))
+/// `<key>: <before> -> <after>`. The project has the options files
+/// [filesBefore] besides before the change, and [filesAfter] after it,
+/// which are the same ones where only [filesBefore] is given.
+List<String> _changes({
+  required String before,
+  required String after,
+  Map<String, String> filesBefore = const {},
+  Map<String, String>? filesAfter,
+}) => [
+  for (final change in configurationChangesBetween(
+    _read(before, filesBefore),
+    _read(after, filesAfter ?? filesBefore),
+  ))
     '${change.key}: ${change.before} -> ${change.after}',
 ];
 
@@ -250,6 +291,367 @@ assay:
 ''';
 
       expect(_changes(before: one, after: other), isEmpty);
+    });
+  });
+
+  group('the changes between two configurations name an SDK lint', () {
+    const printOn =
+        '''
+$_adoptsCore
+linter:
+  rules:
+    - avoid_print
+    - unawaited_futures
+''';
+
+    test('that was switched off, and one that was switched on again, by '
+        'its name under `linter.rules`', () {
+      const printOff =
+          '''
+$_adoptsCore
+linter:
+  rules:
+    - unawaited_futures
+''';
+
+      expect(_changes(before: printOn, after: printOff), [
+        'linter.rules.avoid_print: true -> false',
+      ]);
+      expect(_changes(before: printOff, after: printOn), [
+        'linter.rules.avoid_print: false -> true',
+      ]);
+      final change = configurationChangesBetween(
+        _read(printOn),
+        _read(printOff),
+      ).single;
+      expect(change.before, isTrue);
+      expect(change.after, isFalse);
+    });
+
+    test('alike in the two forms of `linter.rules`: a name in a list is '
+        'one a map switches on, and a name a map switches off is one no '
+        'list holds', () {
+      const asMap =
+          '''
+$_adoptsCore
+linter:
+  rules:
+    avoid_print: true
+    unawaited_futures: true
+''';
+      const offInMap =
+          '''
+$_adoptsCore
+linter:
+  rules:
+    avoid_print: false
+    unawaited_futures: true
+''';
+      const notInList =
+          '''
+$_adoptsCore
+linter:
+  rules:
+    - unawaited_futures
+''';
+
+      expect(_changes(before: printOn, after: asMap), isEmpty);
+      expect(_changes(before: offInMap, after: notInList), isEmpty);
+      expect(_changes(before: printOn, after: offInMap), [
+        'linter.rules.avoid_print: true -> false',
+      ]);
+      expect(_changes(before: asMap, after: notInList), [
+        'linter.rules.avoid_print: true -> false',
+      ]);
+      expect(_changes(before: notInList, after: asMap), [
+        'linter.rules.avoid_print: false -> true',
+      ]);
+    });
+
+    test('that no file named before and one switches on now, and none '
+        'that is only named now and is off', () {
+      const more =
+          '''
+$_adoptsCore
+linter:
+  rules:
+    prefer_final_locals: true
+    avoid_print: false
+''';
+
+      expect(_changes(before: _adoptsCore, after: more), [
+        'linter.rules.prefer_final_locals: false -> true',
+      ]);
+    });
+
+    test('that the whole `linter` section was removed with, each in the '
+        'order of the names', () {
+      expect(_changes(before: printOn, after: _adoptsCore), [
+        'linter.rules.avoid_print: true -> false',
+        'linter.rules.unawaited_futures: true -> false',
+      ]);
+    });
+
+    test('that a file the project includes names, like one its own file '
+        'names: one the project switches off over that file, one the file '
+        'no longer names, and every one of a file that is no longer '
+        'included', () {
+      const including = 'include:\n  - package:assay_lints/core.yaml\n  - ';
+      const shared = {
+        'file:///project/shared.yaml':
+            'linter:\n  rules:\n    - avoid_print\n    - unawaited_futures\n',
+      };
+      const sharedOptions = '${including}shared.yaml\n';
+
+      expect(
+        _changes(
+          before: sharedOptions,
+          after: '${sharedOptions}linter:\n  rules:\n    avoid_print: false\n',
+          filesBefore: shared,
+        ),
+        ['linter.rules.avoid_print: true -> false'],
+      );
+      expect(
+        _changes(
+          before: sharedOptions,
+          after: sharedOptions,
+          filesBefore: shared,
+          filesAfter: {
+            _inProject('shared.yaml'):
+                'linter:\n  rules:\n    - unawaited_futures\n',
+          },
+        ),
+        ['linter.rules.avoid_print: true -> false'],
+      );
+      expect(
+        _changes(
+          before: sharedOptions,
+          after: _adoptsCore,
+          filesBefore: shared,
+        ),
+        [
+          'linter.rules.avoid_print: true -> false',
+          'linter.rules.unawaited_futures: true -> false',
+        ],
+      );
+    });
+
+    test('that the adopted preset names and the project switches off, and '
+        'one that the preset itself no longer names', () {
+      expect(
+        _changes(
+          before: _adoptsStrict,
+          after: '${_adoptsStrict}linter:\n  rules:\n    avoid_print: false\n',
+        ),
+        ['linter.rules.avoid_print: true -> false'],
+      );
+      expect(
+        _changes(
+          before: _adoptsStrict,
+          after: _adoptsStrict,
+          filesAfter: {
+            'package:assay_lints/sdk_lints.yaml': 'linter:\n  rules: []\n',
+          },
+        ),
+        ['linter.rules.prefer_final_locals: true -> false'],
+      );
+    });
+  });
+
+  group('the changes between two configurations name a severity', () {
+    String withErrors(String errors) =>
+        '$_adoptsCore\nanalyzer:\n  errors:\n$errors';
+
+    test('that a diagnostic was given under `analyzer.errors`, one that '
+        'was changed and one that was taken away again, with no value '
+        'where there was no entry', () {
+      final ignored = withErrors('    unused_import: ignore\n');
+      final asInfo = withErrors('    unused_import: info\n');
+
+      expect(_changes(before: _adoptsCore, after: ignored), [
+        'analyzer.errors.unused_import: null -> ignore',
+      ]);
+      expect(_changes(before: ignored, after: asInfo), [
+        'analyzer.errors.unused_import: ignore -> info',
+      ]);
+      expect(_changes(before: asInfo, after: _adoptsCore), [
+        'analyzer.errors.unused_import: info -> null',
+      ]);
+      final change = configurationChangesBetween(
+        _read(_adoptsCore),
+        _read(ignored),
+      ).single;
+      expect(change.before, isNull);
+      expect(change.after, 'ignore');
+    });
+
+    test('for each of the severities, each diagnostic in the order of the '
+        'codes', () {
+      final before = withErrors(
+        '    unused_import: warning\n'
+        '    dead_code: warning\n'
+        '    todo: ignore\n'
+        '    invalid_assignment: error\n',
+      );
+      final after = withErrors(
+        '    unused_import: info\n'
+        '    dead_code: ignore\n'
+        '    todo: error\n'
+        '    invalid_assignment: warning\n',
+      );
+
+      expect(_changes(before: before, after: after), [
+        'analyzer.errors.dead_code: warning -> ignore',
+        'analyzer.errors.invalid_assignment: error -> warning',
+        'analyzer.errors.todo: ignore -> error',
+        'analyzer.errors.unused_import: warning -> info',
+      ]);
+    });
+
+    test('and none where only the case of a code or of a severity '
+        'differs, which the analyzer reads alike', () {
+      expect(
+        _changes(
+          before: withErrors('    unused_import: ignore\n'),
+          after: withErrors('    UNUSED_IMPORT: Ignore\n'),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('that a file the project includes gives, like one its own file '
+        'gives, and one the project gives over that file', () {
+      const sharedOptions =
+          'include:\n  - package:assay_lints/core.yaml\n  - shared.yaml\n';
+      final shared = {
+        _inProject('shared.yaml'):
+            'analyzer:\n  errors:\n    unused_import: error\n',
+      };
+
+      expect(
+        _changes(
+          before: sharedOptions,
+          after: sharedOptions,
+          filesBefore: shared,
+          filesAfter: {
+            _inProject('shared.yaml'):
+                'analyzer:\n  errors:\n    unused_import: ignore\n',
+          },
+        ),
+        ['analyzer.errors.unused_import: error -> ignore'],
+      );
+      expect(
+        _changes(
+          before: sharedOptions,
+          after:
+              '${sharedOptions}analyzer:\n  errors:\n'
+              '    unused_import: ignore\n',
+          filesBefore: shared,
+        ),
+        ['analyzer.errors.unused_import: error -> ignore'],
+      );
+      expect(
+        _changes(
+          before: sharedOptions,
+          after: _adoptsCore,
+          filesBefore: shared,
+        ),
+        ['analyzer.errors.unused_import: error -> null'],
+      );
+    });
+  });
+
+  group('the changes between two configurations, where another preset was '
+      'adopted,', () {
+    test('name the preset and the severity it gives, like the values it '
+        'gives the rule parameters, and not the SDK lints it names: that '
+        'they are off is what the change of the preset says', () {
+      expect(_changes(before: _adoptsStrict, after: _adoptsCore), [
+        'preset: strict -> core',
+        'analyzer.errors.unused_import: error -> null',
+      ]);
+      expect(_changes(before: _adoptsCore, after: _adoptsStrict), [
+        'preset: core -> strict',
+        'analyzer.errors.unused_import: null -> error',
+      ]);
+      expect(_changes(before: _adoptsStrict, after: ''), [
+        'preset: strict -> null',
+        'analyzer.errors.unused_import: error -> null',
+      ]);
+    });
+
+    test('name an SDK lint whose switch differs and that a file outside '
+        'the presets decides, before or after, and none that such a file '
+        'keeps as it was under the other preset', () {
+      const printOff = 'linter:\n  rules:\n    avoid_print: false\n';
+      const printOn = 'linter:\n  rules:\n    - avoid_print\n';
+      const presetAndSeverity = [
+        'preset: core -> strict',
+        'analyzer.errors.unused_import: null -> error',
+      ];
+
+      // The project had switched the lint on itself, and switches it off
+      // under the preset that names it.
+      expect(
+        _changes(
+          before: '$_adoptsCore$printOn',
+          after: '$_adoptsStrict$printOff',
+        ),
+        [...presetAndSeverity, 'linter.rules.avoid_print: true -> false'],
+      );
+      // The project switches off itself what the old preset named.
+      expect(_changes(before: _adoptsStrict, after: '$_adoptsCore$printOff'), [
+        'preset: strict -> core',
+        'analyzer.errors.unused_import: error -> null',
+        'linter.rules.avoid_print: true -> false',
+      ]);
+      // Off before, where nothing named it, and off now.
+      expect(
+        _changes(before: _adoptsCore, after: '$_adoptsStrict$printOff'),
+        presetAndSeverity,
+      );
+      // On before and on now.
+      expect(_changes(before: '$_adoptsCore$printOn', after: _adoptsStrict), [
+        ...presetAndSeverity,
+      ]);
+    });
+  });
+
+  group('the changes between two configurations', () {
+    test('give the severities and the SDK lints after the excluded paths '
+        'and before the rules', () {
+      const after =
+          '''
+$_adoptsCore
+analyzer:
+  exclude: ["lib/generated/**"]
+  errors:
+    unused_import: ignore
+linter:
+  rules:
+    - avoid_print
+assay:
+  exclude: ["lib/legacy/**"]
+  rules:
+    avoid_dynamic: false
+''';
+
+      expect(
+        [
+          for (final change in configurationChangesBetween(
+            _read(_adoptsCore),
+            _read(after),
+          ))
+            change.key,
+        ],
+        [
+          'assay.exclude',
+          'analyzer.exclude',
+          'analyzer.errors.unused_import',
+          'linter.rules.avoid_print',
+          'assay.rules.avoid_dynamic.enabled',
+        ],
+      );
     });
   });
 }
