@@ -349,6 +349,100 @@ void main() {
     });
   });
 
+  group('gate --scope changed, in a throwaway repository whose options '
+      'file switches an SDK lint on and raises it to a warning, which '
+      'makes it blocking,', () {
+    /// The root options file, with the lint switched on or off as
+    /// [switched] says and at the severity [severity].
+    String options({String switched = 'true', String severity = 'warning'}) =>
+        '''
+${adoptsCore}analyzer:
+  errors:
+    unawaited_futures: $severity
+linter:
+  rules:
+    unawaited_futures: $switched
+''';
+
+    /// A file that the lint reports, which the change adds with the
+    /// change of the options file that keeps the lint from reporting it.
+    const unawaited = 'Future<void> go() async {\n  Future<void>.value();\n}\n';
+
+    test('lists the lint that the change switched off under '
+        '`linter.rules`, in its result, its message and the full report, '
+        'and still passes: nothing reports what the lint would', () async {
+      final repository = await _repository({_options: options()});
+      observe(repository.root);
+      repository
+        ..write(_options, options(switched: 'false'))
+        ..write('lib/unawaited.dart', unawaited);
+
+      final run = await _gate(repository.root);
+
+      expect(run.err, isEmpty);
+      expect(run.exitCode, 0);
+      expect(run.result?['verdict'], 'pass');
+      expect(run.result?['failedBecause'], isEmpty);
+      expect(run.result?['configurationChanges'], [
+        {
+          'key': 'linter.rules.unawaited_futures',
+          'before': true,
+          'after': false,
+        },
+      ]);
+      const listed = '  linter.rules.unawaited_futures: true -> false';
+      final message = messageOf(run.result);
+      expect(
+        message.text,
+        allOf(
+          contains('1 configuration change, '),
+          contains('Configuration changes (1 new)\n$listed'),
+        ),
+      );
+      expect(message.deliver, isTrue);
+      expect(
+        fullReportOf(
+          repository.root,
+          '.dart_tool/assay/reports/gate-changed-s-abc123.txt',
+        ),
+        contains('Configuration changes  [1]\n$listed'),
+      );
+    });
+
+    test('lists the severity that the change set to `ignore` or lowered to '
+        '`info` under `analyzer.errors`, and the entry it removed', () async {
+      final changes = <String, Object?>{};
+      for (final MapEntry(key: severity, value: after) in {
+        'ignore': options(severity: 'ignore'),
+        'info': options(severity: 'info'),
+        null: options().replaceFirst(
+          'analyzer:\n  errors:\n    unawaited_futures: warning\n',
+          '',
+        ),
+      }.entries) {
+        final repository = await _repository({_options: options()});
+        observe(repository.root);
+        repository.write(_options, after);
+
+        final run = await _gate(repository.root);
+
+        expect(run.exitCode, 0);
+        changes['$severity'] = run.result?['configurationChanges'];
+      }
+
+      expect(changes, {
+        for (final severity in ['ignore', 'info', null])
+          '$severity': [
+            {
+              'key': 'analyzer.errors.unawaited_futures',
+              'before': 'warning',
+              'after': severity,
+            },
+          ],
+      });
+    });
+  });
+
   group('gate --agent claude-code, where the change changed the '
       'configuration,', () {
     test('hands the change to the agent once in a session on a gate that '
