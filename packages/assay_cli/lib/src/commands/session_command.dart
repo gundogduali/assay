@@ -122,6 +122,8 @@ final class _StartCommand extends Command<int> {
       means: ObservationMeans(
         configurationMark: () =>
             ConfigurationMark.taken(project, _environment.rules),
+        isSource: () =>
+            project.sourceUnder(project.readConfiguration(_environment.rules)),
         now: _environment.now,
         git: _environment.git,
         onUnreadableBaseline: (failure) => log.add(

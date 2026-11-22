@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/changes/ledger_changed_files.dart';
+import 'package:assay_cli/src/changes/standing_ignores.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/gate/observed_session.dart';
 import 'package:assay_cli/src/project/project.dart';
@@ -21,7 +23,10 @@ typedef ChangedFilesOrigin = ({
 });
 
 /// Where the changed files of [session] in [project] come from. [git] is
-/// how git is run.
+/// how git is run, and [configuration] is the configuration of [project],
+/// which says which files are its source: a Dart file among them that an
+/// ignore file hides from git since [session] was first observed is a
+/// changed file all the same.
 ///
 /// They come from git where the project is in a repository: what differs
 /// from the session base of [session], and from the commit that is checked
@@ -39,9 +44,21 @@ ChangedFilesOrigin changedFilesOriginOf(
   Project project,
   ObservedSession? session, {
   required GitProgram git,
+  required Configuration configuration,
 }) {
   final sessionBase = session?.observation.base;
-  final fromGit = GitChangedFiles.of(project.root, base: sessionBase, git: git);
+  final ignored = session?.observation.ignored;
+  final fromGit = GitChangedFiles.of(
+    project.root,
+    base: sessionBase,
+    git: git,
+    standing: ignored == null
+        ? null
+        : StandingIgnores(
+            ignored,
+            isSource: project.sourceUnder(configuration),
+          ),
+  );
   if (session != null && sessionBase == null) {
     return fromGit == null
         ? _fromTheLedger(project, session.id, _repositoryAbove(project.root))

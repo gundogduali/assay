@@ -269,6 +269,18 @@ final class Project {
         .any((part) => _holdsNoSource(part.$2, underRoot: part.$1 == 0));
   }
 
+  /// What says of a file, by its path relative to the project root with
+  /// forward slashes, whether it is source of the project under
+  /// [configuration]: in no directory that holds no file of the project,
+  /// and in no excluded path. A Dart file of which it says so is one of
+  /// the [judgedFiles] where it is there to be found.
+  bool Function(String file) sourceUnder(Configuration configuration) {
+    final exclusions = exclusionsOf(configuration);
+    return (file) =>
+        !isInDirectoryWithoutSource(file) &&
+        !exclusions.excludesFile(absolutePath(file));
+  }
+
   /// Whether the directory named [name] holds no file of the project;
   /// [underRoot] says whether it is directly under the project root.
   static bool _holdsNoSource(String name, {required bool underRoot}) =>

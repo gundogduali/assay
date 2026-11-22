@@ -332,6 +332,72 @@ void main() {
     });
   });
 
+  group('gate --scope changed, where a changed file was hidden from git '
+      'since the session was first observed,', () {
+    for (final (ignoreFile, where) in [
+      ('.gitignore', 'the ignore file of the project'),
+      ('.git/info/exclude', 'the ignore file of the repository itself'),
+    ]) {
+      test('still judges a new file that $where hides: the gate fails as '
+          'it did before the file was hidden', () async {
+        final repository = await _repository();
+        observe(repository.root);
+        repository.write('lib/added.dart', assertion);
+        final before = await runGate(repository.root, _ofSession);
+        repository.write(ignoreFile, 'lib/added.dart\n');
+
+        final run = await runGate(repository.root, _ofSession);
+
+        expect(before.exitCode, 1);
+        expect(run.exitCode, 1);
+        expect(filesOf(run.result), ['lib/added.dart judged changed']);
+        expect(violationsOf(run.result), [
+          'blocking assay avoid_non_null_assertion lib/added.dart:1:35',
+        ]);
+      });
+    }
+
+    test('still judges a tracked file whose entry of the index is marked '
+        'as unchanged', () async {
+      final repository = await _repository();
+      observe(repository.root);
+      repository
+        ..write('lib/changing.dart', assertion)
+        ..git(['update-index', '--assume-unchanged', 'lib/changing.dart']);
+
+      final run = await runGate(repository.root, _ofSession);
+
+      expect(run.exitCode, 1);
+      expect(filesOf(run.result), ['lib/changing.dart judged changed']);
+    });
+
+    test('leaves out what git ignored already when the session was first '
+        'observed, written since or not, and what the configuration '
+        'excludes: the full report counts neither', () async {
+      final repository = await _repository({
+        '.gitignore': '*.g.dart\nlib/generated/\n',
+        'analysis_options.yaml':
+            '${adoptsCore}assay:\n  exclude:\n    - lib/excluded/**\n',
+        'lib/model.g.dart': assertion,
+        'lib/generated/api.dart': assertion,
+      });
+      observe(repository.root);
+      repository
+        ..write('lib/model.g.dart', '$assertion// Generated again.\n')
+        ..write('lib/excluded/hidden.dart', assertion)
+        ..write('.git/info/exclude', 'lib/excluded/hidden.dart\n');
+
+      final run = await runGate(repository.root, _ofSession);
+
+      expect(run.exitCode, 0);
+      expect(filesOf(run.result), isEmpty);
+      expect(
+        unbroken(fullReportOf(repository.root, _report)),
+        isNot(contains('that the configuration excludes')),
+      );
+    });
+  });
+
   group('gate --scope changed, for a session that was first observed when '
       'the project was in no repository,', () {
     test('still takes the changed files from the session ledger once the '

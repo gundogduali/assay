@@ -219,7 +219,7 @@ final class Gate {
       project,
       judgedSession,
       decided,
-      () => judged.paths ?? _changeOf(project, judgedSession),
+      () => judged.paths ?? _changeOf(project, judgedSession, judged),
     );
   }
 
@@ -246,6 +246,8 @@ final class Gate {
             by: SessionObserver.turnEnd,
             means: ObservationMeans(
               configurationMark: () => ConfigurationMark.taken(project, rules),
+              isSource: () =>
+                  project.sourceUnder(project.readConfiguration(rules)),
               now: now,
               git: git,
             ),
@@ -275,7 +277,7 @@ final class Gate {
         ? ChangeUnderJudgement.of(
             project,
             configuration,
-            changedFilesOriginOf(project, session, git: git),
+            _originOf(project, session, configuration),
           )
         : null;
     final engines = await _engines.judge(
@@ -346,12 +348,29 @@ final class Gate {
   }
 
   /// The paths of the change under judgement of [session] in [project], as
-  /// the source of its changed files names them, whatever the
-  /// configuration says of them.
+  /// the source of its changed files names them under the configuration of
+  /// [judged], whether that configuration is in error or not.
   ///
   /// Throws a [GitFailure] when git does not say what the change is.
-  ChangedPaths _changeOf(Project project, ObservedSession session) {
-    final source = changedFilesOriginOf(project, session, git: git).source;
+  ChangedPaths _changeOf(
+    Project project,
+    ObservedSession session,
+    JudgedChange judged,
+  ) {
+    final source = _originOf(project, session, judged.configuration).source;
     return (changed: source.changedFiles(), deleted: source.deletedFiles());
   }
+
+  /// Where the changed files of [session] in [project] come from, under
+  /// [configuration], with the git of this gate.
+  ChangedFilesOrigin _originOf(
+    Project project,
+    ObservedSession? session,
+    Configuration configuration,
+  ) => changedFilesOriginOf(
+    project,
+    session,
+    git: git,
+    configuration: configuration,
+  );
 }

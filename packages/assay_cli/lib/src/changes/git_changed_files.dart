@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/git.dart';
+import 'package:assay_cli/src/changes/git_differences.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
+import 'package:assay_cli/src/changes/standing_ignores.dart';
 import 'package:assay_cli/src/session/session_base.dart';
 import 'package:path/path.dart' as p;
 
@@ -16,6 +18,13 @@ import 'package:path/path.dart' as p;
 /// content: one that was written again as it was, or that only became
 /// executable, is not a changed file.
 ///
+/// What was hidden from git since the session was first observed is part
+/// of the change all the same. A file whose entry of the index is marked
+/// so that git does not look at it is compared by its content, see
+/// [GitDifferences]. And a Dart file that an ignore file hides is a
+/// changed file unless it was ignored already when the session was first
+/// observed, see [StandingIgnores].
+///
 /// A repository below the project that is separate from the one the
 /// project is in, a submodule or a nested repository, is left out: no file
 /// inside it is a changed file. Which of them hold a change is said apart,
@@ -25,7 +34,7 @@ import 'package:path/path.dart' as p;
 /// or a reference of the repository, nor to those of a separate repository
 /// below the project.
 final class GitChangedFiles implements ChangedFilesSource {
-  GitChangedFiles._(this._git, this._projectRoot, this.base);
+  GitChangedFiles._(this._git, this._projectRoot, this.base, [this._standing]);
 
   /// The source for the project at the directory [projectRoot], or `null`
   /// when git has nothing to say about the project and the caller falls
@@ -35,6 +44,10 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// Without one it is the commit that is checked out now, which is what a
   /// judgement outside a session compares with, and what a session takes
   /// for its session base when it is first observed.
+  ///
+  /// [standing] says which Dart files git ignored when that session was
+  /// first observed. Without it no file that git ignores is a changed
+  /// file.
   ///
   /// There is no source when [projectRoot] is not in the working tree of a
   /// repository, when git cannot be run, and when the repository the
@@ -46,6 +59,7 @@ final class GitChangedFiles implements ChangedFilesSource {
     String projectRoot, {
     SessionBase? base,
     GitProgram git = const GitProgram(),
+    StandingIgnores? standing,
   }) {
     final run = Git(git, projectRoot);
     final place = run.linesIfDone([
@@ -59,7 +73,12 @@ final class GitChangedFiles implements ChangedFilesSource {
         run.linesIfDone(['check-ignore', '--quiet', '--', '.']) != null) {
       return null;
     }
-    return GitChangedFiles._(run, projectRoot, base ?? _currentCommit(run));
+    return GitChangedFiles._(
+      run,
+      projectRoot,
+      base ?? _currentCommit(run),
+      standing,
+    );
   }
 
   /// The source for the project at the directory [projectRoot] whose base
@@ -113,8 +132,7 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// The session base the working tree is compared with.
   final SessionBase base;
 
-  /// The most files that one call of git is given by name.
-  static const _filesInOneCall = 100;
+  final StandingIgnores? _standing;
 
   @override
   List<String> changedFiles() =>
@@ -234,31 +252,41 @@ final class GitChangedFiles implements ChangedFilesSource {
   static const _repositoryMode = '160000';
 
   /// The paths that differ between the session base and the working tree:
-  /// those git names as there, and those it names as gone.
+  /// those git names as there, with the Dart files that an ignore file
+  /// hides since the session was first observed, and those git names as
+  /// gone.
   ({Set<String> present, Set<String> gone}) _changedPaths() {
     const untracked = ['--others', '--exclude-standard'];
     final commit = base.commit;
     if (commit == null) {
       // Nothing existed before: every file git tracks is a changed file.
       return (
-        present: _git.records([
-          'ls-files',
-          '-z',
-          '--cached',
-          ...untracked,
-        ]).toSet(),
+        present: {
+          ..._git.records(['ls-files', '-z', '--cached', ...untracked]),
+          ...?_standing?.hiddenNow(_git),
+        },
         gone: const {},
       );
     }
-    final (:differing, :gone) = _differingFrom(commit);
+    final (:differing, :gone) = GitDifferences(_git, _projectRoot).from(commit);
     return (
       present: {
         ...differing,
         ..._git.records(['ls-files', '-z', ...untracked]),
+        ...?_standing?.hiddenNow(_git),
       },
       gone: gone.toSet(),
     );
   }
+
+  /// The Dart files of the project that git ignores now, of which
+  /// [isSource] says that they are source of the project, and without it
+  /// every one: see [ignoredDartFilesOf]. It is what a session keeps of the
+  /// moment it is first observed.
+  ///
+  /// Throws a [GitFailure] when git does not say.
+  List<String> ignoredDartFiles({bool Function(String file)? isSource}) =>
+      ignoredDartFilesOf(_git, isSource: isSource);
 
   /// What the file at [file] held at the session base, and none for a file
   /// that did not exist there.
@@ -282,7 +310,7 @@ final class GitChangedFiles implements ChangedFilesSource {
           .substring(0, entry.indexOf('\t'))
           .split(' ');
       final isTheFile = entry.substring(entry.indexOf('\t') + 1) == path;
-      if (isTheFile && kind == 'blob' && _isFileMode(mode)) {
+      if (isTheFile && kind == 'blob' && GitDifferences.isFileMode(mode)) {
         return BeforeText(_git.text(['cat-file', 'blob', name]));
       }
     }
@@ -299,75 +327,6 @@ final class GitChangedFiles implements ChangedFilesSource {
   @override
   BeforeState optionsFileBefore(Uri address, {required String? file}) =>
       file == null ? const UnknownBeforeState() : beforeStateOf(file);
-
-  /// The files of the project that git tracks and whose content in the
-  /// working tree is not their content at [commit], and apart from them
-  /// those that are gone from the working tree.
-  ///
-  /// The comparison is the one of git's own that reads the index and never
-  /// writes it. It names a file that was written again as it was, because
-  /// the index no longer knows what is in the file; each of those is
-  /// compared by its content here.
-  ({List<String> differing, List<String> gone}) _differingFrom(String commit) {
-    final records = _git.records([
-      'diff-index',
-      '-z',
-      '--no-renames',
-      '--relative',
-      '--ignore-submodules=all',
-      commit,
-      '--',
-    ]);
-    final differing = <String>[];
-    final gone = <String>[];
-    // By its path, the content at the commit of each file whose content in
-    // the working tree git did not look at.
-    final unread = <String, String>{};
-    for (var index = 0; index + 1 < records.length; index += 2) {
-      final path = records[index + 1];
-      final [modeBefore, modeNow, before, now, status] = records[index]
-          .substring(1)
-          .split(' ');
-      if (status == 'D') {
-        gone.add(path);
-        continue;
-      }
-      final bothFiles = _isFileMode(modeBefore) && _isFileMode(modeNow);
-      if (bothFiles && _isNoObject(now)) {
-        unread[path] = before;
-      } else if (_isNoObject(now) || before != now) {
-        differing.add(path);
-      }
-    }
-    return (
-      differing: [...differing, ..._differingByContent(unread)],
-      gone: gone,
-    );
-  }
-
-  /// Of the files of [unread], those whose content in the working tree is
-  /// not what [unread] says it was, by the path of each: the content is
-  /// compared by the name git gives it. A path that is no file any more is
-  /// left out.
-  List<String> _differingByContent(Map<String, String> unread) {
-    final differing = <String>[];
-    final paths = unread.keys.where(_isFile).toList();
-    for (var start = 0; start < paths.length; start += _filesInOneCall) {
-      final some = paths.skip(start).take(_filesInOneCall).toList();
-      final names = _git.lines(['hash-object', '--', ...some]);
-      for (final (index, path) in some.indexed) {
-        if (names[index] != unread[path]) differing.add(path);
-      }
-    }
-    return differing;
-  }
-
-  /// Whether [mode], the mode git keeps for an entry, is that of a file
-  /// with content of its own: not of a link and not of another repository.
-  static bool _isFileMode(String mode) => mode.startsWith('100');
-
-  /// Whether [name] is the name git writes where it has no object.
-  static bool _isNoObject(String name) => name.replaceAll('0', '').isEmpty;
 
   /// Whether there is a file at [path], a path relative to the project
   /// root with forward slashes.
