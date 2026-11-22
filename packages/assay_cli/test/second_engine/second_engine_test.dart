@@ -12,6 +12,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/memory_project.dart';
+import '../support/results.dart';
 import '../support/standard_analysis.dart';
 import '../support/temporary_project.dart';
 import '../support/test_rules.dart';
@@ -437,7 +438,11 @@ void main() {
       final file = project.absolutePath('lib/twins.dart');
       final runs = RecordedRuns(
         stdout: reportOf([
-          diagnostic(code: 'prefer_single_quotes', file: file, line: 3),
+          diagnostic(
+            code: 'prefer_single_quotes',
+            file: file,
+            at: rangeAt(3, 1, 2),
+          ),
           diagnostic(code: 'prefer_single_quotes', file: file),
         ]),
       );

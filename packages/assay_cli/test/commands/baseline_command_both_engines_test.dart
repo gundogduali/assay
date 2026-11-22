@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/baseline_project.dart';
+import '../support/results.dart';
 import '../support/standard_analysis.dart';
 
 /// A file whose future nobody awaits, on its line 4.
@@ -61,16 +62,13 @@ RecordedRuns _reporting(
         code: 'unawaited_futures',
         file: p.join(project, 'lib', 'saving.dart'),
         severity: 'WARNING',
-        line: 4,
-        column: 3,
-        endColumn: 7,
+        at: rangeAt(4, 3, 7),
       ),
     if (advisory)
       diagnostic(
         code: 'prefer_single_quotes',
         file: p.join(project, 'lib', 'greeting.dart'),
-        column: 18,
-        endColumn: 25,
+        at: rangeAt(1, 18, 25),
       ),
     if (notCompiling != null)
       diagnostic(

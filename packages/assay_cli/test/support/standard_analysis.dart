@@ -5,6 +5,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 
@@ -69,17 +70,19 @@ String reportOf(List<Map<String, Object?>> diagnostics) =>
     '${jsonEncode({'version': 1, 'diagnostics': diagnostics})}\n';
 
 /// One diagnostic as the command writes it, in the shape of the recorded
-/// report. [file] is the absolute path of its file.
+/// report, with no message of how to correct it. [file] is the absolute
+/// path of its file, and [at] the range it covers there: the first
+/// character of the file unless given.
 Map<String, Object?> diagnostic({
   required String code,
   required String file,
   String severity = 'INFO',
-  int line = 1,
-  int column = 1,
-  int? endLine,
-  int endColumn = 2,
-  String message = 'Something is wrong.',
-  String? correction,
+  ViolationRange at = const ViolationRange(
+    startLine: 1,
+    startColumn: 1,
+    endLine: 1,
+    endColumn: 2,
+  ),
 }) => {
   'code': code,
   'severity': severity,
@@ -87,12 +90,11 @@ Map<String, Object?> diagnostic({
   'location': {
     'file': file,
     'range': {
-      'start': {'offset': 0, 'line': line, 'column': column},
-      'end': {'offset': 1, 'line': endLine ?? line, 'column': endColumn},
+      'start': {'offset': 0, 'line': at.startLine, 'column': at.startColumn},
+      'end': {'offset': 1, 'line': at.endLine, 'column': at.endColumn},
     },
   },
-  'problemMessage': message,
-  'correctionMessage': ?correction,
+  'problemMessage': 'Something is wrong.',
 };
 
 /// A program runner that starts nothing: it answers every call with

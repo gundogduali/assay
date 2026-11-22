@@ -15,6 +15,7 @@ import 'package:test/test.dart';
 import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/json_schema.dart';
+import '../support/results.dart';
 import '../support/standard_analysis.dart';
 import '../support/temporary_project.dart';
 
@@ -131,18 +132,26 @@ void main() {
       final file = p.join(root, 'lib', 'lints.dart');
       final advisoryOnly = RecordedRuns(
         stdout: reportOf([
-          diagnostic(code: 'prefer_single_quotes', file: file, column: 18),
+          diagnostic(
+            code: 'prefer_single_quotes',
+            file: file,
+            at: rangeAt(1, 18, 2),
+          ),
         ]),
         exitCode: 1,
       );
       final withBlocking = RecordedRuns(
         stdout: reportOf([
-          diagnostic(code: 'prefer_single_quotes', file: file, column: 18),
+          diagnostic(
+            code: 'prefer_single_quotes',
+            file: file,
+            at: rangeAt(1, 18, 2),
+          ),
           diagnostic(
             code: 'unawaited_futures',
             file: file,
             severity: 'WARNING',
-            line: 2,
+            at: rangeAt(2, 1, 2),
           ),
         ]),
         exitCode: 2,
@@ -182,7 +191,7 @@ void main() {
             code: 'avoid_non_null_assertion',
             file: p.join(root, 'lib', 'violating.dart'),
             severity: 'WARNING',
-            column: 35,
+            at: rangeAt(1, 35, 2),
           ),
         ]),
         exitCode: 2,
@@ -208,22 +217,22 @@ void main() {
       final broken = p.join(root, 'lib', 'broken.dart');
       final analysis = RecordedRuns(
         stdout: reportOf([
-          diagnostic(
-            code: 'expected_token',
-            file: broken,
-            severity: 'ERROR',
-            line: 2,
-            column: 10,
-            endColumn: 11,
-            message: "Expected to find ';'.",
-          ),
+          {
+            ...diagnostic(
+              code: 'expected_token',
+              file: broken,
+              severity: 'ERROR',
+              at: rangeAt(2, 10, 11),
+            ),
+            'problemMessage': "Expected to find ';'.",
+          },
           // What the standard analysis command reports in a file that does
           // not compile is dropped like the rest.
           diagnostic(
             code: 'unawaited_futures',
             file: broken,
             severity: 'WARNING',
-            line: 4,
+            at: rangeAt(4, 1, 2),
           ),
         ]),
         exitCode: 3,
