@@ -21,8 +21,12 @@ import 'memory_project.dart';
 /// in-memory project, and whether that project uses Flutter.
 final class Placed {
   /// Creates the place at [path] of a project that uses Flutter as
-  /// [usesFlutter] says.
-  const Placed({this.path = 'lib/source.dart', this.usesFlutter});
+  /// [usesFlutter] says and holds the files [beside] the source.
+  const Placed({
+    this.path = 'lib/source.dart',
+    this.usesFlutter,
+    this.beside = const {},
+  });
 
   /// Where the source is placed in the harness's in-memory project,
   /// relative to its root; it is the file a violation carries.
@@ -33,6 +37,11 @@ final class Placed {
   /// of Flutter scope uses Flutter and the project of any other rule does
   /// not.
   final bool? usesFlutter;
+
+  /// The other files of the in-memory project: the text of each by its
+  /// path relative to the project root, with forward slashes. They are
+  /// judged like the source.
+  final Map<String, String> beside;
 }
 
 /// The violations of [rule] in [source], as assay's engine reports them.
@@ -63,6 +72,7 @@ assay:
   rules:
     ${rule.name}: ${jsonEncode(parameters)}
 ''',
+      ...placed.beside,
       placed.path: source,
     },
     rulesOn: [rule.name],

@@ -43,6 +43,76 @@ Never fail(String message) => throw message;
     ),
   );
 
+  /// The files beside the test file of a project of several files: helpers
+  /// in the test directory, the code under test, libraries outside the test
+  /// directories that can see the test framework, directly and through an
+  /// export, and a file of generated mocks.
+  const beside = {
+    'test/support/helpers.dart': '''
+import 'package:flutter_test/flutter_test.dart';
+
+void shouldBeOne(int value) => expect(value, 1);
+
+void prepare() {}
+
+final class Harness {
+  void run() {}
+
+  void call() {}
+}
+
+extension Pumps on WidgetTester {
+  Future<void> pumpApp() async {}
+}
+''',
+    'lib/counter.dart': '''
+int increment(int value) => value + 1;
+
+class Counter {
+  int value = 0;
+
+  void add() => value++;
+}
+''',
+    'tool/settling.dart': '''
+import 'package:flutter_test/flutter_test.dart';
+
+void settles(WidgetTester tester) {}
+''',
+    'tool/framework.dart': '''
+export 'package:flutter_test/flutter_test.dart';
+''',
+    'tool/driving.dart': '''
+import 'framework.dart';
+
+void drives(WidgetTester tester) {}
+''',
+    'test/source_test.mocks.dart': '''
+import 'package:memory_project/counter.dart';
+
+class MockCounter implements Counter {
+  @override
+  int value = 0;
+
+  @override
+  void add() {}
+}
+''',
+  };
+
+  /// The violations of the rule in [source], the test file of a project
+  /// that has [beside] it and resolves against a stand-in for a test
+  /// framework.
+  Future<List<ResultViolation>> violationsBeside(String source) => violationsOf(
+    rule,
+    source,
+    placed: const Placed(
+      path: 'test/source_test.dart',
+      usesFlutter: true,
+      beside: beside,
+    ),
+  );
+
   group('test_requires_assertion declares', () {
     test('that it is a blocking Dart rule', () {
       expect(rule.name, 'test_requires_assertion');
@@ -974,6 +1044,109 @@ void run(void Function() action) => action();
 ''');
 
       expect(violations, isEmpty);
+    });
+  });
+
+  group('test_requires_assertion, in a project of several files,', () {
+    group('does not report', () {
+      test('a test that calls a helper which another file of the test '
+          'directory declares, whatever it is called and whatever it does: a '
+          'function, a method, an object that is called, an extension, and a '
+          'function that is handed on', () async {
+        final violations = await violationsBeside('''
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/helpers.dart';
+
+void main() {
+  test('by a function', () {
+    shouldBeOne(1);
+  });
+  test('by a function that asserts nothing', () {
+    prepare();
+  });
+  test('by a method', () {
+    Harness().run();
+  });
+  test('by an object that is called', () {
+    final harness = Harness();
+    harness();
+  });
+  testWidgets('by an extension', (tester) async {
+    await tester.pumpApp();
+  });
+  test('handed on', () {
+    [1].forEach(shouldBeOne);
+  });
+}
+''');
+
+        expect(violations, isEmpty);
+      });
+
+      test('a test that calls a helper of a library outside the test '
+          'directories which can see a test framework, by an import of its '
+          'own or through an export', () async {
+        final violations = await violationsBeside('''
+import 'package:flutter_test/flutter_test.dart';
+
+import '../tool/driving.dart';
+import '../tool/settling.dart';
+
+void main() {
+  testWidgets('by its own import', (tester) async {
+    settles(tester);
+  });
+  testWidgets('through an export', (tester) async {
+    drives(tester);
+  });
+}
+''');
+
+        expect(violations, isEmpty);
+      });
+    });
+
+    group('reports', () {
+      test('a test that only calls what no file of the test side declares: '
+          'the code under test, the SDK, a package that is no test framework, '
+          'a function of the framework that no pattern matches, and a '
+          'generated mock', () async {
+        final violations = await violationsBeside('''
+import 'package:memory_project/counter.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'source_test.mocks.dart';
+
+void main() {
+  test('by the code under test', () {
+    increment(1);
+    Counter().add();
+  });
+  test('by the SDK', () {
+    print([3, 1].first);
+  });
+  test('by a package', () {
+    TextEditingController().clear();
+  });
+  testWidgets('by the framework', (tester) async {
+    await tester.pumpWidget('a widget');
+  });
+  test('by a generated mock', () {
+    MockCounter().add();
+  });
+}
+''');
+
+        expect(violations, [
+          reportedAt(8, 3, 'test'),
+          reportedAt(12, 3, 'test'),
+          reportedAt(15, 3, 'test'),
+          reportedAt(18, 3, 'testWidgets'),
+          reportedAt(21, 3, 'test'),
+        ]);
+      });
     });
   });
 

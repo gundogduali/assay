@@ -3,16 +3,19 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:assay/src/rules/file_helpers.dart';
+import 'package:assay/src/rules/test_side.dart';
 
 /// Decides whether code makes an assertion, itself or through the helpers of
 /// its file.
 final class AssertionReach {
   /// Creates the reach of the assertions named by [_assertions] in a file
-  /// whose helpers are [_helpers].
-  AssertionReach(this._helpers, this._assertions);
+  /// whose helpers are [_helpers] and that sees the test side as [_testSide]
+  /// says.
+  AssertionReach(this._helpers, this._assertions, this._testSide);
 
   final FileHelpers _helpers;
   final AssertionNames _assertions;
+  final TestSide _testSide;
 
   /// What each piece of code that was looked into holds. A helper is read
   /// once, however many tests name it.
@@ -37,7 +40,7 @@ final class AssertionReach {
   }
 
   _CodeSummary _summaryOf(AstNode code) {
-    final reader = _CodeReader(_helpers, _assertions, _parametersOf(code));
+    final reader = _CodeReader(this, _parametersOf(code));
     code.accept(reader);
     return (asserts: reader.asserts, helpers: reader.helpers);
   }
@@ -63,9 +66,11 @@ typedef _CodeSummary = ({bool asserts, Set<AstNode> helpers});
 
 /// Reads one piece of code, at any depth, for its [_CodeSummary].
 ///
-/// Three things in it count as an assertion: a call of a name that the
-/// assertion patterns match; a function value that the file cannot read; and
-/// a function taken out of a collection by an index.
+/// Four things in it count as an assertion: a call of a name that the
+/// assertion patterns match; a function or a method that another file of
+/// the test side declares, called or handed on, since no name tells what a
+/// helper of a project does; a function value that the file cannot read;
+/// and a function taken out of a collection by an index.
 ///
 /// A function value is what a name of a function type stands for where it
 /// is read, called or handed on: a parameter, a variable, a field or a
@@ -76,10 +81,14 @@ typedef _CodeSummary = ({bool asserts, Set<AstNode> helpers});
 /// given, a variable that is assigned elsewhere, an entry of a table of
 /// cases.
 final class _CodeReader extends RecursiveAstVisitor<void> {
-  _CodeReader(this._helpers, this._assertions, this._ownParameters);
+  _CodeReader(AssertionReach reach, this._ownParameters)
+    : _helpers = reach._helpers,
+      _assertions = reach._assertions,
+      _testSide = reach._testSide;
 
   final FileHelpers _helpers;
   final AssertionNames _assertions;
+  final TestSide _testSide;
 
   /// The parameters that the code which is read declares for itself.
   final Set<Element> _ownParameters;
@@ -108,6 +117,9 @@ final class _CodeReader extends RecursiveAstVisitor<void> {
     if (node.element != null) {
       // An object that is called like a function runs its method `call`.
       helpers.addAll(_helpers.instanceMembersNamed(_callMethod));
+      if (_testSide.declaresElsewhere(node.element?.baseElement)) {
+        asserts = true;
+      }
     } else if (name != null && _isUnread(name)) {
       // What is called is a function whatever its type says: `dynamic`.
       asserts = true;
@@ -133,6 +145,7 @@ final class _CodeReader extends RecursiveAstVisitor<void> {
   void visitSimpleIdentifier(SimpleIdentifier node) {
     helpers.addAll(_helpers.namedBy(node));
     if (_isFunction(node.staticType) && _isUnread(node)) asserts = true;
+    if (_testSide.declaresElsewhere(node.element?.baseElement)) asserts = true;
   }
 
   /// Whether [name] is read here as a parameter, a variable, a field or a

@@ -7,6 +7,7 @@ import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/assertion_reach.dart';
 import 'package:assay/src/rules/file_helpers.dart';
+import 'package:assay/src/rules/test_side.dart';
 
 /// Reports each test whose body makes no assertion.
 ///
@@ -38,8 +39,15 @@ import 'package:assay/src/rules/file_helpers.dart';
 /// function, a static method or a variable that is no instance field. A name
 /// of an instance member, and a name that does not resolve, stands for every
 /// instance member of that name in the file: which of them runs is decided
-/// by the object. The helpers of another file are not looked into; a call of
-/// one is an assertion by its name alone.
+/// by the object.
+///
+/// The helpers of another file are not looked into. A function or a method
+/// that another file of the test side declares counts as an assertion where
+/// the body calls it or hands it on, whatever it is called: no name tells
+/// what the helper of a project does. The test side is what [TestSide] says:
+/// the libraries in a test directory and those that can see a test
+/// framework. A call into any other code, the code under test, the SDK, a
+/// package, a test framework itself, is an assertion by its name alone.
 ///
 /// The body makes an assertion, too, when it reads a function value that the
 /// file cannot read, by calling it or by handing it on: a parameter of a
@@ -109,6 +117,7 @@ final class TestRequiresAssertion extends Rule {
         assertions: AssertionReach(
           FileHelpers.of(unit.unit),
           AssertionNames(parameters.valueOf(assertionPatterns)),
+          TestSide(unit.unit.declaredFragment),
         ),
       ),
     );

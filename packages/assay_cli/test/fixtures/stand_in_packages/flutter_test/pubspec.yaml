@@ -1,0 +1,9 @@
+name: flutter_test
+description: >-
+  A stand-in for the testing library of Flutter: the declarations assay's
+  rules look at, so that a test of a rule can resolve against a test
+  framework without the Flutter SDK.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
