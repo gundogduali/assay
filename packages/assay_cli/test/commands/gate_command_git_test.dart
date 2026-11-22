@@ -332,6 +332,66 @@ void main() {
     });
   });
 
+  group('gate --scope changed, for a session that was first observed when '
+      'the project was in no repository,', () {
+    test('still takes the changed files from the session ledger once the '
+        'project is a repository and everything is committed: the commit '
+        'that is checked out is never what such a session is compared '
+        'with, and the person is warned', () async {
+      final root = await temporaryProject({
+        'analysis_options.yaml': adoptsCore,
+        'lib/clean.dart': 'int one() => 1;\n',
+      });
+      writeFile(root, 'lib/added.dart', assertion);
+      recordFileTouch(
+        projectRoot: root,
+        touch: FileTouch(
+          session: _session,
+          file: p.join(root, 'lib', 'added.dart'),
+          change: const FileWritten(existedBefore: false),
+        ),
+        means: ObservationMeans(
+          configurationMark: markOf(root),
+          now: () => theDayOfTheGate,
+          git: hermeticGit,
+        ),
+      );
+      final before = await runGate(root, _ofSession);
+      ThrowawayRepository.at(root).commit('Everything, the violation too');
+
+      final run = await runGate(root, _ofSession);
+      final hook = await runGate(root, [
+        '--agent',
+        'claude-code',
+      ], input: claudeCodeTurnEndInput());
+
+      expect(before.exitCode, 1);
+      expect(before.err, isEmpty);
+      expect(run.exitCode, 1);
+      expect(filesOf(run.result), ['lib/added.dart judged changed']);
+      expect(violationsOf(run.result), [
+        'blocking assay avoid_non_null_assertion lib/added.dart:1:35',
+      ]);
+      expect(
+        run.err,
+        'warning: the session `abc123` was first observed when git had '
+        'nothing to say about this project, so its changed files are still '
+        'taken from the session ledger of the session `abc123`, which does '
+        'not see a file that a shell command wrote. A session that starts '
+        'now is compared with git.\n',
+      );
+      expect(
+        unbroken(fullReportOf(root, _report)),
+        contains(
+          'Changed files: from the session ledger of the session `abc123`, '
+          'as git had nothing to say about the project when the session '
+          'was first observed. 1 changed, ',
+        ),
+      );
+      expect(hook.result, containsPair('decision', 'block'));
+    });
+  });
+
   group('gate --scope changed, when git does not say which files '
       'changed,', () {
     test('exits with 3: no answer of git is never taken for no changed '

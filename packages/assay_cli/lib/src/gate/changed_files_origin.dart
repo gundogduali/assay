@@ -25,9 +25,11 @@ typedef ChangedFilesOrigin = ({
 ///
 /// They come from git where the project is in a repository: what differs
 /// from the session base of [session], and from the commit that is checked
-/// out where there is no session base. Where git has nothing to say about
-/// the project, and had nothing to say when the session was first
-/// observed, they come from the session ledger of [session].
+/// out where no session is known. A session that has no session base, since
+/// git had nothing to say about the project when it was first observed, is
+/// never compared with the commit that is checked out: every commit would
+/// move the comparison, and what the session wrote before it would pass. Its
+/// changed files come from its session ledger, also once git answers.
 ///
 /// Throws a [NoChangeToJudge] when nothing says what the change is, and a
 /// [GitFailure] when git has nothing to say about the project of a session
@@ -40,44 +42,43 @@ ChangedFilesOrigin changedFilesOriginOf(
 }) {
   final sessionBase = session?.observation.base;
   final fromGit = GitChangedFiles.of(project.root, base: sessionBase, git: git);
+  if (session != null && sessionBase == null) {
+    return fromGit == null
+        ? _fromTheLedger(project, session.id, _repositoryAbove(project.root))
+        : _fromTheLedgerStill(project, session.id);
+  }
   if (fromGit != null) {
     return (
       source: fromGit,
-      from: _fromGit(fromGit.base.commit, sessionBase, session?.id),
+      from: _fromGit(fromGit.base.commit, session?.id),
       warning: null,
     );
   }
   final repository = _repositoryAbove(project.root);
-  if (session == null) throw _nothingSaysWhatChanged(repository);
-  if (sessionBase != null) {
-    throw _gitAnswersNoLonger(session.id, sessionBase, repository);
+  if (session == null || sessionBase == null) {
+    throw _nothingSaysWhatChanged(repository);
   }
-  return _fromTheLedger(project, session.id, repository);
+  throw _gitAnswersNoLonger(session.id, sessionBase, repository);
 }
 
 /// In words, that the changed files come from git, compared with [commit],
-/// what the source from git compares with: the session base [sessionBase]
-/// of [session], or the commit that is checked out where there is none.
-String _fromGit(String? commit, SessionBase? sessionBase, String? session) {
-  final whose = session == null
-      ? 'no session is known'
-      : 'the session `$session` has no session base';
-  return switch ((sessionBase, commit)) {
-    (_?, final commit?) =>
-      'from git, compared with the session base ${ConsoleStyle.shortCommit(commit)} of '
-          'the session `$session`',
-    (_?, null) =>
-      'from git, in a repository that had no commit when the session '
-          '`$session` was first observed, so every file counts as '
-          'changed',
-    (null, final commit?) =>
-      'from git, compared with the commit that is checked out, '
-          '${ConsoleStyle.shortCommit(commit)}, as $whose',
-    (null, null) =>
-      'from git, in a repository with no commit, so every file counts '
-          'as changed, as $whose',
-  };
-}
+/// what the source from git compares with: the session base of [session],
+/// or the commit that is checked out where no session is known.
+String _fromGit(String? commit, String? session) => switch ((session, commit)) {
+  (final session?, final commit?) =>
+    'from git, compared with the session base '
+        '${ConsoleStyle.shortCommit(commit)} of the session `$session`',
+  (final session?, null) =>
+    'from git, in a repository that had no commit when the session '
+        '`$session` was first observed, so every file counts as '
+        'changed',
+  (null, final commit?) =>
+    'from git, compared with the commit that is checked out, '
+        '${ConsoleStyle.shortCommit(commit)}, as no session is known',
+  (null, null) =>
+    'from git, in a repository with no commit, so every file counts '
+        'as changed, as no session is known',
+};
 
 /// What is thrown where git has nothing to say about the project and no
 /// session is known: [repository] is the `.git` the project looks to be
@@ -144,6 +145,26 @@ ChangedFilesOrigin _fromTheLedger(
               'nothing to say about this project, so the changed files '
               'are taken from $ledger, which does not see a file that a '
               'shell command wrote. $_seeWhy',
+  );
+}
+
+/// The changed files of the session [session] in [project] as its session
+/// ledger gives them, although git answers now: the session was first
+/// observed when git had nothing to say about the project, so it has no
+/// session base that git could compare with. The person is warned of what
+/// the ledger does not see.
+ChangedFilesOrigin _fromTheLedgerStill(Project project, String session) {
+  final ledger = 'the session ledger of the session `$session`';
+  return (
+    source: LedgerChangedFiles.of(project.root, session: session),
+    from:
+        'from $ledger, as git had nothing to say about the project when '
+        'the session was first observed',
+    warning:
+        'warning: the session `$session` was first observed when git had '
+        'nothing to say about this project, so its changed files are still '
+        'taken from $ledger, which does not see a file that a shell command '
+        'wrote. A session that starts now is compared with git.',
   );
 }
 

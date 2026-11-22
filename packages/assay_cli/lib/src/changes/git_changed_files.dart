@@ -32,8 +32,9 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// back to the session ledger.
   ///
   /// [base] is the session base of the session whose change is judged.
-  /// Without one, for a session with no recorded session base, it is the
-  /// commit that is checked out now.
+  /// Without one it is the commit that is checked out now, which is what a
+  /// judgement outside a session compares with, and what a session takes
+  /// for its session base when it is first observed.
   ///
   /// There is no source when [projectRoot] is not in the working tree of a
   /// repository, when git cannot be run, and when the repository the
