@@ -1,3 +1,4 @@
+import 'package:args/args.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/baseline/baseline_matching.dart';
@@ -51,51 +52,7 @@ final class CheckCommand extends AssayCommand {
     final project = Project(environment.workingDirectory);
     try {
       versionAgreementWith(project);
-      final paths = [for (final path in arguments.rest) _pathOf(path, project)];
-      final file = BaselineFile(project.root);
-      final (:baseline, :errors) = arguments.flag(_noBaselineFlag)
-          ? (baseline: null, errors: const <ResultConfigurationError>[])
-          : readBaseline(file);
-      // A configuration in error is judged like any other: the engine then
-      // judges nothing, and the result names the configuration errors. A
-      // baseline file that cannot be read is one of them.
-      final judged = await Engine(rules: environment.rules).judge(
-        project,
-        project.readConfiguration(environment.rules),
-        paths: paths,
-        command: name,
-        otherConfigurationErrors: errors,
-      );
-      if (baseline == null || judged.configuration.errors.isNotEmpty) {
-        return writeReports(judged, targets, project);
-      }
-
-      final match = matchBaseline(
-        baseline,
-        baselineRunOf(
-          judged,
-          baseline: baseline,
-          project: project,
-          judgesRule: ownEngineJudges,
-          paths: paths,
-        ),
-      );
-      // The baseline shrinks by itself: what no longer matches goes as the
-      // command runs. When the file cannot be written, nothing was removed.
-      final shrunk = baseline.without(match.noLongerMatching);
-      final failure = shrunk.size == baseline.size
-          ? null
-          : writeBaseline(file, shrunk);
-      final left = failure == null ? shrunk : baseline;
-      final result = judged.withBaseline(
-        ResultBaseline(
-          file: Baseline.fileName,
-          size: left.size,
-          removedNow: baseline.size - left.size,
-          growth: left.growth,
-          known: match.known,
-        ),
-      );
+      final (:result, :failure) = await _judged(project, arguments);
       final exitCode = writeReports(result, targets, project);
       if (failure == null) return exitCode;
       environment.err.writeln(failure);
@@ -107,6 +64,74 @@ final class CheckCommand extends AssayCommand {
     } finally {
       await project.dispose();
     }
+  }
+
+  /// Judges [project], or the paths that [arguments] name in it, against
+  /// its baseline unless [arguments] say to leave the baseline out. With
+  /// the result comes what to tell the person when the baseline file could
+  /// not be written, or `null`.
+  Future<({AssayResult result, String? failure})> _judged(
+    Project project,
+    ArgResults arguments,
+  ) async {
+    final paths = [for (final path in arguments.rest) _pathOf(path, project)];
+    final file = BaselineFile(project.root);
+    final (:baseline, :errors) = arguments.flag(_noBaselineFlag)
+        ? (baseline: null, errors: const <ResultConfigurationError>[])
+        : readBaseline(file);
+    // A configuration in error is judged like any other: the engine then
+    // judges nothing, and the result names the configuration errors. A
+    // baseline file that cannot be read is one of them.
+    final judged = await Engine(rules: environment.rules).judge(
+      project,
+      project.readConfiguration(environment.rules),
+      paths: paths,
+      command: name,
+      otherConfigurationErrors: errors,
+    );
+    if (baseline == null || judged.configuration.errors.isNotEmpty) {
+      return (result: judged, failure: null);
+    }
+    final match = matchBaseline(
+      baseline,
+      baselineRunOf(
+        judged,
+        baseline: baseline,
+        project: project,
+        judgesRule: ownEngineJudges,
+        paths: paths,
+      ),
+    );
+    final (:state, :failure) = _shrunk(file, baseline, match);
+    return (result: judged.withBaseline(state), failure: failure);
+  }
+
+  /// Removes from [file] the entries of [baseline] that no longer match, as
+  /// [match] names them, and gives the state of the baseline after that.
+  ///
+  /// The baseline shrinks by itself: what no longer matches goes as the
+  /// command runs. When the file cannot be written, nothing was removed,
+  /// and what to tell the person comes with the state.
+  ({ResultBaseline state, String? failure}) _shrunk(
+    BaselineFile file,
+    Baseline baseline,
+    BaselineMatch match,
+  ) {
+    final shrunk = baseline.without(match.noLongerMatching);
+    final failure = shrunk.size == baseline.size
+        ? null
+        : writeBaseline(file, shrunk);
+    final left = failure == null ? shrunk : baseline;
+    return (
+      state: ResultBaseline(
+        file: Baseline.fileName,
+        size: left.size,
+        removedNow: baseline.size - left.size,
+        growth: left.growth,
+        known: match.known,
+      ),
+      failure: failure,
+    );
   }
 
   /// The absolute path of [path], a path the command was given.
