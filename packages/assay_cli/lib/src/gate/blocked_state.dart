@@ -61,10 +61,6 @@ final class BlockedState {
           'result',
           'The result is not one of the gate.',
         ));
-    final notJudged = {
-      for (final file in result.files)
-        if (file.status == FileStatus.notJudged && file.changed) file.path,
-    };
     // Every part is a JSON value, so that no text in one part can be taken
     // for the end of it, and each list is in an order of its own making.
     final form = jsonEncode({
@@ -74,36 +70,60 @@ final class BlockedState {
           [path, content],
       ]),
       'deletedFiles': _sorted(deletedFiles),
-      'failedBecause': _sorted([
-        for (final reason in gate.failedBecause) reason.key,
-      ]),
-      'configurationErrors': _sorted([
-        for (final error in result.configuration.errors)
-          [error.file, error.key, error.message],
-      ]),
-      'compileErrors': _sorted([
-        for (final error in result.compileErrors)
-          if (notJudged.contains(error.file))
-            [error.file, ..._placeOf(error.range), error.code, error.message],
-      ]),
-      'blockingViolations': _sorted([
-        for (final violation in result.violations)
-          if (violation.tier == Tier.blocking &&
-              violation.source != ViolationSource.crossFile)
-            [
-              violation.fingerprint.published,
-              violation.rule,
-              violation.file,
-              ..._placeOf(violation.range),
-            ],
-      ]),
-      'baselineGrowth': _sorted([
-        for (final entry in gate.baselineGrowth)
-          [entry.fingerprint.published, entry.addedIn],
-      ]),
+      ..._whatFails(result, gate),
     });
     return BlockedState._('${sha256.convert(utf8.encode(form))}');
   }
+
+  /// What made the gate fail with [result], whose details as a result of
+  /// the gate are [gate], each part by its name in the form the digest is
+  /// made of.
+  static Map<String, List<String>> _whatFails(
+    AssayResult result,
+    GateDetails gate,
+  ) => {
+    'failedBecause': _sorted([
+      for (final reason in gate.failedBecause) reason.key,
+    ]),
+    'configurationErrors': _sorted([
+      for (final error in result.configuration.errors)
+        [error.file, error.key, error.message],
+    ]),
+    'compileErrors': _sorted(_compileErrorsOf(result)),
+    'blockingViolations': _sorted(_blockingViolationsOf(result)),
+    'baselineGrowth': _sorted([
+      for (final entry in gate.baselineGrowth)
+        [entry.fingerprint.published, entry.addedIn],
+    ]),
+  };
+
+  /// The compile errors of the changed files of [result] that are not
+  /// judged.
+  static List<List<Object>> _compileErrorsOf(AssayResult result) {
+    final notJudged = {
+      for (final file in result.files)
+        if (file.status == FileStatus.notJudged && file.changed) file.path,
+    };
+    return [
+      for (final error in result.compileErrors)
+        if (notJudged.contains(error.file))
+          [error.file, ..._placeOf(error.range), error.code, error.message],
+    ];
+  }
+
+  /// The blocking violations of [result], each by its fingerprint and its
+  /// place.
+  static List<List<Object>> _blockingViolationsOf(AssayResult result) => [
+    for (final violation in result.violations)
+      if (violation.tier == Tier.blocking &&
+          violation.source != ViolationSource.crossFile)
+        [
+          violation.fingerprint.published,
+          violation.rule,
+          violation.file,
+          ..._placeOf(violation.range),
+        ],
+  ];
 
   /// The state the per-session store keeps in [state], the state of a
   /// session, or `null`: the agent of the session was not blocked yet, or
