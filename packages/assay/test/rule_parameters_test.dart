@@ -12,6 +12,11 @@ void main() {
     defaultValue: false,
     description: 'Whether a final variable is allowed.',
   );
+  const allowed = NumberListRuleParameter(
+    name: 'allowed',
+    defaultValue: [0, 1],
+    description: 'The numbers that are allowed.',
+  );
   const schema = RuleParameterSchema([markers, allowFinal]);
 
   group('a rule parameter schema', () {
@@ -47,6 +52,8 @@ void main() {
     test('takes a value of its own kind', () {
       expect(allowFinal.parse(true), isTrue);
       expect(markers.parse(['FIXME', 'HACK']), ['FIXME', 'HACK']);
+      expect(allowed.parse([-1, 0.5, 100]), [-1, 0.5, 100]);
+      expect(allowed.parse(const <Object?>[]), isEmpty);
     });
 
     test('takes no value of another kind', () {
@@ -54,11 +61,16 @@ void main() {
       expect(allowFinal.parse(null), isNull);
       expect(markers.parse('FIXME'), isNull);
       expect(markers.parse(['FIXME', 3]), isNull);
+      expect(allowed.parse(3), isNull);
+      expect(allowed.parse([1, '2']), isNull);
+      expect(allowed.parse([1, true]), isNull);
+      expect(allowed.parse([1, null]), isNull);
     });
 
     test('says in words what kind of value it takes', () {
       expect(allowFinal.valueKind, 'true or false');
       expect(markers.valueKind, 'a list of strings');
+      expect(allowed.valueKind, 'a list of numbers');
     });
   });
 
@@ -83,6 +95,18 @@ void main() {
       expect(parameters.exclude, ['lib/legacy/**']);
       expect(parameters.valueOf(markers), ['FIXME']);
       expect(parameters.valueOf(allowFinal), isFalse);
+    });
+
+    test('hold a list of numbers as it was chosen', () {
+      const numbers = RuleParameterSchema([allowed]);
+
+      expect(RuleParameters(numbers).valueOf(allowed), [0, 1]);
+      expect(
+        RuleParameters(numbers, const {
+          'allowed': [-1, 0.5, 100],
+        }).valueOf(allowed),
+        [-1, 0.5, 100],
+      );
     });
 
     test('refuse a name the schema does not have', () {

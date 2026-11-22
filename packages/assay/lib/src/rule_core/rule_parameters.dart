@@ -64,6 +64,27 @@ final class StringListRuleParameter extends RuleParameter<List<String>> {
   }
 }
 
+/// A rule parameter that is a list of numbers, whole or not, such as the
+/// numbers a rule allows.
+final class NumberListRuleParameter extends RuleParameter<List<num>> {
+  /// Creates a number-list rule parameter.
+  const NumberListRuleParameter({
+    required super.name,
+    required super.defaultValue,
+    required super.description,
+  });
+
+  @override
+  String get valueKind => 'a list of numbers';
+
+  @override
+  List<num>? parse(Object? raw) {
+    if (raw is! List<Object?>) return null;
+    final numbers = raw.whereType<num>().toList(growable: false);
+    return numbers.length == raw.length ? List.unmodifiable(numbers) : null;
+  }
+}
+
 /// The rule parameters a rule has: the two common ones, which every rule has,
 /// followed by the rule's own.
 @immutable
