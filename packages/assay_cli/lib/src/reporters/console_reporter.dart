@@ -16,6 +16,8 @@ import 'package:assay_cli/src/result/result.dart';
 /// - the configuration errors, each with its file and its key;
 /// - the files that are not judged, each with its compile errors;
 /// - the files with violations, each violation by its place and its rule;
+/// - one line with the number of the violations that the baseline knows
+///   and the report does not list, and with where they are listed;
 /// - the rules that are violated, each once, with how often and in which
 ///   tier, and with its message and its how-to-fix text;
 /// - for the project judgement of the gate against a baseline: the size of
@@ -31,12 +33,19 @@ import 'package:assay_cli/src/result/result.dart';
 ///   baseline when it removed anything and no block above says it.
 ///
 /// A result judged against a baseline lists the violations the baseline
-/// does not hold; those it holds are counted in the verdict line. The full
-/// report of the gate lists them as well, each marked.
+/// does not let pass. Those it knows and lets pass are counted, in the line
+/// below the list and in the verdict line, and are not printed one by one:
+/// the line names the full report for a result of the gate, and the command
+/// that lists them for any other. At turn end the baseline does not apply
+/// to a changed file, so nothing is left out there: a violation it knows
+/// stays in the list, with what the gate says of it.
+///
+/// The full report of the gate, which [ConsoleReporter.fullReport] writes,
+/// lists every violation, each one the baseline knows marked, and has no
+/// such line: nothing in it is cut.
 ///
 /// A result of the gate names its scope in the first line, and the project
-/// judgement closes with a line on the files that no turn touched. The
-/// report of the gate is its full report: nothing in it is cut.
+/// judgement closes with a line on the files that no turn touched.
 ///
 /// A block with nothing in it is left out, so a clean project is the first
 /// line and the verdict. The message and the how-to-fix text of a rule are
@@ -48,10 +57,22 @@ import 'package:assay_cli/src/result/result.dart';
 final class ConsoleReporter implements Reporter {
   /// Creates the reporter. It writes in [style], which is the plain form
   /// unless given.
-  const ConsoleReporter({this.style = ConsoleStyle.plain});
+  const ConsoleReporter({this.style = ConsoleStyle.plain})
+    : _listsKnown = false;
+
+  /// Creates the reporter of the full report of the gate: it lists the
+  /// violations the baseline knows with the others, each marked, and writes
+  /// in the plain form.
+  const ConsoleReporter.fullReport()
+    : style = ConsoleStyle.plain,
+      _listsKnown = true;
 
   /// The marks and the colour the text is drawn with.
   final ConsoleStyle style;
+
+  /// Whether the report lists the violations that the baseline knows and
+  /// lets pass.
+  final bool _listsKnown;
 
   /// The column in which the chip of a file stands, unless the path of the
   /// file reaches it.
@@ -76,6 +97,7 @@ final class ConsoleReporter implements Reporter {
           ),
       for (final MapEntry(key: file, value: inFile) in byFile.entries)
         _violationsIn(file, inFile, legend, result),
+      ?_knownNotListed(result),
       ?_rules(legend),
       if (result.gate case final gate?) ...[
         ?_baselineOfTheProject(result),
@@ -209,16 +231,32 @@ final class ConsoleReporter implements Reporter {
   static Set<Fingerprint> _knownWhereTheBaselineApplies(AssayResult result) =>
       result.scope == ResultScope.changed ? const {} : result.inBaseline;
 
-  /// The violations of [result] that the report lists. The full report of
-  /// the gate lists every one. Any other command honours the baseline by
-  /// listing what the baseline does not hold: the violations it holds are
-  /// counted in the verdict line and are not printed one by one.
-  static Iterable<ResultViolation> _listed(AssayResult result) =>
-      result.gate != null
-      ? result.violations
-      : result.violations.where(
-          (violation) => !result.inBaseline.contains(violation.fingerprint),
-        );
+  /// The violations of [result] that the report lists: every one in the
+  /// full report of the gate, and else those that the baseline does not
+  /// let pass.
+  Iterable<ResultViolation> _listed(AssayResult result) {
+    if (_listsKnown) return result.violations;
+    final known = _knownWhereTheBaselineApplies(result);
+    return result.violations.where(
+      (violation) => !known.contains(violation.fingerprint),
+    );
+  }
+
+  /// The line on the violations of [result] that the baseline knows and the
+  /// report does not list, or `null` when it leaves none out: their number,
+  /// and where they are listed. That is the full report for a result of the
+  /// gate, and for any other the command that judges without the baseline.
+  String? _knownNotListed(AssayResult result) {
+    final known = _knownWhereTheBaselineApplies(result).length;
+    if (_listsKnown || known == 0) return null;
+    final count = ConsoleStyle.count(known, 'known violation');
+    final listed = switch (result.gate) {
+      final gate? => 'listed in ${gate.reportPath}',
+      null => 'listed by `assay ${result.command} --no-baseline`',
+    };
+    return '${style.yellow('${style.noticeMark} $count')}  '
+        '${style.joined([inBaseline, listed])}';
+  }
 
   /// What the gate says of [violation] in particular, in its row.
   static List<String> _marksOf(ResultViolation violation, AssayResult result) {

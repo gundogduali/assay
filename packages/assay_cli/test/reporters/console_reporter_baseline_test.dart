@@ -9,12 +9,15 @@ void main() {
 
   group('the console report of a check against a baseline', () {
     test('lists the violations the baseline does not hold, counts those it '
-        'holds apart, and says what the run removed from it', () {
+        'holds in one line below the list, which names the command that '
+        'lists them, and says what the run removed from it', () {
       expect(plain.report(resultAgainstBaseline()), '''
 assay check * core * 2 rules * 2 files
 
 lib/new.dart                             [1]
   x 12:9  avoid_dynamic
+
+! 2 known violations  in the baseline * listed by `assay check --no-baseline`
 
 Rules
   avoid_dynamic  [x1 blocking]
@@ -28,7 +31,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files * 2 in the baseline
     });
 
     test('passes when the baseline holds every blocking violation, and '
-        'lists nothing', () {
+        'lists none', () {
       final all = resultAgainstBaseline();
       final baseline = all.baseline!;
 
@@ -51,8 +54,39 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files * 2 in the baseline
       expect(text, '''
 assay check * core * 1 rule * 2 files
 
+! 2 known violations  in the baseline * listed by `assay check --no-baseline`
+
 ok PASS  0 blocking * 0 advisory * 0 of 2 files * 2 in the baseline
 ''');
+    });
+
+    test('has no line on what the baseline holds when it holds none of '
+        'the violations', () {
+      final all = resultAgainstBaseline();
+      final baseline = all.baseline!;
+
+      final text = plain.report(
+        resultOf(
+          files: all.files,
+          violations: all.violations.take(1).toList(),
+          baseline: ResultBaseline(
+            file: baseline.file,
+            size: 0,
+            removedNow: 0,
+            growth: const [],
+            known: const [],
+          ),
+        ),
+      );
+
+      expect(text, isNot(contains('known violation')));
+      expect(
+        text,
+        endsWith('''
+x FAIL  1 blocking * 0 advisory * 1 of 2 files
+  Next: fix the blocking violations, then run `assay check` again.
+'''),
+      );
     });
 
     test('counts the entries it removed in the plural', () {
@@ -80,11 +114,20 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
       );
     });
 
-    test('draws the same lines for a terminal', () {
+    test('draws the same lines for a terminal, and the line on what the '
+        'baseline holds as a warning: the mark and the count in the colour '
+        'of what makes nothing fail', () {
       final text = const ConsoleReporter(
         style: ConsoleStyle.terminal,
       ).report(resultAgainstBaseline());
 
+      expect(
+        text,
+        contains(
+          '\n\n\x1B[33m! 2 known violations\x1B[0m  in the baseline · listed '
+          'by `assay check --no-baseline`\n\n',
+        ),
+      );
       expect(
         withoutColour(text),
         endsWith('''

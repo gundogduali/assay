@@ -704,7 +704,7 @@ Baseline  [1 entry]
   growth records:
     1  2026-11-22T10:00:00Z  2 added
 
-ok PASS  0 blocking * 0 advisory * 1 of 4 files * 1 in the baseline
+ok PASS  0 blocking * 0 advisory * 0 of 4 files * 1 in the baseline
 '''),
       );
     });

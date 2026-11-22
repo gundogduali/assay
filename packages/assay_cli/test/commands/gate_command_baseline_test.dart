@@ -413,12 +413,46 @@ Baseline  [1 entry]
   growth records:
     1  2026-11-20T12:00:00Z  2 added
 
-ok PASS  0 blocking * 0 advisory * 1 of 3 files * 1 in the baseline
+ok PASS  0 blocking * 0 advisory * 0 of 3 files * 1 in the baseline
 '''),
       );
       expect(
         fullReportOf(root, '.dart_tool/assay/reports/gate-project.txt'),
         contains('Baseline  [1 entry]\n'),
+      );
+    });
+
+    test('leaves the known violations out of what it prints and counts '
+        'them in one line, which names the full report, and lists each of '
+        'them in the full report, marked', () async {
+      final run = await _gate(root, const []);
+
+      expect(run.exitCode, 0);
+      expect(
+        run.out,
+        startsWith('''
+assay gate * core * 5 rules * 3 files in the whole project
+
+! 2 known violations  in the baseline * listed in .dart_tool/assay/reports/gate-project.txt
+
+Baseline  [2 entries]
+'''),
+      );
+      final report = fullReportOf(
+        root,
+        '.dart_tool/assay/reports/gate-project.txt',
+      );
+      expect(report, isNot(contains('known violation')));
+      expect(
+        report,
+        stringContainsInOrder([
+          'lib/old.dart',
+          'avoid_non_null_assertion  [in the baseline]\n',
+          'lib/saving.dart',
+          'unawaited_futures  [in the baseline]\n',
+          'ok PASS  0 blocking * 0 advisory * 2 of 3 files * 2 in the '
+              'baseline\n',
+        ]),
       );
     });
 
@@ -467,7 +501,7 @@ ok PASS  0 blocking * 0 advisory * 1 of 3 files * 1 in the baseline
             'assay could not write the baseline to `assay_baseline.json`: ',
           ),
           endsWith(
-            'ok PASS  0 blocking * 0 advisory * 1 of 3 files * 1 in the '
+            'ok PASS  0 blocking * 0 advisory * 0 of 3 files * 1 in the '
             'baseline\n',
           ),
         ),
@@ -530,7 +564,7 @@ Baseline growth  [1]
   growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added
     lib/new.dart: avoid_non_null_assertion
 
-ok PASS  0 blocking * 0 advisory * 3 of 4 files * 3 in the baseline
+ok PASS  0 blocking * 0 advisory * 0 of 4 files * 3 in the baseline
 '''),
       );
     });
