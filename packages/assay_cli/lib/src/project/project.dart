@@ -156,18 +156,20 @@ final class Project {
       pathContext.join(packageRoot, 'pubspec.yaml'),
     );
     try {
-      final content = loadYaml(pubspec.readAsStringSync());
-      if (content case YamlMap(
-        value: {'name': Preset.package, 'version': final String version},
-      )) {
-        return version;
-      }
+      return switch (loadYaml(pubspec.readAsStringSync())) {
+        YamlMap(
+          value: {'name': Preset.package, 'version': final String version},
+        ) =>
+          version,
+        _ => null,
+      };
     } on FileSystemException {
       // No pubspec to read a version from.
+      return null;
     } on YamlException {
       // A pubspec that is not YAML states no version.
+      return null;
     }
-    return null;
   }
 
   /// The path of the file at [address], or `null` when the address is of no

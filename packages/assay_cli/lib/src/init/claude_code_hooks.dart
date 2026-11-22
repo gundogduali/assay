@@ -263,16 +263,17 @@ HookWiring wireHooks(
   for (final hook in missing) {
     edited = _JsonText(edited).withGroupOf(hook);
   }
-  try {
-    if (sameInOrder(jsonDecode(edited), expected)) {
-      return HooksWired(edited, added: missing);
-    }
-  } on FormatException {
-    // What was written is no JSON: refused below.
-  }
-  return const HookWiringRefused(
+  const refused = HookWiringRefused(
     'the hooks cannot be written into it without the risk of losing content',
   );
+  try {
+    return sameInOrder(jsonDecode(edited), expected)
+        ? HooksWired(edited, added: missing)
+        : refused;
+  } on FormatException {
+    // What was written is no JSON.
+    return refused;
+  }
 }
 
 Map<String, Object?> _copyOfObject(Map<String, Object?> object) => {
