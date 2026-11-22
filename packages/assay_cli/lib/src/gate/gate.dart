@@ -2,6 +2,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/configuration_changes.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
+import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/changed_files_origin.dart';
@@ -93,8 +94,7 @@ final class Gate {
     final judged = await _engines.judge(
       project,
       configuration,
-      command: command,
-      otherConfigurationErrors: errors,
+      command: JudgingCommand(command, otherConfigurationErrors: errors),
     );
     final analysis = judged.merged();
     final consulted = baseline == null || !judged.ran
@@ -279,10 +279,11 @@ final class Gate {
     final engines = await _engines.judge(
       project,
       configuration,
-      command: command,
-      files: changes?.judged ?? const [],
-      notJudged: changes?.notJudged ?? const [],
-      otherConfigurationErrors: errors,
+      command: JudgingCommand(command, otherConfigurationErrors: errors),
+      only: FilesToJudge(
+        changes?.judged ?? const [],
+        notJudged: changes?.notJudged ?? const [],
+      ),
     );
     final analysis = engines.merged();
     return JudgedChange(

@@ -8,6 +8,24 @@ import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
 import 'package:assay_cli/src/second_engine/second_engine_outcome.dart';
+import 'package:meta/meta.dart';
+
+/// The files of a project that both engines are run on, where they are not
+/// run on the whole of it.
+@immutable
+final class FilesToJudge {
+  /// Creates the files to judge: [files], each a path relative to the
+  /// project root with forward slashes, and beside them the files that no
+  /// engine can be run on, of each of which [notJudged] says why it is not
+  /// judged.
+  const FilesToJudge(this.files, {this.notJudged = const []});
+
+  /// The files the engines are run on.
+  final List<String> files;
+
+  /// Why each file that no engine could be run on is not judged.
+  final List<CompileError> notJudged;
+}
 
 /// The two engines of the gate, run side by side on a project:
 /// assay's own engine for assay's rules, and the standard analysis command
@@ -31,18 +49,12 @@ final class BothEngines {
 
   final SecondEngine Function(RuleRegistry rules) _secondEngine;
 
-  /// Runs both engines on [project] under [configuration], for the command
-  /// named [command]: on the whole project, or on [files] only, each a path
-  /// relative to the project root with forward slashes. [notJudged] says
-  /// of each file that no engine could be run on why it is not judged.
-  ///
-  /// [otherConfigurationErrors] are the configuration errors that something
-  /// else than the configuration reader found, such as a baseline file that
-  /// cannot be read.
+  /// Runs both engines on [project] under [configuration], for [command]:
+  /// on the whole project, or on the files of [only].
   ///
   /// No engine is run under a configuration in error, where nothing can be
-  /// judged reliably, and none where [files] is empty: both engines take no
-  /// file to mean the whole project.
+  /// judged reliably, and none where [only] holds no file: both engines
+  /// take no file to mean the whole project.
   ///
   /// Throws the [SecondEngineFailure] of a standard analysis command that
   /// could not be run or did not end within its time limit: nothing is
@@ -50,27 +62,19 @@ final class BothEngines {
   Future<BothEnginesRun> judge(
     Project project,
     Configuration configuration, {
-    required String command,
-    List<String>? files,
-    List<CompileError> notJudged = const [],
-    List<ResultConfigurationError> otherConfigurationErrors = const [],
+    required JudgingCommand command,
+    FilesToJudge? only,
   }) async {
     final engine = Engine(rules: rules);
+    final files = only?.files;
     final resultConfiguration = engine.configurationOf(
       project,
       configuration,
-      otherConfigurationErrors: otherConfigurationErrors,
+      otherConfigurationErrors: command.otherConfigurationErrors,
     );
     if (resultConfiguration.errors.isNotEmpty ||
         (files != null && files.isEmpty)) {
-      return BothEnginesRun._(
-        notJudged: notJudged,
-        own: AssayResult.ofNoFile(
-          command: command,
-          scope: ResultScope.project,
-          configuration: resultConfiguration,
-        ),
-      );
+      return BothEnginesRun._notRun(command, resultConfiguration, only);
     }
 
     // Side by side: the standard analysis command runs in a process of its
@@ -100,7 +104,7 @@ final class BothEngines {
       own,
       await started.outcome,
       ownEngine: took,
-      notJudged: notJudged,
+      notJudged: only?.notJudged ?? const [],
     );
   }
 
@@ -134,6 +138,22 @@ final class BothEnginesRun {
     this.ownEngine = Duration.zero,
     this.notJudged = const [],
   });
+
+  /// What a run found in which no engine was run, for [command] under
+  /// [configuration]: the result of a judgement of no file, and why each
+  /// file of [only] that no engine could be run on is not judged.
+  BothEnginesRun._notRun(
+    JudgingCommand command,
+    ResultConfiguration configuration,
+    FilesToJudge? only,
+  ) : this._(
+        notJudged: only?.notJudged ?? const [],
+        own: AssayResult.ofNoFile(
+          command: command.name,
+          scope: ResultScope.project,
+          configuration: configuration,
+        ),
+      );
 
   /// What the two engines found: [own] is what assay's own engine found in
   /// the time [ownEngine], and [second] what the standard analysis command

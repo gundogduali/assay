@@ -79,7 +79,10 @@ void main() {
         final result = await Engine(rules: rules).judge(
           project,
           configuration,
-          otherConfigurationErrors: const [unreadableBaseline],
+          command: const JudgingCommand(
+            'check',
+            otherConfigurationErrors: [unreadableBaseline],
+          ),
         );
 
         expect(configuration.hasErrors, isFalse);

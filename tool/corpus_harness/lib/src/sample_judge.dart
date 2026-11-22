@@ -103,7 +103,7 @@ Future<JudgedSample> judgeSample(
     );
     final result = await Engine(
       rules: rules,
-    ).judge(project, configuration, command: 'measure');
+    ).judge(project, configuration, command: const JudgingCommand('measure'));
 
     return _judged(sample, result, project, provider);
   } finally {

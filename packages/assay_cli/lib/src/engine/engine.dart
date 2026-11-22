@@ -8,6 +8,7 @@ import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
+import 'package:meta/meta.dart';
 
 /// The rules that no suppression silences in assay's engine.
 ///
@@ -21,6 +22,22 @@ import 'package:assay_cli/src/result/verdict.dart';
 const Set<String> rulesNoSuppressionSilences = {
   SuppressionRequiresJustification.ruleName,
 };
+
+/// The command a judgement is made for: its name, and the configuration
+/// errors the command found itself, before anything was judged.
+@immutable
+final class JudgingCommand {
+  /// Creates the command named [name], which found
+  /// [otherConfigurationErrors] itself.
+  const JudgingCommand(this.name, {this.otherConfigurationErrors = const []});
+
+  /// The name of the command, as a result carries it.
+  final String name;
+
+  /// The configuration errors that something else than the configuration
+  /// reader found, such as a baseline file that cannot be read.
+  final List<ResultConfigurationError> otherConfigurationErrors;
+}
 
 /// assay's own engine: the command-line host's way of judging a project.
 ///
@@ -66,15 +83,12 @@ final class Engine {
   /// [paths] are absolute paths of files and directories inside the project.
   /// When there are any, only the files at and below them are judged, and
   /// the scope of the result is the paths; otherwise it is the project.
-  /// [command] is the name of the command the judgement is made for.
+  /// [command] is the command the judgement is made for, which is `check`
+  /// unless given.
   ///
-  /// [otherConfigurationErrors] are the configuration errors that something
-  /// else than the configuration reader found, such as a baseline file that
-  /// cannot be read.
-  ///
-  /// When [configuration] is in error, or there is another configuration
-  /// error, nothing is judged: the result names the configuration errors,
-  /// holds no file and fails.
+  /// When [configuration] is in error, or [command] found a configuration
+  /// error itself, nothing is judged: the result names the configuration
+  /// errors, holds no file and fails.
   ///
   /// Throws a [StateError] when [configuration] switches on a rule that
   /// [rules] does not have.
@@ -82,18 +96,17 @@ final class Engine {
     Project project,
     Configuration configuration, {
     List<String> paths = const [],
-    String command = 'check',
-    List<ResultConfigurationError> otherConfigurationErrors = const [],
+    JudgingCommand command = const JudgingCommand('check'),
   }) async {
     final scope = paths.isEmpty ? ResultScope.project : ResultScope.paths;
     final resultConfiguration = configurationOf(
       project,
       configuration,
-      otherConfigurationErrors: otherConfigurationErrors,
+      otherConfigurationErrors: command.otherConfigurationErrors,
     );
     if (resultConfiguration.errors.isNotEmpty) {
       return AssayResult.ofNoFile(
-        command: command,
+        command: command.name,
         scope: scope,
         configuration: resultConfiguration,
       );
@@ -109,7 +122,7 @@ final class Engine {
       if (isAsked(path)) await judgement.judge(path);
     }
     return AssayResult(
-      command: command,
+      command: command.name,
       scope: scope,
       configuration: resultConfiguration,
       files: judgement.files,

@@ -6,6 +6,7 @@ import 'package:assay_cli/src/baseline/baseline_run.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
@@ -89,8 +90,10 @@ abstract class _BaselineSubcommand extends AssayCommand {
         ).judge(
           project,
           project.readConfiguration(environment.rules),
-          command: commandLine,
-          otherConfigurationErrors: errors,
+          command: JudgingCommand(
+            commandLine,
+            otherConfigurationErrors: errors,
+          ),
         );
     final result = judged.merged();
     if (result.configuration.errors.isNotEmpty) {

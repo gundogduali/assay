@@ -88,8 +88,7 @@ final class CheckCommand extends AssayCommand {
       project,
       project.readConfiguration(environment.rules),
       paths: paths,
-      command: name,
-      otherConfigurationErrors: errors,
+      command: JudgingCommand(name, otherConfigurationErrors: errors),
     );
     if (baseline == null || judged.configuration.errors.isNotEmpty) {
       return (result: judged, failure: null);
