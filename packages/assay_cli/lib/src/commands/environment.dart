@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:assay/assay.dart';
-import 'package:assay_cli/src/changes/git_changed_files.dart';
+import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
 
 /// What a command is run with: where it runs, where it writes and what it

@@ -4,7 +4,7 @@ import 'package:args/command_runner.dart';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/agents.dart';
-import 'package:assay_cli/src/changes/git_changed_files.dart';
+import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/commands/baseline_command.dart';
 import 'package:assay_cli/src/commands/check_command.dart';
 import 'package:assay_cli/src/commands/config_command.dart';

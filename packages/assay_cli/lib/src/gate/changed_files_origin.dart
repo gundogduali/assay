@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
+import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/changes/ledger_changed_files.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/gate/observed_session.dart';

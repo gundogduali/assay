@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:assay_cli/src/changes/git_changed_files.dart';
+import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/gate/blocked_state.dart';
 import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';

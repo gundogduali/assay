@@ -1,6 +1,7 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/configuration_changes.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
+import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/changed_files_origin.dart';

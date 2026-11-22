@@ -1,5 +1,6 @@
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
+import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/ledger/baseline_mark.dart';
 import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/session/session_base.dart';
