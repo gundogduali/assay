@@ -111,6 +111,17 @@ final class _Reading {
 
   final List<AnalyzerExcludePattern> _analyzerExclude = [];
 
+  /// The severities the files give under `analyzer.errors`, by the code of
+  /// the diagnostic in lower case.
+  final Map<String, ConfiguredValue<String>> _analyzerErrors = {};
+
+  /// The SDK lints the files name under `linter.rules`, by the name of the
+  /// lint in lower case, each with whether it is switched on.
+  final Map<String, ConfiguredValue<bool>> _sdkLints = {};
+
+  /// The files that each file of the `include:` chain includes itself.
+  final Map<Uri, Set<Uri>> _included = {};
+
   /// What the files set for the cross-file checks.
   final Map<CrossFileCheck, ConfiguredValue<bool>> _checkEnabled = {};
   final Map<CrossFileCheck, ConfiguredValue<List<String>>> _checkExclude = {};
@@ -120,6 +131,8 @@ final class _Reading {
     if (options == null) return;
     _applyIncludes(_root, options, {_root});
     _applyAnalyzerExclude(_root, options.nodes['analyzer']);
+    _applyAnalyzerErrors(_root, options.nodes['analyzer']);
+    _applySdkLints(_root, options.nodes['linter']);
     _applyPluginsOf(_root, options);
     _applyAssay(_root, options.nodes['assay']);
   }
@@ -149,7 +162,22 @@ final class _Reading {
           ),
       ]),
       errors: List.unmodifiable(_errors),
+      sdkLints: Map.unmodifiable(_sdkLints),
+      analyzerErrors: Map.unmodifiable(_analyzerErrors),
+      presetFiles: Set.unmodifiable(_filesOf(_entry?.file)),
     );
+  }
+
+  /// [file] and every file it includes, directly or through another. None
+  /// when [file] is `null`.
+  Set<Uri> _filesOf(Uri? file) {
+    final files = <Uri>{};
+    void add(Uri one) {
+      if (files.add(one)) _included[one]?.forEach(add);
+    }
+
+    if (file != null) add(file);
+    return files;
   }
 
   /// Reports an error, once: a file that the chain reaches by two ways is
@@ -215,8 +243,11 @@ final class _Reading {
       }
       final included = _optionsOf(address, text);
       if (included == null) continue;
+      (_included[file] ??= {}).add(address);
       _applyIncludes(address, included, {...chain, address});
       _applyAnalyzerExclude(address, included.nodes['analyzer']);
+      _applyAnalyzerErrors(address, included.nodes['analyzer']);
+      _applySdkLints(address, included.nodes['linter']);
       _applyPluginsOf(address, included);
       _applyAssay(address, included.nodes['assay']);
     }
@@ -256,6 +287,42 @@ final class _Reading {
           AnalyzerExcludePattern(pattern: pattern, file: file),
         );
       }
+    }
+  }
+
+  /// Applies the severities of `analyzer.errors` in [file] code by code
+  /// over those of the files before it, as the analyzer does. A severity is
+  /// kept as written, in lower case, whatever scalar it is: the analyzer
+  /// reads `false` as `ignore`. What is no scalar there is the analyzer's
+  /// to report.
+  void _applyAnalyzerErrors(Uri file, YamlNode? analyzer) {
+    if (analyzer is! YamlMap) return;
+    final errors = analyzer.nodes['errors'];
+    if (errors is! YamlMap) return;
+    for (final (code, severity) in _entriesOf(errors)) {
+      if (severity is! YamlScalar || severity.value == null) continue;
+      _analyzerErrors[code.toLowerCase()] = ConfiguredValue(
+        '${severity.value}'.toLowerCase(),
+        file,
+      );
+    }
+  }
+
+  /// Applies the SDK lints of `linter.rules` in [file] name by name over
+  /// those of the files before it, as the analyzer does: a list switches
+  /// every name on, and a map switches a name on or off. A `linter`
+  /// section that is no map drops what the files before it say, as it does
+  /// for the analyzer.
+  void _applySdkLints(Uri file, YamlNode? linter) {
+    if (linter == null || linter.value == null) return;
+    if (linter is! YamlMap) {
+      _sdkLints.clear();
+      return;
+    }
+    for (final MapEntry(key: name, value: isOn) in _ruleMapOf(
+      linter.nodes['rules'],
+    ).entries) {
+      _sdkLints[name.toLowerCase()] = ConfiguredValue(isOn, file);
     }
   }
 
