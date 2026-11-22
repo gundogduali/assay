@@ -43,8 +43,8 @@ import 'package:path/path.dart' as p;
 /// where the state of a session is kept as well. It edits no source file
 /// and applies no fix.
 ///
-/// A run consults the baseline of a project that has a baseline file
-///. It removes the entries that no longer match as it runs: an
+/// A run consults the baseline of a project that has a baseline file.
+/// It removes the entries that no longer match as it runs: an
 /// entry whose file it judged, with the engine responsible for the rule of
 /// the entry, and found no violation for, and an entry whose file is gone.
 /// The baseline file is the only file of the project the gate writes, and
