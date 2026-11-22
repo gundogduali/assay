@@ -1,0 +1,86 @@
+import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/token.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:assay/src/rule_core/resolved_unit.dart';
+import 'package:assay/src/rule_core/rule.dart';
+import 'package:assay/src/rule_core/rule_parameters.dart';
+import 'package:assay/src/rule_core/tier.dart';
+import 'package:assay/src/rule_core/violation.dart';
+
+/// Reports each `late` variable that has no initializer.
+///
+/// A variable is a top-level variable, a field, static or not, or a local
+/// variable. One declaration can declare several: each of them that has no
+/// initializer is a violation of its own, and one that has an initializer is
+/// none.
+///
+/// With [allowFinal], a `late final` variable with no initializer is not
+/// reported: it can be assigned only once.
+///
+/// Each violation covers the name of the variable.
+final class AvoidLate extends Rule {
+  /// Creates the rule.
+  const AvoidLate();
+
+  /// The rule parameter that allows a `late final` variable with no
+  /// initializer.
+  static const allowFinal = BoolRuleParameter(
+    name: 'allow_final',
+    defaultValue: false,
+    description:
+        'Whether a late final variable with no initializer is allowed.',
+  );
+
+  @override
+  String get name => 'avoid_late';
+
+  @override
+  Tier get tier => Tier.advisory;
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  String get message =>
+      "This 'late' variable has no initializer: nothing checks before run "
+      'time that it is assigned before it is read.';
+
+  @override
+  String get howToFix =>
+      'Give the variable its value where it is declared or in the '
+      'constructor, or make it nullable and handle null where it is read.';
+
+  @override
+  RuleParameterSchema get parameterSchema =>
+      const RuleParameterSchema([allowFinal]);
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+    final names = <Token>[];
+    unit.unit.accept(
+      _LateCollector(names, allowFinal: parameters.valueOf(allowFinal)),
+    );
+    return [for (final name in names) violationAt(unit, name)];
+  }
+}
+
+/// Collects the name of every `late` variable that has no initializer, in
+/// source order.
+final class _LateCollector extends RecursiveAstVisitor<void> {
+  _LateCollector(this._names, {required this.allowFinal});
+
+  final List<Token> _names;
+
+  /// Whether a `late final` variable with no initializer is left out.
+  final bool allowFinal;
+
+  @override
+  void visitVariableDeclarationList(VariableDeclarationList node) {
+    if (node.isLate && !(allowFinal && node.isFinal)) {
+      for (final variable in node.variables) {
+        if (variable.equals == null) _names.add(variable.name);
+      }
+    }
+    super.visitVariableDeclarationList(node);
+  }
+}
