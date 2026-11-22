@@ -220,6 +220,7 @@ void main() {
       observeSession(
         projectRoot: repository.root,
         session: _session,
+        by: SessionObserver.sessionStart,
         now: () => theDayOfTheGate,
         git: hermeticGit,
       );

@@ -188,6 +188,22 @@ void main() {
       expect(fullReportOf(root, _report), contains('lib/violating.dart'));
     });
 
+    test('it observes a session it is the first to see, as the hook at '
+        'turn end, and leaves a session another hook saw first as it '
+        'is', () async {
+      final root = await _project();
+      _touch(root, 'lib/clean.dart', session: 'edited');
+
+      await _hook(root);
+      await _hook(root, input: claudeCodeTurnEndInput(session: 'edited'));
+
+      SessionObserver? firstObserverOf(String session) => SessionObservation.of(
+        SessionStore(root).read(session),
+      )?.firstObservedBy;
+      expect(firstObserverOf(_session), SessionObserver.turnEnd);
+      expect(firstObserverOf('edited'), SessionObserver.afterEdit);
+    });
+
     test('it lets the agent stop and says nothing when the gate passes '
         'with nothing new', () async {
       final root = await _project();

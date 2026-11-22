@@ -5,22 +5,49 @@ import 'package:assay_cli/src/session/session_base.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 import 'package:meta/meta.dart';
 
+/// A hook of an agent that observes a session. Which of them observed a
+/// session first says how much of the session lies before the moment it
+/// was first observed, and so before its session base.
+enum SessionObserver {
+  /// The hook at session start, of a session that opens: nothing of the
+  /// session lies before.
+  sessionStart('session-start'),
+
+  /// The hook at session start, of a session that goes on from earlier
+  /// work, such as one that is resumed: when the per-session store holds
+  /// nothing of it, what it did before is not known.
+  sessionContinued('session-continued'),
+
+  /// The hook after an edit: the session can have run commands before its
+  /// first edit.
+  afterEdit('after-edit'),
+
+  /// The gate at turn end: the session can have done a turn's work before.
+  turnEnd('turn-end');
+
+  const SessionObserver(this.key);
+
+  /// The name the per-session store holds the hook by.
+  final String key;
+}
+
 /// Records that the session [session] of the project at the directory
-/// [projectRoot] is observed now, and returns what the per-session store
-/// holds of the moment it was first observed.
+/// [projectRoot] is observed now by the hook [by], and returns what the
+/// per-session store holds of the moment it was first observed.
 ///
-/// The first call for a session writes the time, the baseline mark of the
-/// session ledger and, where the project is in a git repository, the
-/// session base: the commit that is checked out. All of it is recorded
-/// once, in one write. A later call writes nothing and returns what the
-/// first one recorded, whatever has been committed since; and of commands
-/// that observe a session at the same time, one records the moment and the
-/// others return it.
+/// The first call for a session writes the time, the hook, the baseline
+/// mark of the session ledger and, where the project is in a git
+/// repository, the session base: the commit that is checked out. All of it
+/// is recorded once, in one write. A later call writes nothing and returns
+/// what the first one recorded, whatever has been committed since and
+/// whichever hook calls; and of commands that observe a session at the
+/// same time, one records the moment and the others return it.
 ///
-/// It is what every command calls that sees a session: the hook after an
-/// edit and the gate at turn end. Whatever else is taken at the moment a
-/// session is first observed is added to the same write here, so that
-/// whichever command sees the session first takes all of it.
+/// It is what every command calls that sees a session: the hook at session
+/// start, the hook after an edit and the gate at turn end. Whatever else
+/// is taken at the moment a session is first observed is added to the same
+/// write here, so that whichever command sees the session first takes all
+/// of it.
 ///
 /// [now] gives the time, which is the clock's unless given, and [git] is
 /// how git is run. A baseline file that cannot be read does not keep the
@@ -33,6 +60,7 @@ import 'package:meta/meta.dart';
 SessionObservation observeSession({
   required String projectRoot,
   required String session,
+  required SessionObserver by,
   DateTime Function() now = DateTime.now,
   GitProgram git = const GitProgram(),
   void Function(BaselineException failure)? onUnreadableBaseline,
@@ -42,6 +70,7 @@ SessionObservation observeSession({
   if (seen != null) return seen;
   final observation = SessionObservation(
     firstObserved: now().toUtc(),
+    firstObservedBy: by,
     base: GitChangedFiles.of(projectRoot, git: git)?.base,
   );
   final mark = BaselineMark.taken(
@@ -92,16 +121,25 @@ String? mostRecentlyObservedSession(String projectRoot) =>
     knownSessions(projectRoot).firstOrNull;
 
 /// The moment a session was first observed, as the per-session store holds
-/// it: when it was, and what was checked out then.
+/// it: when it was, which hook it was, and what was checked out then.
 @immutable
 final class SessionObservation {
   /// Creates the observation of a session first observed at
-  /// [firstObserved], with [base] as its session base.
-  const SessionObservation({required this.firstObserved, this.base});
+  /// [firstObserved] by the hook [firstObservedBy], with [base] as its
+  /// session base.
+  const SessionObservation({
+    required this.firstObserved,
+    this.firstObservedBy,
+    this.base,
+  });
 
   /// The name of the entry of the per-session store that holds the time a
   /// session was first observed at.
   static const entry = 'firstObserved';
+
+  /// The name of the entry of the per-session store that holds the hook
+  /// that first observed a session, by its [SessionObserver.key].
+  static const observerEntry = 'firstObservedBy';
 
   /// The observation that the per-session store keeps in [state], the
   /// state of a session, or `null` for a session that was never observed.
@@ -120,31 +158,63 @@ final class SessionObservation {
     }
     return SessionObservation(
       firstObserved: at.toUtc(),
+      firstObservedBy: _observerOf(state),
       base: SessionBase.of(state),
+    );
+  }
+
+  static SessionObserver? _observerOf(SessionState state) {
+    final stored = state[observerEntry];
+    if (stored == null) return null;
+    for (final hook in SessionObserver.values) {
+      if (hook.key == stored) return hook;
+    }
+    throw SessionStoreException(
+      'The entry `$observerEntry` of the session `${state.session}` in the '
+      'per-session store is not a hook that observes a session.',
     );
   }
 
   /// When the session was first observed, in universal time.
   final DateTime firstObserved;
 
+  /// The hook that first observed the session, or `null` where the
+  /// per-session store does not say which it was.
+  final SessionObserver? firstObservedBy;
+
   /// The session base, or `null` for a session that was first observed
   /// outside a repository.
   final SessionBase? base;
 
+  /// Whether the session was observed from its start: the hook at session
+  /// start saw it first, as a session that opens. Only then is its session
+  /// base known to be what was checked out before the session did
+  /// anything. Any other hook can see a session first after it has
+  /// committed, and so can the hook at session start where the session
+  /// goes on from earlier work: what it committed before is then not part
+  /// of the change the gate judges.
+  bool get fromItsStart => firstObservedBy == SessionObserver.sessionStart;
+
   SessionState _storedIn(SessionState state) {
     final observed = state.withEntry(entry, firstObserved.toIso8601String());
-    return base?.storedIn(observed) ?? observed;
+    final by = firstObservedBy;
+    final marked = by == null
+        ? observed
+        : observed.withEntry(observerEntry, by.key);
+    return base?.storedIn(marked) ?? marked;
   }
 
   @override
   bool operator ==(Object other) =>
       other is SessionObservation &&
       other.firstObserved == firstObserved &&
+      other.firstObservedBy == firstObservedBy &&
       other.base == base;
 
   @override
-  int get hashCode => Object.hash(firstObserved, base);
+  int get hashCode => Object.hash(firstObserved, firstObservedBy, base);
 
   @override
-  String toString() => 'SessionObservation($firstObserved, $base)';
+  String toString() =>
+      'SessionObservation($firstObserved, ${firstObservedBy?.key}, $base)';
 }

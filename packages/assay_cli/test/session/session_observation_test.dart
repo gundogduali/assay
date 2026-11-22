@@ -11,14 +11,19 @@ final _first = DateTime.utc(2026, 11, 22, 10);
 final _later = DateTime.utc(2026, 11, 22, 11, 30);
 
 /// Records that the session [session] of the project at [root] is observed
-/// at [at].
-SessionObservation _observe(String root, String session, DateTime at) =>
-    observeSession(
-      projectRoot: root,
-      session: session,
-      now: () => at,
-      git: hermeticGit,
-    );
+/// at [at] by the hook [by]: the one at session start unless given.
+SessionObservation _observe(
+  String root,
+  String session,
+  DateTime at, {
+  SessionObserver by = SessionObserver.sessionStart,
+}) => observeSession(
+  projectRoot: root,
+  session: session,
+  by: by,
+  now: () => at,
+  git: hermeticGit,
+);
 
 /// Every file below [root] outside the repository's own directory, by its
 /// path relative to [root] with forward slashes.
@@ -69,6 +74,52 @@ void main() {
       expect(again.firstObserved, _first);
       expect(again.base, SessionBase.commit(checkedOut));
       expect((file.lastModifiedSync(), file.readAsStringSync()), written);
+    });
+
+    test('records which hook first observed it, and keeps that when '
+        'another hook observes it later', () {
+      final root = temporaryDirectory();
+
+      for (final hook in SessionObserver.values) {
+        final first = _observe(root, 'seen-by-${hook.name}', _first, by: hook);
+        final again = _observe(
+          root,
+          'seen-by-${hook.name}',
+          _later,
+          by: SessionObserver.turnEnd,
+        );
+
+        expect(first.firstObservedBy, hook);
+        expect(again.firstObservedBy, hook);
+        expect(
+          SessionStore(
+            root,
+          ).read('seen-by-${hook.name}')[SessionObservation.observerEntry],
+          hook.key,
+        );
+      }
+      expect(
+        [for (final hook in SessionObserver.values) hook.key],
+        ['session-start', 'session-continued', 'after-edit', 'turn-end'],
+      );
+    });
+
+    test('was observed from its start only when the hook at session start '
+        'first observed it as a session that opens: every other hook can '
+        'see it first after it has done work', () {
+      final root = temporaryDirectory();
+
+      final fromTheStart = {
+        for (final hook in SessionObserver.values)
+          hook: _observe(root, hook.name, _first, by: hook).fromItsStart,
+      };
+
+      expect(fromTheStart, {
+        SessionObserver.sessionStart: isTrue,
+        SessionObserver.sessionContinued: isFalse,
+        SessionObserver.afterEdit: isFalse,
+        SessionObserver.turnEnd: isFalse,
+      });
     });
 
     test('records no session base for a project in no repository', () {
@@ -260,6 +311,24 @@ void main() {
   });
 
   group('what the per-session store holds of an observation', () {
+    test('need not say which hook first observed the session: it is then '
+        'not known to have been observed from its start', () {
+      final store = SessionStore(temporaryDirectory())
+        ..update(
+          'older',
+          (state) => state.withEntry(
+            SessionObservation.entry,
+            _first.toIso8601String(),
+          ),
+        );
+
+      final observation = SessionObservation.of(store.read('older'));
+
+      expect(observation?.firstObserved, _first);
+      expect(observation?.firstObservedBy, isNull);
+      expect(observation?.fromItsStart, isFalse);
+    });
+
     test('cannot be read from entries that are no time and no session '
         'base', () {
       final store = SessionStore(temporaryDirectory())
@@ -280,9 +349,15 @@ void main() {
         ..update(
           'no-commit',
           (state) => state.withEntry(SessionBase.entry, {'commit': 7}),
+        )
+        ..update(
+          'no-hook',
+          (state) => state
+              .withEntry(SessionObservation.entry, _first.toIso8601String())
+              .withEntry(SessionObservation.observerEntry, 'a hook'),
         );
 
-      for (final session in ['no-time', 'no-text', 'no-base']) {
+      for (final session in ['no-time', 'no-text', 'no-base', 'no-hook']) {
         expect(
           () => SessionObservation.of(store.read(session)),
           throwsA(isA<SessionStoreException>()),

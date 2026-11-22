@@ -29,6 +29,7 @@ BaselineMark? _markAfterObserving(
   observeSession(
     projectRoot: root,
     session: 'session-1',
+    by: SessionObserver.sessionStart,
     now: () => at,
     git: hermeticGit,
     onUnreadableBaseline: onUnreadableBaseline,

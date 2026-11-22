@@ -152,6 +152,7 @@ SessionObservation observe(
 }) => observeSession(
   projectRoot: root,
   session: session,
+  by: SessionObserver.sessionStart,
   now: () => at ?? theDayOfTheGate,
   git: hermeticGit,
 );

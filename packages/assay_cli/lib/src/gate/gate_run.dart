@@ -133,6 +133,7 @@ final class Gate {
         ? observeSession(
             projectRoot: project.root,
             session: judgedSession,
+            by: SessionObserver.turnEnd,
             now: now,
             git: git,
           )

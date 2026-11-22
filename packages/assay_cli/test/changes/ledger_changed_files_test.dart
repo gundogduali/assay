@@ -58,7 +58,12 @@ void main() {
         'for one that was never observed', () {
       final root = temporaryDirectory();
       writeFile(root, 'lib/a.dart', 'int a = 1;\n');
-      observeSession(projectRoot: root, session: 'observed', git: hermeticGit);
+      observeSession(
+        projectRoot: root,
+        session: 'observed',
+        by: SessionObserver.sessionStart,
+        git: hermeticGit,
+      );
 
       expect(
         LedgerChangedFiles.of(root, session: 'observed').changedFiles(),
@@ -170,7 +175,12 @@ void main() {
       final unreadable = temporaryDirectory();
       writeFile(unreadable, Baseline.fileName, 'not a baseline');
       for (final root in [none, unreadable]) {
-        observeSession(projectRoot: root, session: _session, git: hermeticGit);
+        observeSession(
+          projectRoot: root,
+          session: _session,
+          by: SessionObserver.sessionStart,
+          git: hermeticGit,
+        );
       }
 
       expect(_sourceOf(none).baselineBefore(), const NoBeforeState());

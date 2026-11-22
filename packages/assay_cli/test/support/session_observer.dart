@@ -22,6 +22,7 @@ void main(List<String> arguments) {
   final observation = observeSession(
     projectRoot: root,
     session: session,
+    by: SessionObserver.afterEdit,
     now: () => DateTime.parse(time),
   );
   stdout.writeln(observation.firstObserved.toIso8601String());

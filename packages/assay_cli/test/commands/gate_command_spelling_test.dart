@@ -42,6 +42,7 @@ Future<ThrowawayRepository> _repository(Map<String, String> files) async {
   observeSession(
     projectRoot: root,
     session: _session,
+    by: SessionObserver.sessionStart,
     now: () => theDayOfTheGate,
     git: hermeticGit,
   );

@@ -41,6 +41,7 @@ void recordFileTouch({
   observeSession(
     projectRoot: projectRoot,
     session: touch.session,
+    by: SessionObserver.afterEdit,
     now: now,
     git: git,
     onUnreadableBaseline: onUnreadableBaseline,

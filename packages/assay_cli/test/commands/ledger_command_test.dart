@@ -152,6 +152,12 @@ void main() {
       _expectSilent(run);
       final ledger = _ledgerOf(root);
       expect(ledger.firstObserved, _now);
+      expect(
+        SessionObservation.of(
+          SessionStore(root).read(_session),
+        )?.firstObservedBy,
+        SessionObserver.afterEdit,
+      );
       expect(ledger.baselineMark?.before, const NoBeforeState());
       final touched = ledger.files.single;
       expect(touched.path, 'lib/a.dart');
