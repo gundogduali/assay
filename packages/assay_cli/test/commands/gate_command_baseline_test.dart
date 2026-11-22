@@ -256,6 +256,34 @@ Future<_Session> _inNoRepository({bool withBaseline = true}) async {
   );
 }
 
+/// The baseline file of the project at [root] as `baseline update --add`
+/// writes it there today, with an entry for the violation in
+/// `lib/legacy.dart` under a growth record of its own. The file is left as
+/// it was: the text is what another run of assay writes later.
+Future<String> _baselineWithLegacy(String root) async {
+  final file = _baselineFile(root);
+  final before = file.readAsStringSync();
+  await _updateBaseline(root, at: theDayOfTheGate);
+  final grown = file.readAsStringSync();
+  file.writeAsStringSync(before);
+  return grown;
+}
+
+/// A run of the gate in the project at [root] during which [meanwhile]
+/// happens: while the standard analysis command runs, and so after the
+/// gate has read the baseline and before it writes it.
+RunSetup _while(String root, void Function() meanwhile) => RunSetup(
+  secondEngine: (rules) => SecondEngine(
+    rules: rules,
+    run: (executable, arguments, {required workingDirectory}) {
+      meanwhile();
+      return _analysisOf(
+        root,
+      ).run(executable, arguments, workingDirectory: workingDirectory);
+    },
+  ),
+);
+
 /// The part of a message of the gate on baseline growth of [count]
 /// entries, without the entries.
 String _growthHeading(int count) =>
@@ -515,8 +543,9 @@ Baseline  [2 entries]
     }, testOn: '!windows');
 
     test('what a write needs besides the baseline file is kept under '
-        '`.dart_tool/assay/`, and no file is left beside the baseline, '
-        'also when the write fails', () async {
+        '`.dart_tool/assay/`, its lock and the new text before it is in '
+        'place: no file is left beside the baseline, also when the write '
+        'fails', () async {
       writeFile(root, 'lib/old.dart', assertionFixed);
       List<String> besideTheBaseline() => [
         for (final entity in Directory(root).listSync())
@@ -537,13 +566,88 @@ Baseline  [2 entries]
       expect(written.exitCode, 0);
       expect(written.result?['baseline'], containsPair('removedNow', 1));
       expect(besideTheBaseline(), [Baseline.fileName]);
-      expect([
-        for (final entity in Directory(
-          p.join(root, '.dart_tool', 'assay'),
-        ).listSync())
-          if (entity is File) p.basename(entity.path),
-      ], isEmpty);
+      expect(
+        [
+          for (final entity in Directory(
+            p.join(root, '.dart_tool', 'assay'),
+          ).listSync())
+            if (entity is File) p.basename(entity.path),
+        ],
+        ['baseline.lock'],
+      );
     }, testOn: '!windows');
+  });
+
+  group('the gate removes from the baseline as its file holds it at that '
+      'moment, so what was added to the file while the gate judged '
+      'stays:', () {
+    test('in the project judgement the entry and the growth record that '
+        '`baseline update --add` wrote meanwhile are kept, and the '
+        'violation it recorded is known', () async {
+      final root = await _projectWithLegacy();
+      final grown = await _baselineWithLegacy(root);
+      writeFile(root, 'lib/old.dart', assertionFixed);
+
+      final run = await runGate(
+        root,
+        _asJson,
+        setup: _while(root, () => _baselineFile(root).writeAsStringSync(grown)),
+      );
+
+      expect(run.err, isEmpty);
+      expect(run.exitCode, 0);
+      expect(run.result?['baseline'], containsPair('removedNow', 1));
+      expect(run.result?['baseline'], containsPair('size', 2));
+      expect(_entriesOf(root), [
+        'avoid_non_null_assertion lib/legacy.dart',
+        'unawaited_futures lib/saving.dart',
+      ]);
+      expect(_baselineOf(root).growth.map((record) => record.seq), [1, 2]);
+    });
+
+    test('at turn end they are kept as well, and fail the gate as growth '
+        'of the baseline: what was added during the run is reported, not '
+        'erased', () async {
+      final session = await _inARepository();
+      final grown = await _baselineWithLegacy(session.root);
+      session.write('lib/old.dart', assertionFixed);
+
+      final run = await runGate(
+        session.root,
+        _ofSession,
+        setup: _while(
+          session.root,
+          () => _baselineFile(session.root).writeAsStringSync(grown),
+        ),
+      );
+
+      expect(run.exitCode, 1);
+      expect(run.result, containsPair('failedBecause', ['baseline_growth']));
+      expect(run.result?['baseline'], containsPair('removedNow', 1));
+      expect(_entriesOf(session.root), [
+        'avoid_non_null_assertion lib/legacy.dart',
+        'unawaited_futures lib/saving.dart',
+      ]);
+      expect(_baselineOf(session.root).growth.map((record) => record.seq), [
+        1,
+        2,
+      ]);
+    });
+
+    test('a baseline file that is gone by then is not written anew', () async {
+      final root = await _projectWithLegacy();
+      writeFile(root, 'lib/old.dart', assertionFixed);
+
+      final run = await runGate(
+        root,
+        _asJson,
+        setup: _while(root, () => _baselineFile(root).deleteSync()),
+      );
+
+      expect(run.err, isEmpty);
+      expect(run.result?['baseline'], containsPair('removedNow', 0));
+      expect(_baselineFile(root).existsSync(), isFalse);
+    });
   });
 
   group('gate --scope project, in a project with no baseline file,', () {
