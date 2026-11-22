@@ -628,6 +628,59 @@ linter:
     });
   });
 
+  group('the changes between two configurations name a strict language '
+      'mode', () {
+    const strict =
+        '${_adoptsCore}analyzer:\n  language:\n'
+        '    strict-casts: true\n    strict-inference: true\n';
+
+    test('that was switched off, one that was switched on, and one that '
+        'is no longer named, which is off, by its key under '
+        '`analyzer.language`', () {
+      expect(
+        _changes(
+          before: strict,
+          after:
+              '${_adoptsCore}analyzer:\n  language:\n'
+              '    strict-casts: false\n    strict-raw-types: true\n',
+        ),
+        [
+          'analyzer.language.strict-casts: true -> false',
+          'analyzer.language.strict-inference: true -> false',
+          'analyzer.language.strict-raw-types: false -> true',
+        ],
+      );
+    });
+
+    test('that a file the project includes switches on and the project '
+        'switches off over it', () {
+      const sharedOptions =
+          'include:\n  - package:assay_lints/core.yaml\n  - shared.yaml\n';
+
+      expect(
+        _changes(
+          before: sharedOptions,
+          after:
+              '${sharedOptions}analyzer:\n  language:\n'
+              '    strict-casts: false\n',
+          filesBefore: {
+            _inProject('shared.yaml'):
+                'analyzer:\n  language:\n    strict-casts: true\n',
+          },
+        ),
+        ['analyzer.language.strict-casts: true -> false'],
+      );
+    });
+
+    test('and none where a mode that no file named is now written as '
+        'off', () {
+      expect(
+        _changes(before: strict, after: '$strict    strict-raw-types: false\n'),
+        isEmpty,
+      );
+    });
+  });
+
   group('the changes between two configurations, where another preset was '
       'adopted,', () {
     test('name the preset and the severity it gives, like the values it '

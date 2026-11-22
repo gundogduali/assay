@@ -17,6 +17,15 @@ const List<String> defaultExcludePatterns = [
   '**/app_localizations_*.dart',
 ];
 
+/// The strict language modes of the analyzer, by the keys they have under
+/// `analyzer.language`: each makes the standard analysis report what it
+/// otherwise lets pass, and the strict preset switches on all three.
+const List<String> strictLanguageModes = [
+  'strict-casts',
+  'strict-inference',
+  'strict-raw-types',
+];
+
 /// One of assay's three presets. Each contains the one before it.
 enum Preset {
   /// The blocking rules only.
@@ -211,6 +220,7 @@ final class Configuration {
     required this.errors,
     this.sdkLints = const {},
     this.analyzerErrors = const {},
+    this.languageModes = const {},
     this.presetFiles = const {},
   });
 
@@ -271,6 +281,17 @@ final class Configuration {
   /// severities itself. It is here so that two configurations can be
   /// compared.
   final Map<String, ConfiguredValue<String>> analyzerErrors;
+
+  /// The [strictLanguageModes] that the options files name under
+  /// `analyzer.language`, each by its key: whether it is on, and the file
+  /// that says so. The files are merged as the analyzer merges them, a
+  /// file over the files it includes: a mode is on with `true`, and off
+  /// with `false` or any other value written for it. A mode that no file
+  /// names is not here, and is off.
+  ///
+  /// assay judges with none of it: the standard analysis reads the modes
+  /// itself. It is here so that two configurations can be compared.
+  final Map<String, ConfiguredValue<bool>> languageModes;
 
   /// The addresses of the files the adopted preset is made of: its own
   /// file, and every file that file includes, directly or through another.

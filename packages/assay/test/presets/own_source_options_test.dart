@@ -110,6 +110,7 @@ void main() {
             for (final lint in configuration.sdkLints.values) lint.file,
             for (final severity in configuration.analyzerErrors.values)
               severity.file,
+            for (final mode in configuration.languageModes.values) mode.file,
           ].nonNulls.toSet().difference(ofPreset),
           isEmpty,
         );

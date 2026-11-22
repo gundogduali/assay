@@ -10,6 +10,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -146,8 +147,9 @@ void main() {
     });
 
     test('lists a move from the strict preset down to the recommended one '
-        'as the preset and the six limits that are looser now, and none '
-        'of the SDK lints that only the strict preset switches on', () async {
+        'as the preset, the three strict language modes that are off now '
+        'and the six limits that are looser, and none of the SDK lints '
+        'that only the strict preset switches on', () async {
       final root = await _project({
         _options: 'include: package:assay_lints/strict.yaml\n',
       });
@@ -165,6 +167,8 @@ void main() {
       expect(run.result?['verdict'], 'pass');
       expect(run.result?['configurationChanges'], [
         {'key': 'preset', 'before': 'strict', 'after': 'recommended'},
+        for (final mode in strictLanguageModes)
+          {'key': 'analyzer.language.$mode', 'before': true, 'after': false},
         for (final (rule, before, after) in const [
           ('max_function_length', 40, 60),
           ('max_cyclomatic_complexity', 10, 15),
@@ -178,8 +182,11 @@ void main() {
       expect(
         messageOf(run.result).text,
         contains(
-          'Configuration changes (7 new)\n'
+          'Configuration changes (10 new)\n'
           '  preset: "strict" -> "recommended"\n'
+          '  analyzer.language.strict-casts: true -> false\n'
+          '  analyzer.language.strict-inference: true -> false\n'
+          '  analyzer.language.strict-raw-types: true -> false\n'
           '  assay.rules.max_function_length.max: 40 -> 60\n'
           '  assay.rules.max_cyclomatic_complexity.max: 10 -> 15\n'
           '  assay.rules.max_nesting_depth.max: 3 -> 4\n'

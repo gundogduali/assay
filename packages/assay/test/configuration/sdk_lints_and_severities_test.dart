@@ -432,6 +432,91 @@ analyzer:
     });
   });
 
+  group('the strict language modes of a configuration', () {
+    const strict =
+        'analyzer:\n  language:\n'
+        '    strict-casts: true\n'
+        '    strict-inference: true\n'
+        '    strict-raw-types: true\n';
+    const shared = {'file:///project/shared.yaml': strict};
+    List<String> modesOf(Configuration configuration) => [
+      for (final MapEntry(key: mode, value: isOn)
+          in configuration.languageModes.entries)
+        '$mode: ${isOn.value} (${isOn.file})',
+    ];
+
+    test('are those under `analyzer.language`, each with whether it is on '
+        'and the file that says so, and none where no file names one', () {
+      expect(modesOf(_read(strict)), [
+        'strict-casts: true ($_root)',
+        'strict-inference: true ($_root)',
+        'strict-raw-types: true ($_root)',
+      ]);
+      expect(_read('').languageModes, isEmpty);
+      expect(_read('analyzer:\n  language:\n').languageModes, isEmpty);
+    });
+
+    test('are applied mode by mode, a file over the files it includes', () {
+      final configuration = _read(
+        'include: shared.yaml\n'
+        'analyzer:\n  language:\n    strict-casts: false\n',
+        files: shared,
+      );
+
+      expect(modesOf(configuration), [
+        'strict-casts: false ($_root)',
+        'strict-inference: true (file:///project/shared.yaml)',
+        'strict-raw-types: true (file:///project/shared.yaml)',
+      ]);
+    });
+
+    test('have a mode off whose value is not `true` or `false`, as the '
+        'analyzer has it, and keep the included one where nothing is '
+        'written', () {
+      for (final written in ['5', "'true'", 'nope']) {
+        final configuration = _read(
+          'include: shared.yaml\n'
+          'analyzer:\n  language:\n    strict-casts: $written\n',
+          files: shared,
+        );
+
+        expect(
+          configuration.languageModes['strict-casts']?.value,
+          isFalse,
+          reason: written,
+        );
+      }
+      expect(
+        _read(
+          'include: shared.yaml\nanalyzer:\n  language:\n    strict-casts:\n',
+          files: shared,
+        ).languageModes['strict-casts']?.value,
+        isTrue,
+      );
+    });
+
+    test('are dropped by an `analyzer.language` or an `analyzer` that is '
+        'written and is no map, as the analyzer drops them, and are not '
+        'named by a key that differs in case or by any other key', () {
+      for (final own in ['analyzer:\n  language: 5\n', 'analyzer: 5\n']) {
+        expect(
+          _read('include: shared.yaml\n$own', files: shared).languageModes,
+          isEmpty,
+          reason: own,
+        );
+      }
+      expect(
+        modesOf(
+          _read(
+            'analyzer:\n  language:\n'
+            '    Strict-Casts: true\n    strict-everything: true\n',
+          ),
+        ),
+        isEmpty,
+      );
+    });
+  });
+
   group('the path globs of `analyzer.exclude`', () {
     const shared = {
       'file:///project/shared.yaml': 'analyzer:\n  exclude: ["build/**"]\n',

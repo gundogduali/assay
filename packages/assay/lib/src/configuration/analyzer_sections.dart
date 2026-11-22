@@ -3,8 +3,8 @@ import 'package:assay/src/configuration/merged_options.dart';
 import 'package:yaml/yaml.dart';
 
 /// What the files of one read set in the sections the analyzer reads for
-/// itself: the excluded paths and the severities under `analyzer`, and the
-/// SDK lints under `linter`.
+/// itself: the excluded paths, the severities and the strict language modes
+/// under `analyzer`, and the SDK lints under `linter`.
 ///
 /// The sections are merged as the analyzer merges them, and read from the
 /// merged whole as the analyzer reads them: see [MergedValue]. A file is
@@ -96,6 +96,19 @@ final class AnalyzerSections {
     return severity == _ignore || _reported.contains(severity)
         ? ConfiguredValue(severity, written.file)
         : null;
+  }
+
+  /// The strict language modes that the files name under
+  /// `analyzer.language`, each with whether it is on. A mode is on with
+  /// `true` and off with anything else that is written for it, and its key
+  /// is read as it is written, upper and lower case apart.
+  Map<String, ConfiguredValue<bool>> get languageModes {
+    final written = _open.first.mapAt(_analyzer)?.mapAt('language')?.entries;
+    return Map.unmodifiable({
+      for (final mode in strictLanguageModes)
+        if (written?[mode] case MergedScalar(:final value, :final file))
+          mode: ConfiguredValue(value == true, file),
+    });
   }
 
   /// The SDK lints in effect under `linter.rules`, by the name of the lint

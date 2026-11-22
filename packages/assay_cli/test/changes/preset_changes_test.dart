@@ -81,10 +81,14 @@ const _sixSeveritiesLost = [
 void main() {
   group('the changes between two configurations, where the project moved '
       'from one preset of assay to another,', () {
-    test('are the preset and the six limits from strict to recommended, '
-        'and none of the 92 SDK lints that only strict switches on', () {
+    test('are the preset, the three strict language modes and the six '
+        'limits from strict to recommended, and none of the 92 SDK lints '
+        'that only strict switches on', () {
       expect(_changes(before: Preset.strict, after: Preset.recommended), [
         'preset: strict -> recommended',
+        'analyzer.language.strict-casts: true -> false',
+        'analyzer.language.strict-inference: true -> false',
+        'analyzer.language.strict-raw-types: true -> false',
         'assay.rules.max_function_length.max: 40 -> 60',
         'assay.rules.max_cyclomatic_complexity.max: 10 -> 15',
         'assay.rules.max_nesting_depth.max: 3 -> 4',
@@ -94,10 +98,13 @@ void main() {
       ]);
     });
 
-    test('are the same seven the other way round, from recommended to '
+    test('are the same ten the other way round, from recommended to '
         'strict', () {
       expect(_changes(before: Preset.recommended, after: Preset.strict), [
         'preset: recommended -> strict',
+        'analyzer.language.strict-casts: false -> true',
+        'analyzer.language.strict-inference: false -> true',
+        'analyzer.language.strict-raw-types: false -> true',
         'assay.rules.max_function_length.max: 60 -> 40',
         'assay.rules.max_cyclomatic_complexity.max: 15 -> 10',
         'assay.rules.max_nesting_depth.max: 4 -> 3',
@@ -150,7 +157,7 @@ void main() {
 
       expect(
         _changes(before: Preset.strict, after: Preset.recommended, own: own),
-        hasLength(7),
+        hasLength(10),
       );
       expect(
         _changes(
@@ -199,6 +206,28 @@ void main() {
         _changesUnderStrict('analyzer:\n  errors: none\n'),
         _sixSeveritiesLost,
       );
+    });
+
+    test('name a strict language mode as switched off, each of the three '
+        'under an `analyzer.language` that is a number, and all of them '
+        'with the six severities under an `analyzer` that is one', () {
+      const modesOff = [
+        'analyzer.language.strict-casts: true -> false',
+        'analyzer.language.strict-inference: true -> false',
+        'analyzer.language.strict-raw-types: true -> false',
+      ];
+
+      expect(
+        _changesUnderStrict(
+          'analyzer:\n  language:\n    strict-casts: false\n',
+        ),
+        [modesOff.first],
+      );
+      expect(_changesUnderStrict('analyzer:\n  language: 5\n'), modesOff);
+      expect(_changesUnderStrict('analyzer: 5\n'), [
+        ..._sixSeveritiesLost,
+        ...modesOff,
+      ]);
     });
 
     test('name one SDK lint as switched off where its value is a number, '

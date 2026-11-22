@@ -91,6 +91,7 @@ final class _Reading {
       errors: _errors.found,
       sdkLints: _analyzer.sdkLints,
       analyzerErrors: _analyzer.errors,
+      languageModes: _analyzer.languageModes,
       presetFiles: Set.unmodifiable(_filesOf(entry?.file)),
     );
   }

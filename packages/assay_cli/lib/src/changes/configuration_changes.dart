@@ -17,6 +17,9 @@ import 'package:assay_cli/src/result/gate_details.dart';
 ///   diagnostic of the standard analysis, as the analyzer takes it:
 ///   `error`, `warning`, `info` or `ignore`; `null` where they give it
 ///   none, which is also where a line takes away the one a preset gave.
+/// - `analyzer.language.<mode>`: whether a strict language mode of the
+///   analyzer is on, `true` or `false`: `strict-casts`, `strict-inference`
+///   or `strict-raw-types`. A mode that no file names is off.
 /// - `linter.rules.<lint>`: whether an SDK lint is switched on, `true` or
 ///   `false`, in whichever of the two forms of `linter.rules` it is named.
 ///   A lint that no file names is off, and so is every lint of a section
@@ -30,9 +33,9 @@ import 'package:assay_cli/src/result/gate_details.dart';
 /// A value is the one in effect, whichever options file sets it and in
 /// whichever form: the default where none does, and for an entry in error
 /// the value the entry would have replaced. So a preset that gives a rule
-/// parameter or a severity another value changes that one as well, and a
-/// file that is included names an SDK lint like the project's own file
-/// does.
+/// parameter, a severity or a strict language mode another value changes
+/// that one as well, and a file that is included names an SDK lint like
+/// the project's own file does.
 ///
 /// What a preset holds is not compared one by one where another preset
 /// was adopted: that a rule is not judged because of it is what the change
@@ -46,9 +49,10 @@ import 'package:assay_cli/src/result/gate_details.dart';
 /// limit is given as its number, and as no value where there is no limit.
 /// A rule that only one of the two configurations knows is not compared.
 ///
-/// The changes are in the order of the keys above: the severities and the
-/// SDK lints each in the order of their names, the rules and the
-/// cross-file checks each in the order the configuration holds them in.
+/// The changes are in the order of the keys above: the severities, the
+/// strict language modes and the SDK lints each in the order of their
+/// names, the rules and the cross-file checks each in the order the
+/// configuration holds them in.
 List<ConfigurationChange> configurationChangesBetween(
   Configuration before,
   Configuration after,
@@ -70,15 +74,19 @@ List<ConfigurationChange> configurationChangesBetween(
 /// The key of the severity of the diagnostic with [code].
 String _severityKey(String code) => 'analyzer.errors.$code';
 
+/// The key of the strict language mode named [mode].
+String _languageModeKey(String mode) => 'analyzer.language.$mode';
+
 /// The key of the switch of the SDK lint named [lint].
 String _sdkLintKey(String lint) => 'linter.rules.$lint';
 
 /// What [configuration] has in effect, each value as JSON holds it, by its
 /// key, in the order of the keys.
 ///
-/// A severity and an SDK lint have a key where [configuration] or the one
-/// it is [comparedWith] names them: a configuration that does not name one
-/// has no severity for the code, and has the lint off.
+/// A severity, a strict language mode and an SDK lint have a key where
+/// [configuration] or the one it is [comparedWith] names them: a
+/// configuration that does not name one has no severity for the code, and
+/// has the mode or the lint off.
 Map<String, Object?> _settingsOf(
   Configuration configuration, {
   required Configuration comparedWith,
@@ -93,6 +101,11 @@ Map<String, Object?> _settingsOf(
     comparedWith.analyzerErrors,
   ))
     _severityKey(code): configuration.analyzerErrors[code]?.value,
+  for (final mode in _namedIn(
+    configuration.languageModes,
+    comparedWith.languageModes,
+  ))
+    _languageModeKey(mode): configuration.languageModes[mode]?.value ?? false,
   for (final lint in _namedIn(configuration.sdkLints, comparedWith.sdkLints))
     _sdkLintKey(lint): configuration.sdkLints[lint]?.value ?? false,
   for (final rule in configuration.rules)
