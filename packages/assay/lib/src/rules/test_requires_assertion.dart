@@ -15,7 +15,12 @@ import 'package:assay/src/rules/test_side.dart';
 /// least one function literal among its arguments: `test('adds', () { … })`.
 /// The function literals are the body of the test. A call that hands its
 /// body over by name, or a call of a method of that name on an object, is not
-/// taken for a test.
+/// taken for a test. Neither is a call of that name which resolves to
+/// something else than a test function: only a function or a variable at
+/// the top level of a library counts, and only when the library is a test
+/// framework's or on the test side, as [TestSide] says. A method of the
+/// class the call stands in, a parameter, a local function, and a function
+/// of code that has nothing to do with tests are named alike and no more.
 ///
 /// The body makes an assertion when it holds, at any depth, a call whose name
 /// matches one of the [assertionPatterns]: in a loop, in a callback, in a
@@ -108,16 +113,18 @@ final class TestRequiresAssertion extends Rule {
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final names = <SimpleIdentifier>[];
+    final testSide = TestSide(unit.unit.declaredFragment);
     unit.unit.accept(
       _AssertionlessTestCollector(
         names,
         testFunctions: {
           for (final name in parameters.valueOf(testFunctions)) name.trim(),
         },
+        testSide: testSide,
         assertions: AssertionReach(
           FileHelpers.of(unit.unit),
           AssertionNames(parameters.valueOf(assertionPatterns)),
-          TestSide(unit.unit.declaredFragment),
+          testSide,
         ),
       ),
     );
@@ -131,6 +138,7 @@ final class _AssertionlessTestCollector extends RecursiveAstVisitor<void> {
   _AssertionlessTestCollector(
     this._names, {
     required this.testFunctions,
+    required this.testSide,
     required this.assertions,
   });
 
@@ -138,6 +146,9 @@ final class _AssertionlessTestCollector extends RecursiveAstVisitor<void> {
 
   /// The names of the functions whose call declares a test.
   final Set<String> testFunctions;
+
+  /// Which of the declarations of those names can declare a test.
+  final TestSide testSide;
 
   /// Which code makes an assertion.
   final AssertionReach assertions;
@@ -159,7 +170,10 @@ final class _AssertionlessTestCollector extends RecursiveAstVisitor<void> {
   /// Adds [name] when the call of it with [arguments] is a test whose body
   /// makes no assertion.
   void _judge(SimpleIdentifier name, ArgumentList arguments) {
-    if (!testFunctions.contains(name.name)) return;
+    if (!testFunctions.contains(name.name) ||
+        !testSide.declaresTestsWith(name.element?.baseElement)) {
+      return;
+    }
     final body = [
       for (final argument in arguments.arguments) ?_functionLiteralIn(argument),
     ];

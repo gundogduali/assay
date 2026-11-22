@@ -114,35 +114,40 @@ class MockCounter implements Counter {
   /// holds for the reason its name gives.
   Future<void> expectViolationsBeside(
     String source,
-    List<ViolationRange> places,
-  ) => inAnalyzerHost(rule, against: const ResolvedAgainst(usesFlutter: true), (
-    host,
-  ) async {
-    final root = host.testPackageRootPath;
-    for (final MapEntry(key: path, value: content) in beside.entries) {
-      host.newFile('$root/$path', content);
-    }
-    final file = host.newFile('$root/test/source_test.dart', source);
-    final diagnostics = (await host.resolveFile(file.path)).diagnostics;
-    expect(
-      diagnostics.where((diagnostic) => diagnostic.severity == Severity.error),
-      isEmpty,
-    );
-
-    final lines = LineInfo.fromContent(source);
-    ViolationRange rangeOf(Diagnostic diagnostic) {
-      final start = lines.getLocation(diagnostic.offset);
-      final end = lines.getLocation(diagnostic.offset + diagnostic.length);
-      return ViolationRange(
-        startLine: start.lineNumber,
-        startColumn: start.columnNumber,
-        endLine: end.lineNumber,
-        endColumn: end.columnNumber,
+    List<ViolationRange> places, {
+    String path = 'test/source_test.dart',
+  }) => inAnalyzerHost(
+    rule,
+    against: const ResolvedAgainst(usesFlutter: true),
+    (host) async {
+      final root = host.testPackageRootPath;
+      for (final MapEntry(key: beside, value: content) in beside.entries) {
+        host.newFile('$root/$beside', content);
+      }
+      final file = host.newFile('$root/$path', source);
+      final diagnostics = (await host.resolveFile(file.path)).diagnostics;
+      expect(
+        diagnostics.where(
+          (diagnostic) => diagnostic.severity == Severity.error,
+        ),
+        isEmpty,
       );
-    }
 
-    expect(host.violationsAmong(diagnostics).map(rangeOf), places);
-  });
+      final lines = LineInfo.fromContent(source);
+      ViolationRange rangeOf(Diagnostic diagnostic) {
+        final start = lines.getLocation(diagnostic.offset);
+        final end = lines.getLocation(diagnostic.offset + diagnostic.length);
+        return ViolationRange(
+          startLine: start.lineNumber,
+          startColumn: start.columnNumber,
+          endLine: end.lineNumber,
+          endColumn: end.columnNumber,
+        );
+      }
+
+      expect(host.violationsAmong(diagnostics).map(rangeOf), places);
+    },
+  );
 
   group('test_requires_assertion reports in the analyzer host', () {
     test('a test whose body makes no assertion, at the name of the test '
@@ -983,6 +988,28 @@ void declare(void Function() body) {
 void run(void Function() action) => action();
 ''', const []);
     });
+
+    test('a call of something that is only named like a test function: a '
+        'method of the class the call stands in, a parameter and a local '
+        'function', () async {
+      await expectViolations('''
+class Rules {
+  bool test(String name, bool Function() predicate) => predicate();
+
+  bool all() => test('first', () => true) && test('second', () => false);
+}
+
+void declare(void Function(String name, void Function() body) test) {
+  test('by a parameter', () {});
+}
+
+void main() {
+  void test(String name, void Function() body) {}
+
+  test('by a local function', () {});
+}
+''', const []);
+    });
   });
 
   group('test_requires_assertion, in a project of several files in the '
@@ -1081,6 +1108,23 @@ void main() {
             at(18, 3, 'testWidgets'),
             at(21, 3, 'test'),
           ],
+        );
+      });
+
+      test('a test without an assertion in a file outside the test '
+          "directories, declared with a test framework's function", () async {
+        await expectViolationsBeside(
+          '''
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('starts', (tester) async {
+    await tester.pumpWidget('the app');
+  });
+}
+''',
+          [at(4, 3, 'testWidgets')],
+          path: 'tool/smoke.dart',
         );
       });
     });

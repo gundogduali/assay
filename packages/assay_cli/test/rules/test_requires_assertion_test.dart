@@ -103,14 +103,13 @@ class MockCounter implements Counter {
   /// The violations of the rule in [source], the test file of a project
   /// that has [beside] it and resolves against a stand-in for a test
   /// framework.
-  Future<List<ResultViolation>> violationsBeside(String source) => violationsOf(
+  Future<List<ResultViolation>> violationsBeside(
+    String source, {
+    String path = 'test/source_test.dart',
+  }) => violationsOf(
     rule,
     source,
-    placed: const Placed(
-      path: 'test/source_test.dart',
-      usesFlutter: true,
-      beside: beside,
-    ),
+    placed: Placed(path: path, usesFlutter: true, beside: beside),
   );
 
   group('test_requires_assertion declares', () {
@@ -1045,6 +1044,30 @@ void run(void Function() action) => action();
 
       expect(violations, isEmpty);
     });
+
+    test('a call of something that is only named like a test function: a '
+        'method of the class the call stands in, a parameter and a local '
+        'function', () async {
+      final violations = await violationsIn('''
+class Rules {
+  bool test(String name, bool Function() predicate) => predicate();
+
+  bool all() => test('first', () => true) && test('second', () => false);
+}
+
+void declare(void Function(String name, void Function() body) test) {
+  test('by a parameter', () {});
+}
+
+void main() {
+  void test(String name, void Function() body) {}
+
+  test('by a local function', () {});
+}
+''');
+
+      expect(violations, isEmpty);
+    });
   });
 
   group('test_requires_assertion, in a project of several files,', () {
@@ -1105,6 +1128,17 @@ void main() {
 
         expect(violations, isEmpty);
       });
+
+      test('a call of a function named like a test function that neither a '
+          'test framework nor a file of the test side declares', () async {
+        final violations = await violationsOf(rule, '''
+bool test(String name, bool Function() predicate) => predicate();
+
+bool all() => test('first', () => true) && test('second', () => false);
+''');
+
+        expect(violations, isEmpty);
+      });
     });
 
     group('reports', () {
@@ -1146,6 +1180,21 @@ void main() {
           reportedAt(18, 3, 'testWidgets'),
           reportedAt(21, 3, 'test'),
         ]);
+      });
+
+      test('a test without an assertion in a file outside the test '
+          "directories, declared with a test framework's function", () async {
+        final violations = await violationsBeside('''
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('starts', (tester) async {
+    await tester.pumpWidget('the app');
+  });
+}
+''', path: 'tool/smoke.dart');
+
+        expect(violations, [reportedAt(4, 3, 'testWidgets')]);
       });
     });
   });

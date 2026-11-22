@@ -37,6 +37,21 @@ final class TestSide {
         holds(library);
   }
 
+  /// Whether a call of [element] by its name can declare a test: whether it
+  /// is a function or a variable at the top level of a library of a test
+  /// framework or of the test side. A method, a parameter and a local
+  /// function of that name are other things.
+  bool declaresTestsWith(Element? element) {
+    final isAtTopLevel =
+        element is TopLevelFunctionElement ||
+        (element is PropertyAccessorElement &&
+            element.enclosingElement is LibraryElement);
+    final library = element?.library;
+    return isAtTopLevel &&
+        library != null &&
+        (isOfFramework(library) || holds(library));
+  }
+
   /// Whether [library] is on the test side.
   bool holds(LibraryElement library) {
     final address = library.uri;
