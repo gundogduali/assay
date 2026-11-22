@@ -681,6 +681,67 @@ linter:
     });
   });
 
+  group('the changes between two configurations name a rule whose entry '
+      'in the rule map of the adopted preset changed, where the preset is '
+      'the same by its name,', () {
+    const core = 'package:assay_lints/core.yaml';
+    String ruleMapOf(String entries) =>
+        'plugins:\n  assay:\n    version: 0.1.0\n    diagnostics:\n$entries';
+    const both =
+        '      avoid_dynamic: true\n'
+        '      avoid_non_null_assertion: true\n';
+
+    List<String> changesTo(String entries) => _changes(
+      before: _adoptsCore,
+      after: _adoptsCore,
+      filesBefore: {core: ruleMapOf(both)},
+      filesAfter: {core: ruleMapOf(entries)},
+    );
+
+    test('by its key in the rule map: a rule that the rule map no longer '
+        'names, and one that it switches off', () {
+      expect(changesTo('      avoid_non_null_assertion: true\n'), [
+        'plugins.assay.diagnostics.avoid_dynamic: true -> false',
+      ]);
+      expect(
+        changesTo(
+          '      avoid_dynamic: false\n'
+          '      avoid_non_null_assertion: true\n',
+        ),
+        ['plugins.assay.diagnostics.avoid_dynamic: true -> false'],
+      );
+    });
+
+    test('and a rule that the rule map now switches on', () {
+      expect(changesTo('$both      no_placeholder_implementation: true\n'), [
+        'plugins.assay.diagnostics.no_placeholder_implementation: '
+            'false -> true',
+      ]);
+    });
+
+    test('and none where the rule map only names the same rules in another '
+        'form', () {
+      expect(
+        changesTo('      - avoid_non_null_assertion\n      - avoid_dynamic\n'),
+        isEmpty,
+      );
+    });
+
+    test('and not one by one where another preset was adopted: that is '
+        'what the change of the preset says', () {
+      expect(
+        _changes(
+          before: _adoptsCore,
+          after: 'include: package:assay_lints/recommended.yaml\n',
+        ),
+        [
+          'preset: core -> recommended',
+          'assay.rules.avoid_dynamic.allow_json_maps: true -> false',
+        ],
+      );
+    });
+  });
+
   group('the changes between two configurations, where another preset was '
       'adopted,', () {
     test('name the preset and the severity it gives, like the values it '

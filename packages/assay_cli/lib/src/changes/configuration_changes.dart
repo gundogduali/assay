@@ -11,6 +11,9 @@ import 'package:assay_cli/src/result/gate_details.dart';
 ///
 /// - `preset`: the name of the adopted preset, `null` where none is
 ///   adopted. A development variant of a preset is that preset.
+/// - `plugins.assay.diagnostics.<rule>`: whether the rule map of the
+///   adopted preset switches a rule on, `true` or `false`, where the preset
+///   is the same by its name before and after and its file is not.
 /// - `assay.exclude` and `analyzer.exclude`: the path globs of the paths
 ///   that nothing judges.
 /// - `analyzer.errors.<code>`: the severity that the options files give a
@@ -38,10 +41,11 @@ import 'package:assay_cli/src/result/gate_details.dart';
 /// the project's own file does.
 ///
 /// What a preset holds is not compared one by one where another preset
-/// was adopted: that a rule is not judged because of it is what the change
-/// of `preset` says, and so is that an SDK lint is on under the one preset
-/// and off under the other. Such a lint is a change only where a file
-/// outside the presets decides it, before or after.
+/// was adopted, or one where there was none: that a rule is not judged
+/// because of it is what the change of `preset` says, so no entry of a
+/// rule map is listed then, and so is that an SDK lint is on under the one
+/// preset and off under the other. Such a lint is a change only where a
+/// file outside the presets decides it, before or after.
 ///
 /// A list is given whole, before and after, and is the same as another
 /// when it holds the same entries, in whatever order; so is a map, which is
@@ -71,6 +75,10 @@ List<ConfigurationChange> configurationChangesBetween(
   ];
 }
 
+/// The key of the entry of the rule named [rule] in the rule map of the
+/// adopted preset.
+String _ruleMapKey(String rule) => 'plugins.assay.diagnostics.$rule';
+
 /// The key of the severity of the diagnostic with [code].
 String _severityKey(String code) => 'analyzer.errors.$code';
 
@@ -83,19 +91,53 @@ String _sdkLintKey(String lint) => 'linter.rules.$lint';
 /// What [configuration] has in effect, each value as JSON holds it, by its
 /// key, in the order of the keys.
 ///
-/// A severity, a strict language mode and an SDK lint have a key where
-/// [configuration] or the one it is [comparedWith] names them: a
-/// configuration that does not name one has no severity for the code, and
-/// has the mode or the lint off.
+/// A key that only one of two configurations can have is there where
+/// [configuration] or the one it is [comparedWith] gives reason for it.
 Map<String, Object?> _settingsOf(
   Configuration configuration, {
   required Configuration comparedWith,
 }) => {
   'preset': configuration.preset?.name,
+  ..._ruleMapOf(configuration, comparedWith: comparedWith),
   'assay.exclude': configuration.exclude.value,
   'analyzer.exclude': [
     for (final declared in configuration.analyzerExclude) declared.pattern,
   ],
+  ..._ofTheStandardAnalysis(configuration, comparedWith: comparedWith),
+  for (final rule in configuration.rules)
+    for (final MapEntry(key: parameter, value: configured)
+        in rule.parameterValues.entries)
+      'assay.rules.${rule.name}.$parameter': _asJsonHolds(configured.value),
+  for (final configured in configuration.crossFileChecks) ...{
+    'assay.cross_file.${configured.check.key}.enabled':
+        configured.enabled.value,
+    'assay.cross_file.${configured.check.key}.exclude':
+        configured.exclude.value,
+  },
+};
+
+/// Whether the rule map of the preset that [configuration] adopts switches
+/// each rule on, by the key of the rule in the rule map. None where the
+/// configuration it is [comparedWith] adopts another preset by its name,
+/// or one of the two adopts none.
+Map<String, Object?> _ruleMapOf(
+  Configuration configuration, {
+  required Configuration comparedWith,
+}) => {
+  if (configuration.preset?.name == comparedWith.preset?.name)
+    for (final rule in configuration.rules)
+      _ruleMapKey(rule.name): rule.state.value != RuleState.notSwitchedOn,
+};
+
+/// What [configuration] has in effect of what the standard analysis reads
+/// for itself: the severities, the strict language modes and the SDK
+/// lints. Each has a key where [configuration] or the one it is
+/// [comparedWith] names it: a configuration that does not name one has no
+/// severity for the code, and has the mode or the lint off.
+Map<String, Object?> _ofTheStandardAnalysis(
+  Configuration configuration, {
+  required Configuration comparedWith,
+}) => {
   for (final code in _namedIn(
     configuration.analyzerErrors,
     comparedWith.analyzerErrors,
@@ -108,16 +150,6 @@ Map<String, Object?> _settingsOf(
     _languageModeKey(mode): configuration.languageModes[mode]?.value ?? false,
   for (final lint in _namedIn(configuration.sdkLints, comparedWith.sdkLints))
     _sdkLintKey(lint): configuration.sdkLints[lint]?.value ?? false,
-  for (final rule in configuration.rules)
-    for (final MapEntry(key: parameter, value: configured)
-        in rule.parameterValues.entries)
-      'assay.rules.${rule.name}.$parameter': _asJsonHolds(configured.value),
-  for (final configured in configuration.crossFileChecks) ...{
-    'assay.cross_file.${configured.check.key}.enabled':
-        configured.enabled.value,
-    'assay.cross_file.${configured.check.key}.exclude':
-        configured.exclude.value,
-  },
 };
 
 /// The [value] of a rule parameter as JSON holds it: a limit is its number,
