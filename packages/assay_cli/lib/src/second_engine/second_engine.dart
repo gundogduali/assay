@@ -7,6 +7,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/second_engine/process_tree.dart';
 import 'package:meta/meta.dart';
 
 /// What a program gave when it ran: its exit code and what it wrote.
@@ -51,8 +52,9 @@ typedef ProgramRunner =
 ///
 /// The command gets a time limit, which holds for all its runs together.
 /// An analysis server that hangs would otherwise hold the gate for ever; a
-/// command that has not ended within the limit is stopped, and the call
-/// ends as one that could not be run.
+/// command that has not ended within the limit is stopped, with the
+/// analysis server and every other process it started, and the call ends
+/// as one that could not be run.
 final class SecondEngine {
   /// Creates a second engine that drops the diagnostics named like one of
   /// [rules].
@@ -371,7 +373,9 @@ final class SecondEngine {
   }
 
   /// The runner that starts a new process of the operating system and ends
-  /// it when it has run for [timeLimit].
+  /// it when it has run for [timeLimit], with every process it started:
+  /// the standard analysis command starts an analysis server, which would
+  /// run on without it.
   static ProgramRunner _processRunner(Duration timeLimit) =>
       (executable, arguments, {required workingDirectory}) async {
         final process = await Process.start(
@@ -389,7 +393,7 @@ final class SecondEngine {
         final exitCode = await process.exitCode.timeout(
           timeLimit,
           onTimeout: () {
-            process.kill();
+            endProcessTree(process.pid);
             throw TimeoutException('The program ran too long', timeLimit);
           },
         );

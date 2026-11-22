@@ -548,6 +548,69 @@ void main() {
       testOn: '!windows',
     );
 
+    test(
+      'and ends every process that program started, when the limit is '
+      'reached: the standard analysis command starts an analysis server, '
+      'which starts further processes, and none of them is left behind',
+      () async {
+        final root = await temporaryProject({'lib/a.dart': 'int one = 1;\n'});
+        String pidFile(String name) => p.join(root, name);
+        // A program that starts a child, which starts a child of its own,
+        // and then waits for them: each says which process it is.
+        final inner = File(p.join(root, 'server.sh'))
+          ..writeAsStringSync(
+            '#!/bin/sh\n'
+            'echo \$\$ > "${pidFile('child')}"\n'
+            'sleep 61 &\n'
+            'echo \$! > "${pidFile('grandchild')}"\n'
+            'wait\n',
+          );
+        final hangs = File(p.join(root, 'hangs.sh'))
+          ..writeAsStringSync(
+            '#!/bin/sh\n'
+            'echo \$\$ > "${pidFile('started')}"\n'
+            '"${inner.path}" &\n'
+            'wait\n',
+          );
+        Process.runSync('chmod', ['+x', hangs.path, inner.path]);
+        final project = Project(root);
+        addTearDown(project.dispose);
+
+        final outcome = await SecondEngine(
+          rules: ruleRegistry,
+          dartExecutable: hangs.path,
+          timeLimit: const Duration(seconds: 2),
+        ).judge(project);
+
+        expect(
+          outcome,
+          isA<SecondEngineFailure>().having(
+            (failure) => failure.reason,
+            'reason',
+            contains('did not end within 2 seconds'),
+          ),
+        );
+        for (final name in ['started', 'child', 'grandchild']) {
+          final process = File(pidFile(name)).readAsStringSync().trim();
+          addTearDown(() => Process.runSync('kill', ['-9', process]));
+          // The process is gone: no signal can be sent to it any more.
+          var gone = false;
+          for (var tries = 0; tries < 50 && !gone; tries++) {
+            gone = Process.runSync('kill', ['-0', process]).exitCode != 0;
+            if (!gone) {
+              await Future<void>.delayed(const Duration(milliseconds: 20));
+            }
+          }
+          expect(
+            gone,
+            isTrue,
+            reason: 'The process $process, `$name`, still runs.',
+          );
+        }
+      },
+      testOn: '!windows',
+    );
+
     test('of five minutes unless it is given another', () {
       expect(SecondEngine.defaultTimeLimit, const Duration(minutes: 5));
       expect(
