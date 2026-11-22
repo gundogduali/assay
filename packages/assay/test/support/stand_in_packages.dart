@@ -105,6 +105,8 @@ abstract interface class $_streamControllerName<T> implements StreamSink<T> {
 
   Stream<T> get stream;
 
+  StreamSink<T> get sink;
+
   bool get isClosed;
 
   void add(T event);

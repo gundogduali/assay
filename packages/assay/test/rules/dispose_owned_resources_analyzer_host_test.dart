@@ -63,6 +63,26 @@ void release(ChangeNotifier notifier) => notifier.dispose();
 TextEditingController makeController() => TextEditingController();
 ''';
 
+/// A subscription type that is released by a `dispose` of its own, and
+/// extension methods on a change notifier: two that release it and one
+/// that does not.
+const otherReleases = '''
+class Subscriptions implements StreamSubscription<Never> {
+  void dispose() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+extension Releases on ChangeNotifier {
+  void disposeSafely() => dispose();
+
+  void safeDispose() => dispose();
+
+  void markDisposed() {}
+}
+''';
+
 /// A class that is no State and has a resource.
 const formClass = '''
 class Form {
@@ -254,6 +274,27 @@ void main() {
       );
     });
 
+    test('a resource on which dispose calls only what does not say release: '
+        'a method that holds a release word inside another word, and a '
+        'method of the sink of a stream controller that closes '
+        'nothing', () async {
+      await expectViolations(
+        '''
+  final changes = StreamController<int>();
+  final controller = TextEditingController();
+
+  @override
+  void dispose() {
+    changes.sink.toString();
+    controller.markDisposed();
+    super.dispose();
+  }
+''',
+        [at(1, 9, 'changes'), at(2, 9, 'controller')],
+        declarations: otherReleases,
+      );
+    });
+
     test('a resource of a type that extra_disposables names, and of a '
         'subtype of it', () async {
       await expectViolations(
@@ -314,6 +355,33 @@ void main() {
     super.dispose();
   }
 ''', const []);
+    });
+
+    test('a resource that dispose releases by another method that says '
+        'release than the one of its type: the dispose of a subscription '
+        'type that has one, the close of the sink of a stream controller, '
+        'an extension method named after dispose', () async {
+      await expectViolations(
+        '''
+  final subscriptions = Subscriptions();
+  final changes = StreamController<int>();
+  final events = StreamController<int>();
+  final controller = TextEditingController();
+  final focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    subscriptions.dispose();
+    changes.sink.close();
+    this.events.sink.close();
+    controller.disposeSafely();
+    focusNode.safeDispose();
+    super.dispose();
+  }
+''',
+        const [],
+        declarations: otherReleases,
+      );
     });
 
     test('a resource that a method which dispose calls releases', () async {

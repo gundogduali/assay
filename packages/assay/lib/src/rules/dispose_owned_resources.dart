@@ -25,9 +25,12 @@ import 'package:assay/src/rules/resource_types.dart';
 /// as one of the widget, is not the State's to release.
 ///
 /// The State releases the resource when its `dispose`, or a method of the
-/// class that `dispose` calls, calls the release method of the type on the
-/// field, or hands the field on: as an argument, in a collection, or to a
-/// local variable.
+/// class that `dispose` calls, calls a method on the field that releases
+/// it, or hands the field on: as an argument, in a collection, or to a
+/// local variable. A method releases it when it is the release method of
+/// the type, or when its name says release: `dispose`, `cancel` or `close`,
+/// or a name with one of them as a word, whatever declares it. The same
+/// call on the `sink` of the field counts as well.
 ///
 /// Each violation covers the name of the field where it is declared.
 final class DisposeOwnedResources extends Rule {
@@ -166,8 +169,15 @@ final class _Resource {
   /// Where the field is declared.
   final VariableDeclaration declaration;
 
-  /// The names of the methods that release it.
+  /// The names of the methods that release it by its type.
   final Set<String> releaseMethods;
+
+  /// Whether a call of a method named [name] on the field releases it: the
+  /// method is one that releases its type, or its name says release. Which
+  /// method the name stands for is not looked at; it may be one of a
+  /// subtype or of an extension.
+  bool isReleasedBy(String name) =>
+      releaseMethods.contains(name) || ResourceTypes.saysRelease(name);
 
   /// Whether the class assigns a resource it creates to the field.
   bool isCreated = false;
@@ -286,9 +296,11 @@ final class _OwnCallCollector extends RecursiveAstVisitor<void> {
 
 /// Marks each resource that a body releases or hands on.
 ///
-/// The body releases a resource when it calls a release method of the type
-/// on the field, also with `?.`, with `!` or in a cascade, or tears that
-/// method off. It hands a resource on when the field is an argument of a
+/// The body releases a resource when it calls a method that releases it on
+/// the field, also with `?.`, with `!` or in a cascade, or tears that
+/// method off: the release method of its type, or any method whose name
+/// says release. The same call on the `sink` of the field releases it too.
+/// It hands a resource on when the field is an argument of a
 /// call, an element of a list or a set, the value a local variable starts
 /// with, or the value an if-case matches: what happens to the resource then
 /// is not followed, and the resource counts as released.
@@ -348,13 +360,30 @@ final class _ReleaseFinder extends RecursiveAstVisitor<void> {
   }
 
   /// Notes that the member named [member] is called on, or torn off from,
-  /// [target].
+  /// [target]: a resource, or the sink of one.
   void _releasedBy(Expression? target, SimpleIdentifier member) {
-    final resource = _resources[_fieldOf(target)];
-    if (resource != null && resource.releaseMethods.contains(member.name)) {
+    final resource =
+        _resources[_fieldOf(target)] ?? _resources[_fieldOf(_ofSink(target))];
+    if (resource != null && resource.isReleasedBy(member.name)) {
       resource.isReleased = true;
     }
   }
+
+  /// What [target] reads the `sink` of, as in `changes.sink`: a stream
+  /// controller is closed by closing its sink. `null` when [target] reads
+  /// no `sink`.
+  static Expression? _ofSink(Expression? target) =>
+      switch (target?.unParenthesized) {
+        PrefixedIdentifier(:final prefix, :final identifier)
+            when identifier.name == _sink =>
+          prefix,
+        PropertyAccess(:final realTarget, :final propertyName)
+            when propertyName.name == _sink =>
+          realTarget,
+        _ => null,
+      };
+
+  static const _sink = 'sink';
 
   void _handedOn(Expression? value) =>
       _resources[_fieldOf(value)]?.isReleased = true;

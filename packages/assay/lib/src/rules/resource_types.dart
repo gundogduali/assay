@@ -49,6 +49,22 @@ final class ResourceTypes {
     return null;
   }
 
+  /// Whether [name], the name of a method, says that the method releases
+  /// what it is called on: it is `dispose`, `cancel` or `close`, or has one
+  /// of them as a word of its own, as `disposeSafely` and `safeDispose`
+  /// have. A word that only starts like one of them, as in `isClosed`, does
+  /// not say so.
+  static bool saysRelease(String name) => _word
+      .allMatches(name)
+      .any((word) => _releaseWords.contains(word[0]?.toLowerCase()));
+
+  /// The words that say release in the name of a method.
+  static const _releaseWords = {'dispose', 'cancel', 'close'};
+
+  /// A word of a name: a letter with the lower-case letters and the digits
+  /// that follow it.
+  static final _word = RegExp('[A-Za-z][a-z0-9]*');
+
   /// Whether [type] is the subscription of `dart:async`.
   static bool isSubscription(DartType? type) =>
       type is InterfaceType &&
