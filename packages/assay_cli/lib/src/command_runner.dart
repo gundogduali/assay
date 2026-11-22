@@ -69,42 +69,56 @@ Future<int> runAssay(
   try {
     return await _Runner(environment).run(arguments) ?? ExitCodes.pass;
   } on UsageException catch (exception) {
-    // `init` names an agent as well, to wire its hooks, and no hook starts
-    // it: used wrongly, it is a usage error like any other.
-    final setsUp = arguments.firstOrNull == InitCommand.commandName;
-    if (namesAnAgent(arguments) && !setsUp) {
-      // A hook of an agent that is wired wrongly could not run. It never
-      // ends with the exit code of a usage error: to Claude Code a hook
-      // that ends with 2 blocks what the agent does, with standard error
-      // as the reason, and the usage is no verdict of the gate.
-      final adapter = agentAdapterNamedIn(arguments);
-      if (adapter != null && arguments.first == Gate.command) {
-        // The turn-end hook of an agent whose protocol is known: the
-        // person is shown that nothing was judged, as the agent shows it.
-        final answer = adapter.couldNotRun(
-          couldNotRunNotice(
-            exception.message,
-            next:
-                'correct the command of the turn-end hook, which is `assay '
-                '${Gate.command} --$agentOption ${agentNamedIn(arguments)}`.',
-          ),
-        );
-        out.write(answer.out);
-        err.write(answer.err);
-        return answer.exitCode;
-      }
-      err.writeln('assay could not run: ${exception.message}');
-      return ExitCodes.couldNotRun;
-    }
+    return _usedWrongly(exception, arguments, out, err);
+  } on Object catch (error) {
+    err.writeln('assay could not run: $error');
+    return ExitCodes.couldNotRun;
+  }
+}
+
+/// Says on [out] and [err] that the program was used wrongly with
+/// [arguments], as [exception] describes it, and returns the exit code.
+///
+/// A hook of an agent that is wired wrongly could not run, and the turn-end
+/// hook of an agent whose protocol is known answers as its adapter does.
+int _usedWrongly(
+  UsageException exception,
+  List<String> arguments,
+  StringSink out,
+  StringSink err,
+) {
+  // `init` names an agent as well, to wire its hooks, and no hook starts
+  // it: used wrongly, it is a usage error like any other.
+  final setsUp = arguments.firstOrNull == InitCommand.commandName;
+  if (!namesAnAgent(arguments) || setsUp) {
     err
       ..writeln(exception.message)
       ..writeln()
       ..writeln(exception.usage);
     return ExitCodes.configurationOrUsageError;
-  } on Object catch (error) {
-    err.writeln('assay could not run: $error');
+  }
+  // A hook of an agent that is wired wrongly could not run. It never
+  // ends with the exit code of a usage error: to Claude Code a hook
+  // that ends with 2 blocks what the agent does, with standard error
+  // as the reason, and the usage is no verdict of the gate.
+  final adapter = agentAdapterNamedIn(arguments);
+  if (adapter == null || arguments.first != Gate.command) {
+    err.writeln('assay could not run: ${exception.message}');
     return ExitCodes.couldNotRun;
   }
+  // The turn-end hook of an agent whose protocol is known: the
+  // person is shown that nothing was judged, as the agent shows it.
+  final answer = adapter.couldNotRun(
+    couldNotRunNotice(
+      exception.message,
+      next:
+          'correct the command of the turn-end hook, which is `assay '
+          '${Gate.command} --$agentOption ${agentNamedIn(arguments)}`.',
+    ),
+  );
+  out.write(answer.out);
+  err.write(answer.err);
+  return answer.exitCode;
 }
 
 /// The command-line program: its commands by name. A command is added here.
