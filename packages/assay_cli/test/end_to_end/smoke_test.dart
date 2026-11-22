@@ -74,6 +74,7 @@ void main() {
 
       final files = checked.result['files'];
       // The test run shows these lines; the times are what they are for.
+      // ignore: avoid_print
       print(
         [
           'end-to-end times on Dart ${Platform.version.split(' ').first}, '

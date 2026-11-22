@@ -146,21 +146,21 @@ final class NoCommentedOutCode extends Rule {
     List<_Comment> comments,
     String content,
   ) {
-    var text = comments[start].text;
+    final text = StringBuffer(comments[start].text);
     var end = start;
-    while (!_isCode(text)) {
+    while (!_isCode('$text')) {
       final next = end + 1;
       if (next == comments.length ||
           !comments[end].isRun ||
           !comments[next].isRun ||
-          !_leavesBracketOpen(text) ||
+          !_leavesBracketOpen('$text') ||
           content
               .substring(comments[end].last.end, comments[next].first.offset)
               .trim()
               .isNotEmpty) {
         return null;
       }
-      text = '$text\n\n${comments[next].text}';
+      text.write('\n\n${comments[next].text}');
       end = next;
     }
     return end;

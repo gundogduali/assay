@@ -33,7 +33,7 @@ import 'package:assay/src/rule_registry.dart';
 /// analysis roots anew when an options file changes, so a changed options
 /// file is read again with the analysis that follows the change.
 final class ConfiguredRuleParameters implements RuleParameterProvider {
-  /// Creates the provider for the known rules [rules], which the
+  /// Creates the provider for the given known rules, which the
   /// configuration is checked against.
   ConfiguredRuleParameters(this._rules);
 

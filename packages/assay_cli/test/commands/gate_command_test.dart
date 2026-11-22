@@ -758,8 +758,6 @@ final class _WaitsForTheCommand extends Rule {
   }
 }
 
-/// A rule that reports nothing and completes [judged] when it has judged a
-/// file: a mark of when assay's own engine was at work.
 /// A test rule that throws when it judges: once the file [started] is
 /// there, where it is given one, which says that the standard analysis
 /// command runs.

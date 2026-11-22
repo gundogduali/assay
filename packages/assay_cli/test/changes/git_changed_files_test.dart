@@ -291,9 +291,11 @@ void main() {
 
       final source = _sourceOf(repository.root, base: base);
       final changed = source.changedFiles();
-      for (final file in [...changed, 'lib/deleted.dart', 'lib/never.dart']) {
-        source.beforeStateOf(file);
-      }
+      [
+        ...changed,
+        'lib/deleted.dart',
+        'lib/never.dart',
+      ].forEach(source.beforeStateOf);
       source.baselineBefore();
       _sourceOf(repository.root).changedFiles();
 

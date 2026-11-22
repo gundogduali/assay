@@ -69,8 +69,8 @@ final class NoTrivialAssertion extends Rule {
   }
 }
 
-/// The stretch of source one violation covers: from the start of [first] to
-/// the end of [last].
+/// The stretch of source one violation covers: from the start of `first` to
+/// the end of `last`.
 typedef _Place = ({SyntacticEntity first, SyntacticEntity last});
 
 /// Collects the place of every assertion that is always true, in source

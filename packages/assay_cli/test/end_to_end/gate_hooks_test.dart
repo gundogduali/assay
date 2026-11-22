@@ -118,6 +118,7 @@ void main() {
         '${(time.inMilliseconds / 1000).toStringAsFixed(1)} s';
     final sorted = [...times]..sort();
     // The test run shows this line: the times are what it is for.
+    // ignore: avoid_print
     print(
       'turn-end hooks on Dart ${Platform.version.split(' ').first}: '
       '${sorted.length} calls, from ${seconds(sorted.first)} to '

@@ -146,34 +146,39 @@ Future<AnalysisRun> runAnalysisCommandAt(
       '${analysis.stdout}\n${analysis.stderr}',
     );
   }
-  final found = <({String file, int line, int column, String text})>[
-    if (jsonDecode(report) case {'diagnostics': final List<Object?> entries})
-      for (final entry in entries)
-        if (entry case {
-          'code': final String code,
-          'severity': final String severity,
-          'location': {
-            'file': final String path,
-            'range': {
-              'start': {'line': final int line, 'column': final int column},
-            },
-          },
+  final found =
+      <({String file, int line, int column, String text})>[
+        if (jsonDecode(report) case {
+          'diagnostics': final List<Object?> entries,
         })
-          (
-            file: p.posix.joinAll(p.split(p.relative(path, from: project))),
-            line: line,
-            column: column,
-            text: '$severity $code',
-          )
-        else
-          throw FormatException('Not a diagnostic of the JSON report', entry),
-  ];
-  found.sort((a, b) {
-    final byFile = a.file.compareTo(b.file);
-    if (byFile != 0) return byFile;
-    final byLine = a.line.compareTo(b.line);
-    return byLine != 0 ? byLine : a.column.compareTo(b.column);
-  });
+          for (final entry in entries)
+            if (entry case {
+              'code': final String code,
+              'severity': final String severity,
+              'location': {
+                'file': final String path,
+                'range': {
+                  'start': {'line': final int line, 'column': final int column},
+                },
+              },
+            })
+              (
+                file: p.posix.joinAll(p.split(p.relative(path, from: project))),
+                line: line,
+                column: column,
+                text: '$severity $code',
+              )
+            else
+              throw FormatException(
+                'Not a diagnostic of the JSON report',
+                entry,
+              ),
+      ]..sort((a, b) {
+        final byFile = a.file.compareTo(b.file);
+        if (byFile != 0) return byFile;
+        final byLine = a.line.compareTo(b.line);
+        return byLine != 0 ? byLine : a.column.compareTo(b.column);
+      });
   return (
     exitCode: analysis.exitCode,
     diagnostics: [

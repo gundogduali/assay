@@ -39,14 +39,12 @@ void main() {
     test('registers whatever rules its registry lists, in their order, so a '
         'later rule needs no change to it', () {
       final registered = _RecordingRegistry();
-      final plugin = AssayPlugin(
+      AssayPlugin(
         rules: RuleRegistry(const [
           _Named('second', Tier.advisory),
           _Named('first', Tier.blocking),
         ]),
-      );
-
-      plugin.register(registered);
+      ).register(registered);
 
       expect(registered.switchedOnByOptions.map((rule) => rule.name), [
         'second',

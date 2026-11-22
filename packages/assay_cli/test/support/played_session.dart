@@ -568,6 +568,7 @@ final class PlayedSession {
     _project.turnEndTimes.add(watch.elapsed);
     _turnEnds++;
     // The test run shows these lines: the times are what they are for.
+    // ignore: avoid_print
     print(
       'turn end $_turnEnds of the session $id'
       '${_project.repository == null ? '' : ', in a repository'}'

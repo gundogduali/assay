@@ -43,38 +43,39 @@ import 'package:assay_cli/src/result/result.dart';
 final class GateCommand extends AssayCommand {
   /// Creates the command.
   GateCommand(super.environment) {
-    argParser.addOption(
-      _scopeOption,
-      help: 'What the gate judges.',
-      valueHelp: 'scope',
-      allowed: [ResultScope.project.key, ResultScope.changed.key],
-      allowedHelp: {
-        ResultScope.project.key: 'The whole project: the judgement of CI.',
-        ResultScope.changed.key:
-            'The changed files of a session of an AI coding agent: the '
-            'judgement at turn end.',
-      },
-      defaultsTo: ResultScope.project.key,
-    );
-    argParser.addOption(
-      _sessionOption,
-      help:
-          'With `--scope ${ResultScope.changed.key}`: the session whose '
-          'changed files are judged, by the identifier the agent gives it: '
-          'one that a hook of the agent has started. The most recently '
-          'observed session unless given.',
-      valueHelp: 'identifier',
-    );
-    argParser.addOption(
-      agentOption,
-      help:
-          'The agent whose turn-end hook starts the command: the hook input '
-          'is read from standard input, the changed files of its session '
-          'are judged, and the agent is answered in the protocol of its '
-          'hooks.',
-      valueHelp: 'agent',
-      allowed: agentAdapters.keys,
-    );
+    argParser
+      ..addOption(
+        _scopeOption,
+        help: 'What the gate judges.',
+        valueHelp: 'scope',
+        allowed: [ResultScope.project.key, ResultScope.changed.key],
+        allowedHelp: {
+          ResultScope.project.key: 'The whole project: the judgement of CI.',
+          ResultScope.changed.key:
+              'The changed files of a session of an AI coding agent: the '
+              'judgement at turn end.',
+        },
+        defaultsTo: ResultScope.project.key,
+      )
+      ..addOption(
+        _sessionOption,
+        help:
+            'With `--scope ${ResultScope.changed.key}`: the session whose '
+            'changed files are judged, by the identifier the agent gives it: '
+            'one that a hook of the agent has started. The most recently '
+            'observed session unless given.',
+        valueHelp: 'identifier',
+      )
+      ..addOption(
+        agentOption,
+        help:
+            'The agent whose turn-end hook starts the command: the hook input '
+            'is read from standard input, the changed files of its session '
+            'are judged, and the agent is answered in the protocol of its '
+            'hooks.',
+        valueHelp: 'agent',
+        allowed: agentAdapters.keys,
+      );
     addReporterOption();
   }
 
@@ -232,9 +233,10 @@ final class GateCommand extends AssayCommand {
           toAgent: true,
         );
         run.warnings.forEach(environment.err.writeln);
-        for (final failure in [?run.baselineFailure, ?run.reportFailure]) {
-          environment.err.writeln(failure);
-        }
+        [
+          ?run.baselineFailure,
+          ?run.reportFailure,
+        ].forEach(environment.err.writeln);
         final toPerson = run.toPerson.join('\n');
         return _write(
           // Whether the agent is released from a gate that still fails is

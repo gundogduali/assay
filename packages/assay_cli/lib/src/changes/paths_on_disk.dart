@@ -17,7 +17,7 @@ import 'package:path/path.dart' as p;
 /// names for one. The directories it lists are kept for as long as it
 /// lives: it is made for one judgement.
 final class PathsOnDisk {
-  /// Creates the names of the files below the directory [root].
+  /// Creates the names of the files below the given directory.
   PathsOnDisk(this._root);
 
   final String _root;

@@ -181,7 +181,7 @@ int _resolvedMajorOf(String name) {
 }
 
 /// The major versions of the analyzer package that the plugin of assay
-/// accepts: from [from] up to, and without, [below].
+/// accepts: from `from` up to, and without, `below`.
 ({int from, int below}) _majorRangeOfThePlugin() {
   final pubspec = loadYaml(
     File(

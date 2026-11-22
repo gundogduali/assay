@@ -539,7 +539,7 @@ void main() {
         'under `.dart_tool/assay/`', () async {
       final root = temporaryDirectory();
 
-      final runs = [
+      [
         await _start(root, input: ''),
         await _start(root, input: '[]'),
         await _start(
@@ -556,9 +556,8 @@ void main() {
             'hook_event_name': 'SessionStart',
           }),
         ),
-      ];
+      ].forEach(_expectSilent);
 
-      runs.forEach(_expectSilent);
       expect(_logOf(root), hasLength(4));
       expect(
         _logOf(root),

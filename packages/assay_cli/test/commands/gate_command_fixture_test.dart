@@ -195,7 +195,7 @@ void _addEntryByHand(String root) {
   );
 }
 
-/// The baseline file of the project at [root] as [text] holds it, without
+/// The baseline file of a project as [text] holds it, without
 /// the entries of [file]: what an edit that removes entries leaves.
 String _withoutEntriesOf(String text, String file) {
   final baseline = Baseline.parse(text);

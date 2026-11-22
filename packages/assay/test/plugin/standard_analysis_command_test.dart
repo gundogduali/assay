@@ -9,6 +9,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -22,7 +23,7 @@ void main() {
       final run = await _analyze('blocking_project');
 
       expect(run.diagnostics, [
-        _Diagnostic(
+        const _Diagnostic(
           code: 'avoid_non_null_assertion',
           severity: 'WARNING',
           file: 'lib/blocking_project.dart',
@@ -51,7 +52,7 @@ void main() {
       final run = await _analyze('advisory_project');
 
       expect(run.diagnostics, [
-        _Diagnostic(
+        const _Diagnostic(
           code: 'report_target_functions',
           severity: 'INFO',
           file: 'lib/advisory_project.dart',
@@ -100,7 +101,7 @@ void main() {
       final run = await _analyze('justification_project');
 
       expect(run.diagnostics, [
-        _Diagnostic(
+        const _Diagnostic(
           code: 'suppression_requires_justification',
           severity: 'WARNING',
           file: 'lib/reported.dart',
@@ -167,8 +168,9 @@ final class _Run {
 
 /// One diagnostic of the standard analysis command, as its JSON report
 /// states it. The file is relative to the fixture project.
+@immutable
 final class _Diagnostic {
-  _Diagnostic({
+  const _Diagnostic({
     required this.code,
     required this.severity,
     required this.file,

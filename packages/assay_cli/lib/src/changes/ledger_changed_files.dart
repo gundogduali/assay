@@ -21,7 +21,7 @@ import 'package:path/path.dart' as p;
 /// and only reads.
 final class LedgerChangedFiles implements ChangedFilesSource {
   /// Creates the source that answers from [ledger], the session ledger of
-  /// a session of the project at the directory [projectRoot].
+  /// a session of the project whose root is the given directory.
   LedgerChangedFiles(this._projectRoot, this.ledger);
 
   /// The source for the session [session] of the project at the directory

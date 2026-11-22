@@ -107,15 +107,15 @@ SessionObservation observeSession({
 /// Throws a [SessionStoreException] when the state of a session cannot be
 /// read.
 List<String> knownSessions(String projectRoot) {
-  final observed = [
-    for (final state in SessionStore(projectRoot).sessions())
-      if (SessionObservation.of(state)?.firstObserved case final at?)
-        (session: state.session, firstObserved: at),
-  ];
-  observed.sort((a, b) {
-    final byTime = b.firstObserved.compareTo(a.firstObserved);
-    return byTime != 0 ? byTime : b.session.compareTo(a.session);
-  });
+  final observed =
+      [
+        for (final state in SessionStore(projectRoot).sessions())
+          if (SessionObservation.of(state)?.firstObserved case final at?)
+            (session: state.session, firstObserved: at),
+      ]..sort((a, b) {
+        final byTime = b.firstObserved.compareTo(a.firstObserved);
+        return byTime != 0 ? byTime : b.session.compareTo(a.session);
+      });
   return [for (final known in observed) known.session];
 }
 

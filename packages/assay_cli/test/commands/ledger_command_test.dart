@@ -184,7 +184,7 @@ void main() {
       writeFile(root, 'lib/new.dart', 'int n = 1;\n');
       writeFile(root, 'lib/old.dart', 'int o = 2;\n');
 
-      final runs = [
+      [
         await _record(root, _newFile(created, 'int n = 1;\n')),
         await _record(
           root,
@@ -195,9 +195,8 @@ void main() {
             toolResponse: {'filePath': overwritten, 'type': 'update'},
           ),
         ),
-      ];
+      ].forEach(_expectSilent);
 
-      runs.forEach(_expectSilent);
       final source = LedgerChangedFiles.of(root, session: _session);
       expect(source.changedFiles(), ['lib/new.dart', 'lib/old.dart']);
       expect(source.beforeStateOf('lib/new.dart'), const NoBeforeState());
@@ -250,13 +249,12 @@ void main() {
         '.dart_tool/assay/', () async {
       final root = temporaryDirectory();
 
-      final runs = [
+      [
         await _record(root, ''),
         await _record(root, 'not JSON'),
         await _record(root, '{"session_id": "abc123"}'),
-      ];
+      ].forEach(_expectSilent);
 
-      runs.forEach(_expectSilent);
       expect(_ledgerOf(root).firstObserved, isNull);
       final log = _logOf(root);
       expect(log, hasLength(3));
@@ -331,7 +329,7 @@ void main() {
       writeFile(root, 'lib/a.dart', 'int a = 1;\n');
       writeFile(root, 'lib/b.dart', 'int b = 1;\n');
 
-      final runs = [
+      [
         await _record(
           root,
           _newFile(p.join(root, 'lib', 'a.dart'), 'int a = 1;\n'),
@@ -340,9 +338,8 @@ void main() {
           root,
           _newFile(p.join(root, 'lib', 'b.dart'), 'int b = 1;\n'),
         ),
-      ];
+      ].forEach(_expectSilent);
 
-      runs.forEach(_expectSilent);
       final ledger = _ledgerOf(root);
       expect(ledger.baselineMark?.before, const UnknownBeforeState());
       expect(

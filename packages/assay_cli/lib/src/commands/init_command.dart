@@ -31,36 +31,37 @@ import 'package:path/path.dart' as p;
 final class InitCommand extends AssayCommand {
   /// Creates the command.
   InitCommand(super.environment) {
-    argParser.addOption(
-      _presetOption,
-      help: 'The preset the project adopts.',
-      valueHelp: 'preset',
-      allowed: [for (final preset in Preset.values) preset.name],
-      allowedHelp: {
-        Preset.core.name: 'The blocking rules only.',
-        Preset.recommended.name: 'Every rule, with moderate limits.',
-        Preset.strict.name: 'Every rule, with tight limits.',
-      },
-      defaultsTo: Preset.recommended.name,
-    );
-    argParser.addOption(
-      agentOption,
-      help:
-          'The agent whose hooks are written into the settings of the '
-          'project as well: at session start, after each edit, and at turn '
-          'end, where the gate runs.',
-      valueHelp: 'agent',
-      allowed: const [ClaudeCodeAdapter.name],
-    );
-    argParser.addFlag(
-      _localFlag,
-      negatable: false,
-      help:
-          'With `--$agentOption`: write the hooks into '
-          '`${ClaudeCodeSettings.local}`, the settings of one person, and '
-          'not into `${ClaudeCodeSettings.shared}`, which is shared with '
-          'everyone who works on the project.',
-    );
+    argParser
+      ..addOption(
+        _presetOption,
+        help: 'The preset the project adopts.',
+        valueHelp: 'preset',
+        allowed: [for (final preset in Preset.values) preset.name],
+        allowedHelp: {
+          Preset.core.name: 'The blocking rules only.',
+          Preset.recommended.name: 'Every rule, with moderate limits.',
+          Preset.strict.name: 'Every rule, with tight limits.',
+        },
+        defaultsTo: Preset.recommended.name,
+      )
+      ..addOption(
+        agentOption,
+        help:
+            'The agent whose hooks are written into the settings of the '
+            'project as well: at session start, after each edit, and at turn '
+            'end, where the gate runs.',
+        valueHelp: 'agent',
+        allowed: const [ClaudeCodeAdapter.name],
+      )
+      ..addFlag(
+        _localFlag,
+        negatable: false,
+        help:
+            'With `--$agentOption`: write the hooks into '
+            '`${ClaudeCodeSettings.local}`, the settings of one person, and '
+            'not into `${ClaudeCodeSettings.shared}`, which is shared with '
+            'everyone who works on the project.',
+      );
   }
 
   /// The name of the command.

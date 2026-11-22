@@ -18,16 +18,16 @@ import 'fixtures.dart';
 
 /// What one run of the activated program gave: its exit code, what the
 /// program itself wrote on standard output and on standard error, and in
-/// [pub] the lines that the Dart tool wrote on standard output before it
+/// `pub` the lines that the Dart tool wrote on standard output before it
 /// started the program.
 ///
 /// A program that is activated from a path is started through
 /// `dart pub global run` at every call, and that command resolves the
 /// packages of the program first and says so on standard output. A program
 /// activated from the package repository is started from a snapshot, with
-/// no such lines. So what the program wrote is [out], and what a person
-/// who activated from a path sees on standard output is [pub] and then
-/// [out].
+/// no such lines. So what the program wrote is `out`, and what a person
+/// who activated from a path sees on standard output is `pub` and then
+/// `out`.
 typedef ActivatedRun = ({int exitCode, String out, String err, String pub});
 
 /// How long one call of the Dart tool or of the activated program may take

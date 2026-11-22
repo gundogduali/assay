@@ -549,8 +549,9 @@ void main() {
       repository.write('lib/changing.dart', assertion);
 
       _expectBlocked(await _hook(repository.root));
-      repository.git(['add', 'lib/changing.dart']);
-      repository.git(['commit', '--quiet', '--message', 'Keep it']);
+      repository
+        ..git(['add', 'lib/changing.dart'])
+        ..git(['commit', '--quiet', '--message', 'Keep it']);
 
       _expectReleased(await _hook(repository.root));
     });
