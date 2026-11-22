@@ -513,6 +513,37 @@ Baseline  [2 entries]
       expect(run.result?['baseline'], containsPair('size', 2));
       expect(_baselineFile(root).readAsStringSync(), before);
     }, testOn: '!windows');
+
+    test('what a write needs besides the baseline file is kept under '
+        '`.dart_tool/assay/`, and no file is left beside the baseline, '
+        'also when the write fails', () async {
+      writeFile(root, 'lib/old.dart', assertionFixed);
+      List<String> besideTheBaseline() => [
+        for (final entity in Directory(root).listSync())
+          if (p.basename(entity.path).startsWith(Baseline.fileName))
+            p.basename(entity.path),
+      ];
+      Directory(
+        p.join(root, '.dart_tool', 'assay', 'reports'),
+      ).createSync(recursive: true);
+      Process.runSync('chmod', ['a-w', root]);
+      addTearDown(() => Process.runSync('chmod', ['u+w', root]));
+
+      final failed = await _gate(root, _asJson);
+      Process.runSync('chmod', ['u+w', root]);
+      final written = await _gate(root, _asJson);
+
+      expect(failed.exitCode, 3);
+      expect(written.exitCode, 0);
+      expect(written.result?['baseline'], containsPair('removedNow', 1));
+      expect(besideTheBaseline(), [Baseline.fileName]);
+      expect([
+        for (final entity in Directory(
+          p.join(root, '.dart_tool', 'assay'),
+        ).listSync())
+          if (entity is File) p.basename(entity.path),
+      ], isEmpty);
+    }, testOn: '!windows');
   });
 
   group('gate --scope project, in a project with no baseline file,', () {
