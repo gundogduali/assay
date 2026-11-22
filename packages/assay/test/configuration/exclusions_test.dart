@@ -164,6 +164,41 @@ assay:
       );
     });
 
+    test('take a path glob that ends in a slash as the directory it '
+        'names, under `analyzer.exclude`, under `assay.exclude` and for a '
+        'rule alike', () {
+      final exclusions = exclusionsOf('''
+$adoptsPreset
+analyzer:
+  exclude: ["build/"]
+assay:
+  exclude: ["lib/generated/"]
+  rules:
+    avoid_non_null_assertion: {exclude: ["lib/interop/"]}
+''');
+
+      expect(exclusions.excludesFile('/project/build/out.dart'), isTrue);
+      expect(
+        exclusions.excludesFile('/project/lib/generated/api.dart'),
+        isTrue,
+      );
+      expect(exclusions.excludesFile('/project/lib/api.dart'), isFalse);
+      expect(
+        exclusions.excludesFileFor(
+          'avoid_non_null_assertion',
+          '/project/lib/interop/ffi.dart',
+        ),
+        isTrue,
+      );
+      expect(
+        exclusions.excludesFileFor(
+          'avoid_non_null_assertion',
+          '/project/lib/a.dart',
+        ),
+        isFalse,
+      );
+    });
+
     test('exclude nothing by a file whose address is of no file', () {
       final configuration = readConfiguration(
         optionsFile: optionsFile,

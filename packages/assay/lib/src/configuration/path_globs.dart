@@ -13,8 +13,11 @@ final class PathGlobs {
   ///
   /// [pathContext] is the path style of the file system the paths are of; it
   /// is the one of the running platform unless given. A pattern is always
-  /// written with forward slashes. A pattern that is not a glob matches
-  /// nothing.
+  /// written with forward slashes, and is read by its parts between them,
+  /// as the analyzer reads it: a slash at its end changes nothing, so
+  /// `lib/legacy/` is `lib/legacy`, the directory and everything below it,
+  /// and neither do two slashes in a row. A pattern that is not a glob
+  /// matches nothing.
   PathGlobs(
     Iterable<String> patterns, {
     required this.root,
@@ -51,7 +54,7 @@ final class PathGlobs {
 
   static Glob? _globOf(String pattern) {
     try {
-      return Glob(pattern, context: p.posix);
+      return Glob(p.posix.joinAll(p.posix.split(pattern)), context: p.posix);
     } on FormatException {
       return null;
     }

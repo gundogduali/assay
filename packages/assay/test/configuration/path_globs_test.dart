@@ -40,6 +40,37 @@ void main() {
       expect(legacy.matches('/project/lib/legacy.dart'), isFalse);
     });
 
+    test('read a pattern that ends in a slash as the directory it names, '
+        'as the analyzer does: the slash changes nothing', () {
+      final sub = globs(['lib/sub/']);
+      final lib = globs(['lib/']);
+      final anywhere = globs(['**/sub/']);
+
+      expect(sub.matches('/project/lib/sub/b.dart'), isTrue);
+      expect(sub.matches('/project/lib/sub/deep/c.dart'), isTrue);
+      expect(sub.matches('/project/lib/a.dart'), isFalse);
+      expect(sub.matches('/project/other/sub/d.dart'), isFalse);
+      expect(lib.matches('/project/lib/a.dart'), isTrue);
+      expect(lib.matches('/project/lib/sub/b.dart'), isTrue);
+      expect(lib.matches('/project/test/a_test.dart'), isFalse);
+      expect(anywhere.matches('/project/lib/sub/b.dart'), isTrue);
+      expect(anywhere.matches('/project/other/sub/d.dart'), isTrue);
+      expect(anywhere.matches('/project/lib/a.dart'), isFalse);
+    });
+
+    test('read a pattern by its parts between slashes, as the analyzer '
+        'does: two slashes in a row are one, a file named with a slash at '
+        'its end is that file, and a leading `./` matches nothing', () {
+      expect(globs(['lib//sub']).matches('/project/lib/sub/b.dart'), isTrue);
+      expect(
+        globs(['lib/sub/b.dart/']).matches('/project/lib/sub/b.dart'),
+        isTrue,
+      );
+      expect(globs(['lib/*/']).matches('/project/lib/sub/b.dart'), isTrue);
+      expect(globs(['./lib/sub/']).matches('/project/lib/sub/b.dart'), isFalse);
+      expect(globs(['', '/']).matches('/project/lib/sub/b.dart'), isFalse);
+    });
+
     test('match when any one pattern matches', () {
       final several = globs(['test/**', '**/*.mocks.dart']);
 
