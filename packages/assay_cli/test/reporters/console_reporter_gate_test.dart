@@ -389,20 +389,23 @@ ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
 
     /// The report of the project judgement in which the baseline knows
     /// the one violation, and holds [size] entries after a run that removed
-    /// [removedNow] of them.
+    /// [removedNow] of them. The entries it gained since the previous
+    /// commit, as [sincePreviousCommit] counts them, are its growth.
     String againstBaseline({
       int size = 4,
       int removedNow = 0,
       List<BaselineGrowthRecord> growth = const [],
       BaselineGrowthSince? sincePreviousCommit,
-      int added = 0,
     }) => const ConsoleReporter().report(
       decideGate(
         gateInput(
           scope: ResultScope.project,
           files: [judged('lib/old.dart')],
           violations: [known],
-          baseline: baselineWith(known: [known], added: added),
+          baseline: baselineWith(
+            known: [known],
+            added: sincePreviousCommit?.added ?? 0,
+          ),
         ),
       ).result.withBaseline(
         ResultBaseline(
@@ -472,7 +475,6 @@ Baseline  [1 entry]
           commit: '0123456789abcdef0123456789abcdef01234567',
           added: 1,
         ),
-        added: 1,
       );
 
       expect(
