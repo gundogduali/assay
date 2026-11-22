@@ -183,6 +183,19 @@ int total(int first, int second) =>
 
       expect(violations, [reportedAt(1, 5, 'total')]);
     });
+
+    test('a function of one line when the limit is 0, with a message '
+        'that says one line', () async {
+      final violations = await violationsUnder(0, '''
+void close() {}
+''');
+
+      expect(violations, [reportedAt(1, 6, 'close')]);
+      expect(
+        violations.single.message,
+        'This function has 1 line of code, which is over the limit of 0.',
+      );
+    });
   });
 
   group('max_function_length does not report', () {

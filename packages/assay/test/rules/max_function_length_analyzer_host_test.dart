@@ -168,6 +168,24 @@ int total(int first, int second) =>
         max: 2,
       );
     });
+
+    test('a function of one line when the limit is 0, with a message '
+        'that says one line', () async {
+      await inAnalyzerHost(rule, (host) async {
+        await host.assertViolations(
+          '''
+void close() {}
+''',
+          [at(1, 6, 'close')],
+        );
+
+        final diagnostic = host.violationsAmong(host.result.diagnostics).single;
+        expect(
+          diagnostic.message,
+          'This function has 1 line of code, which is over the limit of 0.',
+        );
+      }, parameters: const SetRuleParameters(values: {'max': 0}));
+    });
   });
 
   group('max_function_length does not report in the analyzer host', () {
