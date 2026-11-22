@@ -7,6 +7,8 @@ import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/init/claude_code_hooks.dart';
+import 'package:assay_cli/src/commands/init_report.dart';
+import 'package:assay_cli/src/commands/path_notice.dart';
 import 'package:assay_cli/src/init/preset_adoption.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:path/path.dart' as p;
@@ -106,69 +108,88 @@ final class InitCommand extends AssayCommand {
       arguments.option(_presetOption) ?? Preset.recommended.name,
     );
     final files = [await _adopt(preset), if (withHooks) _wire(local: local)];
-    environment.out.writeln(
-      [
-        style.bold('assay $name'),
-        for (final file in files) file.printedIn(this),
-        if (withHooks) ?_pathNotice(),
-        _summaryOf(files),
-      ].join('\n\n'),
-    );
-    return files.any((file) => file.outcome == _Outcome.refused)
+    _print(files, withHooks: withHooks);
+    return files.any((file) => file.outcome == InitOutcome.refused)
         ? ExitCodes.configurationOrUsageError
         : ExitCodes.pass;
   }
 
+  /// Prints what was done with each of [files], and a summary. A run that
+  /// wires hooks says as well when a hook may not find the program.
+  void _print(List<InitFileReport> files, {required bool withHooks}) =>
+      environment.out.writeln(
+        [
+          style.bold('assay $name'),
+          for (final file in files) file.printedIn(this),
+          if (withHooks)
+            ?pathNotice(environment.variables, style, command: name),
+          _summaryOf(files),
+        ].join('\n\n'),
+      );
+
   /// Adopts [preset] in the root options file of the project.
-  Future<_FileReport> _adopt(Preset preset) async {
+  Future<InitFileReport> _adopt(Preset preset) async {
     const name = Project.optionsFileName;
-    final address = '${preset.address}';
     final file = _fileAt(name);
     final String? text;
     try {
       text = file.existsSync() ? file.readAsStringSync() : null;
     } on FileSystemException catch (exception) {
-      return _FileReport.refused(
+      return InitFileReport.refused(
         name,
         'it cannot be read: ${fileErrorText(exception)}',
       );
     }
-    final adoption = adoptPreset(text, preset);
-    final report = switch (adoption) {
-      PresetAdoptionRefused(:final reason) => _FileReport.refused(name, reason),
-      PresetAlreadyAdopted() => _FileReport(name, _Outcome.unchanged, [
-        _Line.same('It includes `$address` already.'),
+    final report = switch (adoptPreset(text, preset)) {
+      PresetAdoptionRefused(:final reason) => InitFileReport.refused(
+        name,
+        reason,
+      ),
+      PresetAlreadyAdopted() => InitFileReport(name, InitOutcome.unchanged, [
+        InitLine.same('It includes `${preset.address}` already.'),
       ]),
-      PresetAdopted(text: final adopted, :final replaced) =>
-        _written(file, adopted, name) ??
-            _FileReport(
-              name,
-              text == null ? _Outcome.created : _Outcome.changed,
-              [
-                if (replaced == null)
-                  _Line.added(
-                    'Its `include:` names `$address`: the project adopts '
-                    'the preset ${preset.name}.',
-                  )
-                else
-                  _Line.added(
-                    'Its `include:` names `$address` in the place of '
-                    '`${replaced.address}`: the project adopts the preset '
-                    '${preset.name}, and no longer ${replaced.name}.',
-                  ),
-              ],
-            ),
+      final PresetAdopted adopted =>
+        _written(file, adopted.text, name) ??
+            _adopted(adopted, preset, created: text == null),
     };
-    if (report.outcome == _Outcome.refused || await _resolvesPresets()) {
+    if (report.outcome == InitOutcome.refused || await _resolvesPresets()) {
       return report;
     }
     return report.withLine(
-      const _Line.notice(
+      const InitLine.notice(
         'The preset cannot be read until the project has the package '
         '`${Preset.package}`. Add it as a development dependency: `dart pub '
         'add dev:${Preset.package}`, or `flutter pub add '
         'dev:${Preset.package}` in a project that uses Flutter.',
       ),
+    );
+  }
+
+  /// The report of the root options file after [adopted] was written to
+  /// it: the file was [created] with it or changed by it, and now includes
+  /// [preset].
+  static InitFileReport _adopted(
+    PresetAdopted adopted,
+    Preset preset, {
+    required bool created,
+  }) {
+    final replaced = adopted.replaced;
+    return InitFileReport(
+      Project.optionsFileName,
+      created ? InitOutcome.created : InitOutcome.changed,
+      [
+        if (replaced == null)
+          InitLine.added(
+            'Its `include:` names `${preset.address}`: the project adopts '
+            'the preset ${preset.name}.',
+          )
+        else
+          InitLine.added(
+            'Its `include:` names `${preset.address}` in the place of '
+            '`${replaced.address}`: the project adopts the preset '
+            '${preset.name}, and no longer ${replaced.name}.',
+          ),
+      ],
     );
   }
 
@@ -185,77 +206,90 @@ final class InitCommand extends AssayCommand {
 
   /// Wires the hooks of Claude Code in the settings of the project: the
   /// settings of one person when [local], and else the shared ones.
-  _FileReport _wire({required bool local}) {
+  InitFileReport _wire({required bool local}) {
     final name = local ? ClaudeCodeSettings.local : ClaudeCodeSettings.shared;
     final other = local ? ClaudeCodeSettings.shared : ClaudeCodeSettings.local;
     final String? text;
-    final Set<ClaudeCodeHook> wiredInOther;
     try {
       text = _settingsText(name);
     } on FileSystemException catch (exception) {
-      return _FileReport.refused(
+      return InitFileReport.refused(
         name,
         'it cannot be read: ${fileErrorText(exception)}',
       );
     }
-    try {
-      final otherText = _settingsText(other);
-      wiredInOther = otherText == null || otherText.trim().isEmpty
-          ? const {}
-          : hooksWiredIn(otherText);
-    } on FileSystemException catch (exception) {
-      return _FileReport.refused(
-        name,
-        'whether `$other` wires the hooks already cannot be told: it cannot '
-        'be read: ${fileErrorText(exception)}',
-      );
-    } on UnreadableSettings catch (unreadable) {
-      return _FileReport.refused(
-        name,
-        'whether `$other` wires the hooks already cannot be told: '
-        '${unreadable.reason}',
-      );
-    }
-
     final HookWiring wiring;
     final Set<ClaudeCodeHook> wiredHere;
     try {
-      wiredHere = text == null || text.trim().isEmpty
-          ? const {}
-          : hooksWiredIn(text);
+      final wiredInOther = _wiredIn(other);
+      wiredHere = _hooksIn(text);
       wiring = wireHooks(text, wiredElsewhere: wiredInOther);
     } on UnreadableSettings catch (unreadable) {
-      return _FileReport.refused(name, unreadable.reason);
+      return InitFileReport.refused(name, unreadable.reason);
     }
     if (wiring case HookWiringRefused(:final reason)) {
-      return _FileReport.refused(name, reason);
+      return InitFileReport.refused(name, reason);
     }
-    final added = wiring is HooksWired
-        ? wiring.added
-        : const <ClaudeCodeHook>[];
     if (wiring case HooksWired(text: final wired)) {
       final failure = _written(_fileAt(name), wired, name);
       if (failure != null) return failure;
     }
-    return _FileReport(
+    return InitFileReport(
       name,
       wiring is HooksAlreadyWired
-          ? _Outcome.unchanged
-          : (text == null ? _Outcome.created : _Outcome.changed),
-      [
-        for (final hook in ClaudeCodeHook.values)
-          if (added.contains(hook))
-            _Line.added('The hook ${hook.moment}:', code: hook.commandLine)
-          else if (wiredHere.contains(hook))
-            _Line.same('The hook ${hook.moment} is there already.')
-          else
-            _Line.same(
-              'The hook ${hook.moment} is in `$other` already, and was not '
-              'added here.',
-            ),
-      ],
+          ? InitOutcome.unchanged
+          : (text == null ? InitOutcome.created : InitOutcome.changed),
+      _hookLines(
+        added: wiring is HooksWired ? wiring.added : const [],
+        wiredHere: wiredHere,
+        other: other,
+      ),
     );
   }
+
+  /// What is said of each hook in the report of a settings file: it was
+  /// [added], it was among [wiredHere] already, or it is in the settings
+  /// file [other] and was not added.
+  static List<InitLine> _hookLines({
+    required List<ClaudeCodeHook> added,
+    required Set<ClaudeCodeHook> wiredHere,
+    required String other,
+  }) => [
+    for (final hook in ClaudeCodeHook.values)
+      if (added.contains(hook))
+        InitLine.added('The hook ${hook.moment}:', code: hook.commandLine)
+      else if (wiredHere.contains(hook))
+        InitLine.same('The hook ${hook.moment} is there already.')
+      else
+        InitLine.same(
+          'The hook ${hook.moment} is in `$other` already, and was not '
+          'added here.',
+        ),
+  ];
+
+  /// The hooks that the settings file at [other] wires already.
+  ///
+  /// Throws an [UnreadableSettings] that says why it cannot be told.
+  Set<ClaudeCodeHook> _wiredIn(String other) {
+    const cannotBeTold = 'wires the hooks already cannot be told';
+    try {
+      return _hooksIn(_settingsText(other));
+    } on FileSystemException catch (exception) {
+      throw UnreadableSettings(
+        'whether `$other` $cannotBeTold: it cannot be read: '
+        '${fileErrorText(exception)}',
+      );
+    } on UnreadableSettings catch (unreadable) {
+      throw UnreadableSettings(
+        'whether `$other` $cannotBeTold: ${unreadable.reason}',
+      );
+    }
+  }
+
+  /// The hooks that [text], the text of a settings file, wires: none when
+  /// there is no file, and when it holds nothing.
+  static Set<ClaudeCodeHook> _hooksIn(String? text) =>
+      text == null || text.trim().isEmpty ? const {} : hooksWiredIn(text);
 
   /// The text of the settings file at [name], a path relative to the
   /// project root with forward slashes, or `null` when there is none.
@@ -272,82 +306,29 @@ final class InitCommand extends AssayCommand {
   /// Writes [text] to [file], the file of the project named [name], whose
   /// directory is created where there is none. Returns `null`, or the
   /// report of a file that could not be written.
-  _FileReport? _written(File file, String text, String name) {
+  InitFileReport? _written(File file, String text, String name) {
     try {
       file
         ..parent.createSync(recursive: true)
         ..writeAsStringSync(text);
       return null;
     } on FileSystemException catch (exception) {
-      return _FileReport.refused(
+      return InitFileReport.refused(
         name,
         'it cannot be written: ${fileErrorText(exception)}',
       );
     }
   }
 
-  /// What to tell the person when the directory of activated programs is
-  /// not on the PATH the command runs with, or `null` when it is, and when
-  /// the directory is not known.
-  ///
-  /// The hooks name the bare command `assay`, which a hook finds through
-  /// the PATH. The other form of the commands is printed and never
-  /// written: the settings can be shared by everyone who works on the
-  /// project, and the PATH is one machine's.
-  String? _pathNotice() {
-    final variables = environment.variables;
-    final cache =
-        variables['PUB_CACHE'] ??
-        (Platform.isWindows
-            ? _below(variables['LOCALAPPDATA'], ['Pub', 'Cache'])
-            : _below(variables['HOME'], ['.pub-cache']));
-    if (cache == null) return null;
-    final bin = p.normalize(p.join(cache, 'bin'));
-    final path = variables['PATH'] ?? variables['Path'] ?? '';
-    final onPath = path
-        .split(Platform.isWindows ? ';' : ':')
-        .where((entry) => entry.isNotEmpty)
-        .any((entry) => p.equals(p.normalize(entry), bin));
-    if (onPath) return null;
-    return [
-      ...style.wrapped(
-        'The directory of activated programs, `$bin`, is not on the PATH '
-        'this command runs with, so a hook may not find `assay`. Put the '
-        'directory on the PATH that Claude Code is started with, in the '
-        'profile of your shell:',
-        first: '${style.yellow(style.noticeMark)} ',
-        rest: '  ',
-      ),
-      '    export PATH="\$PATH:$bin"',
-      ...style.wrapped(
-        'Or write the commands of the hooks on this machine with `dart pub '
-        'global run assay_cli:assay` in the place of `assay`, which makes '
-        'them:',
-        first: '  ',
-      ),
-      for (final hook in ClaudeCodeHook.values) '    ${hook.fallbackCommand}',
-      ...style.wrapped(
-        '`$name` writes the bare command only: the shared settings are '
-        'those of everyone who works on the project, and the PATH is that '
-        'of one machine.',
-        first: '  ',
-      ),
-    ].join('\n');
-  }
-
-  static String? _below(String? directory, List<String> parts) =>
-      directory == null || directory.isEmpty
-      ? null
-      : p.joinAll([directory, ...parts]);
-
   /// The last line: how many files were changed and how many refused.
-  String _summaryOf(List<_FileReport> files) {
-    int count(bool Function(_Outcome outcome) test) =>
+  String _summaryOf(List<InitFileReport> files) {
+    int count(bool Function(InitOutcome outcome) test) =>
         files.where((file) => test(file.outcome)).length;
     final written = count(
-      (outcome) => outcome == _Outcome.created || outcome == _Outcome.changed,
+      (outcome) =>
+          outcome == InitOutcome.created || outcome == InitOutcome.changed,
     );
-    final refused = count((outcome) => outcome == _Outcome.refused);
+    final refused = count((outcome) => outcome == InitOutcome.refused);
     if (refused > 0) {
       return '${style.red(style.failMark)} '
           '${_files(refused)} not changed, see above'
@@ -359,90 +340,4 @@ final class InitCommand extends AssayCommand {
   }
 
   static String _files(int count) => count == 1 ? '1 file' : '$count files';
-}
-
-/// What `init` did with one file.
-enum _Outcome {
-  created('created'),
-  changed('changed'),
-  unchanged('no change'),
-  refused('not changed');
-
-  const _Outcome(this.label);
-
-  /// The outcome in a word or two, beside the name of the file.
-  final String label;
-}
-
-/// One thing `init` says of a file.
-final class _Line {
-  const _Line.added(this.text, {this.code}) : kind = _LineKind.added;
-
-  const _Line.same(this.text) : kind = _LineKind.same, code = null;
-
-  const _Line.notice(this.text) : kind = _LineKind.notice, code = null;
-
-  const _Line.refused(this.text) : kind = _LineKind.refused, code = null;
-
-  final _LineKind kind;
-
-  /// What is said, as a sentence.
-  final String text;
-
-  /// A command line that belongs to the sentence, printed below it on a
-  /// line of its own, or `null`.
-  final String? code;
-}
-
-enum _LineKind { added, same, notice, refused }
-
-/// What `init` did with one file, as it prints it: the file, the outcome
-/// in a word, and below them every change, everything that was there
-/// already, and the reason of a refusal.
-final class _FileReport {
-  const _FileReport(this.file, this.outcome, this.lines);
-
-  /// The report of a file that was left as it is because [reason] holds.
-  /// [reason] is a clause that goes on "it was not changed:".
-  _FileReport.refused(String file, String reason)
-    : this(file, _Outcome.refused, [
-        _Line.refused(
-          'Left as it is: ${reason.endsWith('.') ? reason : '$reason.'}',
-        ),
-      ]);
-
-  /// The file, by its path relative to the project root.
-  final String file;
-
-  final _Outcome outcome;
-
-  final List<_Line> lines;
-
-  /// The same report with [line] below its lines.
-  _FileReport withLine(_Line line) =>
-      _FileReport(file, outcome, [...lines, line]);
-
-  /// The block of the file, in the style of [command].
-  String printedIn(AssayCommand command) {
-    final style = command.style;
-    // Each mark is one character wide, so that the lines below a mark
-    // start where its sentence starts, whatever colours the mark.
-    String markOf(_LineKind kind) => switch (kind) {
-      _LineKind.added => style.green('+'),
-      _LineKind.same => style.dim('='),
-      _LineKind.notice => style.yellow(style.noticeMark),
-      _LineKind.refused => style.red('x'),
-    };
-    return [
-      '${style.bold(file)}  ${style.chip(outcome.label)}',
-      for (final line in lines) ...[
-        ...style.wrapped(
-          line.text,
-          first: '  ${markOf(line.kind)} ',
-          rest: '    ',
-        ),
-        if (line.code case final code?) '      $code',
-      ],
-    ].join('\n');
-  }
 }
