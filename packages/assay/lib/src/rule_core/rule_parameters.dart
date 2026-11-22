@@ -44,6 +44,31 @@ final class BoolRuleParameter extends RuleParameter<bool> {
   bool? parse(Object? raw) => raw is bool ? raw : null;
 }
 
+/// A rule parameter that is a map from a string to a string, such as the
+/// name of a method for each name of a type.
+final class StringMapRuleParameter extends RuleParameter<Map<String, String>> {
+  /// Creates a string-map rule parameter.
+  const StringMapRuleParameter({
+    required super.name,
+    required super.defaultValue,
+    required super.description,
+  });
+
+  @override
+  String get valueKind => 'a map of strings';
+
+  @override
+  Map<String, String>? parse(Object? raw) {
+    if (raw is! Map<Object?, Object?>) return null;
+    final strings = <String, String>{};
+    for (final MapEntry(:key, :value) in raw.entries) {
+      if (key is! String || value is! String) return null;
+      strings[key] = value;
+    }
+    return Map.unmodifiable(strings);
+  }
+}
+
 /// A rule parameter that is a list of strings, such as a list of path globs.
 final class StringListRuleParameter extends RuleParameter<List<String>> {
   /// Creates a string-list rule parameter.
