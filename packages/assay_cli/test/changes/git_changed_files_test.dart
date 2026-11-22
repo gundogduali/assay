@@ -640,14 +640,65 @@ void main() {
       );
     });
 
-    test('is not known for a file outside the project, such as the preset '
-        'of a package: git holds nothing of it', () {
+    test('is the file at the session base for a file above the project '
+        'that the repository holds, by its path from the project root: a '
+        'project below the root of the repository can read its '
+        'configuration from the options file of the whole repository', () {
       final repository = ThrowawayRepository.create()
-        ..write('analysis_options.yaml', 'include: shared.yaml\n')
-        ..commit();
+        ..write('analysis_options.yaml', 'assay:\n  exclude: []\n')
+        ..write('packages/shared/lib/all.yaml', 'assay:\n  exclude: [a]\n')
+        ..write('packages/app/analysis_options.yaml', 'include: ../../x\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('analysis_options.yaml', 'assay:\n  exclude: [lib/**]\n')
+        ..commit('A commit of the agent')
+        ..delete('packages/shared/lib/all.yaml')
+        ..write('added.yaml', 'assay:\n  exclude: [b]\n');
+      final root = p.join(repository.root, 'packages', 'app');
+      Uri addressOf(String file) => p.toUri(p.normalize(p.join(root, file)));
+      BeforeState before(String file) => _sourceOf(
+        root,
+        base: base,
+      ).optionsFileBefore(addressOf(file), file: file);
 
       expect(
-        _sourceOf(repository.root).optionsFileBefore(
+        before('../../analysis_options.yaml'),
+        const BeforeText('assay:\n  exclude: []\n'),
+      );
+      expect(
+        before('../shared/lib/all.yaml'),
+        const BeforeText('assay:\n  exclude: [a]\n'),
+      );
+      expect(
+        before('analysis_options.yaml'),
+        const BeforeText('include: ../../x\n'),
+      );
+      // What the repository did not hold then is taken as it is now: a
+      // file above the project that git does not track is not the
+      // project's to account for.
+      expect(before('../../added.yaml'), const UnknownBeforeState());
+    });
+
+    test('is not known for a file outside the repository, and for one that '
+        'is no file anywhere, such as the preset of a package the project '
+        'does not have: git holds nothing of either', () {
+      final outer = temporaryDirectory();
+      writeFile(outer, 'shared.yaml', 'assay:\n  exclude: []\n');
+      Directory(p.join(outer, 'repository')).createSync();
+      final repository = ThrowawayRepository.at(p.join(outer, 'repository'))
+        ..write('app/analysis_options.yaml', 'include: ../../shared.yaml\n')
+        ..commit();
+      final source = _sourceOf(p.join(repository.root, 'app'));
+
+      expect(
+        source.optionsFileBefore(
+          p.toUri(p.join(outer, 'shared.yaml')),
+          file: '../../shared.yaml',
+        ),
+        const UnknownBeforeState(),
+      );
+      expect(
+        source.optionsFileBefore(
           Uri.parse('package:assay_lints/core.yaml'),
           file: null,
         ),

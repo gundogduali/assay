@@ -57,17 +57,16 @@ abstract interface class ChangedFilesSource {
   /// configuration reader was given for that address, or would have been
   /// given, before the change under judgement. [address] is the address
   /// the reader asks by, of the root options file or of a file that an
-  /// `include:` names, and [file] is the path of that file relative to the
-  /// project root, with forward slashes, or `null` for a file outside the
-  /// project, such as the preset of a package.
+  /// `include:` names. [file] is the path of that file relative to the
+  /// project root, with forward slashes, which leads out of the project
+  /// for a file outside it, as `../analysis_options.yaml` does; it is
+  /// `null` where the address is of no file, such as the preset of a
+  /// package the project does not have.
   ///
   /// The configuration before the change is read from these answers, and
   /// compared with the configuration now. An [UnknownBeforeState] says
   /// that the source holds nothing of the file as it was. The file is then
   /// taken as it is now, so that nothing in it counts as changed.
-  ///
-  /// Throws an [ArgumentError] when [file] is not a path inside the
-  /// project.
   BeforeState optionsFileBefore(Uri address, {required String? file});
 }
 

@@ -296,10 +296,16 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// What the file at [file] held at the session base, and none for a file
   /// that did not exist there.
   @override
-  BeforeState beforeStateOf(String file) {
-    final path = pathInsideProject(file);
+  BeforeState beforeStateOf(String file) =>
+      _textAtTheBase(pathInsideProject(file)) ?? const NoBeforeState();
+
+  /// What the file at [path] held at the session base, or `null` when the
+  /// session base holds no file there. [path] is relative to the project
+  /// root, with forward slashes, and can lead out of the project to a file
+  /// elsewhere in the repository.
+  BeforeText? _textAtTheBase(String path) {
     final commit = base.commit;
-    if (commit == null) return const NoBeforeState();
+    if (commit == null) return null;
     // The path is taken as it is: a name can hold what git would otherwise
     // read as a pattern.
     final entries = _git.records([
@@ -319,7 +325,7 @@ final class GitChangedFiles implements ChangedFilesSource {
         return BeforeText(_git.text(['cat-file', 'blob', name]));
       }
     }
-    return const NoBeforeState();
+    return null;
   }
 
   /// The baseline file at the session base, and none where there was no
@@ -327,11 +333,34 @@ final class GitChangedFiles implements ChangedFilesSource {
   @override
   BeforeState baselineBefore() => beforeStateOf(Baseline.fileName);
 
-  /// What the options file held at the session base where it is a file of
-  /// the project. Of a file outside the project git holds nothing.
+  /// What the options file held at the session base where the repository
+  /// holds it: a file of the project, or one above the project and inside
+  /// the repository, such as the options file of the whole repository
+  /// that a project below its root includes.
+  ///
+  /// A file above the project that the session base does not hold is not
+  /// known, like a file outside the repository and an address that is of
+  /// no file: git has nothing to say of a file it does not track there,
+  /// and the file is then taken as it is now.
   @override
-  BeforeState optionsFileBefore(Uri address, {required String? file}) =>
-      file == null ? const UnknownBeforeState() : beforeStateOf(file);
+  BeforeState optionsFileBefore(Uri address, {required String? file}) {
+    // A path that does not start at the project root leads to another
+    // drive, where the repository is not.
+    if (file == null || p.isAbsolute(file)) return const UnknownBeforeState();
+    final path = p.posix.normalize(file);
+    final stepsOut = p.posix.split(path).takeWhile((part) => part == '..');
+    if (stepsOut.isEmpty) return beforeStateOf(file);
+    final isInTheRepository = stepsOut.length <= _directoriesBelowTheTop;
+    return (isInTheRepository ? _textAtTheBase(path) : null) ??
+        const UnknownBeforeState();
+  }
+
+  /// How many directories the project root lies below the top of the
+  /// working tree of its repository.
+  late final int _directoriesBelowTheTop = p.posix
+      .split(_git.lines(['rev-parse', '--show-cdup']).firstOrNull ?? '')
+      .where((part) => part == '..')
+      .length;
 
   /// Whether there is a file at [path], a path relative to the project
   /// root with forward slashes.

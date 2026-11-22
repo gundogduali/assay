@@ -169,17 +169,16 @@ final class ChangeUnderJudgement {
   /// The reader is given the root options file and every file it asks for
   /// as [source] says the file was before the change: its text, or that
   /// there was no such file. A file of which [source] holds nothing is
-  /// given as it is now. So it is for a file outside the project where the
-  /// changed files come from git, such as the preset of a package, and for
-  /// every file of a session that has no configuration mark.
+  /// given as it is now. So it is for a file outside the repository where
+  /// the changed files come from git, such as the preset of a package,
+  /// and for every file of a session that has no configuration mark.
   ///
   /// Throws a `GitFailure` when git does not say what a file held.
   Configuration configurationBefore(Project project, RuleRegistry rules) {
     String? before(Uri address) {
       final path = project.pathOf(address);
-      final file = path != null && project.contains(path)
-          ? project.relativePath(path)
-          : null;
+      // The path leads out of the project for a file outside it.
+      final file = path == null ? null : project.relativePath(path);
       return switch (source.optionsFileBefore(address, file: file)) {
         BeforeText(:final text) => text,
         NoBeforeState() => null,
