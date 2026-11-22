@@ -37,21 +37,25 @@ dynamic b;
 /// Records in the session ledger of the project at [root] that the agent
 /// did [change] to [file] at the moment [at], as the hook after an edit
 /// does: the file already holds the change.
-void _record(
-  String root,
-  String file,
-  FileChange change, {
-  DateTime? at,
-  String session = _session,
-}) => recordFileTouch(
-  projectRoot: root,
-  touch: FileTouch(session: session, file: file, change: change),
-  means: ObservationMeans(
-    configurationMark: markOf(root),
-    now: () => at ?? _first,
-    git: hermeticGit,
-  ),
-);
+void _record(String root, String file, FileChange change, {DateTime? at}) =>
+    _recordTouch(
+      root,
+      FileTouch(session: _session, file: file, change: change),
+      at: at,
+    );
+
+/// Records [touch] in the session ledger of the project at [root], at the
+/// moment [at].
+void _recordTouch(String root, FileTouch touch, {DateTime? at}) =>
+    recordFileTouch(
+      projectRoot: root,
+      touch: touch,
+      means: ObservationMeans(
+        configurationMark: markOf(root),
+        now: () => at ?? _first,
+        git: hermeticGit,
+      ),
+    );
 
 /// The session ledger of the session [session] of the project at [root].
 SessionLedger _ledgerOf(String root, [String session = _session]) =>
@@ -401,7 +405,14 @@ int a(int? value) => value!; // ignore: assay/avoid_non_null_assertion
       ).update(_session, DeliveredRecord(const ['delivered']).storedIn);
 
       _record(root, p.join(root, 'lib', 'a.dart'), written);
-      _record(root, p.join(root, 'lib', 'b.dart'), written, session: 'other');
+      _recordTouch(
+        root,
+        FileTouch(
+          session: 'other',
+          file: p.join(root, 'lib', 'b.dart'),
+          change: written,
+        ),
+      );
 
       final state = SessionStore(root).read(_session);
       expect(DeliveredRecord.of(state).keys, {'delivered'});
