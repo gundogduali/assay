@@ -29,7 +29,8 @@ ChangedFilesSource _sourceOf(String root) =>
 void main() {
   group('the changed files of a project in no repository', () {
     test('are the files in the session ledger that still exist, of '
-        'whatever kind, in the order of their paths', () {
+        'whatever kind, in the order of their paths, and those that are '
+        'gone are named apart', () {
       final root = temporaryDirectory();
       const written = FileWritten(content: 'a text\n', existedBefore: false);
       for (final file in [
@@ -50,6 +51,7 @@ void main() {
         'lib/a.dart',
         'lib/b.dart',
       ]);
+      expect(_sourceOf(root).deletedFiles(), ['gone.dart']);
     });
 
     test('are none for a session in which the agent touched nothing, and '

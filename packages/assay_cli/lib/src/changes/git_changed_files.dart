@@ -96,17 +96,46 @@ final class GitChangedFiles implements ChangedFilesSource {
   static const _filesInOneCall = 100;
 
   @override
-  List<String> changedFiles() {
+  List<String> changedFiles() =>
+      _changedPaths().present.where(_isFile).toList()..sort();
+
+  @override
+  List<String> deletedFiles() {
+    final (:present, :gone) = _changedPaths();
+    return {
+      ...present.where((path) => !_isFile(path)),
+      // A file that git no longer tracks and that is still there was not
+      // deleted: it is a changed file when git names it as untracked, and
+      // else none.
+      ...gone.where((path) => !_isFile(path)),
+    }.toList()..sort();
+  }
+
+  /// The paths that differ between the session base and the working tree:
+  /// those git names as there, and those it names as gone.
+  ({Set<String> present, Set<String> gone}) _changedPaths() {
     const untracked = ['--others', '--exclude-standard'];
-    final changed = switch (base.commit) {
+    final commit = base.commit;
+    if (commit == null) {
       // Nothing existed before: every file git tracks is a changed file.
-      null => _git.records(['ls-files', '-z', '--cached', ...untracked]),
-      final commit => [
-        ..._differingFrom(commit),
+      return (
+        present: _git.records([
+          'ls-files',
+          '-z',
+          '--cached',
+          ...untracked,
+        ]).toSet(),
+        gone: const {},
+      );
+    }
+    final (:differing, :gone) = _differingFrom(commit);
+    return (
+      present: {
+        ...differing,
         ..._git.records(['ls-files', '-z', ...untracked]),
-      ],
-    };
-    return changed.toSet().where(_isFile).toList()..sort();
+      },
+      gone: gone.toSet(),
+    );
   }
 
   /// What the file at [file] held at the session base, and none for a file
@@ -144,14 +173,14 @@ final class GitChangedFiles implements ChangedFilesSource {
   BeforeState baselineBefore() => beforeStateOf(Baseline.fileName);
 
   /// The files of the project that git tracks and whose content in the
-  /// working tree is not their content at [commit], without those that are
-  /// gone from the working tree.
+  /// working tree is not their content at [commit], and apart from them
+  /// those that are gone from the working tree.
   ///
   /// The comparison is the one of git's own that reads the index and never
   /// writes it. It names a file that was written again as it was, because
   /// the index no longer knows what is in the file; each of those is
   /// compared by its content here.
-  Iterable<String> _differingFrom(String commit) {
+  ({List<String> differing, List<String> gone}) _differingFrom(String commit) {
     final records = _git.records([
       'diff-index',
       '-z',
@@ -162,6 +191,7 @@ final class GitChangedFiles implements ChangedFilesSource {
       '--',
     ]);
     final differing = <String>[];
+    final gone = <String>[];
     // By its path, the content at the commit of each file whose content in
     // the working tree git did not look at.
     final unread = <String, String>{};
@@ -170,7 +200,10 @@ final class GitChangedFiles implements ChangedFilesSource {
       final [modeBefore, modeNow, before, now, status] = records[index]
           .substring(1)
           .split(' ');
-      if (status == 'D') continue;
+      if (status == 'D') {
+        gone.add(path);
+        continue;
+      }
       final bothFiles = _isFileMode(modeBefore) && _isFileMode(modeNow);
       if (bothFiles && _isNoObject(now)) {
         unread[path] = before;
@@ -186,7 +219,7 @@ final class GitChangedFiles implements ChangedFilesSource {
         if (names[index] != unread[path]) differing.add(path);
       }
     }
-    return differing;
+    return (differing: differing, gone: gone);
   }
 
   /// Whether [mode], the mode git keeps for an entry, is that of a file

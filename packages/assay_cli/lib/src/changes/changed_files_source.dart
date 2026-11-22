@@ -20,6 +20,12 @@ abstract interface class ChangedFilesSource {
   /// the whole project.
   List<String> changedFiles();
 
+  /// The files the change under judgement took away, in the order of their
+  /// paths: those it deleted, and those in whose place there is something
+  /// now that is no file. There is nothing of them to judge; they are named
+  /// so that every path the change touched is accounted for.
+  List<String> deletedFiles();
+
   /// The before-state of the file of the project at [file]: what the file
   /// was before the change under judgement. It can be asked for any file
   /// of the project, changed or not, the options file among them.

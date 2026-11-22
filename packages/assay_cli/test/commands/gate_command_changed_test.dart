@@ -495,7 +495,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
 
   Changed files: from the session ledger of the session `abc123`, as the project
   is in no git repository. 2 changed, 1 of them judged: the Dart files that the
-  configuration does not exclude.
+  configuration does not exclude. The rest: 1 that is no Dart file.
   Full report: $_report
 ''');
       expect(widestLine(run.out), lessThanOrEqualTo(80));

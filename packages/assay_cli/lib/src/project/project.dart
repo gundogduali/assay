@@ -240,6 +240,24 @@ final class Project {
     ];
   }
 
+  /// Whether [file], a path relative to the project root with forward
+  /// slashes, is in a directory that holds no file of the project: in a
+  /// directory directly under the project root whose name starts with a
+  /// dot, or in one of the [directoriesOfTools], wherever it is. No such
+  /// file is among the [dartFiles].
+  bool isInDirectoryWithoutSource(String file) {
+    final parts = p.posix.split(p.posix.normalize(file));
+    return parts
+        .take(parts.length - 1)
+        .indexed
+        .any((part) => _holdsNoSource(part.$2, underRoot: part.$1 == 0));
+  }
+
+  /// Whether the directory named [name] holds no file of the project;
+  /// [underRoot] says whether it is directly under the project root.
+  static bool _holdsNoSource(String name, {required bool underRoot}) =>
+      directoriesOfTools.contains(name) || (underRoot && name.startsWith('.'));
+
   /// Adds the Dart files in and below [folder] to [files]. [entered] holds
   /// the directories that led to [folder], each by the path behind every
   /// link, so that a link back to one of them is not followed.
@@ -257,9 +275,7 @@ final class Project {
     final isRoot = folder.path == root;
     for (final child in children) {
       if (child is Folder) {
-        final name = child.shortName;
-        if (directoriesOfTools.contains(name)) continue;
-        if (isRoot && name.startsWith('.')) continue;
+        if (_holdsNoSource(child.shortName, underRoot: isRoot)) continue;
         _addDartFilesIn(child, entered, files);
       } else if (pathContext.extension(child.path) == '.dart') {
         files.add(child.path);

@@ -54,8 +54,9 @@ enum FileStatus {
   /// The file compiles and the rules that are on judged it.
   judged('judged'),
 
-  /// The file does not compile: its compile errors are reported and no rule
-  /// is applied to it.
+  /// The file does not compile, or assay could not judge it for a reason
+  /// the compile errors name: what is reported of it are its compile
+  /// errors, and no rule is applied to it.
   notJudged('not_judged');
 
   const FileStatus(this.key);
@@ -85,7 +86,8 @@ final class ResultFile {
   final bool changed;
 }
 
-/// One error-severity diagnostic of a file that does not compile.
+/// One error-severity diagnostic of a file that does not compile, or the
+/// reason assay could not judge a file, see [CompileError.notJudged].
 @immutable
 final class CompileError {
   /// Creates a compile error.
@@ -96,13 +98,35 @@ final class CompileError {
     required this.message,
   });
 
+  /// Creates the record that assay could not judge [file], for the reason
+  /// [message] gives, under [code], a code of assay's own. It stands where
+  /// the compile errors of a file that does not compile stand, at the
+  /// start of the file: such a file is not judged either, and fails a
+  /// judgement in the same way.
+  const CompileError.notJudged({
+    required this.file,
+    required this.code,
+    required this.message,
+  }) : range = const ViolationRange(
+         startLine: 1,
+         startColumn: 1,
+         endLine: 1,
+         endColumn: 1,
+       );
+
+  /// The code under which the gate says that a changed Dart file is not
+  /// among the files assay's engine judges, although the configuration
+  /// does not exclude it.
+  static const fileCouldNotBeJudged = 'file_could_not_be_judged';
+
   /// The path of the file relative to the project root, with forward slashes.
   final String file;
 
   /// Where in [file] the error is.
   final ViolationRange range;
 
-  /// The analyzer's name of the diagnostic.
+  /// The analyzer's name of the diagnostic, or a code of assay's own for a
+  /// file assay could not judge.
   final String code;
 
   /// The analyzer's message.

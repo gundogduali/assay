@@ -93,7 +93,8 @@ void main() {
       expect(source.beforeStateOf('lib/announced.dart'), const NoBeforeState());
     });
 
-    test('do not have a file among them that the session deleted', () {
+    test('do not have a file among them that the session deleted: those '
+        'that were there at the session base are named apart', () {
       final repository = ThrowawayRepository.create()
         ..write('lib/deleted.dart', 'int gone = 1;\n')
         ..write('lib/deleted_and_committed.dart', 'int gone = 2;\n')
@@ -110,6 +111,10 @@ void main() {
       final source = _sourceOf(repository.root, base: base);
 
       expect(source.changedFiles(), ['lib/modified.dart']);
+      expect(source.deletedFiles(), [
+        'lib/deleted.dart',
+        'lib/deleted_and_committed.dart',
+      ]);
     });
 
     test('do not have a file among them that was written again as it '

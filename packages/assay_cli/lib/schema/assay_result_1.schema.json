@@ -160,14 +160,14 @@
             "type": "boolean"
           },
           "status": {
-            "description": "`not_judged` for a file that does not compile: its compile errors are reported and no rule is applied to it.",
+            "description": "`not_judged` for a file that does not compile, and for one assay could not judge for a reason that `compileErrors` names: its compile errors are reported and no rule is applied to it.",
             "enum": ["judged", "not_judged"]
           }
         }
       }
     },
     "compileErrors": {
-      "description": "The compile errors of the files that are not judged.",
+      "description": "The compile errors of the files that are not judged. For a file that assay could not judge for another reason, the reason is the one entry of the file, at 1:1, under a code of assay's own that starts with `file_`.",
       "type": "array",
       "items": {
         "type": "object",
@@ -176,7 +176,7 @@
           "file": {"type": "string"},
           "range": {"$ref": "#/$defs/range"},
           "code": {
-            "description": "The analyzer's name of the diagnostic.",
+            "description": "The analyzer's name of the diagnostic, or a code of assay's own for a file assay could not judge.",
             "type": "string"
           },
           "message": {"type": "string"}

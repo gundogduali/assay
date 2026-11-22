@@ -172,7 +172,8 @@ void main() {
         ..write('README.md', '# A project\n');
       const note =
           '2 changed, 1 of them judged: the Dart files that the '
-          'configuration does not exclude. ';
+          'configuration does not exclude. The rest: 1 that is no Dart '
+          'file. ';
 
       final run = await runGate(repository.root, [
         '--scope',

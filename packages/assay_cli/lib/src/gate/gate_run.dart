@@ -5,6 +5,7 @@ import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/ledger_changed_files.dart';
 import 'package:assay_cli/src/changes/new_suppressions.dart';
+import 'package:assay_cli/src/changes/paths_on_disk.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
@@ -90,6 +91,8 @@ final class Gate {
   /// message and judges nothing. The changed files are found, and of them
   /// the Dart files of the project that the configuration does not exclude
   /// are kept. The two engines run on those and what they found is merged.
+  /// A changed Dart file that should be among them and is not is never
+  /// left out: it is not judged, and fails the gate with the reason.
   /// The new suppressions are found, by comparing the changed files with
   /// their before-state. Then the gate decides and writes the full report.
   /// With no changed file to judge the gate passes, and no engine is run.
@@ -131,6 +134,7 @@ final class Gate {
       project,
       configuration,
       files: changes?.judged ?? const [],
+      notJudged: changes?.notJudged ?? const [],
     );
     final newSuppressions = changes == null
         ? const <NewSuppression>[]
@@ -146,7 +150,7 @@ final class Gate {
           scope: ResultScope.changed,
           session: judgedSession,
         ),
-        changedFiles: changes?.judged ?? const [],
+        changedFiles: [...?changes?.judged, ...?changes?.couldNotBeJudged],
         newSuppressions: newSuppressions,
         // Two parts of the judgement at turn end are not found yet, and
         // each goes in here once it is. The changes the change made to the
@@ -182,25 +186,57 @@ final class Gate {
     SessionObservation? observation,
   ) {
     final (:source, :from, :warning) = _sourceOf(project, session, observation);
-    final changed = source.changedFiles();
     // What the gate keeps is what assay's engine judges: the store's own
     // files and whatever else is under `.dart_tool/` are never among them.
     final judgedHere = {
       for (final path in project.judgedFiles(configuration))
         project.relativePath(path),
     };
+    final exclusions = project.exclusionsOf(configuration);
+    final onDisk = PathsOnDisk(project.root);
+    // By its path as the file system lists it, each changed file the gate
+    // judges, with the paths the source names it by.
+    final judged = <String, List<String>>{};
+    final couldNotBeJudged = <String, List<String>>{};
+    final others = <String, _NotJudgedBecause>{};
+    for (final named in source.changedFiles()) {
+      // A source can spell a path otherwise than the file system does.
+      final path = judgedHere.contains(named)
+          ? named
+          : onDisk.of(named) ?? named;
+      if (judgedHere.contains(path)) {
+        judged.putIfAbsent(path, () => []).add(named);
+      } else if (!_isDart(path) && !_isDart(named)) {
+        others[path] = _NotJudgedBecause.notDart;
+      } else if (project.isInDirectoryWithoutSource(path)) {
+        others[path] = _NotJudgedBecause.noSource;
+      } else if (exclusions.excludesFile(project.absolutePath(path))) {
+        others[path] = _NotJudgedBecause.excluded;
+      } else {
+        couldNotBeJudged.putIfAbsent(path, () => []).add(named);
+      }
+    }
+    int count(_NotJudgedBecause why) =>
+        others.values.where((because) => because == why).length;
     return _Changes(
       source: source,
       from: from,
       warning: warning,
-      changed: changed,
-      judged: changed.where(judgedHere.contains).toList(),
+      namedAs: {...judged, ...couldNotBeJudged},
+      judged: judged.keys.toList()..sort(),
+      couldNotBeJudged: couldNotBeJudged.keys.toList()..sort(),
+      excluded: count(_NotJudgedBecause.excluded),
+      notDart: count(_NotJudgedBecause.notDart),
+      withoutSource: count(_NotJudgedBecause.noSource),
+      deleted: source.deletedFiles().length,
     );
   }
 
+  static bool _isDart(String path) => p.posix.extension(path) == '.dart';
+
   /// The new suppressions of [changes]: the suppressions in the changed
   /// files the gate judges that the before-state of their file does not
-  /// hold.
+  /// hold, and those in the changed files it could not judge.
   ///
   /// They are read from the text of each file, so also from one that does
   /// not compile. The before-state is asked only for a file that holds a
@@ -209,13 +245,13 @@ final class Gate {
     Project project,
     _Changes changes,
   ) => [
-    for (final file in changes.judged)
+    for (final file in [...changes.judged, ...changes.couldNotBeJudged])
       if (placedSuppressionsOf(project.textOf(project.absolutePath(file)))
           case final now when now.isNotEmpty)
         ...newSuppressionsOf(
           file: file,
           now: now,
-          before: changes.source.beforeStateOf(file),
+          before: changes.beforeStateOf(file),
         ),
   ];
 
@@ -316,7 +352,8 @@ final class Gate {
 
   /// Runs both engines on [project] under [configuration] and merges what
   /// they found: on the whole project, or on [files] only, each a path
-  /// relative to the project root with forward slashes.
+  /// relative to the project root with forward slashes. [notJudged] says
+  /// of each file that no engine could be run on why it is not judged.
   ///
   /// No engine is run under a configuration in error, where nothing can be
   /// judged reliably, and none where [files] is empty: both engines take no
@@ -325,10 +362,12 @@ final class Gate {
     Project project,
     Configuration configuration, {
     List<String>? files,
+    List<CompileError> notJudged = const [],
   }) async {
     final engine = Engine(rules: rules);
     if (configuration.errors.isNotEmpty || (files != null && files.isEmpty)) {
       return _Judged(
+        notJudged: notJudged,
         own: AssayResult(
           command: command,
           scope: ResultScope.project,
@@ -372,6 +411,7 @@ final class Gate {
         own: own,
         second: second,
         ownEngine: ownEngine,
+        notJudged: notJudged,
       ),
     };
   }
@@ -421,6 +461,9 @@ final class Gate {
   }
 }
 
+/// Why the gate does not judge a changed file that it need not judge.
+enum _NotJudgedBecause { excluded, notDart, noSource }
+
 /// The changed files of one change under judgement, and where they came
 /// from.
 final class _Changes {
@@ -428,9 +471,14 @@ final class _Changes {
     required this.source,
     required this.from,
     required this.warning,
-    required this.changed,
+    required Map<String, List<String>> namedAs,
     required this.judged,
-  });
+    required this.couldNotBeJudged,
+    required this.excluded,
+    required this.notDart,
+    required this.withoutSource,
+    required this.deleted,
+  }) : _namedAs = namedAs;
 
   /// Where the changed files came from, which also answers what a file and
   /// the baseline were before the change.
@@ -443,21 +491,84 @@ final class _Changes {
   /// come from git although the project looks to be in a repository.
   final String? warning;
 
-  /// Every changed file, by its path relative to the project root.
-  final List<String> changed;
+  /// By the path of a changed file as the file system lists it, the paths
+  /// [source] names the file by.
+  final Map<String, List<String>> _namedAs;
 
   /// The changed files the gate judges: the Dart files of the project that
-  /// the configuration does not exclude.
+  /// the configuration does not exclude, each by its path relative to the
+  /// project root as the file system lists it.
   final List<String> judged;
 
+  /// The changed Dart files that the configuration does not exclude and
+  /// that are not among the files assay's engine judges all the same: a
+  /// directory above such a file cannot be listed, or a link hides it. No
+  /// engine can be run on one, and it fails the gate.
+  final List<String> couldNotBeJudged;
+
+  /// How many changed files the configuration excludes.
+  final int excluded;
+
+  /// How many changed files are no Dart files.
+  final int notDart;
+
+  /// How many changed files are in a directory that holds no file of the
+  /// project, such as `.dart_tool/`.
+  final int withoutSource;
+
+  /// How many files the change deleted.
+  final int deleted;
+
+  /// Why each of [couldNotBeJudged] is not judged.
+  List<CompileError> get notJudged => [
+    for (final file in couldNotBeJudged)
+      CompileError.notJudged(
+        file: file,
+        code: CompileError.fileCouldNotBeJudged,
+        message:
+            'assay could not judge this file: it is a changed Dart file that '
+            'the configuration does not exclude, and it is not among the '
+            'files assay finds in the project. A directory above it that '
+            'cannot be read can hide it, and so can a link that leads back '
+            'into the project.',
+      ),
+  ];
+
+  /// The before-state of [file], one of [judged] and [couldNotBeJudged]:
+  /// what [source] holds of it under one of the paths it names it by.
+  BeforeState beforeStateOf(String file) {
+    for (final named in _namedAs[file] ?? [file]) {
+      final before = source.beforeStateOf(named);
+      if (before is! NoBeforeState) return before;
+    }
+    return const NoBeforeState();
+  }
+
   /// What a person is told of the changed files: where they came from, how
-  /// many there are and how many of them are judged.
+  /// many there are, how many of them are judged, and what the rest is.
+  /// Every changed file is in exactly one of the counts.
   String get note {
-    final count = changed.isEmpty
-        ? 'None changed.'
-        : '${changed.length} changed, ${judged.length} of them judged: the '
-              'Dart files that the configuration does not exclude.';
-    return 'Changed files: $from. $count';
+    final all =
+        judged.length +
+        couldNotBeJudged.length +
+        excluded +
+        notDart +
+        withoutSource +
+        deleted;
+    if (all == 0) return 'Changed files: $from. None changed.';
+    final rest = [
+      if (excluded > 0) '$excluded that the configuration excludes',
+      if (notDart == 1) '1 that is no Dart file',
+      if (notDart > 1) '$notDart that are no Dart files',
+      if (withoutSource > 0)
+        '$withoutSource in a directory that holds no source of the project',
+      if (deleted > 0) '$deleted that the change deleted',
+      if (couldNotBeJudged.isNotEmpty)
+        '${couldNotBeJudged.length} that could not be judged',
+    ];
+    return 'Changed files: $from. $all changed, ${judged.length} of them '
+        'judged: the Dart files that the configuration does not exclude.'
+        '${rest.isEmpty ? '' : ' The rest: ${rest.join(', ')}.'}';
   }
 }
 
@@ -479,7 +590,12 @@ final class NoChangeToJudge implements Exception {
 
 /// What the two engines found in one run of the gate.
 final class _Judged {
-  _Judged({required this.own, this.second, this.ownEngine = Duration.zero});
+  _Judged({
+    required this.own,
+    this.second,
+    this.ownEngine = Duration.zero,
+    this.notJudged = const [],
+  });
 
   /// What assay's own engine found, or the result of a judgement of no
   /// file.
@@ -492,18 +608,26 @@ final class _Judged {
   /// How long assay's own engine took.
   final Duration ownEngine;
 
+  /// Why each changed file that no engine could be run on is not judged.
+  final List<CompileError> notJudged;
+
   /// The merged analysis result. The violations of assay's rules are those
   /// of assay's own engine, and what the second engine returns is added:
   /// it has dropped assay's rule names and what the command wrote twice.
   /// The violations are in the order of their files and in source order in
   /// each. A compile error that both engines report is in it twice; the
-  /// decision counts it once.
+  /// decision counts it once. A file of [notJudged] is in it by the reason
+  /// it is not judged, among the compile errors.
   AssayResult merged() => AssayResult(
     command: own.command,
     scope: own.scope,
     configuration: own.configuration,
     files: own.files,
-    compileErrors: [...own.compileErrors, ...?second?.compileErrors],
+    compileErrors: [
+      ...own.compileErrors,
+      ...?second?.compileErrors,
+      ...notJudged,
+    ],
     violations: [...own.violations, ...?second?.violations]..sort(_compare),
     hiddenViolations: own.hiddenViolations,
     suppressions: own.suppressions,

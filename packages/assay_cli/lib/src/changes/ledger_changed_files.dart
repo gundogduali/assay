@@ -49,6 +49,12 @@ final class LedgerChangedFiles implements ChangedFilesSource {
       if (FileSystemEntity.isFileSync(_absolute(file.path))) file.path,
   ];
 
+  @override
+  List<String> deletedFiles() => [
+    for (final file in ledger.files)
+      if (!FileSystemEntity.isFileSync(_absolute(file.path))) file.path,
+  ];
+
   /// What the ledger holds of the file at [file] before its first touch.
   /// A file the ledger does not hold was not changed as far as the ledger
   /// knows, so its before-state is the file as it is.
