@@ -26,6 +26,7 @@ export 'src/rules/avoid_non_null_assertion.dart';
 export 'src/rules/avoid_swallowed_errors.dart';
 export 'src/rules/avoid_unused_parameters.dart';
 export 'src/rules/no_equal_branches.dart';
+export 'src/rules/no_magic_number.dart';
 export 'src/rules/no_placeholder_implementation.dart';
 export 'src/rules/no_trivial_assertion.dart';
 export 'src/rules/suppression_requires_justification.dart';
