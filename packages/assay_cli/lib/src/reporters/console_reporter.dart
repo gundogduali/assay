@@ -43,8 +43,10 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// below the list and in the verdict line, and are not printed one by one:
 /// the line names the full report for a result of the gate, and the command
 /// that lists them for any other. At turn end the baseline does not apply
-/// to a changed file, so nothing is left out there: a violation it knows
-/// stays in the list, with what the gate says of it.
+/// to a changed file, so no violation of a rule is left out there: one the
+/// baseline knows stays in the list, with what the gate says of it. It
+/// applies to a result of a cross-file check there as well, which is left
+/// out and counted like any other it knows.
 ///
 /// The full report of the gate, which [ConsoleReporter.fullReport] writes,
 /// lists every violation, each one the baseline knows marked, and has no
@@ -229,10 +231,15 @@ final class ConsoleReporter implements Reporter {
   }
 
   /// The fingerprints of the violations of [result] that the baseline
-  /// knows and does not let fail: none at turn end, where the baseline does
-  /// not apply to a changed file.
-  static Set<Fingerprint> _knownWhereTheBaselineApplies(AssayResult result) =>
-      result.scope == ResultScope.changed ? const {} : result.inBaseline;
+  /// knows and does not let fail: those it knows among the violations it
+  /// applies to. At turn end it applies to no violation of a rule, so they
+  /// are the results of the cross-file checks that it knows.
+  static Set<Fingerprint> _knownWhereTheBaselineApplies(AssayResult result) => {
+    for (final violation in result.violations)
+      if (result.baselineAppliesTo(violation) &&
+          result.inBaseline.contains(violation.fingerprint))
+        violation.fingerprint,
+  };
 
   /// The violations of [result] that the report lists: every one in the
   /// full report of the gate, and else those that the baseline does not

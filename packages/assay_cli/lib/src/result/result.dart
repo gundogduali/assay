@@ -95,16 +95,20 @@ final class AssayResult {
             violation.fingerprint,
       };
 
+  /// Whether the baseline applies to [violation], one of [violations]: it
+  /// does not to a violation of a rule at turn end, where every violation
+  /// in a changed file counts whatever the baseline holds. It applies to a
+  /// result of a cross-file check there as well, which is in no changed
+  /// file in particular.
+  bool baselineAppliesTo(ResultViolation violation) =>
+      scope != ResultScope.changed ||
+      violation.source == ViolationSource.crossFile;
+
   /// What the baseline says of [violation], one of [violations], or `null`
   /// when the baseline does not apply to it: no baseline was consulted, or
-  /// the violation is one of a rule at turn end, where every violation in a
-  /// changed file counts whatever the baseline holds.
+  /// [baselineAppliesTo] says so.
   BaselineState? baselineStateOf(ResultViolation violation) {
-    final applies =
-        baseline != null &&
-        (scope != ResultScope.changed ||
-            violation.source == ViolationSource.crossFile);
-    if (!applies) return null;
+    if (baseline == null || !baselineAppliesTo(violation)) return null;
     return inBaseline.contains(violation.fingerprint)
         ? BaselineState.known
         : BaselineState.notKnown;

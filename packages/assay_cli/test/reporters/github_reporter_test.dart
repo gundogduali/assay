@@ -153,7 +153,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
           '::error file=lib/old.dart,line=4,col=9,title=avoid_dynamic',
           '::notice file=lib/untouched.dart,line=5,col=1,'
               'title=unused_code (in the baseline)',
-          'x FAIL  2 blocking * 1 advisory * 2 of 2 files',
+          'x FAIL  2 blocking * 0 advisory * 1 of 2 files * 1 in the baseline',
         ],
       );
     });
@@ -266,7 +266,8 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
     test('closes with totals that agree with what it wrote: as many '
         'errors as the closing line counts blocking violations, and as '
         'many notices as it counts advisory ones and ones in the baseline '
-        'together', () {
+        'together, of which as many are marked as in the baseline as it '
+        'counts there', () {
       final results = [
         ResultParts(
           files: [judged('lib/a.dart')],
@@ -296,6 +297,10 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
 
         expect(written('error'), counted(1));
         expect(written('notice'), counted(2) + counted(3));
+        expect(
+          lines.where((line) => line.contains(' (in the baseline)::')).length,
+          counted(3),
+        );
       }
     });
 

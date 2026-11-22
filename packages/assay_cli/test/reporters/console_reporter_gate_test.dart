@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
@@ -192,6 +194,60 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file
 
       expect(_reportOf(input), listed);
       expect(decideGate(input).fullReport, listed);
+    });
+
+    test('leaves out a result of a cross-file check that the baseline '
+        'knows, to which the baseline applies at turn end as well, and '
+        'counts it apart, as the other reporters write it; the full report '
+        'lists it, marked', () {
+      final result = gateResultAgainstBaseline(ResultScope.changed);
+      const head = '''
+assay gate * core * 1 rule * 1 changed file
+
+lib/old.dart                             [2]
+  x 3:9  avoid_dynamic  [in the baseline; blocks because its file was changed]
+  x 4:9  avoid_dynamic
+''';
+      const rules = '''
+  avoid_dynamic  [x2 blocking]
+    The type is dynamic.
+    -> Name the type.
+''';
+      const verdict = '''
+x FAIL  2 blocking * 0 advisory * 1 of 2 files * 1 in the baseline
+  Next: fix the blocking violations, then run `assay gate --scope changed`
+        again.
+  Removed 1 entry that no longer matches from assay_baseline.json.
+''';
+
+      expect(const ConsoleReporter().report(result), '''
+$head
+! 1 known violation  in the baseline * listed in $reportPath
+
+Rules
+$rules
+$verdict''');
+      expect(const ConsoleReporter.fullReport().report(result), '''
+$head
+lib/untouched.dart                       [1]
+  ! 5:1  unused_code  [in the baseline]
+
+Rules
+$rules  unused_code    [x1 advisory]
+    Nothing uses this function.
+    -> Remove it, or use it.
+
+x FAIL  2 blocking * 0 advisory * 2 of 2 files * 1 in the baseline
+  Next: fix the blocking violations, then run `assay gate --scope changed`
+        again.
+  Removed 1 entry that no longer matches from assay_baseline.json.
+''');
+      expect(
+        const LineSplitter()
+            .convert(const GithubReporter().report(result))
+            .last,
+        'x FAIL  2 blocking * 0 advisory * 1 of 2 files * 1 in the baseline',
+      );
     });
 
     test('tells to remove the entries when baseline growth alone fails '
