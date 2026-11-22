@@ -14,6 +14,8 @@ import 'package:assay/src/plugin/rule_adapter.dart';
 import 'package:assay/src/plugin/rule_parameter_provider.dart';
 import 'package:test/test.dart';
 
+import 'stand_in_packages.dart';
+
 /// Runs [body] against [rule] in the analyzer host.
 ///
 /// [parameters] is the provider the plugin adapter takes the rule parameters
@@ -23,13 +25,26 @@ import 'package:test/test.dart';
 /// rule-testing package, which declares only a part of `dart:core`.
 /// [coreDeclarations] is Dart source that the test adds to that library, for
 /// a rule that depends on a declaration the mock SDK leaves out.
+///
+/// [usesFlutter] says whether the project of the test uses Flutter. It then
+/// has the stand-in packages among its packages, the ones assay's own
+/// rule-test harness resolves against, and a `dart:async` with the timers
+/// and the stream controller that the mock SDK leaves out. Unless it is
+/// given, the project of a rule of Flutter scope uses Flutter and the
+/// project of any other rule does not.
 Future<void> inAnalyzerHost(
   Rule rule,
   Future<void> Function(AnalyzerHost host) body, {
   RuleParameterProvider parameters = const DefaultRuleParameters(),
   String coreDeclarations = '',
+  bool? usesFlutter,
 }) async {
-  final host = AnalyzerHost._(rule, parameters, coreDeclarations)..setUp();
+  final host = AnalyzerHost._(
+    rule,
+    parameters,
+    coreDeclarations,
+    usesFlutter: usesFlutter ?? rule.scope == RuleScope.flutter,
+  )..setUp();
   try {
     await body(host);
   } finally {
@@ -46,8 +61,10 @@ final class AnalyzerHost extends AnalysisRuleTest {
   AnalyzerHost._(
     Rule rule,
     RuleParameterProvider parameters,
-    this._coreDeclarations,
-  ) : _adapter = RuleAdapter(rule, parameters: parameters) {
+    this._coreDeclarations, {
+    required bool usesFlutter,
+  }) : _usesFlutter = usesFlutter,
+       _adapter = RuleAdapter(rule, parameters: parameters) {
     this.rule = _adapter;
   }
 
@@ -56,9 +73,13 @@ final class AnalyzerHost extends AnalysisRuleTest {
   /// Dart source to add to the `dart:core` of the mock SDK.
   final String _coreDeclarations;
 
+  /// Whether the project of the test uses Flutter.
+  final bool _usesFlutter;
+
   @override
   void setUp() {
     super.setUp();
+    if (_usesFlutter) _addStandInPackages();
     if (_coreDeclarations.isEmpty) return;
     // The mock SDK is source in the test's own file system, and nothing has
     // read it before the first file is resolved.
@@ -68,6 +89,24 @@ final class AnalyzerHost extends AnalysisRuleTest {
         .getFile('core.dart');
     core.writeAsStringSync('${core.readAsStringSync()}\n$_coreDeclarations');
   }
+
+  /// Gives the project of the test the stand-in packages among its packages,
+  /// each at its [standInPackageRoot], and the mock SDK what code that owns
+  /// resources uses.
+  void _addStandInPackages() {
+    addResourceTypesToMockSdk(sdkRoot);
+    for (final MapEntry(key: name, value: files) in standInPackages.entries) {
+      final package = newPackage(name);
+      for (final MapEntry(key: path, value: content) in files.entries) {
+        package.addFile(path, content);
+      }
+    }
+    writeTestPackageConfig2();
+  }
+
+  /// Where the project of a test that uses Flutter holds the stand-in
+  /// package named [package].
+  String standInPackageRoot(String package) => convertPath('/package/$package');
 
   /// Asserts that [source] gets one violation of the rule at each of [places]
   /// and no other.

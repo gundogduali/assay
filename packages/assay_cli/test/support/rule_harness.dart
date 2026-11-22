@@ -24,6 +24,11 @@ import 'memory_project.dart';
 /// the harness's in-memory project, relative to its root; it is the file a
 /// violation carries. No path is excluded.
 ///
+/// [usesFlutter] says whether the in-memory project uses Flutter, and so has
+/// the stand-in packages among its packages. Unless it is given, the project
+/// of a rule of Flutter scope uses Flutter and the project of any other rule
+/// does not.
+///
 /// Throws an [ArgumentError] when [parameters] names a rule parameter the
 /// rule does not have, or gives one a value of the wrong type. Throws
 /// [SourceDoesNotCompile] when [source] has a compile error, because a file
@@ -33,6 +38,7 @@ Future<List<ResultViolation>> violationsOf(
   String source, {
   Map<String, Object?> parameters = const {},
   String path = 'lib/source.dart',
+  bool? usesFlutter,
 }) async {
   final rules = RuleRegistry([rule]);
   // JSON is YAML, so the rule parameters are written as they are.
@@ -49,6 +55,7 @@ assay:
       path: source,
     },
     rulesOn: [rule.name],
+    usesFlutter: usesFlutter ?? rule.scope == RuleScope.flutter,
   );
   try {
     final configuration = project.readConfiguration(rules);
