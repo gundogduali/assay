@@ -216,15 +216,23 @@ growth record 2 of 2026-11-22T10:00:00.000Z, 2 entries added
       final grown = decideGate(
         gateInput(
           baseline: GateBaseline(
-            growth: const [
+            growth: [
               BaselineGrowthEntry(
-                rule: 'avoid_dynamic',
-                file: 'lib/a.dart',
+                fingerprint: Fingerprint(
+                  rule: 'avoid_dynamic',
+                  file: 'lib/a.dart',
+                  lineDigest: 'd0',
+                  ordinal: 0,
+                ),
                 addedIn: 7,
               ),
               BaselineGrowthEntry(
-                rule: 'avoid_late',
-                file: 'lib/b.dart',
+                fingerprint: Fingerprint(
+                  rule: 'avoid_late',
+                  file: 'lib/b.dart',
+                  lineDigest: 'd0',
+                  ordinal: 0,
+                ),
                 addedIn: null,
               ),
             ],

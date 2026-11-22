@@ -1,4 +1,5 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
@@ -17,12 +18,17 @@ import 'package:assay_cli/src/result/result.dart';
 /// - the files with violations, each violation by its place and its rule;
 /// - the rules that are violated, each once, with how often and in which
 ///   tier, and with its message and its how-to-fix text;
-/// - for a result of the gate: the entries the change added to the
-///   baseline under their growth records, the suppressions it added, and
-///   the changes it made to the configuration;
+/// - for the project judgement of the gate against a baseline: the size of
+///   the baseline, what the run removed from it, and how it grew, which is
+///   the number of entries added since the commit before the one that is
+///   checked out, and the growth records of the baseline file where there
+///   is no such commit;
+/// - for a result of the gate: the entries added to the baseline under
+///   their growth records, the suppressions the change added, and the
+///   changes it made to the configuration;
 /// - the verdict with the counts, one line that says what to do next when
 ///   the judgement fails, and one that says what the run removed from the
-///   baseline when it removed anything.
+///   baseline when it removed anything and no block above says it.
 ///
 /// A result judged against a baseline lists the violations the baseline
 /// does not hold; those it holds are counted in the verdict line. The full
@@ -72,6 +78,7 @@ final class ConsoleReporter implements Reporter {
         _violationsIn(file, inFile, legend, result),
       ?_rules(legend),
       if (result.gate case final gate?) ...[
+        ?_baselineOfTheProject(result),
         ?_baselineGrowth(gate),
         ?_newSuppressions(gate),
         ?_configurationChanges(gate),
@@ -266,8 +273,69 @@ final class ConsoleReporter implements Reporter {
     ].join('\n');
   }
 
-  /// The block of the entries the change added to the baseline, each under
-  /// its growth record, or `null` when there is none.
+  /// The block on the baseline of the project judgement of the gate, or
+  /// `null` for any other result and where no baseline was consulted: the
+  /// size of the baseline, what the run removed from it, and its growth.
+  /// The growth is the number of entries added since the commit before the
+  /// one that is checked out, and the growth records of the baseline file
+  /// where there is no such commit.
+  String? _baselineOfTheProject(AssayResult result) {
+    final baseline = result.baseline;
+    if (baseline == null || !_isProjectJudgement(result)) return null;
+    final since = baseline.sincePreviousCommit;
+    return [
+      '${style.bold('Baseline')}  '
+          '${style.chip(_entries(baseline.size))}',
+      '  removed in this run: ${switch (baseline.removedNow) {
+        0 => 'none',
+        1 => '1 entry that no longer matches',
+        final removed => '$removed entries that no longer match',
+      }}',
+      if (since != null)
+        '  added since the previous commit ${_short(since.commit)}: '
+            '${since.added == 0 ? 'none' : _entries(since.added)}'
+      else if (baseline.growth.isEmpty)
+        '  growth records: none'
+      else ...[
+        '  growth records:',
+        ...growthRecordRows(baseline.growth, indent: '    '),
+      ],
+    ].join('\n');
+  }
+
+  /// The rows of [records], growth records of a baseline file: each with
+  /// its sequence number, its time and the number of entries added, behind
+  /// [indent].
+  static List<String> growthRecordRows(
+    List<BaselineGrowthRecord> records, {
+    String indent = '  ',
+  }) {
+    final width = records
+        .map((record) => '${record.seq}'.length)
+        .fold(0, (widest, width) => width > widest ? width : widest);
+    return [
+      for (final record in records)
+        '$indent${'${record.seq}'.padLeft(width)}  '
+            '${growthTimeText(record.at)}  ${record.added} added',
+    ];
+  }
+
+  /// Whether [result] is the project judgement of the gate.
+  static bool _isProjectJudgement(AssayResult result) =>
+      result.gate != null && result.scope == ResultScope.project;
+
+  /// [count] entries, as `1 entry` or `3 entries`.
+  static String _entries(int count) =>
+      count == 1 ? '1 entry' : '$count entries';
+
+  /// The first characters of the name of [commit]: enough to tell it by.
+  static String _short(String commit) =>
+      commit.length <= 12 ? commit : commit.substring(0, 12);
+
+  /// The block of the entries added to the baseline, each under its growth
+  /// record, or `null` when there is none: those the change added, at turn
+  /// end, and in the project judgement those added since the commit before
+  /// the one that is checked out.
   String? _baselineGrowth(GateDetails gate) {
     if (gate.baselineGrowth.isEmpty) return null;
     return [
@@ -346,10 +414,15 @@ final class ConsoleReporter implements Reporter {
   }
 
   /// The line that says what the run removed from the baseline, or `null`
-  /// when it removed nothing: the run changed a file of the project.
+  /// when it removed nothing: the run changed a file of the project. The
+  /// project judgement of the gate says it in its block on the baseline.
   List<String>? _removedFromBaseline(AssayResult result) {
     final baseline = result.baseline;
-    if (baseline == null || baseline.removedNow == 0) return null;
+    if (baseline == null ||
+        baseline.removedNow == 0 ||
+        _isProjectJudgement(result)) {
+      return null;
+    }
     final entries = baseline.removedNow == 1
         ? '1 entry that no longer matches'
         : '${baseline.removedNow} entries that no longer match';
@@ -362,10 +435,9 @@ final class ConsoleReporter implements Reporter {
 
   /// The line the project judgement of the gate closes with, or `null` for
   /// any other result.
-  List<String>? _closing(AssayResult result) =>
-      result.gate == null || result.scope != ResultScope.project
-      ? null
-      : style.wrapped(projectJudgementClosing, first: '  ', paint: style.dim);
+  List<String>? _closing(AssayResult result) => _isProjectJudgement(result)
+      ? style.wrapped(projectJudgementClosing, first: '  ', paint: style.dim)
+      : null;
 
   /// A how-to-fix text behind the arrow, its first line starting with
   /// [indent]. An empty text is no line: a violation from the standard

@@ -197,13 +197,10 @@ final class _StatusCommand extends _BaselineSubcommand {
   /// entries added.
   String? _growthRecords(Baseline baseline) {
     if (baseline.growth.isEmpty) return null;
-    final width = '${baseline.growth.last.seq}'.length;
     return [
       '${style.bold('Growth records')}  '
           '${style.chip('${baseline.growth.length}')}',
-      for (final record in baseline.growth)
-        '  ${'${record.seq}'.padLeft(width)}  '
-            '${growthTimeText(record.at)}  ${record.added} added',
+      ...ConsoleReporter.growthRecordRows(baseline.growth),
     ].join('\n');
   }
 }

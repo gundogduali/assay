@@ -171,8 +171,12 @@ GateBaseline baselineWith({
   growth: [
     for (var index = 0; index < added; index++)
       BaselineGrowthEntry(
-        rule: 'avoid_dynamic',
-        file: 'lib/grown_$index.dart',
+        fingerprint: Fingerprint(
+          rule: 'avoid_dynamic',
+          file: 'lib/grown_$index.dart',
+          lineDigest: 'd0',
+          ordinal: 0,
+        ),
         addedIn: 2,
       ),
   ],

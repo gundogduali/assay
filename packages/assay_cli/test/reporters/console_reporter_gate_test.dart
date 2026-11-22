@@ -170,6 +170,40 @@ x FAIL  0 blocking * 0 advisory * 0 of 1 file
       );
     });
 
+    test('says what the run removed from the baseline, in a line below '
+        'the verdict, and prints no block on the baseline', () {
+      final known = violationIn('lib/a.dart', line: 3);
+      final text = const ConsoleReporter().report(
+        decideGate(
+          gateInput(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            violations: [known],
+            baseline: baselineWith(known: [known]),
+          ),
+        ).result.withBaseline(
+          ResultBaseline(
+            file: 'assay_baseline.json',
+            size: 3,
+            removedNow: 1,
+            growth: const [],
+            known: [known.fingerprint],
+          ),
+        ),
+      );
+
+      expect(
+        text,
+        endsWith('''
+x FAIL  1 blocking * 0 advisory * 1 of 1 file
+  Next: fix the blocking violations, then run `assay gate --scope changed`
+        again.
+  Removed 1 entry that no longer matches from assay_baseline.json.
+'''),
+      );
+      expect(text, isNot(contains('Baseline  [')));
+    });
+
     test('prints the marks and the chips of the gate in the form for a '
         'terminal too', () {
       final text = const ConsoleReporter(
@@ -231,6 +265,126 @@ x FAIL  1 blocking * 1 advisory * 2 of 2 files * 2 in the baseline
   Files that no turn touched are judged only here, in the project judgement: the
   gate at turn end judges the changed files.
 ''');
+    });
+
+    /// The report of the project judgement in which the baseline knows
+    /// the one violation, and holds [size] entries after a run that removed
+    /// [removedNow] of them.
+    String againstBaseline({
+      int size = 4,
+      int removedNow = 0,
+      List<BaselineGrowthRecord> growth = const [],
+      BaselineGrowthSince? sincePreviousCommit,
+      int added = 0,
+    }) => const ConsoleReporter().report(
+      decideGate(
+        gateInput(
+          scope: ResultScope.project,
+          files: [judged('lib/old.dart')],
+          violations: [known],
+          baseline: baselineWith(known: [known], added: added),
+        ),
+      ).result.withBaseline(
+        ResultBaseline(
+          file: 'assay_baseline.json',
+          size: size,
+          removedNow: removedNow,
+          growth: growth,
+          known: [known.fingerprint],
+          sincePreviousCommit: sincePreviousCommit,
+        ),
+      ),
+    );
+
+    test('prints the size of the baseline, what the run removed from it '
+        'and its growth records, where there is no previous commit to '
+        'compare the baseline with', () {
+      final text = againstBaseline(
+        removedNow: 1,
+        growth: [
+          BaselineGrowthRecord(
+            seq: 1,
+            at: DateTime.utc(2026, 11, 20, 12),
+            added: 132,
+          ),
+          BaselineGrowthRecord(
+            seq: 2,
+            at: DateTime.utc(2026, 11, 22, 9, 30),
+            added: 1,
+          ),
+        ],
+      );
+
+      expect(
+        text,
+        endsWith('''
+Baseline  [4 entries]
+  removed in this run: 1 entry that no longer matches
+  growth records:
+    1  2026-11-20T12:00:00Z  132 added
+    2  2026-11-22T09:30:00Z  1 added
+
+ok PASS  0 blocking * 0 advisory * 1 of 1 file * 1 in the baseline
+  Files that no turn touched are judged only here, in the project judgement: the
+  gate at turn end judges the changed files.
+'''),
+      );
+    });
+
+    test('says so when the run removed nothing and the baseline file has '
+        'no growth record, and counts one entry in the singular', () {
+      expect(
+        againstBaseline(size: 1),
+        contains('''
+Baseline  [1 entry]
+  removed in this run: none
+  growth records: none
+
+'''),
+      );
+    });
+
+    test('says how many entries were added since the previous commit, '
+        'where there is one, above the entries themselves', () {
+      final text = againstBaseline(
+        removedNow: 2,
+        sincePreviousCommit: const BaselineGrowthSince(
+          commit: '0123456789abcdef0123456789abcdef01234567',
+          added: 1,
+        ),
+        added: 1,
+      );
+
+      expect(
+        text,
+        contains('''
+Baseline  [4 entries]
+  removed in this run: 2 entries that no longer match
+  added since the previous commit 0123456789ab: 1 entry
+
+Baseline growth  [1]
+  growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added
+    lib/grown_0.dart: avoid_dynamic
+
+'''),
+      );
+    });
+
+    test('says that nothing was added since the previous commit', () {
+      expect(
+        againstBaseline(
+          sincePreviousCommit: const BaselineGrowthSince(
+            commit: '0123456789abcdef0123456789abcdef01234567',
+            added: 0,
+          ),
+        ),
+        contains('''
+Baseline  [4 entries]
+  removed in this run: none
+  added since the previous commit 0123456789ab: none
+
+'''),
+      );
     });
 
     test('closes with that line when it passes too', () {

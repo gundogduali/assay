@@ -146,6 +146,59 @@ void main() {
     });
   });
 
+  group('the JSON reporter, for a result of the gate judged against a '
+      'baseline,', () {
+    final known = violationIn('lib/old.dart', line: 3);
+    final crossFile = crossFileIn('lib/untouched.dart');
+    Map<String, Object?> written(ResultScope scope) => _decoded(
+      decideGate(
+        gateInput(
+          scope: scope,
+          files: [judged('lib/old.dart')],
+          changedFiles: ['lib/old.dart'],
+          violations: [known, violationIn('lib/old.dart', line: 4)],
+          baseline: baselineWith(known: [known, crossFile]),
+          wholeProject: WholeProjectResults(violations: [crossFile]),
+        ),
+      ).result.withBaseline(
+        ResultBaseline(
+          file: 'assay_baseline.json',
+          size: 2,
+          removedNow: 1,
+          growth: const [],
+          known: [known.fingerprint, crossFile.fingerprint],
+        ),
+      ),
+    );
+    List<Object?> baselineOfEach(Map<String, Object?> result) => [
+      for (final violation in result['violations']! as List<Object?>)
+        (violation! as Map<String, Object?>)['baseline'],
+    ];
+
+    test('says of each violation of the project judgement whether the '
+        'baseline knows it, and writes the state of the baseline', () {
+      final project = written(ResultScope.project);
+
+      expect(baselineOfEach(project), ['known', 'new', 'known']);
+      expect(project['baseline'], {
+        'file': 'assay_baseline.json',
+        'size': 2,
+        'removedNow': 1,
+        'growth': isEmpty,
+      });
+      expect(project['summary'], containsPair('inBaseline', 2));
+    });
+
+    test('writes null for a violation of a rule at turn end, where the '
+        'baseline does not apply to it, and says it of a result of a '
+        'cross-file check, where it does', () {
+      final changed = written(ResultScope.changed);
+
+      expect(baselineOfEach(changed), [null, null, 'known']);
+      expect(changed['baseline'], containsPair('removedNow', 1));
+    });
+  });
+
   test('the JSON reporter writes neither a message nor a report path for '
       'a result that is not one of the gate', () {
     final written = _decoded(

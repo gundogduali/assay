@@ -87,9 +87,7 @@ final class JsonReporter implements Reporter {
           'message': violation.message,
           'howToFix': violation.howToFix,
           'fingerprint': violation.fingerprint.published,
-          // The gate does not say yet where the baseline applies to a
-          // violation.
-          'baseline': result.baseline == null
+          'baseline': !_baselineAppliesTo(violation, result)
               ? null
               : result.inBaseline.contains(violation.fingerprint)
               ? 'known'
@@ -132,6 +130,18 @@ final class JsonReporter implements Reporter {
       'report': {'path': gate.reportPath},
     },
   };
+
+  /// Whether the baseline applies to [violation], one of [result]: a
+  /// baseline was consulted, and the violation is not one of a rule at
+  /// turn end, where every violation in a changed file counts whatever the
+  /// baseline holds.
+  static bool _baselineAppliesTo(
+    ResultViolation violation,
+    AssayResult result,
+  ) =>
+      result.baseline != null &&
+      (result.scope != ResultScope.changed ||
+          violation.source == ViolationSource.crossFile);
 
   static Map<String, Object?> _range(ViolationRange range) => {
     'startLine': range.startLine,
