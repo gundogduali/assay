@@ -19,8 +19,15 @@ import 'package:assay/src/suppression/suppression_scanner.dart';
 ///
 /// Commented-out code often has blank lines in it that were left as they
 /// were. A run that is no code by itself and leaves a bracket open is
-/// therefore read together with the runs that follow it across blank lines;
-/// together they are one violation when together they are code.
+/// therefore read together with the runs that follow it across blank lines,
+/// up to the run that closes the last of its brackets; together they are one
+/// violation when together they are code.
+///
+/// What that costs is bounded. The brackets are counted run by run, and the
+/// runs are parsed together once, when the count is back at none open. And
+/// the runs that one file has joined that way are, taken together, never
+/// longer than a fixed multiple of the file: past that, a run is judged
+/// alone.
 ///
 /// Never reported: a documentation comment, with the end-of-line comments
 /// that go on directly below it; a suppression, and the comment directly
@@ -58,10 +65,11 @@ final class NoCommentedOutCode extends Rule {
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final comments = _commentsOf(unit);
+    final pieces = _CodePieces(comments, joinable: unit.content.length);
     final violations = <Violation>[];
     var start = 0;
     while (start < comments.length) {
-      final end = _endOfCodeFrom(start, comments, unit.content);
+      final end = pieces.endOfCodeFrom(start);
       if (end == null) {
         start++;
       } else {
@@ -80,14 +88,18 @@ final class NoCommentedOutCode extends Rule {
     final comments = <_Comment>[];
     for (final comment in _judgedCommentsOf(unit)) {
       final previous = comments.lastOrNull;
-      if (comment.isRun &&
-          previous != null &&
-          previous.isRun &&
-          previous.endLine == comment.endLine - 1) {
-        previous.extendBy(comment.first, comment.text);
-      } else {
-        comments.add(comment);
+      final followsRun = comment.isRun && previous != null && previous.isRun;
+      if (followsRun && previous.endLine == comment.endLine - 1) {
+        previous.extendBy(comment);
+        continue;
       }
+      comment.goesOnAcrossBlankLines =
+          followsRun &&
+          unit.content
+              .substring(previous.last.end, comment.first.offset)
+              .trim()
+              .isEmpty;
+      comments.add(comment);
     }
     return comments;
   }
@@ -151,60 +163,80 @@ final class NoCommentedOutCode extends Rule {
 
   static const _blockStart = '/*';
   static const _blockEnd = '*/';
+}
+
+/// Finds the pieces of code among the comments of one file: a comment that
+/// is code, or runs that are code together across the blank lines between
+/// them.
+final class _CodePieces {
+  /// Creates the finder for [_comments], the comments of a file whose text
+  /// is [joinable] characters long.
+  _CodePieces(this._comments, {required int joinable})
+    : _joinable = joinable * _joinedPerCharacter;
+
+  final List<_Comment> _comments;
+
+  /// How many characters of further runs the starts of the file may still
+  /// join. A join costs the length of the run it adds, and no run is added
+  /// once this is spent, so the joining of a whole file reads a multiple of
+  /// the file and no more, however its comments are made.
+  int _joinable;
+
+  /// How many characters the starts of a file may join for each character of
+  /// the file. Code with blank lines in it is joined once, at its own
+  /// length; only runs that open brackets inside one another without ever
+  /// being code come near this.
+  static const _joinedPerCharacter = 8;
 
   /// The index of the comment that ends the piece of code which starts with
-  /// the comment at [start] of [comments], or `null` when no code starts
-  /// there.
+  /// the comment at [start], or `null` when no code starts there.
   ///
   /// That piece is the comment at [start] alone when it is code. When it is
-  /// a run that leaves a bracket open, it goes on over the runs that follow
-  /// it in [content] with only blank lines between, up to the first with
-  /// which the whole is code.
-  static int? _endOfCodeFrom(
-    int start,
-    List<_Comment> comments,
-    String content,
-  ) {
-    final text = StringBuffer(comments[start].text);
+  /// a run that leaves a bracket open, the piece goes on over the runs that
+  /// follow it with only blank lines between, up to the one that closes the
+  /// last bracket, if the whole is code then.
+  int? endOfCodeFrom(int start) {
+    if (isDartCode(_comments[start].text)) return start;
+    final end = _closingRunAfter(start);
+    if (end == null) return null;
+    final joined = [
+      for (var index = start; index <= end; index++) _comments[index].text,
+    ].join(_blankLine);
+    return isDartCode(joined) ? end : null;
+  }
+
+  /// The index of the first run after the one at [start] with which no
+  /// bracket that the runs from [start] on open is left open, or `null`
+  /// when the run at [start] leaves none open, when the runs that go on
+  /// from it across blank lines end before the brackets are closed, or when
+  /// the file has no more to join.
+  int? _closingRunAfter(int start) {
+    var open = _comments[start].openBrackets;
     var end = start;
-    while (!isDartCode('$text')) {
+    while (open > 0) {
       final next = end + 1;
-      if (next == comments.length ||
-          !comments[end].isRun ||
-          !comments[next].isRun ||
-          !_leavesBracketOpen('$text') ||
-          content
-              .substring(comments[end].last.end, comments[next].first.offset)
-              .trim()
-              .isNotEmpty) {
+      if (next == _comments.length || !_comments[next].goesOnAcrossBlankLines) {
         return null;
       }
-      text.write('\n\n${comments[next].text}');
+      _joinable -= _comments[next].length + _blankLine.length;
+      if (_joinable < 0) return null;
+      open += _comments[next].openBrackets;
       end = next;
     }
-    return end;
+    return end == start ? null : end;
   }
 
-  /// Whether [text] opens more brackets than it closes.
-  static bool _leavesBracketOpen(String text) {
-    var open = 0;
-    for (var index = 0; index < text.length; index++) {
-      if (_opening.contains(text[index])) open++;
-      if (_closing.contains(text[index])) open--;
-    }
-    return open > 0;
-  }
-
-  static const _opening = '{([';
-  static const _closing = '})]';
+  static const _blankLine = '\n\n';
 }
 
 /// One comment as the rule judges it: a block comment, an end-of-line
 /// comment after code, or a run of end-of-line comments on consecutive
 /// lines.
 final class _Comment {
-  _Comment(this.first, this.text, this.endLine, {required this.isRun})
-    : last = first;
+  _Comment(this.first, String text, this.endLine, {required this.isRun})
+    : last = first,
+      _text = StringBuffer(text),
+      openBrackets = _openBracketsIn(text);
 
   /// The first comment token, and the only one unless this is a run of
   /// several lines.
@@ -213,9 +245,18 @@ final class _Comment {
   /// The last comment token.
   Token last;
 
+  final StringBuffer _text;
+
   /// What the comment says: its text without the characters that make it a
   /// comment, the lines of a run joined.
-  String text;
+  String get text => '$_text';
+
+  /// The number of characters of [text].
+  int get length => _text.length;
+
+  /// How many more brackets [text] opens than it closes; below zero when it
+  /// closes more. Every bracket counts, also one in a string.
+  int openBrackets;
 
   /// The one-based line the comment ends on.
   int endLine;
@@ -224,11 +265,29 @@ final class _Comment {
   /// lines. Only a run takes further lines.
   final bool isRun;
 
-  /// Makes [token], the end-of-line comment on the next line, which says
-  /// [text], the last line of this run.
-  void extendBy(Token token, String text) {
-    last = token;
-    this.text = '${this.text}\n$text';
-    endLine++;
+  /// Whether this is a run that follows another run with only blank lines
+  /// between the two, so that the code of that run can go on in this one.
+  bool goesOnAcrossBlankLines = false;
+
+  /// Makes [line], the end-of-line comment on the next line, the last line
+  /// of this run.
+  void extendBy(_Comment line) {
+    last = line.last;
+    _text
+      ..write('\n')
+      ..write(line._text);
+    openBrackets += line.openBrackets;
+    endLine = line.endLine;
   }
+
+  static int _openBracketsIn(String text) {
+    var open = 0;
+    for (var index = 0; index < text.length; index++) {
+      open += _brackets[text[index]] ?? 0;
+    }
+    return open;
+  }
+
+  /// What each bracket adds to the number of open brackets.
+  static const _brackets = {'{': 1, '(': 1, '[': 1, '}': -1, ')': -1, ']': -1};
 }

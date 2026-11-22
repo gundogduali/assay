@@ -213,6 +213,26 @@ void keep() {}
       expect(violations, [reportedBetween(1, 1, 5, 5)]);
     });
 
+    test('a commented-out class of hundreds of members with a blank line '
+        'left between each, as one violation', () async {
+      final violations = await violationsOf(
+        rule,
+        [
+          'void run() {}',
+          '// class Steps {',
+          for (var step = 0; step < 300; step++) ...[
+            '',
+            '//   void step$step() { run(); }',
+          ],
+          '',
+          '// }',
+          '',
+        ].join('\n'),
+      );
+
+      expect(violations, [reportedBetween(2, 1, 604, 5)]);
+    });
+
     test('two pieces of commented-out code that a blank line '
         'separates, each as a violation of its own', () async {
       final violations = await violationsOf(rule, '''
@@ -592,6 +612,45 @@ int count(List<int> values) {
 
 void start() {}
 ''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('hundreds of runs that each leave a bracket open, with a blank '
+        'line between each, and judges them in a time that grows with '
+        'their number', () async {
+      final watch = Stopwatch()..start();
+      final violations = await violationsOf(
+        rule,
+        [
+          'void run() {}',
+          for (var run = 0; run < 400; run++) ...['', '// run($run;'],
+          '',
+        ].join('\n'),
+      );
+
+      expect(violations, isEmpty);
+      // Joining every run with all that follow it, and parsing the whole at
+      // each join, took a minute for these.
+      expect(watch.elapsed, lessThan(const Duration(seconds: 20)));
+    });
+
+    test('code with a blank line left in it, once the runs of the file have '
+        'joined all that a file of its length may join', () async {
+      final violations = await violationsOf(
+        rule,
+        [
+          for (var run = 0; run < 100; run++) ...['// run($run;', ''],
+          'void run() {}',
+          '',
+          '// void reset(List<int> values) {',
+          '//   values.clear();',
+          '',
+          '//   values.add(0);',
+          '// }',
+          '',
+        ].join('\n'),
+      );
 
       expect(violations, isEmpty);
     });
