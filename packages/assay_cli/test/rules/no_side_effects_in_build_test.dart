@@ -213,6 +213,29 @@ void main() {
       );
     });
 
+    test('a controller in a local variable that is then assigned to a '
+        'field, where no condition decides on its creation, and one under a '
+        'condition whose variable no field takes', () async {
+      expect(
+        await violationsIn('''
+  @override
+  Widget build(BuildContext context) {
+    final created = TextEditingController();
+    ownController ??= created;
+    if (count > 0) {
+      final spare = TextEditingController();
+      return TextField(controller: spare);
+    }
+    return const SizedBox();
+  }
+'''),
+        [
+          reportedAt(3, 21, 'TextEditingController'),
+          reportedAt(6, 21, 'TextEditingController'),
+        ],
+      );
+    });
+
     test('a future that build starts by calling a function, at the name of '
         'the function, with a message and a how-to-fix text that speak of '
         'the future', () async {
@@ -696,6 +719,33 @@ class Profile extends ScopedWidget {
     }
     return const SizedBox();
   }
+'''),
+        isEmpty,
+      );
+    });
+
+    test('a controller and a future that are created under a condition as '
+        'the value of a local variable which is then assigned to a field, '
+        'in build and in a method that is called under a condition', () async {
+      expect(
+        await violationsIn('''
+  @override
+  Widget build(BuildContext context) {
+    if (ownController == null) {
+      final created = TextEditingController();
+      created.addListener(_changed);
+      ownController = created;
+    }
+    if (count == 0) _start();
+    return const SizedBox();
+  }
+
+  void _start() {
+    final started = load();
+    future ??= started;
+  }
+
+  void _changed() {}
 '''),
         isEmpty,
       );

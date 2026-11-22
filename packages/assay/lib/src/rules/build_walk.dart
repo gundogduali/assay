@@ -5,10 +5,10 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:assay/src/rules/flutter_types.dart';
-import 'package:assay/src/rules/returned_values.dart';
 import 'package:assay/src/rules/side_effect.dart';
 import 'package:assay/src/rules/side_effect_forms.dart';
 import 'package:assay/src/rules/under_condition.dart';
+import 'package:assay/src/rules/where_values_end.dart';
 
 /// How the build reaches a method of the class, from the way that leaves
 /// nothing to a condition to the one that leaves the most.
@@ -195,13 +195,17 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
   /// stands under a condition. An assignment with `??=` is its own
   /// condition. The call of a method of the class is left to a condition in
   /// the same way, and then so is what that method returns, and all of it
-  /// when it is asynchronous.
+  /// when it is asynchronous. A value that is set up in a local variable
+  /// under a condition and then assigned from it is left to that condition
+  /// like one that is assigned at once.
   ///
   /// The condition is not read: it is taken to let the code run once, or
   /// when something has changed.
   bool _isLeftToCondition(Expression value, SideEffect kind) {
     final whole = _whole(value);
-    if (_isLeftWithItsMethod(whole)) return true;
+    if (_isLeftWithItsMethod(whole) || _isKeptThroughVariable(whole)) {
+      return true;
+    }
     final outer = whole.parent;
     if (outer is AssignmentExpression && outer.rightHandSide == whole) {
       return _isKept(outer) &&
@@ -215,6 +219,14 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
         outer is ExpressionStatement &&
         _isDecidedByCondition(outer);
   }
+
+  /// Whether [whole] is the value a local variable starts with under a
+  /// condition, where the function around it then assigns that variable to
+  /// what is kept, as in `final created = Controller(); _kept = created;`
+  /// inside an `if`.
+  bool _isKeptThroughVariable(Expression whole) =>
+      _isDecidedByCondition(whole) &&
+      assignmentsOfVariableStartingWith(whole).any(_isKept);
 
   /// Whether what [assignment] writes to is kept from one build to the
   /// next: a field or a top-level variable, or an entry of a collection that
