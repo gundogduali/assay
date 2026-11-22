@@ -171,6 +171,45 @@ assay:
       expect(changes.last.after, ['LATER']);
     });
 
+    test('name a rule parameter that is a map where an entry of it was '
+        'added, changed or taken away, and not where the map holds the same '
+        'entries as before, in whatever order', () {
+      String disposing(String entries) =>
+          '''
+$_adoptsCore
+assay:
+  rules:
+    dispose_owned_resources: {extra_disposables: {$entries}}
+''';
+      const key = 'assay.rules.dispose_owned_resources.extra_disposables';
+      final written = disposing('Cache: close, Pool: shutDown');
+
+      expect(_changes(before: written, after: written), isEmpty);
+      expect(
+        _changes(
+          before: written,
+          after: disposing('Pool: shutDown, Cache: close'),
+        ),
+        isEmpty,
+      );
+      expect(_changes(before: _adoptsCore, after: disposing('Cache: close')), [
+        '$key: {} -> {Cache: close}',
+      ]);
+      expect(_changes(before: written, after: disposing('Cache: close')), [
+        '$key: {Cache: close, Pool: shutDown} -> {Cache: close}',
+      ]);
+      expect(
+        _changes(
+          before: written,
+          after: disposing('Cache: close, Pool: release'),
+        ),
+        [
+          '$key: {Cache: close, Pool: shutDown} -> '
+              '{Cache: close, Pool: release}',
+        ],
+      );
+    });
+
     test('name an entry added to and removed from `assay.exclude` and the '
         '`exclude` of a rule, each list whole before and after', () {
       const excluding =

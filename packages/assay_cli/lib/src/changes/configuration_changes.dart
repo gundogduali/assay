@@ -40,8 +40,10 @@ import 'package:assay_cli/src/result/result.dart';
 /// outside the presets decides it, before or after.
 ///
 /// A list is given whole, before and after, and is the same as another
-/// when it holds the same entries, in whatever order. A rule that only one
-/// of the two configurations knows is not compared.
+/// when it holds the same entries, in whatever order; so is a map, which is
+/// the same as another when it holds the same value at the same keys. A
+/// limit is given as its number, and as no value where there is no limit.
+/// A rule that only one of the two configurations knows is not compared.
 ///
 /// The changes are in the order of the keys above: the severities and the
 /// SDK lints each in the order of their names, the rules and the
@@ -95,7 +97,7 @@ Map<String, Object?> _settingsOf(
   for (final rule in configuration.rules)
     for (final MapEntry(key: parameter, value: configured)
         in rule.parameterValues.entries)
-      'assay.rules.${rule.name}.$parameter': configured.value,
+      'assay.rules.${rule.name}.$parameter': _asJsonHolds(configured.value),
   for (final configured in configuration.crossFileChecks) ...{
     'assay.cross_file.${configured.check.key}.enabled':
         configured.enabled.value,
@@ -103,6 +105,10 @@ Map<String, Object?> _settingsOf(
         configured.exclude.value,
   },
 };
+
+/// The [value] of a rule parameter as JSON holds it: a limit is its number,
+/// and nothing where there is no limit. Every other value is held as it is.
+Object? _asJsonHolds(Object value) => value is Limit ? value.toJson() : value;
 
 /// The names that [one] or [other] holds, in their order.
 List<String> _namedIn(Map<String, Object> one, Map<String, Object> other) =>
@@ -130,8 +136,15 @@ Set<String> _sdkLintsOnlyThePresetsDecide(
 }
 
 /// Whether [one] and [other], two values of one key, are the same: two
-/// lists that hold the same entries, or two equal values.
+/// lists that hold the same entries, two maps that hold the same value at
+/// the same keys, or two equal values.
 bool _isSame(Object? one, Object? other) {
+  if (one is Map<Object?, Object?> && other is Map<Object?, Object?>) {
+    return one.length == other.length &&
+        one.keys.every(
+          (key) => other.containsKey(key) && _isSame(one[key], other[key]),
+        );
+  }
   if (one is! List<Object?> || other is! List<Object?>) return one == other;
   final entries = {...one};
   final others = {...other};
