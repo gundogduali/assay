@@ -3,8 +3,7 @@ import 'dart:io';
 import 'package:assay_cli/assay_cli.dart';
 
 /// The command-line program of assay. `dart pub global activate assay_cli`
-/// installs it as the command `assay`, which is run from the project root
-///.
+/// installs it as the command `assay`, which is run from the project root.
 Future<void> main(List<String> arguments) async {
   exitCode = await runAssay(
     arguments,

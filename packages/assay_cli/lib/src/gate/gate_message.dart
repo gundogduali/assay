@@ -70,8 +70,7 @@ final class GateMessageParts {
 }
 
 /// Composes the message of the gate for an agent from [parts], and returns
-/// it with the session's record of what was delivered, brought up to date
-///.
+/// it with the session's record of what was delivered, brought up to date.
 ///
 /// The message is plain text in a fixed order: a head line with the verdict,
 /// the scope and the counts, and below it what to do next; the compile
