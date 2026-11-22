@@ -221,7 +221,7 @@ int third = 0;
     });
   });
 
-  // the one place where the two hosts differ on suppressions. Do
+  // The one place where the two hosts differ on suppressions. Do
   // not "fix" these tests: assay's engine ignores a suppression that names
   // this rule and a blanket form that covers it, and always judges the rule;
   // the analyzer applies suppressions itself, before assay sees them, so in

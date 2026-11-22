@@ -31,8 +31,8 @@ final class GateBaseline {
 }
 
 /// The whole-project results of a judgement at turn end: what a pass over
-/// the whole project found, also in files the change did not touch
-///. They are reported and never fail the gate.
+/// the whole project found, also in files the change did not touch.
+/// They are reported and never fail the gate.
 @immutable
 final class WholeProjectResults {
   /// Creates the whole-project results. Its lists are kept in the order

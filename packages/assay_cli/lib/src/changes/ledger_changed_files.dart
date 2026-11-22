@@ -8,8 +8,7 @@ import 'package:assay_cli/src/session/session_store.dart';
 import 'package:path/path.dart' as p;
 
 /// The changed files of a project that is in no repository, with what is
-/// known of how they looked before: the answers of the session ledger
-///.
+/// known of how they looked before: the answers of the session ledger.
 ///
 /// The change under judgement is every file the agent touched in the
 /// session and that still exists. The ledger kept no content, so the

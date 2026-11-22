@@ -36,8 +36,9 @@ void main() {
       expect(analyzed.exitCode, isNot(0));
     });
 
-    // A point left open, as the analysis server of Dart
-    // 3.11 answers it: no. The fixture switches on `unnecessary_ignore`, the
+    // Whether a suppression of a rule that is switched off counts as
+    // unneeded, as the analysis server of Dart 3.11 answers it: no. The
+    // fixture switches on `unnecessary_ignore`, the
     // SDK lint that reports unneeded suppressions. `lib/suppressed.dart`
     // suppresses `assay/avoid_dynamic`, the rule that is switched off, and
     // the lint says nothing about it. The lint is at work: it reports the

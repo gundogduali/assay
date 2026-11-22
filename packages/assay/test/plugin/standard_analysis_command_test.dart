@@ -64,7 +64,7 @@ void main() {
     });
   });
 
-  // A point left open, as the analysis server answers it.
+  // What a blanket form silences, as the analysis server answers it.
   // assay's engine follows this answer; `engine_blanket_form_test.dart` and
   // `engine_test.dart` in the `assay_cli` package state its half.
   group('the standard analysis command, on a fixture project that suppresses '
@@ -82,7 +82,7 @@ void main() {
     });
   });
 
-  // the one place where the two hosts differ on suppressions. Do
+  // The one place where the two hosts differ on suppressions. Do
   // not "fix" this test: the analyzer applies suppressions itself, before
   // assay sees them, so a suppression that names
   // `suppression_requires_justification` silences the rule in the editor and

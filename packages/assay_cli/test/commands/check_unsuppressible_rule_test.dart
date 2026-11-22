@@ -5,8 +5,8 @@ import 'package:test/test.dart';
 
 import '../support/fixtures.dart';
 
-/// `suppression_requires_justification` cannot be suppressed in `check`
-///: assay's engine ignores a suppression that names the rule, and
+/// `suppression_requires_justification` cannot be suppressed in `check`:
+/// assay's engine ignores a suppression that names the rule, and
 /// a blanket form that covers it, and always judges it.
 ///
 /// Each file of the fixture project holds one suppression without a
