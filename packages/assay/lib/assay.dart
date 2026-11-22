@@ -37,6 +37,7 @@ export 'src/rules/max_file_length.dart';
 export 'src/rules/max_function_length.dart';
 export 'src/rules/max_nesting_depth.dart';
 export 'src/rules/max_parameters.dart';
+export 'src/rules/max_widget_nesting.dart';
 export 'src/rules/no_commented_out_code.dart';
 export 'src/rules/no_equal_branches.dart';
 export 'src/rules/no_magic_number.dart';
