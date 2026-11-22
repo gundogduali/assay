@@ -55,14 +55,14 @@ final class GitlabReporter implements Reporter {
         _ofConfigurationError(error, digests),
       for (final error in result.compileErrors) _ofCompileError(error, digests),
       for (final violation in result.violations)
-        _entry(
+        _Entry(
           description: violation.message,
           checkName: violation.rule,
           fingerprint: violation.fingerprint.published,
           severity: _severityOf(violation.tier),
           path: violation.file,
           line: violation.range.startLine,
-        ),
+        ).toJson(),
     ];
     return '${_encoder.convert(entries)}\n';
   }
@@ -72,7 +72,7 @@ final class GitlabReporter implements Reporter {
   static Map<String, Object?> _ofConfigurationError(
     ResultConfigurationError error,
     _Digests digests,
-  ) => _entry(
+  ) => _Entry(
     description: [?error.key, error.message].join(': '),
     checkName: configurationErrorCheck,
     fingerprint: digests.of([
@@ -84,14 +84,14 @@ final class GitlabReporter implements Reporter {
     severity: _severityOfWhatIsNotJudged,
     path: error.file,
     line: 1,
-  );
+  ).toJson();
 
   /// The entry of the compile error [error], with a fingerprint that
   /// [digests] gives.
   static Map<String, Object?> _ofCompileError(
     CompileError error,
     _Digests digests,
-  ) => _entry(
+  ) => _Entry(
     description: error.message,
     checkName: error.code,
     fingerprint: digests.of([
@@ -103,7 +103,7 @@ final class GitlabReporter implements Reporter {
     severity: _severityOfWhatIsNotJudged,
     path: error.file,
     line: error.range.startLine,
-  );
+  ).toJson();
 
   /// The severity of a compile error, and of a configuration error: with
   /// either, rules were not applied.
@@ -115,15 +115,28 @@ final class GitlabReporter implements Reporter {
     Tier.blocking => 'major',
     Tier.advisory => 'minor',
   };
+}
 
-  static Map<String, Object?> _entry({
-    required String description,
-    required String checkName,
-    required String fingerprint,
-    required String severity,
-    required String path,
-    required int line,
-  }) => {
+/// One entry of the report: an issue at a line of a file.
+final class _Entry {
+  const _Entry({
+    required this.description,
+    required this.checkName,
+    required this.fingerprint,
+    required this.severity,
+    required this.path,
+    required this.line,
+  });
+
+  final String description;
+  final String checkName;
+  final String fingerprint;
+  final String severity;
+  final String path;
+  final int line;
+
+  /// The entry as the format writes it.
+  Map<String, Object?> toJson() => {
     'description': description,
     'check_name': checkName,
     'fingerprint': fingerprint,

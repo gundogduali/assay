@@ -62,25 +62,25 @@ final class GithubReporter implements Reporter {
   String report(AssayResult result) {
     final lines = [
       for (final error in result.configuration.errors)
-        _command(
+        _Annotation(
           _error,
           file: error.file,
           title: configurationErrorTitle,
           text: [?error.key, error.message].join(': '),
-        ),
+        ).command,
       for (final error in result.compileErrors)
-        _command(
+        _Annotation(
           _error,
           file: error.file,
           range: error.range,
           title: error.code,
           text: error.message,
-        ),
+        ).command,
       for (final tier in const [Tier.blocking, Tier.advisory])
         for (final known in const [false, true])
           for (final violation in result.violations)
             if (violation.tier == tier && _isKnown(violation, result) == known)
-              _command(
+              _Annotation(
                 _commandOf(tier, known: known),
                 file: violation.file,
                 range: violation.range,
@@ -88,7 +88,7 @@ final class GithubReporter implements Reporter {
                     ? '${violation.rule} ($inBaseline)'
                     : violation.rule,
                 text: violation.messageWithHowToFix,
-              ),
+              ).command,
       const ConsoleReporter().verdict(result),
     ];
     return '${lines.join('\n')}\n';
@@ -106,17 +106,31 @@ final class GithubReporter implements Reporter {
   /// knows it.
   static bool _isKnown(ResultViolation violation, AssayResult result) =>
       result.baselineStateOf(violation) == BaselineState.known;
+}
 
-  /// One workflow command on one line: an annotation of the kind [command]
-  /// with [title] and [text], on [file] and, when [range] is given, at the
-  /// place where the range starts.
-  static String _command(
-    String command, {
-    required String file,
-    required String title,
-    required String text,
-    ViolationRange? range,
-  }) {
+/// An annotation of a file, as one workflow command writes it.
+final class _Annotation {
+  /// Creates the annotation of the kind [kind] with [title] and [text], on
+  /// [file] and, when [range] is given, at the place where the range
+  /// starts.
+  const _Annotation(
+    this.kind, {
+    required this.file,
+    required this.title,
+    required this.text,
+    this.range,
+  });
+
+  /// The name of the workflow command: what kind of annotation it is.
+  final String kind;
+  final String file;
+  final String title;
+  final String text;
+  final ViolationRange? range;
+
+  /// The workflow command, on one line.
+  String get command {
+    final range = this.range;
     final properties = [
       'file=${_property(file)}',
       if (range != null) ...[
@@ -125,7 +139,7 @@ final class GithubReporter implements Reporter {
       ],
       'title=${_property(title)}',
     ];
-    return '::$command ${properties.join(',')}::${_data(text)}';
+    return '::$kind ${properties.join(',')}::${_data(text)}';
   }
 
   /// [text] as the data of a workflow command: a percent sign and the
