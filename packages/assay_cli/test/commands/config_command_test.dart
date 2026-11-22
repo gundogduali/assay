@@ -327,6 +327,86 @@ analyzer:
       );
     });
 
+    test('prints under the recommended preset every rule as on, each limit '
+        'rule with the limit of the preset, and the two rules that are '
+        'silent in the test directories with those directories', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml':
+            'include: package:assay_lints/recommended.yaml\n',
+      });
+
+      final run = await _config(project);
+
+      expect(run.exitCode, 0);
+      expect(run.out, contains('\n  Preset    recommended\n'));
+      expect(run.out, contains('\nRules  [24 on * 0 off]\n'));
+      expect(
+        run.out,
+        contains(
+          '  + avoid_late                          advisory\n'
+          '      exclude: ["test/**","integration_test/**","test_driver/**"]\n'
+          '  + no_commented_out_code               advisory\n'
+          '  + avoid_unused_parameters             advisory\n'
+          '  + no_magic_number                     advisory\n'
+          '      exclude: ["test/**","integration_test/**","test_driver/**"]\n'
+          '  + avoid_global_mutable_state          advisory\n'
+          '  + max_function_length                 advisory\n'
+          '      max: 60\n'
+          '  + max_cyclomatic_complexity           advisory\n'
+          '      max: 15\n'
+          '  + max_nesting_depth                   advisory\n'
+          '      max: 4\n'
+          '  + max_parameters                      advisory\n'
+          '      max: 6\n'
+          '  + max_file_length                     advisory\n'
+          '      max: 600\n'
+          '  + setstate_after_await                blocking\n'
+          '  + dispose_owned_resources             blocking\n'
+          '  + no_side_effects_in_build            blocking\n'
+          '  + avoid_widget_returning_methods      advisory\n'
+          '  + max_widget_nesting                  advisory\n'
+          '      max: 10\n'
+          '  + avoid_shrink_wrap_in_scrollables    advisory\n'
+          '\n',
+        ),
+      );
+      expect(widestLine(run.out), lessThanOrEqualTo(80));
+    });
+
+    test('names with --verbose the preset file as where a limit of the '
+        "preset came from, and the project's own file where the project "
+        'gives another', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': '''
+include: package:assay_lints/strict.yaml
+assay:
+  rules:
+    max_parameters: {max: 5}
+''',
+      });
+
+      final run = await _config(project, ['--verbose']);
+
+      expect(run.exitCode, 0);
+      expect(run.out, contains('\n  Preset    strict\n'));
+      expect(
+        run.out,
+        contains(
+          '  + max_function_length                 advisory\n'
+          '      exclude: []  (default)\n'
+          '      max: 40  (package:assay_lints/strict.yaml)\n',
+        ),
+      );
+      expect(
+        run.out,
+        contains(
+          '  + max_parameters                      advisory\n'
+          '      exclude: []  (default)\n'
+          '      max: 5  (analysis_options.yaml)\n',
+        ),
+      );
+    });
+
     test('says of a limit rule that is on and was given no limit that it '
         'has no limit, with --verbose, and prints nothing below it in the '
         'summary', () async {

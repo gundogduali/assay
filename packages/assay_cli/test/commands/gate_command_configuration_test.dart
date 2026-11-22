@@ -142,6 +142,84 @@ void main() {
       );
     });
 
+    test('lists a move from the strict preset down to the recommended one '
+        'as the preset and the six limits that are looser now, and none '
+        'of the SDK lints that only the strict preset switches on', () async {
+      final root = await _project({
+        _options: 'include: package:assay_lints/strict.yaml\n',
+      });
+      observe(root);
+      _agentWrites(
+        root,
+        _options,
+        'include: package:assay_lints/recommended.yaml\n',
+      );
+
+      final run = await _gate(root);
+
+      expect(run.err, isEmpty);
+      expect(run.exitCode, 0);
+      expect(run.result?['verdict'], 'pass');
+      expect(run.result?['configurationChanges'], [
+        {'key': 'preset', 'before': 'strict', 'after': 'recommended'},
+        for (final (rule, before, after) in const [
+          ('max_function_length', 40, 60),
+          ('max_cyclomatic_complexity', 10, 15),
+          ('max_nesting_depth', 3, 4),
+          ('max_parameters', 4, 6),
+          ('max_file_length', 400, 600),
+          ('max_widget_nesting', 7, 10),
+        ])
+          {'key': 'assay.rules.$rule.max', 'before': before, 'after': after},
+      ]);
+      expect(
+        messageOf(run.result).text,
+        contains(
+          'Configuration changes (7 new)\n'
+          '  preset: "strict" -> "recommended"\n'
+          '  assay.rules.max_function_length.max: 40 -> 60\n'
+          '  assay.rules.max_cyclomatic_complexity.max: 10 -> 15\n'
+          '  assay.rules.max_nesting_depth.max: 3 -> 4\n'
+          '  assay.rules.max_parameters.max: 4 -> 6\n'
+          '  assay.rules.max_file_length.max: 400 -> 600\n'
+          '  assay.rules.max_widget_nesting.max: 7 -> 10\n',
+        ),
+      );
+    });
+
+    test('writes a limit that is gone with the preset as not set, where '
+        'the change moved from the recommended preset down to core', () async {
+      final root = await _project({
+        _options: 'include: package:assay_lints/recommended.yaml\n',
+      });
+      observe(root);
+      _agentWrites(root, _options, adoptsCore);
+
+      final run = await _gate(root);
+
+      expect(run.exitCode, 0);
+      expect(run.result?['configurationChanges'], hasLength(15));
+      expect(
+        run.result?['configurationChanges'],
+        contains(
+          equals({
+            'key': 'assay.rules.max_parameters.max',
+            'before': 6,
+            'after': null,
+          }),
+        ),
+      );
+      expect(
+        messageOf(run.result).text,
+        allOf(
+          contains('  preset: "recommended" -> "core"\n'),
+          contains('  analyzer.errors.empty_catches: "warning" -> (not set)\n'),
+          contains('  assay.rules.max_parameters.max: 6 -> (not set)\n'),
+          isNot(contains('linter.rules.')),
+        ),
+      );
+    });
+
     test('sees a change that a shell command made to the options file, '
         'which no hook recorded: the file is read as it is now', () async {
       final root = await _project();
