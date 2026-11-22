@@ -117,7 +117,7 @@ PresetAdoption _adoptedIn(YamlMap document, _Edit edit, Preset preset) {
       if (_presetAt(one.value) case final found?) (index: index, preset: found),
   ];
   if (presets.length > 1) {
-    return _namesSeveral([for (final one in presets) one.preset]);
+    return _namesSeveral(presets.map((one) => one.preset));
   }
   if (presets case [(:final index, preset: final other)]) {
     if (other == preset) return const PresetAlreadyAdopted();
@@ -136,7 +136,7 @@ PresetAdoption _adoptedIn(YamlMap document, _Edit edit, Preset preset) {
 
 /// The refusal of an `include:` that names [presets], more than one preset
 /// of assay.
-PresetAdoptionRefused _namesSeveral(List<Preset> presets) =>
+PresetAdoptionRefused _namesSeveral(Iterable<Preset> presets) =>
     PresetAdoptionRefused(
       'its `include:` names more than one preset of assay '
       '(${presets.map((one) => '`${one.name}`').join(', ')}). Leave the '
