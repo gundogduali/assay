@@ -54,7 +54,8 @@ final class StandingIgnores {
   ///
   /// Throws a `GitFailure` when git does not say.
   List<String> hiddenNow(Git git) => [
-    for (final file in ignoredDartFilesOf(git, isSource: isSource))
-      if (!then.files.contains(file)) file,
+    for (final file in ignoredDartFilesOf(git))
+      // Most ignored files were ignored then, which is quick to see.
+      if (!then.files.contains(file) && isSource(file)) file,
   ];
 }
