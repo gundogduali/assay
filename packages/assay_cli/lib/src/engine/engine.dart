@@ -88,97 +88,31 @@ final class Engine {
       otherConfigurationErrors: otherConfigurationErrors,
     );
     if (resultConfiguration.errors.isNotEmpty) {
-      return AssayResult(
+      return AssayResult.ofNoFile(
         command: command,
         scope: scope,
         configuration: resultConfiguration,
-        files: const [],
-        compileErrors: const [],
-        violations: const [],
-        hiddenViolations: const [],
-        suppressions: const [],
       );
     }
 
-    final rulesOn = [
-      for (final configured in configuration.rulesOn)
-        (rule: _ruleNamed(configured.name), parameters: configured.parameters),
-    ];
-    final exclusions = project.exclusionsOf(configuration);
+    final judgement = _Judgement(this, project, configuration);
     final context = project.pathContext;
     bool isAsked(String file) =>
         paths.isEmpty ||
         paths.any((path) => path == file || context.isWithin(path, file));
 
-    final files = <ResultFile>[];
-    final compileErrors = <CompileError>[];
-    final violations = <ResultViolation>[];
-    final hiddenViolations = <ResultViolation>[];
-    final suppressions = <ResultSuppression>[];
-
     for (final path in project.judgedFiles(configuration)) {
-      if (!isAsked(path)) continue;
-      final file = project.relativePath(path);
-      // The analyzer reads a file it cannot read as text as an empty one,
-      // and finds nothing in it. Such a file is not judged with nothing
-      // found: it is not judged, and why stands where its compile errors
-      // would.
-      if (project.whyNotRead(path, file: file) case final why?) {
-        files.add(ResultFile(path: file, status: FileStatus.notJudged));
-        compileErrors.add(why);
-        continue;
-      }
-      // The analyzer hands out no compile error that a suppression of the
-      // file names. A file with a suppression is therefore asked for its
-      // compile errors without its suppressions first; that answer holds
-      // them all.
-      final unsuppressed = await project.resolveWithoutSuppressions(path);
-      final resolved = unsuppressed == null || !_hasCompileError(unsuppressed)
-          ? await project.resolve(path)
-          : unsuppressed;
-      final errors = _compileErrorsOf(resolved, file);
-      if (errors.isNotEmpty) {
-        files.add(ResultFile(path: file, status: FileStatus.notJudged));
-        compileErrors.addAll(errors);
-        continue;
-      }
-      files.add(ResultFile(path: file, status: FileStatus.judged));
-
-      final unit = ResolvedUnit.of(resolved);
-      final inFile = suppressionsOf(unit);
-      suppressions.addAll([
-        for (final suppression in inFile)
-          ResultSuppression(file: file, suppression: suppression),
-      ]);
-      final found = [
-        for (final (:rule, :parameters) in rulesOn)
-          if (!exclusions.excludesFileFor(rule.name, path))
-            for (final violation in rule.violationsIn(unit, parameters))
-              (rule: rule, violation: violation),
-      ]..sort((a, b) => _compare(a.violation, b.violation));
-      // The reported violations and the hidden ones are counted together:
-      // an ordinal says which of the violations on identical lines one is,
-      // whether or not a suppression hides it. So no two violations of a
-      // file share a fingerprint, and a violation keeps its fingerprint when
-      // another one on an identical line becomes suppressed or is
-      // suppressed no longer.
-      final fingerprinted = _fingerprinted(found, unit, file);
-      for (final (index, (rule: _, :violation)) in found.indexed) {
-        (_isSilenced(violation, inFile) ? hiddenViolations : violations).add(
-          fingerprinted[index],
-        );
-      }
+      if (isAsked(path)) await judgement.judge(path);
     }
-
     return AssayResult(
       command: command,
       scope: scope,
       configuration: resultConfiguration,
-      files: files,
-      compileErrors: compileErrors,
-      violations: violations,
-      hiddenViolations: hiddenViolations,
-      suppressions: suppressions,
+      files: judgement.files,
+      compileErrors: judgement.compileErrors,
+      violations: judgement.violations,
+      hiddenViolations: judgement.hiddenViolations,
+      suppressions: judgement.suppressions,
     );
   }
 
@@ -314,5 +248,93 @@ final class Engine {
     if (byLine != 0) return byLine;
     final byColumn = a.range.startColumn.compareTo(b.range.startColumn);
     return byColumn != 0 ? byColumn : a.rule.compareTo(b.rule);
+  }
+}
+
+/// One judgement of a project by the engine while it runs: the rules that
+/// are on, and what was found in the files judged so far.
+final class _Judgement {
+  _Judgement(this._engine, this._project, Configuration configuration)
+    : _rulesOn = [
+        for (final configured in configuration.rulesOn)
+          (
+            rule: _engine._ruleNamed(configured.name),
+            parameters: configured.parameters,
+          ),
+      ],
+      _exclusions = _project.exclusionsOf(configuration);
+
+  final Engine _engine;
+  final Project _project;
+  final List<({Rule rule, RuleParameters parameters})> _rulesOn;
+  final Exclusions _exclusions;
+
+  final files = <ResultFile>[];
+  final compileErrors = <CompileError>[];
+  final violations = <ResultViolation>[];
+  final hiddenViolations = <ResultViolation>[];
+  final suppressions = <ResultSuppression>[];
+
+  /// Judges the file at the absolute path [path] and adds what was found.
+  Future<void> judge(String path) async {
+    final file = _project.relativePath(path);
+    // The analyzer reads a file it cannot read as text as an empty one,
+    // and finds nothing in it. Such a file is not judged with nothing
+    // found: it is not judged, and why stands where its compile errors
+    // would.
+    if (_project.whyNotRead(path, file: file) case final why?) {
+      _notJudged(file, [why]);
+      return;
+    }
+    final resolved = await _resolved(path);
+    final errors = Engine._compileErrorsOf(resolved, file);
+    if (errors.isNotEmpty) {
+      _notJudged(file, errors);
+      return;
+    }
+    files.add(ResultFile(path: file, status: FileStatus.judged));
+
+    final unit = ResolvedUnit.of(resolved);
+    final inFile = suppressionsOf(unit);
+    suppressions.addAll([
+      for (final suppression in inFile)
+        ResultSuppression(file: file, suppression: suppression),
+    ]);
+    final found = [
+      for (final (:rule, :parameters) in _rulesOn)
+        if (!_exclusions.excludesFileFor(rule.name, path))
+          for (final violation in rule.violationsIn(unit, parameters))
+            (rule: rule, violation: violation),
+    ]..sort((a, b) => Engine._compare(a.violation, b.violation));
+    // The reported violations and the hidden ones are counted together:
+    // an ordinal says which of the violations on identical lines one is,
+    // whether or not a suppression hides it. So no two violations of a
+    // file share a fingerprint, and a violation keeps its fingerprint when
+    // another one on an identical line becomes suppressed or is
+    // suppressed no longer.
+    final fingerprinted = Engine._fingerprinted(found, unit, file);
+    for (final (index, (rule: _, :violation)) in found.indexed) {
+      (_engine._isSilenced(violation, inFile) ? hiddenViolations : violations)
+          .add(fingerprinted[index]);
+    }
+  }
+
+  /// The file at [path] as the analyzer resolves it.
+  ///
+  /// The analyzer hands out no compile error that a suppression of the
+  /// file names. A file with a suppression is therefore asked for its
+  /// compile errors without its suppressions first; that answer holds
+  /// them all.
+  Future<ResolvedUnitResult> _resolved(String path) async {
+    final unsuppressed = await _project.resolveWithoutSuppressions(path);
+    return unsuppressed == null || !Engine._hasCompileError(unsuppressed)
+        ? await _project.resolve(path)
+        : unsuppressed;
+  }
+
+  /// Notes that [file] is not judged, because of [errors].
+  void _notJudged(String file, List<CompileError> errors) {
+    files.add(ResultFile(path: file, status: FileStatus.notJudged));
+    compileErrors.addAll(errors);
   }
 }

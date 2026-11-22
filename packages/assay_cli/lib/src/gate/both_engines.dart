@@ -60,15 +60,10 @@ final class BothEngines {
         (files != null && files.isEmpty)) {
       return BothEnginesRun._(
         notJudged: notJudged,
-        own: AssayResult(
+        own: AssayResult.ofNoFile(
           command: command,
           scope: ResultScope.project,
           configuration: resultConfiguration,
-          files: const [],
-          compileErrors: const [],
-          violations: const [],
-          hiddenViolations: const [],
-          suppressions: const [],
         ),
       );
     }
@@ -84,10 +79,9 @@ final class BothEngines {
     // the command would start when the engine has ended, and the wait
     // would be the sum of the two.
     await Future<void>.delayed(Duration.zero);
-    final watch = Stopwatch()..start();
-    final AssayResult own;
-    try {
-      own = await engine.judge(
+    final (:own, :took) = await _judgedOrStopped(
+      started,
+      () => engine.judge(
         project,
         configuration,
         paths: [
@@ -95,26 +89,35 @@ final class BothEngines {
             project.absolutePath(file),
         ],
         command: command,
-      );
+      ),
+    );
+    return BothEnginesRun._ofBoth(
+      own,
+      await started.outcome,
+      ownEngine: took,
+      notJudged: notJudged,
+    );
+  }
+
+  /// What [judging], the judgement of assay's own engine, gives, and how
+  /// long it took, while the standard analysis command [started] runs.
+  ///
+  /// When the judgement fails, nobody will read what the command reports.
+  /// It is not left to run on to its time limit: it is ended, with every
+  /// process it started, and what the engine threw is what the run ends
+  /// with.
+  static Future<({AssayResult own, Duration took})> _judgedOrStopped(
+    SecondEngineRun started,
+    Future<AssayResult> Function() judging,
+  ) async {
+    final watch = Stopwatch()..start();
+    try {
+      final own = await judging();
+      return (own: own, took: watch.elapsed);
     } on Object {
-      // Nobody will read what the command reports. It is not left to run
-      // on to its time limit: it is ended, with every process it started,
-      // and what the engine threw is what the run ends with.
       await started.stop();
       rethrow;
     }
-    final ownEngine = watch.elapsed;
-    final second = await started.outcome;
-    return switch (second) {
-      // Nothing is known of the files the command was run on.
-      SecondEngineFailure() => throw second,
-      SecondEngineResult() => BothEnginesRun._(
-        own: own,
-        second: second,
-        ownEngine: ownEngine,
-        notJudged: notJudged,
-      ),
-    };
   }
 }
 
@@ -126,6 +129,27 @@ final class BothEnginesRun {
     this.ownEngine = Duration.zero,
     this.notJudged = const [],
   });
+
+  /// What the two engines found: [own] is what assay's own engine found in
+  /// the time [ownEngine], and [second] what the standard analysis command
+  /// gave.
+  ///
+  /// Throws [second] when it is the failure of the command: nothing is
+  /// known then of the files the command was run on.
+  factory BothEnginesRun._ofBoth(
+    AssayResult own,
+    SecondEngineOutcome second, {
+    required Duration ownEngine,
+    required List<CompileError> notJudged,
+  }) => switch (second) {
+    SecondEngineFailure() => throw second,
+    SecondEngineResult() => BothEnginesRun._(
+      own: own,
+      second: second,
+      ownEngine: ownEngine,
+      notJudged: notJudged,
+    ),
+  };
 
   /// What assay's own engine found, or the result of a judgement of no
   /// file.

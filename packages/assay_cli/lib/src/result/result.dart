@@ -574,6 +574,24 @@ final class AssayResult {
        hiddenViolations = List.unmodifiable(hiddenViolations),
        suppressions = List.unmodifiable(suppressions);
 
+  /// Creates the result of a judgement that judged no file, such as one
+  /// under a configuration in error: it holds no file and nothing that was
+  /// found in one.
+  AssayResult.ofNoFile({
+    required String command,
+    required ResultScope scope,
+    required ResultConfiguration configuration,
+  }) : this(
+         command: command,
+         scope: scope,
+         configuration: configuration,
+         files: const [],
+         compileErrors: const [],
+         violations: const [],
+         hiddenViolations: const [],
+         suppressions: const [],
+       );
+
   /// The name of the command that judged, such as `check`.
   final String command;
 
