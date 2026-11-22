@@ -3,6 +3,7 @@ import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
+import 'package:assay_cli/src/second_engine/second_engine_outcome.dart';
 
 /// The two engines of the gate, run side by side on a project:
 /// assay's own engine for assay's rules, and the standard analysis command
