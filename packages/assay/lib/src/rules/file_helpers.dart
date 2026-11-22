@@ -5,7 +5,8 @@ import 'package:analyzer/dart/element/element.dart';
 
 /// The helpers of one file: the functions, the methods and the variables
 /// with an initializer that the compilation unit declares, each with the
-/// code a use of it can run.
+/// code a use of it can run; and which of its variables and getters hold
+/// what the file says they hold.
 final class FileHelpers {
   FileHelpers._();
 
@@ -25,6 +26,14 @@ final class FileHelpers {
   /// runs is decided by the object.
   final Map<String, List<AstNode>> _instanceMembers = {};
 
+  /// The variables that the file declares with an initializer, and the
+  /// getters it declares with a body.
+  final Set<Element> _valued = {};
+
+  /// The local variables that the file gives a value after their
+  /// declaration.
+  final Set<Element> _assigned = {};
+
   /// The code of every helper that [name] can stand for; empty when it
   /// stands for nothing the file declares.
   Iterable<AstNode> namedBy(SimpleIdentifier name) {
@@ -37,6 +46,31 @@ final class FileHelpers {
         : null;
     return [?_resolved[element] ?? _resolved[variable]];
   }
+
+  /// The code of every instance member that the file declares under [name].
+  Iterable<AstNode> instanceMembersNamed(String name) =>
+      _instanceMembers[name] ?? const [];
+
+  /// Whether the file says what [element], a variable or a getter, holds
+  /// wherever it is read: a getter with a body, or a variable with an
+  /// initializer that nothing gives another value. A variable that is
+  /// neither final nor a constant counts only when it is a local one that
+  /// the file never assigns to.
+  ///
+  /// The code that says it is what [namedBy] gives for a name of [element].
+  bool saysValueOf(Element element) {
+    if (_valued.contains(element)) return _isSettled(element);
+    final variable = element is PropertyAccessorElement
+        ? element.variable
+        : null;
+    return _valued.contains(variable) && _isSettled(variable);
+  }
+
+  bool _isSettled(Element? element) =>
+      element is! VariableElement ||
+      element.isFinal ||
+      element.isConst ||
+      (element is LocalVariableElement && !_assigned.contains(element));
 
   /// Whether [element] is a member that an object has: a method, a getter, a
   /// setter or a field of a type or an extension that is not static.
@@ -57,13 +91,19 @@ final class _HelperCollector extends RecursiveAstVisitor<void> {
 
   @override
   void visitFunctionDeclaration(FunctionDeclaration node) {
-    _add(node.declaredFragment?.element, node.name, node.functionExpression);
+    final element = node.declaredFragment?.element;
+    _add(element, node.name, node.functionExpression);
+    if (node.isGetter) _helpers._valued.addAll([?element]);
     super.visitFunctionDeclaration(node);
   }
 
   @override
   void visitMethodDeclaration(MethodDeclaration node) {
-    _add(node.declaredFragment?.element, node.name, node);
+    final element = node.declaredFragment?.element;
+    _add(element, node.name, node);
+    if (node.isGetter && node.body is! EmptyFunctionBody) {
+      _helpers._valued.addAll([?element]);
+    }
     super.visitMethodDeclaration(node);
   }
 
@@ -71,9 +111,23 @@ final class _HelperCollector extends RecursiveAstVisitor<void> {
   void visitVariableDeclaration(VariableDeclaration node) {
     final initializer = node.initializer;
     if (initializer != null) {
-      _add(node.declaredFragment?.element, node.name, initializer);
+      final element = node.declaredFragment?.element;
+      _add(element, node.name, initializer);
+      _helpers._valued.addAll([?element]);
     }
     super.visitVariableDeclaration(node);
+  }
+
+  @override
+  void visitAssignmentExpression(AssignmentExpression node) {
+    _helpers._assigned.addAll([?node.writeElement]);
+    super.visitAssignmentExpression(node);
+  }
+
+  @override
+  void visitAssignedVariablePattern(AssignedVariablePattern node) {
+    _helpers._assigned.addAll([?node.element]);
+    super.visitAssignedVariablePattern(node);
   }
 
   /// Adds [code] as what a use of the helper [element], declared under

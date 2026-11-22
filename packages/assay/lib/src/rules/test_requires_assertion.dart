@@ -41,6 +41,14 @@ import 'package:assay/src/rules/file_helpers.dart';
 /// by the object. The helpers of another file are not looked into; a call of
 /// one is an assertion by its name alone.
 ///
+/// The body makes an assertion, too, when it reads a function value that the
+/// file cannot read, by calling it or by handing it on: a parameter of a
+/// function around the test, as the body that a wrapper of a test is given;
+/// a variable, a field or a getter of a function type that the file gives
+/// no value once and for all; a function taken out of a collection. What
+/// such a value does is not known, and the rule reports a test only when
+/// nothing in its body could reach an assertion.
+///
 /// Each violation covers the name of the test function in the call.
 final class TestRequiresAssertion extends Rule {
   /// Creates the rule.

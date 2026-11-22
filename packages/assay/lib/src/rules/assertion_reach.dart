@@ -1,5 +1,7 @@
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 import 'package:assay/src/rules/file_helpers.dart';
 
 /// Decides whether code makes an assertion, itself or through the helpers of
@@ -35,24 +37,54 @@ final class AssertionReach {
   }
 
   _CodeSummary _summaryOf(AstNode code) {
-    final reader = _CodeReader(_helpers, _assertions);
+    final reader = _CodeReader(_helpers, _assertions, _parametersOf(code));
     code.accept(reader);
     return (asserts: reader.asserts, helpers: reader.helpers);
   }
+
+  /// The parameters that [code] declares for itself, when it is a function
+  /// or a method.
+  static Set<Element> _parametersOf(AstNode code) {
+    final list = switch (code) {
+      FunctionExpression(:final parameters) ||
+      MethodDeclaration(:final parameters) => parameters,
+      _ => null,
+    };
+    return {
+      for (final parameter in list?.parameters ?? const <FormalParameter>[])
+        ?parameter.declaredFragment?.element,
+    };
+  }
 }
 
-/// What one piece of code holds: whether a call in it counts as an assertion
-/// by its name, and the helpers of the file it names.
+/// What one piece of code holds: whether something in it counts as an
+/// assertion, and the helpers of the file it names.
 typedef _CodeSummary = ({bool asserts, Set<AstNode> helpers});
 
 /// Reads one piece of code, at any depth, for its [_CodeSummary].
+///
+/// Three things in it count as an assertion: a call of a name that the
+/// assertion patterns match; a function value that the file cannot read; and
+/// a function taken out of a collection by an index.
+///
+/// A function value is what a name of a function type stands for where it
+/// is read, called or handed on: a parameter, a variable, a field or a
+/// getter. The file can read it when the name is a parameter of the code
+/// that is read, which gets its value from the code that named it, or when
+/// the file says what the name holds, and then that is read in its place.
+/// Any other may hold code that asserts: the body a wrapper of a test is
+/// given, a variable that is assigned elsewhere, an entry of a table of
+/// cases.
 final class _CodeReader extends RecursiveAstVisitor<void> {
-  _CodeReader(this._helpers, this._assertions);
+  _CodeReader(this._helpers, this._assertions, this._ownParameters);
 
   final FileHelpers _helpers;
   final AssertionNames _assertions;
 
-  /// Whether a call of a name that counts as an assertion was found.
+  /// The parameters that the code which is read declares for itself.
+  final Set<Element> _ownParameters;
+
+  /// Whether something that counts as an assertion was found.
   bool asserts = false;
 
   /// The code of every helper of the file that a name stands for.
@@ -67,14 +99,23 @@ final class _CodeReader extends RecursiveAstVisitor<void> {
   @override
   void visitFunctionExpressionInvocation(FunctionExpressionInvocation node) {
     final name = switch (node.function.unParenthesized) {
-      SimpleIdentifier(:final name) => name,
-      PrefixedIdentifier(:final identifier) => identifier.name,
-      PropertyAccess(:final propertyName) => propertyName.name,
+      final SimpleIdentifier name => name,
+      PrefixedIdentifier(:final identifier) => identifier,
+      PropertyAccess(:final propertyName) => propertyName,
       _ => null,
     };
-    if (name != null && _assertions.has(name)) asserts = true;
+    if (name != null && _assertions.has(name.name)) asserts = true;
+    if (node.element != null) {
+      // An object that is called like a function runs its method `call`.
+      helpers.addAll(_helpers.instanceMembersNamed(_callMethod));
+    } else if (name != null && _isUnread(name)) {
+      // What is called is a function whatever its type says: `dynamic`.
+      asserts = true;
+    }
     super.visitFunctionExpressionInvocation(node);
   }
+
+  static const _callMethod = 'call';
 
   @override
   void visitAssertStatement(AssertStatement node) {
@@ -83,9 +124,34 @@ final class _CodeReader extends RecursiveAstVisitor<void> {
   }
 
   @override
+  void visitIndexExpression(IndexExpression node) {
+    if (node.inGetterContext() && _isFunction(node.staticType)) asserts = true;
+    super.visitIndexExpression(node);
+  }
+
+  @override
   void visitSimpleIdentifier(SimpleIdentifier node) {
     helpers.addAll(_helpers.namedBy(node));
+    if (_isFunction(node.staticType) && _isUnread(node)) asserts = true;
   }
+
+  /// Whether [name] is read here as a parameter, a variable, a field or a
+  /// getter whose value the file cannot read.
+  bool _isUnread(SimpleIdentifier name) {
+    if (!name.inGetterContext()) return false;
+    return switch (name.element?.baseElement) {
+      final FormalParameterElement parameter => !_ownParameters.contains(
+        parameter,
+      ),
+      final VariableElement variable => !_helpers.saysValueOf(variable),
+      final PropertyAccessorElement accessor => !_helpers.saysValueOf(accessor),
+      _ => false,
+    };
+  }
+
+  /// Whether [type] is the type of a function.
+  static bool _isFunction(DartType? type) =>
+      type is FunctionType || (type?.isDartCoreFunction ?? false);
 }
 
 /// Tells the names that count as an assertion from all others.

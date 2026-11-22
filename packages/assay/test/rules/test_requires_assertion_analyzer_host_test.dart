@@ -160,6 +160,46 @@ class Loader {
       );
     });
 
+    test('a test that only calls functions the file can read, none of which '
+        'asserts: one it hands to a helper that calls it, a variable that '
+        'holds one, a getter that returns one', () async {
+      await expectViolations(
+        '''
+void main() {
+  test('by a helper that calls what it is given', () {
+    run(() {
+      print('ran');
+    });
+  });
+  test('by a variable that holds a function', () {
+    final step = () {
+      print('ran');
+    };
+    step();
+  });
+  test('by a variable that is never assigned again', () {
+    var step = () {};
+    step();
+    run(step);
+  });
+  test('by a getter of the file', () {
+    quiet();
+  });
+}
+
+void run(void Function() action) => action();
+
+void Function() get quiet => () {};
+''',
+        [
+          at(2, 3, 'test'),
+          at(7, 3, 'test'),
+          at(13, 3, 'test'),
+          at(18, 3, 'test'),
+        ],
+      );
+    });
+
     test('a test whose helpers call each other in a circle and none of them '
         'asserts', () async {
       await expectViolations(
@@ -290,6 +330,33 @@ final void Function(String, void Function()) property = scenario;
         [at(2, 3, 'scenario'), at(5, 3, 'property')],
         parameters: {
           'test_functions': ['scenario', 'property'],
+        },
+      );
+    });
+
+    test('a test without an assertion that is declared through a wrapper '
+        'which the rule parameter test_functions names, and not the test '
+        'inside the wrapper', () async {
+      await expectViolations(
+        '''
+void appTest(String description, void Function() body) {
+  test(description, () {
+    body();
+  });
+}
+
+void main() {
+  appTest('adds', () {
+    print(1 + 1);
+  });
+  appTest('subtracts', () {
+    expect(2 - 1, 1);
+  });
+}
+''',
+        [at(8, 3, 'appTest')],
+        parameters: {
+          'test_functions': ['test', 'appTest'],
         },
       );
     });
@@ -700,6 +767,120 @@ void main() {
         const [],
         parameters: {'test_functions': <String>[]},
       );
+    });
+
+    test('a test in a function that is given the body of the test and calls '
+        'it, as the wrapper of a project does', () async {
+      await expectViolations('''
+void appTest(String description, Future<void> Function(Object tester) body) {
+  testWidgets(description, (tester) async {
+    await prepare();
+    await body(tester);
+  });
+}
+
+void runs(String description, void Function() body) {
+  test(description, () => body.call());
+}
+
+void main() {
+  appTest('adds', (tester) async {
+    expect(tester, tester);
+  });
+}
+
+Future<void> prepare() async {}
+''', const []);
+    });
+
+    test('a test that calls a function out of a table of cases: of an entry, '
+        'of a callback, of a loop, by an index and by a copy', () async {
+      await expectViolations('''
+void declare(Map<String, void Function()> cases, List<void Function()> steps) {
+  for (final entry in cases.entries) {
+    test(entry.key, () {
+      entry.value();
+    });
+  }
+  cases.forEach((name, body) {
+    test(name, () => body());
+  });
+  for (final step in steps) {
+    test('a step', () {
+      step();
+    });
+  }
+  test('the first step', () {
+    steps[0]();
+  });
+  test('a copy of the last step', () {
+    final last = steps.last;
+    last();
+  });
+}
+''', const []);
+    });
+
+    test('a test that calls a variable whose function the file does not say: '
+        'a late variable, a variable that is assigned again, a field that a '
+        'constructor sets, and a name without a type', () async {
+      await expectViolations('''
+late void Function() shared;
+
+void main() {
+  late void Function() probe;
+  var later = () {};
+  setUp(() {
+    probe = () {
+      expect(1, 1);
+    };
+    later = () {
+      expect(2, 2);
+    };
+  });
+  test('by a late variable', () {
+    probe();
+  });
+  test('by a variable that is assigned again', () {
+    later();
+  });
+  test('by a variable of the file', () {
+    shared();
+  });
+  for (final each in [Case((value) => expect(value, 1))]) {
+    test('by a field', () {
+      each.body(1);
+    });
+  }
+}
+
+void declare(dynamic body) {
+  test('by a name without a type', () {
+    body();
+  });
+}
+
+void setUp(void Function() body) {}
+
+class Case {
+  Case(this.body);
+
+  final void Function(int value) body;
+}
+''', const []);
+    });
+
+    test('a test that hands on a function it was given from outside, without '
+        'calling it', () async {
+      await expectViolations('''
+void declare(void Function() body) {
+  test('handed on', () {
+    run(body);
+  });
+}
+
+void run(void Function() action) => action();
+''', const []);
     });
   });
 }
