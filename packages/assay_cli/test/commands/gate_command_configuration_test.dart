@@ -199,7 +199,7 @@ void main() {
       final run = await _gate(root);
 
       expect(run.exitCode, 0);
-      expect(run.result?['configurationChanges'], hasLength(15));
+      expect(run.result?['configurationChanges'], hasLength(17));
       expect(
         run.result?['configurationChanges'],
         contains(

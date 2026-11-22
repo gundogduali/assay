@@ -328,7 +328,7 @@ analyzer:
     });
 
     test('prints under the recommended preset every rule as on, each limit '
-        'rule with the limit of the preset, and the two rules that are '
+        'rule with the limit of the preset, and the four rules that are '
         'silent in the test directories with those directories', () async {
       final project = await temporaryProject({
         'analysis_options.yaml':
@@ -351,6 +351,7 @@ analyzer:
           '      exclude: ["test/**","integration_test/**","test_driver/**"]\n'
           '  + avoid_global_mutable_state          advisory\n'
           '  + max_function_length                 advisory\n'
+          '      exclude: ["test/**","integration_test/**","test_driver/**"]\n'
           '      max: 60\n'
           '  + max_cyclomatic_complexity           advisory\n'
           '      max: 15\n'
@@ -359,6 +360,7 @@ analyzer:
           '  + max_parameters                      advisory\n'
           '      max: 6\n'
           '  + max_file_length                     advisory\n'
+          '      exclude: ["test/**","integration_test/**","test_driver/**"]\n'
           '      max: 600\n'
           '  + setstate_after_await                blocking\n'
           '  + dispose_owned_resources             blocking\n'
@@ -392,9 +394,9 @@ assay:
       expect(
         run.out,
         contains(
-          '  + max_function_length                 advisory\n'
+          '  + max_cyclomatic_complexity           advisory\n'
           '      exclude: []  (default)\n'
-          '      max: 40  (package:assay_lints/strict.yaml)\n',
+          '      max: 10  (package:assay_lints/strict.yaml)\n',
         ),
       );
       expect(

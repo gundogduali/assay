@@ -57,11 +57,17 @@ const Map<Preset, int> _sdkLintCounts = {
 };
 
 /// The path globs of the test directories of a package, where a preset
-/// leaves two rules silent.
+/// leaves four rules silent.
 const _testDirectories = ['test/**', 'integration_test/**', 'test_driver/**'];
 
-/// The rules a preset leaves silent in the test directories.
-const _silentInTests = ['avoid_late', 'no_magic_number'];
+/// The rules a preset leaves silent in the test directories: two of the
+/// limit rules, and two rules that have no other rule parameter set.
+const _silentInTests = [
+  'max_function_length',
+  'max_file_length',
+  'avoid_late',
+  'no_magic_number',
+];
 
 void main() {
   final packages = workspacePackages();
@@ -385,18 +391,24 @@ plugins:
       test('gives the six limit rules their limits', () {
         expect(limits, hasLength(6));
         for (final MapEntry(key: rule, value: max) in limits.entries) {
-          expect(_at(content, ['assay', 'rules', rule]), {
-            'max': max,
-          }, reason: rule);
+          expect(
+            _mapAt(content, ['assay', 'rules', rule])['max'],
+            max,
+            reason: rule,
+          );
         }
       });
 
-      test('leaves avoid_late and no_magic_number silent in the test '
-          'directories of a package, by the same path globs', () {
+      test('leaves the two length rules, of a function and of a file, and '
+          'avoid_late and no_magic_number silent in the test directories of '
+          'a package, by the same path globs', () {
+        expect(_silentInTests, hasLength(4));
         for (final rule in _silentInTests) {
-          expect(_at(content, ['assay', 'rules', rule]), {
-            'exclude': _testDirectories,
-          }, reason: rule);
+          expect(
+            _mapAt(content, ['assay', 'rules', rule])['exclude'],
+            _testDirectories,
+            reason: rule,
+          );
         }
       });
 
@@ -405,8 +417,18 @@ plugins:
         expect(_at(content, ['assay']), hasLength(1));
         expect(
           _mapAt(content, ['assay', 'rules']).keys,
-          unorderedEquals([...limits.keys, ..._silentInTests]),
+          unorderedEquals({...limits.keys, ..._silentInTests}),
         );
+        for (final rule in {...limits.keys, ..._silentInTests}) {
+          expect(
+            _mapAt(content, ['assay', 'rules', rule]).keys,
+            unorderedEquals([
+              if (limits.containsKey(rule)) 'max',
+              if (_silentInTests.contains(rule)) 'exclude',
+            ]),
+            reason: rule,
+          );
+        }
       });
 
       // What the configuration reader makes of the real preset file: the
@@ -455,16 +477,19 @@ plugins:
       });
 
       test('is read with the limit of the project where the project gives '
-          'one of its own, and with the exclude of the project in place of '
-          'the test directories', () {
+          'one of its own, which leaves the test directories of that rule '
+          'in place, and with the exclude of the project in place of the '
+          'test directories', () {
         final configuration = _readProject('''
 include: ${preset.address}
 assay:
   rules:
     max_parameters: {max: 9}
+    max_function_length: {max: 25}
     no_magic_number:
       exclude: [lib/tables/**]
 ''', files: files);
+        final length = configuration.rule('max_function_length');
         final limit = configuration
             .rule('max_parameters')
             ?.parameterValues['max'];
@@ -476,6 +501,9 @@ assay:
         expect(limit?.value, const Limit(9));
         expect(limit?.file, Uri.parse('analysis_options.yaml'));
         expect(exclude?.value, ['lib/tables/**']);
+        expect(length?.parameterValues['max']?.value, const Limit(25));
+        expect(length?.parameterValues['exclude']?.value, _testDirectories);
+        expect(length?.parameterValues['exclude']?.file, preset.address);
         expect(
           configuration.rule('avoid_late')?.parameterValues['exclude']?.value,
           _testDirectories,
@@ -486,8 +514,8 @@ assay:
         );
       });
 
-      test('is silent for avoid_late and no_magic_number in a test '
-          'directory at the project root, and nowhere else', () {
+      test('is silent for those four rules in a test directory at the '
+          'project root, and nowhere else', () {
         final configuration = _readProject(
           'include: ${preset.address}\n',
           files: files,

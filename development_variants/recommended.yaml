@@ -165,18 +165,35 @@ assay:
   rules:
     # The limits of the six limit rules. A limit rule has no limit of its own
     # and reports nothing without one. A project gives a rule another limit
-    # under the `assay:` key of its own options file.
-    max_function_length: {max: 60}
+    # under the `assay:` key of its own options file, and a limit of its own
+    # leaves the `exclude` of the rule as it is here.
+    #
+    # The two length rules, of a function and of a file, are silent in the
+    # test directories of a package: the `main` function of a test file and
+    # the function of a group hold every test below them, so their length is
+    # that of the tests together and says nothing about any one of them.
+    max_function_length:
+      max: 60
+      exclude:
+        - test/**
+        - integration_test/**
+        - test_driver/**
     max_cyclomatic_complexity: {max: 15}
     max_nesting_depth: {max: 4}
     max_parameters: {max: 6}
-    max_file_length: {max: 600}
+    max_file_length:
+      max: 600
+      exclude:
+        - test/**
+        - integration_test/**
+        - test_driver/**
     max_widget_nesting: {max: 10}
 
-    # These two rules are silent in the test directories of a package: there
-    # a number is most often the value a test expects, and a `late` variable
-    # is what a set-up function fills before each test. A project that gives
-    # one of the two rules an `exclude` of its own replaces this list for it.
+    # These two rules are silent in the test directories of a package as
+    # well: there a number is most often the value a test expects, and a
+    # `late` variable is what a set-up function fills before each test. A
+    # project that gives one of the four rules an `exclude` of its own
+    # replaces this list for it.
     avoid_late:
       exclude:
         - test/**

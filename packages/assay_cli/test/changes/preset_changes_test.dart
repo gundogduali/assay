@@ -82,7 +82,7 @@ void main() {
       ]);
     });
 
-    test('are the preset, the six severities, the two excludes and the six '
+    test('are the preset, the six severities, the four excludes and the six '
         'limits from recommended to core, where a limit that is gone is no '
         'value at all, and none of the 106 SDK lints', () {
       expect(_changes(before: Preset.recommended, after: Preset.core), [
@@ -95,10 +95,12 @@ void main() {
         'analyzer.errors.use_build_context_synchronously: warning -> null',
         'assay.rules.avoid_late.exclude: $_testDirectories -> []',
         'assay.rules.no_magic_number.exclude: $_testDirectories -> []',
+        'assay.rules.max_function_length.exclude: $_testDirectories -> []',
         'assay.rules.max_function_length.max: 60 -> null',
         'assay.rules.max_cyclomatic_complexity.max: 15 -> null',
         'assay.rules.max_nesting_depth.max: 4 -> null',
         'assay.rules.max_parameters.max: 6 -> null',
+        'assay.rules.max_file_length.exclude: $_testDirectories -> []',
         'assay.rules.max_file_length.max: 600 -> null',
         'assay.rules.max_widget_nesting.max: 10 -> null',
       ]);
