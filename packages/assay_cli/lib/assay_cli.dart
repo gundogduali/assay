@@ -33,6 +33,7 @@ export 'src/gate/gate_reports.dart';
 export 'src/gate/gate_run.dart';
 export 'src/gate/person_notice.dart';
 export 'src/gate/told_record.dart';
+export 'src/init/claude_code_hooks.dart';
 export 'src/init/preset_adoption.dart';
 export 'src/ledger/baseline_mark.dart';
 export 'src/ledger/configuration_mark.dart';
