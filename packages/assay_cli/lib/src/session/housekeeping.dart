@@ -80,18 +80,18 @@ List<SessionFiles> sessionsToRemove({
     (sessions[name] ??= _Kept()).add(file, isReport: true);
   }
   sessions.remove(SessionStore.fileNameOf(current));
-  final names = [
-    for (final MapEntry(key: name, value: kept) in sessions.entries)
-      if (kept.lastWritten case final last?
+  final old = [
+    for (final session in sessions.entries)
+      if (session.value.lastWritten case final last?
           when _isOlderThan(retention, last, now))
-        name,
-  ]..sort();
+        session,
+  ]..sort((a, b) => a.key.compareTo(b.key));
   return [
-    for (final name in names)
+    for (final MapEntry(key: name, value: kept) in old)
       SessionFiles(
         name: name,
-        inStore: sessions[name]!.inStore..sort(),
-        reports: sessions[name]!.reports..sort(),
+        inStore: kept.inStore..sort(),
+        reports: kept.reports..sort(),
       ),
   ];
 }

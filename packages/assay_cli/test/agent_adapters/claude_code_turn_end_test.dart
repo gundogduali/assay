@@ -9,6 +9,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
+import '../support/json_values.dart';
 
 const _adapter = ClaudeCodeAdapter();
 
@@ -263,11 +264,10 @@ void main() {
         _adapter.answerTo(resultOf(many(blocking: false))),
       );
 
-      final reason = block['reason']! as String;
-      final context =
-          (handOver['hookSpecificOutput']!
-                  as Map<String, Object?>)['additionalContext']!
-              as String;
+      final reason = jsonText(block['reason']);
+      final context = jsonText(
+        jsonObject(handOver['hookSpecificOutput'])['additionalContext'],
+      );
       for (final text in [reason, context]) {
         expect(text, contains('more in the full report'));
         expect(text.length, lessThanOrEqualTo(8000));

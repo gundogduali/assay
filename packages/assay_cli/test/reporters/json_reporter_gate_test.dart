@@ -4,6 +4,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
+import '../support/json_values.dart';
 
 Map<String, Object?> _decoded(AssayResult result) =>
     jsonDecode(const JsonReporter().report(result)) as Map<String, Object?>;
@@ -71,8 +72,8 @@ void main() {
     test('says of each violation whether it has a fix', () {
       expect(
         [
-          for (final violation in written['violations']! as List<Object?>)
-            (violation! as Map<String, Object?>)['fixAvailable'],
+          for (final violation in jsonList(written['violations']))
+            jsonObject(violation)['fixAvailable'],
         ],
         [false, true, false, false],
       );
@@ -179,7 +180,7 @@ void main() {
 
       expect(passing['verdict'], 'pass');
       expect(passing['failedBecause'], isEmpty);
-      expect((passing['message']! as Map<String, Object?>)['deliver'], isFalse);
+      expect(jsonObject(passing['message'])['deliver'], isFalse);
     });
   });
 
@@ -208,8 +209,8 @@ void main() {
       ),
     );
     List<Object?> baselineOfEach(Map<String, Object?> result) => [
-      for (final violation in result['violations']! as List<Object?>)
-        (violation! as Map<String, Object?>)['baseline'],
+      for (final violation in jsonList(result['violations']))
+        jsonObject(violation)['baseline'],
     ];
 
     test('says of each violation of the project judgement whether the '

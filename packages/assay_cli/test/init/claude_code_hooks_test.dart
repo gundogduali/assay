@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
+import '../support/json_values.dart';
 
 /// The settings of a project that holds nothing but the three hooks, as
 /// they were wired by hand and tried in sessions of Claude Code.
@@ -266,7 +267,7 @@ void main() {
 
     test('adds only the hook that is missing, and says which', () {
       final settings = jsonDecode(_threeHooks) as Map<String, Object?>;
-      (settings['hooks']! as Map<String, Object?>).remove('SessionStart');
+      jsonObject(settings['hooks']).remove('SessionStart');
 
       final wired = _wired(
         const JsonEncoder.withIndent('  ').convert(settings),

@@ -15,6 +15,7 @@ import 'package:test/test.dart';
 
 import 'activated_program.dart';
 import 'fixture_copy.dart';
+import 'json_values.dart';
 import 'throwaway_repository.dart';
 
 /// The root options file of a project.
@@ -157,6 +158,11 @@ final class HookedProject {
     };
   }
 
+  /// The command line of [hook], as the shared settings of the project
+  /// hold it.
+  String hookCommandOf(ClaudeCodeHook hook) =>
+      hookCommands[hook] ?? fail('The settings wire no hook ${hook.moment}.');
+
   /// What the file at [path] holds, a path relative to the project root
   /// with forward slashes.
   String read(String path) =>
@@ -280,7 +286,7 @@ final class TurnEndAnswer {
               },
             }
             when decision.length == 1 &&
-                (decision['hookSpecificOutput']! as Map).length == 2:
+                jsonObject(decision['hookSpecificOutput']).length == 2:
           agent = Agent.handedNews;
           message = context;
         case final rest when rest.isEmpty && toPerson != null:
@@ -450,7 +456,7 @@ final class PlayedSession {
   /// Runs [hook], one of the two that judge nothing, with [input]: it
   /// ends with 0 and prints nothing at all.
   Future<void> _runSilently(ClaudeCodeHook hook, String input) async {
-    final run = await _run(_project.hookCommands[hook]!, input);
+    final run = await _run(_project.hookCommandOf(hook), input);
     if (run.exitCode != 0 || run.out.isNotEmpty || run.err.isNotEmpty) {
       fail(
         'The hook ${hook.moment} ended with ${run.exitCode} and wrote:\n'
@@ -541,7 +547,7 @@ final class PlayedSession {
   }) async {
     _project._refuseAShippedPreset();
     const hook = ClaudeCodeHook.turnEnd;
-    final wired = _project.hookCommands[hook]!;
+    final wired = _project.hookCommandOf(hook);
     final command = throughTheDartTool
         ? wired.replaceFirst('assay ${hook.arguments}', hook.fallbackCommand)
         : wired;

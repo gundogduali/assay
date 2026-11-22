@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'fixtures.dart';
+import 'json_values.dart';
 
 /// What one run of `check` with the JSON reporter gave: its exit code, its
 /// result as the JSON reporter writes it, and the place of every violation as
@@ -76,7 +77,7 @@ CheckRun _checkRun(int exitCode, String out) {
     exitCode: exitCode,
     result: result,
     violations: [
-      for (final violation in result['violations']! as List<Object?>)
+      for (final violation in jsonList(result['violations']))
         if (violation case {
           'rule': final String rule,
           'file': final String file,

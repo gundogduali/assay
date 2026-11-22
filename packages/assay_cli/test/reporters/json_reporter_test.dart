@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/fixtures.dart';
+import '../support/json_values.dart';
 import '../support/results.dart';
 
 void main() {
@@ -237,7 +238,7 @@ Map<String, Object?> _decoded(AssayResult result) =>
     jsonDecode(const JsonReporter().report(result)) as Map<String, Object?>;
 
 Map<String, Object?> _summaryOf(Map<String, Object?> result) =>
-    result['summary']! as Map<String, Object?>;
+    jsonObject(result['summary']);
 
 /// The version in the pubspec of `assay_cli`.
 String _versionInPubspec() {

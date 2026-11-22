@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/fixtures.dart';
+import '../support/json_values.dart';
 
 /// A project root in a temporary directory, deleted when the test is over.
 String _temporaryRoot() {
@@ -72,7 +73,7 @@ void main() {
 
       final state = store.update(
         'session-1',
-        (state) => state.withEntry('count', (state['count']! as int) + 1),
+        (state) => state.withEntry('count', jsonInt(state['count']) + 1),
       );
 
       expect(state['count'], 2);

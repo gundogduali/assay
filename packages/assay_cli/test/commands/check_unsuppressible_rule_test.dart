@@ -4,6 +4,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/fixtures.dart';
+import '../support/json_values.dart';
 
 /// `suppression_requires_justification` cannot be suppressed in `check`:
 /// assay's engine ignores a suppression that names the rule, and
@@ -72,7 +73,7 @@ x FAIL  3 blocking * 0 advisory * 3 of 4 files
 
       expect(
         [
-          for (final recorded in result['suppressions']! as List<Object?>)
+          for (final recorded in jsonList(result['suppressions']))
             if (recorded case {
               'file': final String file,
               'line': final int line,
@@ -96,7 +97,7 @@ x FAIL  3 blocking * 0 advisory * 3 of 4 files
         ],
       );
       expect([
-        for (final violation in result['violations']! as List<Object?>)
+        for (final violation in jsonList(result['violations']))
           if (violation case {'rule': final String rule}) rule,
       ], everyElement('suppression_requires_justification'));
     });

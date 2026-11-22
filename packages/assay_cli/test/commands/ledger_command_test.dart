@@ -168,7 +168,8 @@ void main() {
       expect(touched.existedBefore, isTrue);
       expect(
         [
-          for (final placed in touched.suppressionsBefore!)
+          for (final placed
+              in touched.suppressionsBefore ?? const <PlacedSuppression>[])
             placed.suppression.codes.single,
         ],
         ['unused_element'],

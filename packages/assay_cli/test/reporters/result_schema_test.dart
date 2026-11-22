@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
 import '../support/json_schema.dart';
+import '../support/json_values.dart';
 import '../support/results.dart';
 
 /// The fields of result schema version 1, as the spec gives them: each by
@@ -132,16 +133,14 @@ void main() {
         jsonDecode(jsonEncode(schema)) as Map<String, Object?>;
 
     Map<String, Object?> violationIn(Map<String, Object?> schema) {
-      final properties = schema['properties']! as Map<String, Object?>;
-      final violations = properties['violations']! as Map<String, Object?>;
-      return violations['items']! as Map<String, Object?>;
+      final properties = jsonObject(schema['properties']);
+      final violations = jsonObject(properties['violations']);
+      return jsonObject(violations['items']);
     }
 
     test('notices a description that lost a field', () {
       final changed = copyOfSchema();
-      (violationIn(changed)['properties']! as Map<String, Object?>).remove(
-        'fixAvailable',
-      );
+      jsonObject(violationIn(changed)['properties']).remove('fixAvailable');
 
       expect(
         describedFields(changed),
@@ -152,7 +151,7 @@ void main() {
     test('notices a description in which a document may leave a field '
         'out', () {
       final changed = copyOfSchema();
-      (violationIn(changed)['required']! as List<Object?>).remove('baseline');
+      jsonList(violationIn(changed)['required']).remove('baseline');
 
       expect(
         describedFields(changed)['violations[].baseline'],
@@ -162,9 +161,8 @@ void main() {
 
     test('notices a description in which a field changed its values', () {
       final changed = copyOfSchema();
-      final properties =
-          violationIn(changed)['properties']! as Map<String, Object?>;
-      (properties['tier']! as Map<String, Object?>)['enum'] = [
+      final properties = jsonObject(violationIn(changed)['properties']);
+      jsonObject(properties['tier'])['enum'] = [
         'blocking',
         'advisory',
         'informative',
@@ -315,23 +313,19 @@ void main() {
 
     test('fails when a field takes a value the schema does not name', () {
       Map<String, Object?> violationIn(Map<String, Object?> result) =>
-          (result['violations']! as List<Object?>).first!
-              as Map<String, Object?>;
+          jsonObject(jsonList(result['violations']).first);
       final changes = <void Function(Map<String, Object?> result)>[
         (result) => result['schema'] = 'assay.result/2',
         (result) => result['verdict'] = 'passed',
         (result) => result['scope'] = 'everything',
         (result) => result['command'] = 'inspect',
-        (result) => (result['failedBecause']! as List<Object?>).add('bad_luck'),
-        (result) => (result['tool']! as Map<String, Object?>)['name'] = 'other',
+        (result) => jsonList(result['failedBecause']).add('bad_luck'),
+        (result) => jsonObject(result['tool'])['name'] = 'other',
         (result) => violationIn(result)['tier'] = 'warning',
         (result) => violationIn(result)['source'] = 'plugin',
         (result) => violationIn(result)['baseline'] = 'old',
         (result) => violationIn(result)['fingerprint'] = 'a867da13',
-        (result) =>
-            (violationIn(result)['range']!
-                    as Map<String, Object?>)['startLine'] =
-                0,
+        (result) => jsonObject(violationIn(result)['range'])['startLine'] = 0,
       ];
 
       for (final (index, change) in changes.indexed) {
@@ -349,8 +343,7 @@ void main() {
     test('allows a field that is added within the version', () {
       final added = _written(resultWithEverything());
       added['elapsedMilliseconds'] = 12;
-      ((added['violations']! as List<Object?>).first!
-              as Map<String, Object?>)['documentation'] =
+      jsonObject(jsonList(added['violations']).first)['documentation'] =
           'https://assay.invalid/rules/avoid_dynamic';
 
       expect(mismatches(added, schema), isEmpty);
@@ -420,7 +413,7 @@ Map<String, Object?> _changed(
 /// The object that [holder] has under [name], where `name[]` stands for the
 /// first element of the list under `name`.
 Map<String, Object?> _step(Map<String, Object?> holder, String name) {
-  if (!name.endsWith('[]')) return holder[name]! as Map<String, Object?>;
-  final list = holder[name.substring(0, name.length - 2)]! as List<Object?>;
-  return list.first! as Map<String, Object?>;
+  if (!name.endsWith('[]')) return jsonObject(holder[name]);
+  final list = jsonList(holder[name.substring(0, name.length - 2)]);
+  return jsonObject(list.first);
 }

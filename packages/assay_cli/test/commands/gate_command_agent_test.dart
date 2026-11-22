@@ -19,6 +19,7 @@ import 'package:test/test.dart';
 import '../support/configuration_marks.dart';
 import '../support/fixtures.dart';
 import '../support/gate_runs.dart';
+import '../support/json_values.dart';
 import '../support/standard_analysis.dart';
 import '../support/temporary_project.dart';
 import '../support/throwaway_repository.dart';
@@ -112,17 +113,17 @@ String _reasonOf(GateRunOutcome run) {
   final decision = _decisionOf(run);
   expect(decision.keys, ['decision', 'reason']);
   expect(decision, containsPair('decision', 'block'));
-  return decision['reason']! as String;
+  return jsonText(decision['reason']);
 }
 
 /// The text [run] hands to the agent without blocking its stop.
 String _handedOverBy(GateRunOutcome run) {
   final decision = _decisionOf(run);
   expect(decision.keys, ['hookSpecificOutput']);
-  final output = decision['hookSpecificOutput']! as Map<String, Object?>;
+  final output = jsonObject(decision['hookSpecificOutput']);
   expect(output.keys, ['hookEventName', 'additionalContext']);
   expect(output, containsPair('hookEventName', 'Stop'));
-  return output['additionalContext']! as String;
+  return jsonText(output['additionalContext']);
 }
 
 /// Expects that [run] let the agent stop and told it nothing.
@@ -139,7 +140,7 @@ String _shownToPersonAloneBy(GateRunOutcome run) {
   expect(run.exitCode, 0);
   final decision = _decisionOf(run);
   expect(decision.keys, ['systemMessage']);
-  return decision['systemMessage']! as String;
+  return jsonText(decision['systemMessage']);
 }
 
 const _couldNotRun = 'assay gate: COULD NOT RUN - ';
@@ -513,23 +514,25 @@ void main() {
       for (final run in runs.values) {
         _expectCouldNotRun(run, isNotEmpty, _correctTheCommand);
       }
+      GateRunOutcome runWith(String arguments) =>
+          runs[arguments] ?? fail('No run with `$arguments`.');
       expect(
         _shownToPersonAloneBy(
-          runs['--agent claude-code --session abc123']!,
+          runWith('--agent claude-code --session abc123'),
         ).split('\n').first,
         '$_couldNotRun`--agent` takes the session from the hook input, and '
         'was given `--session` as well.',
       );
       expect(
         _shownToPersonAloneBy(
-          runs['--agent claude-code --scope project']!,
+          runWith('--agent claude-code --scope project'),
         ).split('\n').first,
         '$_couldNotRun`--agent` judges the changed files of a session, and '
         'was given `--scope project`.',
       );
       expect(
         _shownToPersonAloneBy(
-          runs['--agent claude-code --reporter json']!,
+          runWith('--agent claude-code --reporter json'),
         ).split('\n').first,
         '$_couldNotRun`--agent` answers the agent in the protocol of its '
         'hooks, and was given `--reporter` as well.',

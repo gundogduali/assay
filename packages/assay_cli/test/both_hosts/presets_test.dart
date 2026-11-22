@@ -19,6 +19,7 @@ import 'package:yaml/yaml.dart';
 import '../support/fixture_copy.dart';
 import '../support/fixtures.dart';
 import '../support/hosts.dart';
+import '../support/json_values.dart';
 import '../support/temporary_project.dart';
 
 const _options = 'analysis_options.yaml';
@@ -266,9 +267,9 @@ void main() {
                 }),
               )
               as Map<String, Object?>;
-      final lints = (sections['linter']! as Map<String, Object?>)['rules'];
+      final lints = jsonObject(sections['linter'])['rules'];
       for (final lint in more) {
-        (lints! as Map<String, Object?>)[lint] = true;
+        jsonObject(lints)[lint] = true;
       }
       final project = await temporaryProject({
         _options: jsonEncode(sections),

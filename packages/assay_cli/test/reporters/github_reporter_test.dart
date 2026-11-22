@@ -224,15 +224,15 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
 
       for (final result in results) {
         final lines = _lines(result);
-        final total = totals.firstMatch(lines.last)!;
+        final total =
+            totals.firstMatch(lines.last) ??
+            fail('Not a line of totals: ${lines.last}');
         int written(String command) =>
             lines.where((line) => line.startsWith('::$command ')).length;
+        int counted(int group) => int.parse(total[group] ?? '0');
 
-        expect(written('error'), int.parse(total[1]!));
-        expect(
-          written('notice'),
-          int.parse(total[2]!) + int.parse(total[3] ?? '0'),
-        );
+        expect(written('error'), counted(1));
+        expect(written('notice'), counted(2) + counted(3));
       }
     });
 

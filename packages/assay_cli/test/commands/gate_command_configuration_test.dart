@@ -16,6 +16,7 @@ import 'package:test/test.dart';
 
 import '../support/configuration_marks.dart';
 import '../support/gate_runs.dart';
+import '../support/json_values.dart';
 import '../support/temporary_project.dart';
 import '../support/throwaway_repository.dart';
 
@@ -98,8 +99,8 @@ String? _handedOverBy(GateRunOutcome run) {
   if (run.out.isEmpty) return null;
   final decision = jsonDecode(run.out) as Map<String, Object?>;
   expect(decision.keys, ['hookSpecificOutput']);
-  final output = decision['hookSpecificOutput']! as Map<String, Object?>;
-  return output['additionalContext']! as String;
+  final output = jsonObject(decision['hookSpecificOutput']);
+  return jsonText(output['additionalContext']);
 }
 
 void main() {

@@ -13,6 +13,7 @@ import 'package:test/test.dart';
 
 import '../support/console_text.dart';
 import '../support/gate_runs.dart';
+import '../support/json_values.dart';
 import '../support/standard_analysis.dart';
 import '../support/temporary_project.dart';
 import '../support/throwaway_repository.dart';
@@ -355,7 +356,7 @@ ok 2 files changed.
         for (final match in RegExp(
           '&& assay ([a-z -]+)"',
         ).allMatches(_read(root, _shared)))
-          match[1]!.split(' '),
+          (match[1] ?? '').split(' '),
       ];
       final inputs = {
         'session': {'hook_event_name': 'SessionStart', 'source': 'startup'},
@@ -512,7 +513,7 @@ ok 2 files changed.
     test('with --local does not add a hook that the shared settings hold '
         'already, and adds the ones they lack', () async {
       final shared = jsonDecode(_threeHooks) as Map<String, Object?>;
-      (shared['hooks']! as Map<String, Object?>).remove('SessionStart');
+      jsonObject(shared['hooks']).remove('SessionStart');
       final root = await _project({_shared: jsonEncode(shared)});
 
       final run = await _init(root, [..._withAgent, '--local']);

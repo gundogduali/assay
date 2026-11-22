@@ -49,7 +49,10 @@ void main() {
       final mark = _markAfterObserving(root, _first);
 
       expect(mark?.before, BeforeText(_baseline.toText()));
-      final marked = Baseline.parse((mark!.before as BeforeText).text);
+      final marked = Baseline.parse(switch (mark?.before) {
+        BeforeText(:final text) => text,
+        final other => fail('Not the text of a baseline: $other'),
+      });
       expect(marked.fingerprints, _baseline.fingerprints);
       expect(marked.lastGrowthRecord?.seq, 1);
       expect(marked.lastGrowthRecord?.added, 2);

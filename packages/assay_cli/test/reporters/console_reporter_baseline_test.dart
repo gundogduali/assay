@@ -33,7 +33,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files * 2 in the baseline
     test('passes when the baseline holds every blocking violation, and '
         'lists none', () {
       final all = resultAgainstBaseline();
-      final baseline = all.baseline!;
+      final baseline = all.baseline ?? fail('The result has no baseline.');
 
       final text = plain.report(
         resultOf(
@@ -63,7 +63,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files * 2 in the baseline
     test('has no line on what the baseline holds when it holds none of '
         'the violations', () {
       final all = resultAgainstBaseline();
-      final baseline = all.baseline!;
+      final baseline = all.baseline ?? fail('The result has no baseline.');
 
       final text = plain.report(
         resultOf(

@@ -4,6 +4,7 @@
 library;
 
 import 'json_schema.dart';
+import 'json_values.dart';
 
 /// Every way in which [document] is not built as a document of the SARIF
 /// reporter is, each as one line that starts with the place in the
@@ -32,14 +33,10 @@ List<String> sarifMismatches(Object? document) {
   final found = mismatches(document, _structure);
   if (found.isNotEmpty) return found;
 
-  final run =
-      ((document! as Map<String, Object?>)['runs']! as List<Object?>).single!
-          as Map<String, Object?>;
-  final driver =
-      (run['tool']! as Map<String, Object?>)['driver']! as Map<String, Object?>;
+  final run = jsonObject(jsonList(jsonObject(document)['runs']).single);
+  final driver = jsonObject(jsonObject(run['tool'])['driver']);
   final rules = [
-    for (final rule in driver['rules']! as List<Object?>)
-      (rule! as Map<String, Object?>)['id'],
+    for (final rule in jsonList(driver['rules'])) jsonObject(rule)['id'],
   ];
   const driverPlace = r'$.runs[0].tool.driver';
   for (final (place, rule) in rules.indexed) {
@@ -51,8 +48,7 @@ List<String> sarifMismatches(Object? document) {
     }
   }
 
-  final results = (run['results']! as List<Object?>)
-      .cast<Map<String, Object?>>();
+  final results = jsonList(run['results']).cast<Map<String, Object?>>();
   for (final (place, result) in results.indexed) {
     final ruleIndex = result['ruleIndex'] as int?;
     // A result without the place of a descriptor is that of a compile
@@ -70,9 +66,8 @@ List<String> sarifMismatches(Object? document) {
     }
   }
 
-  final invocation =
-      (run['invocations']! as List<Object?>).single! as Map<String, Object?>;
-  final succeeded = invocation['executionSuccessful']! as bool;
+  final invocation = jsonObject(jsonList(run['invocations']).single);
+  final succeeded = jsonBool(invocation['executionSuccessful']);
   if (succeeded == invocation.containsKey('toolConfigurationNotifications')) {
     found.add(
       r'$.runs[0].invocations[0]: '

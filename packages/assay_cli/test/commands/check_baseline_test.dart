@@ -7,6 +7,7 @@ import 'package:test/test.dart';
 
 import '../support/baseline_project.dart';
 import '../support/json_schema.dart';
+import '../support/json_values.dart';
 
 /// A line that violates the blocking rule and is in no baseline.
 const _thirdAssertion = 'int third(int? value) => value!;\n';
@@ -32,12 +33,10 @@ Future<({int exitCode, Map<String, Object?> result})> _checkedAsJson(
 /// What a result says of each of its violations: the line it starts on and
 /// what the baseline holds of it.
 List<(Object?, Object?)> _violationsOf(Map<String, Object?> result) => [
-  for (final violation
-      in (result['violations']! as List<Object?>).cast<Map<String, Object?>>())
-    (
-      (violation['range']! as Map<String, Object?>)['startLine'],
-      violation['baseline'],
-    ),
+  for (final violation in jsonList(
+    result['violations'],
+  ).cast<Map<String, Object?>>())
+    (jsonObject(violation['range'])['startLine'], violation['baseline']),
 ];
 
 void main() {
@@ -463,7 +462,7 @@ x FAIL  1 configuration error * nothing was judged
 
       expect(exitCode, 2);
       expect(result['failedBecause'], ['configuration_error']);
-      expect((result['config']! as Map<String, Object?>)['errors'], [
+      expect(jsonObject(result['config'])['errors'], [
         {
           'file': 'assay_baseline.json',
           'key': null,

@@ -3,13 +3,14 @@ import 'dart:convert';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
+import '../support/json_values.dart';
 import '../support/results.dart';
 
 Map<String, Object?> _decoded(AssayResult result) =>
     jsonDecode(const JsonReporter().report(result)) as Map<String, Object?>;
 
 List<Map<String, Object?>> _violationsOf(Map<String, Object?> written) =>
-    (written['violations']! as List<Object?>).cast();
+    jsonObjects(written['violations']);
 
 void main() {
   group('the JSON reporter, for a result of a check against a baseline,', () {
@@ -126,7 +127,7 @@ void main() {
         [null, null, null],
       );
       expect(written, isNot(contains('baseline')));
-      expect((written['summary']! as Map<String, Object?>)['inBaseline'], 0);
+      expect(jsonObject(written['summary'])['inBaseline'], 0);
     });
   });
 }

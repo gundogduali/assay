@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/json_schema.dart';
+import '../support/json_values.dart';
 import '../support/temporary_project.dart';
 
 void main() {
@@ -820,7 +821,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
       expect(result['failedBecause'], ['configuration_error']);
       expect(result['files'], isEmpty);
       expect(result['violations'], isEmpty);
-      expect((result['config']! as Map<String, Object?>)['errors'], [
+      expect(jsonObject(result['config'])['errors'], [
         {
           'file': 'analysis_options.yaml',
           'key': 'assay.excluded',

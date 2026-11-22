@@ -659,7 +659,8 @@ void main() {
           'wrote with a shell command and committed, which no hook saw',
           () async {
             final project = await setUpProject(inRepository: true);
-            final repository = project.repository!;
+            final repository =
+                project.repository ?? fail('The project is in no repository.');
             // What a person changed before the session, and did not commit.
             project.write('lib/draft.dart', assertion);
             final session = project.session('whoever');
@@ -917,7 +918,7 @@ void main() {
               ),
             ),
           );
-          final message = blocked.message!;
+          final message = blocked.message ?? fail('No message: $blocked');
           final listed = RegExp(
             r'^  \d+:\d+ avoid_non_null_assertion',
             multiLine: true,
@@ -928,7 +929,7 @@ void main() {
           ).firstMatch(message);
           expect(message.length, lessThanOrEqualTo(GateMessage.budget));
           expect(leftOut, isNotNull, reason: message);
-          expect(listed + int.parse(leftOut![1]!), violations);
+          expect(listed + int.parse(leftOut?[1] ?? ''), violations);
           expect(listed, greaterThan(100));
           expect(
             RegExp(

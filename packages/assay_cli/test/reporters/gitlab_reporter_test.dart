@@ -4,6 +4,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
+import '../support/json_values.dart';
 import '../support/results.dart';
 
 /// The entries that the GitLab reporter writes for [result], decoded.
@@ -36,8 +37,7 @@ void _expectTheFieldsGitlabReads(Map<String, Object?> entry) {
 
 /// The line that [entry] says its violation begins on.
 Object? _beginLineOf(Map<String, Object?> entry) =>
-    ((entry['location']! as Map<String, Object?>)['lines']!
-        as Map<String, Object?>)['begin'];
+    jsonObject(jsonObject(entry['location'])['lines'])['begin'];
 
 void main() {
   group('the GitLab reporter', () {
@@ -217,7 +217,7 @@ void main() {
         [
           for (final entry in _entries(result))
             (
-              (entry['location']! as Map<String, Object?>)['path'],
+              jsonObject(entry['location'])['path'],
               entry['check_name'],
               entry['severity'],
               entry['fingerprint'],

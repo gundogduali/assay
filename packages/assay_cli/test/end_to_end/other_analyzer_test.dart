@@ -24,6 +24,7 @@ import 'package:yaml/yaml.dart';
 import '../support/activated_program.dart';
 import '../support/fixtures.dart';
 import '../support/hosts.dart';
+import '../support/json_values.dart';
 
 const _fixture = 'other_analyzer_project';
 
@@ -98,7 +99,7 @@ void main() {
       expect(result['failedBecause'], ['blocking_violation']);
       expect(
         [
-          for (final violation in result['violations']! as List<Object?>)
+          for (final violation in jsonList(result['violations']))
             if (violation case {
               'rule': final String rule,
               'file': final String file,
@@ -161,7 +162,7 @@ int _resolvedMajorOf(String name) {
             ).readAsStringSync(),
           )
           as Map<String, Object?>;
-  for (final package in configuration['packages']! as List<Object?>) {
+  for (final package in jsonList(configuration['packages'])) {
     if (package case {
       'name': final String found,
       'rootUri': final String uri,
@@ -196,5 +197,8 @@ int _resolvedMajorOf(String name) {
   if (range == null) {
     fail('The plugin takes the analyzer package as `$constraint`.');
   }
-  return (from: int.parse(range[1]!), below: int.parse(range[2]!));
+  final [from, below] = [
+    for (final bound in range.groups([1, 2])) int.parse(bound ?? ''),
+  ];
+  return (from: from, below: below);
 }

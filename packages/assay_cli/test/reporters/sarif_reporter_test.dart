@@ -4,6 +4,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
+import '../support/json_values.dart';
 import '../support/results.dart';
 import '../support/sarif_structure.dart';
 
@@ -13,25 +14,22 @@ Map<String, Object?> _written(AssayResult result) =>
 
 /// The one run of [written], a document of the SARIF reporter.
 Map<String, Object?> _runOf(Map<String, Object?> written) =>
-    (written['runs']! as List<Object?>).single! as Map<String, Object?>;
+    jsonObject(jsonList(written['runs']).single);
 
 /// The run that the SARIF reporter writes for [result].
 Map<String, Object?> _run(AssayResult result) => _runOf(_written(result));
 
 /// The rule descriptors of [run].
 List<Map<String, Object?>> _rulesOf(Map<String, Object?> run) =>
-    (((run['tool']! as Map<String, Object?>)['driver']!
-                as Map<String, Object?>)['rules']!
-            as List<Object?>)
-        .cast();
+    jsonObjects(jsonObject(jsonObject(run['tool'])['driver'])['rules']);
 
 /// The results of [run].
 List<Map<String, Object?>> _resultsOf(Map<String, Object?> run) =>
-    (run['results']! as List<Object?>).cast();
+    jsonObjects(run['results']);
 
 /// The one invocation of [run].
 Map<String, Object?> _invocationOf(Map<String, Object?> run) =>
-    (run['invocations']! as List<Object?>).single! as Map<String, Object?>;
+    jsonObject(jsonList(run['invocations']).single);
 
 /// A result with a compile error, a blocking violation of a rule of assay,
 /// an advisory one, a blocking one of an SDK lint without a how-to-fix
@@ -196,7 +194,7 @@ void main() {
       final rules = _rulesOf(run);
 
       for (final result in _resultsOf(run).skip(1)) {
-        expect(rules[result['ruleIndex']! as int]['id'], result['ruleId']);
+        expect(rules[jsonInt(result['ruleIndex'])]['id'], result['ruleId']);
       }
     });
 
@@ -307,12 +305,9 @@ void main() {
             resultOf(files: [judged(file)], violations: [violationIn(file)]),
           ),
         ).single;
-        final location =
-            (result['locations']! as List<Object?>).single!
-                as Map<String, Object?>;
-        final physical = location['physicalLocation']! as Map<String, Object?>;
-        return (physical['artifactLocation']! as Map<String, Object?>)['uri']!
-            as String;
+        final location = jsonObject(jsonList(result['locations']).single);
+        final physical = jsonObject(location['physicalLocation']);
+        return jsonText(jsonObject(physical['artifactLocation'])['uri']);
       }
 
       expect(addressOf('lib/src/deep/a.dart'), 'lib/src/deep/a.dart');
@@ -458,10 +453,8 @@ void main() {
 
     /// The one location of [result].
     Map<String, Object?> physicalLocationOf(Map<String, Object?> result) {
-      final location =
-          (result['locations']! as List<Object?>).single!
-              as Map<String, Object?>;
-      return location['physicalLocation']! as Map<String, Object?>;
+      final location = jsonObject(jsonList(result['locations']).single);
+      return jsonObject(location['physicalLocation']);
     }
 
     test('refuses a level, a baseline state and a version the format does '
@@ -492,7 +485,7 @@ void main() {
       expect(
         sarifMismatches(
           changed((document) {
-            final runs = document['runs']! as List<Object?>;
+            final runs = jsonList(document['runs']);
             runs.add(runs.single);
           }),
         ),
@@ -503,7 +496,7 @@ void main() {
     test('refuses a tool without its driver, and a driver without its '
         'name or its rule descriptors', () {
       Map<String, Object?> toolOf(Map<String, Object?> document) =>
-          _runOf(document)['tool']! as Map<String, Object?>;
+          jsonObject(_runOf(document)['tool']);
 
       expect(sarifMismatches(changed((document) => toolOf(document).clear())), [
         contains('tool: has no `driver`'),
@@ -513,9 +506,7 @@ void main() {
           sarifMismatches(
             changed(
               (document) =>
-                  (toolOf(document)['driver']! as Map<String, Object?>).remove(
-                    field,
-                  ),
+                  jsonObject(toolOf(document)['driver']).remove(field),
             ),
           ),
           [contains('tool.driver: has no `$field`')],
@@ -536,8 +527,7 @@ void main() {
       expect(
         sarifMismatches(
           withDescriptor(
-            (rule) => (rule['defaultConfiguration']! as Map<String, Object?>)
-                .remove('level'),
+            (rule) => jsonObject(rule['defaultConfiguration']).remove('level'),
           ),
         ),
         [contains('rules[1].defaultConfiguration: has no `level`')],
@@ -545,8 +535,7 @@ void main() {
       expect(
         sarifMismatches(
           withDescriptor(
-            (rule) =>
-                (rule['properties']! as Map<String, Object?>)['tier'] = 'error',
+            (rule) => jsonObject(rule['properties'])['tier'] = 'error',
           ),
         ),
         [contains('rules[1].properties.tier: is none of')],
@@ -611,8 +600,7 @@ void main() {
         sarifMismatches(
           withResult(
             (result) =>
-                (physicalLocationOf(result)['region']!
-                        as Map<String, Object?>)['startLine'] =
+                jsonObject(physicalLocationOf(result)['region'])['startLine'] =
                     0,
           ),
         ),
@@ -621,10 +609,9 @@ void main() {
       expect(
         sarifMismatches(
           withResult(
-            (result) =>
-                (physicalLocationOf(result)['artifactLocation']!
-                        as Map<String, Object?>)['uri'] =
-                    'lib/my file.dart',
+            (result) => jsonObject(
+              physicalLocationOf(result)['artifactLocation'],
+            )['uri'] = 'lib/my file.dart',
           ),
         ),
         [contains('artifactLocation.uri: is not an address or a relative one')],

@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'fixtures.dart';
+import 'json_values.dart';
 
 /// The description of result schema version 1 that `assay_cli` ships.
 Map<String, Object?> readResultSchema() =>
@@ -75,23 +76,24 @@ void _check(
           found.add('$place: is not ${jsonEncode(argument)}');
         }
       case 'enum':
-        if (!(argument! as List).contains(value)) {
+        if (!jsonList(argument).contains(value)) {
           found.add('$place: is none of ${jsonEncode(argument)}');
         }
       case 'required':
         if (value is Map) {
-          for (final name in argument! as List) {
+          for (final name in jsonList(argument)) {
             if (!value.containsKey(name)) found.add('$place: has no `$name`');
           }
         }
       case 'properties':
         if (value is Map) {
-          for (final MapEntry(key: name, value: property)
-              in (argument! as Map<String, Object?>).entries) {
+          for (final MapEntry(key: name, value: property) in jsonObject(
+            argument,
+          ).entries) {
             if (!value.containsKey(name)) continue;
             _check(
               value[name],
-              property! as Map<String, Object?>,
+              jsonObject(property),
               root,
               '$place.$name',
               found,
@@ -101,13 +103,7 @@ void _check(
       case 'items':
         if (value is List) {
           for (final (index, item) in value.indexed) {
-            _check(
-              item,
-              argument! as Map<String, Object?>,
-              root,
-              '$place[$index]',
-              found,
-            );
+            _check(item, jsonObject(argument), root, '$place[$index]', found);
           }
         }
       case 'additionalProperties':
@@ -125,15 +121,15 @@ void _check(
           }
         }
       case 'minItems':
-        if (value is List && value.length < (argument! as int)) {
+        if (value is List && value.length < jsonInt(argument)) {
           found.add('$place: has fewer than $argument elements');
         }
       case 'maxItems':
-        if (value is List && value.length > (argument! as int)) {
+        if (value is List && value.length > jsonInt(argument)) {
           found.add('$place: has more than $argument elements');
         }
       case 'minimum':
-        if (value is num && value < (argument! as num)) {
+        if (value is num && value < jsonNumber(argument)) {
           found.add('$place: is less than $argument');
         }
       case 'format':
@@ -141,7 +137,7 @@ void _check(
           found.add('$place: is not ${_formats[argument]}');
         }
       case 'pattern':
-        if (value is String && !RegExp(argument! as String).hasMatch(value)) {
+        if (value is String && !RegExp(jsonText(argument)).hasMatch(value)) {
           found.add('$place: does not match $argument');
         }
       default:
@@ -186,9 +182,8 @@ Map<String, Object?> _resolve(Object? reference, Map<String, Object?> root) {
   if (reference is! String || !reference.startsWith(prefix)) {
     throw UnsupportedError('The check does not follow `$reference`.');
   }
-  final definitions = root[r'$defs']! as Map<String, Object?>;
-  return definitions[reference.substring(prefix.length)]!
-      as Map<String, Object?>;
+  final definitions = jsonObject(root[r'$defs']);
+  return jsonObject(definitions[reference.substring(prefix.length)]);
 }
 
 void _describe(
@@ -205,7 +200,7 @@ void _describe(
       resolved['properties'] as Map<String, Object?>? ?? const {};
   for (final MapEntry(key: name, value: described) in properties.entries) {
     final field = place.isEmpty ? name : '$place.$name';
-    var property = described! as Map<String, Object?>;
+    var property = jsonObject(described);
     if (property.containsKey(r'$ref')) {
       property = _resolve(property[r'$ref'], root);
     }

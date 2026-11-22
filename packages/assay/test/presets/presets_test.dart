@@ -130,7 +130,7 @@ void main() {
         expect(content, isNot(contains('include')));
         expect(_at(content, ['plugins']), hasLength(1));
         expect(
-          (_at(content, ['plugins', 'assay'])! as Map).keys,
+          _mapAt(content, ['plugins', 'assay']).keys,
           unorderedEquals(['version', 'diagnostics']),
         );
       });
@@ -153,7 +153,10 @@ void main() {
 
         expect(rulesOf(preset), isNotEmpty);
         expect(ruleMap, {for (final rule in rulesOf(preset)) rule: true});
-        expect((ruleMap! as Map).keys, rulesOf(preset));
+        expect(
+          _mapAt(content, ['plugins', 'assay', 'diagnostics']).keys,
+          rulesOf(preset),
+        );
       });
 
       test('switches on ${_sdkLintCounts[preset]} SDK lints, each named one '
@@ -243,11 +246,13 @@ void main() {
 
         expect(path, isA<String>());
         expect(
-          p.normalize(p.join(variantFile.parent.path, path! as String)),
+          p.normalize(
+            p.join(variantFile.parent.path, path is String ? path : ''),
+          ),
           p.normalize(assayRoot),
         );
         expect(
-          (_at(variant, ['plugins', 'assay'])! as Map).keys,
+          _mapAt(variant, ['plugins', 'assay']).keys,
           unorderedEquals(['path', 'diagnostics']),
         );
       });
@@ -399,7 +404,7 @@ plugins:
           "rule's default, and nothing else under the assay: key", () {
         expect(_at(content, ['assay']), hasLength(1));
         expect(
-          (_at(content, ['assay', 'rules'])! as Map).keys,
+          _mapAt(content, ['assay', 'rules']).keys,
           unorderedEquals([...limits.keys, ..._silentInTests]),
         );
       });
@@ -544,8 +549,8 @@ assay:
         'strict-inference': true,
         'strict-raw-types': true,
       });
-      expect(_at(strict, ['analyzer'])! as Map, hasLength(2));
-      expect((_at(recommended, ['analyzer'])! as Map).keys, ['errors']);
+      expect(_mapAt(strict, ['analyzer']), hasLength(2));
+      expect(_mapAt(recommended, ['analyzer']).keys, ['errors']);
     });
 
     test('switches on every SDK lint the recommended preset switches on, '
@@ -713,10 +718,17 @@ Object? _at(Map<String, Object?> options, List<String> keys) {
   return value;
 }
 
+/// The map that [options] holds at [keys], one key below the other.
+Map<String, Object?> _mapAt(Map<String, Object?> options, List<String> keys) =>
+    switch (_at(options, keys)) {
+      final Map<String, Object?> map => map,
+      final other => fail('`${keys.join('.')}` holds no map: $other'),
+    };
+
 /// Every SDK lint that [options] names under `linter.rules`, with what is
 /// written for it. A preset names its SDK lints in a map, one by one.
 Map<String, Object?> _sdkLintsOf(Map<String, Object?> options) =>
-    _at(options, ['linter', 'rules'])! as Map<String, Object?>;
+    _mapAt(options, ['linter', 'rules']);
 
 /// The SDK lints that [options] switches on.
 Set<String> _switchedOn(Map<String, Object?> options) => {

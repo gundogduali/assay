@@ -14,6 +14,7 @@ import 'package:test/test.dart';
 
 import '../support/configuration_marks.dart';
 import '../support/gate_runs.dart';
+import '../support/json_values.dart';
 import '../support/standard_analysis.dart';
 import '../support/temporary_project.dart';
 import '../support/throwaway_repository.dart';
@@ -102,7 +103,7 @@ String _expectBlocked(GateRunOutcome run) {
   final decision = _decisionOf(run);
   expect(decision.keys, ['decision', 'reason']);
   expect(decision, containsPair('decision', 'block'));
-  return decision['reason']! as String;
+  return jsonText(decision['reason']);
 }
 
 /// What the person is shown when the agent is released from a gate that
