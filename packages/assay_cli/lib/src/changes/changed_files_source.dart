@@ -26,6 +26,13 @@ abstract interface class ChangedFilesSource {
   /// so that every path the change touched is accounted for.
   List<String> deletedFiles();
 
+  /// The repositories below the project that are separate from the one the
+  /// project is in and that hold a change, each by the path of its
+  /// directory, in the order of the paths: a submodule, or a repository
+  /// nested in the project. No file inside one is among [changedFiles],
+  /// and none is judged; they are named so that it can be said.
+  List<String> separateRepositoriesWithChanges();
+
   /// The before-state of the file of the project at [file]: what the file
   /// was before the change under judgement. It can be asked for any file
   /// of the project, changed or not, the options file among them.

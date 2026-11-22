@@ -234,6 +234,12 @@ final class Gate {
       notDart: count(_NotJudgedBecause.notDart),
       withoutSource: count(_NotJudgedBecause.noSource),
       deleted: source.deletedFiles().length,
+      separateRepositories: [
+        for (final path in source.separateRepositoriesWithChanges())
+          // One in a directory that holds no source of the project holds
+          // nothing the gate would judge.
+          if (!project.isInDirectoryWithoutSource('$path/file')) path,
+      ],
     );
   }
 
@@ -500,6 +506,7 @@ final class _Changes {
     required this.notDart,
     required this.withoutSource,
     required this.deleted,
+    required this.separateRepositories,
   }) : _namedAs = namedAs;
 
   /// Where the changed files came from, which also answers what a file and
@@ -541,6 +548,11 @@ final class _Changes {
   /// How many files the change deleted.
   final int deleted;
 
+  /// The submodules and the nested repositories below the project that
+  /// hold a change, each by the path of its directory. Nothing in them is
+  /// judged, and they change no verdict.
+  final List<String> separateRepositories;
+
   /// Why each of [couldNotBeJudged] is not judged.
   List<CompileError> get notJudged => [
     for (final file in couldNotBeJudged)
@@ -568,7 +580,8 @@ final class _Changes {
 
   /// What a person is told of the changed files: where they came from, how
   /// many there are, how many of them are judged, and what the rest is.
-  /// Every changed file is in exactly one of the counts.
+  /// Every changed file is in exactly one of the counts. It closes with
+  /// the [separateRepositories], whose changes are in none of them.
   String get note {
     final all =
         judged.length +
@@ -577,7 +590,16 @@ final class _Changes {
         notDart +
         withoutSource +
         deleted;
-    if (all == 0) return 'Changed files: $from. None changed.';
+    final separate = switch (separateRepositories) {
+      [] => '',
+      [final one] =>
+        ' Changes in `$one` were not judged because it is a separate '
+            'repository.',
+      [...final most, final last] =>
+        ' Changes in ${most.map((path) => '`$path`').join(', ')} and '
+            '`$last` were not judged because each is a separate repository.',
+    };
+    if (all == 0) return 'Changed files: $from. None changed.$separate';
     final rest = [
       if (excluded > 0) '$excluded that the configuration excludes',
       if (notDart == 1) '1 that is no Dart file',
@@ -590,7 +612,7 @@ final class _Changes {
     ];
     return 'Changed files: $from. $all changed, ${judged.length} of them '
         'judged: the Dart files that the configuration does not exclude.'
-        '${rest.isEmpty ? '' : ' The rest: ${rest.join(', ')}.'}';
+        '${rest.isEmpty ? '' : ' The rest: ${rest.join(', ')}.'}$separate';
   }
 }
 

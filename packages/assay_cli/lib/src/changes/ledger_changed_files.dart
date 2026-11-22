@@ -55,6 +55,11 @@ final class LedgerChangedFiles implements ChangedFilesSource {
       if (!FileSystemEntity.isFileSync(_absolute(file.path))) file.path,
   ];
 
+  /// None: the ledger names the files the agent touched wherever they
+  /// are, also inside a repository of their own.
+  @override
+  List<String> separateRepositoriesWithChanges() => const [];
+
   /// What the ledger holds of the file at [file] before its first touch.
   /// A file the ledger does not hold was not changed as far as the ledger
   /// knows, so its before-state is the file as it is.

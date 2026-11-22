@@ -201,6 +201,49 @@ void main() {
     });
   });
 
+  group('gate --scope changed, where a submodule below the project holds '
+      'a change,', () {
+    test('judges nothing inside it, which changes no verdict, and says '
+        'below the console report and in the full report that the changes '
+        'in it were not judged because it is a separate '
+        'repository', () async {
+      final repository = await _repository({'.gitignore': '.dart_tool/\n'});
+      final shared = p.join(repository.root, 'lib', 'shared');
+      Directory(shared).createSync();
+      final submodule = ThrowawayRepository.at(shared)
+        ..write('inner.dart', assertionFixed)
+        ..commit();
+      repository
+        ..git(['add', 'lib/shared'])
+        ..commit('With a submodule');
+      observeSession(
+        projectRoot: repository.root,
+        session: _session,
+        now: () => theDayOfTheGate,
+        git: hermeticGit,
+      );
+      submodule.write('inner.dart', assertion);
+      const note =
+          'None changed. Changes in `lib/shared` were not judged because '
+          'it is a separate repository. ';
+
+      final run = await runGate(repository.root, [
+        '--scope',
+        'changed',
+        '--session',
+        _session,
+      ]);
+
+      expect(run.exitCode, 0);
+      expect(run.err, isEmpty);
+      expect(unbroken(run.out), contains('${note}Full report: $_report '));
+      expect(
+        unbroken(fullReportOf(repository.root, _report)),
+        contains('${note}Timings: '),
+      );
+    });
+  });
+
   group('gate --scope changed, run by hand in a repository in which no '
       'session was observed,', () {
     test('compares the working tree with the commit that is checked out, '

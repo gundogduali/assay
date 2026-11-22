@@ -32,8 +32,14 @@ final class GitProgram {
 /// content: one that was written again as it was, or that only became
 /// executable, is not a changed file.
 ///
+/// A repository below the project that is separate from the one the
+/// project is in, a submodule or a nested repository, is left out: no file
+/// inside it is a changed file. Which of them hold a change is said apart,
+/// see [separateRepositoriesWithChanges].
+///
 /// The source only reads. It never writes to the index, the working tree
-/// or a reference of the repository.
+/// or a reference of the repository, nor to those of a separate repository
+/// below the project.
 final class GitChangedFiles implements ChangedFilesSource {
   GitChangedFiles._(this._git, this._projectRoot, this.base);
 
@@ -110,6 +116,107 @@ final class GitChangedFiles implements ChangedFilesSource {
       ...gone.where((path) => !_isFile(path)),
     }.toList()..sort();
   }
+
+  /// The submodules and the nested repositories below the project in which
+  /// something changed.
+  ///
+  /// A submodule is an entry of the index that stands for a repository. It
+  /// holds a change when its working tree differs from the commit of it
+  /// that the session base holds: a file that was edited, added or
+  /// deleted in it, committed there or not. One that the session base does
+  /// not hold was added since, and holds a change with every file in it.
+  ///
+  /// A nested repository is a directory with a repository of its own that
+  /// the outer one does not track, and that git leaves out when it lists
+  /// the untracked files. There is no session base for it, so it holds a
+  /// change when its working tree differs from the commit that is checked
+  /// out in it: a commit made inside it during the session is not seen.
+  ///
+  /// Each is asked as the project itself is, with the same commands, which
+  /// only read. A repository that does not answer is taken to hold a
+  /// change: it is named rather than passed over.
+  @override
+  List<String> separateRepositoriesWithChanges() {
+    final commit = base.commit;
+    final found = <String>{};
+    for (final entry in _git.records(['ls-files', '-z', '--stage'])) {
+      final tab = entry.indexOf('\t');
+      if (entry.substring(0, tab).split(' ').first != _repositoryMode) continue;
+      final path = entry.substring(tab + 1);
+      final before = commit == null ? null : _repositoryAt(path, commit);
+      if (_holdsChanges(path, since: before ?? const SessionBase.noCommit())) {
+        found.add(path);
+      }
+    }
+    for (final entry in _git.records([
+      'ls-files',
+      '-z',
+      '--others',
+      '--exclude-standard',
+    ])) {
+      // Git names a nested repository as a directory, and nothing in it.
+      if (!entry.endsWith('/')) continue;
+      final path = entry.substring(0, entry.length - 1);
+      if (_holdsChanges(path)) found.add(path);
+    }
+    return found.toList()..sort();
+  }
+
+  /// The commit of the submodule at [path] that [commit] holds, as a
+  /// session base, or `null` when [commit] holds no submodule there.
+  SessionBase? _repositoryAt(String path, String commit) {
+    final entries = _git.records([
+      '--literal-pathspecs',
+      'ls-tree',
+      '-z',
+      commit,
+      '--',
+      path,
+    ]);
+    for (final entry in entries) {
+      final [mode, _, name] = entry
+          .substring(0, entry.indexOf('\t'))
+          .split(' ');
+      final isThePath = entry.substring(entry.indexOf('\t') + 1) == path;
+      if (isThePath && mode == _repositoryMode) return SessionBase.commit(name);
+    }
+    return null;
+  }
+
+  /// Whether the repository of its own at [path], a path relative to the
+  /// project root with forward slashes, holds a change since [since], and
+  /// without it since the commit that is checked out there. There is none
+  /// where [path] is no root of a working tree: a submodule that is not
+  /// checked out is an empty directory.
+  bool _holdsChanges(String path, {SessionBase? since}) {
+    final directory = p.joinAll([_projectRoot, ...p.posix.split(path)]);
+    final git = _git.inDirectory(directory);
+    final place = git.linesIfDone([
+      'rev-parse',
+      '--is-inside-work-tree',
+      '--show-cdup',
+    ]);
+    final isRoot =
+        place != null &&
+        place.firstOrNull == 'true' &&
+        place.skip(1).every((line) => line.isEmpty);
+    if (!isRoot) return false;
+    final source = GitChangedFiles._(
+      git,
+      directory,
+      since ?? _currentCommit(git),
+    );
+    try {
+      return source.changedFiles().isNotEmpty ||
+          source.deletedFiles().isNotEmpty ||
+          source.separateRepositoriesWithChanges().isNotEmpty;
+    } on GitFailure {
+      return true;
+    }
+  }
+
+  /// The mode git keeps for an entry that stands for another repository.
+  static const _repositoryMode = '160000';
 
   /// The paths that differ between the session base and the working tree:
   /// those git names as there, and those it names as gone.
@@ -245,6 +352,12 @@ final class _Git {
             in (program.environment ?? Platform.environment).entries)
           if (!_namesTheRepository.contains(key.toUpperCase())) key: value,
       };
+
+  _Git._(this._executable, this._directory, this._environment);
+
+  /// The same git, run in [directory].
+  _Git inDirectory(String directory) =>
+      _Git._(_executable, directory, _environment);
 
   /// The variables of the environment that tell git which repository it
   /// works on, and where in it. Git sets them for a program that it starts
