@@ -220,12 +220,18 @@ final class _Printed {
         // Whether the rule is on is what its mark says.
         if (parameter != RuleParameterSchema.enabled.name)
           if (verbose)
-            '      $parameter: ${jsonEncode(value.value)}  '
+            '      $parameter: ${_written(value.value)}  '
                 '${_style.dim(_origin(value))}'
           else if (!_isDefault(value, schema?.find(parameter)))
-            '      $parameter: ${jsonEncode(value.value)}',
+            '      $parameter: ${_written(value.value)}',
     ];
   }
+
+  /// The [value] of a rule parameter as it is printed: as an options file
+  /// writes it, and a limit that is none in words, since there is nothing
+  /// an options file writes for it.
+  static String _written(Object value) =>
+      value == const Limit.none() ? '$value' : jsonEncode(value);
 
   /// Whether [value] is the value [parameter] has when no project chooses
   /// one. Where the rule parameter is not known, it is whether no options

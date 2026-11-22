@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
@@ -322,6 +324,54 @@ analyzer:
       expect(
         (await _config(project, ['--verbose'])).out,
         contains('\n  Rule map  package:assay_lints/core.yaml\n'),
+      );
+    });
+
+    test('says of a limit rule that is on and was given no limit that it '
+        'has no limit, with --verbose, and prints nothing below it in the '
+        'summary', () async {
+      // No preset of assay leaves a limit rule without a limit, so the
+      // project has an `assay_lints` package of its own whose preset does.
+      final project = await temporaryProject({
+        'analysis_options.yaml': 'include: package:assay_lints/core.yaml\n',
+        'assay_lints/lib/core.yaml': '''
+plugins:
+  assay:
+    version: 0.1.0
+    diagnostics:
+      max_parameters: true
+''',
+        '.dart_tool/package_config.json': jsonEncode({
+          'configVersion': 2,
+          'packages': [
+            {
+              'name': 'assay_lints',
+              'rootUri': '../assay_lints/',
+              'packageUri': 'lib/',
+            },
+          ],
+        }),
+      });
+
+      final verbose = await _config(project, ['--verbose']);
+      final summary = await _config(project);
+
+      expect(
+        verbose.out,
+        contains(
+          '  + max_parameters                      advisory\n'
+          '      exclude: []  (default)\n'
+          '      max: no limit  (default)\n',
+        ),
+      );
+      expect(verbose.out, isNot(contains(': null')));
+      expect(
+        summary.out,
+        contains(
+          '\nRules  [1 on * 0 off * 23 not in the rule map]\n'
+          '  + max_parameters                      advisory\n'
+          '  - avoid_dynamic  ',
+        ),
       );
     });
 
