@@ -255,12 +255,16 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
   }
 
   /// The expression that is [value] and nothing more: [value] with the
-  /// parentheses around it and the cascades on it and, for a future, with
+  /// parentheses around it, the cascades on it and the `??` it is one side
+  /// of, which gives it or what stands in for it, and, for a future, with
   /// the calls on it and the `unawaited` that takes it.
   static Expression _whole(Expression value) {
     final outer = value.parent;
     return switch (outer) {
       ParenthesizedExpression() => _whole(outer),
+      BinaryExpression(:final operator)
+          when operator.type == TokenType.QUESTION_QUESTION =>
+        _whole(outer),
       CascadeExpression() when outer.target == value => _whole(outer),
       MethodInvocation()
           when outer.realTarget == value &&

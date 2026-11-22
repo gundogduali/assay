@@ -658,6 +658,27 @@ class Profile extends ScopedWidget {
       );
     });
 
+    test('a controller that is one side of ?? in the value that ??= assigns '
+        'to a field, in build and in a method of the class whose call is '
+        'left to a condition', () async {
+      expect(
+        await violationsIn('''
+  TextEditingController? other;
+
+  @override
+  Widget build(BuildContext context) {
+    ownController ??= find<TextEditingController?>() ?? TextEditingController();
+    other ??= _givenOrOwn();
+    return const SizedBox();
+  }
+
+  TextEditingController _givenOrOwn() =>
+      find<TextEditingController?>() ?? TextEditingController();
+'''),
+        isEmpty,
+      );
+    });
+
     test('a controller and a future that are assigned to a field inside an '
         'if statement', () async {
       expect(
