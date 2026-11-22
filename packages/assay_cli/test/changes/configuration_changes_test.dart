@@ -548,11 +548,39 @@ linter:
     });
 
     test('and none where only the case of a code or of a severity '
-        'differs, which the analyzer reads alike', () {
+        'differs, which the analyzer reads alike, nor between `ignore` '
+        'and `false`, which it reads as `ignore`', () {
       expect(
         _changes(
           before: withErrors('    unused_import: ignore\n'),
           after: withErrors('    UNUSED_IMPORT: Ignore\n'),
+        ),
+        isEmpty,
+      );
+      expect(
+        _changes(
+          before: withErrors('    unused_import: ignore\n'),
+          after: withErrors('    unused_import: false\n'),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('and none for a code in upper case over the same code in lower '
+        'case of an included file, which the analyzer keeps', () {
+      const sharedOptions =
+          'include:\n  - package:assay_lints/core.yaml\n  - shared.yaml\n';
+
+      expect(
+        _changes(
+          before: sharedOptions,
+          after:
+              '${sharedOptions}analyzer:\n  errors:\n'
+              '    UNUSED_IMPORT: ignore\n',
+          filesBefore: {
+            _inProject('shared.yaml'):
+                'analyzer:\n  errors:\n    unused_import: error\n',
+          },
         ),
         isEmpty,
       );

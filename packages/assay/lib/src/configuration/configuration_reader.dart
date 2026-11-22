@@ -155,8 +155,10 @@ final class _Reading {
       final included = _optionsOf(address, text);
       if (included == null) continue;
       (_included[file] ??= {}).add(address);
+      _analyzer.open();
       _applyIncludes(address, included, {...chain, address});
       _apply(address, included);
+      _analyzer.close();
     }
   }
 

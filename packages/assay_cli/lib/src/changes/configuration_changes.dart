@@ -14,12 +14,13 @@ import 'package:assay_cli/src/result/gate_details.dart';
 /// - `assay.exclude` and `analyzer.exclude`: the path globs of the paths
 ///   that nothing judges.
 /// - `analyzer.errors.<code>`: the severity that the options files give a
-///   diagnostic of the standard analysis, as written, in lower case, such
-///   as `error`, `warning`, `info` or `ignore`; `null` where they give it
-///   none.
+///   diagnostic of the standard analysis, as the analyzer takes it:
+///   `error`, `warning`, `info` or `ignore`; `null` where they give it
+///   none, which is also where a line takes away the one a preset gave.
 /// - `linter.rules.<lint>`: whether an SDK lint is switched on, `true` or
 ///   `false`, in whichever of the two forms of `linter.rules` it is named.
-///   A lint that no file names is off.
+///   A lint that no file names is off, and so is every lint of a section
+///   that a line drops for the analyzer.
 /// - `assay.rules.<rule>.<rule parameter>` for every rule parameter of
 ///   every rule, the two common ones among them: `enabled`, the switch
 ///   that turns a single rule off, and `exclude`.

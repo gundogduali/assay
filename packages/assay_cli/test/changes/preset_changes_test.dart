@@ -51,7 +51,32 @@ List<String> _changes({
   ];
 }
 
+/// The changes between a project that adopts the strict preset and the
+/// same project once its root options file holds [own] below the
+/// `include:` line, each as `<key>: <before> -> <after>`.
+List<String> _changesUnderStrict(String own) {
+  final adopts = 'include: ${Preset.strict.address}\n';
+  return [
+    for (final change in configurationChangesBetween(
+      _read(adopts),
+      _read('$adopts$own'),
+    ))
+      '${change.key}: ${change.before} -> ${change.after}',
+  ];
+}
+
 const _testDirectories = '[test/**, integration_test/**, test_driver/**]';
+
+/// The six severities that the recommended and the strict preset raise,
+/// each as the change it is when it is lost.
+const _sixSeveritiesLost = [
+  'analyzer.errors.avoid_dynamic_calls: warning -> null',
+  'analyzer.errors.cancel_subscriptions: warning -> null',
+  'analyzer.errors.discarded_futures: warning -> null',
+  'analyzer.errors.empty_catches: warning -> null',
+  'analyzer.errors.unawaited_futures: warning -> null',
+  'analyzer.errors.use_build_context_synchronously: warning -> null',
+];
 
 void main() {
   group('the changes between two configurations, where the project moved '
@@ -148,6 +173,56 @@ void main() {
 
       expect(limit.before, 6);
       expect(limit.after, isNull);
+    });
+  });
+
+  group('the changes between two configurations, where one line of the '
+      "project's own file takes away what the strict preset set,", () {
+    test('name every SDK lint of the preset as switched off under a '
+        '`linter.rules` that is a word, which drops them all for the '
+        'analyzer', () {
+      final changes = _changesUnderStrict('linter:\n  rules: none\n');
+
+      expect(changes, hasLength(198));
+      expect(
+        changes,
+        contains('linter.rules.unawaited_futures: true -> false'),
+      );
+      expect(changes, everyElement(endsWith(': true -> false')));
+      expect(changes, everyElement(startsWith('linter.rules.')));
+    });
+
+    test('name the six severities of the preset as lost under an '
+        '`analyzer.errors` that is a word, which leaves the six lints at '
+        'the severity of an info', () {
+      expect(
+        _changesUnderStrict('analyzer:\n  errors: none\n'),
+        _sixSeveritiesLost,
+      );
+    });
+
+    test('name one SDK lint as switched off where its value is a number, '
+        'and one severity as lost where its value is none', () {
+      expect(_changesUnderStrict('linter:\n  rules:\n    avoid_print: 5\n'), [
+        'linter.rules.avoid_print: true -> false',
+      ]);
+      expect(
+        _changesUnderStrict('analyzer:\n  errors:\n    empty_catches: nope\n'),
+        ['analyzer.errors.empty_catches: warning -> null'],
+      );
+    });
+
+    test('name nothing where a line has no effect for the analyzer: a '
+        'section with nothing written, a lint named with no value, a code '
+        'in upper case over the one of the preset', () {
+      for (final own in [
+        'linter:\n  rules:\n',
+        'linter:\n  rules:\n    avoid_print:\n',
+        'analyzer:\n  errors:\n',
+        'analyzer:\n  errors:\n    EMPTY_CATCHES: ignore\n',
+      ]) {
+        expect(_changesUnderStrict(own), isEmpty, reason: own);
+      }
     });
   });
 }

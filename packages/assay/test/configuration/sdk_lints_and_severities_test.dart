@@ -134,6 +134,124 @@ linter:
       expect(configuration.sdkLints, isEmpty);
     });
 
+    test('are dropped by a `linter.rules` that is a word or a number, as '
+        'the analyzer drops them: one line takes away what a preset '
+        'switched on', () {
+      for (final written in ['none', '5']) {
+        final configuration = _read(
+          'include: $_core\nlinter:\n  rules: $written\n',
+          files: {
+            _core: '$_corePreset\nlinter:\n  rules:\n    avoid_print: true\n',
+          },
+        );
+
+        expect(configuration.sdkLints, isEmpty, reason: written);
+      }
+    });
+
+    test('have a lint off whose value is neither `true`, `false` nor a '
+        'severity, as the analyzer takes no such entry, and say that the '
+        'file which wrote it decides', () {
+      final shared = {
+        'file:///project/shared.yaml':
+            'linter:\n  rules:\n    avoid_print: true\n',
+      };
+      for (final written in ['5', '1.5', '[warning]']) {
+        final configuration = _read(
+          'include: shared.yaml\nlinter:\n  rules:\n    avoid_print: $written\n',
+          files: shared,
+        );
+
+        expect(
+          configuration.sdkLints['avoid_print']?.value ?? false,
+          isFalse,
+          reason: written,
+        );
+      }
+      expect(
+        _sdkLintsOf(
+          _read(
+            'include: shared.yaml\nlinter:\n  rules:\n    avoid_print: 5\n',
+            files: shared,
+          ),
+        ),
+        ['avoid_print: false ($_root)'],
+      );
+    });
+
+    test('keep the lint of an included file where a file names it and '
+        'writes no value', () {
+      final configuration = _read(
+        'include: shared.yaml\nlinter:\n  rules:\n    avoid_print:\n',
+        files: {
+          'file:///project/shared.yaml':
+              'linter:\n  rules:\n    avoid_print: true\n',
+        },
+      );
+
+      expect(_sdkLintsOf(configuration), [
+        'avoid_print: true (file:///project/shared.yaml)',
+      ]);
+    });
+
+    test('are replaced whole where a list of names meets a map that holds '
+        'more than `true` and `false`: the analyzer merges the two forms '
+        'only with a map of switches', () {
+      final listOverSeverities = _read(
+        'include: shared.yaml\nlinter:\n  rules:\n    - unawaited_futures\n',
+        files: {
+          'file:///project/shared.yaml':
+              'linter:\n  rules:\n    avoid_print: warning\n',
+        },
+      );
+      final noValueOverList = _read(
+        'include: shared.yaml\nlinter:\n  rules:\n    avoid_print:\n',
+        files: {
+          'file:///project/shared.yaml':
+              'linter:\n  rules:\n    - avoid_print\n    - unawaited_futures\n',
+        },
+      );
+
+      expect(_sdkLintsOf(listOverSeverities), [
+        'unawaited_futures: true ($_root)',
+      ]);
+      expect(_sdkLintsOf(noValueOverList), ['avoid_print: false ($_root)']);
+    });
+
+    test('take, of two entries whose names differ in case only, the one '
+        'written last, as the analyzer does', () {
+      final configuration = _read(
+        'include: shared.yaml\nlinter:\n  rules:\n    Avoid_Print: false\n',
+        files: {
+          'file:///project/shared.yaml':
+              'linter:\n  rules:\n    avoid_print: true\n',
+        },
+      );
+
+      expect(_sdkLintsOf(configuration), ['avoid_print: false ($_root)']);
+    });
+
+    test('are merged file by file as the analyzer merges them: what a file '
+        'drops is dropped of the files it includes, and not of a file '
+        'that is included beside it', () {
+      final configuration = _read(
+        'include: [first.yaml, second.yaml]\n',
+        files: {
+          'file:///project/first.yaml':
+              'linter:\n  rules:\n    avoid_print: true\n',
+          'file:///project/second.yaml':
+              'include: odd.yaml\n'
+              'linter:\n  rules:\n    unawaited_futures: true\n',
+          'file:///project/odd.yaml': 'linter: 5\n',
+        },
+      );
+
+      expect(_sdkLintsOf(configuration), [
+        'avoid_print: true (file:///project/first.yaml)',
+        'unawaited_futures: true (file:///project/second.yaml)',
+      ]);
+    });
+
     test('are named in lower case', () {
       expect(_sdkLintsOf(_read('linter:\n  rules:\n    - Avoid_Print\n')), [
         'avoid_print: true ($_root)',
@@ -206,9 +324,9 @@ analyzer:
       ]);
     });
 
-    test('have their code and their severity in lower case, and keep a '
-        'severity that is no text as it is written, since the analyzer '
-        'reads `false` as `ignore`', () {
+    test('have their code and their severity in lower case, and are '
+        '`ignore` where `false` is written, which the analyzer reads as '
+        'that', () {
       final configuration = _read('''
 analyzer:
   errors:
@@ -218,8 +336,88 @@ analyzer:
 
       expect(_severitiesOf(configuration), [
         'unused_import: ignore ($_root)',
-        'dead_code: false ($_root)',
+        'dead_code: ignore ($_root)',
       ]);
+    });
+
+    test('are dropped by an `analyzer.errors` or an `analyzer` that is '
+        'written and is no map, as the analyzer drops them: one line '
+        'takes away what a preset raised', () {
+      for (final own in [
+        'analyzer:\n  errors: none\n',
+        'analyzer:\n  errors: 5\n',
+        'analyzer:\n  errors: []\n',
+        'analyzer: 5\n',
+        'analyzer: []\n',
+      ]) {
+        final configuration = _read(
+          'include: $_core\n$own',
+          files: {
+            _core:
+                '$_corePreset\nanalyzer:\n  errors:\n'
+                '    empty_catches: warning\n',
+          },
+        );
+
+        expect(configuration.analyzerErrors, isEmpty, reason: own);
+      }
+    });
+
+    test('stay as the included file gives them under an `analyzer.errors` '
+        'or an `analyzer` with nothing written, and under an empty map', () {
+      for (final own in [
+        'analyzer:\n  errors:\n',
+        'analyzer:\n  errors: {}\n',
+        'analyzer:\n',
+        'analyzer:\n  errors:\n    empty_catches:\n',
+      ]) {
+        final configuration = _read(
+          'include: shared.yaml\n$own',
+          files: {
+            'file:///project/shared.yaml':
+                'analyzer:\n  errors:\n    empty_catches: warning\n',
+          },
+        );
+
+        expect(_severitiesOf(configuration), [
+          'empty_catches: warning (file:///project/shared.yaml)',
+        ], reason: own);
+      }
+    });
+
+    test('give a code no severity where the value written last for it is '
+        'none the analyzer knows, which takes the included one away', () {
+      for (final written in ['nope', '5', 'true', '[ignore]']) {
+        final configuration = _read(
+          'include: shared.yaml\n'
+          'analyzer:\n  errors:\n    empty_catches: $written\n',
+          files: {
+            'file:///project/shared.yaml':
+                'analyzer:\n  errors:\n    empty_catches: warning\n',
+          },
+        );
+
+        expect(configuration.analyzerErrors, isEmpty, reason: written);
+      }
+    });
+
+    test('take, of two entries whose codes differ in case only, the one '
+        'written first, as the analyzer does: a code in upper case does '
+        'not override the included one in lower case', () {
+      final overIncluded = _read(
+        'include: shared.yaml\n'
+        'analyzer:\n  errors:\n    EMPTY_CATCHES: ignore\n',
+        files: {
+          'file:///project/shared.yaml':
+              'analyzer:\n  errors:\n    empty_catches: warning\n',
+        },
+      );
+      final alone = _read('analyzer:\n  errors:\n    EMPTY_CATCHES: ignore\n');
+
+      expect(_severitiesOf(overIncluded), [
+        'empty_catches: warning (file:///project/shared.yaml)',
+      ]);
+      expect(_severitiesOf(alone), ['empty_catches: ignore ($_root)']);
     });
 
     test('leave out what is no single value', () {
@@ -231,6 +429,36 @@ analyzer:
 ''');
 
       expect(configuration.analyzerErrors, isEmpty);
+    });
+  });
+
+  group('the path globs of `analyzer.exclude`', () {
+    const shared = {
+      'file:///project/shared.yaml': 'analyzer:\n  exclude: ["build/**"]\n',
+    };
+    List<String> excludedBy(String own) => [
+      for (final declared in _read(
+        'include: shared.yaml\n$own',
+        files: shared,
+      ).analyzerExclude)
+        '${declared.pattern} (${declared.file})',
+    ];
+
+    test('are those of every file, each with the file it is written in', () {
+      expect(excludedBy('analyzer:\n  exclude: ["gen/**", "build/**"]\n'), [
+        'build/** (file:///project/shared.yaml)',
+        'gen/** ($_root)',
+        'build/** ($_root)',
+      ]);
+    });
+
+    test('are dropped by an `analyzer.exclude` or an `analyzer` that is '
+        'written and is no list or map, as the analyzer drops them', () {
+      expect(excludedBy('analyzer:\n  exclude: none\n'), isEmpty);
+      expect(excludedBy('analyzer: 5\n'), isEmpty);
+      expect(excludedBy('analyzer:\n  exclude:\n'), [
+        'build/** (file:///project/shared.yaml)',
+      ]);
     });
   });
 
