@@ -20,16 +20,15 @@ final _now = DateTime.utc(2026, 11, 22, 10);
 const _session = 'abc123';
 
 /// The input Claude Code gives the hook after the tool [tool] ran on the
-/// file at [file] with [toolInput], in the session [session].
+/// file at [file] with [toolInput], in the session [_session].
 String _hookInput(
   String tool,
   String file,
   Map<String, Object?> toolInput, {
   Map<String, Object?>? toolResponse,
-  String session = _session,
 }) => jsonEncode({
-  'session_id': session,
-  'transcript_path': '/Users/someone/.claude/projects/p/$session.jsonl',
+  'session_id': _session,
+  'transcript_path': '/Users/someone/.claude/projects/p/$_session.jsonl',
   'cwd': p.dirname(file),
   'permission_mode': 'default',
   'hook_event_name': 'PostToolUse',
@@ -42,14 +41,12 @@ String _hookInput(
 
 /// The hook input after the agent wrote [content] to the new file at
 /// [file].
-String _newFile(String file, String content, {String session = _session}) =>
-    _hookInput(
-      'Write',
-      file,
-      {'content': content},
-      toolResponse: {'filePath': file, 'type': 'create'},
-      session: session,
-    );
+String _newFile(String file, String content) => _hookInput(
+  'Write',
+  file,
+  {'content': content},
+  toolResponse: {'filePath': file, 'type': 'create'},
+);
 
 /// A rule that fails the test that judges with it.
 final class _NeverJudges extends Rule {
