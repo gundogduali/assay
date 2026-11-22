@@ -120,8 +120,9 @@ final class _Composer {
       for (final section in _sections())
         if (_passes) section.onlyNew(delivered) else section,
     ].where((section) => section.items.isNotEmpty).toList();
+    final counts = _counts();
     final head = [
-      _headLine(),
+      _headLine(counts),
       _next(anythingNew: sections.isNotEmpty),
     ].join('\n');
     final foot = [
@@ -149,6 +150,7 @@ final class _Composer {
       message: GateMessage(
         text: [head, ...texts, foot].join('\n\n'),
         deliver: !_passes || sections.isNotEmpty,
+        counts: counts,
       ),
       delivered: delivered.adding([
         for (final section in sections)
@@ -160,9 +162,15 @@ final class _Composer {
   /// The length of what stands between two parts of the text.
   static const _blankLine = 2;
 
-  String _headLine() {
+  /// The first line: the verdict, the scope and [counts].
+  String _headLine(String counts) {
     final verdict = _passes ? 'PASS' : 'FAIL';
     final scope = _atTurnEnd ? 'changed files' : 'project';
+    return 'assay gate: $verdict - scope: $scope - $counts';
+  }
+
+  /// What was judged and what was found, each as a count, in one line.
+  String _counts() {
     final errors = parts.configurationErrors.length;
     final notJudged = parts.files.where(_failsWhenNotCompiling).length;
     final counts = errors > 0
@@ -190,7 +198,7 @@ final class _Composer {
             else
               _count(parts.files.length, 'file'),
           ];
-    return 'assay gate: $verdict - scope: $scope - ${counts.join(', ')}';
+    return counts.join(', ');
   }
 
   /// The one statement of what to do next.

@@ -5,6 +5,8 @@ library;
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
+import '../support/gate_inputs.dart';
+
 void main() {
   group('the notice of a gate that could not run', () {
     test('says so in its first line with the reason, then that the change '
@@ -120,6 +122,62 @@ void main() {
           lessThan(personNoticeBudget),
         );
       }
+    });
+  });
+
+  group('the notice of a gate that still fails in the state the agent was '
+      'last blocked in', () {
+    final outcome = decideGate(
+      gateInput(
+        files: [judged('lib/a.dart'), notJudged('lib/b.dart')],
+        changedFiles: ['lib/a.dart', 'lib/b.dart'],
+        violations: [violationIn('lib/a.dart'), advisoryIn('lib/a.dart')],
+        compileErrors: [compileErrorIn('lib/b.dart')],
+      ),
+    );
+
+    test('says so in its first line with the counts of the first line of '
+        'the message of the gate, then that the agent stopped without '
+        'changing anything since it was last told, then where the full '
+        'report is', () {
+      final notice = stillFailingNotice(outcome);
+
+      expect(
+        notice,
+        'assay gate: STILL FAILING - 1 blocking, 1 advisory, 1 file not '
+        'judged, 2 changed files\n'
+        'The agent stopped without changing anything since it was last '
+        'told what fails, and was not held again.\n'
+        'Full report: $reportPath',
+      );
+      expect(
+        outcome.message.text.split('\n').first,
+        'assay gate: FAIL - scope: changed files - 1 blocking, 1 advisory, '
+        '1 file not judged, 2 changed files',
+      );
+    });
+
+    test('counts the configuration errors where the gate fails on '
+        'those', () {
+      final notice = stillFailingNotice(
+        decideGate(gateInput(configurationErrors: [configurationError])),
+      );
+
+      expect(
+        notice.split('\n').first,
+        'assay gate: STILL FAILING - 1 configuration error, nothing is '
+        'judged reliably',
+      );
+    });
+
+    test('is three lines, far below the budget of a notice, and holds '
+        'nothing of the message the agent was given', () {
+      final notice = stillFailingNotice(outcome);
+
+      expect(notice.split('\n'), hasLength(3));
+      expect(notice.length, lessThan(personNoticeBudget ~/ 3));
+      expect(notice, isNot(contains('avoid_dynamic')));
+      expect(notice, isNot(contains('Next:')));
     });
   });
 

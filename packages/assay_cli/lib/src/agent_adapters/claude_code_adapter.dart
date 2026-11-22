@@ -194,6 +194,15 @@ final class ClaudeCodeAdapter implements AgentAdapter {
     });
   }
 
+  /// The answer when the agent is released from a gate that still fails:
+  /// the JSON object that holds [toPerson] as its [_forPerson] field and
+  /// nothing else, with the exit code 0. It has no decision, so nothing in
+  /// it keeps the agent from stopping, and no field that reaches the
+  /// agent: the agent was given the message of the gate when it was
+  /// blocked.
+  @override
+  HookAnswer released(String toPerson) => _printed({_forPerson: toPerson});
+
   /// The answer when the gate could not run: the JSON object that holds
   /// [toPerson] as its [_forPerson] field and nothing else, with the exit
   /// code 0. Nothing in it keeps the agent from stopping, and nothing in

@@ -9,7 +9,8 @@ import 'package:meta/meta.dart';
 /// the agent's hook at session start becomes a [SessionStart], the input
 /// of its hook after an edit becomes a [FileTouch], the input of its
 /// turn-end hook becomes a [TurnEnd], and the result of the gate, or what
-/// the person is told when the gate could not run, becomes a [HookAnswer].
+/// the person is told when the agent is released from a gate that still
+/// fails or the gate could not run, becomes a [HookAnswer].
 /// It reads no file and judges nothing, and neither the gate nor the
 /// session ledger knows anything of the protocol: every detail of it is in
 /// the adapter.
@@ -39,6 +40,14 @@ abstract interface class AgentAdapter {
   /// answered: a gate that fails still holds the agent, and a gate that
   /// passes still lets it stop.
   HookAnswer answerTo(AssayResult result, {String? toPerson});
+
+  /// The answer when the agent is released from a gate that still fails:
+  /// one that lets the agent stop, hands it nothing more, and shows
+  /// [toPerson] to the person. The gate has judged and fails in the state
+  /// the agent was last blocked in: the agent was given the message then
+  /// and has changed nothing since. Whether that is so is the gate's to
+  /// say; the adapter only gives the answer its form.
+  HookAnswer released(String toPerson);
 
   /// The answer when the gate could not run: one that lets the agent stop,
   /// hands it nothing, and shows [toPerson] to the person. Nothing was

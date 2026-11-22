@@ -5,6 +5,7 @@
 /// handed.
 library;
 
+import 'package:assay_cli/src/gate/gate_decision.dart';
 import 'package:assay_cli/src/session/hook_log.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 
@@ -38,6 +39,22 @@ String couldNotRunNotice(String reason, {String? next}) {
       : '${oneLine.substring(0, room - _cut.length).trimRight()}$_cut';
   return '$_couldNotRunHead$said\n$rest';
 }
+
+/// The notice of a gate that still fails, with [outcome], in the state the
+/// agent was last blocked in: the agent was released, and this is what the
+/// person is shown in place of a block.
+///
+/// Its first line says that the gate still fails, with the counts of the
+/// first line of the message of the gate. Its second line says why the
+/// agent was let go: it stopped without changing anything since it was
+/// last told what fails, so telling it again would change nothing. Its
+/// third line names the full report, which holds what fails; the message
+/// itself was given to the agent and is not said again.
+String stillFailingNotice(GateOutcome outcome) =>
+    'assay gate: STILL FAILING - ${outcome.message.counts}\n'
+    'The agent stopped without changing anything since it was last told '
+    'what fails, and was not held again.\n'
+    'Full report: ${outcome.reportPath}';
 
 /// The notice of a session that was not observed from its start, whose
 /// first observation is [observation]: its session base can be later than

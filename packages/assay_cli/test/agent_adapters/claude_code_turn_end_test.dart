@@ -77,6 +77,23 @@ AssayResult _passing({bool delivered = false}) {
 
 void main() {
   group('what the agent adapter of Claude Code answers at turn end', () {
+    test('when the agent is released from a gate that still fails: exit '
+        'code 0 and a JSON object that holds the notice for the person '
+        'and nothing else, so that nothing blocks the stop and the agent '
+        'is handed nothing more', () {
+      const notice =
+          'assay gate: STILL FAILING - 1 blocking, 0 advisory, 1 changed '
+          'file\n'
+          'The agent stopped without changing anything.\n'
+          'Full report: .dart_tool/assay/reports/gate-changed-s-abc123.txt';
+
+      final answer = _adapter.released(notice);
+
+      expect(answer.exitCode, 0);
+      expect(answer.err, isEmpty);
+      expect(_jsonOf(answer), {'systemMessage': notice});
+    });
+
     test('to a gate that fails: exit code 0 and a JSON object that blocks '
         'the stop with the message as its reason, so that the agent does '
         'not stop and sees the message', () {

@@ -173,6 +173,22 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
       );
     });
 
+    test('holds the counts of its head line by themselves, for a notice '
+        'that names them without the verdict and the scope', () {
+      expect(
+        decideGate(everything).message.counts,
+        '1 blocking, 1 advisory, 1 file not judged, 2 baseline entries '
+        'added, 2 new suppressions, 2 configuration changes, 2 '
+        'whole-project results, 2 changed files',
+      );
+      expect(
+        decideGate(
+          gateInput(configurationErrors: [configurationError]),
+        ).message.counts,
+        '1 configuration error, nothing is judged reliably',
+      );
+    });
+
     test('says what to do about every way in which the gate fails', () {
       expect(
         text.split('\n')[1],

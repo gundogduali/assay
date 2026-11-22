@@ -428,7 +428,11 @@ final class ResultBaseline {
 @immutable
 final class GateMessage {
   /// Creates a message.
-  const GateMessage({required this.text, required this.deliver});
+  const GateMessage({
+    required this.text,
+    required this.deliver,
+    required this.counts,
+  });
 
   /// The most characters a message has: about 8,000. The hook protocol of
   /// an agent caps the text a hook hands to the model, and cuts what is over
@@ -442,6 +446,12 @@ final class GateMessage {
   /// gate passes and nothing is new since the earlier gate runs of the
   /// session: the agent then stops.
   final bool deliver;
+
+  /// The counts of the first line of [text] by themselves, without the
+  /// verdict and the scope before them: what was judged and what was
+  /// found, such as `1 blocking, 0 advisory, 1 changed file`. A notice for
+  /// the person names them. The result schema does not carry them apart.
+  final String counts;
 }
 
 /// What only the gate knows of a result: why it fails, what the baseline
