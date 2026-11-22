@@ -177,8 +177,13 @@ final class Gate {
   /// They come from git where the project is in a repository: what differs
   /// from the session base of [session], which [observation] holds, and
   /// from the commit that is checked out where there is no session base.
-  /// Where git has nothing to say about the project they come from the
-  /// session ledger of [session].
+  /// Where git has nothing to say about the project, and had nothing to
+  /// say when the session was first observed, they come from the session
+  /// ledger of [session].
+  ///
+  /// Throws a [GitFailure] when git has nothing to say about the project
+  /// of a session that has a session base: git answered for the session
+  /// before, and the session ledger is not taken in its place.
   _Changes _changesOf(
     Project project,
     Configuration configuration,
@@ -307,6 +312,23 @@ final class Gate {
         '`$repository`, but git has nothing to say about this project, and '
         'no session is known whose session ledger could say instead. '
         '$_seeWhy',
+      );
+    }
+    if (sessionBase != null) {
+      // Git answered when the session was first observed, and the change
+      // is what differs from what it gave then. The session ledger knows
+      // less than git did, so it would let pass what git would name.
+      final base = switch (sessionBase.commit) {
+        final commit? => 'the session base ${_short(commit)}',
+        null => 'a session base in a repository with no commit',
+      };
+      throw GitFailure(
+        'The changed files cannot be read from git: the session `$session` '
+        'has $base, which git gave when the session was first observed, and '
+        'git has nothing to say about this project now, '
+        '${repository == null ? 'where there is no `.git` any more' : 'although there is a `.git` at `$repository`'}. '
+        'The session ledger does not stand in for it: it does not see a '
+        'file that a shell command wrote. $_seeWhy',
       );
     }
     final ledger = 'the session ledger of the session `$session`';

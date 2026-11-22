@@ -324,7 +324,8 @@ void main() {
     }, testOn: '!windows');
 
     test('falls back to the session ledger where there is a `.git` and '
-        'git gives no answer about the project, and says so plainly: on '
+        'git has given no answer about the project since the session was '
+        'first observed, and says so plainly: on '
         'standard error, below the console report and in the full '
         'report', () async {
       final repository = await _repository();
@@ -367,6 +368,56 @@ void main() {
         unbroken(run.out),
         contains('assay gate * core * 5 rules * 1 changed file '),
       );
+    });
+
+    test('exits with 3, and does not fall back to the session ledger, '
+        'where the session has a session base and git no longer answers: '
+        'the turn-end hook does not pass by a ledger that holds less than '
+        'git knew', () async {
+      final repository = await _repository();
+      final base = repository.currentCommit;
+      // Git answers: the session gets its session base, and the ledger a
+      // file with nothing in it that fails.
+      recordFileTouch(
+        projectRoot: repository.root,
+        touch: FileTouch(
+          session: _session,
+          file: p.join(repository.root, 'lib', 'clean.dart'),
+          change: const FileWritten(
+            content: 'int one() => 1;\n',
+            existedBefore: true,
+          ),
+        ),
+        now: () => theDayOfTheGate,
+        git: hermeticGit,
+      );
+      // A violation the ledger does not see, and git would.
+      repository.write('lib/changing.dart', assertion);
+      const noGit = GitProgram(executable: 'no-such-git-program');
+
+      final hook = await runGate(
+        repository.root,
+        ['--agent', 'claude-code'],
+        input: claudeCodeTurnEndInput(),
+        git: noGit,
+      );
+      final byHand = await runGate(repository.root, _ofSession, git: noGit);
+
+      final error =
+          'assay could not run: The changed files cannot be read from git: '
+          'the session `abc123` has the session base ${_short(base)}, which '
+          'git gave when the session was first observed, and git has '
+          'nothing to say about this project now, although there is a '
+          '`.git` at `${p.join(repository.root, '.git')}`. The session '
+          'ledger does not stand in for it: it does not see a file that a '
+          'shell command wrote. Run `git status` in the project to see '
+          'why.\n';
+      expect(hook.exitCode, 3);
+      expect(hook.out, isEmpty);
+      expect(hook.err, error);
+      expect(byHand.exitCode, 3);
+      expect(byHand.out, isEmpty);
+      expect(byHand.err, error);
     });
 
     test('exits with 3 where there is a `.git`, git gives no answer and '
