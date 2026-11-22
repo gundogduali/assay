@@ -41,6 +41,7 @@ export 'src/rules/no_equal_branches.dart';
 export 'src/rules/no_magic_number.dart';
 export 'src/rules/no_placeholder_implementation.dart';
 export 'src/rules/no_trivial_assertion.dart';
+export 'src/rules/setstate_after_await.dart';
 export 'src/rules/suppression_requires_justification.dart';
 export 'src/rules/test_requires_assertion.dart';
 export 'src/suppression/suppression.dart';
