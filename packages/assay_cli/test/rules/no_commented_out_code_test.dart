@@ -655,6 +655,25 @@ void start() {}
       expect(violations, isEmpty);
     });
 
+    test('a comment that nests deeper than a parser can follow: a sum of '
+        'thousands of terms, type arguments thousands deep and thousands '
+        'of signs before a number', () async {
+      final violations = await violationsOf(
+        rule,
+        [
+          'void run() {}',
+          '// total = ${'1 + ' * 5000}1;',
+          '',
+          '// ${'List<' * 5000}int${'>' * 5000} values;',
+          '',
+          '// total = ${'-' * 20000}1;',
+          '',
+        ].join('\n'),
+      );
+
+      expect(violations, isEmpty);
+    });
+
     test('a block comment in which a frame of stars stands before '
         'the code', () async {
       final violations = await violationsOf(rule, '''

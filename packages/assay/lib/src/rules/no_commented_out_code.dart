@@ -196,13 +196,13 @@ final class _CodePieces {
   /// follow it with only blank lines between, up to the one that closes the
   /// last bracket, if the whole is code then.
   int? endOfCodeFrom(int start) {
-    if (isDartCode(_comments[start].text)) return start;
+    if (DartReading.of(_comments[start].text).isCode) return start;
     final end = _closingRunAfter(start);
     if (end == null) return null;
     final joined = [
       for (var index = start; index <= end; index++) _comments[index].text,
     ].join(_blankLine);
-    return isDartCode(joined) ? end : null;
+    return DartReading.of(joined).isCode ? end : null;
   }
 
   /// The index of the first run after the one at [start] with which no

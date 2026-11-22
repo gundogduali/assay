@@ -1,12 +1,40 @@
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:meta/meta.dart';
 
-/// Whether [text], what a comment says, is Dart code and nothing else.
-bool isDartCode(String text) =>
-    _codeEnd.hasMatch(text) &&
-    !_proseMark.hasMatch(text) &&
-    (_isStatements(text) || _isDeclarations(text) || _isMembers(text));
+/// What reading the text of a comment as Dart came to.
+@immutable
+final class DartReading {
+  const DartReading._({required this.isCode, this.endedBy});
+
+  /// Reads [text], what a comment says.
+  ///
+  /// A text that cannot be read is no code. One that nests deeper than the
+  /// parser, or the walk over what it parsed, can follow ends them with an
+  /// error, as a sum of thousands of terms does; whatever they throw for one
+  /// text says only that this text was not read, and is kept in [endedBy].
+  factory DartReading.of(String text) {
+    if (!_codeEnd.hasMatch(text) || _proseMark.hasMatch(text)) {
+      return const DartReading._(isCode: false);
+    }
+    try {
+      return DartReading._(
+        isCode:
+            _isStatements(text) || _isDeclarations(text) || _isMembers(text),
+      );
+    } on Object catch (error) {
+      return DartReading._(isCode: false, endedBy: error);
+    }
+  }
+
+  /// Whether the text is Dart code and nothing else.
+  final bool isCode;
+
+  /// What ended the reading before it was through, or `null` when the text
+  /// was read to its end.
+  final Object? endedBy;
+}
 
 /// Every statement, declaration, directive and class member ends with one
 /// of these, so a text without them is not parsed at all.
