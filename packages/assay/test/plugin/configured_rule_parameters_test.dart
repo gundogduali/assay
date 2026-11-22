@@ -15,34 +15,24 @@ void main() {
   const dynamicVariable = 'dynamic value = 1;\n';
   const jsonMap = 'Map<String, dynamic> decoded = {};\n';
 
-  /// Runs [body] in a project whose root options file is [options].
-  ///
-  /// The project has the `assay_lints` package among its packages, so that
-  /// it can include the `core` preset as `package:assay_lints/core.yaml`; the
-  /// file there holds [preset], which is the shipped preset unless given.
-  /// With [withPresetPackage] false the project has no such package. [files]
-  /// holds the text of further options files, each by its path relative to
-  /// the directory above the project root.
+  /// Runs [body] in [project], once its files are written.
   Future<void> inProject(
-    String options,
-    Future<void> Function(AnalyzerHost host) body, {
-    String? preset,
-    bool withPresetPackage = true,
-    Map<String, String> files = const {},
-  }) => inAnalyzerHost(
+    _Project project,
+    Future<void> Function(AnalyzerHost host) body,
+  ) => inAnalyzerHost(
     const AvoidDynamic(),
     parameters: ConfiguredRuleParameters(ruleRegistry),
     (host) async {
-      if (withPresetPackage) {
-        host.shipPreset('core', preset ?? _shippedCorePreset());
+      if (project.withPresetPackage) {
+        host.shipPreset('core', project.preset ?? _shippedCorePreset());
       }
-      for (final MapEntry(key: path, value: text) in files.entries) {
+      for (final MapEntry(key: path, value: text) in project.files.entries) {
         host.newFile(
           '${p.posix.dirname(host.testPackageRootPath)}/$path',
           text,
         );
       }
-      host.writeOptions(options);
+      host.writeOptions(project.options);
       await body(host);
     },
   );
@@ -50,23 +40,26 @@ void main() {
   group('the plugin adapter, bound to the assay: key,', () {
     test('reports a rule that the adopted preset switches on, under the '
         "rule's default parameters", () async {
-      await inProject('include: package:assay_lints/core.yaml\n', (host) async {
-        expect(await host.violationsAt('lib/a.dart', dynamicVariable), [
-          isNotNull,
-        ]);
-        expect(await host.violationsAt('lib/b.dart', jsonMap), isEmpty);
-      });
+      await inProject(
+        const _Project('include: package:assay_lints/core.yaml\n'),
+        (host) async {
+          expect(await host.violationsAt('lib/a.dart', dynamicVariable), [
+            isNotNull,
+          ]);
+          expect(await host.violationsAt('lib/b.dart', jsonMap), isEmpty);
+        },
+      );
     });
 
     test('reports nothing for a rule the project switched off, in any '
         'file', () async {
       await inProject(
-        '''
+        const _Project('''
 include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {enabled: false}
-''',
+'''),
         (host) async {
           for (final path in ['lib/a.dart', 'lib/src/b.dart', 'test/c.dart']) {
             expect(await host.violationsAt(path, dynamicVariable), isEmpty);
@@ -78,11 +71,11 @@ assay:
     test('reports nothing in a file that assay.exclude covers, and still '
         'reports beside it', () async {
       await inProject(
-        '''
+        const _Project('''
 include: package:assay_lints/core.yaml
 assay:
   exclude: ["lib/legacy/**"]
-''',
+'''),
         (host) async {
           expect(
             await host.violationsAt('lib/legacy/old.dart', dynamicVariable),
@@ -99,12 +92,12 @@ assay:
     test("reports nothing in a file that the rule's own exclude covers, and "
         'still reports beside it', () async {
       await inProject(
-        '''
+        const _Project('''
 include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {exclude: ["lib/interop/**"]}
-''',
+'''),
         (host) async {
           expect(
             await host.violationsAt('lib/interop/ffi.dart', dynamicVariable),
@@ -122,13 +115,13 @@ assay:
         'package below the project root as well: a directory that holds a '
         'pubspec', () async {
       await inProject(
-        '''
+        const _Project('''
 include: package:assay_lints/core.yaml
 assay:
   exclude: ["generated/**"]
   rules:
     avoid_dynamic: {exclude: ["test/**"]}
-''',
+'''),
         (host) async {
           host.newFile(
             '${host.testPackageRootPath}/packages/member/pubspec.yaml',
@@ -161,22 +154,25 @@ assay:
 
     test('reports nothing in a generated file, which assay.exclude covers '
         'by default', () async {
-      await inProject('include: package:assay_lints/core.yaml\n', (host) async {
-        expect(
-          await host.violationsAt('lib/model.g.dart', dynamicVariable),
-          isEmpty,
-        );
-      });
+      await inProject(
+        const _Project('include: package:assay_lints/core.yaml\n'),
+        (host) async {
+          expect(
+            await host.violationsAt('lib/model.g.dart', dynamicVariable),
+            isEmpty,
+          );
+        },
+      );
     });
 
     test('hands the rule a rule parameter that the project sets', () async {
       await inProject(
-        '''
+        const _Project('''
 include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {allow_json_maps: false}
-''',
+'''),
         (host) async {
           expect(await host.violationsAt('lib/a.dart', jsonMap), hasLength(1));
         },
@@ -185,8 +181,10 @@ assay:
 
     test('hands the rule a rule parameter that the preset sets', () async {
       await inProject(
-        'include: package:assay_lints/core.yaml\n',
-        preset: _presetThatForbidsJsonMaps,
+        const _Project(
+          'include: package:assay_lints/core.yaml\n',
+          preset: _presetThatForbidsJsonMaps,
+        ),
         (host) async {
           expect(await host.violationsAt('lib/a.dart', jsonMap), hasLength(1));
         },
@@ -211,8 +209,10 @@ assay:
         'compares it with the preset the assay_lints package of the project '
         'ships, which the analyzer resolves for it', () async {
       await inProject(
-        'include: ../presets/core.yaml\n',
-        files: {'presets/core.yaml': _developmentVariantOfCore()},
+        _Project(
+          'include: ../presets/core.yaml\n',
+          files: {'presets/core.yaml': _developmentVariantOfCore()},
+        ),
         (host) async {
           final configuration = await configurationIn(host);
 
@@ -228,13 +228,15 @@ assay:
         'for a development variant in a project without the assay_lints '
         'package', () async {
       await inProject(
-        'include: [package:assay_lints/core.yaml, ../config/core.yaml]\n',
-        files: {
-          'config/core.yaml': _developmentVariantOfCore().replaceFirst(
-            'avoid_dynamic: true',
-            'avoid_dynamic: false',
-          ),
-        },
+        _Project(
+          'include: [package:assay_lints/core.yaml, ../config/core.yaml]\n',
+          files: {
+            'config/core.yaml': _developmentVariantOfCore().replaceFirst(
+              'avoid_dynamic: true',
+              'avoid_dynamic: false',
+            ),
+          },
+        ),
         (host) async {
           final configuration = await configurationIn(host);
 
@@ -245,9 +247,11 @@ assay:
         },
       );
       await inProject(
-        'include: ../presets/core.yaml\n',
-        withPresetPackage: false,
-        files: {'presets/core.yaml': _developmentVariantOfCore()},
+        _Project(
+          'include: ../presets/core.yaml\n',
+          withPresetPackage: false,
+          files: {'presets/core.yaml': _developmentVariantOfCore()},
+        ),
         (host) async {
           final configuration = await configurationIn(host);
 
@@ -263,13 +267,12 @@ assay:
   group('the plugin adapter, on a configuration error,', () {
     test("falls back to the preset's value for the entry in error", () async {
       await inProject(
-        '''
+        const _Project('''
 include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {allow_json_maps: sometimes}
-''',
-        preset: _presetThatForbidsJsonMaps,
+''', preset: _presetThatForbidsJsonMaps),
         (host) async {
           expect(await host.violationsAt('lib/a.dart', jsonMap), hasLength(1));
         },
@@ -279,12 +282,12 @@ assay:
     test("falls back to the rule's default where no preset sets the entry in "
         'error', () async {
       await inProject(
-        '''
+        const _Project('''
 include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {allow_json_maps: sometimes}
-''',
+'''),
         (host) async {
           expect(await host.violationsAt('lib/a.dart', jsonMap), isEmpty);
           expect(
@@ -305,7 +308,9 @@ assay:
         'exclude: lib',
       ]) {
         await inProject(
-          'include: package:assay_lints/core.yaml\nassay:\n  $assay\n',
+          _Project(
+            'include: package:assay_lints/core.yaml\nassay:\n  $assay\n',
+          ),
           (host) async {
             expect(
               await host.violationsAt('lib/a.dart', dynamicVariable),
@@ -319,12 +324,12 @@ assay:
 
     test('still applies the entries beside the one in error', () async {
       await inProject(
-        '''
+        const _Project('''
 include: package:assay_lints/core.yaml
 assay:
   rules:
     avoid_dynamic: {enabled: false, max: 3}
-''',
+'''),
         (host) async {
           expect(
             await host.violationsAt('lib/a.dart', dynamicVariable),
@@ -336,7 +341,9 @@ assay:
 
     test('still reports where the include: cannot be read, so that no rule '
         'map is known to assay', () async {
-      await inProject('include: ../presets/missing.yaml\n', (host) async {
+      await inProject(const _Project('include: ../presets/missing.yaml\n'), (
+        host,
+      ) async {
         expect(
           await host.violationsAt('lib/a.dart', dynamicVariable),
           hasLength(1),
@@ -347,13 +354,15 @@ assay:
     test('judges under the development variant of a preset, included by '
         'path, as under the preset', () async {
       await inProject(
-        '''
+        _Project(
+          '''
 include: ../presets/core.yaml
 assay:
   rules:
     avoid_dynamic: {allow_json_maps: false, exclude: ["lib/interop/**"]}
 ''',
-        files: {'presets/core.yaml': _developmentVariantOfCore()},
+          files: {'presets/core.yaml': _developmentVariantOfCore()},
+        ),
         (host) async {
           expect(await host.violationsAt('lib/a.dart', jsonMap), hasLength(1));
           expect(
@@ -381,7 +390,7 @@ plugins:
         'include: package:assay_lints/core.yaml\n$entry',
         entry,
       ]) {
-        await inProject(options, files: {'config/core.yaml': entry}, (
+        await inProject(_Project(options, files: {'config/core.yaml': entry}), (
           host,
         ) async {
           expect(
@@ -397,14 +406,16 @@ plugins:
         'preset that a development variant is compared with cannot be '
         'read: the project has no assay_lints package', () async {
       await inProject(
-        '''
+        _Project(
+          '''
 include: ../presets/core.yaml
 assay:
   rules:
     avoid_dynamic: {exclude: ["lib/interop/**"]}
 ''',
-        withPresetPackage: false,
-        files: {'presets/core.yaml': _developmentVariantOfCore()},
+          withPresetPackage: false,
+          files: {'presets/core.yaml': _developmentVariantOfCore()},
+        ),
         (host) async {
           expect(
             await host.violationsAt('lib/a.dart', dynamicVariable),
@@ -420,7 +431,7 @@ assay:
 
     test('still reports in a project with no assay: key and no preset, '
         'where only the analyzer switched the rule on', () async {
-      await inProject('', (host) async {
+      await inProject(const _Project(''), (host) async {
         expect(
           await host.violationsAt('lib/a.dart', dynamicVariable),
           hasLength(1),
@@ -431,6 +442,32 @@ assay:
 }
 
 /// The `core` preset as the `assay_lints` package ships it.
+/// The project of a test: its root options file is [options], and it has
+/// the `assay_lints` package among its packages, so that it can include the
+/// `core` preset as `package:assay_lints/core.yaml`.
+final class _Project {
+  const _Project(
+    this.options, {
+    this.preset,
+    this.withPresetPackage = true,
+    this.files = const {},
+  });
+
+  /// The text of the root options file.
+  final String options;
+
+  /// What the file of the `core` preset in the `assay_lints` package holds:
+  /// the shipped preset when it is `null`.
+  final String? preset;
+
+  /// Whether the project has the `assay_lints` package among its packages.
+  final bool withPresetPackage;
+
+  /// The text of further options files, each by its path relative to the
+  /// directory above the project root.
+  final Map<String, String> files;
+}
+
 String _shippedCorePreset() => File(
   p.join(workspacePackages()[Preset.package] ?? '', 'lib', 'core.yaml'),
 ).readAsStringSync();
