@@ -190,6 +190,42 @@ int height(bool tall) => tall
       ]);
     });
 
+    test('identical branches under a condition that tests a variable they '
+        'use, when every name means the same declaration in each, and '
+        'branches that each declare the same variables', () async {
+      final violations = await violationsOf(rule, '''
+String text(Object value) => value is int ? value.toString() : value.toString();
+
+int total(List<int> values, bool fast) {
+  if (fast) {
+    var sum = 0;
+    for (final value in values) {
+      sum += value;
+    }
+    return sum;
+  } else {
+    var sum = 0;
+    for (final value in values) {
+      sum += value;
+    }
+    return sum;
+  }
+}
+
+List<int> doubled(List<int> values, bool fast) => fast ? values.map((value) => value * 2).toList() : values.map((value) => value * 2).toList();
+''');
+
+      expect(violations, [
+        reportedAt(1, 30, 'value is int ? value.toString() : value.toString()'),
+        reportedAt(4, 3, 'if (fast)'),
+        reportedAt(
+          19,
+          51,
+          'fast ? values.map((value) => value * 2).toList() : values.map((value) => value * 2).toList()',
+        ),
+      ]);
+    });
+
     test('an if/else element of a collection whose two elements are '
         'identical', () async {
       final violations = await violationsOf(rule, '''
@@ -406,6 +442,41 @@ String name(int count) {
 
       expect(violations, isEmpty);
     });
+
+    test(
+      'branches of the same tokens in which a name means another declaration '
+      'in each, because the condition tests the type of a variable: a '
+      'method and an operator of two extensions',
+      () async {
+        final violations = await violationsOf(rule, '''
+extension on Object {
+  String describe() => 'object';
+
+  String operator [](int index) => 'object';
+}
+
+extension on int {
+  String describe() => 'int';
+
+  String operator [](int index) => 'int';
+}
+
+String label(Object value) => value is int ? value.describe() : value.describe();
+
+String mark(Object value) => value is int ? value[0] : value[0];
+
+String labelOf(Object value) {
+  if (value is int) {
+    return value.describe();
+  } else {
+    return value.describe();
+  }
+}
+''');
+
+        expect(violations, isEmpty);
+      },
+    );
   });
 
   group("no_equal_branches, in assay's engine,", () {
