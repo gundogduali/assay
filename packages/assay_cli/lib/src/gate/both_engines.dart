@@ -194,12 +194,13 @@ final class BothEnginesRun {
   /// error, nor on no file.
   bool get ran => second != null;
 
-  /// Whether an engine of the run is responsible for the rule named
-  /// [rule], switched on or not. Where the engines [ran] one of them is,
-  /// whatever the name: assay's own engine for the rules of assay, and the
-  /// standard analysis command for every other name, which is an SDK lint
-  /// or a warning of the analyzer's own.
-  bool judgesRule(String rule) => ran;
+  /// Whether an engine of the run is responsible for a rule, switched on
+  /// or not: what a run tells the baseline of each rule by its name. Where
+  /// the engines [ran] one of them is, whatever the name: assay's own
+  /// engine for the rules of assay, and the standard analysis command for
+  /// every other name, which is an SDK lint or a warning of the analyzer's
+  /// own.
+  bool judgesRule(String _) => ran;
 
   /// The merged analysis result. The violations of assay's rules are those
   /// of assay's own engine, and what the second engine returns is added:
