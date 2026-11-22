@@ -1,5 +1,6 @@
 /// The command-line host of assay: its own engine, the result it builds, the
-/// reporters, the baseline and the commands; and for the gate the second engine, the
+/// reporters, the baseline and the commands, with the two merges by which
+/// `init` sets a project up; and for the gate the second engine, the
 /// decision with its message, the per-session store with the moment a
 /// session was first observed, the changed files from git, the session
 /// ledger with the command that records in it and the changed files it
@@ -32,6 +33,7 @@ export 'src/gate/gate_reports.dart';
 export 'src/gate/gate_run.dart';
 export 'src/gate/person_notice.dart';
 export 'src/gate/told_record.dart';
+export 'src/init/preset_adoption.dart';
 export 'src/ledger/baseline_mark.dart';
 export 'src/ledger/configuration_mark.dart';
 export 'src/ledger/file_touch.dart';
