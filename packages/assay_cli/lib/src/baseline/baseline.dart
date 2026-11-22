@@ -222,9 +222,11 @@ final class BaselineException implements Exception {
 /// The time [at] as a growth record carries it: in UTC, to the second, such
 /// as `2026-11-20T12:00:00Z`.
 String growthTimeText(DateTime at) {
+  const digitsOfAYear = 4;
   final utc = at.toUtc();
   String two(int value) => '$value'.padLeft(2, '0');
-  return '${'${utc.year}'.padLeft(4, '0')}-${two(utc.month)}-${two(utc.day)}'
+  final year = '${utc.year}'.padLeft(digitsOfAYear, '0');
+  return '$year-${two(utc.month)}-${two(utc.day)}'
       'T${two(utc.hour)}:${two(utc.minute)}:${two(utc.second)}Z';
 }
 

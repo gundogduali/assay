@@ -126,12 +126,14 @@ final class NoCommentedOutCode extends Rule {
   static String? _textOf(String lexeme) {
     if (lexeme.startsWith('///') || lexeme.startsWith('/**')) return null;
     if (!lexeme.startsWith(_blockStart)) return lexeme.substring(2);
-    return lexeme.length >= 4 && lexeme.endsWith('*/')
-        ? lexeme.substring(2, lexeme.length - 2)
+    return lexeme.length >= _blockStart.length + _blockEnd.length &&
+            lexeme.endsWith(_blockEnd)
+        ? lexeme.substring(_blockStart.length, lexeme.length - _blockEnd.length)
         : null;
   }
 
   static const _blockStart = '/*';
+  static const _blockEnd = '*/';
 
   /// The index of the comment that ends the piece of code which starts with
   /// the comment at [start] of [comments], or `null` when no code starts

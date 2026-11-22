@@ -29,6 +29,37 @@ const _tested = ['packages/assay', 'packages/assay_cli', 'tool/corpus_harness'];
 
 const _skipFormat = '--skip-format';
 
+/// The exit code of a call with an argument the script does not know.
+const _wrongUsage = 64;
+
+/// The steps of a leg, in their order; the formatting is among them when
+/// [checksFormat] says so.
+List<_Step> _stepsOf({required bool checksFormat}) => [
+  _Step('resolve the dependencies', ['pub', 'get']),
+  if (checksFormat)
+    _Step('check the formatting', [
+      'format',
+      '--output=none',
+      '--set-exit-if-changed',
+      ..._formatted,
+    ]),
+  _Step('run the standard analysis command', ['analyze', '--fatal-infos']),
+  for (final package in _tested)
+    _Step('run the tests of $package', [
+      'test',
+      '--exclude-tags',
+      'end_to_end',
+    ], directory: package),
+  _Step('run the end-to-end tests', [
+    'test',
+    '--tags',
+    'end_to_end',
+    '--reporter',
+    'expanded',
+  ], directory: 'packages/assay_cli'),
+  _Step('validate the corpus', ['run', 'corpus_harness:corpus', 'validate']),
+];
+
 Future<void> main(List<String> arguments) async {
   final unknown = arguments.where((argument) => argument != _skipFormat);
   if (unknown.isNotEmpty) {
@@ -36,36 +67,12 @@ Future<void> main(List<String> arguments) async {
       'Unknown argument: ${unknown.join(' ')}\n'
       'Usage: dart tool/leg.dart [$_skipFormat]',
     );
-    exitCode = 64;
+    exitCode = _wrongUsage;
     return;
   }
 
   final root = File.fromUri(Platform.script).parent.parent.path;
-  final steps = [
-    _Step('resolve the dependencies', ['pub', 'get']),
-    if (!arguments.contains(_skipFormat))
-      _Step('check the formatting', [
-        'format',
-        '--output=none',
-        '--set-exit-if-changed',
-        ..._formatted,
-      ]),
-    _Step('run the standard analysis command', ['analyze', '--fatal-infos']),
-    for (final package in _tested)
-      _Step('run the tests of $package', [
-        'test',
-        '--exclude-tags',
-        'end_to_end',
-      ], directory: package),
-    _Step('run the end-to-end tests', [
-      'test',
-      '--tags',
-      'end_to_end',
-      '--reporter',
-      'expanded',
-    ], directory: 'packages/assay_cli'),
-    _Step('validate the corpus', ['run', 'corpus_harness:corpus', 'validate']),
-  ];
+  final steps = _stepsOf(checksFormat: !arguments.contains(_skipFormat));
 
   stdout.writeln('A leg of the SDK matrix on Dart ${Platform.version}');
   final leg = Stopwatch()..start();
@@ -127,5 +134,7 @@ final class _Step {
   }
 }
 
-String _seconds(Duration time) =>
-    '${(time.inMilliseconds / 1000).toStringAsFixed(1)} s';
+String _seconds(Duration time) {
+  final seconds = time.inMilliseconds / Duration.millisecondsPerSecond;
+  return '${seconds.toStringAsFixed(1)} s';
+}

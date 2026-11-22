@@ -104,10 +104,14 @@ final class _Printed {
 
   /// What a line of the head, and of the excluded paths, starts with: the
   /// label, as wide as the widest one, and two spaces.
-  String _labelled(String label) => '  ${_style.dim(label.padRight(8))}  ';
+  String _labelled(String label) =>
+      '  ${_style.dim(label.padRight(_widestLabel))}  ';
+
+  /// The width of the widest label.
+  static const _widestLabel = 8;
 
   /// The width of what [_labelled] returns, without its colour.
-  static const _labelWidth = 12;
+  static const int _labelWidth = _widestLabel + 4;
 
   @override
   String toString() {

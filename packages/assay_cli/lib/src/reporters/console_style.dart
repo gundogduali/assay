@@ -176,6 +176,13 @@ enum ConsoleStyle {
   static String count(int count, String noun) =>
       count == 1 ? '1 $noun' : '$count ${noun}s';
 
+  /// The first characters of the name of [commit]: enough to tell it by.
+  static String shortCommit(String commit) => commit.length <= _shortCommit
+      ? commit
+      : commit.substring(0, _shortCommit);
+
+  static const _shortCommit = 12;
+
   String _paint(String text, String code) =>
       colour ? '\x1B[${code}m$text\x1B[0m' : text;
 }

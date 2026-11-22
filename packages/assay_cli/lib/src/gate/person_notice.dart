@@ -66,9 +66,12 @@ String stillFailingNotice(GateOutcome outcome) =>
 /// the session were not judged. Its second line says how to avoid it. The
 /// gate judges all the same, against the session base it has.
 String firstSeenLateNotice(SessionObservation observation) {
-  final at = observation.firstObserved.toUtc().toIso8601String();
-  // The date and the time of day to the second, as a person reads them.
-  final moment = '${at.substring(0, 10)} ${at.substring(11, 19)} UTC';
+  // The date and the time of day to the second, as a person reads them:
+  // what stands before and after the `T`, without the parts of a second.
+  final [day, time] = observation.firstObserved.toUtc().toIso8601String().split(
+    'T',
+  );
+  final moment = '$day ${time.split('.').first} UTC';
   final by = switch (observation.firstObservedBy) {
     SessionObserver.turnEnd => ', by the turn-end hook',
     SessionObserver.afterEdit => ', by the hook after an edit',

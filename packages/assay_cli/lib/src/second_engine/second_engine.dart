@@ -247,7 +247,11 @@ final class SecondEngine {
   /// quotes around it and the space after it. No operating system counts
   /// more for it: where the length is counted in characters, a character
   /// is one byte or more.
-  static int _bytesOf(String argument) => utf8.encode(argument).length + 3;
+  static int _bytesOf(String argument) =>
+      utf8.encode(argument).length + _quotesAndSpace;
+
+  /// The two quotes around an argument and the space after it.
+  static const _quotesAndSpace = 3;
 
   /// Runs the command once in [project] on [paths], or on the whole project
   /// when there are none, and returns the one line of its report. The run

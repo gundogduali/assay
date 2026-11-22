@@ -330,7 +330,7 @@ final class ConsoleReporter implements Reporter {
         final removed => '$removed entries that no longer match',
       }}',
       if (since != null)
-        '  added since the previous commit ${_short(since.commit)}: '
+        '  added since the previous commit ${ConsoleStyle.shortCommit(since.commit)}: '
             '${since.added == 0 ? 'none' : _entries(since.added)}'
       else if (baseline.growth.isEmpty)
         '  growth records: none'
@@ -365,10 +365,6 @@ final class ConsoleReporter implements Reporter {
   /// [count] entries, as `1 entry` or `3 entries`.
   static String _entries(int count) =>
       count == 1 ? '1 entry' : '$count entries';
-
-  /// The first characters of the name of [commit]: enough to tell it by.
-  static String _short(String commit) =>
-      commit.length <= 12 ? commit : commit.substring(0, 12);
 
   /// The block of the entries added to the baseline, each under its growth
   /// record, or `null` when there is none: those the change added, at turn
@@ -535,7 +531,12 @@ final class ConsoleReporter implements Reporter {
 
   /// What a line starts with that stands below the name in a row whose
   /// place is [width] wide.
-  static String _below(int width) => ' ' * (width + 6);
+  static String _below(int width) => ' ' * (width + _besideThePlace);
+
+  /// The characters of a row before its name that are not its place: two
+  /// spaces, the mark and a space before the place, and two spaces after
+  /// it.
+  static const _besideThePlace = 6;
 }
 
 /// The rules that are violated, each with what is said once for it.

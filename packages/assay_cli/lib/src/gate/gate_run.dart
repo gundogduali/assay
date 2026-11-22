@@ -678,7 +678,7 @@ final class Gate {
         source: fromGit,
         from: switch ((sessionBase, fromGit.base.commit)) {
           (_?, final commit?) =>
-            'from git, compared with the session base ${_short(commit)} of '
+            'from git, compared with the session base ${ConsoleStyle.shortCommit(commit)} of '
                 'the session `$session`',
           (_?, null) =>
             'from git, in a repository that had no commit when the session '
@@ -686,7 +686,7 @@ final class Gate {
                 'changed',
           (null, final commit?) =>
             'from git, compared with the commit that is checked out, '
-                '${_short(commit)}, as $whose',
+                '${ConsoleStyle.shortCommit(commit)}, as $whose',
           (null, null) =>
             'from git, in a repository with no commit, so every file counts '
                 'as changed, as $whose',
@@ -716,7 +716,7 @@ final class Gate {
       // is what differs from what it gave then. The session ledger knows
       // less than git did, so it would let pass what git would name.
       final base = switch (sessionBase.commit) {
-        final commit? => 'the session base ${_short(commit)}',
+        final commit? => 'the session base ${ConsoleStyle.shortCommit(commit)}',
         null => 'a session base in a repository with no commit',
       };
       throw GitFailure(
@@ -745,10 +745,6 @@ final class Gate {
   }
 
   static const _seeWhy = 'Run `git status` in the project to see why.';
-
-  /// The first characters of the name of [commit]: enough to tell it by.
-  static String _short(String commit) =>
-      commit.length <= 12 ? commit : commit.substring(0, 12);
 
   /// The `.git` of the repository the directory [root] looks to be in: the
   /// nearest one at or above it, or `null` when there is none. It says

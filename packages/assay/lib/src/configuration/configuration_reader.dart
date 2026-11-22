@@ -816,10 +816,13 @@ const StringListRuleParameter _excludeList = RuleParameterSchema.exclude;
 /// to be a misspelling of it: at most a quarter of the candidate's letters
 /// differ, and never fewer than two are allowed. `null` when none is.
 String? _closestTo(String name, Iterable<String> candidates) {
+  const lettersForOneDifference = 4;
+  const alwaysAllowed = 2;
   String? closest;
   var closestDistance = 0;
   for (final candidate in candidates) {
-    final allowed = candidate.length ~/ 4 < 2 ? 2 : candidate.length ~/ 4;
+    final byLength = candidate.length ~/ lettersForOneDifference;
+    final allowed = byLength < alwaysAllowed ? alwaysAllowed : byLength;
     final distance = _editDistance(name, candidate);
     if (distance > allowed) continue;
     if (closest == null || distance < closestDistance) {

@@ -227,7 +227,7 @@ final class _MeasureCommand extends _CorpusCommand {
       corpusTasks: valid.tasks.length,
     );
     final context = harness.provider.pathContext;
-    final fileName = '$date-${state.substring(0, 12)}.md';
+    final fileName = '$date-${state.substring(0, _stateInFileName)}.md';
     final folder = context.join(root, CorpusLayout.measurements);
     harness.provider.getFolder(folder).create();
     harness.provider
@@ -244,8 +244,14 @@ final class _MeasureCommand extends _CorpusCommand {
     return HarnessExitCodes.done;
   }
 
+  /// How many characters of the corpus state the name of a measurement
+  /// file carries: enough to tell the state by.
+  static const _stateInFileName = 12;
+
+  static const _digitsOfAYear = 4;
+
   static String _day(DateTime time) =>
-      '${'${time.year}'.padLeft(4, '0')}-'
+      '${'${time.year}'.padLeft(_digitsOfAYear, '0')}-'
       '${'${time.month}'.padLeft(2, '0')}-'
       '${'${time.day}'.padLeft(2, '0')}';
 }

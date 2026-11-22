@@ -80,6 +80,9 @@ final _nameInDirectory = RegExp(r'^[a-z0-9]+([._-][a-z0-9]+)*$');
 final _className = RegExp(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$');
 final _publishedFingerprint = RegExp(r'^[0-9a-f]{64}$');
 final _date = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
+/// The groups of [_date]: the year, the month and the day.
+const _partsOfDate = [1, 2, 3];
 final _running = RegExp(r'^[1-9][0-9]*$');
 
 final class _Reader {
@@ -677,7 +680,7 @@ final class _Fields {
     final match = value is String ? _date.firstMatch(value) : null;
     if (match != null) {
       final [year, month, day] = [
-        for (final part in match.groups([1, 2, 3])) int.parse(part ?? ''),
+        for (final part in match.groups(_partsOfDate)) int.parse(part ?? ''),
       ];
       final date = DateTime.utc(year, month, day);
       if (date.year == year && date.month == month && date.day == day) {
