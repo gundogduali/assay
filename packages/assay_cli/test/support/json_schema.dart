@@ -134,32 +134,55 @@ final class _Check {
   /// In which way [value] does not match what [keyword] says of it with
   /// [argument], or `null` when it matches.
   static String? _mismatchOf(String keyword, Object? argument, Object? value) {
-    final mismatches = switch (keyword) {
-      'type' => !_isOfOneType(value, argument),
-      'const' => value != argument,
-      'enum' => !jsonList(argument).contains(value),
-      'minItems' => value is List && value.length < jsonInt(argument),
-      'maxItems' => value is List && value.length > jsonInt(argument),
-      'minimum' => value is num && value < jsonNumber(argument),
-      'format' => value is String && !_isOfFormat(value, argument),
-      'pattern' =>
-        value is String && !RegExp(jsonText(argument)).hasMatch(value),
-      _ => throw UnsupportedError(
-        'The check does not know the keyword `$keyword`.',
-      ),
-    };
-    if (!mismatches) return null;
-    return switch (keyword) {
-      'type' => 'is not of type ${_typesOf(argument).join(' or ')}',
-      'const' => 'is not ${jsonEncode(argument)}',
-      'enum' => 'is none of ${jsonEncode(argument)}',
-      'minItems' => 'has fewer than $argument elements',
-      'maxItems' => 'has more than $argument elements',
-      'minimum' => 'is less than $argument',
-      'format' => 'is not ${_formats[argument]}',
-      _ => 'does not match $argument',
-    };
+    final known =
+        _keywords[keyword] ??
+        (throw UnsupportedError(
+          'The check does not know the keyword `$keyword`.',
+        ));
+    return known.mismatches(value, argument) ? known.said(argument) : null;
   }
+
+  /// The keywords that say something of a value by itself, each with
+  /// whether a value does not match its argument, and with what is said of
+  /// a value that does not.
+  static final Map<String, _Keyword> _keywords = {
+    'type': (
+      mismatches: (value, type) => !_isOfOneType(value, type),
+      said: (type) => 'is not of type ${_typesOf(type).join(' or ')}',
+    ),
+    'const': (
+      mismatches: (value, one) => value != one,
+      said: (one) => 'is not ${jsonEncode(one)}',
+    ),
+    'enum': (
+      mismatches: (value, values) => !jsonList(values).contains(value),
+      said: (values) => 'is none of ${jsonEncode(values)}',
+    ),
+    'minItems': (
+      mismatches: (value, least) =>
+          value is List && value.length < jsonInt(least),
+      said: (least) => 'has fewer than $least elements',
+    ),
+    'maxItems': (
+      mismatches: (value, most) =>
+          value is List && value.length > jsonInt(most),
+      said: (most) => 'has more than $most elements',
+    ),
+    'minimum': (
+      mismatches: (value, least) => value is num && value < jsonNumber(least),
+      said: (least) => 'is less than $least',
+    ),
+    'format': (
+      mismatches: (value, format) =>
+          value is String && !_isOfFormat(value, format),
+      said: (format) => 'is not ${_formats[format]}',
+    ),
+    'pattern': (
+      mismatches: (value, pattern) =>
+          value is String && !RegExp(jsonText(pattern)).hasMatch(value),
+      said: (pattern) => 'does not match $pattern',
+    ),
+  };
 
   static List<Object?> _typesOf(Object? type) =>
       type is List<Object?> ? type : [type];
@@ -167,6 +190,14 @@ final class _Check {
   static bool _isOfOneType(Object? value, Object? type) =>
       _typesOf(type).any((one) => _isOfType(value, one));
 }
+
+/// What a keyword says of a value by itself: whether a value does not
+/// match the argument of the keyword, and what is said of one that does
+/// not.
+typedef _Keyword = ({
+  bool Function(Object? value, Object? argument) mismatches,
+  String Function(Object? argument) said,
+});
 
 /// The formats of a text the check knows, each with what a text of it is.
 const _formats = {
@@ -206,32 +237,32 @@ Map<String, Object?> _resolve(Object? reference, Map<String, Object?> root) {
   return jsonObject(definitions[reference.substring(prefix.length)]);
 }
 
+/// [schema] itself, or what it refers to in [root] where it is a
+/// reference.
+Map<String, Object?> _resolved(
+  Map<String, Object?> schema,
+  Map<String, Object?> root,
+) => schema.containsKey(r'$ref') ? _resolve(schema[r'$ref'], root) : schema;
+
 void _describe(
   Map<String, Object?> schema,
   Map<String, Object?> root,
   String place,
   Map<String, String> fields,
 ) {
-  final resolved = schema.containsKey(r'$ref')
-      ? _resolve(schema[r'$ref'], root)
-      : schema;
+  final resolved = _resolved(schema, root);
   final required = resolved['required'] as List? ?? const [];
   final properties =
       resolved['properties'] as Map<String, Object?>? ?? const {};
   for (final MapEntry(key: name, value: described) in properties.entries) {
     final field = place.isEmpty ? name : '$place.$name';
-    var property = jsonObject(described);
-    if (property.containsKey(r'$ref')) {
-      property = _resolve(property[r'$ref'], root);
-    }
+    final property = _resolved(jsonObject(described), root);
     fields[field] =
         '${required.contains(name) ? '' : 'optional '}${_said(property)}';
     _describe(property, root, field, fields);
     final items = property['items'];
     if (items is Map<String, Object?>) {
-      final item = items.containsKey(r'$ref')
-          ? _resolve(items[r'$ref'], root)
-          : items;
+      final item = _resolved(items, root);
       if (item['type'] == 'object') {
         _describe(item, root, '$field[]', fields);
       } else {

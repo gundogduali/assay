@@ -252,65 +252,8 @@ final class TurnEndAnswer {
         '${run.err}',
       );
     }
-    Never unknown() => fail('The turn-end hook printed:\n${run.out}');
-
-    var agent = Agent.stops;
-    String? message;
-    String? toPerson;
-    if (run.out.isNotEmpty) {
-      if (!run.out.endsWith('\n') || LineSplitter.split(run.out).length != 1) {
-        unknown();
-      }
-      final Object? answer;
-      try {
-        answer = jsonDecode(run.out);
-      } on FormatException {
-        unknown();
-      }
-      if (answer is! Map<String, Object?> || answer.isEmpty) unknown();
-      final decision = {...answer};
-      toPerson = switch (decision.remove('systemMessage')) {
-        final String text => text,
-        null => null,
-        _ => unknown(),
-      };
-      switch (decision) {
-        case {'decision': 'block', 'reason': final String reason}
-            when decision.length == 2:
-          agent = Agent.blocked;
-          message = reason;
-        case {
-              'hookSpecificOutput': {
-                'hookEventName': 'Stop',
-                'additionalContext': final String context,
-              },
-            }
-            when decision.length == 1 &&
-                jsonObject(decision['hookSpecificOutput']).length == 2:
-          agent = Agent.handedNews;
-          message = context;
-        case final rest when rest.isEmpty && toPerson != null:
-          break;
-        default:
-          unknown();
-      }
-    }
-
-    String? fullReport;
-    if (message != null) {
-      if (message.length > GateMessage.budget) {
-        fail(
-          'The message has ${message.length} characters, and the budget is '
-          '${GateMessage.budget}:\n$message',
-        );
-      }
-      final path = _reportPathIn(message);
-      final report = File(p.joinAll([project.root, ...p.posix.split(path)]));
-      if (!report.existsSync()) {
-        fail('The message names the full report $path, which is not there.');
-      }
-      fullReport = report.readAsStringSync();
-    }
+    final (:agent, :message, :toPerson) = _saidIn(run.out);
+    final fullReport = message == null ? null : _fullReportOf(message, project);
     if (toPerson != null && toPerson.length > personNoticeBudget) {
       fail(
         'The message for the person has ${toPerson.length} characters, and '
@@ -332,6 +275,7 @@ final class TurnEndAnswer {
       fullReport: fullReport,
     );
   }
+
   TurnEndAnswer._({
     required this.agent,
     required this.message,
@@ -363,6 +307,78 @@ final class TurnEndAnswer {
   /// held it when the hook had answered: the next turn end writes it anew.
   String get fullReport =>
       _fullReport ?? fail('The agent was given no message: $this.');
+
+  /// What [out], the standard output of the turn-end hook, says: what the
+  /// agent does, the message of the gate it is given, and what the person
+  /// is shown. Nothing on standard output lets the agent stop.
+  static ({Agent agent, String? message, String? toPerson}) _saidIn(
+    String out,
+  ) {
+    if (out.isEmpty) return (agent: Agent.stops, message: null, toPerson: null);
+    final decision = {..._objectIn(out)};
+    final toPerson = switch (decision.remove('systemMessage')) {
+      final String text => text,
+      null => null,
+      _ => _unknown(out),
+    };
+    return switch (decision) {
+      {'decision': 'block', 'reason': final String reason}
+          when decision.length == 2 =>
+        (agent: Agent.blocked, message: reason, toPerson: toPerson),
+      {
+        'hookSpecificOutput': {
+          'hookEventName': 'Stop',
+          'additionalContext': final String context,
+        },
+      }
+          when decision.length == 1 &&
+              jsonObject(decision['hookSpecificOutput']).length == 2 =>
+        (agent: Agent.handedNews, message: context, toPerson: toPerson),
+      final rest when rest.isEmpty && toPerson != null => (
+        agent: Agent.stops,
+        message: null,
+        toPerson: toPerson,
+      ),
+      _ => _unknown(out),
+    };
+  }
+
+  /// The one JSON object that [out] holds on one line, the standard output
+  /// of the turn-end hook where it is not empty.
+  static Map<String, Object?> _objectIn(String out) {
+    if (!out.endsWith('\n') || LineSplitter.split(out).length != 1) {
+      _unknown(out);
+    }
+    final Object? answer;
+    try {
+      answer = jsonDecode(out);
+    } on FormatException {
+      _unknown(out);
+    }
+    if (answer is! Map<String, Object?> || answer.isEmpty) _unknown(out);
+    return answer;
+  }
+
+  /// Fails the test, because [out] is not what the turn-end hook may print.
+  static Never _unknown(String out) => fail('The turn-end hook printed:\n$out');
+
+  /// The full report that [message], a message of the gate for the agent,
+  /// names in its last line, as the file in [project] holds it. The
+  /// message is within the budget of the gate.
+  static String _fullReportOf(String message, HookedProject project) {
+    if (message.length > GateMessage.budget) {
+      fail(
+        'The message has ${message.length} characters, and the budget is '
+        '${GateMessage.budget}:\n$message',
+      );
+    }
+    final path = _reportPathIn(message);
+    final report = File(p.joinAll([project.root, ...p.posix.split(path)]));
+    if (!report.existsSync()) {
+      fail('The message names the full report $path, which is not there.');
+    }
+    return report.readAsStringSync();
+  }
 
   /// The path that the last line of [message], a message of the gate,
   /// gives for the full report, relative to the project root.

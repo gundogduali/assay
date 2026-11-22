@@ -38,17 +38,36 @@ List<String> sarifMismatches(Object? document) {
   final rules = [
     for (final rule in jsonList(driver['rules'])) jsonObject(rule)['id'],
   ];
-  const driverPlace = r'$.runs[0].tool.driver';
-  for (final (place, rule) in rules.indexed) {
-    if (rules.indexOf(rule) < place) {
-      found.add(
-        '$driverPlace.rules[$place].id: names the rule `$rule`, which '
-        'another descriptor names',
-      );
-    }
-  }
+  return [
+    ..._descriptorsOfOneRule(rules),
+    ..._resultsWithoutTheirRule(
+      jsonList(run['results']).cast<Map<String, Object?>>(),
+      rules,
+    ),
+    ..._invocationMismatches(jsonObject(jsonList(run['invocations']).single)),
+  ];
+}
 
-  final results = jsonList(run['results']).cast<Map<String, Object?>>();
+/// One line for each descriptor among [rules], the rules the descriptors
+/// of a driver name, that names a rule another descriptor names before it.
+List<String> _descriptorsOfOneRule(List<Object?> rules) {
+  const driverPlace = r'$.runs[0].tool.driver';
+  return [
+    for (final (place, rule) in rules.indexed)
+      if (rules.indexOf(rule) < place)
+        '$driverPlace.rules[$place].id: names the rule `$rule`, which '
+            'another descriptor names',
+  ];
+}
+
+/// The lines on each of [results], the results of a run, that is one of a
+/// rule and does not give the place of a descriptor of that rule among
+/// [rules], or has no fingerprint.
+List<String> _resultsWithoutTheirRule(
+  List<Map<String, Object?>> results,
+  List<Object?> rules,
+) {
+  final found = <String>[];
   for (final (place, result) in results.indexed) {
     final ruleIndex = result['ruleIndex'] as int?;
     // A result without the place of a descriptor is that of a compile
@@ -65,17 +84,19 @@ List<String> sarifMismatches(Object? document) {
       found.add('$resultPlace: has no `partialFingerprints`');
     }
   }
-
-  final invocation = jsonObject(jsonList(run['invocations']).single);
-  final succeeded = jsonBool(invocation['executionSuccessful']);
-  if (succeeded == invocation.containsKey('toolConfigurationNotifications')) {
-    found.add(
-      r'$.runs[0].invocations[0]: '
-      '${succeeded ? 'succeeded and has' : 'did not succeed and has no'} '
-      '`toolConfigurationNotifications`',
-    );
-  }
   return found;
+}
+
+/// One line when [invocation], the invocation of a run, succeeded and has
+/// notifications of configuration errors, or did not and has none.
+List<String> _invocationMismatches(Map<String, Object?> invocation) {
+  final succeeded = jsonBool(invocation['executionSuccessful']);
+  return [
+    if (succeeded == invocation.containsKey('toolConfigurationNotifications'))
+      r'$.runs[0].invocations[0]: '
+          '${succeeded ? 'succeeded and has' : 'did not succeed and has no'} '
+          '`toolConfigurationNotifications`',
+  ];
 }
 
 /// The part of SARIF 2.1.0 that the SARIF reporter writes, in assay's own
