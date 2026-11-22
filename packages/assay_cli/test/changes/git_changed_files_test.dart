@@ -119,6 +119,28 @@ void main() {
       ]);
     });
 
+    test('do not count as deleted what is new and no file: a link to a '
+        'directory and a repository nested in the project were never '
+        'files, and a file in whose place there is a directory now was '
+        'one', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/untouched.dart', 'int same = 1;\n')
+        ..write('lib/replaced.dart', 'int gone = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('vendor/nested/file.txt', 'In a repository of its own\n')
+        ..git(['init', '--quiet'], directory: 'vendor/nested')
+        ..delete('lib/replaced.dart')
+        ..write('lib/replaced.dart/inside.dart', 'int inside = 1;\n');
+      Link(p.join(repository.root, 'linked')).createSync('lib');
+      Link(p.join(repository.root, 'dangling')).createSync('nowhere');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.changedFiles(), ['lib/replaced.dart/inside.dart']);
+      expect(source.deletedFiles(), ['lib/replaced.dart']);
+    }, testOn: '!windows');
+
     test('do not have a file among them that was written again as it '
         'was, or that only became executable', () {
       final repository = ThrowawayRepository.create()

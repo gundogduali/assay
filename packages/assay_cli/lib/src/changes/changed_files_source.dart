@@ -23,7 +23,9 @@ abstract interface class ChangedFilesSource {
   /// The files the change under judgement took away, in the order of their
   /// paths: those it deleted, and those in whose place there is something
   /// now that is no file. There is nothing of them to judge; they are named
-  /// so that every path the change touched is accounted for.
+  /// so that every file the change touched is accounted for. What the
+  /// change added that is no file, such as a link to a directory, was
+  /// never a file and is not among them.
   List<String> deletedFiles();
 
   /// The repositories below the project that are separate from the one the

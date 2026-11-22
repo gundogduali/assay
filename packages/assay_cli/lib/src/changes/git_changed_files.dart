@@ -138,11 +138,16 @@ final class GitChangedFiles implements ChangedFilesSource {
   List<String> changedFiles() =>
       _changedPaths().present.where(_isFile).toList()..sort();
 
+  /// The files the change took away. A path that git names as there, as
+  /// one that differs or is untracked, is among them only when nothing is
+  /// there at all: a link to a directory and a repository nested in the
+  /// project are new, and were never files that could be deleted. They
+  /// are no changed files either, since there is no file to judge.
   @override
   List<String> deletedFiles() {
     final (:present, :gone) = _changedPaths();
     return {
-      ...present.where((path) => !_isFile(path)),
+      ...present.where(_isNothing),
       // A file that git no longer tracks and that is still there was not
       // deleted: it is a changed file when git names it as untracked, and
       // else none.
@@ -333,4 +338,14 @@ final class GitChangedFiles implements ChangedFilesSource {
   bool _isFile(String path) => FileSystemEntity.isFileSync(
     p.joinAll([_projectRoot, ...p.posix.split(path)]),
   );
+
+  /// Whether there is nothing at [path], a path relative to the project
+  /// root with forward slashes: no file, no directory, and no link either,
+  /// wherever it leads.
+  bool _isNothing(String path) =>
+      FileSystemEntity.typeSync(
+        p.joinAll([_projectRoot, ...p.posix.split(path)]),
+        followLinks: false,
+      ) ==
+      FileSystemEntityType.notFound;
 }
