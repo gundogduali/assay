@@ -34,6 +34,26 @@ typedef ActivatedRun = ({int exitCode, String out, String err, String pub});
 /// before it is stopped: the first call compiles the program.
 const _limit = Duration(minutes: 4);
 
+/// How long the command of a hook may take.
+const _hookLimit = Duration(minutes: 7);
+
+/// How a program of a test is started: in which directory, with which
+/// variables added to its environment, with what on standard input, and
+/// how long it may take.
+final class _Start {
+  const _Start(
+    this.workingDirectory, {
+    this.variables = const {},
+    this.input = '',
+    this.limit = _limit,
+  });
+
+  final String workingDirectory;
+  final Map<String, String> variables;
+  final String input;
+  final Duration limit;
+}
+
 /// Activates the program of this workspace into a throwaway pub cache, as
 /// `dart pub global activate --source path` does, and returns it. The pub
 /// cache and everything else this creates is deleted when the tests of the
@@ -71,7 +91,7 @@ Future<ActivatedProgram> activateProgram() async {
     '--source',
     'path',
     p.join(workspace, 'packages', 'assay_cli'),
-  ], workingDirectory: temporary.path);
+  ], _Start(temporary.path));
   if (activation.exitCode != 0) {
     fail(
       'The program could not be activated from its path (exit code '
@@ -162,20 +182,17 @@ final class ActivatedProgram {
     Map<String, String> variables = const {},
     String input = '',
   }) => Platform.isWindows
-      ? _start(
-          'cmd',
-          ['/c', 'assay', ...arguments],
-          workingDirectory: workingDirectory,
-          variables: variables,
-          input: input,
-        )
-      : _start(
-          '/bin/sh',
-          ['-c', r'exec assay "$@"', 'sh', ...arguments],
-          workingDirectory: workingDirectory,
-          variables: variables,
-          input: input,
-        );
+      ? _start('cmd', [
+          '/c',
+          'assay',
+          ...arguments,
+        ], _Start(workingDirectory, variables: variables, input: input))
+      : _start('/bin/sh', [
+          '-c',
+          r'exec assay "$@"',
+          'sh',
+          ...arguments,
+        ], _Start(workingDirectory, variables: variables, input: input));
 
   /// Runs the program with [arguments] in [workingDirectory] the other
   /// way a person can: `dart pub global run assay_cli:assay`, which needs
@@ -184,12 +201,13 @@ final class ActivatedProgram {
     List<String> arguments, {
     required String workingDirectory,
     String input = '',
-  }) => _start(
-    Platform.resolvedExecutable,
-    ['pub', 'global', 'run', 'assay_cli:assay', ...arguments],
-    workingDirectory: workingDirectory,
-    input: input,
-  );
+  }) => _start(Platform.resolvedExecutable, [
+    'pub',
+    'global',
+    'run',
+    'assay_cli:assay',
+    ...arguments,
+  ], _Start(workingDirectory, input: input));
 
   /// Runs [command], the command line of a hook as the settings of an
   /// agent hold it, in [workingDirectory]: through a shell, as the agent
@@ -197,8 +215,8 @@ final class ActivatedProgram {
   /// program. [variables] are added to the environment of the shell, and
   /// [input] is the hook input, which the command reads on standard input.
   ///
-  /// The command may take [limit], which is longer than the gate lets the
-  /// standard analysis command run: a gate that waits for an analysis
+  /// The command may take [_hookLimit], which is longer than the gate lets
+  /// the standard analysis command run: a gate that waits for an analysis
   /// server that hangs ends by itself, as one that could not run, and says
   /// so in its answer.
   Future<ActivatedRun> runHook(
@@ -206,33 +224,34 @@ final class ActivatedProgram {
     required String workingDirectory,
     Map<String, String> variables = const {},
     String input = '',
-    Duration limit = const Duration(minutes: 7),
   }) => _start(
     Platform.isWindows ? 'cmd' : '/bin/sh',
     [if (Platform.isWindows) '/c' else '-c', command],
-    workingDirectory: workingDirectory,
-    variables: variables,
-    input: input,
-    limit: limit,
+    _Start(
+      workingDirectory,
+      variables: variables,
+      input: input,
+      limit: _hookLimit,
+    ),
   );
 
+  /// Starts [executable] with [arguments] as [start] says, and waits for it
+  /// to end.
   Future<ActivatedRun> _start(
     String executable,
-    List<String> arguments, {
-    required String workingDirectory,
-    Map<String, String> variables = const {},
-    String input = '',
-    Duration limit = _limit,
-  }) async {
+    List<String> arguments,
+    _Start start,
+  ) async {
+    final limit = start.limit;
     final process = await Process.start(
       executable,
       arguments,
-      workingDirectory: workingDirectory,
-      environment: {...variables, ...environment},
+      workingDirectory: start.workingDirectory,
+      environment: {...start.variables, ...environment},
     );
     final out = process.stdout.transform(utf8.decoder).join();
     final err = process.stderr.transform(utf8.decoder).join();
-    process.stdin.write(input);
+    process.stdin.write(start.input);
     await process.stdin.close().catchError((Object _) {});
     final exitCode = await process.exitCode.timeout(
       limit,
