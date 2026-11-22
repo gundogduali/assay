@@ -45,8 +45,8 @@ typedef ProgramRunner =
 /// - What the command wrote twice is kept once. It writes every diagnostic
 ///   of its own twice when a plugin is loaded.
 /// - The severity decides what the rest is: an error is a compile error, a
-///   warning is a blocking violation and an info is an advisory violation
-///. That holds for an SDK lint, for a warning of the analyzer's
+///   warning is a blocking violation and an info is an advisory violation.
+///   That holds for an SDK lint, for a warning of the analyzer's
 ///   own and for a severity the project set in its options file.
 ///
 /// The plugin's work during the call is thrown away.
