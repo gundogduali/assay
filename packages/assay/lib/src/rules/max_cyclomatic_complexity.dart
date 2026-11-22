@@ -63,9 +63,11 @@ final class MaxCyclomaticComplexity extends Rule {
         rule: this,
         unit: unit,
         limit: parameters.valueOf(max),
-        valueOf: cyclomaticComplexityOf,
-        messageFor: (value, max) =>
-            'This function has a cyclomatic complexity of $value, which is '
-            'over the limit of $max.',
+        metric: FunctionMetric(
+          valueOf: cyclomaticComplexityOf,
+          messageFor: (value, max) =>
+              'This function has a cyclomatic complexity of $value, which is '
+              'over the limit of $max.',
+        ),
       );
 }

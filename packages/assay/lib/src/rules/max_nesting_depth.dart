@@ -64,10 +64,12 @@ final class MaxNestingDepth extends Rule {
         rule: this,
         unit: unit,
         limit: parameters.valueOf(max),
-        valueOf: nestingDepthOf,
-        messageFor: (value, max) =>
-            'This function nests its control flow '
-            '${counted(value, 'level', 'levels')} deep, which is over the '
-            'limit of $max.',
+        metric: FunctionMetric(
+          valueOf: nestingDepthOf,
+          messageFor: (value, max) =>
+              'This function nests its control flow '
+              '${counted(value, 'level', 'levels')} deep, which is over the '
+              'limit of $max.',
+        ),
       );
 }

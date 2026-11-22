@@ -61,9 +61,11 @@ final class MaxFunctionLength extends Rule {
         rule: this,
         unit: unit,
         limit: parameters.valueOf(max),
-        valueOf: (function) => functionLengthOf(function, unit.lineInfo),
-        messageFor: (value, max) =>
-            'This function has ${counted(value, 'line', 'lines')} of code, '
-            'which is over the limit of $max.',
+        metric: FunctionMetric(
+          valueOf: (function) => functionLengthOf(function, unit.lineInfo),
+          messageFor: (value, max) =>
+              'This function has ${counted(value, 'line', 'lines')} of code, '
+              'which is over the limit of $max.',
+        ),
       );
 }

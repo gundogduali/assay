@@ -61,10 +61,12 @@ final class MaxParameters extends Rule {
         rule: this,
         unit: unit,
         limit: parameters.valueOf(max),
-        valueOf: parameterCountOf,
-        messageFor: (value, max) =>
-            'This function has '
-            '${counted(value, 'parameter', 'parameters')}, which is over '
-            'the limit of $max.',
+        metric: FunctionMetric(
+          valueOf: parameterCountOf,
+          messageFor: (value, max) =>
+              'This function has '
+              '${counted(value, 'parameter', 'parameters')}, which is over '
+              'the limit of $max.',
+        ),
       );
 }
