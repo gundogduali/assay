@@ -5,10 +5,10 @@ import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/claude_code_adapter.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
-import 'package:assay_cli/src/failure_text.dart';
-import 'package:assay_cli/src/init/claude_code_hooks.dart';
 import 'package:assay_cli/src/commands/init_report.dart';
 import 'package:assay_cli/src/commands/path_notice.dart';
+import 'package:assay_cli/src/failure_text.dart';
+import 'package:assay_cli/src/init/claude_code_hooks.dart';
 import 'package:assay_cli/src/init/preset_adoption.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:path/path.dart' as p;
@@ -236,15 +236,20 @@ final class InitCommand extends AssayCommand {
     }
     return InitFileReport(
       name,
-      wiring is HooksAlreadyWired
-          ? InitOutcome.unchanged
-          : (text == null ? InitOutcome.created : InitOutcome.changed),
+      _outcomeOf(wiring, created: text == null),
       _hookLines(
         added: wiring is HooksWired ? wiring.added : const [],
         wiredHere: wiredHere,
         other: other,
       ),
     );
+  }
+
+  /// What [wiring] did with a settings file, which it [created] when
+  /// there was none.
+  static InitOutcome _outcomeOf(HookWiring wiring, {required bool created}) {
+    if (wiring is HooksAlreadyWired) return InitOutcome.unchanged;
+    return created ? InitOutcome.created : InitOutcome.changed;
   }
 
   /// What is said of each hook in the report of a settings file: it was

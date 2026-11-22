@@ -117,11 +117,7 @@ PresetAdoption _adoptedIn(YamlMap document, _Edit edit, Preset preset) {
       if (_presetAt(one.value) case final found?) (index: index, preset: found),
   ];
   if (presets.length > 1) {
-    return PresetAdoptionRefused(
-      'its `include:` names more than one preset of assay '
-      '(${presets.map((one) => '`${one.preset.name}`').join(', ')}). Leave the '
-      'one the project adopts',
-    );
+    return _namesSeveral([for (final one in presets) one.preset]);
   }
   if (presets case [(:final index, preset: final other)]) {
     if (other == preset) return const PresetAlreadyAdopted();
@@ -137,6 +133,15 @@ PresetAdoption _adoptedIn(YamlMap document, _Edit edit, Preset preset) {
   }
   return _joined(document, edit, entry, included);
 }
+
+/// The refusal of an `include:` that names [presets], more than one preset
+/// of assay.
+PresetAdoptionRefused _namesSeveral(List<Preset> presets) =>
+    PresetAdoptionRefused(
+      'its `include:` names more than one preset of assay '
+      '(${presets.map((one) => '`${one.name}`').join(', ')}). Leave the '
+      'one the project adopts',
+    );
 
 /// Writes the address of [edit] after the addresses that [entry], the
 /// `include:` of [document], names already, which are [included]: none of

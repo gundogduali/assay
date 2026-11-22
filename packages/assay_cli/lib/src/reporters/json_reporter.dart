@@ -50,15 +50,7 @@ final class JsonReporter implements Reporter {
       for (final file in result.files)
         {'path': file.path, 'changed': file.changed, 'status': file.status.key},
     ],
-    'compileErrors': [
-      for (final error in result.compileErrors)
-        {
-          'file': error.file,
-          'range': _range(error.range),
-          'code': error.code,
-          'message': error.message,
-        },
-    ],
+    'compileErrors': _compileErrors(result),
     'violations': [
       for (final violation in result.violations) _violation(violation, result),
     ],
@@ -66,18 +58,32 @@ final class JsonReporter implements Reporter {
       for (final recorded in result.suppressions)
         _suppression(recorded, result),
     ],
-    // Only the gate finds a configuration change.
-    'configurationChanges': [
-      for (final change
-          in result.gate?.configurationChanges ?? const <ConfigurationChange>[])
-        {'key': change.key, 'before': change.before, 'after': change.after},
-    ],
+    'configurationChanges': _configurationChanges(result),
     if (result.baseline case final baseline?) 'baseline': _baseline(baseline),
     if (result.gate case final gate?) ...{
       'message': {'text': gate.message.text, 'deliver': gate.message.deliver},
       'report': {'path': gate.reportPath},
     },
   };
+
+  static List<Map<String, Object?>> _compileErrors(AssayResult result) => [
+    for (final error in result.compileErrors)
+      {
+        'file': error.file,
+        'range': _range(error.range),
+        'code': error.code,
+        'message': error.message,
+      },
+  ];
+
+  /// The configuration changes of [result]. Only the gate finds one.
+  static List<Map<String, Object?>> _configurationChanges(
+    AssayResult result,
+  ) => [
+    for (final change
+        in result.gate?.configurationChanges ?? const <ConfigurationChange>[])
+      {'key': change.key, 'before': change.before, 'after': change.after},
+  ];
 
   static Map<String, Object?> _configuration(
     ResultConfiguration configuration,
