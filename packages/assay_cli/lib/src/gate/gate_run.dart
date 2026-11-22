@@ -9,6 +9,7 @@ import 'package:assay_cli/src/changes/paths_on_disk.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/failure_text.dart';
+import 'package:assay_cli/src/gate/blocked_state.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
 import 'package:assay_cli/src/gate/gate_decision.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
@@ -21,6 +22,7 @@ import 'package:assay_cli/src/second_engine/second_engine.dart';
 import 'package:assay_cli/src/session/hook_log.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 import 'package:assay_cli/src/session/session_store.dart';
+import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
@@ -116,12 +118,26 @@ final class Gate {
   /// the run say what the person is to be told, each thing once in a
   /// session: that the session was not observed from its start, so that
   /// what it committed before its session base is not judged, and how
-  /// often the hook after an edit failed in it. A run that
+  /// often the hook after an edit failed in it.
+  ///
+  /// Only then, too, is the agent blocked once in a state. A run that
+  /// fails stores the state it fails in, a [BlockedState]: the change
+  /// under judgement and everything that made the gate fail. A run that
+  /// fails in the state the session holds from its last block is
+  /// [GateRun.released]: the agent has changed nothing since it was told
+  /// what fails, so it is let go, and the person is told that the gate
+  /// still fails, at every such turn end. That is decided after the
+  /// judgement and never in its place, and by nothing but the state: a run
+  /// that passes forgets the state, and a run that cannot say what the
+  /// change holds has none to compare, and blocks.
+  ///
+  /// A run that
   /// a person starts by hand writes nothing to the per-session store. It
   /// judges a session that was observed, and starts none; it reads the
   /// record and leaves it as it is: it shows what the agent would be told
   /// and tells the agent nothing, so the next gate run at turn end still
-  /// hands over what is new.
+  /// hands over what is new. It releases nobody, and fails as often as it
+  /// is run.
   ///
   /// Throws a [NoChangeToJudge] when nothing says what the change is, and
   /// an [UnknownSession] when a run by hand is given a [session] that was
@@ -198,17 +214,93 @@ final class Gate {
       project.root,
     ).failuresOf(HookLog.afterEdit, since: observation.firstObserved);
     final late = !observation.fromItsStart && !told.firstSeenLate;
-    store.update(
-      judgedSession,
-      (state) => ToldRecord(
+    final blockedIn = run.outcome.result.verdict == Verdict.fail
+        ? _blockedStateOf(
+            project,
+            run.outcome.result,
+            // Under a configuration in error the changed files were not
+            // asked for, and are asked for now.
+            () =>
+                changes?.paths ??
+                _changeOf(project, judgedSession, observation),
+          )
+        : null;
+    var released = false;
+    store.update(judgedSession, (state) {
+      // The state is compared and replaced in one write of the store.
+      released = blockedIn != null && blockedIn == BlockedState.of(state);
+      return ToldRecord(
         firstSeenLate: late,
         afterEditFailures: failures,
-      ).storedIn(run.outcome.delivered.storedIn(state)),
+      ).storedIn(
+        run.outcome.delivered.storedIn(
+          blockedIn?.storedIn(state) ?? BlockedState.forgottenIn(state),
+        ),
+      );
+    });
+    return run._answering(
+      released: released,
+      toPerson: [
+        if (released) stillFailingNotice(run.outcome),
+        if (late) firstSeenLateNotice(observation),
+        if (failures > told.afterEditFailures)
+          afterEditFailuresNotice(failures),
+      ],
     );
-    return run._telling([
-      if (late) firstSeenLateNotice(observation),
-      if (failures > told.afterEditFailures) afterEditFailuresNotice(failures),
-    ]);
+  }
+
+  /// The state the agent is blocked in by [result], a result of the gate
+  /// that fails, in the change that [change] gives; `null` when it cannot
+  /// be said what the change holds, because git does not name its files or
+  /// one of them cannot be read. There is then no state to compare, and
+  /// the gate blocks.
+  ///
+  /// The change is every file the source of the changed files names,
+  /// judged or not, with a digest of what it holds now, and every file the
+  /// change took away. Only a file under `.dart_tool/` is left out: assay
+  /// writes there itself at every turn end, the full report and the state
+  /// of the session, so with those files no state would ever be the same.
+  static BlockedState? _blockedStateOf(
+    Project project,
+    AssayResult result,
+    _ChangedPaths Function() change,
+  ) {
+    bool isOfTheChange(String file) =>
+        !p.posix.split(p.posix.dirname(file)).contains(_keptByTools);
+    try {
+      final (:changed, :deleted) = change();
+      return BlockedState.failing(
+        result,
+        changedFiles: {
+          for (final file in changed.where(isOfTheChange))
+            file:
+                '${sha256.convert(File(project.absolutePath(file)).readAsBytesSync())}',
+        },
+        deletedFiles: deleted.where(isOfTheChange),
+      );
+    } on GitFailure {
+      return null;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  /// The directory in which the tools of Dart, and assay among them, keep
+  /// what they write for a project.
+  static const _keptByTools = '.dart_tool';
+
+  /// The paths of the change under judgement of [session] in [project], as
+  /// the source of its changed files names them, whatever the
+  /// configuration says of them.
+  ///
+  /// Throws a [GitFailure] when git does not say what the change is.
+  _ChangedPaths _changeOf(
+    Project project,
+    String session,
+    SessionObservation observation,
+  ) {
+    final source = _sourceOf(project, session, observation).source;
+    return (changed: source.changedFiles(), deleted: source.deletedFiles());
   }
 
   /// Whether [configuration], the configuration of [project], is in error
@@ -267,7 +359,9 @@ final class Gate {
     final judged = <String, List<String>>{};
     final couldNotBeJudged = <String, List<String>>{};
     final others = <String, _NotJudgedBecause>{};
-    for (final named in source.changedFiles()) {
+    final changed = source.changedFiles();
+    final deleted = source.deletedFiles();
+    for (final named in changed) {
       // A source can spell a path otherwise than the file system does.
       final path = judgedHere.contains(named)
           ? named
@@ -290,13 +384,14 @@ final class Gate {
       source: source,
       from: from,
       warning: warning,
+      changed: changed,
+      deleted: deleted,
       namedAs: {...judged, ...couldNotBeJudged},
       judged: judged.keys.toList()..sort(),
       couldNotBeJudged: couldNotBeJudged.keys.toList()..sort(),
       excluded: count(_NotJudgedBecause.excluded),
       notDart: count(_NotJudgedBecause.notDart),
       withoutSource: count(_NotJudgedBecause.noSource),
-      deleted: source.deletedFiles().length,
       separateRepositories: [
         for (final path in source.separateRepositoriesWithChanges())
           // One in a directory that holds no source of the project holds
@@ -563,6 +658,11 @@ final class Gate {
 /// Why the gate does not judge a changed file that it need not judge.
 enum _NotJudgedBecause { excluded, notDart, noSource }
 
+/// The paths of a change under judgement as the source of the changed
+/// files names them: the changed files, and the files the change took
+/// away.
+typedef _ChangedPaths = ({List<String> changed, List<String> deleted});
+
 /// The changed files of one change under judgement, and where they came
 /// from.
 final class _Changes {
@@ -570,13 +670,14 @@ final class _Changes {
     required this.source,
     required this.from,
     required this.warning,
+    required this.changed,
+    required this.deleted,
     required Map<String, List<String>> namedAs,
     required this.judged,
     required this.couldNotBeJudged,
     required this.excluded,
     required this.notDart,
     required this.withoutSource,
-    required this.deleted,
     required this.separateRepositories,
   }) : _namedAs = namedAs;
 
@@ -590,6 +691,17 @@ final class _Changes {
   /// What to warn the person of, or `null`: that the changed files do not
   /// come from git although the project looks to be in a repository.
   final String? warning;
+
+  /// Every changed file, of whatever kind and wherever it is, by the path
+  /// [source] names it by.
+  final List<String> changed;
+
+  /// The files the change took away, each by the path [source] names it
+  /// by.
+  final List<String> deleted;
+
+  /// The paths of the change as [source] names them.
+  _ChangedPaths get paths => (changed: changed, deleted: deleted);
 
   /// By the path of a changed file as the file system lists it, the paths
   /// [source] names the file by.
@@ -615,9 +727,6 @@ final class _Changes {
   /// How many changed files are in a directory that holds no file of the
   /// project, such as `.dart_tool/`.
   final int withoutSource;
-
-  /// How many files the change deleted.
-  final int deleted;
 
   /// The submodules and the nested repositories below the project that
   /// hold a change, each by the path of its directory. Nothing in them is
@@ -660,7 +769,7 @@ final class _Changes {
         excluded +
         notDart +
         withoutSource +
-        deleted;
+        deleted.length;
     final separate = switch (separateRepositories) {
       [] => '',
       [final one] =>
@@ -677,7 +786,7 @@ final class _Changes {
       if (notDart > 1) '$notDart that are no Dart files',
       if (withoutSource > 0)
         '$withoutSource in a directory that holds no source of the project',
-      if (deleted > 0) '$deleted that the change deleted',
+      if (deleted.isNotEmpty) '${deleted.length} that the change deleted',
       if (couldNotBeJudged.isNotEmpty)
         '${couldNotBeJudged.length} that could not be judged',
     ];
@@ -805,6 +914,7 @@ final class GateRun {
     this.notes = const [],
     this.warnings = const [],
     this.toPerson = const [],
+    this.released = false,
     this.reportFailure,
   });
 
@@ -828,19 +938,36 @@ final class GateRun {
   /// turn end, each a notice of a line or two: what the agent adapter
   /// shows the person beside its answer to the agent. Empty for a run by
   /// hand, and where there is nothing to tell that was not told before.
+  /// Where the agent is [released] the first of them says that the gate
+  /// still fails.
   final List<String> toPerson;
+
+  /// Whether the agent is released from a gate that still fails: the gate
+  /// fails at turn end in the state the agent of the session was last
+  /// blocked in, so the agent was told what fails and has changed nothing
+  /// since. The agent is then let go and handed nothing more, and the
+  /// person is told, in the first of [toPerson]. The [outcome] is the
+  /// judgement of this run all the same, and its verdict is that the gate
+  /// fails. Never `true` for a run by hand, nor for a gate that passes.
+  final bool released;
 
   /// What to tell the person when the full report could not be written, or
   /// `null` when it was written.
   final String? reportFailure;
 
-  /// This run with [notices] as what the person is told.
-  GateRun _telling(List<String> notices) => GateRun(
+  /// This run as the turn-end hook of an agent answers it: with whether
+  /// the agent is [released], and with [toPerson] as what the person is
+  /// told.
+  GateRun _answering({
+    required bool released,
+    required List<String> toPerson,
+  }) => GateRun(
     outcome: outcome,
     timings: timings,
     notes: notes,
     warnings: warnings,
-    toPerson: notices,
+    toPerson: toPerson,
+    released: released,
     reportFailure: reportFailure,
   );
 }

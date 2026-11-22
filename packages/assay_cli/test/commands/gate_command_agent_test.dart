@@ -2,7 +2,9 @@
 /// with assay's own engine for real and a standard analysis command that is
 /// recorded: what it reads from the hook input, and what it answers the
 /// agent with in each case. The same command with the real standard
-/// analysis command is in `gate_command_fixture_test.dart`.
+/// analysis command is in `gate_command_fixture_test.dart`, and what it
+/// answers when the gate fails again in the state the agent was last
+/// blocked in is in `gate_command_same_state_test.dart`.
 library;
 
 import 'dart:async';
@@ -245,24 +247,35 @@ void main() {
     });
 
     test('it judges on every call, also when the agent is already '
-        'continuing because of an earlier block: the answer is the '
-        'same', () async {
+        'continuing because of an earlier block: an agent that has edited '
+        'a changed file and still violates is blocked again, with the '
+        'same answer', () async {
       final root = await _project();
       _touch(root, 'lib/violating.dart');
+      final analysis = RecordedRuns(stdout: reportOf(const []));
 
-      final first = await _hook(root);
-      final continuing = [
-        for (var call = 0; call < 3; call++)
+      final first = await _hook(root, analysis: analysis);
+      final continuing = <GateRunOutcome>[];
+      for (var call = 0; call < 3; call++) {
+        // What the agent leaves unchanged is in
+        // `gate_command_same_state_test.dart`.
+        File(
+          p.join(root, 'lib', 'violating.dart'),
+        ).writeAsStringSync('$assertion// Edited $call times more.\n');
+        continuing.add(
           await _hook(
             root,
+            analysis: analysis,
             input: claudeCodeTurnEndInput(alreadyContinuing: true),
           ),
-      ];
+        );
+      }
 
       for (final run in continuing) {
         expect(run.exitCode, 0);
         expect(_reasonOf(run), _reasonOf(first));
       }
+      expect(analysis.calls, hasLength(4));
     });
 
     test('it blocks the stop on a configuration error, which is a gate '
@@ -579,6 +592,9 @@ void main() {
       _touch(root, 'lib/violating.dart');
 
       final first = await _hook(root);
+      File(
+        p.join(root, 'lib', 'violating.dart'),
+      ).writeAsStringSync('$assertion// Edited, and still violating.\n');
       final second = await _hook(root);
 
       expect(first.exitCode, 0);

@@ -33,7 +33,8 @@ import 'package:assay_cli/src/result/result.dart';
 /// its agent adapter: what it writes and what it exits with is the
 /// adapter's to say, and none of the above, also when the gate could not
 /// run. Only such a run brings the session's record of what was delivered
-/// up to date.
+/// up to date, and only such a run blocks an agent once in a state and
+/// releases it when the gate fails in that state again.
 final class GateCommand extends AssayCommand {
   /// Creates the command.
   GateCommand(super.environment) {
@@ -163,8 +164,14 @@ final class GateCommand extends AssayCommand {
   /// tells the person of the session is part of the answer, as [adapter]
   /// shows it, and changes nothing of what the agent is answered. What a
   /// person is told besides goes to standard error, and changes no answer:
-  /// a warning, and that the full report could not be written. When the
-  /// gate could
+  /// a warning, and that the full report could not be written.
+  ///
+  /// When the gate fails in the state the agent was last blocked in, the
+  /// run says that the agent is released, and the answer is the one
+  /// [adapter] has for that: the agent is not held again and is handed
+  /// nothing more, and the person is shown that the gate still fails.
+  ///
+  /// When the gate could
   /// not run, whatever the cause, the answer is the one [adapter] has for
   /// that: nothing was judged, the agent is not held and is handed
   /// nothing, and the person is shown why, in a [couldNotRunNotice].
@@ -211,7 +218,8 @@ final class GateCommand extends AssayCommand {
       return await _inProject((project, gate) async {
         // The gate judges on every call, also when the agent is already
         // continuing because of an earlier block, and wherever the agent
-        // works: what else the input says changes no judgement.
+        // works: what else the input says changes no judgement, and it
+        // is not what releases an agent either.
         final run = await gate.judgeChanges(
           project,
           session: turnEnd.session,
@@ -221,11 +229,16 @@ final class GateCommand extends AssayCommand {
         if (run.reportFailure case final failure?) {
           environment.err.writeln(failure);
         }
+        final toPerson = run.toPerson.join('\n');
         return _write(
-          adapter.answerTo(
-            run.outcome.result,
-            toPerson: run.toPerson.isEmpty ? null : run.toPerson.join('\n'),
-          ),
+          // Whether the agent is released from a gate that still fails is
+          // the gate's to say; the adapter gives either answer its form.
+          run.released
+              ? adapter.released(toPerson)
+              : adapter.answerTo(
+                  run.outcome.result,
+                  toPerson: toPerson.isEmpty ? null : toPerson,
+                ),
         );
       });
     } on Object catch (error) {
