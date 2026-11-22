@@ -4,26 +4,50 @@ import 'package:assay/assay.dart';
 import 'package:corpus_harness/src/corpus.dart';
 import 'package:corpus_harness/src/measurement.dart';
 import 'package:corpus_harness/src/ship_gate.dart';
+import 'package:meta/meta.dart';
 
-/// The table of one measurement run, as Markdown: per rule its reports, its
-/// false-positive rate, its catch rate and whether it meets the ship gate,
-/// under the assay version and the identifier of the corpus state.
+/// What a measurement table says of the run it is the table of, above its
+/// rules.
+@immutable
+final class MeasurementRun {
+  /// Creates the description of a measurement run.
+  const MeasurementRun({
+    required this.assayVersion,
+    required this.corpusState,
+    required this.corpusName,
+    required this.date,
+    required this.corpusTasks,
+  });
+
+  /// The version of assay that judged the samples.
+  final String assayVersion;
+
+  /// The identifier of the state the corpus was in.
+  final String corpusState;
+
+  /// The corpus directory as the run was given it, with forward slashes.
+  final String corpusName;
+
+  /// The day of the run, as `yyyy-mm-dd`.
+  final String date;
+
+  /// How many corpus tasks the corpus has.
+  final int corpusTasks;
+}
+
+/// The table of the measurement run [run], as Markdown: per rule its
+/// reports, its false-positive rate, its catch rate and whether it meets
+/// the ship gate, under the assay version and the identifier of the corpus
+/// state.
 ///
 /// After the table come every report that still lacks an adjudication, in a
 /// form to copy into the sample's adjudication file, the files that are not
 /// judged, and the adjudications that decide nothing.
-///
-/// [corpusName] is the corpus directory as the run was given it, with
-/// forward slashes; [date] is the day of the run, as `yyyy-mm-dd`;
-/// [corpusTasks] is how many corpus tasks the corpus has.
 String renderMeasurementTable(
-  CorpusMeasurement measurement, {
-  required String assayVersion,
-  required String corpusState,
-  required String corpusName,
-  required String date,
-  required int corpusTasks,
-}) {
+  CorpusMeasurement measurement,
+  MeasurementRun run,
+) {
+  final MeasurementRun(:corpusName, :corpusTasks) = run;
   final samples = [for (final judged in measurement.samples) judged.sample];
   final tasksWithSamples = {for (final sample in samples) sample.task};
   final providers = {
@@ -33,12 +57,12 @@ String renderMeasurementTable(
   final advisory = ShipGate.thresholdPercentOf(Tier.advisory);
 
   final lines = <String>[
-    '# Corpus measurement of $date',
+    '# Corpus measurement of ${run.date}',
     '',
     '| | |',
     '|---|---|',
-    '| assay version | $assayVersion |',
-    '| Corpus state | `$corpusState` |',
+    '| assay version | ${run.assayVersion} |',
+    '| Corpus state | `${run.corpusState}` |',
     '| Corpus | `$corpusName` |',
     '| Corpus samples | ${samples.length}, of ${tasksWithSamples.length} of '
         'the $corpusTasks corpus tasks |',

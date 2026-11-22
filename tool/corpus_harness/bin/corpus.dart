@@ -8,8 +8,10 @@ import 'package:corpus_harness/corpus_harness.dart';
 Future<void> main(List<String> arguments) async {
   exitCode = await runCorpusHarness(
     arguments,
-    workingDirectory: Directory.current.path,
-    out: stdout,
-    err: stderr,
+    HarnessEnvironment(
+      workingDirectory: Directory.current.path,
+      out: stdout,
+      err: stderr,
+    ),
   );
 }

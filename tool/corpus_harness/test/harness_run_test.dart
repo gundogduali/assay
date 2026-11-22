@@ -18,10 +18,12 @@ Future<({int exitCode, String out, String err})> run(
   final err = StringBuffer();
   final exitCode = await runCorpusHarness(
     arguments,
-    workingDirectory: work,
-    out: out,
-    err: err,
-    today: () => DateTime(2026, 3, 9),
+    HarnessEnvironment(
+      workingDirectory: work,
+      out: out,
+      err: err,
+      today: () => DateTime(2026, 3, 9),
+    ),
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }

@@ -28,33 +28,16 @@ abstract final class HarnessExitCodes {
   static const couldNotRun = 3;
 }
 
-/// Runs the corpus harness with [arguments] and returns its exit code.
-///
-/// [workingDirectory] is the directory the harness runs in: the repository
-/// root, which a corpus directory given as a relative path is relative to.
-/// The harness writes to [out] and [err]. [rules] are the rules it measures:
-/// assay's rule registry unless given. [today] gives the day of a
-/// measurement run, and [resourceProvider] is the file system the corpus is
-/// on; they are the clock and the disk unless given.
+/// Runs the corpus harness with [arguments] in [environment] and returns
+/// its exit code.
 Future<int> runCorpusHarness(
-  List<String> arguments, {
-  required String workingDirectory,
-  required StringSink out,
-  required StringSink err,
-  RuleRegistry? rules,
-  DateTime Function()? today,
-  ResourceProvider? resourceProvider,
-}) async {
-  final harness = _Harness(
-    workingDirectory: workingDirectory,
-    out: out,
-    err: err,
-    rules: rules ?? ruleRegistry,
-    today: today ?? DateTime.now,
-    provider: resourceProvider ?? PhysicalResourceProvider.INSTANCE,
-  );
+  List<String> arguments,
+  HarnessEnvironment environment,
+) async {
+  final err = environment.err;
   try {
-    return await _Runner(harness).run(arguments) ?? HarnessExitCodes.done;
+    return await _Runner(_Harness(environment)).run(arguments) ??
+        HarnessExitCodes.done;
   } on UsageException catch (exception) {
     err
       ..writeln(exception.message)
@@ -67,15 +50,53 @@ Future<int> runCorpusHarness(
   }
 }
 
-final class _Harness {
-  _Harness({
+/// What the corpus harness is run with: where it runs and where it writes,
+/// the rules it measures, its clock and the file system the corpus is on.
+final class HarnessEnvironment {
+  /// Creates the environment of one run of the harness in
+  /// [workingDirectory], which writes to [out] and [err].
+  ///
+  /// Unless given, the [rules] are assay's rule registry, [today] is the
+  /// clock of the machine and [resourceProvider] is the disk.
+  HarnessEnvironment({
     required this.workingDirectory,
     required this.out,
     required this.err,
-    required this.rules,
-    required this.today,
-    required this.provider,
-  });
+    RuleRegistry? rules,
+    this.today = DateTime.now,
+    ResourceProvider? resourceProvider,
+  }) : rules = rules ?? ruleRegistry,
+       resourceProvider = resourceProvider ?? PhysicalResourceProvider.INSTANCE;
+
+  /// The directory the harness runs in: the repository root, which a corpus
+  /// directory given as a relative path is relative to.
+  final String workingDirectory;
+
+  /// Standard output.
+  final StringSink out;
+
+  /// Standard error.
+  final StringSink err;
+
+  /// The rules the harness measures.
+  final RuleRegistry rules;
+
+  /// Gives the day of a measurement run.
+  final DateTime Function() today;
+
+  /// The file system the corpus is on.
+  final ResourceProvider resourceProvider;
+}
+
+/// The harness in its environment: what its commands ask of it.
+final class _Harness {
+  _Harness(HarnessEnvironment environment)
+    : workingDirectory = environment.workingDirectory,
+      out = environment.out,
+      err = environment.err,
+      rules = environment.rules,
+      today = environment.today,
+      provider = environment.resourceProvider;
 
   final String workingDirectory;
   final StringSink out;
@@ -204,11 +225,13 @@ final class _MeasureCommand extends _CorpusCommand {
     final date = _day(harness.today());
     final table = renderMeasurementTable(
       measurement,
-      assayVersion: assayVersion,
-      corpusState: state,
-      corpusName: name,
-      date: date,
-      corpusTasks: valid.tasks.length,
+      MeasurementRun(
+        assayVersion: assayVersion,
+        corpusState: state,
+        corpusName: name,
+        date: date,
+        corpusTasks: valid.tasks.length,
+      ),
     );
     final fileName = '$date-${state.substring(0, _stateInFileName)}.md';
     _write(table, root, fileName);
