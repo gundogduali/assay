@@ -238,6 +238,22 @@ void keep() {}
       );
     });
 
+    test('commented-out code with a blank line left in it and a bracket '
+        'in a string that has no partner there', () async {
+      await expectViolations(
+        '''
+// void open(StringBuffer text) {
+//   text.write('(');
+
+//   text.write("[{");
+// }
+
+void keep() {}
+''',
+        [between(1, 1, 5, 5)],
+      );
+    });
+
     test('two pieces of commented-out code that a blank line '
         'separates, each as a violation of its own', () async {
       await expectViolations(

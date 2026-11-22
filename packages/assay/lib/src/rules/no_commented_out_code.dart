@@ -255,7 +255,7 @@ final class _Comment {
   int get length => _text.length;
 
   /// How many more brackets [text] opens than it closes; below zero when it
-  /// closes more. Every bracket counts, also one in a string.
+  /// closes more. A bracket in a string of one line does not count.
   int openBrackets;
 
   /// The one-based line the comment ends on.
@@ -280,13 +280,28 @@ final class _Comment {
     endLine = line.endLine;
   }
 
+  /// How many more brackets [text] opens than it closes. A bracket between
+  /// two quotes of one line stands in a string and is left out.
   static int _openBracketsIn(String text) {
     var open = 0;
+    String? quote;
     for (var index = 0; index < text.length; index++) {
-      open += _brackets[text[index]] ?? 0;
+      final character = text[index];
+      if (quote == null) {
+        quote = _quotes.contains(character) ? character : null;
+        open += _brackets[character] ?? 0;
+      } else if (character == _escape) {
+        index++;
+      } else if (character == quote || character == _lineEnd) {
+        quote = null;
+      }
     }
     return open;
   }
+
+  static const _quotes = {"'", '"'};
+  static const _escape = r'\';
+  static const _lineEnd = '\n';
 
   /// What each bracket adds to the number of open brackets.
   static const _brackets = {'{': 1, '(': 1, '[': 1, '}': -1, ')': -1, ']': -1};
