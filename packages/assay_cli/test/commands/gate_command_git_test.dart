@@ -149,7 +149,7 @@ void main() {
       final run = await runGate(
         repository.root,
         _ofSession,
-        analysis: analysis,
+        setup: RunSetup(analysis: analysis),
       );
 
       expect(
@@ -354,9 +354,11 @@ void main() {
       final run = await runGate(
         repository.root,
         _ofSession,
-        git: GitProgram(
-          executable: failing.path,
-          environment: hermeticEnvironment,
+        setup: RunSetup(
+          git: GitProgram(
+            executable: failing.path,
+            environment: hermeticEnvironment,
+          ),
         ),
       );
 
@@ -396,12 +398,13 @@ void main() {
       );
       final where = p.join(repository.root, '.git');
 
-      final run = await runGate(repository.root, [
-        '--scope',
-        'changed',
-        '--session',
-        _session,
-      ], git: const GitProgram(executable: 'no-such-git-program'));
+      final run = await runGate(
+        repository.root,
+        ['--scope', 'changed', '--session', _session],
+        setup: const RunSetup(
+          git: GitProgram(executable: 'no-such-git-program'),
+        ),
+      );
 
       expect(run.exitCode, 1);
       expect(
@@ -453,9 +456,13 @@ void main() {
         repository.root,
         ['--agent', 'claude-code'],
         input: claudeCodeTurnEndInput(),
-        git: noGit,
+        setup: const RunSetup(git: noGit),
       );
-      final byHand = await runGate(repository.root, _ofSession, git: noGit);
+      final byHand = await runGate(
+        repository.root,
+        _ofSession,
+        setup: const RunSetup(git: noGit),
+      );
 
       final error =
           'The changed files cannot be read from git: '
@@ -488,7 +495,9 @@ void main() {
       final run = await runGate(
         repository.root,
         _changed,
-        git: const GitProgram(executable: 'no-such-git-program'),
+        setup: const RunSetup(
+          git: GitProgram(executable: 'no-such-git-program'),
+        ),
       );
 
       expect(run.exitCode, 3);

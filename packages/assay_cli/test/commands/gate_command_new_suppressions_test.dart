@@ -422,7 +422,7 @@ void main() {
       final run = await runGate(
         repository.root,
         _ofSession,
-        git: _loggedGit(log),
+        setup: RunSetup(git: _loggedGit(log)),
       );
 
       expect(filesOf(run.result), [

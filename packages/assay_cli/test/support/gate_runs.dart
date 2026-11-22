@@ -77,64 +77,51 @@ Map<String, String> presetPackageWith(
   ].join('\n'),
 };
 
-/// Runs the command-line program with [arguments] in the project at
-/// [root], at the moment [now]: for what a test needs of another command
-/// than `gate`.
+/// What a test puts in place of the world around a run of the program:
+/// the second engine, the clock, git and the rules.
 ///
 /// The standard analysis command is not started: a command that judges
 /// with both engines is answered with [analysis], which reports nothing
-/// unless given, or judges with the second engine that [secondEngine]
-/// makes.
-Future<({int exitCode, String out, String err})> runProgram(
-  String root,
-  List<String> arguments, {
-  RecordedRuns? analysis,
-  SecondEngine Function(RuleRegistry rules)? secondEngine,
-  DateTime? now,
-}) async {
-  final out = StringBuffer();
-  final err = StringBuffer();
-  final answered = analysis ?? RecordedRuns(stdout: reportOf(const []));
-  final exitCode = await runAssay(
-    arguments,
-    CommandEnvironment(
-      workingDirectory: root,
-      out: out,
-      err: err,
-      now: () => now ?? theDayOfTheGate,
-      git: hermeticGit,
-      secondEngine:
-          secondEngine ??
-          (rules) => SecondEngine(rules: rules, run: answered.run),
-    ),
-  );
-  return (exitCode: exitCode, out: '$out', err: '$err');
-}
+/// unless given. With [secondEngine] the second engine is the one that
+/// function makes, for a test of the real command or of one that fails in
+/// a way of its own. The moment of the run is [now], which is
+/// [theDayOfTheGate] unless given; git is [hermeticGit] unless [git] is
+/// given, and the rules are assay's rule registry unless [rules] are.
+final class RunSetup {
+  /// Creates the setup of a run.
+  const RunSetup({
+    this.analysis,
+    this.secondEngine,
+    this.now,
+    this.git,
+    this.rules,
+  });
 
-/// Runs `gate` with [arguments] in the project at [root].
-///
-/// The standard analysis command is not started: the second engine is
-/// answered with [analysis], which reports nothing unless given. With
-/// [secondEngine] the second engine is the one that function makes, for a
-/// test of the real command or of one that fails in a way of its own.
-/// Standard input holds [input], which is nothing unless given: what the
-/// hook of an agent hands over.
-Future<GateRunOutcome> runGate(
-  String root,
-  List<String> arguments, {
-  String input = '',
-  RecordedRuns? analysis,
-  SecondEngine Function(RuleRegistry rules)? secondEngine,
-  DateTime? now,
-  GitProgram? git,
-  RuleRegistry? rules,
-}) async {
-  final out = StringBuffer();
-  final err = StringBuffer();
-  final answered = analysis ?? RecordedRuns(stdout: reportOf(const []));
-  final exitCode = await runAssay(
-    ['gate', ...arguments],
-    CommandEnvironment(
+  /// What the standard analysis command answers.
+  final RecordedRuns? analysis;
+
+  /// Makes the second engine, in place of one that [analysis] answers.
+  final SecondEngine Function(RuleRegistry rules)? secondEngine;
+
+  /// The moment of the run.
+  final DateTime? now;
+
+  /// How git is run.
+  final GitProgram? git;
+
+  /// The rules the program judges with.
+  final RuleRegistry? rules;
+
+  /// The environment of a run of the program in the project at [root],
+  /// which writes to [out] and [err] and reads [input] on standard input.
+  CommandEnvironment environment(
+    String root, {
+    required StringSink out,
+    required StringSink err,
+    String input = '',
+  }) {
+    final answered = analysis ?? RecordedRuns(stdout: reportOf(const []));
+    return CommandEnvironment(
       workingDirectory: root,
       out: out,
       err: err,
@@ -145,8 +132,43 @@ Future<GateRunOutcome> runGate(
       secondEngine:
           secondEngine ??
           (rules) => SecondEngine(rules: rules, run: answered.run),
-    ),
+    );
+  }
+}
+
+/// Runs the command-line program with [arguments] in the project at
+/// [root], under [setup]: for what a test needs of another command than
+/// `gate`.
+Future<({int exitCode, String out, String err})> runProgram(
+  String root,
+  List<String> arguments, {
+  RunSetup setup = const RunSetup(),
+}) async {
+  final out = StringBuffer();
+  final err = StringBuffer();
+  final exitCode = await runAssay(
+    arguments,
+    setup.environment(root, out: out, err: err),
   );
+  return (exitCode: exitCode, out: '$out', err: '$err');
+}
+
+/// Runs `gate` with [arguments] in the project at [root], under [setup].
+///
+/// Standard input holds [input], which is nothing unless given: what the
+/// hook of an agent hands over.
+Future<GateRunOutcome> runGate(
+  String root,
+  List<String> arguments, {
+  String input = '',
+  RunSetup setup = const RunSetup(),
+}) async {
+  final out = StringBuffer();
+  final err = StringBuffer();
+  final exitCode = await runAssay([
+    'gate',
+    ...arguments,
+  ], setup.environment(root, out: out, err: err, input: input));
   final text = '$out';
   return (
     exitCode: exitCode,

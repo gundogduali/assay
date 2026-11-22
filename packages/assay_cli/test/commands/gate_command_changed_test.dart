@@ -149,7 +149,7 @@ void main() {
         ..._changed,
         '--session',
         _session,
-      ], analysis: analysis);
+      ], setup: RunSetup(analysis: analysis));
 
       expect(analysis.calls, hasLength(1));
       expect(analysis.calls.single.arguments, [
@@ -193,12 +193,12 @@ void main() {
         ..._changed,
         '--session',
         _session,
-      ], analysis: advisoryOnly);
+      ], setup: RunSetup(analysis: advisoryOnly));
       final blocking = await runGate(root, [
         ..._changed,
         '--session',
         _session,
-      ], analysis: withBlocking);
+      ], setup: RunSetup(analysis: withBlocking));
 
       expect(advisory.exitCode, 0);
       expect(violationsOf(advisory.result), [
@@ -223,7 +223,7 @@ void main() {
         ..._changed,
         '--session',
         _session,
-      ], analysis: analysis);
+      ], setup: RunSetup(analysis: analysis));
 
       expect(run.exitCode, 0);
       expect(run.result, containsPair('verdict', 'pass'));
@@ -253,7 +253,7 @@ void main() {
         ..._changed,
         '--session',
         _session,
-      ], analysis: analysis);
+      ], setup: RunSetup(analysis: analysis));
 
       expect(run.exitCode, 0);
       expect(filesOf(run.result), isEmpty);
@@ -275,7 +275,7 @@ void main() {
         ..._changed,
         '--session',
         _session,
-      ], analysis: analysis);
+      ], setup: RunSetup(analysis: analysis));
 
       expect(run.exitCode, 2);
       expect(run.result, containsPair('verdict', 'fail'));
@@ -300,7 +300,7 @@ void main() {
         root,
         ['--agent', 'claude-code'],
         input: claudeCodeTurnEndInput(session: 'new'),
-        now: now,
+        setup: RunSetup(now: now),
       );
 
       await atTurnEnd(seen);
@@ -347,7 +347,7 @@ void main() {
       Future<GateRunOutcome> byHand([String session = _session]) => runGate(
         root,
         [..._changed, '--session', session],
-        analysis: advisory(),
+        setup: RunSetup(analysis: advisory()),
       );
       Set<String> delivered() =>
           DeliveredRecord.of(SessionStore(root).read(_session)).keys;
@@ -359,7 +359,7 @@ void main() {
         root,
         ['--agent', 'claude-code'],
         input: claudeCodeTurnEndInput(),
-        analysis: advisory(),
+        setup: RunSetup(analysis: advisory()),
       );
       final third = await byHand();
       observe(root, session: 'another');
@@ -548,7 +548,7 @@ void main() {
         ..._changed,
         '--session',
         'first',
-      ], now: theDayOfTheGate.add(const Duration(hours: 2)));
+      ], setup: RunSetup(now: theDayOfTheGate.add(const Duration(hours: 2))));
 
       expect(run.exitCode, 1);
       expect(mostRecentlyObservedSession(root), 'second');

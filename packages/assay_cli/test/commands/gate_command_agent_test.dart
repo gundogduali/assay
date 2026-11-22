@@ -90,16 +90,12 @@ Future<GateRunOutcome> _hook(
   String root, {
   String? input,
   List<String> arguments = _asHook,
-  RecordedRuns? analysis,
-  SecondEngine Function(RuleRegistry rules)? secondEngine,
-  RuleRegistry? rules,
+  RunSetup setup = const RunSetup(),
 }) => runGate(
   root,
   arguments,
   input: input ?? claudeCodeTurnEndInput(),
-  analysis: analysis,
-  secondEngine: secondEngine,
-  rules: rules,
+  setup: setup,
 );
 
 /// What [run] printed on standard output, as the one JSON object a hook of
@@ -234,8 +230,14 @@ void main() {
       final root = await _project();
       _touch(root, 'lib/clean.dart');
 
-      final first = await _hook(root, analysis: _advisory(root));
-      final second = await _hook(root, analysis: _advisory(root));
+      final first = await _hook(
+        root,
+        setup: RunSetup(analysis: _advisory(root)),
+      );
+      final second = await _hook(
+        root,
+        setup: RunSetup(analysis: _advisory(root)),
+      );
 
       expect(first.exitCode, 0);
       expect(first.err, isEmpty);
@@ -259,7 +261,7 @@ void main() {
       _touch(root, 'lib/violating.dart');
       final analysis = RecordedRuns(stdout: reportOf(const []));
 
-      final first = await _hook(root, analysis: analysis);
+      final first = await _hook(root, setup: RunSetup(analysis: analysis));
       final continuing = <GateRunOutcome>[];
       for (var call = 0; call < 3; call++) {
         // What the agent leaves unchanged is in
@@ -270,8 +272,8 @@ void main() {
         continuing.add(
           await _hook(
             root,
-            analysis: analysis,
             input: claudeCodeTurnEndInput(alreadyContinuing: true),
+            setup: RunSetup(analysis: analysis),
           ),
         );
       }
@@ -292,7 +294,7 @@ void main() {
       });
       final analysis = RecordedRuns(stdout: reportOf(const []));
 
-      final run = await _hook(root, analysis: analysis);
+      final run = await _hook(root, setup: RunSetup(analysis: analysis));
 
       expect(run.exitCode, 0);
       expect(run.err, isEmpty);
@@ -320,7 +322,7 @@ void main() {
       File(p.join(root, '.dart_tool', 'package_config.json')).deleteSync();
       final analysis = RecordedRuns(stdout: reportOf(const []));
 
-      final run = await _hook(root, analysis: analysis);
+      final run = await _hook(root, setup: RunSetup(analysis: analysis));
 
       expect(run.exitCode, 0);
       final reason = _reasonOf(run).split('\n');
@@ -438,7 +440,9 @@ void main() {
 
       final run = await _hook(
         root,
-        analysis: RecordedRuns(stderr: 'No pubspec.', exitCode: 64),
+        setup: RunSetup(
+          analysis: RecordedRuns(stderr: 'No pubspec.', exitCode: 64),
+        ),
       );
 
       _expectCouldNotRun(
@@ -456,11 +460,13 @@ void main() {
 
       final run = await _hook(
         root,
-        secondEngine: (rules) => SecondEngine(
-          rules: rules,
-          run: (executable, arguments, {required workingDirectory}) =>
-              Completer<ProgramRun>().future,
-          timeLimit: const Duration(milliseconds: 40),
+        setup: RunSetup(
+          secondEngine: (rules) => SecondEngine(
+            rules: rules,
+            run: (executable, arguments, {required workingDirectory}) =>
+                Completer<ProgramRun>().future,
+            timeLimit: const Duration(milliseconds: 40),
+          ),
         ),
       );
 
@@ -621,7 +627,7 @@ void main() {
       final root = await _unobservedProject();
       _touch(root, 'lib/clean.dart');
 
-      final run = await _hook(root, analysis: _advisory(root));
+      final run = await _hook(root, setup: RunSetup(analysis: _advisory(root)));
 
       final decision = _decisionOf(run);
       expect(decision.keys, ['hookSpecificOutput', 'systemMessage']);
@@ -669,7 +675,9 @@ void main() {
 
       final couldNotRun = await _hook(
         root,
-        analysis: RecordedRuns(stderr: 'No pubspec.', exitCode: 64),
+        setup: RunSetup(
+          analysis: RecordedRuns(stderr: 'No pubspec.', exitCode: 64),
+        ),
       );
       final judged = await _hook(root);
 
@@ -749,7 +757,7 @@ void main() {
       final root = await _project(presetPackageWith(rules, version: '0.0.1'));
       _touch(root, 'lib/violating.dart');
 
-      final run = await _hook(root, rules: rules);
+      final run = await _hook(root, setup: RunSetup(rules: rules));
 
       expect(run.exitCode, 0);
       expect(run.err, startsWith('warning: this program is assay_cli '));
@@ -801,10 +809,25 @@ void main() {
         'json',
       ];
 
-      final first = await runGate(root, byHand, analysis: _advisory(root));
-      final second = await runGate(root, byHand, analysis: _advisory(root));
-      final hook = await _hook(root, analysis: _advisory(root));
-      final afterHook = await runGate(root, byHand, analysis: _advisory(root));
+      final first = await runGate(
+        root,
+        byHand,
+        setup: RunSetup(analysis: _advisory(root)),
+      );
+      final second = await runGate(
+        root,
+        byHand,
+        setup: RunSetup(analysis: _advisory(root)),
+      );
+      final hook = await _hook(
+        root,
+        setup: RunSetup(analysis: _advisory(root)),
+      );
+      final afterHook = await runGate(
+        root,
+        byHand,
+        setup: RunSetup(analysis: _advisory(root)),
+      );
 
       expect(messageOf(first.result).deliver, isTrue);
       expect(messageOf(second.result).deliver, isTrue);
@@ -819,11 +842,17 @@ void main() {
       _touch(root, 'lib/clean.dart');
       _touch(root, 'lib/violating.dart');
 
-      final failing = await _hook(root, analysis: _advisory(root));
+      final failing = await _hook(
+        root,
+        setup: RunSetup(analysis: _advisory(root)),
+      );
       File(
         p.join(root, 'lib', 'violating.dart'),
       ).writeAsStringSync(assertionFixed);
-      final passing = await _hook(root, analysis: _advisory(root));
+      final passing = await _hook(
+        root,
+        setup: RunSetup(analysis: _advisory(root)),
+      );
 
       expect(_reasonOf(failing), contains('prefer_single_quotes'));
       _expectSilent(passing);

@@ -104,8 +104,10 @@ Future<void> _updateBaseline(
   final run = await runProgram(
     root,
     ['baseline', 'update', if (add) '--add'],
-    analysis: _analysisOf(root),
-    now: at ?? _theDayOfTheBaseline,
+    setup: RunSetup(
+      analysis: _analysisOf(root),
+      now: at ?? _theDayOfTheBaseline,
+    ),
   );
   expect(run.err, isEmpty);
   expect(run.exitCode, 0);
@@ -113,7 +115,7 @@ Future<void> _updateBaseline(
 
 /// Runs `gate` with [arguments] in the project at [root].
 Future<GateRunOutcome> _gate(String root, List<String> arguments) =>
-    runGate(root, arguments, analysis: _analysisOf(root));
+    runGate(root, arguments, setup: RunSetup(analysis: _analysisOf(root)));
 
 /// Runs `gate --agent claude-code` in the project at [root], as the hook
 /// at turn end does.
@@ -121,7 +123,7 @@ Future<GateRunOutcome> _hook(String root) => runGate(
   root,
   ['--agent', 'claude-code'],
   input: claudeCodeTurnEndInput(),
-  analysis: _analysisOf(root),
+  setup: RunSetup(analysis: _analysisOf(root)),
 );
 
 /// The baseline file of the project at [root].

@@ -114,7 +114,7 @@ void main() {
       final root = await _project();
       final analysis = RecordedRuns(stdout: reportOf(const []));
 
-      await runGate(root, [], analysis: analysis);
+      await runGate(root, [], setup: RunSetup(analysis: analysis));
 
       expect(analysis.calls, hasLength(1));
       expect(analysis.calls.single.arguments, ['analyze', '--format=json']);
@@ -151,11 +151,11 @@ void main() {
       final advisory = await runGate(root, [
         '--reporter',
         'json',
-      ], analysis: advisoryOnly);
+      ], setup: RunSetup(analysis: advisoryOnly));
       final blocking = await runGate(root, [
         '--reporter',
         'json',
-      ], analysis: withBlocking);
+      ], setup: RunSetup(analysis: withBlocking));
 
       expect(advisory.exitCode, 0);
       expect(violationsOf(advisory.result), [
@@ -191,7 +191,7 @@ void main() {
       final run = await runGate(root, [
         '--reporter',
         'json',
-      ], analysis: analysis);
+      ], setup: RunSetup(analysis: analysis));
 
       expect(violationsOf(run.result), [
         'blocking assay avoid_non_null_assertion lib/violating.dart:1:35',
@@ -232,7 +232,7 @@ void main() {
       final run = await runGate(root, [
         '--reporter',
         'json',
-      ], analysis: analysis);
+      ], setup: RunSetup(analysis: analysis));
 
       expect(run.exitCode, 1);
       expect(run.result, containsPair('failedBecause', ['compile_error']));
@@ -278,16 +278,18 @@ void main() {
       final run = await runGate(
         root,
         ['--reporter', 'json'],
-        rules: rules,
-        secondEngine: (rules) => SecondEngine(
+        setup: RunSetup(
           rules: rules,
-          run: (executable, arguments, {required workingDirectory}) async {
-            startedFirst = !ownEngineJudged.isCompleted;
-            // The command ends only once assay's own engine has judged: a
-            // gate that waited for the command first would wait for ever.
-            await ownEngineJudged.future.timeout(const Duration(seconds: 30));
-            return (exitCode: 0, stdout: reportOf(const []), stderr: '');
-          },
+          secondEngine: (rules) => SecondEngine(
+            rules: rules,
+            run: (executable, arguments, {required workingDirectory}) async {
+              startedFirst = !ownEngineJudged.isCompleted;
+              // The command ends only once assay's own engine has judged: a
+              // gate that waited for the command first would wait for ever.
+              await ownEngineJudged.future.timeout(const Duration(seconds: 30));
+              return (exitCode: 0, stdout: reportOf(const []), stderr: '');
+            },
+          ),
         ),
       );
 
@@ -325,9 +327,11 @@ void main() {
       final run = await runGate(
         root,
         ['--reporter', 'json'],
-        rules: rules,
-        secondEngine: (rules) =>
-            SecondEngine(rules: rules, dartExecutable: command.path),
+        setup: RunSetup(
+          rules: rules,
+          secondEngine: (rules) =>
+              SecondEngine(rules: rules, dartExecutable: command.path),
+        ),
       );
 
       expect(run.exitCode, 1);
@@ -350,7 +354,7 @@ void main() {
       final run = await runGate(root, [
         '--reporter',
         'json',
-      ], analysis: analysis);
+      ], setup: RunSetup(analysis: analysis));
 
       expect(run.exitCode, 2);
       expect(run.result, containsPair('verdict', 'fail'));
@@ -394,10 +398,13 @@ void main() {
         'never passes on what it could not judge', () async {
       final root = await _project({'lib/violating.dart': assertionFixed});
 
-      final run = await runGate(root, [
-        '--reporter',
-        'json',
-      ], analysis: RecordedRuns(stderr: 'No pubspec.', exitCode: 64));
+      final run = await runGate(
+        root,
+        ['--reporter', 'json'],
+        setup: RunSetup(
+          analysis: RecordedRuns(stderr: 'No pubspec.', exitCode: 64),
+        ),
+      );
 
       expect(run.exitCode, 3);
       expect(run.out, isEmpty);
@@ -414,9 +421,11 @@ void main() {
       final run = await runGate(
         root,
         [],
-        secondEngine: (rules) => SecondEngine(
-          rules: rules,
-          dartExecutable: p.join(root, 'no_such_dart'),
+        setup: RunSetup(
+          secondEngine: (rules) => SecondEngine(
+            rules: rules,
+            dartExecutable: p.join(root, 'no_such_dart'),
+          ),
         ),
       );
 
@@ -438,11 +447,13 @@ void main() {
       final run = await runGate(
         root,
         [],
-        secondEngine: (rules) => SecondEngine(
-          rules: rules,
-          run: (executable, arguments, {required workingDirectory}) =>
-              Completer<ProgramRun>().future,
-          timeLimit: const Duration(milliseconds: 40),
+        setup: RunSetup(
+          secondEngine: (rules) => SecondEngine(
+            rules: rules,
+            run: (executable, arguments, {required workingDirectory}) =>
+                Completer<ProgramRun>().future,
+            timeLimit: const Duration(milliseconds: 40),
+          ),
         ),
       );
 
@@ -481,9 +492,11 @@ void main() {
       final run = await runGate(
         root,
         [],
-        rules: rules,
-        secondEngine: (rules) =>
-            SecondEngine(rules: rules, dartExecutable: hangs.path),
+        setup: RunSetup(
+          rules: rules,
+          secondEngine: (rules) =>
+              SecondEngine(rules: rules, dartExecutable: hangs.path),
+        ),
       );
 
       expect(run.exitCode, 3);
@@ -516,11 +529,13 @@ void main() {
       final run = await runGate(
         root,
         [],
-        rules: rules,
-        secondEngine: (rules) => SecondEngine(
+        setup: RunSetup(
           rules: rules,
-          run: (executable, arguments, {required workingDirectory}) =>
-              Completer<ProgramRun>().future,
+          secondEngine: (rules) => SecondEngine(
+            rules: rules,
+            run: (executable, arguments, {required workingDirectory}) =>
+                Completer<ProgramRun>().future,
+          ),
         ),
       ).timeout(const Duration(seconds: 30));
 
@@ -685,7 +700,10 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
       final rules = RuleRegistry(const [AvoidNonNullAssertion()]);
       final root = await _project(presetPackageWith(rules, version: '0.0.1'));
 
-      final run = await runGate(root, ['--reporter', 'json'], rules: rules);
+      final run = await runGate(root, [
+        '--reporter',
+        'json',
+      ], setup: RunSetup(rules: rules));
 
       expect(run.exitCode, 1);
       expect(

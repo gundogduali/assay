@@ -133,7 +133,7 @@ Future<GateRunOutcome> _gate(
   root,
   arguments,
   input: input,
-  secondEngine: (rules) => SecondEngine(rules: rules),
+  setup: RunSetup(secondEngine: (rules) => SecondEngine(rules: rules)),
 );
 
 /// Runs the command-line program with [arguments] in the project at
@@ -145,7 +145,7 @@ Future<({int exitCode, String out, String err})> _program(
 ) => runProgram(
   root,
   arguments,
-  secondEngine: (rules) => SecondEngine(rules: rules),
+  setup: RunSetup(secondEngine: (rules) => SecondEngine(rules: rules)),
 );
 
 /// The baseline file of the project at [root].

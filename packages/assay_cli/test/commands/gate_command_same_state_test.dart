@@ -77,8 +77,7 @@ Future<GateRunOutcome> _hook(
   String root, {
   String session = _session,
   bool alreadyContinuing = false,
-  RecordedRuns? analysis,
-  GitProgram? git,
+  RunSetup setup = const RunSetup(),
 }) => runGate(
   root,
   ['--agent', 'claude-code'],
@@ -86,8 +85,7 @@ Future<GateRunOutcome> _hook(
     session: session,
     alreadyContinuing: alreadyContinuing,
   ),
-  analysis: analysis,
-  git: git,
+  setup: setup,
 );
 
 /// What [run] printed on standard output, as the one JSON object a hook of
@@ -168,9 +166,9 @@ void main() {
       _touch(root, 'lib/violating.dart');
       final analysis = RecordedRuns(stdout: reportOf(const []));
 
-      await _hook(root, analysis: analysis);
+      await _hook(root, setup: RunSetup(analysis: analysis));
       File(p.joinAll([root, ...p.posix.split(_report)])).deleteSync();
-      final second = await _hook(root, analysis: analysis);
+      final second = await _hook(root, setup: RunSetup(analysis: analysis));
 
       _expectReleased(second);
       expect(analysis.calls, hasLength(2));
@@ -468,13 +466,13 @@ void main() {
         exitCode: 1,
       );
 
-      _expectBlocked(await _hook(root, analysis: advisory()));
+      _expectBlocked(await _hook(root, setup: RunSetup(analysis: advisory())));
       _expectReleased(
-        await _hook(root, analysis: advisory()),
+        await _hook(root, setup: RunSetup(analysis: advisory())),
         counts: '1 blocking, 1 advisory, 2 changed files',
       );
       _edit(root, 'lib/violating.dart', assertionFixed);
-      final passing = await _hook(root, analysis: advisory());
+      final passing = await _hook(root, setup: RunSetup(analysis: advisory()));
 
       expect(passing.out, isEmpty);
     });
@@ -566,8 +564,14 @@ void main() {
       repository.write('analysis_options.yaml', 'include: no_such.yaml\n');
       const noGit = GitProgram(executable: 'no-such-git-program');
 
-      final first = await _hook(repository.root, git: noGit);
-      final second = await _hook(repository.root, git: noGit);
+      final first = await _hook(
+        repository.root,
+        setup: const RunSetup(git: noGit),
+      );
+      final second = await _hook(
+        repository.root,
+        setup: const RunSetup(git: noGit),
+      );
 
       expect(_expectBlocked(first), contains('configuration error'));
       expect(_expectBlocked(second), _expectBlocked(first));
