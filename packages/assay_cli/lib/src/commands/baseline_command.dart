@@ -108,8 +108,7 @@ abstract class _BaselineSubcommand extends AssayCommand {
         baseline,
         baselineRunOf(
           result,
-          baseline: baseline,
-          project: project,
+          goneFiles: filesGoneFrom(project, baseline),
           judgesRule: judged.judgesRule,
         ),
       ),

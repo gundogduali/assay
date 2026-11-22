@@ -46,8 +46,7 @@ final class OpenGateRun {
     baseline,
     baselineRunOf(
       analysis,
-      baseline: baseline,
-      project: project,
+      goneFiles: filesGoneFrom(project, baseline),
       judgesRule: judged.judgesRule,
     ),
     grownSince: grownSince,

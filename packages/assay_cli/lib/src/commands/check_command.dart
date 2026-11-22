@@ -97,10 +97,8 @@ final class CheckCommand extends AssayCommand {
       baseline,
       baselineRunOf(
         judged,
-        baseline: baseline,
-        project: project,
+        goneFiles: filesGoneFrom(project, baseline, paths: paths),
         judgesRule: ownEngineJudges,
-        paths: paths,
       ),
     );
     final (:state, :failure) = _shrunk(file, baseline, match);
