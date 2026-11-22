@@ -110,6 +110,12 @@ final class AssayResult {
         : BaselineState.notKnown;
   }
 
+  /// Whether the judgement fails by [file], one of [files] that is not
+  /// judged: it does not at turn end for a file that is not a changed
+  /// file, where the gate fails by the changed files only.
+  bool failsByNotJudged(ResultFile file) =>
+      scope != ResultScope.changed || file.changed;
+
   /// Whether [recorded], one of [suppressions], is a new suppression: one
   /// that the change under judgement added. Only the gate at turn end finds
   /// one, so it is `false` everywhere else.

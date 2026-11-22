@@ -100,7 +100,7 @@ final class ConsoleReporter implements Reporter {
           _notJudged(
             file.path,
             result.compileErrors,
-            fails: _failsWhenNotCompiling(file, result),
+            fails: result.failsByNotJudged(file),
           ),
       for (final MapEntry(key: file, value: inFile) in byFile.entries)
         _violationsIn(file, inFile, legend, result),
@@ -227,11 +227,6 @@ final class ConsoleReporter implements Reporter {
       ],
     ].join('\n');
   }
-
-  /// Whether the judgement of [result] fails by [file], which does not
-  /// compile: the gate at turn end fails by a changed file only.
-  static bool _failsWhenNotCompiling(ResultFile file, AssayResult result) =>
-      result.scope != ResultScope.changed || file.changed;
 
   /// The fingerprints of the violations of [result] that the baseline
   /// knows and does not let fail: none at turn end, where the baseline does

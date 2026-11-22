@@ -203,6 +203,66 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
       ]);
     });
 
+    test('writes a compile error as a notice, marked in the title and '
+        'after the errors, where the judgement does not fail by its file: '
+        'at turn end, in a file that is not a changed file', () {
+      final result = decideGate(
+        InputParts(
+          files: [judged('lib/new.dart')],
+          changedFiles: ['lib/new.dart'],
+          violations: [advisoryIn('lib/new.dart')],
+          wholeProject: WholeProjectResults(
+            compileErrors: [compileErrorIn('lib/untouched.dart')],
+          ),
+        ).input,
+      ).result;
+      final failing = decideGate(
+        InputParts(
+          files: [judged('lib/new.dart'), notJudged('lib/broken.dart')],
+          changedFiles: ['lib/new.dart', 'lib/broken.dart'],
+          compileErrors: [compileErrorIn('lib/broken.dart')],
+          violations: [violationIn('lib/new.dart')],
+          wholeProject: WholeProjectResults(
+            compileErrors: [compileErrorIn('lib/untouched.dart')],
+          ),
+        ).input,
+      ).result;
+
+      expect(result.verdict, Verdict.pass);
+      expect(_lines(result), [
+        '::notice file=lib/untouched.dart,line=3,col=15,'
+            'title=invalid_assignment (not a changed file)::'
+            "A value of type 'String' can't be assigned to 'int'.",
+        '::notice file=lib/new.dart,line=40,col=1,title=max_function_length::'
+            'The function is 72 lines long; the limit is 60.%0A'
+            'Split the function.',
+        'ok PASS  0 blocking * 1 advisory * 1 of 1 file * 1 not judged',
+      ]);
+      expect(
+        [for (final line in _lines(failing).take(3)) _commandOf(line)],
+        [
+          '::error file=lib/broken.dart,line=3,col=15,title=invalid_assignment',
+          '::error file=lib/new.dart,line=12,col=9,title=avoid_dynamic',
+          '::notice file=lib/untouched.dart,line=3,col=15,'
+              'title=invalid_assignment (not a changed file)',
+        ],
+      );
+    });
+
+    test('writes a compile error of the project judgement of the gate as '
+        'an error whichever file it is in', () {
+      final result = decideGate(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/new.dart'), notJudged('lib/untouched.dart')],
+          compileErrors: [compileErrorIn('lib/untouched.dart')],
+        ).input,
+      ).result;
+
+      expect(result.failedBecause, [FailureReason.compileError]);
+      expect(_commandOf(_lines(result).first), startsWith('::error '));
+    });
+
     test('closes with totals that agree with what it wrote: as many '
         'errors as the closing line counts blocking violations, and as '
         'many notices as it counts advisory ones and ones in the baseline '
