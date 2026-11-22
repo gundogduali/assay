@@ -20,62 +20,67 @@ Future<String> _project() => temporaryProject({
   'lib/clean.dart': 'int one() => 1;\n',
 });
 
-/// The two commands that judge, each as the arguments that run it.
-const _commands = {
-  'check': ['check'],
-  'gate': ['gate'],
+/// The reporters, each by the name the `--reporter` option takes, with the
+/// check that a text is its report of the project of [_project].
+final _reporters = <String, void Function(String report)>{
+  'gitlab': (report) => expect(jsonDecode(report), [
+    {
+      'description':
+          "The '!' operator throws at run time when the value is null.",
+      'check_name': 'avoid_non_null_assertion',
+      'fingerprint': hasLength(64),
+      'severity': 'major',
+      'location': {
+        'path': 'lib/violating.dart',
+        'lines': {'begin': 1},
+      },
+    },
+  ]),
+  'github': (report) => expect(
+    report,
+    '::error file=lib/violating.dart,line=1,col=35,'
+    "title=avoid_non_null_assertion::The '!' operator throws at run time "
+    'when the value is null.%0AHandle the null case: test for null, or '
+    "use '??', '?.' or a null-check pattern.\n"
+    'x FAIL  1 blocking * 0 advisory * 1 of 2 files\n',
+  ),
 };
 
 void main() {
-  for (final MapEntry(key: command, value: arguments) in _commands.entries) {
-    group('$command, asked for the GitLab reporter,', () {
-      test('writes the code quality report to standard output and exits '
-          'with the exit code of the verdict', () async {
-        final root = await _project();
+  for (final command in ['check', 'gate']) {
+    for (final MapEntry(key: reporter, value: expectReport)
+        in _reporters.entries) {
+      group('$command --reporter $reporter', () {
+        test('writes the report to standard output and exits with the '
+            'exit code of the verdict', () async {
+          final root = await _project();
 
-        final run = await runProgram(root, [
-          ...arguments,
-          '--reporter',
-          'gitlab',
-        ]);
+          final run = await runProgram(root, [command, '--reporter', reporter]);
 
-        expect(run.exitCode, 1);
-        expect(run.err, isEmpty);
-        expect(jsonDecode(run.out), [
-          {
-            'description': contains("The '!' operator"),
-            'check_name': 'avoid_non_null_assertion',
-            'fingerprint': hasLength(64),
-            'severity': 'major',
-            'location': {
-              'path': 'lib/violating.dart',
-              'lines': {'begin': 1},
-            },
-          },
-        ]);
-      });
+          expect(run.exitCode, 1);
+          expect(run.err, isEmpty);
+          expectReport(run.out);
+        });
 
-      test('writes the report to the file the option names, and nothing '
-          'to standard output', () async {
-        final root = await _project();
+        test('writes the same report to the file the option names, and '
+            'nothing to standard output', () async {
+          final root = await _project();
 
-        final run = await runProgram(root, [
-          ...arguments,
-          '--reporter',
-          'gitlab:build/reports/code-quality.json',
-        ]);
+          final run = await runProgram(root, [
+            command,
+            '--reporter',
+            '$reporter:build/reports/assay.report',
+          ]);
 
-        expect(run.exitCode, 1);
-        expect(run.out, isEmpty);
-        expect(
-          jsonDecode(
+          expect(run.exitCode, 1);
+          expect(run.out, isEmpty);
+          expectReport(
             File(
-              p.join(root, 'build', 'reports', 'code-quality.json'),
+              p.join(root, 'build', 'reports', 'assay.report'),
             ).readAsStringSync(),
-          ),
-          [containsPair('check_name', 'avoid_non_null_assertion')],
-        );
+          );
+        });
       });
-    });
+    }
   }
 }
