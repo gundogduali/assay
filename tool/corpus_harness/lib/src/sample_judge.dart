@@ -105,43 +105,56 @@ Future<JudgedSample> judgeSample(
       rules: rules,
     ).judge(project, configuration, command: 'measure');
 
-    final firstErrors = <String, String>{};
-    for (final error in result.compileErrors) {
-      firstErrors.putIfAbsent(
-        error.file,
-        () => 'line ${error.range.startLine}: ${error.message}',
-      );
-    }
-    return JudgedSample(
-      sample: sample,
-      reports: [
-        for (final violation in result.violations)
-          Report(
-            rule: violation.rule,
-            file: violation.file,
-            line: violation.range.startLine,
-            column: violation.range.startColumn,
-            endLine: violation.range.endLine,
-            text: _lineOf(
-              provider,
-              project.absolutePath(violation.file),
-              violation.range.startLine,
-            ),
-            fingerprint: violation.fingerprint.published,
-          ),
-      ],
-      notJudged: [
-        for (final file in result.files)
-          if (file.status == FileStatus.notJudged)
-            NotJudgedFile(
-              file: file.path,
-              firstError: firstErrors[file.path] ?? 'It does not compile.',
-            ),
-      ],
-    );
+    return _judged(sample, result, project, provider);
   } finally {
     await project.dispose();
   }
+}
+
+/// What [result], the result of judging the package of [sample] as the
+/// project [project], holds for the measurement: every violation as a
+/// report, and every file that is not judged with its first compile error.
+/// The text of a reported line is read from [provider].
+JudgedSample _judged(
+  CorpusSample sample,
+  AssayResult result,
+  Project project,
+  ResourceProvider provider,
+) {
+  final firstErrors = <String, String>{};
+  for (final error in result.compileErrors) {
+    firstErrors.putIfAbsent(
+      error.file,
+      () => 'line ${error.range.startLine}: ${error.message}',
+    );
+  }
+  return JudgedSample(
+    sample: sample,
+    reports: [
+      for (final violation in result.violations)
+        Report(
+          rule: violation.rule,
+          file: violation.file,
+          line: violation.range.startLine,
+          column: violation.range.startColumn,
+          endLine: violation.range.endLine,
+          text: _lineOf(
+            provider,
+            project.absolutePath(violation.file),
+            violation.range.startLine,
+          ),
+          fingerprint: violation.fingerprint.published,
+        ),
+    ],
+    notJudged: [
+      for (final file in result.files)
+        if (file.status == FileStatus.notJudged)
+          NotJudgedFile(
+            file: file.path,
+            firstError: firstErrors[file.path] ?? 'It does not compile.',
+          ),
+    ],
+  );
 }
 
 /// The text of the one-based [line] of the file at [path], with each run of

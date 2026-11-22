@@ -47,26 +47,7 @@ String renderMeasurementTable(
         '${ShipGate.minimumReports} reports; false-positive rate at or below '
         '$blocking% for a blocking rule, $advisory% for an advisory rule |',
     '',
-    '## Rules',
-    '',
-    '| Rule | Tier | Reports | On a label | Adjudicated real '
-        '| Adjudicated false | Not adjudicated | False-positive rate '
-        '| Catch rate | Ship gate |',
-    '|---|---|---:|---:|---:|---:|---:|---:|---:|---|',
-    for (final rule in measurement.rules)
-      '| `${rule.rule.name}` | ${rule.rule.tier.name} | ${rule.reports} '
-          '| ${rule.onLabel} | ${rule.adjudicatedReal} '
-          '| ${rule.adjudicatedFalse} | ${rule.notAdjudicated} '
-          '| ${_rate(rule.falsePositiveRate)} | ${_rate(rule.catchRate)} '
-          '| ${_shipGate(rule)} |',
-    '',
-    'A report on a labelled defect of a class its rule names is a true '
-        'report. The false-positive rate is the reports adjudicated false '
-        'over all reports of the rule. The catch rate is the labelled '
-        'defects of the classes the rule names that the rule reports, over '
-        'all such labelled defects; it is reported and is not a condition '
-        'of the ship gate.',
-    '',
+    ..._rules(measurement.rules),
     '## Reports that lack an adjudication',
     '',
     ..._pending(measurement.pending, corpusName),
@@ -82,6 +63,31 @@ String renderMeasurementTable(
   ];
   return lines.join('\n');
 }
+
+/// The section on the rules: one row for each of [rules], and below the
+/// rows what the columns mean.
+List<String> _rules(List<RuleMeasurement> rules) => [
+  '## Rules',
+  '',
+  '| Rule | Tier | Reports | On a label | Adjudicated real '
+      '| Adjudicated false | Not adjudicated | False-positive rate '
+      '| Catch rate | Ship gate |',
+  '|---|---|---:|---:|---:|---:|---:|---:|---:|---|',
+  for (final rule in rules)
+    '| `${rule.rule.name}` | ${rule.rule.tier.name} | ${rule.reports} '
+        '| ${rule.onLabel} | ${rule.adjudicatedReal} '
+        '| ${rule.adjudicatedFalse} | ${rule.notAdjudicated} '
+        '| ${_rate(rule.falsePositiveRate)} | ${_rate(rule.catchRate)} '
+        '| ${_shipGate(rule)} |',
+  '',
+  'A report on a labelled defect of a class its rule names is a true '
+      'report. The false-positive rate is the reports adjudicated false '
+      'over all reports of the rule. The catch rate is the labelled '
+      'defects of the classes the rule names that the rule reports, over '
+      'all such labelled defects; it is reported and is not a condition '
+      'of the ship gate.',
+  '',
+];
 
 String _rate(Rate? rate) =>
     rate == null ? 'n/a' : '${rate.percent} (${rate.part} of ${rate.whole})';
