@@ -59,27 +59,37 @@ SessionObservation observeSession({
   return SessionObservation.of(state) ?? observation;
 }
 
-/// The identifier of the most recently observed session of the project at
-/// the directory [projectRoot]: the one that was first observed last. It is
-/// the session a person means who runs the gate by hand and names none.
-/// `null` when no session of the project was ever observed.
-///
-/// Of sessions first observed at the same moment it is the one whose
-/// identifier comes last, so that it is the same one on every call.
+/// The identifiers of the sessions of the project at the directory
+/// [projectRoot] that are known: those that were observed, the most
+/// recently observed one first. That is the one that was first observed
+/// last; of sessions first observed at the same moment the one whose
+/// identifier comes last is first, so that the order is the same on every
+/// call. There is none in a project no session was ever observed in.
 ///
 /// Throws a [SessionStoreException] when the state of a session cannot be
 /// read.
-String? mostRecentlyObservedSession(String projectRoot) {
-  ({String session, DateTime firstObserved})? latest;
-  for (final state in SessionStore(projectRoot).sessions()) {
-    final firstObserved = SessionObservation.of(state)?.firstObserved;
-    if (firstObserved == null) continue;
-    if (latest == null || !firstObserved.isBefore(latest.firstObserved)) {
-      latest = (session: state.session, firstObserved: firstObserved);
-    }
-  }
-  return latest?.session;
+List<String> knownSessions(String projectRoot) {
+  final observed = [
+    for (final state in SessionStore(projectRoot).sessions())
+      if (SessionObservation.of(state)?.firstObserved case final at?)
+        (session: state.session, firstObserved: at),
+  ];
+  observed.sort((a, b) {
+    final byTime = b.firstObserved.compareTo(a.firstObserved);
+    return byTime != 0 ? byTime : b.session.compareTo(a.session);
+  });
+  return [for (final known in observed) known.session];
 }
+
+/// The identifier of the most recently observed session of the project at
+/// the directory [projectRoot]: the first of the [knownSessions]. It is
+/// the session a person means who runs the gate by hand and names none.
+/// `null` when no session of the project was ever observed.
+///
+/// Throws a [SessionStoreException] when the state of a session cannot be
+/// read.
+String? mostRecentlyObservedSession(String projectRoot) =>
+    knownSessions(projectRoot).firstOrNull;
 
 /// The moment a session was first observed, as the per-session store holds
 /// it: when it was, and what was checked out then.

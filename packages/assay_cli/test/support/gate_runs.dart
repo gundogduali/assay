@@ -141,6 +141,21 @@ Future<GateRunOutcome> runGate(
   );
 }
 
+/// Observes the session [session] in the project at [root] at the moment
+/// [at], which is [theDayOfTheGate] unless given: as the hook of an agent
+/// does that sees the session first. A run of `gate` by hand judges a
+/// session that was observed, and starts none.
+SessionObservation observe(
+  String root, {
+  String session = 'abc123',
+  DateTime? at,
+}) => observeSession(
+  projectRoot: root,
+  session: session,
+  now: () => at ?? theDayOfTheGate,
+  git: hermeticGit,
+);
+
 /// The input Claude Code gives a hook of its event `Stop`, at turn end, in
 /// the session [session], with [more] added or in place of its fields. The
 /// fields are the ones its hook documentation names.

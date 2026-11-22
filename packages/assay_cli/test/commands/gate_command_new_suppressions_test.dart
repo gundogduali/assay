@@ -343,7 +343,7 @@ void main() {
         'the session base holds, also where it moved', () async {
       final repository = await _repository();
       // The session is first observed here, with what is checked out.
-      await runGate(repository.root, _ofSession);
+      observe(repository.root);
       repository.write(
         'lib/suppressed.dart',
         'int zero = 0;\n'
@@ -367,7 +367,7 @@ void main() {
     test('keeps a suppression new that the session committed: the '
         'before-state is the session base', () async {
       final repository = await _repository();
-      await runGate(repository.root, _ofSession);
+      observe(repository.root);
       repository
         ..write(
           'lib/suppressed.dart',
@@ -392,7 +392,7 @@ void main() {
       final repository = await _repository({
         'lib/old_name.dart': '$_justification$_suppression$assertion',
       });
-      await runGate(repository.root, _ofSession);
+      observe(repository.root);
       repository
         ..write('lib/added.dart', '$_justification$_suppression$assertion')
         ..git(['mv', 'lib/old_name.dart', 'lib/new_name.dart']);
@@ -412,7 +412,7 @@ void main() {
       final repository = await _repository({
         'lib/plain.dart': 'int one() => 1;\n',
       });
-      await runGate(repository.root, _ofSession);
+      observe(repository.root);
       repository
         ..write('lib/plain.dart', 'int two() => 2;\n')
         ..write('lib/suppressed.dart', '$_suppressedOnce\nint zero = 0;\n');

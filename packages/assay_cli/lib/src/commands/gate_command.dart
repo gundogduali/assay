@@ -15,7 +15,9 @@ import 'package:assay_cli/src/result/result.dart';
 /// judgement of CI. With `--scope changed` it judges the changed files of a
 /// session of an AI coding agent: the judgement at turn end, which a person
 /// runs by hand to see what the agent would be told. The session is the
-/// one `--session` names, and else the most recently observed one.
+/// one `--session` names, and else the most recently observed one. A run
+/// by hand starts no session: only the hooks of an agent do, so a session
+/// that `--session` names and that is not known is a usage error.
 ///
 /// It exits with 0 when the gate passes and with 1 when it fails; with 2 on
 /// a configuration error, where its result still says that the gate failed,
@@ -50,8 +52,9 @@ final class GateCommand extends AssayCommand {
       _sessionOption,
       help:
           'With `--scope ${ResultScope.changed.key}`: the session whose '
-          'changed files are judged, by the identifier the agent gives it. '
-          'The most recently observed session unless given.',
+          'changed files are judged, by the identifier the agent gives it: '
+          'one that a hook of the agent has started. The most recently '
+          'observed session unless given.',
       valueHelp: 'identifier',
     );
     argParser.addOption(
@@ -114,6 +117,12 @@ final class GateCommand extends AssayCommand {
         run = atTurnEnd
             ? await gate.judgeChanges(project, session: session)
             : await gate.judgeProject(project);
+      } on UnknownSession catch (exception) {
+        usageException(
+          '$exception Only a hook of an agent starts a session; a run by '
+          'hand judges one that is known, and the most recently observed '
+          'one when it is given none.',
+        );
       } on NoChangeToJudge catch (exception) {
         usageException(
           '`$name --$_scopeOption ${ResultScope.changed.key}` has no change '

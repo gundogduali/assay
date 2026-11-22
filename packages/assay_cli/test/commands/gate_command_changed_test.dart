@@ -215,6 +215,7 @@ void main() {
         'engine is given an empty list, which would mean the whole '
         'project', () async {
       final root = await _project();
+      observe(root);
       final analysis = RecordedRuns(stdout: reportOf(const []));
 
       final run = await runGate(root, [
@@ -288,18 +289,21 @@ void main() {
     });
   });
 
-  group('gate --scope changed observes the session it judges:', () {
-    test('a session it sees first is recorded as first observed then, with '
-        'its baseline mark, in the per-session store', () async {
+  group('gate observes the session it judges as the turn-end hook of an '
+      'agent, and only then:', () {
+    test('a session the hook sees first is recorded as first observed '
+        'then, with its baseline mark, in the per-session store', () async {
       final root = await _project();
       final seen = DateTime.utc(2026, 11, 22, 15, 30);
+      Future<GateRunOutcome> atTurnEnd(DateTime now) => runGate(
+        root,
+        ['--agent', 'claude-code'],
+        input: claudeCodeTurnEndInput(session: 'new'),
+        now: now,
+      );
 
-      await runGate(root, [..._changed, '--session', 'new'], now: seen);
-      await runGate(root, [
-        ..._changed,
-        '--session',
-        'new',
-      ], now: seen.add(const Duration(hours: 1)));
+      await atTurnEnd(seen);
+      await atTurnEnd(seen.add(const Duration(hours: 1)));
 
       final state = SessionStore(root).read('new');
       expect(SessionObservation.of(state)?.firstObserved, seen);
@@ -312,7 +316,10 @@ void main() {
       final first = DateTime.utc(2026, 11, 22, 9);
       _touch(root, 'lib/clean.dart', at: first);
 
-      await runGate(root, [..._changed, '--session', _session]);
+      await runGate(root, [
+        '--agent',
+        'claude-code',
+      ], input: claudeCodeTurnEndInput());
 
       expect(
         SessionObservation.of(SessionStore(root).read(_session))?.firstObserved,
@@ -354,6 +361,7 @@ void main() {
         analysis: advisory(),
       );
       final third = await byHand();
+      observe(root, session: 'another');
       final other = await byHand('another');
 
       expect(first.exitCode, 0);
@@ -437,6 +445,113 @@ void main() {
         ),
       );
       expect(run.err, contains('Usage: assay gate [arguments]'));
+    });
+
+    test('exits with 2 for a session that no hook of an agent has '
+        'started, names the session that is known and starts none: after '
+        'the session `real` failed, `--session reall` does not pass, and '
+        'the next run without `--session` judges `real` again', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart', session: 'real');
+
+      final failing = await runGate(root, [..._changed, '--session', 'real']);
+      final mistyped = await runGate(root, [..._changed, '--session', 'reall']);
+      final next = await runGate(root, _changed);
+
+      expect(failing.exitCode, 1);
+      expect(mistyped.exitCode, 2);
+      expect(mistyped.out, isEmpty);
+      expect(
+        unbroken(mistyped.err),
+        startsWith(
+          '`--session reall` names no session that is known in this '
+          'project. The session that is known is `real`. Only a hook of an '
+          'agent starts a session; a run by hand judges one that is known, '
+          'and the most recently observed one when it is given none. ',
+        ),
+      );
+      expect(mistyped.err, contains('Usage: assay gate [arguments]'));
+      expect(
+        [for (final state in SessionStore(root).sessions()) state.session],
+        ['real'],
+      );
+      expect(next.exitCode, 1);
+      expect(
+        next.result,
+        containsPair('report', {
+          'path': '.dart_tool/assay/reports/gate-changed-s-real.txt',
+        }),
+      );
+    });
+
+    test('exits with 2 for a session it is given where no session is '
+        'known, says so, and starts none', () async {
+      final root = await _project();
+
+      final run = await runGate(root, [..._changed, '--session', 'reall']);
+
+      expect(run.exitCode, 2);
+      expect(run.out, isEmpty);
+      expect(
+        unbroken(run.err),
+        startsWith(
+          '`--session reall` names no session that is known in this '
+          'project. No session is known in it. Only a hook of an agent '
+          'starts a session; ',
+        ),
+      );
+      expect(SessionStore(root).sessions(), isEmpty);
+    });
+
+    test('names the sessions that are known with the most recently '
+        'observed one first, and five of them at the most', () async {
+      final root = await _project();
+      for (var index = 1; index <= 7; index++) {
+        observe(
+          root,
+          session: 'session-$index',
+          at: theDayOfTheGate.add(Duration(minutes: index)),
+        );
+      }
+
+      final run = await runGate(root, [..._changed, '--session', 'other']);
+
+      expect(run.exitCode, 2);
+      expect(
+        unbroken(run.err),
+        contains(
+          'The sessions that are known, the most recently observed one '
+          'first, are `session-7`, `session-6`, `session-5`, `session-4`, '
+          '`session-3` and 2 more. ',
+        ),
+      );
+    });
+
+    test('never changes which session is the most recently observed, nor '
+        'anything else the per-session store holds', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart', session: 'first');
+      _touch(
+        root,
+        'lib/clean.dart',
+        session: 'second',
+        at: theDayOfTheGate.add(const Duration(hours: 1)),
+      );
+      Map<String, String> stored() => filesBelow(
+        p.joinAll([root, ...p.posix.split(SessionStore.directory)]),
+        isLeftOut: (path) => path.endsWith('.lock'),
+      );
+      final before = stored();
+
+      final run = await runGate(root, [
+        ..._changed,
+        '--session',
+        'first',
+      ], now: theDayOfTheGate.add(const Duration(hours: 2)));
+
+      expect(run.exitCode, 1);
+      expect(mostRecentlyObservedSession(root), 'second');
+      expect(stored(), before);
     });
 
     test('exits with 2 when the session it is given has no name', () async {
@@ -524,6 +639,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
 
     test('that nothing changed, when no file did', () async {
       final root = await _project();
+      observe(root);
 
       final run = await runGate(root, [
         '--scope',

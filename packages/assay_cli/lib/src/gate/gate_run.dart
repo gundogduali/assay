@@ -102,17 +102,21 @@ final class Gate {
   ///
   /// [session] is the identifier of the session whose change is judged.
   /// Without one it is the most recently observed session of the project.
-  /// The session is observed here as by the hook after an edit: a session
-  /// that is seen first by the gate is first observed now.
   ///
-  /// [toAgent] says that the agent of the session is handed the message of
-  /// this run, as it is at turn end. Only then is the session's record of
-  /// what was delivered brought up to date. A run that a person starts by
-  /// hand reads the record and leaves it as it is: it shows what the agent
-  /// would be told and tells the agent nothing, so the next gate run at
-  /// turn end still hands over what is new.
+  /// [toAgent] says that the run is the turn-end hook of the agent of the
+  /// session, which is handed the message of this run. Only then is the
+  /// session observed here as by the hook after an edit, so that a session
+  /// the gate sees first is first observed now; and only then is the
+  /// session's record of what was delivered brought up to date. A run that
+  /// a person starts by hand writes nothing to the per-session store. It
+  /// judges a session that was observed, and starts none; it reads the
+  /// record and leaves it as it is: it shows what the agent would be told
+  /// and tells the agent nothing, so the next gate run at turn end still
+  /// hands over what is new.
   ///
-  /// Throws a [NoChangeToJudge] when nothing says what the change is.
+  /// Throws a [NoChangeToJudge] when nothing says what the change is, and
+  /// an [UnknownSession] when a run by hand is given a [session] that was
+  /// never observed.
   Future<GateRun> judgeChanges(
     Project project, {
     String? session,
@@ -123,12 +127,21 @@ final class Gate {
     final judgedSession = session ?? mostRecentlyObservedSession(project.root);
     final observation = judgedSession == null
         ? null
-        : observeSession(
+        : toAgent
+        ? observeSession(
             projectRoot: project.root,
             session: judgedSession,
             now: now,
             git: git,
-          );
+          )
+        // A run by hand starts no session: one that it named and that no
+        // hook has observed would be a session with no change in it, which
+        // passes, and would be the most recently observed one from then on.
+        : SessionObservation.of(store.read(judgedSession)) ??
+              (throw UnknownSession(
+                judgedSession,
+                known: knownSessions(project.root),
+              ));
     final configuration = project.readConfiguration(rules);
     final changes = configuration.errors.isEmpty
         ? _changesOf(project, configuration, judgedSession, observation)
@@ -642,6 +655,43 @@ final class NoChangeToJudge implements Exception {
 
   @override
   String toString() => why;
+}
+
+/// A run of the gate by hand was given a session that no hook of an agent
+/// has observed. It is never taken for a session without a changed file:
+/// that would pass.
+@immutable
+final class UnknownSession implements Exception {
+  /// Creates the exception for [session], in a project whose [known]
+  /// sessions are given with the most recently observed one first.
+  UnknownSession(this.session, {required Iterable<String> known})
+    : known = List.unmodifiable(known);
+
+  /// The identifier that names no known session.
+  final String session;
+
+  /// The identifiers of the sessions that are known, the most recently
+  /// observed one first.
+  final List<String> known;
+
+  /// The most known sessions that [toString] names.
+  static const _named = 5;
+
+  /// What is wrong and which sessions there are, in sentences.
+  @override
+  String toString() {
+    final names = known.take(_named).map((name) => '`$name`').join(', ');
+    final more = known.length - _named;
+    final sessions = switch (known.length) {
+      0 => 'No session is known in it.',
+      1 => 'The session that is known is $names.',
+      _ =>
+        'The sessions that are known, the most recently observed one '
+            'first, are $names${more > 0 ? ' and $more more' : ''}.',
+    };
+    return '`--session $session` names no session that is known in this '
+        'project. $sessions';
+  }
 }
 
 /// What the two engines found in one run of the gate.

@@ -313,6 +313,7 @@ void main() {
       writeFile(root, '.gitignore', '.dart_tool/\n');
       final repository = ThrowawayRepository.at(root)..commit();
       // The session is first observed with what is checked out.
+      observe(root);
       final before = await _gate(root, _ofSession);
       repository.write('lib/clean.dart', assertion);
 

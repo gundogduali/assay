@@ -56,6 +56,7 @@ void main() {
       final repository = await _repository();
       final base = repository.currentCommit;
       // The session is first observed here, with what is checked out.
+      observe(repository.root);
       final before = await runGate(repository.root, _ofSession);
       repository.write('lib/changing.dart', assertion);
 
@@ -81,7 +82,7 @@ void main() {
 
     test('the same file passes once it is fixed', () async {
       final repository = await _repository();
-      await runGate(repository.root, _ofSession);
+      observe(repository.root);
       repository.write('lib/changing.dart', assertion);
       final failing = await runGate(repository.root, _ofSession);
       repository.write(
@@ -100,7 +101,7 @@ void main() {
     test('a file with a blocking violation that does not differ from the '
         'session base does not matter at turn end', () async {
       final repository = await _repository();
-      await runGate(repository.root, _ofSession);
+      observe(repository.root);
       repository.write('lib/clean.dart', 'int one() => 1;\nint two() => 2;\n');
 
       final run = await runGate(repository.root, _ofSession);
@@ -111,7 +112,7 @@ void main() {
 
     test('a new file that git does not track yet is a changed file', () async {
       final repository = await _repository();
-      await runGate(repository.root, _ofSession);
+      observe(repository.root);
       repository.write('lib/added.dart', assertion);
 
       final run = await runGate(repository.root, _ofSession);
@@ -123,7 +124,7 @@ void main() {
     test('what the session committed after it was first observed is still '
         'part of the change: the session base stays', () async {
       final repository = await _repository();
-      await runGate(repository.root, _ofSession);
+      observe(repository.root);
       repository
         ..write('lib/changing.dart', assertion)
         ..commit('The agent commits during its turn');
@@ -138,7 +139,7 @@ void main() {
         'there, is not judged where the repository does not ignore that '
         'directory', () async {
       final repository = await _repository();
-      await runGate(repository.root, _ofSession);
+      observe(repository.root);
       repository
         ..write('lib/changing.dart', assertion)
         ..write('.dart_tool/build/generated.dart', assertion);
@@ -166,7 +167,7 @@ void main() {
         'and in the full report', () async {
       final repository = await _repository({'.gitignore': '.dart_tool/\n'});
       final base = repository.currentCommit;
-      await runGate(repository.root, _ofSession);
+      observe(repository.root);
       repository
         ..write('lib/changing.dart', assertion)
         ..write('README.md', '# A project\n');
@@ -295,6 +296,7 @@ void main() {
       ThrowawayRepository.at(root);
 
       final byHand = await runGate(root, ['--scope', 'changed']);
+      observe(root);
       final ofSession = await runGate(root, [
         '--scope',
         'changed',
@@ -330,6 +332,7 @@ void main() {
     test('exits with 3: no answer of git is never taken for no changed '
         'files', () async {
       final repository = await _repository();
+      observe(repository.root);
       repository.write('lib/changing.dart', assertion);
       // A git that knows the repository and fails when asked what differs.
       final failing = File(p.join(temporaryDirectory(), 'git.sh'))
