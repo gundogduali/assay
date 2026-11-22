@@ -75,11 +75,11 @@ void main() {
         'holds', () {
       final all = resultAgainstBaseline();
       final written = _decoded(
-        resultOf(
+        ResultParts(
           files: all.files,
           violations: all.violations.skip(1).toList(),
           baseline: all.baseline,
-        ),
+        ).result,
       );
 
       expect(written['verdict'], 'pass');
@@ -90,7 +90,7 @@ void main() {
         'that holds none of them', () {
       final all = resultAgainstBaseline();
       final written = _decoded(
-        resultOf(
+        ResultParts(
           files: all.files,
           violations: all.violations,
           baseline: ResultBaseline(
@@ -100,7 +100,7 @@ void main() {
             growth: const [],
             known: const [],
           ),
-        ),
+        ).result,
       );
 
       expect(
@@ -119,7 +119,7 @@ void main() {
         'consulted', () {
       final all = resultAgainstBaseline();
       final written = _decoded(
-        resultOf(files: all.files, violations: all.violations),
+        ResultParts(files: all.files, violations: all.violations).result,
       );
 
       expect(

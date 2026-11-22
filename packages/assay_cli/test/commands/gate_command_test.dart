@@ -15,9 +15,9 @@ import 'package:test/test.dart';
 import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/json_schema.dart';
-import '../support/results.dart';
 import '../support/standard_analysis.dart';
 import '../support/temporary_project.dart';
+import '../support/violations.dart';
 
 const _projectReport = '.dart_tool/assay/reports/gate-project.txt';
 

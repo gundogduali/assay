@@ -6,6 +6,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
+import '../support/violations.dart';
 
 void main() {
   group('the notice of a gate that could not run', () {
@@ -128,12 +129,12 @@ void main() {
   group('the notice of a gate that still fails in the state the agent was '
       'last blocked in', () {
     final outcome = decideGate(
-      gateInput(
+      InputParts(
         files: [judged('lib/a.dart'), notJudged('lib/b.dart')],
         changedFiles: ['lib/a.dart', 'lib/b.dart'],
         violations: [violationIn('lib/a.dart'), advisoryIn('lib/a.dart')],
         compileErrors: [compileErrorIn('lib/b.dart')],
-      ),
+      ).input,
     );
 
     test('says so in its first line with the counts of the first line of '
@@ -160,7 +161,9 @@ void main() {
     test('counts the configuration errors where the gate fails on '
         'those', () {
       final notice = stillFailingNotice(
-        decideGate(gateInput(configurationErrors: [configurationError])),
+        decideGate(
+          const InputParts(configurationErrors: [configurationError]).input,
+        ),
       );
 
       expect(

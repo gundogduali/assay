@@ -12,10 +12,10 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/memory_project.dart';
-import '../support/results.dart';
 import '../support/standard_analysis.dart';
 import '../support/temporary_project.dart';
 import '../support/test_rules.dart';
+import '../support/violations.dart';
 
 void main() {
   group('the second engine, on the recorded output of the standard analysis '

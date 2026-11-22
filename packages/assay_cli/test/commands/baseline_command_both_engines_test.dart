@@ -10,8 +10,8 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/baseline_project.dart';
-import '../support/results.dart';
 import '../support/standard_analysis.dart';
+import '../support/violations.dart';
 
 /// A file whose future nobody awaits, on its line 4.
 const _unawaited =

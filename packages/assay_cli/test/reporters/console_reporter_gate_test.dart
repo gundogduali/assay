@@ -4,6 +4,7 @@ import 'package:test/test.dart';
 
 import '../support/console_text.dart';
 import '../support/gate_inputs.dart';
+import '../support/violations.dart';
 
 /// The console report of [input] as the gate decides it, in the plain form.
 String _reportOf(GateInput input) =>
@@ -11,7 +12,7 @@ String _reportOf(GateInput input) =>
 
 void main() {
   group('the console report of the gate at turn end', () {
-    final everything = gateInput(
+    final everything = InputParts(
       files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
       changedFiles: ['lib/a.dart', 'lib/broken.dart'],
       compileErrors: [compileErrorIn('lib/broken.dart')],
@@ -44,7 +45,7 @@ void main() {
         violations: [crossFileIn('lib/untouched.dart')],
         compileErrors: [compileErrorIn('lib/elsewhere.dart')],
       ),
-    );
+    ).input;
 
     test('prints everything the gate judged and reports: the scope in '
         'the first line, the files that are not judged, the violations, '
@@ -113,10 +114,10 @@ x FAIL  1 blocking * 2 advisory * 2 of 2 files * 2 not judged
     test('counts the changed files that are judged in the first line, and '
         'has no block that is empty', () {
       final text = _reportOf(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart'), judged('lib/b.dart')],
           changedFiles: ['lib/a.dart', 'lib/b.dart'],
-        ),
+        ).input,
       );
 
       expect(text, '''
@@ -131,7 +132,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
         'a fix', () {
       final known = violationIn('lib/a.dart', line: 3);
       final text = _reportOf(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           violations: [
@@ -144,7 +145,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
             violationIn('lib/a.dart', line: 5),
           ],
           baseline: baselineWith(known: [known]),
-        ),
+        ).input,
       );
 
       expect(
@@ -163,12 +164,12 @@ lib/a.dart                               [3]
         'baseline does not apply to a changed file', () {
       final known = violationIn('lib/a.dart', line: 3);
       final knownAdvisory = advisoryIn('lib/a.dart');
-      final input = gateInput(
+      final input = InputParts(
         files: [judged('lib/a.dart')],
         changedFiles: ['lib/a.dart'],
         violations: [known, knownAdvisory],
         baseline: baselineWith(known: [known, knownAdvisory]),
-      );
+      ).input;
       const listed = '''
 assay gate * core * 1 rule * 1 changed file
 
@@ -196,11 +197,11 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file
     test('tells to remove the entries when baseline growth alone fails '
         'the gate', () {
       final text = _reportOf(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           baseline: baselineWith(added: 1),
-        ),
+        ).input,
       );
 
       expect(
@@ -218,12 +219,12 @@ x FAIL  0 blocking * 0 advisory * 0 of 1 file
       final known = violationIn('lib/a.dart', line: 3);
       final text = const ConsoleReporter().report(
         decideGate(
-          gateInput(
+          InputParts(
             files: [judged('lib/a.dart')],
             changedFiles: ['lib/a.dart'],
             violations: [known],
             baseline: baselineWith(known: [known]),
-          ),
+          ).input,
         ).result.withBaseline(
           ResultBaseline(
             file: 'assay_baseline.json',
@@ -265,7 +266,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
   group('the console report of the project judgement of the gate', () {
     final known = violationIn('lib/old.dart');
     final knownAdvisory = advisoryIn('lib/old.dart');
-    final project = gateInput(
+    final project = InputParts(
       scope: ResultScope.project,
       files: [judged('lib/old.dart'), judged('lib/new.dart')],
       violations: [
@@ -275,7 +276,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
         advisoryIn('lib/new.dart'),
       ],
       baseline: baselineWith(known: [known, knownAdvisory], added: 1),
-    );
+    ).input;
 
     test('names the scope in the first line, lists what the baseline does '
         'not know, counts what it knows in one line below the list, which '
@@ -344,12 +345,12 @@ x FAIL  1 blocking * 1 advisory * 2 of 2 files * 2 in the baseline
     test('counts one violation the baseline knows in the singular, and '
         'lists no file when the baseline knows every violation', () {
       final text = _reportOf(
-        gateInput(
+        InputParts(
           scope: ResultScope.project,
           files: [judged('lib/old.dart')],
           violations: [known],
           baseline: baselineWith(known: [known]),
-        ),
+        ).input,
       );
 
       expect(
@@ -367,12 +368,12 @@ ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
     test('has no such line when the baseline knows none of the '
         'violations', () {
       final text = _reportOf(
-        gateInput(
+        InputParts(
           scope: ResultScope.project,
           files: [judged('lib/new.dart')],
           violations: [violationIn('lib/new.dart')],
           baseline: baselineWith(),
-        ),
+        ).input,
       );
 
       expect(text, isNot(contains('known violation')));
@@ -406,7 +407,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
       BaselineGrowthSince? sincePreviousCommit,
     }) => const ConsoleReporter().report(
       decideGate(
-        gateInput(
+        InputParts(
           scope: ResultScope.project,
           files: [judged('lib/old.dart')],
           violations: [known],
@@ -414,7 +415,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
             known: [known],
             added: sincePreviousCommit?.added ?? 0,
           ),
-        ),
+        ).input,
       ).result.withBaseline(
         ResultBaseline(
           file: 'assay_baseline.json',
@@ -519,12 +520,12 @@ Baseline  [4 entries]
 
     test('closes with that line when it passes too', () {
       final text = _reportOf(
-        gateInput(
+        InputParts(
           scope: ResultScope.project,
           files: [judged('lib/old.dart')],
           violations: [known],
           baseline: baselineWith(known: [known]),
-        ),
+        ).input,
       );
 
       expect(

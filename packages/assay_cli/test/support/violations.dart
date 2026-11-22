@@ -1,0 +1,121 @@
+/// Violations and compile errors built by hand, for the tests of the
+/// reporters and of the gate.
+library;
+
+import 'package:assay/assay.dart';
+import 'package:assay_cli/assay_cli.dart';
+
+/// A range on one line.
+ViolationRange rangeAt(int line, int startColumn, int endColumn) =>
+    ViolationRange(
+      startLine: line,
+      startColumn: startColumn,
+      endLine: line,
+      endColumn: endColumn,
+    );
+
+/// A compile error on [line] of [file].
+CompileError compileErrorIn(
+  String file, {
+  int line = 3,
+  String code = 'invalid_assignment',
+  String message = "A value of type 'String' can't be assigned to 'int'.",
+}) => CompileError(
+  file: file,
+  range: rangeAt(line, 15, 19),
+  code: code,
+  message: message,
+);
+
+/// What a violation built by hand reports: the rule it is of, with the
+/// tier of the rule and where the violation comes from, what it says and
+/// how to fix it.
+final class Reported {
+  /// What a blocking violation of `avoid_dynamic` reports, with the parts
+  /// given in place of its own.
+  const Reported({
+    this.rule = 'avoid_dynamic',
+    this.tier = Tier.blocking,
+    this.source = ViolationSource.assay,
+    this.message = 'The type is dynamic.',
+    this.howToFix = 'Name the type.',
+    this.fixAvailable = false,
+  });
+
+  /// What an advisory violation of `max_function_length` reports, with the
+  /// parts given in place of its own.
+  const Reported.advisory({
+    this.rule = 'max_function_length',
+    this.message = 'The function is 72 lines long; the limit is 60.',
+    this.howToFix = 'Split the function.',
+  }) : tier = Tier.advisory,
+       source = ViolationSource.assay,
+       fixAvailable = false;
+
+  /// What a result of the cross-file check `unused_code` reports, with the
+  /// parts given in place of its own.
+  const Reported.crossFile({
+    this.rule = 'unused_code',
+    this.message = 'Nothing uses this function.',
+    this.howToFix = 'Remove it, or use it.',
+  }) : tier = Tier.advisory,
+       source = ViolationSource.crossFile,
+       fixAvailable = false;
+
+  /// The name of the rule.
+  final String rule;
+
+  /// The tier of the rule.
+  final Tier tier;
+
+  /// Where the violation comes from.
+  final ViolationSource source;
+
+  /// What the violation says.
+  final String message;
+
+  /// How to fix it.
+  final String howToFix;
+
+  /// Whether a fix can be applied by a tool.
+  final bool fixAvailable;
+}
+
+/// A violation in [file] that reports [of]: a blocking one of
+/// `avoid_dynamic` unless given. Its fingerprint is its own as long as no
+/// other violation of the same rule in [file] starts on [line].
+ResultViolation violationIn(
+  String file, {
+  int line = 12,
+  int column = 9,
+  Reported of = const Reported(),
+}) => ResultViolation(
+  rule: of.rule,
+  source: of.source,
+  tier: of.tier,
+  file: file,
+  range: rangeAt(line, column, column + 7),
+  message: of.message,
+  howToFix: of.howToFix,
+  fingerprint: Fingerprint(
+    rule: of.rule,
+    file: file,
+    lineDigest: 'the line $line',
+    ordinal: 0,
+  ),
+  fixAvailable: of.fixAvailable,
+);
+
+/// An advisory violation in [file].
+ResultViolation advisoryIn(
+  String file, {
+  int line = 40,
+  Reported of = const Reported.advisory(),
+}) => violationIn(file, line: line, column: 1, of: of);
+
+/// A result of a cross-file check in [file].
+ResultViolation crossFileIn(
+  String file, {
+  int line = 5,
+  Reported of = const Reported.crossFile(),
+}) => violationIn(file, line: line, column: 1, of: of);

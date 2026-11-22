@@ -3,10 +3,10 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/console_text.dart';
-import '../support/gate_inputs.dart';
 import '../support/memory_project.dart';
 import '../support/results.dart';
 import '../support/test_rules.dart';
+import '../support/violations.dart';
 
 /// The console reporter draws one layout in three forms. Most of these
 /// tests read the form for a terminal without its colour, which shows the
@@ -17,7 +17,7 @@ void main() {
   const plain = ConsoleReporter();
 
   group('the console reporter', () {
-    final approved = resultOf(
+    final approved = ResultParts(
       preset: 'core',
       rulesOn: _coreRules,
       files: [
@@ -68,7 +68,7 @@ void main() {
           ),
         ),
       ],
-    );
+    ).result;
 
     test('prints the first line, the violations under their files, each '
         'violated rule once with its message and its how-to-fix text, the '
@@ -142,12 +142,12 @@ x FAIL  4 blocking * 0 advisory * 2 of 214 files
     test('says that the preset is the development variant', () {
       expect(
         firstLine(
-          resultOf(
+          ResultParts(
             preset: 'core',
             presetIsDevelopmentVariant: true,
             rulesOn: _coreRules,
             files: [_judged('lib/a.dart'), _judged('lib/b.dart')],
-          ),
+          ).result,
         ),
         'assay check · core (development variant) · 5 rules · 2 files',
       );
@@ -155,7 +155,7 @@ x FAIL  4 blocking * 0 advisory * 2 of 214 files
 
     test('says that no preset is adopted', () {
       expect(
-        firstLine(resultOf(files: [_judged('lib/a.dart')])),
+        firstLine(ResultParts(files: [_judged('lib/a.dart')]).result),
         'assay check · no preset · 0 rules · 1 file',
       );
     });
@@ -163,11 +163,11 @@ x FAIL  4 blocking * 0 advisory * 2 of 214 files
     test('counts one rule and one file in the singular', () {
       expect(
         firstLine(
-          resultOf(
+          ResultParts(
             preset: 'core',
             rulesOn: ['avoid_dynamic'],
             files: [_judged('lib/a.dart')],
-          ),
+          ).result,
         ),
         'assay check · core · 1 rule · 1 file',
       );
@@ -176,12 +176,12 @@ x FAIL  4 blocking * 0 advisory * 2 of 214 files
     test('counts the files judged, and not those that are not judged', () {
       expect(
         firstLine(
-          resultOf(
+          ResultParts(
             preset: 'core',
             rulesOn: _coreRules,
             files: [_judged('lib/a.dart'), _notJudged('lib/broken.dart')],
             compileErrors: [_compileError('lib/broken.dart')],
-          ),
+          ).result,
         ),
         'assay check · core · 5 rules · 1 file',
       );
@@ -190,12 +190,12 @@ x FAIL  4 blocking * 0 advisory * 2 of 214 files
     test('says that the files are those of the given paths', () {
       expect(
         firstLine(
-          resultOf(
+          ResultParts(
             scope: ResultScope.paths,
             preset: 'core',
             rulesOn: _coreRules,
             files: [_judged('lib/a.dart'), _judged('lib/b.dart')],
-          ),
+          ).result,
         ),
         'assay check · core · 5 rules · 2 files in the given paths',
       );
@@ -204,12 +204,12 @@ x FAIL  4 blocking * 0 advisory * 2 of 214 files
     test('is followed by the rules that are switched off', () {
       expect(
         onTerminal.report(
-          resultOf(
+          ResultParts(
             preset: 'core',
             rulesOn: ['avoid_dynamic', 'avoid_swallowed_errors'],
             rulesOff: ['no_magic_number', 'avoid_late'],
             files: [_judged('lib/a.dart')],
-          ),
+          ).result,
         ),
         '''
 assay check · core · 2 rules · 1 file
@@ -222,7 +222,7 @@ assay check · core · 2 rules · 1 file
 
     test('is followed by nothing when no rule is switched off', () {
       expect(
-        onTerminal.report(resultOf(preset: 'core')),
+        onTerminal.report(const ResultParts(preset: 'core').result),
         isNot(contains('switched off')),
       );
     });
@@ -230,7 +230,7 @@ assay check · core · 2 rules · 1 file
     test('breaks a long list of rules that are switched off between two '
         'names', () {
       final text = onTerminal.report(
-        resultOf(
+        const ResultParts(
           preset: 'strict',
           rulesOff: [
             'avoid_non_null_assertion',
@@ -238,7 +238,7 @@ assay check · core · 2 rules · 1 file
             'suppression_requires_justification',
             'avoid_swallowed_errors',
           ],
-        ),
+        ).result,
       );
 
       expect(text.split('\n').sublist(1, 3), [
@@ -254,7 +254,7 @@ assay check · core · 2 rules · 1 file
     test('are in the order of their paths, and judged files without a '
         'violation are left out', () {
       final text = onTerminal.report(
-        resultOf(
+        ResultParts(
           files: [
             _judged('lib/b.dart'),
             _judged('lib/clean.dart'),
@@ -274,7 +274,7 @@ assay check · core · 2 rules · 1 file
               of: _of('avoid_dynamic'),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(_headings(text), [
@@ -286,7 +286,7 @@ assay check · core · 2 rules · 1 file
     test('list their violations in source order, whatever the tier, with '
         'one mark for a blocking violation and another for an advisory '
         'one', () {
-      final result = resultOf(
+      final result = ResultParts(
         files: [_judged('lib/a.dart')],
         violations: [
           _violation(
@@ -314,7 +314,7 @@ assay check · core · 2 rules · 1 file
             of: _of('avoid_dynamic'),
           ),
         ],
-      );
+      ).result;
 
       expect(_rowsOf(onTerminal.report(result)), [
         '  ! 2:1   avoid_late',
@@ -335,7 +335,7 @@ assay check · core · 2 rules · 1 file
       const long =
           'lib/features/checkout/presentation/widgets/order_summary_card.dart';
       final text = onTerminal.report(
-        resultOf(
+        ResultParts(
           files: [_judged(long), _judged('lib/a.dart')],
           violations: [
             _violation(long, line: 1, column: 1, of: _of('avoid_dynamic')),
@@ -346,7 +346,7 @@ assay check · core · 2 rules · 1 file
               of: _of('avoid_dynamic'),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(_headings(text), [
@@ -361,7 +361,7 @@ assay check · core · 2 rules · 1 file
         'names them, with the number of their violations and their '
         'tier', () {
       final text = onTerminal.report(
-        resultOf(
+        ResultParts(
           files: [_judged('lib/a.dart'), _judged('lib/b.dart')],
           violations: [
             _violation(
@@ -395,7 +395,7 @@ assay check · core · 2 rules · 1 file
               of: _of('avoid_dynamic'),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(text, '''
@@ -426,7 +426,7 @@ Rules
     test('break a long message and a long how-to-fix text between words, '
         'at 80 columns', () {
       final text = onTerminal.report(
-        resultOf(
+        ResultParts(
           files: [_judged('lib/a.dart')],
           violations: [
             _violation(
@@ -447,7 +447,7 @@ Rules
               ),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(
@@ -468,7 +468,7 @@ Rules
     test('leave the message to the violations where those of one rule '
         'differ in it, and keep the how-to-fix text they share', () {
       final text = onTerminal.report(
-        resultOf(
+        ResultParts(
           files: [_judged('lib/a.dart')],
           violations: [
             _violation(
@@ -500,7 +500,7 @@ Rules
               of: _of('avoid_dynamic'),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(text, '''
@@ -528,7 +528,7 @@ Rules
     test('leave the how-to-fix text to the violations as well where they '
         'differ in it', () {
       final text = plain.report(
-        resultOf(
+        ResultParts(
           files: [_judged('lib/a.dart')],
           violations: [
             _violation(
@@ -548,7 +548,7 @@ Rules
               ),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(
@@ -572,7 +572,7 @@ x FAIL'''),
         'violation from the standard analysis command that came without a '
         'correction', () {
       final text = plain.report(
-        resultOf(
+        ResultParts(
           files: [_judged('lib/a.dart')],
           violations: [
             _violation(
@@ -602,7 +602,7 @@ x FAIL'''),
               ),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(
@@ -627,7 +627,7 @@ x FAIL'''),
   });
 
   group('a file that is not judged, in the console report,', () {
-    final broken = resultOf(
+    final broken = ResultParts(
       preset: 'core',
       rulesOn: _coreRules,
       files: [
@@ -656,7 +656,7 @@ x FAIL'''),
       violations: [
         _violation('lib/b.dart', line: 1, column: 1, of: _of('avoid_dynamic')),
       ],
-    );
+    ).result;
 
     test('is marked as not judged and lists its compile errors in source '
         "order, each with the analyzer's code and message, before the "
@@ -692,12 +692,12 @@ Rules
     test('makes the judgement fail by itself, and the next step is to fix '
         'the compile errors', () {
       final text = plain.report(
-        resultOf(
+        ResultParts(
           preset: 'core',
           rulesOn: _coreRules,
           files: [_notJudged('lib/broken.dart')],
           compileErrors: [_compileError('lib/broken.dart')],
-        ),
+        ).result,
       );
 
       expect(text, '''
@@ -714,11 +714,11 @@ x FAIL  0 blocking * 0 advisory * 0 of 0 files * 1 not judged
   });
 
   group('configuration errors, in the console report,', () {
-    final misconfigured = resultOf(
+    final misconfigured = const ResultParts(
       preset: 'core',
       presetIsDevelopmentVariant: true,
       rulesOn: _coreRules,
-      configurationErrors: const [
+      configurationErrors: [
         ResultConfigurationError(
           file: 'analysis_options.yaml',
           key: 'assay.rules.avoid_dynamic.max',
@@ -730,7 +730,7 @@ x FAIL  0 blocking * 0 advisory * 0 of 0 files * 1 not judged
           message: 'The options file is not a map.',
         ),
       ],
-    );
+    ).result;
 
     test('are each printed with their file and their key, and the verdict '
         'says that nothing was judged', () {
@@ -766,9 +766,9 @@ x FAIL  2 configuration errors * nothing was judged
     test('are counted in the singular when there is one, and their long '
         'messages are broken between words', () {
       final text = onTerminal.report(
-        resultOf(
+        const ResultParts(
           scope: ResultScope.paths,
-          configurationErrors: const [
+          configurationErrors: [
             ResultConfigurationError(
               file: 'analysis_options.yaml',
               key: 'assay.excluded',
@@ -777,7 +777,7 @@ x FAIL  2 configuration errors * nothing was judged
                   '`exclude`, `rules` and `cross_file`.',
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(text, '''
@@ -797,11 +797,11 @@ Configuration errors  [1]
   group('the console report of a judgement that passes', () {
     test('is the first line and the verdict, with no empty block and no '
         'next step', () {
-      final result = resultOf(
+      final result = ResultParts(
         preset: 'core',
         rulesOn: _coreRules,
         files: [_judged('lib/clean.dart'), _judged('lib/other.dart')],
-      );
+      ).result;
 
       expect(onTerminal.report(result), '''
 assay check · core · 5 rules · 2 files
@@ -817,7 +817,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
 
     test('still lists advisory violations, which do not make it fail', () {
       final text = onTerminal.report(
-        resultOf(
+        ResultParts(
           preset: 'recommended',
           rulesOn: ['avoid_late'],
           files: [_judged('lib/a.dart'), _judged('lib/b.dart')],
@@ -829,7 +829,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
               of: _of('avoid_late', tier: Tier.advisory),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(text, '''
@@ -920,7 +920,7 @@ ok PASS  0 blocking * 1 advisory * 1 of 1 file
 
   group('the verdict line of the console reporter', () {
     test('is the last block of a report without its next step', () {
-      final result = resultOf(
+      final result = ResultParts(
         files: [_judged('lib/a.dart'), _judged('lib/b.dart')],
         violations: [
           _violation(
@@ -930,7 +930,7 @@ ok PASS  0 blocking * 1 advisory * 1 of 1 file
             of: _of('avoid_dynamic'),
           ),
         ],
-      );
+      ).result;
 
       expect(
         plain.verdict(result),
@@ -969,7 +969,7 @@ ok PASS  0 blocking * 1 advisory * 1 of 1 file
       const coloured = ConsoleReporter(style: ConsoleStyle.terminal);
       final failing = coloured.report(everything);
       final passing = coloured.report(
-        resultOf(preset: 'core', files: [_judged('lib/a.dart')]),
+        ResultParts(preset: 'core', files: [_judged('lib/a.dart')]).result,
       );
 
       expect(failing, contains('\x1B[31m✗ FAIL\x1B[0m'));

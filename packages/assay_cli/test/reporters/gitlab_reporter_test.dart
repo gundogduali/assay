@@ -6,6 +6,7 @@ import 'package:test/test.dart';
 import '../support/gate_inputs.dart';
 import '../support/json_values.dart';
 import '../support/results.dart';
+import '../support/violations.dart';
 
 /// The entries that the GitLab reporter writes for [result], decoded.
 List<Map<String, Object?>> _entries(AssayResult result) =>
@@ -45,10 +46,10 @@ void main() {
         'the description, the rule as the name of the check, the '
         'fingerprint, the severity, the path and the line it begins on', () {
       final text = const GitlabReporter().report(
-        resultOf(
+        ResultParts(
           files: [judged('lib/a.dart')],
           violations: [violationIn('lib/a.dart')],
-        ),
+        ).result,
       );
 
       expect(text, '''
@@ -72,11 +73,11 @@ void main() {
     test('gives a compile error the severity blocker, a blocking violation '
         'major and an advisory one minor', () {
       final entries = _entries(
-        resultOf(
+        ResultParts(
           files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
           compileErrors: [compileErrorIn('lib/broken.dart')],
           violations: [violationIn('lib/a.dart'), advisoryIn('lib/a.dart')],
-        ),
+        ).result,
       );
 
       expect(
@@ -102,7 +103,7 @@ void main() {
         'its message, its file and its line, and with a fingerprint made '
         'of them', () {
       final entries = _entries(
-        resultOf(
+        ResultParts(
           files: [notJudged('lib/broken.dart')],
           compileErrors: [
             CompileError(
@@ -112,7 +113,7 @@ void main() {
               message: "A value of type 'String' can't be assigned.",
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(entries, [
@@ -141,10 +142,10 @@ void main() {
         message: "A value of type 'String' can't be assigned.",
       );
       final entries = _entries(
-        resultOf(
+        ResultParts(
           files: [notJudged('lib/broken.dart')],
           compileErrors: [errorOn(3), errorOn(9)],
-        ),
+        ).result,
       );
 
       expect(
@@ -160,8 +161,8 @@ void main() {
         'in its options file, so that a report of a project on which '
         'nothing was judged is not an empty one', () {
       final entries = _entries(
-        resultOf(
-          configurationErrors: const [
+        const ResultParts(
+          configurationErrors: [
             ResultConfigurationError(
               file: 'analysis_options.yaml',
               key: 'assay.rules.avoid_dynamic.max',
@@ -175,7 +176,7 @@ void main() {
               message: 'The options file is not a map.',
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(entries, [
@@ -276,10 +277,10 @@ void main() {
     test('gives a path as the result has it: relative to the project root, '
         'with forward slashes', () {
       final entries = _entries(
-        resultOf(
+        ResultParts(
           files: [judged('lib/src/deep/a.dart')],
           violations: [violationIn('lib/src/deep/a.dart')],
-        ),
+        ).result,
       );
 
       expect(
@@ -296,7 +297,7 @@ void main() {
       const file = 'lib/a "quoted" file.dart';
       const rule = 'a "rule"\nof another tool';
       final text = const GitlabReporter().report(
-        resultOf(
+        ResultParts(
           files: [judged(file)],
           violations: [
             violationIn(
@@ -304,7 +305,7 @@ void main() {
               of: const Reported(rule: rule, message: message),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(
@@ -324,7 +325,9 @@ void main() {
 
     test('writes an empty array for a result with nothing to report', () {
       expect(
-        const GitlabReporter().report(resultOf(files: [judged('lib/a.dart')])),
+        const GitlabReporter().report(
+          ResultParts(files: [judged('lib/a.dart')]).result,
+        ),
         '[]\n',
       );
     });

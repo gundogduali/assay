@@ -3,11 +3,11 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
-import '../support/results.dart';
+import '../support/violations.dart';
 
 void main() {
   group('the message of a failing gate at turn end', () {
-    final failing = gateInput(
+    final failing = InputParts(
       files: [
         judged('lib/src/checkout.dart'),
         judged('lib/src/receipt.dart'),
@@ -69,7 +69,7 @@ void main() {
           ),
         ),
       ],
-    );
+    ).input;
 
     test('is the verdict with the scope and the counts, what to do next, '
         'what fails the gate clustered by file with each rule explained '
@@ -112,7 +112,7 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
   });
 
   group('the message of the gate', () {
-    final everything = gateInput(
+    final everything = InputParts(
       files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
       changedFiles: ['lib/a.dart', 'lib/broken.dart'],
       compileErrors: [compileErrorIn('lib/broken.dart')],
@@ -144,7 +144,7 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
         violations: [crossFileIn('lib/untouched.dart')],
         compileErrors: [compileErrorIn('lib/elsewhere.dart')],
       ),
-    );
+    ).input;
     final text = decideGate(everything).message.text;
 
     test('has its eight parts in the fixed order', () {
@@ -193,7 +193,7 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
       );
       expect(
         decideGate(
-          gateInput(configurationErrors: [configurationError]),
+          const InputParts(configurationErrors: [configurationError]).input,
         ).message.counts,
         '1 configuration error, nothing is judged reliably',
       );
@@ -224,7 +224,7 @@ growth record 2 of 2026-11-22T10:00:00.000Z, 2 entries added
     test('names the growth record of an entry that came without it, and '
         'says of an entry without a stamp that it has none', () {
       final grown = decideGate(
-        gateInput(
+        InputParts(
           baseline: GateBaseline(
             growth: [
               BaselineGrowthEntry(
@@ -247,7 +247,7 @@ growth record 2 of 2026-11-22T10:00:00.000Z, 2 entries added
               ),
             ],
           ),
-        ),
+        ).input,
       ).message.text;
 
       expect(
@@ -317,7 +317,7 @@ Blocking'''),
     test('says the message and the how-to-fix text of a rule once, and '
         'with each violation where those of one rule differ', () {
       final said = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart'), judged('lib/b.dart')],
           changedFiles: ['lib/a.dart', 'lib/b.dart'],
           violations: [
@@ -343,7 +343,7 @@ Blocking'''),
               ),
             ),
           ],
-        ),
+        ).input,
       ).message.text;
 
       expect(
@@ -366,7 +366,7 @@ Full report'''),
 
     test('has no fix line for a violation without how-to-fix text', () {
       final withoutFix = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           violations: [
@@ -380,7 +380,7 @@ Full report'''),
               ),
             ),
           ],
-        ),
+        ).input,
       ).message.text;
 
       expect(
@@ -396,7 +396,7 @@ Full report'''),
 
     test('says in the line of a violation that it has a fix', () {
       final fixable = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           violations: [
@@ -407,7 +407,7 @@ Full report'''),
             ),
             violationIn('lib/a.dart', line: 4),
           ],
-        ),
+        ).input,
       ).message.text;
 
       expect(
@@ -424,12 +424,12 @@ Full report'''),
         'baseline, and says why it blocks here', () {
       final known = violationIn('lib/a.dart', line: 3);
       final marked = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           violations: [known, violationIn('lib/a.dart', line: 4)],
           baseline: baselineWith(known: [known]),
-        ),
+        ).input,
       ).message.text;
 
       expect(
@@ -445,8 +445,8 @@ Full report'''),
     test('is the configuration errors, each with its file and its key, '
         'when the configuration is in error', () {
       final inError = decideGate(
-        gateInput(
-          analysisConfigurationErrors: const [
+        const InputParts(
+          analysisConfigurationErrors: [
             configurationError,
             ResultConfigurationError(
               file: 'options/shared.yaml',
@@ -454,7 +454,7 @@ Full report'''),
               message: 'The options file is not a map.',
             ),
           ],
-        ),
+        ).input,
       ).message;
 
       expect(inError.deliver, isTrue);
@@ -480,11 +480,11 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
         message: 'The file `package:assay_lints/core.yaml` cannot be read.',
       );
       GateMessage messageOf(ResultScope scope) => decideGate(
-        gateInput(
+        InputParts(
           scope: scope,
           analysisConfigurationErrors: const [presetNotRead],
           packagesNotFetched: true,
-        ),
+        ).input,
       ).message;
 
       final atTurnEnd = messageOf(ResultScope.changed).text.split('\n');
@@ -522,7 +522,7 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
   group('the message of the project judgement', () {
     final known = violationIn('lib/old.dart');
     final knownAdvisory = advisoryIn('lib/old.dart');
-    final project = gateInput(
+    final project = InputParts(
       scope: ResultScope.project,
       files: [judged('lib/old.dart'), judged('lib/new.dart')],
       violations: [
@@ -535,7 +535,7 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
       wholeProject: WholeProjectResults(
         violations: [crossFileIn('lib/new.dart')],
       ),
-    );
+    ).input;
 
     test('names its scope in the first line, lists what the baseline does '
         'not know, and closes with a line on the files no turn touched', () {
@@ -565,7 +565,10 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
     test('names its scope and closes with that line when it passes '
         'too', () {
       final lines = decideGate(
-        gateInput(scope: ResultScope.project, files: [judged('lib/a.dart')]),
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+        ).input,
       ).message.text.split('\n');
 
       expect(
@@ -582,7 +585,10 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
   group('the first line of the message at turn end', () {
     test('names the scope when the gate passes too', () {
       final text = decideGate(
-        gateInput(files: [judged('lib/a.dart')], changedFiles: ['lib/a.dart']),
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+        ).input,
       ).message.text;
 
       expect(

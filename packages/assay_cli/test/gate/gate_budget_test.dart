@@ -2,6 +2,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
+import '../support/violations.dart';
 
 /// The lines of [text] that are the row of a violation.
 List<String> _rowsOf(String text) => [
@@ -68,7 +69,7 @@ void main() {
     test('cuts the blocking violations that do not fit to a count of what '
         'was left out, and what comes after them to its counts', () {
       final text = decideGate(
-        gateInput(
+        InputParts(
           files: _files.map(judged).toList(),
           changedFiles: _files,
           violations: [..._blocking(400), ..._advisory(30)],
@@ -87,7 +88,7 @@ void main() {
                 ),
             ],
           ),
-        ),
+        ).input,
       ).message.text;
 
       expect(text.length, lessThanOrEqualTo(GateMessage.budget));
@@ -116,7 +117,7 @@ Full report: '''),
     test('leaves every part that is not empty at least its count, when '
         'each of them is too large by itself', () {
       final text = decideGate(
-        gateInput(
+        InputParts(
           files: [..._files.map(judged), notJudged('lib/broken.dart')],
           changedFiles: [..._files, 'lib/broken.dart'],
           compileErrors: [
@@ -143,7 +144,7 @@ Full report: '''),
                 crossFileIn('lib/untouched.dart', line: index + 1),
             ],
           ),
-        ),
+        ).input,
       ).message.text;
 
       expect(text.length, lessThanOrEqualTo(GateMessage.budget));
@@ -175,11 +176,11 @@ Full report: '''),
     test('holds for a message of any size', () {
       for (final count in [0, 1, 20, 60, 61, 62, 63, 64, 65, 150, 1200]) {
         final text = decideGate(
-          gateInput(
+          InputParts(
             files: _files.map(judged).toList(),
             changedFiles: _files,
             violations: [..._blocking(count), ..._advisory(count)],
-          ),
+          ).input,
         ).message.text;
 
         expect(
@@ -200,11 +201,11 @@ Full report: '''),
 
     test('cuts nothing from a message that fits', () {
       final text = decideGate(
-        gateInput(
+        InputParts(
           files: _files.map(judged).toList(),
           changedFiles: _files,
           violations: [..._blocking(20), ..._advisory(5)],
-        ),
+        ).input,
       ).message.text;
 
       expect(text, isNot(contains('more in the full report')));

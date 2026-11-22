@@ -10,6 +10,7 @@ import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
 import '../support/json_values.dart';
+import '../support/violations.dart';
 
 const _adapter = ClaudeCodeAdapter();
 
@@ -50,29 +51,29 @@ Map<String, Object?> _jsonOf(HookAnswer answer) {
 
 /// A gate result that fails on a blocking violation in a changed file.
 AssayResult _failing() => decideGate(
-  gateInput(
+  InputParts(
     files: [judged('lib/a.dart')],
     changedFiles: ['lib/a.dart'],
     violations: [violationIn('lib/a.dart')],
-  ),
+  ).input,
 ).result;
 
 /// A gate result that passes with an advisory violation in a changed file,
 /// which [delivered] says was handed over before, or was not.
 AssayResult _passing({bool delivered = false}) {
-  final input = gateInput(
+  final input = InputParts(
     files: [judged('lib/a.dart')],
     changedFiles: ['lib/a.dart'],
     violations: [advisoryIn('lib/a.dart')],
-  );
+  ).input;
   if (!delivered) return decideGate(input).result;
   return decideGate(
-    gateInput(
+    InputParts(
       files: [judged('lib/a.dart')],
       changedFiles: ['lib/a.dart'],
       violations: [advisoryIn('lib/a.dart')],
       delivered: decideGate(input).delivered,
-    ),
+    ).input,
   ).result;
 }
 
@@ -219,7 +220,9 @@ void main() {
     test('to a configuration error: it is a gate that fails, so the agent '
         'is blocked with the error, its file and its key as the message', () {
       final result = decideGate(
-        gateInput(analysisConfigurationErrors: [configurationError]),
+        const InputParts(
+          analysisConfigurationErrors: [configurationError],
+        ).input,
       ).result;
 
       final answer = _adapter.answerTo(result);
@@ -252,11 +255,11 @@ void main() {
               : advisoryIn(files[index % 2], line: index + 1),
       ];
       AssayResult resultOf(List<ResultViolation> violations) => decideGate(
-        gateInput(
+        InputParts(
           files: files.map(judged).toList(),
           changedFiles: files,
           violations: violations,
-        ),
+        ).input,
       ).result;
 
       final block = _jsonOf(_adapter.answerTo(resultOf(many(blocking: true))));
@@ -279,13 +282,13 @@ void main() {
         'outside ASCII as one JSON object on one line', () {
       const message = 'Do not write "dynamic" here:\n\tça va — 日本語 \\ done.';
       final result = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           violations: [
             violationIn('lib/a.dart', of: const Reported(message: message)),
           ],
-        ),
+        ).input,
       ).result;
 
       final answer = _adapter.answerTo(result);

@@ -4,91 +4,88 @@ library;
 import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 
-/// A result of `check` with the parts given, and nothing else.
-AssayResult resultOf({
-  ResultScope scope = ResultScope.project,
-  String? preset,
-  bool presetIsDevelopmentVariant = false,
-  List<String> rulesOn = const [],
-  List<String> rulesOff = const [],
-  List<ResultConfigurationError> configurationErrors = const [],
-  List<ResultFile> files = const [],
-  List<CompileError> compileErrors = const [],
-  List<ResultViolation> violations = const [],
-  List<ResultViolation> hiddenViolations = const [],
-  List<ResultSuppression> suppressions = const [],
-  ResultBaseline? baseline,
-}) => AssayResult(
-  command: 'check',
-  scope: scope,
-  configuration: ResultConfiguration(
-    optionsFile: 'analysis_options.yaml',
-    preset: preset,
-    presetIsDevelopmentVariant: presetIsDevelopmentVariant,
-    rulesOn: rulesOn,
-    rulesOff: rulesOff,
-    errors: configurationErrors,
-  ),
-  files: files,
-  compileErrors: compileErrors,
-  violations: violations,
-  hiddenViolations: hiddenViolations,
-  suppressions: suppressions,
-  baseline: baseline,
-);
+import 'violations.dart';
+
+/// The parts of a result of `check` built by hand: what is not given is
+/// empty, and the configuration adopts no preset.
+final class ResultParts {
+  /// Creates the parts of a result.
+  const ResultParts({
+    this.scope = ResultScope.project,
+    this.preset,
+    this.presetIsDevelopmentVariant = false,
+    this.rulesOn = const [],
+    this.rulesOff = const [],
+    this.configurationErrors = const [],
+    this.files = const [],
+    this.compileErrors = const [],
+    this.violations = const [],
+    this.hiddenViolations = const [],
+    this.suppressions = const [],
+    this.baseline,
+  });
+
+  /// What the judgement covers.
+  final ResultScope scope;
+
+  /// The name of the adopted preset.
+  final String? preset;
+
+  /// Whether the adopted preset is a development variant.
+  final bool presetIsDevelopmentVariant;
+
+  /// The names of the rules that are on, and of those switched off.
+  final List<String> rulesOn;
+  final List<String> rulesOff;
+
+  /// The configuration errors.
+  final List<ResultConfigurationError> configurationErrors;
+
+  /// The files, the compile errors, the violations, those a suppression
+  /// hides, and the suppressions.
+  final List<ResultFile> files;
+  final List<CompileError> compileErrors;
+  final List<ResultViolation> violations;
+  final List<ResultViolation> hiddenViolations;
+  final List<ResultSuppression> suppressions;
+
+  /// What the baseline says of the result.
+  final ResultBaseline? baseline;
+
+  /// The result of `check` with these parts, and nothing else.
+  AssayResult get result => AssayResult(
+    command: 'check',
+    scope: scope,
+    configuration: ResultConfiguration(
+      optionsFile: 'analysis_options.yaml',
+      preset: preset,
+      presetIsDevelopmentVariant: presetIsDevelopmentVariant,
+      rulesOn: rulesOn,
+      rulesOff: rulesOff,
+      errors: configurationErrors,
+    ),
+    files: files,
+    compileErrors: compileErrors,
+    violations: violations,
+    hiddenViolations: hiddenViolations,
+    suppressions: suppressions,
+    baseline: baseline,
+  );
+}
 
 /// A result of `check` against a baseline: a blocking violation the
 /// baseline does not hold, in `lib/new.dart`, and a blocking and an advisory
 /// one that it holds, in `lib/old.dart`. The baseline has four entries left
 /// after the run removed one, and two growth records.
 AssayResult resultAgainstBaseline() {
-  ResultViolation violation(
-    String file,
-    int line,
-    String rule,
-    Tier tier,
-    String message,
-    String howToFix,
-  ) => ResultViolation(
-    rule: rule,
-    source: ViolationSource.assay,
-    tier: tier,
-    file: file,
-    range: rangeAt(line, 9, 16),
-    message: message,
-    howToFix: howToFix,
-    fingerprint: Fingerprint(
-      rule: rule,
-      file: file,
-      lineDigest: 'the line $line',
-      ordinal: 0,
-    ),
-  );
-  final added = violation(
-    'lib/new.dart',
-    12,
-    'avoid_dynamic',
-    Tier.blocking,
-    'The type is dynamic.',
-    'Name the type.',
-  );
-  final knownBlocking = violation(
+  final added = violationIn('lib/new.dart');
+  final knownBlocking = violationIn('lib/old.dart');
+  final knownAdvisory = violationIn(
     'lib/old.dart',
-    12,
-    'avoid_dynamic',
-    Tier.blocking,
-    'The type is dynamic.',
-    'Name the type.',
+    line: 40,
+    of: const Reported.advisory(),
   );
-  final knownAdvisory = violation(
-    'lib/old.dart',
-    40,
-    'max_function_length',
-    Tier.advisory,
-    'The function is 72 lines long; the limit is 60.',
-    'Split the function.',
-  );
-  return resultOf(
+  return ResultParts(
     preset: 'core',
     rulesOn: const ['avoid_dynamic', 'max_function_length'],
     files: const [
@@ -114,17 +111,8 @@ AssayResult resultAgainstBaseline() {
       ],
       known: [knownBlocking.fingerprint, knownAdvisory.fingerprint],
     ),
-  );
+  ).result;
 }
-
-/// A range on one line.
-ViolationRange rangeAt(int line, int startColumn, int endColumn) =>
-    ViolationRange(
-      startLine: line,
-      startColumn: startColumn,
-      endLine: line,
-      endColumn: endColumn,
-    );
 
 /// A result that has at least one of everything a result can hold: a judged
 /// file and one that is not judged, a compile error, a blocking and an
@@ -134,7 +122,7 @@ ViolationRange rangeAt(int line, int startColumn, int endColumn) =>
 ///
 /// The engine builds no such result, because it judges nothing when the
 /// configuration is in error. A reporter writes it all the same.
-AssayResult resultWithEverything() => resultOf(
+AssayResult resultWithEverything() => ResultParts(
   scope: ResultScope.paths,
   preset: 'core',
   rulesOff: ['avoid_late'],
@@ -238,4 +226,4 @@ AssayResult resultWithEverything() => resultOf(
       ),
     ),
   ],
-);
+).result;

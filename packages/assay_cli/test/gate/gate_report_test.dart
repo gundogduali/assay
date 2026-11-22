@@ -6,6 +6,7 @@ import 'package:test/test.dart';
 
 import '../support/console_text.dart';
 import '../support/gate_inputs.dart';
+import '../support/violations.dart';
 
 /// A project root in a temporary directory, deleted when the test is over.
 String _temporaryRoot() {
@@ -33,12 +34,12 @@ void main() {
         ),
     ];
     final outcome = decideGate(
-      gateInput(
+      InputParts(
         files: [judged('lib/a.dart')],
         changedFiles: ['lib/a.dart'],
         violations: many,
         newSuppressions: [newSuppressionIn('lib/a.dart')],
-      ),
+      ).input,
     );
 
     test('is the console form of the result with nothing cut, where the '
@@ -174,10 +175,10 @@ void main() {
         decideGate(
           GateInput(
             scope: ResultScope.changed,
-            analysis: gateInput(
+            analysis: InputParts(
               files: [judged('lib/a.dart')],
               violations: violations ?? [violationIn('lib/a.dart')],
-            ).analysis,
+            ).input.analysis,
             changedFiles: const ['lib/a.dart'],
             reportPath: path,
           ),

@@ -36,7 +36,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files * 2 in the baseline
       final baseline = all.baseline ?? fail('The result has no baseline.');
 
       final text = plain.report(
-        resultOf(
+        ResultParts(
           preset: 'core',
           rulesOn: const ['avoid_dynamic'],
           files: all.files,
@@ -48,7 +48,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files * 2 in the baseline
             growth: baseline.growth,
             known: baseline.known,
           ),
-        ),
+        ).result,
       );
 
       expect(text, '''
@@ -66,7 +66,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files * 2 in the baseline
       final baseline = all.baseline ?? fail('The result has no baseline.');
 
       final text = plain.report(
-        resultOf(
+        ResultParts(
           files: all.files,
           violations: all.violations.take(1).toList(),
           baseline: ResultBaseline(
@@ -76,7 +76,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files * 2 in the baseline
             growth: const [],
             known: const [],
           ),
-        ),
+        ).result,
       );
 
       expect(text, isNot(contains('known violation')));
@@ -93,7 +93,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
       final all = resultAgainstBaseline();
 
       final text = plain.report(
-        resultOf(
+        ResultParts(
           files: all.files,
           baseline: ResultBaseline(
             file: 'assay_baseline.json',
@@ -102,7 +102,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
             growth: const [],
             known: const [],
           ),
-        ),
+        ).result,
       );
 
       expect(

@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
 import '../support/json_values.dart';
+import '../support/violations.dart';
 
 Map<String, Object?> _decoded(AssayResult result) =>
     jsonDecode(const JsonReporter().report(result)) as Map<String, Object?>;
@@ -13,7 +14,7 @@ void main() {
   group('the JSON reporter, for a result of the gate at turn end,', () {
     final known = violationIn('lib/a.dart', line: 3);
     final outcome = decideGate(
-      gateInput(
+      InputParts(
         files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
         changedFiles: ['lib/a.dart', 'lib/broken.dart'],
         compileErrors: [compileErrorIn('lib/broken.dart')],
@@ -32,7 +33,7 @@ void main() {
           violations: [crossFileIn('lib/untouched.dart')],
           compileErrors: [compileErrorIn('lib/elsewhere.dart')],
         ),
-      ),
+      ).input,
     );
     final written = _decoded(outcome.result);
 
@@ -87,7 +88,7 @@ void main() {
       final added = newSuppressionIn('lib/a.dart', justified: false);
       final written = _decoded(
         decideGate(
-          gateInput(
+          InputParts(
             files: [judged('lib/a.dart')],
             changedFiles: ['lib/a.dart'],
             suppressions: [
@@ -95,7 +96,7 @@ void main() {
               recorded(added),
             ],
             newSuppressions: [added],
-          ),
+          ).input,
         ).result,
       );
 
@@ -124,7 +125,7 @@ void main() {
         'and its value before and after, and none where there is none', () {
       final changed = _decoded(
         decideGate(
-          gateInput(
+          InputParts(
             files: [judged('lib/a.dart')],
             changedFiles: ['lib/a.dart'],
             configurationChanges: const [
@@ -136,7 +137,7 @@ void main() {
               ),
               ConfigurationChange(key: 'preset', before: null, after: 'core'),
             ],
-          ),
+          ).input,
         ).result,
       );
 
@@ -175,10 +176,10 @@ void main() {
         'with nothing new', () {
       final passing = _decoded(
         decideGate(
-          gateInput(
+          InputParts(
             files: [judged('lib/a.dart')],
             changedFiles: ['lib/a.dart'],
-          ),
+          ).input,
         ).result,
       );
 
@@ -194,14 +195,14 @@ void main() {
     final crossFile = crossFileIn('lib/untouched.dart');
     Map<String, Object?> written(ResultScope scope) => _decoded(
       decideGate(
-        gateInput(
+        InputParts(
           scope: scope,
           files: [judged('lib/old.dart')],
           changedFiles: ['lib/old.dart'],
           violations: [known, violationIn('lib/old.dart', line: 4)],
           baseline: baselineWith(known: [known, crossFile]),
           wholeProject: WholeProjectResults(violations: [crossFile]),
-        ),
+        ).input,
       ).result.withBaseline(
         ResultBaseline(
           file: 'assay_baseline.json',
@@ -247,7 +248,7 @@ void main() {
       AssayResult(
         command: 'check',
         scope: ResultScope.project,
-        configuration: gateInput().analysis.configuration,
+        configuration: const InputParts().input.analysis.configuration,
         files: const [],
         compileErrors: const [],
         violations: const [],

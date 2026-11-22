@@ -2,12 +2,16 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
+import '../support/violations.dart';
 
 void main() {
   group('a gate that passes', () {
     test('has nothing to hand over when nothing is reported', () {
       final outcome = decideGate(
-        gateInput(files: [judged('lib/a.dart')], changedFiles: ['lib/a.dart']),
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.pass);
@@ -25,12 +29,12 @@ void main() {
 
     test('hands over an advisory violation that is new, and nothing when '
         'the same is judged again in the session', () {
-      GateInput input(DeliveredRecord delivered) => gateInput(
+      GateInput input(DeliveredRecord delivered) => InputParts(
         files: [judged('lib/a.dart')],
         changedFiles: ['lib/a.dart'],
         violations: [advisoryIn('lib/a.dart')],
         delivered: delivered,
-      );
+      ).input;
 
       final first = decideGate(input(DeliveredRecord.empty));
       expect(first.result.verdict, Verdict.pass);
@@ -58,7 +62,7 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
         'session', () {
       final old = advisoryIn('lib/a.dart', line: 10);
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           violations: [
@@ -74,7 +78,7 @@ Full report: .dart_tool/assay/reports/gate-changed.txt''');
             ),
           ],
           delivered: DeliveredRecord([old.fingerprint.published]),
-        ),
+        ).input,
       );
 
       expect(outcome.message.deliver, isTrue);
@@ -93,7 +97,7 @@ Full report'''),
 
     test('hands over a new suppression, a configuration change and a '
         'whole-project result once each', () {
-      GateInput input(DeliveredRecord delivered) => gateInput(
+      GateInput input(DeliveredRecord delivered) => InputParts(
         files: [judged('lib/a.dart')],
         changedFiles: ['lib/a.dart'],
         newSuppressions: [newSuppressionIn('lib/a.dart')],
@@ -103,7 +107,7 @@ Full report'''),
           compileErrors: [compileErrorIn('lib/elsewhere.dart')],
         ),
         delivered: delivered,
-      );
+      ).input;
 
       final first = decideGate(input(DeliveredRecord.empty));
       expect(first.result.verdict, Verdict.pass);
@@ -123,18 +127,18 @@ Full report'''),
     test('hands a configuration change over again when its value is '
         'another one', () {
       final first = decideGate(
-        gateInput(
-          configurationChanges: const [
+        const InputParts(
+          configurationChanges: [
             ConfigurationChange(
               key: 'assay.rules.max_function_length.max_lines',
               before: 60,
               after: 100,
             ),
           ],
-        ),
+        ).input,
       );
       final second = decideGate(
-        gateInput(
+        InputParts(
           configurationChanges: const [
             ConfigurationChange(
               key: 'assay.rules.max_function_length.max_lines',
@@ -143,7 +147,7 @@ Full report'''),
             ),
           ],
           delivered: first.delivered,
-        ),
+        ).input,
       );
 
       expect(second.message.deliver, isTrue);
@@ -155,12 +159,12 @@ Full report'''),
         'there', () {
       final known = violationIn('lib/old.dart');
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           scope: ResultScope.project,
           files: [judged('lib/old.dart')],
           violations: [known, advisoryIn('lib/old.dart')],
           baseline: baselineWith(known: [known], added: 2),
-        ),
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.pass);
@@ -183,11 +187,11 @@ Full report'''),
           ),
       ];
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           violations: many,
-        ),
+        ).input,
       );
 
       expect(
@@ -204,13 +208,13 @@ Full report'''),
   group('a gate that fails', () {
     final seen = advisoryIn('lib/a.dart');
     final suppression = newSuppressionIn('lib/a.dart');
-    GateInput failing(DeliveredRecord delivered) => gateInput(
+    GateInput failing(DeliveredRecord delivered) => InputParts(
       files: [judged('lib/a.dart')],
       changedFiles: ['lib/a.dart'],
       violations: [violationIn('lib/a.dart'), seen],
       newSuppressions: [suppression],
       delivered: delivered,
-    );
+    ).input;
 
     test('says everything again, whether or not it was delivered '
         'before', () {
@@ -231,13 +235,13 @@ Full report'''),
         'gate that passes afterwards does not hand it over again', () {
       final failed = decideGate(failing(DeliveredRecord.empty));
       final fixed = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           violations: [seen],
           newSuppressions: [suppression],
           delivered: failed.delivered,
-        ),
+        ).input,
       );
 
       expect(fixed.result.verdict, Verdict.pass);
@@ -260,7 +264,7 @@ Full report'''),
           ),
       ];
       final failed = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           violations: [
@@ -276,7 +280,7 @@ Full report'''),
               ),
             ...advisory,
           ],
-        ),
+        ).input,
       );
 
       expect(
@@ -291,12 +295,12 @@ Full report'''),
       });
 
       final fixed = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           violations: advisory,
           delivered: failed.delivered,
-        ),
+        ).input,
       );
       expect(fixed.result.verdict, Verdict.pass);
       expect(fixed.message.deliver, isFalse);

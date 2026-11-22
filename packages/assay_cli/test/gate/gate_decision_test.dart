@@ -2,12 +2,16 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
+import '../support/violations.dart';
 
 void main() {
   group('at turn end the gate', () {
     test('passes when the changed files hold nothing that fails it', () {
       final outcome = decideGate(
-        gateInput(files: [judged('lib/a.dart')], changedFiles: ['lib/a.dart']),
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.pass);
@@ -18,11 +22,11 @@ void main() {
 
     test('fails on a blocking violation in a changed file', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           violations: [violationIn('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
-        ),
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.fail);
@@ -32,7 +36,7 @@ void main() {
     test('fails on a blocking violation from the standard analysis '
         'command as on one of a rule of assay', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           violations: [
             violationIn(
@@ -45,7 +49,7 @@ void main() {
             ),
           ],
           changedFiles: ['lib/a.dart'],
-        ),
+        ).input,
       );
 
       expect(outcome.result.failedBecause, [FailureReason.blockingViolation]);
@@ -53,11 +57,11 @@ void main() {
 
     test('fails on a changed file that does not compile', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [notJudged('lib/broken.dart')],
           compileErrors: [compileErrorIn('lib/broken.dart')],
           changedFiles: ['lib/broken.dart'],
-        ),
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.fail);
@@ -67,10 +71,10 @@ void main() {
     test('fails on a changed file that the analysis result has as not '
         'judged, also when no compile error of it is given', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [notJudged('lib/broken.dart')],
           changedFiles: ['lib/broken.dart'],
-        ),
+        ).input,
       );
 
       expect(outcome.result.failedBecause, [FailureReason.compileError]);
@@ -78,11 +82,11 @@ void main() {
 
     test('fails on baseline growth', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
           baseline: baselineWith(added: 1),
-        ),
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.fail);
@@ -91,7 +95,9 @@ void main() {
 
     test('fails on a configuration error of the analysis result', () {
       final outcome = decideGate(
-        gateInput(analysisConfigurationErrors: [configurationError]),
+        const InputParts(
+          analysisConfigurationErrors: [configurationError],
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.fail);
@@ -106,10 +112,10 @@ void main() {
         message: 'The baseline file cannot be read.',
       );
       final outcome = decideGate(
-        gateInput(
+        const InputParts(
           analysisConfigurationErrors: [configurationError],
           configurationErrors: [unreadableBaseline],
-        ),
+        ).input,
       );
 
       expect(outcome.result.failedBecause, [FailureReason.configurationError]);
@@ -122,14 +128,14 @@ void main() {
     test('names every reason that applies, in the order of the result '
         'schema', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
           compileErrors: [compileErrorIn('lib/broken.dart')],
           violations: [violationIn('lib/a.dart')],
           changedFiles: ['lib/a.dart', 'lib/broken.dart'],
           baseline: baselineWith(added: 2),
           configurationErrors: [configurationError],
-        ),
+        ).input,
       );
 
       expect(outcome.result.failedBecause, [
@@ -153,7 +159,7 @@ void main() {
         'are justified, on configuration changes or on whole-project '
         'results', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           violations: [advisoryIn('lib/a.dart')],
           changedFiles: ['lib/a.dart'],
@@ -163,7 +169,7 @@ void main() {
             violations: [crossFileIn('lib/untouched.dart')],
             compileErrors: [compileErrorIn('lib/elsewhere.dart')],
           ),
-        ),
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.pass);
@@ -174,12 +180,12 @@ void main() {
         'that the baseline knows fails it', () {
       final known = violationIn('lib/a.dart');
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           violations: [known],
           changedFiles: ['lib/a.dart'],
           baseline: baselineWith(known: [known]),
-        ),
+        ).input,
       );
 
       expect(outcome.result.failedBecause, [FailureReason.blockingViolation]);
@@ -188,7 +194,7 @@ void main() {
     test('treats a file with a compile error as not judged, whatever the '
         'analysis result says of it, and drops the violations in it', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           // The second engine reports violations in a file that does not
           // compile as well.
           files: [judged('lib/broken.dart')],
@@ -203,7 +209,7 @@ void main() {
             ),
           ],
           changedFiles: ['lib/broken.dart'],
-        ),
+        ).input,
       );
 
       expect(outcome.result.failedBecause, [FailureReason.compileError]);
@@ -214,7 +220,7 @@ void main() {
 
     test('keeps a compile error once that both engines reported', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [notJudged('lib/broken.dart')],
           compileErrors: [
             compileErrorIn('lib/broken.dart'),
@@ -222,7 +228,7 @@ void main() {
             compileErrorIn('lib/broken.dart'),
           ],
           changedFiles: ['lib/broken.dart'],
-        ),
+        ).input,
       );
 
       expect(outcome.result.compileErrors, [
@@ -233,14 +239,14 @@ void main() {
 
     test('judges nothing in a file that is not a changed file', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart'), judged('lib/untouched.dart')],
           violations: [
             violationIn('lib/untouched.dart'),
             advisoryIn('lib/untouched.dart'),
           ],
           changedFiles: ['lib/a.dart'],
-        ),
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.pass);
@@ -255,10 +261,10 @@ void main() {
         'holds the whole project', () {
       // An engine that is given no path judges the whole project.
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart'), judged('lib/b.dart')],
           violations: [violationIn('lib/a.dart'), violationIn('lib/b.dart')],
-        ),
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.pass);
@@ -270,11 +276,11 @@ void main() {
         'changed file, and lists that file as not judged and not '
         'changed', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart')],
           compileErrors: [compileErrorIn('lib/elsewhere.dart')],
           changedFiles: ['lib/a.dart'],
-        ),
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.pass);
@@ -294,12 +300,12 @@ void main() {
     test('does not fail on a blocking violation that the baseline knows', () {
       final known = violationIn('lib/old.dart');
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           scope: ResultScope.project,
           files: [judged('lib/old.dart')],
           violations: [known],
           baseline: baselineWith(known: [known]),
-        ),
+        ).input,
       );
 
       expect(outcome.result.scope, ResultScope.project);
@@ -311,12 +317,12 @@ void main() {
         'in whichever file it is', () {
       final known = violationIn('lib/old.dart');
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           scope: ResultScope.project,
           files: [judged('lib/old.dart'), judged('lib/new.dart')],
           violations: [known, violationIn('lib/new.dart')],
           baseline: baselineWith(known: [known]),
-        ),
+        ).input,
       );
 
       expect(outcome.result.failedBecause, [FailureReason.blockingViolation]);
@@ -324,11 +330,11 @@ void main() {
 
     test('fails on every blocking violation when there is no baseline', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           scope: ResultScope.project,
           files: [judged('lib/old.dart')],
           violations: [violationIn('lib/old.dart')],
-        ),
+        ).input,
       );
 
       expect(outcome.result.failedBecause, [FailureReason.blockingViolation]);
@@ -336,11 +342,11 @@ void main() {
 
     test('fails on a compile error', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           scope: ResultScope.project,
           files: [notJudged('lib/broken.dart')],
           compileErrors: [compileErrorIn('lib/broken.dart')],
-        ),
+        ).input,
       );
 
       expect(outcome.result.failedBecause, [FailureReason.compileError]);
@@ -348,10 +354,10 @@ void main() {
 
     test('fails on a configuration error', () {
       final outcome = decideGate(
-        gateInput(
+        const InputParts(
           scope: ResultScope.project,
           configurationErrors: [configurationError],
-        ),
+        ).input,
       );
 
       expect(outcome.result.failedBecause, [FailureReason.configurationError]);
@@ -360,18 +366,21 @@ void main() {
     test('does not fail on baseline growth, which fails the gate at turn '
         'end only', () {
       final outcome = decideGate(
-        gateInput(
+        InputParts(
           scope: ResultScope.project,
           files: [judged('lib/a.dart')],
           baseline: baselineWith(added: 3),
-        ),
+        ).input,
       );
 
       expect(outcome.result.verdict, Verdict.pass);
     });
 
     test('is not a judgement of given paths', () {
-      expect(() => gateInput(scope: ResultScope.paths), throwsArgumentError);
+      expect(
+        () => const InputParts(scope: ResultScope.paths).input,
+        throwsArgumentError,
+      );
     });
   });
 }

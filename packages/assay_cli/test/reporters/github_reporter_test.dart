@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
 import '../support/results.dart';
+import '../support/violations.dart';
 
 /// The lines that the GitHub reporter writes for [result].
 List<String> _lines(AssayResult result) =>
@@ -19,11 +20,11 @@ void main() {
         'violation, with the file, the line, the column and the rule as '
         'the title, and closes with the verdict and the totals', () {
       final text = const GithubReporter().report(
-        resultOf(
+        ResultParts(
           files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
           compileErrors: [compileErrorIn('lib/broken.dart')],
           violations: [violationIn('lib/a.dart'), advisoryIn('lib/a.dart')],
-        ),
+        ).result,
       );
 
       expect(text, '''
@@ -37,7 +38,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
     test('writes error for a compile error and a violation of a blocking '
         'rule, and notice for a violation of an advisory rule', () {
       final lines = _lines(
-        resultOf(
+        ResultParts(
           files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
           compileErrors: [compileErrorIn('lib/broken.dart')],
           violations: [
@@ -53,7 +54,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
             ),
             crossFileIn('lib/a.dart'),
           ],
-        ),
+        ).result,
       );
 
       expect(
@@ -67,7 +68,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
         'the violations of blocking rules, then those of advisory rules, '
         'each kind in the order of the result', () {
       final lines = _lines(
-        resultOf(
+        ResultParts(
           files: [
             judged('lib/a.dart'),
             judged('lib/b.dart'),
@@ -80,7 +81,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
             advisoryIn('lib/b.dart'),
             violationIn('lib/b.dart', line: 7),
           ],
-        ),
+        ).result,
       );
 
       expect(
@@ -104,7 +105,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
       final known = violationIn('lib/old.dart', line: 3);
       final knownAdvisory = advisoryIn('lib/old.dart');
       final lines = _lines(
-        resultOf(
+        ResultParts(
           files: [judged('lib/old.dart'), judged('lib/new.dart')],
           violations: [
             known,
@@ -119,7 +120,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
             growth: const [],
             known: [known.fingerprint, knownAdvisory.fingerprint],
           ),
-        ),
+        ).result,
       );
 
       expect(
@@ -178,7 +179,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
     test('writes no error for a result that passes because the baseline '
         'knows every blocking violation of it', () {
       final known = violationIn('lib/old.dart', line: 3);
-      final result = resultOf(
+      final result = ResultParts(
         files: [judged('lib/old.dart')],
         violations: [known, advisoryIn('lib/old.dart')],
         baseline: ResultBaseline(
@@ -188,7 +189,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
           growth: const [],
           known: [known.fingerprint],
         ),
-      );
+      ).result;
 
       expect(result.verdict, Verdict.pass);
       expect(_lines(result), [
@@ -207,14 +208,14 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
         'many notices as it counts advisory ones and ones in the baseline '
         'together', () {
       final results = [
-        resultOf(
+        ResultParts(
           files: [judged('lib/a.dart')],
           violations: [
             violationIn('lib/a.dart'),
             violationIn('lib/a.dart', line: 60),
             advisoryIn('lib/a.dart'),
           ],
-        ),
+        ).result,
         resultAgainstBaseline(),
         gateResultAgainstBaseline(ResultScope.project),
         gateResultAgainstBaseline(ResultScope.changed),
@@ -241,8 +242,8 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
     test('writes a configuration error as an error on its options file, '
         'before everything else', () {
       final lines = _lines(
-        resultOf(
-          configurationErrors: const [
+        const ResultParts(
+          configurationErrors: [
             ResultConfigurationError(
               file: 'analysis_options.yaml',
               key: 'assay.rules.avoid_dynamic.max',
@@ -256,7 +257,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
               message: 'The options file is not a map.',
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(lines, [
@@ -272,7 +273,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
     test('writes the message alone where a violation has no how-to-fix '
         'text', () {
       final lines = _lines(
-        resultOf(
+        ResultParts(
           files: [judged('lib/a.dart')],
           violations: [
             violationIn(
@@ -285,7 +286,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
               ),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(
@@ -308,10 +309,10 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
     test('gives a path as the result has it: relative to the project root, '
         'with forward slashes', () {
       final lines = _lines(
-        resultOf(
+        ResultParts(
           files: [judged('lib/src/deep/a.dart')],
           violations: [violationIn('lib/src/deep/a.dart')],
-        ),
+        ).result,
       );
 
       expect(lines.first, startsWith('::error file=lib/src/deep/a.dart,'));
@@ -321,7 +322,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
         'percent sign and line breaks break nothing, and a line of a '
         'message that looks like a workflow command starts no line', () {
       final lines = _lines(
-        resultOf(
+        ResultParts(
           files: [judged('lib/a.dart')],
           violations: [
             violationIn(
@@ -334,7 +335,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
               ),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(lines, [
@@ -350,7 +351,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
         'no property and no command', () {
       const file = 'lib/a,b: 100%.dart';
       final lines = _lines(
-        resultOf(
+        ResultParts(
           files: [judged(file), notJudged('lib/c::d.dart')],
           compileErrors: [
             compileErrorIn('lib/c::d.dart', code: 'a,code::of\ntwo lines'),
@@ -365,7 +366,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
               ),
             ),
           ],
-        ),
+        ).result,
       );
 
       expect(lines, [
@@ -381,7 +382,9 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
     test('writes the closing line alone for a result with nothing to '
         'report', () {
       expect(
-        const GithubReporter().report(resultOf(files: [judged('lib/a.dart')])),
+        const GithubReporter().report(
+          ResultParts(files: [judged('lib/a.dart')]).result,
+        ),
         'ok PASS  0 blocking * 0 advisory * 0 of 1 file\n',
       );
     });

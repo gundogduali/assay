@@ -7,6 +7,7 @@ import '../support/gate_inputs.dart';
 import '../support/json_schema.dart';
 import '../support/json_values.dart';
 import '../support/results.dart';
+import '../support/violations.dart';
 
 /// The fields of result schema version 1, as the spec gives them: each by
 /// its place, with its type or its allowed values. See [describedFields] for
@@ -178,10 +179,10 @@ void main() {
   group('what the JSON reporter writes', () {
     final results = {
       'a result with everything': resultWithEverything(),
-      'a result with nothing': resultOf(),
+      'a result with nothing': const ResultParts().result,
       'a result of a check against a baseline': resultAgainstBaseline(),
       'a result of the gate that fails': decideGate(
-        gateInput(
+        InputParts(
           files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
           changedFiles: ['lib/a.dart', 'lib/broken.dart'],
           compileErrors: [compileErrorIn('lib/broken.dart')],
@@ -192,17 +193,18 @@ void main() {
           wholeProject: WholeProjectResults(
             violations: [crossFileIn('lib/untouched.dart')],
           ),
-        ),
+        ).input,
       ).result,
       'a result of the project judgement of the gate': decideGate(
-        gateInput(scope: ResultScope.project, files: [judged('lib/a.dart')]),
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+        ).input,
       ).result,
-      'a result of a project that passes': resultOf(
+      'a result of a project that passes': const ResultParts(
         preset: 'strict',
-        files: const [
-          ResultFile(path: 'lib/a.dart', status: FileStatus.judged),
-        ],
-      ),
+        files: [ResultFile(path: 'lib/a.dart', status: FileStatus.judged)],
+      ).result,
     };
 
     for (final MapEntry(key: name, value: result) in results.entries) {
@@ -242,7 +244,7 @@ void main() {
         ..._placesIn(
           _written(
             decideGate(
-              gateInput(configurationChanges: const [ruleSwitchedOff]),
+              const InputParts(configurationChanges: [ruleSwitchedOff]).input,
             ).result,
           ),
         ),

@@ -9,24 +9,22 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
+import '../support/violations.dart';
 
 /// A gate result at turn end that fails on [violations] in `lib/a.dart`:
 /// on one blocking violation unless given.
 AssayResult _failing({
   List<ResultViolation>? violations,
-  List<ResultFile>? files,
-  List<CompileError> compileErrors = const [],
   List<ResultConfigurationError> configurationErrors = const [],
   GateBaseline? baseline,
 }) => decideGate(
-  gateInput(
-    files: files ?? [judged('lib/a.dart')],
-    changedFiles: ['lib/a.dart'],
+  InputParts(
+    files: [judged('lib/a.dart')],
+    changedFiles: const ['lib/a.dart'],
     violations: violations ?? [violationIn('lib/a.dart')],
-    compileErrors: compileErrors,
     configurationErrors: configurationErrors,
     baseline: baseline,
-  ),
+  ).input,
 ).result;
 
 /// The state of a block with [result], in a change of [changedFiles], each
@@ -127,11 +125,13 @@ void main() {
 
     test('is another one when the gate fails in another way: on a file '
         'that does not compile, with each of its compile errors', () {
-      AssayResult notCompiling(String message) => _failing(
-        files: [notJudged('lib/a.dart')],
-        violations: const [],
-        compileErrors: [compileErrorIn('lib/a.dart', message: message)],
-      );
+      AssayResult notCompiling(String message) => decideGate(
+        InputParts(
+          files: [notJudged('lib/a.dart')],
+          changedFiles: const ['lib/a.dart'],
+          compileErrors: [compileErrorIn('lib/a.dart', message: message)],
+        ).input,
+      ).result;
 
       expect(_state(result: notCompiling('Undefined name.')), isNot(_state()));
       expect(
@@ -202,7 +202,7 @@ void main() {
     });
 
     test('is not made of a result that is not one of the gate', () {
-      final analysis = gateInput(files: [judged('lib/a.dart')]).analysis;
+      final analysis = InputParts(files: [judged('lib/a.dart')]).input.analysis;
 
       expect(
         () => BlockedState.failing(

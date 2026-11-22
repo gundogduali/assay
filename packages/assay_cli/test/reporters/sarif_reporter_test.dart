@@ -7,6 +7,7 @@ import '../support/gate_inputs.dart';
 import '../support/json_values.dart';
 import '../support/results.dart';
 import '../support/sarif_structure.dart';
+import '../support/violations.dart';
 
 /// What the SARIF reporter writes for [result], decoded.
 Map<String, Object?> _written(AssayResult result) =>
@@ -34,7 +35,7 @@ Map<String, Object?> _invocationOf(Map<String, Object?> run) =>
 /// A result with a compile error, a blocking violation of a rule of assay,
 /// an advisory one, a blocking one of an SDK lint without a how-to-fix
 /// text, and a second violation of the first rule.
-AssayResult _resultOfEveryKind() => resultOf(
+AssayResult _resultOfEveryKind() => ResultParts(
   files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
   compileErrors: [compileErrorIn('lib/broken.dart')],
   violations: [
@@ -52,7 +53,7 @@ AssayResult _resultOfEveryKind() => resultOf(
     ),
     violationIn('lib/a.dart', line: 60),
   ],
-);
+).result;
 
 void main() {
   group('the SARIF reporter', () {
@@ -60,7 +61,7 @@ void main() {
         '2.1.0 with one run, which names the tool and has no rule and no '
         'result', () {
       final text = const SarifReporter().report(
-        resultOf(files: [judged('lib/a.dart')]),
+        ResultParts(files: [judged('lib/a.dart')]).result,
       );
 
       expect(text, '''
@@ -121,7 +122,7 @@ void main() {
         'SDK lint and a cross-file check have no page among the rules', () {
       final rules = _rulesOf(
         _run(
-          resultOf(
+          ResultParts(
             files: [judged('lib/a.dart')],
             violations: [
               violationIn(
@@ -133,7 +134,7 @@ void main() {
               ),
               crossFileIn('lib/a.dart'),
             ],
-          ),
+          ).result,
         ),
       );
 
@@ -249,8 +250,8 @@ void main() {
         'on which nothing was judged does not read as a clean one', () {
       final invocation = _invocationOf(
         _run(
-          resultOf(
-            configurationErrors: const [
+          const ResultParts(
+            configurationErrors: [
               ResultConfigurationError(
                 file: 'analysis_options.yaml',
                 key: 'assay.rules.avoid_dynamic.max',
@@ -264,7 +265,7 @@ void main() {
                 message: 'The options file is not a map.',
               ),
             ],
-          ),
+          ).result,
         ),
       );
 
@@ -306,7 +307,10 @@ void main() {
       String addressOf(String file) {
         final result = _resultsOf(
           _run(
-            resultOf(files: [judged(file)], violations: [violationIn(file)]),
+            ResultParts(
+              files: [judged(file)],
+              violations: [violationIn(file)],
+            ).result,
           ),
         ).single;
         final location = jsonObject(jsonList(result['locations']).single);
@@ -326,7 +330,7 @@ void main() {
         'quotes, a backslash and line breaks break nothing', () {
       const message = 'The text "a\\b" spans\ntwo lines,\r\nand has a tab\t.';
       const rule = 'a "rule"\nof another tool';
-      final result = resultOf(
+      final result = ResultParts(
         files: [judged('lib/a "quoted" file.dart')],
         violations: [
           violationIn(
@@ -339,7 +343,7 @@ void main() {
             ),
           ),
         ],
-      );
+      ).result;
       final text = const SarifReporter().report(result);
 
       expect(
@@ -420,7 +424,7 @@ void main() {
   group('what the SARIF reporter writes passes the check of the structure '
       'of a SARIF document', () {
     final results = {
-      'for a result with nothing to report': resultOf(),
+      'for a result with nothing to report': const ResultParts().result,
       'for a result with a compile error and violations of every kind':
           _resultOfEveryKind(),
       'for a result with at least one of everything a result can hold':

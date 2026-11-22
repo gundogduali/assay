@@ -14,11 +14,9 @@ void main() {
     test('writes a result as indented JSON in schema version 1, every field '
         'in the order of the schema', () {
       final text = const JsonReporter().report(
-        resultOf(
-          files: const [
-            ResultFile(path: 'lib/a.dart', status: FileStatus.judged),
-          ],
-        ),
+        const ResultParts(
+          files: [ResultFile(path: 'lib/a.dart', status: FileStatus.judged)],
+        ).result,
       );
 
       expect(text, '''
@@ -225,7 +223,10 @@ void main() {
     });
 
     test('ends its text with a line break', () {
-      expect(const JsonReporter().report(resultOf()), endsWith('}\n'));
+      expect(
+        const JsonReporter().report(const ResultParts().result),
+        endsWith('}\n'),
+      );
     });
   });
 

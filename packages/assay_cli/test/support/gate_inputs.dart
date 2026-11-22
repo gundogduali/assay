@@ -5,50 +5,85 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 
 import 'results.dart';
+import 'violations.dart';
 
 /// Where the tests have the full report written.
 const reportPath = '.dart_tool/assay/reports/gate-changed.txt';
 
-/// The input of a gate decision with the parts given, and nothing else.
-///
-/// The merged analysis result is made of [files], [compileErrors],
-/// [violations], [suppressions] and [analysisConfigurationErrors].
-GateInput gateInput({
-  ResultScope scope = ResultScope.changed,
-  List<ResultFile> files = const [],
-  List<CompileError> compileErrors = const [],
-  List<ResultViolation> violations = const [],
-  List<ResultSuppression> suppressions = const [],
-  List<ResultConfigurationError> analysisConfigurationErrors = const [],
-  List<String> changedFiles = const [],
-  List<NewSuppression> newSuppressions = const [],
-  List<ConfigurationChange> configurationChanges = const [],
-  GateBaseline? baseline,
-  WholeProjectResults? wholeProject,
-  List<ResultConfigurationError> configurationErrors = const [],
-  bool packagesNotFetched = false,
-  DeliveredRecord? delivered,
-}) => GateInput(
-  scope: scope,
-  analysis: resultOf(
-    preset: 'core',
-    rulesOn: const ['avoid_dynamic'],
-    configurationErrors: analysisConfigurationErrors,
-    files: files,
-    compileErrors: compileErrors,
-    violations: violations,
-    suppressions: suppressions,
-  ),
-  changedFiles: changedFiles,
-  newSuppressions: newSuppressions,
-  configurationChanges: configurationChanges,
-  baseline: baseline,
-  wholeProject: wholeProject ?? WholeProjectResults.none,
-  configurationErrors: configurationErrors,
-  packagesNotFetched: packagesNotFetched,
-  delivered: delivered ?? DeliveredRecord.empty,
-  reportPath: reportPath,
-);
+/// The parts of an input of a gate decision built by hand: what is not
+/// given is empty, and the judgement is the one at turn end.
+final class InputParts {
+  /// Creates the parts of an input.
+  const InputParts({
+    this.scope = ResultScope.changed,
+    this.files = const [],
+    this.compileErrors = const [],
+    this.violations = const [],
+    this.suppressions = const [],
+    this.analysisConfigurationErrors = const [],
+    this.changedFiles = const [],
+    this.newSuppressions = const [],
+    this.configurationChanges = const [],
+    this.baseline,
+    this.wholeProject,
+    this.configurationErrors = const [],
+    this.packagesNotFetched = false,
+    this.delivered,
+  });
+
+  /// What the gate judges.
+  final ResultScope scope;
+
+  /// What the merged analysis result is made of: its files, its compile
+  /// errors, its violations, its suppressions and the errors of its
+  /// configuration.
+  final List<ResultFile> files;
+  final List<CompileError> compileErrors;
+  final List<ResultViolation> violations;
+  final List<ResultSuppression> suppressions;
+  final List<ResultConfigurationError> analysisConfigurationErrors;
+
+  /// The change under judgement: its changed files, the suppressions it
+  /// added and what it changed of the configuration.
+  final List<String> changedFiles;
+  final List<NewSuppression> newSuppressions;
+  final List<ConfigurationChange> configurationChanges;
+
+  /// What the baseline says, and the whole-project results.
+  final GateBaseline? baseline;
+  final WholeProjectResults? wholeProject;
+
+  /// The configuration errors that something else than the analysis found,
+  /// and whether the packages of the project are not fetched.
+  final List<ResultConfigurationError> configurationErrors;
+  final bool packagesNotFetched;
+
+  /// What earlier gate runs of the session delivered.
+  final DeliveredRecord? delivered;
+
+  /// The input of a gate decision with these parts, and nothing else.
+  GateInput get input => GateInput(
+    scope: scope,
+    analysis: ResultParts(
+      preset: 'core',
+      rulesOn: const ['avoid_dynamic'],
+      configurationErrors: analysisConfigurationErrors,
+      files: files,
+      compileErrors: compileErrors,
+      violations: violations,
+      suppressions: suppressions,
+    ).result,
+    changedFiles: changedFiles,
+    newSuppressions: newSuppressions,
+    configurationChanges: configurationChanges,
+    baseline: baseline,
+    wholeProject: wholeProject ?? WholeProjectResults.none,
+    configurationErrors: configurationErrors,
+    packagesNotFetched: packagesNotFetched,
+    delivered: delivered ?? DeliveredRecord.empty,
+    reportPath: reportPath,
+  );
+}
 
 /// A file that compiles.
 ResultFile judged(String path) =>
@@ -57,112 +92,6 @@ ResultFile judged(String path) =>
 /// A file that does not compile.
 ResultFile notJudged(String path) =>
     ResultFile(path: path, status: FileStatus.notJudged);
-
-/// A compile error on [line] of [file].
-CompileError compileErrorIn(
-  String file, {
-  int line = 3,
-  String code = 'invalid_assignment',
-  String message = "A value of type 'String' can't be assigned to 'int'.",
-}) => CompileError(
-  file: file,
-  range: rangeAt(line, 15, 19),
-  code: code,
-  message: message,
-);
-
-/// What a violation built by hand reports: the rule it is of, with the
-/// tier of the rule and where the violation comes from, what it says and
-/// how to fix it.
-final class Reported {
-  /// What a blocking violation of `avoid_dynamic` reports, with the parts
-  /// given in place of its own.
-  const Reported({
-    this.rule = 'avoid_dynamic',
-    this.tier = Tier.blocking,
-    this.source = ViolationSource.assay,
-    this.message = 'The type is dynamic.',
-    this.howToFix = 'Name the type.',
-    this.fixAvailable = false,
-  });
-
-  /// What an advisory violation of `max_function_length` reports, with the
-  /// parts given in place of its own.
-  const Reported.advisory({
-    this.rule = 'max_function_length',
-    this.message = 'The function is 72 lines long; the limit is 60.',
-    this.howToFix = 'Split the function.',
-  }) : tier = Tier.advisory,
-       source = ViolationSource.assay,
-       fixAvailable = false;
-
-  /// What a result of the cross-file check `unused_code` reports, with the
-  /// parts given in place of its own.
-  const Reported.crossFile({
-    this.rule = 'unused_code',
-    this.message = 'Nothing uses this function.',
-    this.howToFix = 'Remove it, or use it.',
-  }) : tier = Tier.advisory,
-       source = ViolationSource.crossFile,
-       fixAvailable = false;
-
-  /// The name of the rule.
-  final String rule;
-
-  /// The tier of the rule.
-  final Tier tier;
-
-  /// Where the violation comes from.
-  final ViolationSource source;
-
-  /// What the violation says.
-  final String message;
-
-  /// How to fix it.
-  final String howToFix;
-
-  /// Whether a fix can be applied by a tool.
-  final bool fixAvailable;
-}
-
-/// A violation in [file] that reports [of]: a blocking one of
-/// `avoid_dynamic` unless given. Its fingerprint is its own as long as no
-/// other violation of the same rule in [file] starts on [line].
-ResultViolation violationIn(
-  String file, {
-  int line = 12,
-  int column = 9,
-  Reported of = const Reported(),
-}) => ResultViolation(
-  rule: of.rule,
-  source: of.source,
-  tier: of.tier,
-  file: file,
-  range: rangeAt(line, column, column + 7),
-  message: of.message,
-  howToFix: of.howToFix,
-  fingerprint: Fingerprint(
-    rule: of.rule,
-    file: file,
-    lineDigest: 'the line $line',
-    ordinal: 0,
-  ),
-  fixAvailable: of.fixAvailable,
-);
-
-/// An advisory violation in [file].
-ResultViolation advisoryIn(
-  String file, {
-  int line = 40,
-  Reported of = const Reported.advisory(),
-}) => violationIn(file, line: line, column: 1, of: of);
-
-/// A result of a cross-file check in [file].
-ResultViolation crossFileIn(
-  String file, {
-  int line = 5,
-  Reported of = const Reported.crossFile(),
-}) => violationIn(file, line: line, column: 1, of: of);
 
 /// [suppression], which the change added in [file].
 NewSuppression newSuppression(String file, Suppression suppression) =>
@@ -235,14 +164,14 @@ AssayResult gateResultAgainstBaseline(ResultScope scope) {
   final known = violationIn('lib/old.dart', line: 3);
   final crossFile = crossFileIn('lib/untouched.dart');
   return decideGate(
-    gateInput(
+    InputParts(
       scope: scope,
       files: [judged('lib/old.dart')],
       changedFiles: ['lib/old.dart'],
       violations: [known, violationIn('lib/old.dart', line: 4)],
       baseline: baselineWith(known: [known, crossFile]),
       wholeProject: WholeProjectResults(violations: [crossFile]),
-    ),
+    ).input,
   ).result.withBaseline(
     ResultBaseline(
       file: 'assay_baseline.json',
