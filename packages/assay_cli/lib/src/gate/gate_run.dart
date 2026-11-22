@@ -6,6 +6,7 @@ import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/baseline/baseline_matching.dart';
 import 'package:assay_cli/src/baseline/baseline_run.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
+import 'package:assay_cli/src/changes/configuration_changes.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/ledger_changed_files.dart';
 import 'package:assay_cli/src/changes/new_suppressions.dart';
@@ -20,6 +21,7 @@ import 'package:assay_cli/src/gate/gate_decision.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
 import 'package:assay_cli/src/gate/person_notice.dart';
 import 'package:assay_cli/src/gate/told_record.dart';
+import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -255,6 +257,16 @@ final class Gate {
   /// not known what was added, and no entry counts as added; the run says
   /// so among its notes.
   ///
+  /// The changes the change made to the configuration are found as well:
+  /// the configuration now against the one before the change, which is
+  /// read from the options files at the session base where the changed
+  /// files come from git, and from the configuration mark of the session
+  /// where they come from the session ledger. They are listed and fail
+  /// nothing. A configuration that is in error fails the gate as a
+  /// configuration error, and is compared with nothing: its changes are
+  /// listed once it is valid again. Where the session has no configuration
+  /// mark there is nothing to compare with, and none is listed.
+  ///
   /// [session] is the identifier of the session whose change is judged.
   /// Without one it is the most recently observed session of the project.
   ///
@@ -305,6 +317,7 @@ final class Gate {
             projectRoot: project.root,
             session: judgedSession,
             by: SessionObserver.turnEnd,
+            configurationMark: () => ConfigurationMark.taken(project, rules),
             now: now,
             git: git,
           )
@@ -358,11 +371,13 @@ final class Gate {
         changedFiles: [...?changes?.judged, ...?changes?.couldNotBeJudged],
         newSuppressions: newSuppressions,
         packagesNotFetched: _packagesNotFetched(project, configuration),
+        configurationChanges: changes == null
+            ? const []
+            : configurationChangesBetween(
+                _configurationBefore(project, changes.source),
+                configuration,
+              ),
         baseline: consulted?.forTheDecision,
-        // One part of the judgement at turn end is not found yet, and goes
-        // in here once it is: the changes the change made to the
-        // configuration, as `configurationChanges`, which is the options
-        // file against its before-state, an answer of `changes.source`.
         delivered: judgedSession == null
             ? null
             : DeliveredRecord.of(store.read(judgedSession)),
@@ -504,6 +519,45 @@ final class Gate {
     ConfigurationErrorKind.invalidInclude,
     ConfigurationErrorKind.presetNotComparable,
   };
+
+  /// The configuration of [project] as it was before the change under
+  /// judgement: what the configuration reader makes of the options files
+  /// as [source] holds them.
+  ///
+  /// The reader is given the root options file and every file it asks for
+  /// as [source] says the file was before the change: its text, or that
+  /// there was no such file. A file of which [source] holds nothing is
+  /// given as it is now. So it is for a file outside the project where the
+  /// changed files come from git, such as the preset of a package, and for
+  /// every file of a session that has no configuration mark.
+  ///
+  /// Throws a [GitFailure] when git does not say what a file held.
+  Configuration _configurationBefore(
+    Project project,
+    ChangedFilesSource source,
+  ) {
+    String? before(Uri address) {
+      final path = project.pathOf(address);
+      final file = path != null && project.contains(path)
+          ? project.relativePath(path)
+          : null;
+      return switch (source.optionsFileBefore(address, file: file)) {
+        BeforeText(:final text) => text,
+        NoBeforeState() => null,
+        _ => project.optionsTextOf(address),
+      };
+    }
+
+    final root = project.optionsFileAddress;
+    return readConfiguration(
+      optionsFile: root,
+      // A project with no root options file is read as one with an empty
+      // file, before the change as now.
+      text: before(root) ?? '',
+      readIncluded: before,
+      rules: rules,
+    );
+  }
 
   /// The changed files of the change under judgement in [project], and
   /// which of them the gate judges under [configuration].

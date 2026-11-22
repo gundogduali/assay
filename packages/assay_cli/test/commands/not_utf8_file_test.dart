@@ -12,6 +12,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/configuration_marks.dart';
 import '../support/gate_runs.dart';
 import '../support/temporary_project.dart';
 import '../support/throwaway_repository.dart';
@@ -125,6 +126,7 @@ void main() {
         ..commit();
       observeSession(
         projectRoot: root,
+        configurationMark: markOf(root),
         session: _session,
         by: SessionObserver.sessionStart,
         now: () => theDayOfTheGate,

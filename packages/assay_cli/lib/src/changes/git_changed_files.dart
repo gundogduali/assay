@@ -310,6 +310,12 @@ final class GitChangedFiles implements ChangedFilesSource {
   @override
   BeforeState baselineBefore() => beforeStateOf(Baseline.fileName);
 
+  /// What the options file held at the session base where it is a file of
+  /// the project. Of a file outside the project git holds nothing.
+  @override
+  BeforeState optionsFileBefore(Uri address, {required String? file}) =>
+      file == null ? const UnknownBeforeState() : beforeStateOf(file);
+
   /// The files of the project that git tracks and whose content in the
   /// working tree is not their content at [commit], and apart from them
   /// those that are gone from the working tree.

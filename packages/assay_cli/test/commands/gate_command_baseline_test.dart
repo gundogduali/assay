@@ -14,6 +14,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/configuration_marks.dart';
 import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/standard_analysis.dart';
@@ -156,6 +157,7 @@ void _agentWrites(String root, String file, String content) {
   writeFile(root, file, content);
   recordFileTouch(
     projectRoot: root,
+    configurationMark: markOf(root),
     touch: FileTouch(
       session: _session,
       file: path,

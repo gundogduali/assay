@@ -12,6 +12,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/configuration_marks.dart';
 import '../support/gate_runs.dart';
 import '../support/temporary_project.dart';
 import '../support/throwaway_repository.dart';
@@ -59,6 +60,7 @@ String _absolute(String root, String file) =>
 /// [change], as the hook after an edit does.
 void _record(String root, String file, FileChange change) => recordFileTouch(
   projectRoot: root,
+  configurationMark: markOf(root),
   touch: FileTouch(
     session: _session,
     file: _absolute(root, file),
@@ -404,7 +406,8 @@ void main() {
     });
 
     test('asks git for the before-state only of a changed file that holds '
-        'a suppression', () async {
+        'a suppression, and of the options file, which it compares the '
+        'configuration with', () async {
       final repository = await _repository({
         'lib/plain.dart': 'int one() => 1;\n',
       });
@@ -428,8 +431,10 @@ void main() {
         for (final call in File(log).readAsLinesSync())
           if (call.contains('ls-tree')) call,
       ];
-      expect(asked, hasLength(1));
-      expect(asked.single, endsWith('-- lib/suppressed.dart'));
+      expect(asked, [
+        endsWith('-- lib/suppressed.dart'),
+        endsWith('-- analysis_options.yaml'),
+      ]);
     }, testOn: '!windows');
   });
 }

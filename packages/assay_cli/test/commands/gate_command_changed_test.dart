@@ -10,6 +10,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/configuration_marks.dart';
 import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/standard_analysis.dart';
@@ -46,6 +47,7 @@ void _touch(
   final path = p.joinAll([root, ...p.posix.split(file)]);
   recordFileTouch(
     projectRoot: root,
+    configurationMark: markOf(root),
     touch: FileTouch(
       session: session,
       file: path,

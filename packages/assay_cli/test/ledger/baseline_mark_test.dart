@@ -2,6 +2,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/baselines.dart';
+import '../support/configuration_marks.dart';
 import '../support/throwaway_repository.dart';
 
 final _first = DateTime.utc(2026, 11, 22, 10);
@@ -28,6 +29,7 @@ BaselineMark? _markAfterObserving(
 }) {
   observeSession(
     projectRoot: root,
+    configurationMark: markOf(root),
     session: 'session-1',
     by: SessionObserver.sessionStart,
     now: () => at,

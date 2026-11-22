@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
+import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/ledger/file_touch.dart';
 import 'package:assay_cli/src/ledger/session_ledger.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
@@ -25,7 +26,9 @@ import 'package:path/path.dart' as p;
 /// does the touch of a file outside the project.
 ///
 /// Nothing is analysed: a Dart file is read for its suppression comments
-/// at most. [now] gives the time, which is the clock's unless given, [git]
+/// at most, and the options files are read for the configuration mark, by
+/// [configurationMark], when this call is the one that first observes the
+/// session. [now] gives the time, which is the clock's unless given, [git]
 /// is how git is run, and [onUnreadableBaseline] is told why when this call
 /// takes the baseline mark and the baseline file cannot be read.
 ///
@@ -34,6 +37,7 @@ import 'package:path/path.dart' as p;
 void recordFileTouch({
   required String projectRoot,
   required FileTouch touch,
+  required ConfigurationMark Function() configurationMark,
   DateTime Function() now = DateTime.now,
   GitProgram git = const GitProgram(),
   void Function(BaselineException failure)? onUnreadableBaseline,
@@ -42,6 +46,7 @@ void recordFileTouch({
     projectRoot: projectRoot,
     session: touch.session,
     by: SessionObserver.afterEdit,
+    configurationMark: configurationMark,
     now: now,
     git: git,
     onUnreadableBaseline: onUnreadableBaseline,

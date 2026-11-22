@@ -27,6 +27,12 @@ import 'package:meta/meta.dart';
 /// baseline, also where the baseline file is no changed file, as in a
 /// project in no repository when a shell command wrote it.
 ///
+/// A configuration change is not covered as such: it is listed and fails
+/// nothing, so it is nothing the agent is held for. The options file is
+/// covered like every changed file, by what it holds, and what a
+/// configuration change does to what fails is covered by what fails. A
+/// configuration in error fails the gate, and is covered by its errors.
+///
 /// It is one entry of the per-session store, which holds the state of the
 /// last block only: a block in another state takes its place, and a gate
 /// that passes forgets it.

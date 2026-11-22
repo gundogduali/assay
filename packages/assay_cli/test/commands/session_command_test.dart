@@ -141,6 +141,66 @@ void main() {
       expect(_observationOf(root)?.base, isNull);
     });
 
+    test('takes the configuration mark of the session: the options files '
+        'as they are before the session does anything, so that the gate '
+        'lists what the session changes in them, in a project in no '
+        'repository', () async {
+      const switchedOff =
+          '${adoptsCore}assay:\n  rules:\n    avoid_dynamic: false\n';
+      final root = await temporaryProject({
+        'analysis_options.yaml': adoptsCore,
+        'lib/clean.dart': 'int one() => 1;\n',
+      });
+
+      _expectSilent(await _start(root));
+      writeFile(root, 'analysis_options.yaml', switchedOff);
+      _expectSilent(await _start(root, at: _later));
+      final judged = await runGate(root, [
+        '--scope',
+        'changed',
+        '--reporter',
+        'json',
+      ]);
+
+      expect(
+        ConfigurationMark.of(
+          SessionStore(root).read(_session),
+        )?.before(p.toUri(p.join(root, 'analysis_options.yaml'))),
+        const BeforeText(adoptsCore),
+      );
+      expect(judged.exitCode, 0);
+      expect(judged.result?['configurationChanges'], [
+        {
+          'key': 'assay.rules.avoid_dynamic.enabled',
+          'before': true,
+          'after': false,
+        },
+      ]);
+      expect(_logOf(root), isEmpty);
+    });
+
+    test('does not fail on an options file that cannot be read: the '
+        'session is observed all the same', () async {
+      final root = await temporaryProject({
+        'analysis_options.yaml': adoptsCore,
+      });
+      final options = p.join(root, 'analysis_options.yaml');
+      Process.runSync('chmod', ['000', options]);
+      addTearDown(() => Process.runSync('chmod', ['644', options]));
+
+      final run = await _start(root);
+
+      _expectSilent(run);
+      expect(_observationOf(root)?.firstObserved, _now);
+      expect(
+        ConfigurationMark.of(
+          SessionStore(root).read(_session),
+        )?.before(p.toUri(options)),
+        const NoBeforeState(),
+      );
+      expect(_logOf(root), isEmpty);
+    }, testOn: '!windows');
+
     test('does nothing for a session that is in the store: a session that '
         'is resumed, or starts again after its conversation was compacted, '
         'keeps its session base, whatever was committed since', () async {

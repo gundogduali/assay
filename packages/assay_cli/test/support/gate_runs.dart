@@ -10,6 +10,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 
+import 'configuration_marks.dart';
 import 'standard_analysis.dart';
 import 'throwaway_repository.dart';
 
@@ -163,6 +164,7 @@ SessionObservation observe(
   DateTime? at,
 }) => observeSession(
   projectRoot: root,
+  configurationMark: markOf(root),
   session: session,
   by: SessionObserver.sessionStart,
   now: () => at ?? theDayOfTheGate,

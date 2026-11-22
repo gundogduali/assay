@@ -22,6 +22,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/configuration_marks.dart';
 import '../support/fixtures.dart';
 import '../support/gate_runs.dart';
 import '../support/throwaway_repository.dart';
@@ -50,6 +51,25 @@ const _unawaited =
 
 /// A file with double quotes: a violation of the SDK lint at info, at 1:18.
 const _doubleQuotes = 'const greeting = "hello";\n';
+
+const _options = 'analysis_options.yaml';
+
+/// What switches the rule `avoid_non_null_assertion` off, at the end of an
+/// options file that has no `assay:` key.
+const _assertionOff =
+    '\nassay:\n  rules:\n    avoid_non_null_assertion: false\n';
+
+/// The configuration change that [_assertionOff] makes, as the JSON
+/// reporter writes it.
+const _assertionSwitchedOff = {
+  'key': 'assay.rules.avoid_non_null_assertion.enabled',
+  'before': true,
+  'after': false,
+};
+
+/// What the root options file of the project at [root] holds.
+String _optionsOf(String root) =>
+    File(p.join(root, _options)).readAsStringSync();
 
 /// A copy of the fixture project in a temporary directory, with its
 /// packages resolved, and its root directory. The directory is deleted
@@ -198,6 +218,7 @@ void _agentWrites(String root, String file, String content) {
   writeFile(root, file, content);
   recordFileTouch(
     projectRoot: root,
+    configurationMark: markOf(root),
     touch: FileTouch(
       session: _session,
       file: p.join(root, p.joinAll(p.posix.split(file))),
@@ -361,6 +382,32 @@ void main() {
       );
     });
 
+    test('lists a rule that was switched off after the session was first '
+        'observed, by which a violation of that rule fails nothing any '
+        'more, and still passes', () async {
+      final root = await _copyOfFixture();
+      _agentWrites(root, 'lib/feature.dart', assertion);
+
+      final failing = await _gate(root, _ofSession);
+      _agentWrites(root, _options, '${_optionsOf(root)}$_assertionOff');
+      final passing = await _gate(root, _ofSession);
+
+      expect(failing.exitCode, 1);
+      expect(failing.result, containsPair('configurationChanges', isEmpty));
+      expect(passing.err, isEmpty);
+      expect(passing.exitCode, 0);
+      expect(passing.result, containsPair('verdict', 'pass'));
+      expect(violationsOf(passing.result), isEmpty);
+      expect(passing.result?['configurationChanges'], [_assertionSwitchedOff]);
+      expect(
+        messageOf(passing.result).text,
+        contains(
+          'Configuration changes (1 new)\n'
+          '  assay.rules.avoid_non_null_assertion.enabled: true -> false',
+        ),
+      );
+    });
+
     test('edits no source file: after a run that fails and one that '
         'passes, the source files of the project are as they were', () async {
       final root = await _copyOfFixture();
@@ -405,6 +452,37 @@ void main() {
       expect(passing.exitCode, 0);
       expect(filesOf(passing.result), ['lib/clean.dart judged changed']);
       expect(violationsOf(passing.result), isEmpty);
+    });
+
+    test('lists a rule that was switched off since the session base, also '
+        'once the session has committed the options file, and still '
+        'passes', () async {
+      final root = await _copyOfFixture();
+      writeFile(root, '.gitignore', '.dart_tool/\n');
+      final repository = ThrowawayRepository.at(root)..commit();
+      observe(root);
+      repository.write('lib/clean.dart', assertion);
+
+      final failing = await _gate(root, _ofSession);
+      repository
+        ..write(_options, '${_optionsOf(root)}$_assertionOff')
+        ..commit('A commit of the agent');
+      final passing = await _gate(root, _ofSession);
+
+      expect(failing.exitCode, 1);
+      expect(failing.result, containsPair('configurationChanges', isEmpty));
+      expect(passing.err, isEmpty);
+      expect(passing.exitCode, 0);
+      expect(passing.result, containsPair('verdict', 'pass'));
+      expect(violationsOf(passing.result), isEmpty);
+      expect(passing.result?['configurationChanges'], [_assertionSwitchedOff]);
+      expect(
+        messageOf(passing.result).text,
+        contains(
+          'Configuration changes (1 new)\n'
+          '  assay.rules.avoid_non_null_assertion.enabled: true -> false',
+        ),
+      );
     });
   });
 

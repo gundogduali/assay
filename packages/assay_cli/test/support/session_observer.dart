@@ -11,6 +11,7 @@ library;
 
 import 'dart:io';
 
+import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 
 void main(List<String> arguments) {
@@ -23,6 +24,8 @@ void main(List<String> arguments) {
     projectRoot: root,
     session: session,
     by: SessionObserver.afterEdit,
+    configurationMark: () =>
+        ConfigurationMark.taken(Project(root), ruleRegistry),
     now: () => DateTime.parse(time),
   );
   stdout.writeln(observation.firstObserved.toIso8601String());

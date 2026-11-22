@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/baselines.dart';
+import '../support/configuration_marks.dart';
 import '../support/throwaway_repository.dart';
 
 const _session = 'session-1';
@@ -12,6 +13,7 @@ const _session = 'session-1';
 /// forward slashes.
 void _record(String root, String path, FileChange change) => recordFileTouch(
   projectRoot: root,
+  configurationMark: markOf(root),
   touch: FileTouch(
     session: _session,
     file: p.joinAll([root, ...p.posix.split(path)]),
@@ -60,6 +62,7 @@ void main() {
       writeFile(root, 'lib/a.dart', 'int a = 1;\n');
       observeSession(
         projectRoot: root,
+        configurationMark: markOf(root),
         session: 'observed',
         by: SessionObserver.sessionStart,
         git: hermeticGit,
@@ -177,6 +180,7 @@ void main() {
       for (final root in [none, unreadable]) {
         observeSession(
           projectRoot: root,
+          configurationMark: markOf(root),
           session: _session,
           by: SessionObserver.sessionStart,
           git: hermeticGit,
@@ -200,6 +204,49 @@ void main() {
       expect(
         _sourceOf(temporaryDirectory()).baselineBefore(),
         const NoBeforeState(),
+      );
+    });
+  });
+
+  group('the before-state of an options file from the session ledger', () {
+    test('is what the configuration mark holds of it: the file as it was '
+        'when the session was first observed, whatever it is now, and none '
+        'for a file that was not there', () {
+      final root = temporaryDirectory();
+      const options = 'include: shared.yaml\n';
+      writeFile(root, 'analysis_options.yaml', options);
+      writeFile(root, 'lib/a.dart', 'int a = 1;\n');
+      _record(root, 'lib/a.dart', const FileWritten(existedBefore: true));
+      writeFile(root, 'analysis_options.yaml', 'assay:\n  exclude: []\n');
+      writeFile(root, 'shared.yaml', 'assay:\n  exclude: []\n');
+      Uri addressOf(String file) => p.toUri(p.join(root, file));
+
+      final source = _sourceOf(root);
+
+      expect(
+        source.optionsFileBefore(
+          addressOf('analysis_options.yaml'),
+          file: 'analysis_options.yaml',
+        ),
+        const BeforeText(options),
+      );
+      expect(
+        source.optionsFileBefore(addressOf('shared.yaml'), file: 'shared.yaml'),
+        const NoBeforeState(),
+      );
+    });
+
+    test('is not known for a session that has no configuration mark: there '
+        'is nothing to compare the file with', () {
+      final root = temporaryDirectory();
+      writeFile(root, 'analysis_options.yaml', 'assay:\n  exclude: []\n');
+
+      expect(
+        _sourceOf(root).optionsFileBefore(
+          p.toUri(p.join(root, 'analysis_options.yaml')),
+          file: 'analysis_options.yaml',
+        ),
+        const UnknownBeforeState(),
       );
     });
   });

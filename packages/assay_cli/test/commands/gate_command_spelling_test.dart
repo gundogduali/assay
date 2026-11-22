@@ -11,6 +11,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/configuration_marks.dart';
 import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/temporary_project.dart';
@@ -41,6 +42,7 @@ Future<ThrowawayRepository> _repository(Map<String, String> files) async {
   final repository = ThrowawayRepository.at(root)..commit();
   observeSession(
     projectRoot: root,
+    configurationMark: markOf(root),
     session: _session,
     by: SessionObserver.sessionStart,
     now: () => theDayOfTheGate,

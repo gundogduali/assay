@@ -45,14 +45,24 @@ final class OptionsFiles {
   /// an empty file.
   Configuration readConfiguration(RuleRegistry rules) =>
       reader.readConfiguration(
-        optionsFile: _pathContext.toUri(rootOptionsFile),
-        text: _read(rootOptionsFile) ?? '',
-        readIncluded: (address) {
-          final path = pathOf(address);
-          return path == null ? null : _read(path);
-        },
+        optionsFile: rootOptionsAddress,
+        text: textOf(rootOptionsAddress) ?? '',
+        readIncluded: textOf,
         rules: rules,
       );
+
+  /// The address of the project's root options file: the one the reader
+  /// knows it by.
+  Uri get rootOptionsAddress => _pathContext.toUri(rootOptionsFile);
+
+  /// The text of the options file at [address], as the reader is given it:
+  /// the root options file by its [rootOptionsAddress], or a file that an
+  /// `include:` names. `null` when the address is of no file, when there is
+  /// no such file and when it cannot be read.
+  String? textOf(Uri address) {
+    final path = pathOf(address);
+    return path == null ? null : _read(path);
+  }
 
   /// The excluded paths of [configuration], a configuration of this project.
   Exclusions exclusionsOf(Configuration configuration) =>

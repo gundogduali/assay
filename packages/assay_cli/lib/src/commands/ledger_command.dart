@@ -3,7 +3,9 @@ import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/ledger/ledger_record.dart';
+import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/session/hook_log.dart';
 
 /// `ledger`: the command on the session ledger, `record`.
@@ -40,6 +42,11 @@ final class LedgerCommand extends Command<int> {
 /// a tool it does not know and for a file outside the project it records
 /// nothing, and a failure of its own goes to the [LedgerCommand.log]. An
 /// agent is never held up by it, and never handed a text by it.
+///
+/// For a session it is the first to observe it reads the options files of
+/// the project as well, for the configuration mark. That reads the
+/// configuration and judges nothing, and an options file that cannot be
+/// read fails nothing.
 final class _RecordCommand extends Command<int> {
   _RecordCommand(this._environment) {
     argParser.addOption(
@@ -75,12 +82,15 @@ final class _RecordCommand extends Command<int> {
         '`ledger record` takes no argument, and was given `$first`.',
       );
     }
+    final project = Project(_environment.workingDirectory);
     try {
       final touch = adapter.readFileTouch(await _environment.readInput());
       if (touch == null) return ExitCodes.pass;
       recordFileTouch(
         projectRoot: _environment.workingDirectory,
         touch: touch,
+        configurationMark: () =>
+            ConfigurationMark.taken(project, _environment.rules),
         now: _environment.now,
         git: _environment.git,
         onUnreadableBaseline: (failure) => _log(
@@ -93,6 +103,8 @@ final class _RecordCommand extends Command<int> {
     } on Object catch (error) {
       // Whatever fails here fails the hook alone, never the agent's edit.
       _log('$error');
+    } finally {
+      await project.dispose();
     }
     return ExitCodes.pass;
   }

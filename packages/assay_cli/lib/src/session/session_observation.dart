@@ -1,6 +1,7 @@
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/ledger/baseline_mark.dart';
+import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/session/session_base.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 import 'package:meta/meta.dart';
@@ -36,18 +37,24 @@ enum SessionObserver {
 /// per-session store holds of the moment it was first observed.
 ///
 /// The first call for a session writes the time, the hook, the baseline
-/// mark of the session ledger and, where the project is in a git
-/// repository, the session base: the commit that is checked out. All of it
-/// is recorded once, in one write. A later call writes nothing and returns
-/// what the first one recorded, whatever has been committed since and
-/// whichever hook calls; and of commands that observe a session at the
-/// same time, one records the moment and the others return it.
+/// mark and the configuration mark of the session ledger and, where the
+/// project is in a git repository, the session base: the commit that is
+/// checked out. All of it is recorded once, in one write. A later call
+/// writes nothing and returns what the first one recorded, whatever has
+/// been committed since and whichever hook calls; and of commands that
+/// observe a session at the same time, one records the moment and the
+/// others return it.
 ///
 /// It is what every command calls that sees a session: the hook at session
 /// start, the hook after an edit and the gate at turn end. Whatever else
 /// is taken at the moment a session is first observed is added to the same
 /// write here, so that whichever command sees the session first takes all
 /// of it.
+///
+/// [configurationMark] takes the configuration mark of the project, from
+/// its options files as they are now. It is asked only by a call that
+/// finds the session not observed yet, so a later call reads no options
+/// file.
 ///
 /// [now] gives the time, which is the clock's unless given, and [git] is
 /// how git is run. A baseline file that cannot be read does not keep the
@@ -61,6 +68,7 @@ SessionObservation observeSession({
   required String projectRoot,
   required String session,
   required SessionObserver by,
+  required ConfigurationMark Function() configurationMark,
   DateTime Function() now = DateTime.now,
   GitProgram git = const GitProgram(),
   void Function(BaselineException failure)? onUnreadableBaseline,
@@ -77,12 +85,13 @@ SessionObservation observeSession({
     projectRoot,
     onUnreadable: onUnreadableBaseline,
   );
+  final configuration = configurationMark();
   // Another command can have observed the session since it was read; the
   // state inside the write is the one that counts.
   final state = store.update(
     session,
     (state) => SessionObservation.of(state) == null
-        ? mark.storedIn(observation._storedIn(state))
+        ? configuration.storedIn(mark.storedIn(observation._storedIn(state)))
         : state,
   );
   return SessionObservation.of(state) ?? observation;

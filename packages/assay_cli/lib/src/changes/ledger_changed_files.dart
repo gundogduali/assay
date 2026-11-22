@@ -76,6 +76,17 @@ final class LedgerChangedFiles implements ChangedFilesSource {
   BeforeState baselineBefore() =>
       ledger.baselineMark?.before ?? _asItIs(Baseline.fileName);
 
+  /// What the configuration mark of the session holds of the options
+  /// file, inside the project or outside it: the mark was taken of every
+  /// file the configuration was read from. A session that has no mark has
+  /// nothing to compare the file with.
+  @override
+  BeforeState optionsFileBefore(Uri address, {required String? file}) {
+    if (file != null) pathInsideProject(file);
+    return ledger.configurationMark?.before(address) ??
+        const UnknownBeforeState();
+  }
+
   /// The file at [path] as it is now, as a before-state.
   BeforeState _asItIs(String path) {
     try {

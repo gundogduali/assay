@@ -12,6 +12,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/configuration_marks.dart';
 import '../support/gate_runs.dart';
 import '../support/standard_analysis.dart';
 import '../support/temporary_project.dart';
@@ -49,6 +50,7 @@ Future<String> _project([Map<String, String> files = const {}]) async {
 void _touch(String root, String file, {String session = _session}) {
   recordFileTouch(
     projectRoot: root,
+    configurationMark: markOf(root),
     touch: FileTouch(
       session: session,
       file: p.joinAll([root, ...p.posix.split(file)]),

@@ -119,6 +119,18 @@ final class Project {
   Configuration readConfiguration(RuleRegistry rules) =>
       _optionsFiles.readConfiguration(rules);
 
+  /// The address of the project's root options file: the one the
+  /// configuration reader knows it by.
+  Uri get optionsFileAddress => _optionsFiles.rootOptionsAddress;
+
+  /// The text of the options file at [address] as it is now, as the
+  /// configuration reader is given it: the root options file by its
+  /// [optionsFileAddress], or a file that an `include:` names, a `package:`
+  /// address resolved as the analyzer resolves it for this project. `null`
+  /// when the address is of no file, when there is no such file and when it
+  /// cannot be read.
+  String? optionsTextOf(Uri address) => _optionsFiles.textOf(address);
+
   /// The excluded paths of [configuration], a configuration of this project.
   Exclusions exclusionsOf(Configuration configuration) =>
       _optionsFiles.exclusionsOf(configuration);

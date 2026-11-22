@@ -50,6 +50,23 @@ abstract interface class ChangedFilesSource {
   /// baseline, and counts no entry as added: every entry would be one
   /// otherwise, and the gate would tell the agent to remove them all.
   BeforeState baselineBefore();
+
+  /// The before-state of the options file at [address]: what the
+  /// configuration reader was given for that address, or would have been
+  /// given, before the change under judgement. [address] is the address
+  /// the reader asks by, of the root options file or of a file that an
+  /// `include:` names, and [file] is the path of that file relative to the
+  /// project root, with forward slashes, or `null` for a file outside the
+  /// project, such as the preset of a package.
+  ///
+  /// The configuration before the change is read from these answers, and
+  /// compared with the configuration now. An [UnknownBeforeState] says
+  /// that the source holds nothing of the file as it was. The file is then
+  /// taken as it is now, so that nothing in it counts as changed.
+  ///
+  /// Throws an [ArgumentError] when [file] is not a path inside the
+  /// project.
+  BeforeState optionsFileBefore(Uri address, {required String? file});
 }
 
 /// [file], a path relative to the project root with forward slashes, as a
