@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:analyzer/dart/analysis/analysis_context.dart';
 import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
 import 'package:analyzer/dart/analysis/results.dart';
@@ -5,6 +7,7 @@ import 'package:analyzer/file_system/file_system.dart';
 import 'package:analyzer/file_system/overlay_file_system.dart';
 import 'package:analyzer/file_system/physical_file_system.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/result/result.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
@@ -336,8 +339,52 @@ final class Project {
     }
   }
 
+  /// Why the file at the absolute [path] cannot be judged as it is on
+  /// disk, or `null` when it can: it cannot be read, or what it holds is
+  /// not valid UTF-8.
+  ///
+  /// The analyzer reads such a file as an empty one that does not exist,
+  /// and reports nothing in it; the Dart compiler does not compile it.
+  /// Judged like any other file it would be judged with nothing found,
+  /// whatever it holds. So it is not judged, and what is returned says
+  /// why, in the place of a compile error of the file a result names
+  /// [file].
+  CompileError? whyNotRead(String path, {required String file}) {
+    final List<int> bytes;
+    try {
+      bytes = _analyzed.getFile(path).readAsBytesSync();
+    } on FileSystemException catch (exception) {
+      return CompileError.notJudged(
+        file: file,
+        code: CompileError.fileCannotBeRead,
+        message:
+            'assay could not judge this file: it cannot be read '
+            '(${exception.message}).',
+      );
+    }
+    try {
+      utf8.decode(bytes);
+      return null;
+    } on FormatException catch (exception) {
+      final before = bytes.take(exception.offset ?? 0);
+      final line = before.where((byte) => byte == _lineFeed).length + 1;
+      return CompileError.notJudged(
+        file: file,
+        code: CompileError.fileIsNotUtf8,
+        message:
+            'assay could not judge this file: it is not valid UTF-8, at line '
+            '$line. The Dart compiler does not compile such a file, and the '
+            'analyzer reads it as if it were not there. Save the file as '
+            'UTF-8.',
+      );
+    }
+  }
+
+  static const _lineFeed = 0x0A;
+
   /// The text of the file at the absolute [path]; empty for a file that
-  /// cannot be read, as the analyzer takes it.
+  /// cannot be read, as the analyzer takes it. A file that is judged is
+  /// never read as empty for that reason: see [whyNotRead].
   String textOf(String path) {
     try {
       return _analyzed.getFile(path).readAsStringSync();

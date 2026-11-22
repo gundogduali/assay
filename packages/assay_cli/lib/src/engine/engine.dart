@@ -26,6 +26,9 @@ const Set<String> rulesNoSuppressionSilences = {
 /// fingerprint. A file that does not compile is not judged: its compile
 /// errors are reported and no rule is applied to it. No suppression changes
 /// that: a compile error fails the file also where a suppression names it.
+/// Neither is a file judged that cannot be read, or that is not valid
+/// UTF-8: the analyzer would read it as empty, and the engine says why it
+/// is not judged where the compile errors stand.
 final class Engine {
   /// Creates an engine that judges with [rules].
   ///
@@ -116,6 +119,15 @@ final class Engine {
     for (final path in project.judgedFiles(configuration)) {
       if (!isAsked(path)) continue;
       final file = project.relativePath(path);
+      // The analyzer reads a file it cannot read as text as an empty one,
+      // and finds nothing in it. Such a file is not judged with nothing
+      // found: it is not judged, and why stands where its compile errors
+      // would.
+      if (project.whyNotRead(path, file: file) case final why?) {
+        files.add(ResultFile(path: file, status: FileStatus.notJudged));
+        compileErrors.add(why);
+        continue;
+      }
       // The analyzer hands out no compile error that a suppression of the
       // file names. A file with a suppression is therefore asked for its
       // compile errors without its suppressions first; that answer holds

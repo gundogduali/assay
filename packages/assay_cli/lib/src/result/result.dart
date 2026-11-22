@@ -114,6 +114,14 @@ final class CompileError {
          endColumn: 1,
        );
 
+  /// The code under which assay's engine says that a file is not judged
+  /// because what it holds is not valid UTF-8.
+  static const fileIsNotUtf8 = 'file_is_not_utf8';
+
+  /// The code under which assay's engine says that a file is not judged
+  /// because it cannot be read.
+  static const fileCannotBeRead = 'file_cannot_be_read';
+
   /// The code under which the gate says that a changed Dart file is not
   /// among the files assay's engine judges, although the configuration
   /// does not exclude it.
