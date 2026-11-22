@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/gate_runs.dart';
+import '../support/sarif_structure.dart';
 import '../support/temporary_project.dart';
 
 /// A project with one violation of the blocking rule
@@ -23,6 +24,37 @@ Future<String> _project() => temporaryProject({
 /// The reporters, each by the name the `--reporter` option takes, with the
 /// check that a text is its report of the project of [_project].
 final _reporters = <String, void Function(String report)>{
+  'sarif': (report) {
+    final written = jsonDecode(report) as Map<String, Object?>;
+    expect(sarifMismatches(written), isEmpty);
+    expect(written['runs'], [
+      containsPair('results', [
+        allOf(
+          containsPair('ruleId', 'avoid_non_null_assertion'),
+          containsPair('level', 'error'),
+          containsPair('partialFingerprints', {
+            'assayFingerprint/v1': hasLength(64),
+          }),
+          containsPair('locations', [
+            {
+              'physicalLocation': {
+                'artifactLocation': {
+                  'uri': 'lib/violating.dart',
+                  'uriBaseId': '%SRCROOT%',
+                },
+                'region': {
+                  'startLine': 1,
+                  'startColumn': 35,
+                  'endLine': 1,
+                  'endColumn': 36,
+                },
+              },
+            },
+          ]),
+        ),
+      ]),
+    ]);
+  },
   'gitlab': (report) => expect(jsonDecode(report), [
     {
       'description':
@@ -48,6 +80,23 @@ final _reporters = <String, void Function(String report)>{
 
 void main() {
   for (final command in ['check', 'gate']) {
+    test('$command names the reporters there are when it is asked for one '
+        'there is not', () async {
+      final root = await _project();
+
+      final run = await runProgram(root, [command, '--reporter', 'teletype']);
+
+      expect(run.exitCode, 2);
+      expect(run.out, isEmpty);
+      expect(
+        run.err,
+        startsWith(
+          'No reporter is named `teletype`. The reporters are: console, '
+          'json, sarif, gitlab, github.',
+        ),
+      );
+    });
+
     for (final MapEntry(key: reporter, value: expectReport)
         in _reporters.entries) {
       group('$command --reporter $reporter', () {

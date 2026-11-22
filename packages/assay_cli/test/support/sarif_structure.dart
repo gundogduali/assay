@@ -1,0 +1,270 @@
+/// A check of how a document of the SARIF reporter is built: assay's own
+/// description of the part of SARIF 2.1.0 that the reporter writes, and
+/// what a description of single fields cannot say.
+library;
+
+import 'json_schema.dart';
+
+/// Every way in which [document] is not built as a document of the SARIF
+/// reporter is, each as one line that starts with the place in the
+/// document. Empty when it is built so.
+///
+/// The check knows the fields the reporter writes and no other, so that a
+/// field the reporter starts to write is added here with what the format
+/// asks of it:
+///
+/// - the document: the address of its schema, the version 2.1.0, one run;
+/// - the run: the tool with its driver, one invocation, the kind of its
+///   columns and its results;
+/// - the driver: its name, its version and its rule descriptors, no two of
+///   them for one rule;
+/// - a rule descriptor: its id, the level of its default configuration,
+///   its tier and its source as properties, and the address of its page
+///   where it has one;
+/// - a result: its rule, its level, the text of its message, and one
+///   physical location with the address of the file and a region counted
+///   from one; where the result has one, a baseline state the format has;
+/// - a result of a rule: the place of a descriptor of that same rule, and
+///   the fingerprint among its partial fingerprints;
+/// - the invocation: whether the run succeeded, and one notification for
+///   each configuration error exactly when it did not.
+List<String> sarifMismatches(Object? document) {
+  final found = mismatches(document, _structure);
+  if (found.isNotEmpty) return found;
+
+  final run =
+      ((document! as Map<String, Object?>)['runs']! as List<Object?>).single!
+          as Map<String, Object?>;
+  final driver =
+      (run['tool']! as Map<String, Object?>)['driver']! as Map<String, Object?>;
+  final rules = [
+    for (final rule in driver['rules']! as List<Object?>)
+      (rule! as Map<String, Object?>)['id'],
+  ];
+  const driverPlace = r'$.runs[0].tool.driver';
+  for (final (place, rule) in rules.indexed) {
+    if (rules.indexOf(rule) < place) {
+      found.add(
+        '$driverPlace.rules[$place].id: names the rule `$rule`, which '
+        'another descriptor names',
+      );
+    }
+  }
+
+  for (final (place, result) in (run['results']! as List<Object?>).indexed) {
+    result as Map<String, Object?>;
+    final ruleIndex = result['ruleIndex'] as int?;
+    // A result without the place of a descriptor is that of a compile
+    // error, which is no rule and has no fingerprint.
+    if (ruleIndex == null) continue;
+    final resultPlace = '\$.runs[0].results[$place]';
+    if (ruleIndex >= rules.length || rules[ruleIndex] != result['ruleId']) {
+      found.add(
+        '$resultPlace.ruleIndex: is not the place of a descriptor of '
+        '`${result['ruleId']}`',
+      );
+    }
+    if (!result.containsKey('partialFingerprints')) {
+      found.add('$resultPlace: has no `partialFingerprints`');
+    }
+  }
+
+  final invocation =
+      (run['invocations']! as List<Object?>).single! as Map<String, Object?>;
+  final succeeded = invocation['executionSuccessful']! as bool;
+  if (succeeded == invocation.containsKey('toolConfigurationNotifications')) {
+    found.add(
+      r'$.runs[0].invocations[0]: '
+      '${succeeded ? 'succeeded and has' : 'did not succeed and has no'} '
+      '`toolConfigurationNotifications`',
+    );
+  }
+  return found;
+}
+
+/// The part of SARIF 2.1.0 that the SARIF reporter writes, in assay's own
+/// words: each field with what the format asks of it. A field that is not
+/// described here is refused.
+const _structure = <String, Object?>{
+  'type': 'object',
+  'required': [r'$schema', 'version', 'runs'],
+  'additionalProperties': false,
+  'properties': {
+    r'$schema': {'type': 'string', 'format': 'uri'},
+    'version': {'const': '2.1.0'},
+    'runs': {
+      'type': 'array',
+      'minItems': 1,
+      'maxItems': 1,
+      'items': {r'$ref': r'#/$defs/run'},
+    },
+  },
+  r'$defs': {
+    'run': {
+      'type': 'object',
+      'required': ['tool', 'invocations', 'columnKind', 'results'],
+      'additionalProperties': false,
+      'properties': {
+        'tool': {
+          'type': 'object',
+          'required': ['driver'],
+          'additionalProperties': false,
+          'properties': {
+            'driver': {r'$ref': r'#/$defs/driver'},
+          },
+        },
+        'invocations': {
+          'type': 'array',
+          'minItems': 1,
+          'maxItems': 1,
+          'items': {r'$ref': r'#/$defs/invocation'},
+        },
+        'columnKind': {
+          'enum': ['utf16CodeUnits', 'unicodeCodePoints'],
+        },
+        'results': {
+          'type': 'array',
+          'items': {r'$ref': r'#/$defs/result'},
+        },
+      },
+    },
+    'driver': {
+      'type': 'object',
+      'required': ['name', 'version', 'rules'],
+      'additionalProperties': false,
+      'properties': {
+        'name': {'type': 'string', 'pattern': r'\S'},
+        'version': {'type': 'string', 'pattern': r'\S'},
+        'rules': {
+          'type': 'array',
+          'items': {r'$ref': r'#/$defs/descriptor'},
+        },
+      },
+    },
+    'descriptor': {
+      'type': 'object',
+      'required': ['id', 'defaultConfiguration', 'properties'],
+      'additionalProperties': false,
+      'properties': {
+        'id': {'type': 'string'},
+        'helpUri': {'type': 'string', 'format': 'uri'},
+        'defaultConfiguration': {
+          'type': 'object',
+          'required': ['level'],
+          'additionalProperties': false,
+          'properties': {
+            'level': {r'$ref': r'#/$defs/level'},
+          },
+        },
+        'properties': {
+          'type': 'object',
+          'required': ['tier', 'source'],
+          'additionalProperties': false,
+          'properties': {
+            'tier': {
+              'enum': ['blocking', 'advisory'],
+            },
+            'source': {'type': 'string'},
+          },
+        },
+      },
+    },
+    'result': {
+      'type': 'object',
+      'required': ['ruleId', 'level', 'message', 'locations'],
+      'additionalProperties': false,
+      'properties': {
+        'ruleId': {'type': 'string'},
+        'ruleIndex': {'type': 'integer', 'minimum': 0},
+        'level': {r'$ref': r'#/$defs/level'},
+        'message': {r'$ref': r'#/$defs/message'},
+        'locations': {
+          'type': 'array',
+          'minItems': 1,
+          'maxItems': 1,
+          'items': {r'$ref': r'#/$defs/location'},
+        },
+        'partialFingerprints': {
+          'type': 'object',
+          'required': ['assayFingerprint/v1'],
+          'additionalProperties': false,
+          'properties': {
+            'assayFingerprint/v1': {
+              'type': 'string',
+              'pattern': r'^[0-9a-f]{64}$',
+            },
+          },
+        },
+        'baselineState': {
+          'enum': ['new', 'unchanged', 'updated', 'absent'],
+        },
+      },
+    },
+    'location': {
+      'type': 'object',
+      'required': ['physicalLocation'],
+      'additionalProperties': false,
+      'properties': {
+        'physicalLocation': {
+          'type': 'object',
+          'required': ['artifactLocation', 'region'],
+          'additionalProperties': false,
+          'properties': {
+            'artifactLocation': {
+              'type': 'object',
+              'required': ['uri', 'uriBaseId'],
+              'additionalProperties': false,
+              'properties': {
+                'uri': {'type': 'string', 'format': 'uri-reference'},
+                'uriBaseId': {'type': 'string'},
+              },
+            },
+            'region': {
+              'type': 'object',
+              'required': ['startLine', 'startColumn', 'endLine', 'endColumn'],
+              'additionalProperties': false,
+              'properties': {
+                'startLine': {'type': 'integer', 'minimum': 1},
+                'startColumn': {'type': 'integer', 'minimum': 1},
+                'endLine': {'type': 'integer', 'minimum': 1},
+                'endColumn': {'type': 'integer', 'minimum': 1},
+              },
+            },
+          },
+        },
+      },
+    },
+    'invocation': {
+      'type': 'object',
+      'required': ['executionSuccessful'],
+      'additionalProperties': false,
+      'properties': {
+        'executionSuccessful': {'type': 'boolean'},
+        'toolConfigurationNotifications': {
+          'type': 'array',
+          'minItems': 1,
+          'items': {
+            'type': 'object',
+            'required': ['level', 'message'],
+            'additionalProperties': false,
+            'properties': {
+              'level': {r'$ref': r'#/$defs/level'},
+              'message': {r'$ref': r'#/$defs/message'},
+            },
+          },
+        },
+      },
+    },
+    'message': {
+      'type': 'object',
+      'required': ['text'],
+      'additionalProperties': false,
+      'properties': {
+        'text': {'type': 'string', 'pattern': r'\S'},
+      },
+    },
+    'level': {
+      'enum': ['none', 'note', 'warning', 'error'],
+    },
+  },
+};

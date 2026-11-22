@@ -45,6 +45,7 @@ export 'src/reporters/gitlab_reporter.dart';
 export 'src/reporters/json_reporter.dart';
 export 'src/reporters/report_target.dart';
 export 'src/reporters/reporter.dart';
+export 'src/reporters/sarif_reporter.dart';
 export 'src/result/result.dart';
 export 'src/second_engine/second_engine.dart';
 export 'src/session/hook_log.dart';

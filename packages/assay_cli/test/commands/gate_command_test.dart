@@ -372,7 +372,7 @@ void main() {
 
       final unknownScope = await runGate(root, ['--scope', 'turn']);
       final argument = await runGate(root, ['lib']);
-      final unknownReporter = await runGate(root, ['--reporter', 'sarif']);
+      final unknownReporter = await runGate(root, ['--reporter', 'teletype']);
 
       for (final run in [unknownScope, argument, unknownReporter]) {
         expect(run.exitCode, 2);
@@ -384,7 +384,10 @@ void main() {
         argument.err,
         startsWith('`gate` takes no argument, and was given `lib`.'),
       );
-      expect(unknownReporter.err, startsWith('No reporter is named `sarif`.'));
+      expect(
+        unknownReporter.err,
+        startsWith('No reporter is named `teletype`.'),
+      );
     });
 
     test('3 when the standard analysis command could not be run: the gate '

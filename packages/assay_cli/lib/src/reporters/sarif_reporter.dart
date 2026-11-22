@@ -1,0 +1,196 @@
+import 'dart:convert';
+
+import 'package:assay/assay.dart';
+import 'package:assay_cli/src/reporters/reporter.dart';
+import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/version.dart';
+
+/// The SARIF reporter: a result as a document of the Static Analysis
+/// Results Interchange Format, version 2.1.0, which GitHub shows as code
+/// scanning alerts and other tools read as well.
+///
+/// The document has one run:
+///
+/// - The tool is assay at its version. Each rule that is violated is one
+///   rule descriptor of it, in the order in which the result first names
+///   the rule: its name, its tier and what it comes from as properties,
+///   the level of its tier as its default, and the address of its
+///   documentation page. Only a rule of assay has such a page, so an SDK
+///   lint and a cross-file check have no address.
+/// - Each compile error and each violation is one result of the run, the
+///   compile errors first: the rule, the level, the text, the file and the
+///   range, which the format ends as the result does, directly after the
+///   last character. A compile error and a violation of a blocking rule
+///   have the level `error`, a violation of an advisory rule the level
+///   `note`. The text of a violation is its message and, on a line below,
+///   its how-to-fix text, where it has one.
+/// - The fingerprint of a violation is one of its partial fingerprints,
+///   under [fingerprintKey].
+/// - What the baseline says of a violation is its baseline state, in the
+///   words of the format: `unchanged` for one the baseline knows and `new`
+///   for one it does not. Where the baseline does not apply, the result
+///   has no baseline state. Every violation is written, whatever the
+///   baseline says of it.
+/// - A compile error is a result under its code. It is no rule, so it has
+///   no descriptor, and it has no fingerprint.
+/// - The one invocation of the run says whether assay could judge: it
+///   could not when the configuration is in error, and then each
+///   configuration error is a notification on the configuration of the
+///   tool. A document for a project on which nothing was judged is
+///   therefore not the document of a project without violations.
+///
+/// A path is written as an address relative to the root of the sources:
+/// the path of the result, relative to the project root with forward
+/// slashes, with every character an address does not take as its percent
+/// code. A violation that a suppression hides is left out, and so is what
+/// only the gate finds besides: the format has no place for a new
+/// suppression, a configuration change or the growth of the baseline.
+final class SarifReporter implements Reporter {
+  /// Creates the reporter.
+  const SarifReporter();
+
+  /// The version of the format the reporter writes.
+  static const version = '2.1.0';
+
+  /// The address of the published schema of that version.
+  static const schema =
+      'https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/'
+      'sarif-schema-2.1.0.json';
+
+  /// The name the reporter gives the tool.
+  static const toolName = 'assay';
+
+  /// The name under which the fingerprint of a violation stands among the
+  /// partial fingerprints of its result. The number behind the slash is
+  /// the version of what the fingerprint is made of.
+  static const fingerprintKey = 'assayFingerprint/v1';
+
+  /// The name that stands for the root of the sources, which the paths of
+  /// the document are relative to.
+  static const sourceRoot = '%SRCROOT%';
+
+  /// The level of what makes a judgement fail.
+  static const _error = 'error';
+
+  static const _encoder = JsonEncoder.withIndent('  ');
+
+  @override
+  String report(AssayResult result) {
+    // Each violated rule by its name, with its first violation, in the
+    // order in which the result first names it.
+    final rules = <String, ResultViolation>{};
+    for (final violation in result.violations) {
+      rules.putIfAbsent(violation.rule, () => violation);
+    }
+    final placeOf = {
+      for (final (place, rule) in rules.keys.indexed) rule: place,
+    };
+    final document = {
+      r'$schema': schema,
+      'version': version,
+      'runs': [
+        {
+          'tool': {
+            'driver': {
+              'name': toolName,
+              'version': assayVersion,
+              'rules': [
+                for (final violation in rules.values) _descriptor(violation),
+              ],
+            },
+          },
+          'invocations': [_invocation(result)],
+          // A column of a result counts the code units of a Dart string.
+          'columnKind': 'utf16CodeUnits',
+          'results': [
+            for (final error in result.compileErrors)
+              {
+                'ruleId': error.code,
+                'level': _error,
+                'message': {'text': error.message},
+                'locations': [_location(error.file, error.range)],
+              },
+            for (final violation in result.violations)
+              {
+                'ruleId': violation.rule,
+                'ruleIndex': placeOf[violation.rule],
+                'level': _levelOf(violation.tier),
+                'message': {'text': violation.messageWithHowToFix},
+                'locations': [_location(violation.file, violation.range)],
+                'partialFingerprints': {
+                  fingerprintKey: violation.fingerprint.published,
+                },
+                if (result.baselineStateOf(violation) case final state?)
+                  'baselineState': _baselineStateOf(state),
+              },
+          ],
+        },
+      ],
+    };
+    return '${_encoder.convert(document)}\n';
+  }
+
+  /// The level that stands for [tier]. This is the one place that maps the
+  /// tiers to the levels of the format.
+  static String _levelOf(Tier tier) => switch (tier) {
+    Tier.blocking => _error,
+    Tier.advisory => 'note',
+  };
+
+  /// The baseline state of the format that stands for [state].
+  static String _baselineStateOf(BaselineState state) => switch (state) {
+    BaselineState.known => 'unchanged',
+    BaselineState.notKnown => 'new',
+  };
+
+  /// The rule descriptor of the rule of [violation], the first violation
+  /// of that rule in a result.
+  static Map<String, Object?> _descriptor(ResultViolation violation) => {
+    'id': violation.rule,
+    if (violation.source == ViolationSource.assay)
+      'helpUri': '${ruleDocumentationAddress(violation.rule)}',
+    'defaultConfiguration': {'level': _levelOf(violation.tier)},
+    'properties': {
+      'tier': switch (violation.tier) {
+        Tier.blocking => 'blocking',
+        Tier.advisory => 'advisory',
+      },
+      'source': violation.source.key,
+    },
+  };
+
+  /// The invocation of the run that made [result]: whether assay could
+  /// judge, and the configuration errors that kept it from judging.
+  static Map<String, Object?> _invocation(AssayResult result) {
+    final errors = result.configuration.errors;
+    return {
+      'executionSuccessful': errors.isEmpty,
+      if (errors.isNotEmpty)
+        'toolConfigurationNotifications': [
+          for (final error in errors)
+            {
+              'level': _error,
+              'message': {
+                'text': [error.file, ?error.key, error.message].join(': '),
+              },
+            },
+        ],
+    };
+  }
+
+  /// The place of [range] in [file], a path as a result names it.
+  static Map<String, Object?> _location(String file, ViolationRange range) => {
+    'physicalLocation': {
+      'artifactLocation': {
+        'uri': '${Uri(path: file)}',
+        'uriBaseId': sourceRoot,
+      },
+      'region': {
+        'startLine': range.startLine,
+        'startColumn': range.startColumn,
+        'endLine': range.endLine,
+        'endColumn': range.endColumn,
+      },
+    },
+  };
+}
