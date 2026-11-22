@@ -9,6 +9,7 @@ import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/build_walk.dart';
 import 'package:assay/src/rules/flutter_types.dart';
+import 'package:assay/src/rules/side_effect.dart';
 
 /// Reports each side effect that runs while a widget is built: a controller
 /// that is created, a future that is started and a `setState` call.
@@ -21,7 +22,9 @@ import 'package:assay/src/rules/flutter_types.dart';
 ///   callback of a `Builder` or of a list, and each function literal that
 ///   is called where it stands;
 /// - each method of the class that it calls on the object itself, directly
-///   or through another one of them.
+///   or through another one of them. Of a method that suspends at an
+///   `await`, what stands before the first one runs with the build and the
+///   rest does not.
 ///
 /// Any other function inside it is only passed on, such as the handler of a
 /// button: it runs later, and nothing in it is reported.
@@ -46,8 +49,11 @@ import 'package:assay/src/rules/flutter_types.dart';
 /// run once, or when something has changed. Under a condition is what
 /// stands inside an `if`, a conditional expression or a `switch`, or after an
 /// `if` statement that can leave its function, and what a method does that is
-/// called there; an assignment with `??=` is its own condition. A `setState`
-/// call is reported under any condition.
+/// called there; an assignment with `??=` is its own condition. Where the
+/// call of a method of the class is left to a condition in this way, so is
+/// what the method returns, and so is all that an asynchronous method does:
+/// that is the work of the future its call started. A `setState` call is
+/// reported under any condition.
 ///
 /// Each violation covers the name of what is called: of the constructor, of
 /// the function or method, the word `setState`, and for a function literal

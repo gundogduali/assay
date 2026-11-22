@@ -5,47 +5,23 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:assay/src/rules/flutter_types.dart';
+import 'package:assay/src/rules/returned_values.dart';
+import 'package:assay/src/rules/side_effect.dart';
 import 'package:assay/src/rules/under_condition.dart';
 
-/// What a build must not do, with what a violation says of it.
-enum SideEffect {
-  /// A controller is created.
-  controllerCreated(
-    message:
-        'This creates a controller each time the widget is built: the one '
-        'before it is lost with what it held, and is never released.',
-    howToFix:
-        "Create it once, as a field of a State or in its 'initState', and "
-        "release it in 'dispose'.",
-  ),
+/// How the build reaches a method of the class, from the way that leaves
+/// nothing to a condition to the one that leaves the most.
+enum _Reach {
+  /// No condition decides whether the method runs.
+  freely,
 
-  /// A future is started.
-  futureStarted(
-    message:
-        'This starts a future each time the widget is built, so its work '
-        'starts again at every rebuild.',
-    howToFix:
-        "Start it once, in 'initState' or in a callback, keep the future in "
-        'a field and read the field here.',
-  ),
+  /// A condition decides whether the method runs: the call that led to it,
+  /// or one before that, stands under a condition.
+  underCondition,
 
-  /// `setState` is called.
-  setStateCalled(
-    message:
-        "This 'setState' call runs while the widget is being built, where "
-        'it throws.',
-    howToFix:
-        'Call it from a callback, such as the handler of a button; while '
-        'building, use the new value directly.',
-  );
-
-  const SideEffect({required this.message, required this.howToFix});
-
-  /// What is wrong at a violation of this kind.
-  final String message;
-
-  /// One line that says how to fix a violation of this kind.
-  final String howToFix;
+  /// A condition decides whether the method runs, and what the call that
+  /// led to it gives is left to that condition.
+  leftToCondition,
 }
 
 /// Whether [type] is the future of `dart:async`.
@@ -70,7 +46,9 @@ bool _isFutureClass(Element? element) =>
 /// it.
 ///
 /// It leaves out each function that the build only passes on, and goes on
-/// into each method of the class that is called on the object itself.
+/// into each method of the class that is called on the object itself. Of a
+/// method that suspends at an `await` it walks what runs before that: the
+/// rest runs after the build.
 final class BuildWalk extends RecursiveAstVisitor<void> {
   /// Creates the walk of a build in a class that declares the given
   /// methods. It notes each side effect in the given map.
@@ -82,29 +60,58 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
   /// The place of each side effect, with its kind.
   final Map<SyntacticEntity, SideEffect> _found;
 
-  /// The methods that are walked already, each with whether a walk reached
-  /// it with no condition above it.
-  final Map<MethodDeclaration, bool> _walked = {};
+  /// The methods that are walked already, each with the way it was reached
+  /// that leaves the least to a condition.
+  final Map<MethodDeclaration, _Reach> _walked = {};
 
-  /// Whether a condition decides if the method that is being walked runs:
-  /// the call that led to it, or one before that, stands under a condition.
-  bool _isCalledUnderCondition = false;
+  /// The method that is being walked.
+  MethodDeclaration? _method;
 
-  /// Walks the body of [method], which is reached under a condition or not.
-  /// A method is walked once, and once more when it was reached only under
-  /// a condition before and is now reached under none.
-  void walk(MethodDeclaration method, {bool underCondition = false}) {
-    final reachedFreely = _walked[method];
-    if (reachedFreely != null && (reachedFreely || underCondition)) return;
-    _walked[method] = !underCondition;
-    final around = _isCalledUnderCondition;
-    _isCalledUnderCondition = underCondition;
+  /// How the build reaches the method that is being walked.
+  _Reach _reach = _Reach.freely;
+
+  /// Whether the method that is being walked has suspended at an `await`:
+  /// what follows it runs after the build.
+  bool _hasSuspended = false;
+
+  /// Walks the body of [build], the method that builds the widget.
+  void walk(MethodDeclaration build) => _walk(build, _Reach.freely);
+
+  /// Walks the body of [method], which the build reaches as [reach] says.
+  /// A method is walked once, and once more each time it is then reached
+  /// in a way that leaves less to a condition.
+  void _walk(MethodDeclaration method, _Reach reach) {
+    final before = _walked[method];
+    if (before != null && before.index <= reach.index) return;
+    _walked[method] = reach;
+    final (methodAround, reachAround) = (_method, _reach);
+    final hadSuspended = _hasSuspended;
+    _method = method;
+    _reach = reach;
+    _hasSuspended = false;
     method.body.accept(this);
-    _isCalledUnderCondition = around;
+    _method = methodAround;
+    _reach = reachAround;
+    _hasSuspended = hadSuspended;
+  }
+
+  @override
+  void visitAwaitExpression(AwaitExpression node) {
+    super.visitAwaitExpression(node);
+    _hasSuspended = true;
+  }
+
+  @override
+  void visitForStatement(ForStatement node) {
+    if (node.awaitKeyword == null) return super.visitForStatement(node);
+    // An `await for` waits for its stream before its body runs.
+    node.forLoopParts.accept(this);
+    _hasSuspended = true;
   }
 
   @override
   void visitFunctionExpression(FunctionExpression node) {
+    if (_hasSuspended) return;
     if (_runsWithTheBuild(node)) super.visitFunctionExpression(node);
   }
 
@@ -135,25 +142,40 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
-    final target = node.realTarget?.unParenthesized;
-    final element = node.methodName.element;
-    final isSetState =
-        (target == null ||
-            target is ThisExpression ||
-            target is SuperExpression) &&
-        isFlutterMember(element, of: _stateClass, named: _setState);
-    if (isSetState) {
+    if (_hasSuspended) return;
+    if (_isSetState(node)) {
       _found[node.methodName] = SideEffect.setStateCalled;
     } else if (_startsFuture(node)) {
       _note(node, node.methodName, SideEffect.futureStarted);
     }
+    final target = node.realTarget?.unParenthesized;
     if (target == null || target is ThisExpression) {
-      final method = _methods[element?.baseElement];
-      if (method != null) {
-        walk(method, underCondition: _isDecidedByCondition(node));
-      }
+      final method = _methods[node.methodName.element?.baseElement];
+      if (method != null) _walk(method, _reachThrough(node));
     }
     super.visitMethodInvocation(node);
+  }
+
+  /// Whether [node] calls the `setState` of Flutter's `State` on the state
+  /// itself.
+  static bool _isSetState(MethodInvocation node) {
+    final target = node.realTarget?.unParenthesized;
+    return (target == null ||
+            target is ThisExpression ||
+            target is SuperExpression) &&
+        isFlutterMember(
+          node.methodName.element,
+          of: _stateClass,
+          named: _setState,
+        );
+  }
+
+  /// How the build reaches the method of the class that [call] calls.
+  _Reach _reachThrough(MethodInvocation call) {
+    if (_isLeftToCondition(call, SideEffect.futureStarted)) {
+      return _Reach.leftToCondition;
+    }
+    return _isDecidedByCondition(call) ? _Reach.underCondition : _Reach.freely;
   }
 
   /// Whether the call [node] starts a future: what it calls is declared to
@@ -186,6 +208,7 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    if (_hasSuspended) return;
     final type = node.staticType;
     if (_isController(type)) {
       _note(node, node.constructorName, SideEffect.controllerCreated);
@@ -198,6 +221,7 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
 
   @override
   void visitFunctionExpressionInvocation(FunctionExpressionInvocation node) {
+    if (_hasSuspended) return;
     final function = node.function.unParenthesized;
     final place = function is FunctionExpression
         ? _keywordOfAsynchronous(function)
@@ -259,12 +283,15 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
   /// decides on and that nothing here uses: it is assigned to a field or to
   /// a top-level variable, or it is a future that nothing takes, and it
   /// stands under a condition. An assignment with `??=` is its own
-  /// condition.
+  /// condition. The call of a method of the class is left to a condition in
+  /// the same way, and then so is what that method returns, and all of it
+  /// when it is asynchronous.
   ///
   /// The condition is not read: it is taken to let the code run once, or
   /// when something has changed.
   bool _isLeftToCondition(Expression value, SideEffect kind) {
     final whole = _whole(value);
+    if (_isLeftWithItsMethod(whole)) return true;
     final outer = whole.parent;
     if (outer is AssignmentExpression && outer.rightHandSide == whole) {
       final isKept = switch (outer.writeElement?.baseElement) {
@@ -283,6 +310,18 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
     return kind == SideEffect.futureStarted &&
         outer is ExpressionStatement &&
         _isDecidedByCondition(outer);
+  }
+
+  /// Whether [whole], in the method that is being walked, is left to the
+  /// condition that the call of the method was left to. It is when that
+  /// call was left to one and the method is asynchronous, because all it
+  /// does is then the work of the future the call started, or [whole] is
+  /// what the method returns.
+  bool _isLeftWithItsMethod(Expression whole) {
+    final method = _method;
+    return method != null &&
+        _reach == _Reach.leftToCondition &&
+        (method.body.isAsynchronous || isReturnedBy(whole, method));
   }
 
   /// The expression that is [value] and nothing more: [value] with the
@@ -316,7 +355,7 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
   /// it stands under a condition in its method, or the method is called
   /// under one.
   bool _isDecidedByCondition(AstNode node) =>
-      _isCalledUnderCondition || isUnderCondition(node);
+      _reach != _Reach.freely || isUnderCondition(node);
 
   static const _stateClass = 'State';
   static const _setState = 'setState';

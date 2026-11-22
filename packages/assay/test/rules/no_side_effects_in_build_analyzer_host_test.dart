@@ -399,6 +399,73 @@ void main() {
       );
     });
 
+    test('what an async method that build calls does up to its first await, '
+        'and nothing after it', () async {
+      await expectViolations(
+        '''
+  @override
+  Widget build(BuildContext context) {
+    _refresh();
+    return const SizedBox();
+  }
+
+  Future<void> _refresh() async {
+    setState(() => count = 0);
+    final loaded = await repository.fetch();
+    setState(() => count = loaded);
+    future = load();
+  }
+''',
+        [at(3, 5, '_refresh'), at(8, 5, 'setState'), at(9, 37, 'fetch')],
+      );
+    });
+
+    test('a setState before the first await of an async method whose call '
+        'is left to a condition', () async {
+      await expectViolations(
+        '''
+  @override
+  Widget build(BuildContext context) {
+    if (count == 0) _refresh();
+    return const SizedBox();
+  }
+
+  Future<void> _refresh() async {
+    setState(() => count = 1);
+    count = await repository.fetch();
+  }
+''',
+        [at(8, 5, 'setState')],
+      );
+    });
+
+    test('a controller that a method returns, where build uses the call '
+        'where it stands, and one that a method whose call is left to a '
+        'condition creates and does not return', () async {
+      await expectViolations(
+        '''
+  @override
+  Widget build(BuildContext context) {
+    ownController ??= _createBeside();
+    return Column(
+      children: [if (count > 0) TextField(controller: _create())],
+    );
+  }
+
+  TextEditingController _create() => TextEditingController();
+
+  TextEditingController _createBeside() {
+    final spare = TextEditingController();
+    return TextEditingController(text: spare.text);
+  }
+''',
+        [
+          at(9, 38, 'TextEditingController'),
+          at(12, 19, 'TextEditingController'),
+        ],
+      );
+    });
+
     test('a side effect in the build of a StatelessWidget', () async {
       await inAnalyzerHost(
         rule,
@@ -589,6 +656,67 @@ class Profile extends ScopedWidget {
   void _prepare() {
     ownController = TextEditingController();
   }
+''', const []);
+    });
+
+    test('what an async method of the class does, where its call is left to '
+        'a condition: the future is assigned to a field with ??=, or '
+        'nothing takes it under a condition', () async {
+      await expectViolations('''
+  bool isStarted = false;
+
+  @override
+  Widget build(BuildContext context) {
+    future ??= _load();
+    if (!isStarted) {
+      isStarted = true;
+      _refresh();
+    }
+    return const SizedBox();
+  }
+
+  Future<int> _load() async {
+    final loaded = await repository.fetch();
+    return loaded;
+  }
+
+  Future<void> _refresh() async {
+    final first = repository.fetch();
+    final loaded = await first;
+    if (!mounted) return;
+    setState(() => count = loaded);
+  }
+''', const []);
+    });
+
+    test('a future and a controller that a method of the class returns, '
+        'where its call is left to a condition: the value is assigned to a '
+        'field with ??= or inside an if statement', () async {
+      await expectViolations('''
+  TextEditingController? other;
+
+  @override
+  Widget build(BuildContext context) {
+    future ??= _fetch();
+    ownController ??= _create();
+    if (other == null) {
+      other = _createListening();
+    }
+    return const SizedBox();
+  }
+
+  Future<int> _fetch() => repository.fetch();
+
+  TextEditingController _create() =>
+      TextEditingController(text: 'name')..addListener(_changed);
+
+  TextEditingController _createListening() {
+    final created = TextEditingController();
+    created.addListener(_changed);
+    return created;
+  }
+
+  void _changed() {}
 ''', const []);
     });
 
