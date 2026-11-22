@@ -1,5 +1,6 @@
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/reporters/gitlab_reporter.dart';
 import 'package:assay_cli/src/reporters/json_reporter.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 
@@ -11,6 +12,7 @@ import 'package:assay_cli/src/reporters/reporter.dart';
 final Map<String, Reporter Function(ConsoleStyle style)> reporters = {
   'console': (style) => ConsoleReporter(style: style),
   'json': (style) => const JsonReporter(),
+  'gitlab': (style) => const GitlabReporter(),
 };
 
 /// The reporter a command writes with when it is asked for none.
