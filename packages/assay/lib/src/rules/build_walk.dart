@@ -7,6 +7,7 @@ import 'package:analyzer/dart/element/type.dart';
 import 'package:assay/src/rules/flutter_types.dart';
 import 'package:assay/src/rules/returned_values.dart';
 import 'package:assay/src/rules/side_effect.dart';
+import 'package:assay/src/rules/side_effect_forms.dart';
 import 'package:assay/src/rules/under_condition.dart';
 
 /// How the build reaches a method of the class, from the way that leaves
@@ -23,24 +24,6 @@ enum _Reach {
   /// led to it gives is left to that condition.
   leftToCondition,
 }
-
-/// Whether [type] is the future of `dart:async`.
-bool _isFuture(DartType? type) => type != null && type.isDartAsyncFuture;
-
-/// Whether [type] is the future of `dart:async` or a subtype of it, such as
-/// the future an animation controller gives.
-bool _isOrImplementsFuture(DartType? type) =>
-    type is InterfaceType &&
-    (type.isDartAsyncFuture ||
-        type.element.allSupertypes.any(
-          (supertype) => supertype.isDartAsyncFuture,
-        ));
-
-/// Whether [element] is the future of `dart:async`.
-bool _isFutureClass(Element? element) =>
-    element is InterfaceElement &&
-    element.name == 'Future' &&
-    element.library.isDartAsync;
 
 /// Walks what runs while one widget is built and notes each side effect in
 /// it.
@@ -145,7 +128,7 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
     if (_hasSuspended) return;
     if (_isSetState(node)) {
       _found[node.methodName] = SideEffect.setStateCalled;
-    } else if (_startsFuture(node)) {
+    } else if (startsFuture(node)) {
       _note(node, node.methodName, SideEffect.futureStarted);
     }
     final target = node.realTarget?.unParenthesized;
@@ -178,42 +161,12 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
     return _isDecidedByCondition(call) ? _Reach.underCondition : _Reach.freely;
   }
 
-  /// Whether the call [node] starts a future: what it calls is declared to
-  /// return a `Future`.
-  ///
-  /// A call on a future starts none, the future was started elsewhere; nor
-  /// does a static method of `Future`, which only combines futures. A
-  /// declaration that returns a type parameter is not declared to return a
-  /// future, also where the call gives one.
-  static bool _startsFuture(MethodInvocation node) {
-    if (_isOrImplementsFuture(node.realTarget?.staticType)) return false;
-    final called = node.methodName.element?.baseElement;
-    if (called is ExecutableElement &&
-        _isFutureClass(called.enclosingElement)) {
-      return false;
-    }
-    final declared = switch (called) {
-      PropertyAccessorElement() => null,
-      ExecutableElement(:final returnType) => returnType,
-      // The `call` of a function, as in `onLoad?.call()`.
-      null when node.methodName.name == _call =>
-        switch (node.staticInvokeType) {
-          FunctionType(:final returnType) => returnType,
-          _ => null,
-        },
-      _ => null,
-    };
-    return _isFuture(declared);
-  }
-
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
     if (_hasSuspended) return;
-    final type = node.staticType;
-    if (_isController(type)) {
+    if (createsController(node)) {
       _note(node, node.constructorName, SideEffect.controllerCreated);
-    } else if (_isFuture(type) &&
-        !_constructorsOfDoneFutures.contains(node.constructorName.name?.name)) {
+    } else if (createsRunningFuture(node)) {
       _note(node, node.constructorName, SideEffect.futureStarted);
     }
     super.visitInstanceCreationExpression(node);
@@ -224,49 +177,11 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
     if (_hasSuspended) return;
     final function = node.function.unParenthesized;
     final place = function is FunctionExpression
-        ? _keywordOfAsynchronous(function)
-        : _holderOfFutureFunction(function);
+        ? keywordOfAsynchronous(function)
+        : holderOfFutureFunction(function);
     if (place != null) _note(node, place, SideEffect.futureStarted);
     super.visitFunctionExpressionInvocation(node);
   }
-
-  /// The keyword that makes [function] one whose call starts a future, or
-  /// `null` when it is not asynchronous or is a generator.
-  static Token? _keywordOfAsynchronous(FunctionExpression function) {
-    final body = function.body;
-    return body.isAsynchronous && !body.isGenerator ? body.keyword : null;
-  }
-
-  /// The name in [function], what a call calls, of a variable, a field or a
-  /// getter that holds a function declared to return a future. `null` when
-  /// [function] is anything else.
-  static SimpleIdentifier? _holderOfFutureFunction(Expression function) {
-    final holder = _nameIn(function);
-    final declared = switch (holder?.element?.baseElement) {
-      GetterElement(returnType: FunctionType(:final returnType)) => returnType,
-      VariableElement(type: FunctionType(:final returnType)) => returnType,
-      _ => null,
-    };
-    return _isFuture(declared) ? holder : null;
-  }
-
-  /// Whether [type] is a controller: a change notifier or the animation
-  /// controller of Flutter, or the stream controller of `dart:async`, by
-  /// itself or by a supertype.
-  static bool _isController(DartType? type) {
-    if (type is! InterfaceType) return false;
-    final element = type.element;
-    return _flutterControllers.any(
-          (name) => isOrExtendsFlutterClass(element, name),
-        ) ||
-        _isStreamController(element) ||
-        element.allSupertypes.any(
-          (supertype) => _isStreamController(supertype.element),
-        );
-  }
-
-  static bool _isStreamController(InterfaceElement element) =>
-      element.name == 'StreamController' && element.library.isDartAsync;
 
   /// Notes that [value], an expression, is a side effect of the kind [kind]
   /// at [place], unless a condition decides on it and nothing here uses it.
@@ -307,7 +222,7 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
   static bool _isKept(AssignmentExpression assignment) {
     final written = assignment.leftHandSide.unParenthesized;
     final kept = written is IndexExpression
-        ? _nameIn(_withoutNullAssertion(written.realTarget))?.element
+        ? nameIn(_withoutNullAssertion(written.realTarget))?.element
         : assignment.writeElement;
     return switch (kept?.baseElement) {
       PropertyAccessorElement() ||
@@ -325,17 +240,6 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
             when operator.type == TokenType.BANG =>
           _withoutNullAssertion(operand),
         final plain => plain,
-      };
-
-  /// The name in [expression] of the variable, the field or the getter that
-  /// it reads: the expression itself or its last part. `null` when
-  /// [expression] is anything but a name or a name on something.
-  static SimpleIdentifier? _nameIn(Expression expression) =>
-      switch (expression) {
-        SimpleIdentifier() => expression,
-        PrefixedIdentifier(:final identifier) => identifier,
-        PropertyAccess(:final propertyName) => propertyName,
-        _ => null,
       };
 
   /// Whether [whole], in the method that is being walked, is left to the
@@ -360,21 +264,13 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
       CascadeExpression() when outer.target == value => _whole(outer),
       MethodInvocation()
           when outer.realTarget == value &&
-              _isOrImplementsFuture(value.staticType) =>
+              isOrImplementsFuture(value.staticType) =>
         _whole(outer),
       ArgumentList(parent: final MethodInvocation call)
-          when _isUnawaited(call) =>
+          when isUnawaited(call) =>
         _whole(call),
       _ => value,
     };
-  }
-
-  /// Whether [call] is a call of the `unawaited` of `dart:async`.
-  static bool _isUnawaited(MethodInvocation call) {
-    final called = call.methodName.element;
-    return called is TopLevelFunctionElement &&
-        called.name == 'unawaited' &&
-        called.library.isDartAsync;
   }
 
   /// Whether a condition decides if [node] runs when the widget is built:
@@ -385,12 +281,4 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
 
   static const _stateClass = 'State';
   static const _setState = 'setState';
-  static const _call = 'call';
-
-  /// The classes of Flutter that are controllers.
-  static const _flutterControllers = ['ChangeNotifier', 'AnimationController'];
-
-  /// The named constructors of `Future` that give a future which is done
-  /// and run nothing.
-  static const _constructorsOfDoneFutures = {'value', 'error', 'syncValue'};
 }
