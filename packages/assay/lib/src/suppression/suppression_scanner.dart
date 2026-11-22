@@ -2,6 +2,7 @@ import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/source/line_info.dart';
+import 'package:assay/src/rule_core/comment_tokens.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/suppression/suppression.dart';
 
@@ -40,7 +41,7 @@ String? withoutSuppressions(String source) {
   final parsed = parseString(content: source, throwIfDiagnostics: false);
   final text = StringBuffer();
   var copied = 0;
-  for (final token in _commentTokensOf(parsed.unit)) {
+  for (final token in commentTokensOf(parsed.unit)) {
     final marker = _anyMarker.matchAsPrefix(token.lexeme);
     if (marker == null) continue;
     final word = token.offset + marker.end - '${marker.group(1)}:'.length;
@@ -67,7 +68,7 @@ List<Suppression> _suppressionsIn(
   String content,
 ) {
   final comments = [
-    for (final token in _commentTokensOf(unit))
+    for (final token in commentTokensOf(unit))
       _Comment.of(token, lineInfo, content),
   ];
   // The comment that has each line to itself, if there is one: only such a
@@ -94,21 +95,6 @@ List<Suppression> _suppressionsIn(
           isJustified: ownLine[comment.line - 1]?.isPlain ?? false,
         ),
   ];
-}
-
-/// Every comment of [unit], in source order. A comment hangs before the token
-/// that follows it; the comments at the end of a file hang before its last,
-/// empty token.
-Iterable<Token> _commentTokensOf(CompilationUnit unit) sync* {
-  Token? token = unit.beginToken;
-  while (token != null) {
-    Token? comment = token.precedingComments;
-    while (comment != null) {
-      yield comment;
-      comment = comment.next;
-    }
-    token = token.isEof ? null : token.next;
-  }
 }
 
 /// One comment of a file, with what the scan needs to know about it.
