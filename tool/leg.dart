@@ -3,9 +3,11 @@
 ///     dart tool/leg.dart
 ///
 /// It resolves the dependencies of the workspace, checks the formatting,
-/// runs the standard analysis command, the tests of every package that has
-/// tests, the end-to-end tests, and the validation of the corpus. It prints what each
-/// step took and exits with 0 only when every step passed.
+/// runs the standard analysis command, judges assay's own source with
+/// assay's own strict preset (`tool/judge_own_source.dart`), and runs the
+/// tests of every package that has tests, the end-to-end tests, and the
+/// validation of the corpus. It prints what each step took and exits with 0
+/// only when every step passed.
 ///
 /// The CI matrix in `.github/workflows/ci.yaml` runs this script once per
 /// SDK. With `--skip-format` the formatting is left unchecked: the formatter
@@ -44,6 +46,7 @@ List<_Step> _stepsOf({required bool checksFormat}) => [
       ..._formatted,
     ]),
   _Step('run the standard analysis command', ['analyze', '--fatal-infos']),
+  _Step("judge assay's own source", ['tool/judge_own_source.dart']),
   for (final package in _tested)
     _Step('run the tests of $package', [
       'test',

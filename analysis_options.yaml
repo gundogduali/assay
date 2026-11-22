@@ -1,17 +1,22 @@
-# Interim options for assay's own source, until it adopts the development
-# variant of its own strict preset.
+# assay's own source is held to assay's own strict preset. This file includes
+# the development variant of that preset, which loads the plugin by path:
+# no version of it is published yet. Nothing here switches a rule off or
+# gives one another parameter, and there is no baseline file.
+#
+# A run of assay judges one directory. `packages/assay`, `packages/assay_cli`
+# and `tool/corpus_harness` each have an options file of one line that
+# includes this one; `dart tool/judge_own_source.dart` runs the gate in each
+# of them and fails on a violation of either tier.
+include: development_variants/strict.yaml
+
 analyzer:
-  language:
-    strict-casts: true
-    strict-inference: true
-    strict-raw-types: true
   exclude:
+    # The one exclusion: what is kept as test data and never as source.
     # Fixture projects carry violations on purpose and load plugins of their
-    # own. The tests that use them run the standard analysis command or
+    # own; the tests that use them run the standard analysis command or
     # assay's own engine inside each of them.
     - packages/assay/test/fixtures/**
     - packages/assay_cli/test/fixtures/**
-    # The harness test fixture is hand-written with defects on purpose.
     - tool/corpus_harness/test/fixtures/**
     # A corpus sample is an agent's output, kept as it was written, and a
     # starter project is a package of its own, three of them Flutter ones.

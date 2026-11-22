@@ -2,8 +2,9 @@
 # `packages/assay_lints/lib/strict.yaml`, with the plugin loaded by path
 # instead of by version.
 #
-# It exists for this repository only: for its fixture projects, which include
-# it by path. No package publishes it and a user's project never includes it.
+# It exists for this repository only: for its fixture projects and for its
+# own source, which include it by path. No package publishes it and a user's
+# project never includes it.
 # A test keeps it identical to the preset apart from the plugin's source, and
 # the configuration reader takes it as the preset only while it is.
 plugins:

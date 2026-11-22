@@ -5,10 +5,15 @@
 #   dart tool/leg.dart
 #
 # It resolves the dependencies, checks the formatting, runs the standard
-# analysis command, the tests of every package that has tests, the end-to-end
-# tests and the validation of the corpus. The package of the presets,
-# `packages/assay_lints`, holds no code: its tests are among those of
-# `packages/assay`.
+# analysis command, the repository check, the tests of every package that has
+# tests, the end-to-end tests and the validation of the corpus. The package
+# of the presets, `packages/assay_lints`, holds no code: its tests are among
+# those of `packages/assay`.
+#
+# The repository check is a step of the leg, so it runs on both SDKs: the
+# script `tool/judge_own_source.dart` judges assay's own source with assay's
+# own strict preset, once in each package that holds Dart source, and fails
+# on a violation of either tier.
 name: ci
 
 on:
