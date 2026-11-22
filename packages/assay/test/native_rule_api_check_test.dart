@@ -6,6 +6,17 @@ import 'package:test/test.dart';
 import 'support/import_check.dart';
 import 'support/workspace.dart';
 
+/// The Dart files of the library and of the programs of the package at
+/// [root].
+List<File> _sourceOf(String root) => [
+  for (final part in const ['lib', 'bin'])
+    if (Directory(p.join(root, part)).existsSync())
+      ...Directory(p.join(root, part))
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((file) => p.extension(file.path) == '.dart'),
+];
+
 void main() {
   group('the native-rule-API check', () {
     test("finds an import of the analyzer's rule-registration "
@@ -42,18 +53,10 @@ import 'package:analyzer/error/error.dart';
     final users = <String>{};
     for (final MapEntry(key: package, value: root)
         in workspacePackages().entries) {
-      for (final part in const ['lib', 'bin']) {
-        final directory = Directory(p.join(root, part));
-        if (!directory.existsSync()) continue;
-        final files = directory
-            .listSync(recursive: true)
-            .whereType<File>()
-            .where((file) => p.extension(file.path) == '.dart');
-        for (final file in files) {
-          if (nativeRuleApiImports(file.readAsStringSync()).isNotEmpty) {
-            final relative = p.split(p.relative(file.path, from: root));
-            users.add('$package: ${p.posix.joinAll(relative)}');
-          }
+      for (final file in _sourceOf(root)) {
+        if (nativeRuleApiImports(file.readAsStringSync()).isNotEmpty) {
+          final relative = p.split(p.relative(file.path, from: root));
+          users.add('$package: ${p.posix.joinAll(relative)}');
         }
       }
     }

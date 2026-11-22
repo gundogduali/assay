@@ -31,11 +31,8 @@ Map<String, Object?> readResultSchema() =>
 ///
 /// Throws an [UnsupportedError] when [schema] uses a keyword this check does
 /// not know, so that no part of a description goes unchecked.
-List<String> mismatches(Object? document, Map<String, Object?> schema) {
-  final found = <String>[];
-  _check(document, schema, schema, r'$', found);
-  return found;
-}
+List<String> mismatches(Object? document, Map<String, Object?> schema) =>
+    (_Check(schema)..check(document, schema, r'$')).found;
 
 /// The fields that [schema] describes, each by its place and with what the
 /// description says of it.
@@ -53,99 +50,122 @@ Map<String, String> describedFields(Map<String, Object?> schema) {
 
 const _annotations = {r'$schema', 'title', 'description', r'$defs'};
 
-void _check(
-  Object? value,
-  Map<String, Object?> schema,
-  Map<String, Object?> root,
-  String place,
-  List<String> found,
-) {
-  for (final MapEntry(key: keyword, value: argument) in schema.entries) {
-    switch (keyword) {
-      case _ when _annotations.contains(keyword):
-        break;
-      case r'$ref':
-        _check(value, _resolve(argument, root), root, place, found);
-      case 'type':
-        final types = argument is List ? argument : [argument];
-        if (!types.any((type) => _isOfType(value, type))) {
-          found.add('$place: is not of type ${types.join(' or ')}');
-        }
-      case 'const':
-        if (value != argument) {
-          found.add('$place: is not ${jsonEncode(argument)}');
-        }
-      case 'enum':
-        if (!jsonList(argument).contains(value)) {
-          found.add('$place: is none of ${jsonEncode(argument)}');
-        }
-      case 'required':
-        if (value is Map) {
-          for (final name in jsonList(argument)) {
-            if (!value.containsKey(name)) found.add('$place: has no `$name`');
+/// The check of one document against a description: what does not match is
+/// kept in [found], each mismatch as one line that starts with its place.
+final class _Check {
+  _Check(this._root);
+
+  /// The whole description, which a reference is resolved in.
+  final Map<String, Object?> _root;
+
+  /// Every mismatch found so far.
+  final List<String> found = [];
+
+  /// Checks [value], which stands at [place] in the document, against
+  /// [schema], the description or a part of it.
+  void check(Object? value, Map<String, Object?> schema, String place) {
+    for (final MapEntry(key: keyword, value: argument) in schema.entries) {
+      switch (keyword) {
+        case _ when _annotations.contains(keyword):
+          break;
+        case r'$ref':
+          check(value, _resolve(argument, _root), place);
+        case 'required':
+          _required(value, argument, place);
+        case 'properties':
+          _properties(value, argument, place);
+        case 'items':
+          _items(value, argument, place);
+        case 'additionalProperties':
+          _noOtherProperties(value, argument, schema['properties'], place);
+        default:
+          if (_mismatchOf(keyword, argument, value) case final mismatch?) {
+            found.add('$place: $mismatch');
           }
-        }
-      case 'properties':
-        if (value is Map) {
-          for (final MapEntry(key: name, value: property) in jsonObject(
-            argument,
-          ).entries) {
-            if (!value.containsKey(name)) continue;
-            _check(
-              value[name],
-              jsonObject(property),
-              root,
-              '$place.$name',
-              found,
-            );
-          }
-        }
-      case 'items':
-        if (value is List) {
-          for (final (index, item) in value.indexed) {
-            _check(item, jsonObject(argument), root, '$place[$index]', found);
-          }
-        }
-      case 'additionalProperties':
-        if (argument != false) {
-          throw UnsupportedError(
-            'The check does not know `$keyword: $argument`.',
-          );
-        }
-        if (value is Map) {
-          final described =
-              schema['properties'] as Map<String, Object?>? ?? const {};
-          for (final name in value.keys) {
-            if (described.containsKey(name)) continue;
-            found.add('$place: has the field `$name`, which is not described');
-          }
-        }
-      case 'minItems':
-        if (value is List && value.length < jsonInt(argument)) {
-          found.add('$place: has fewer than $argument elements');
-        }
-      case 'maxItems':
-        if (value is List && value.length > jsonInt(argument)) {
-          found.add('$place: has more than $argument elements');
-        }
-      case 'minimum':
-        if (value is num && value < jsonNumber(argument)) {
-          found.add('$place: is less than $argument');
-        }
-      case 'format':
-        if (value is String && !_isOfFormat(value, argument)) {
-          found.add('$place: is not ${_formats[argument]}');
-        }
-      case 'pattern':
-        if (value is String && !RegExp(jsonText(argument)).hasMatch(value)) {
-          found.add('$place: does not match $argument');
-        }
-      default:
-        throw UnsupportedError(
-          'The check does not know the keyword `$keyword`.',
-        );
+      }
     }
   }
+
+  void _required(Object? value, Object? names, String place) {
+    if (value is! Map) return;
+    found.addAll([
+      for (final name in jsonList(names))
+        if (!value.containsKey(name)) '$place: has no `$name`',
+    ]);
+  }
+
+  void _properties(Object? value, Object? properties, String place) {
+    if (value is! Map) return;
+    for (final MapEntry(key: name, value: property) in jsonObject(
+      properties,
+    ).entries) {
+      if (!value.containsKey(name)) continue;
+      check(value[name], jsonObject(property), '$place.$name');
+    }
+  }
+
+  void _items(Object? value, Object? item, String place) {
+    if (value is! List) return;
+    for (final (index, one) in value.indexed) {
+      check(one, jsonObject(item), '$place[$index]');
+    }
+  }
+
+  void _noOtherProperties(
+    Object? value,
+    Object? allowsOthers,
+    Object? properties,
+    String place,
+  ) {
+    if (allowsOthers != false) {
+      throw UnsupportedError(
+        'The check does not know `additionalProperties: $allowsOthers`.',
+      );
+    }
+    if (value is! Map) return;
+    final described = properties as Map<String, Object?>? ?? const {};
+    found.addAll([
+      for (final name in value.keys)
+        if (!described.containsKey(name))
+          '$place: has the field `$name`, which is not described',
+    ]);
+  }
+
+  /// In which way [value] does not match what [keyword] says of it with
+  /// [argument], or `null` when it matches.
+  static String? _mismatchOf(String keyword, Object? argument, Object? value) {
+    final mismatches = switch (keyword) {
+      'type' => !_isOfOneType(value, argument),
+      'const' => value != argument,
+      'enum' => !jsonList(argument).contains(value),
+      'minItems' => value is List && value.length < jsonInt(argument),
+      'maxItems' => value is List && value.length > jsonInt(argument),
+      'minimum' => value is num && value < jsonNumber(argument),
+      'format' => value is String && !_isOfFormat(value, argument),
+      'pattern' =>
+        value is String && !RegExp(jsonText(argument)).hasMatch(value),
+      _ => throw UnsupportedError(
+        'The check does not know the keyword `$keyword`.',
+      ),
+    };
+    if (!mismatches) return null;
+    return switch (keyword) {
+      'type' => 'is not of type ${_typesOf(argument).join(' or ')}',
+      'const' => 'is not ${jsonEncode(argument)}',
+      'enum' => 'is none of ${jsonEncode(argument)}',
+      'minItems' => 'has fewer than $argument elements',
+      'maxItems' => 'has more than $argument elements',
+      'minimum' => 'is less than $argument',
+      'format' => 'is not ${_formats[argument]}',
+      _ => 'does not match $argument',
+    };
+  }
+
+  static List<Object?> _typesOf(Object? type) =>
+      type is List<Object?> ? type : [type];
+
+  static bool _isOfOneType(Object? value, Object? type) =>
+      _typesOf(type).any((one) => _isOfType(value, one));
 }
 
 /// The formats of a text the check knows, each with what a text of it is.

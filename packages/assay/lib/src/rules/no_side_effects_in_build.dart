@@ -473,15 +473,16 @@ final class _BuildWalk extends RecursiveAstVisitor<void> {
         _ => false,
       };
       if (isBranch) return true;
-      if (outer is Block) {
-        for (final statement in outer.statements) {
-          if (statement == inner) break;
-          if (statement is IfStatement && _canLeave(statement)) return true;
-        }
-      }
+      if (outer is Block && _followsALeavingIf(outer, inner)) return true;
     }
     return false;
   }
+
+  /// Whether [inner], a statement of [block], stands after an `if`
+  /// statement of the block that can leave its function.
+  static bool _followsALeavingIf(Block block, AstNode inner) => block.statements
+      .takeWhile((statement) => statement != inner)
+      .any((statement) => statement is IfStatement && _canLeave(statement));
 
   /// Whether [statement] holds a `return` or a `throw` of its function.
   static bool _canLeave(IfStatement statement) {

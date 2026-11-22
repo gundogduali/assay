@@ -189,22 +189,7 @@ final class _Reader {
         _problem(path, '`$rule` is not a rule of assay.');
         continue;
       }
-      final named = <String>[];
-      if (value is YamlList) {
-        for (final node in value.nodes) {
-          final name = node.value;
-          if (name is String && classes.containsKey(name)) {
-            named.add(name);
-          } else {
-            _problem(
-              path,
-              'The rule `$rule` names `$name`, which is not a '
-              'defect class of the list.',
-            );
-          }
-        }
-      }
-      ofRule[rule] = named;
+      ofRule[rule] = _classesNamedFor(rule, value, classes);
     }
     if (rules != null) {
       for (final rule in ruleNames) {
@@ -218,6 +203,31 @@ final class _Reader {
       }
     }
     return DefectClasses(classes: classes, ofRule: ofRule);
+  }
+
+  /// The defect classes that [written] names for [rule] in the list of
+  /// defect classes: those of [classes]. A name that is none of them is a
+  /// problem.
+  List<String> _classesNamedFor(
+    String rule,
+    YamlNode written,
+    Map<String, String> classes,
+  ) {
+    final named = <String>[];
+    if (written is! YamlList) return named;
+    for (final node in written.nodes) {
+      final name = node.value;
+      if (name is String && classes.containsKey(name)) {
+        named.add(name);
+      } else {
+        _problem(
+          CorpusLayout.defectClasses,
+          'The rule `$rule` names `$name`, which is not a '
+          'defect class of the list.',
+        );
+      }
+    }
+    return named;
   }
 
   List<CorpusTask> readTasks() {
@@ -449,36 +459,12 @@ final class _Reader {
         );
         isSound = false;
       }
-      if (file != null) {
-        final lines = _linesOf(package, file);
-        if (lines == null) {
-          isSound = false;
-          _problem(
-            path,
-            _isInside(file)
-                ? '$where: the sample package has no file `$file`.'
-                : '$where: `file` is `$file`, which is not a path inside the '
-                      'sample package, relative to its root, with forward '
-                      'slashes.',
-          );
-        } else if (startLine != null && endLine != null) {
-          if (startLine > lines) {
-            isSound = false;
-            _problem(
-              path,
-              '$where: `start_line` is $startLine, and `$file` '
-              'has $lines lines.',
-            );
-          } else if (endLine < startLine || endLine > lines) {
-            isSound = false;
-            _problem(
-              path,
-              '$where: `end_line` is $endLine; it is to be '
-              'from `start_line` ($startLine) to the last line of `$file` '
-              '($lines).',
-            );
-          }
-        }
+      final wrongPlace = file == null
+          ? null
+          : _wrongPlace(package, file, startLine, endLine);
+      if (wrongPlace != null) {
+        isSound = false;
+        _problem(path, '$where: $wrongPlace');
       }
       if (!isSound ||
           file == null ||
@@ -511,6 +497,36 @@ final class _Reader {
       );
     }
     return complete == null || entries == null ? null : labels;
+  }
+
+  /// What is wrong with the place a label names, in words: the lines from
+  /// [startLine] to [endLine] of [file] in the sample package [package].
+  /// `null` when nothing is, and when the file is there and a line is not
+  /// given.
+  String? _wrongPlace(
+    String package,
+    String file,
+    int? startLine,
+    int? endLine,
+  ) {
+    final lines = _linesOf(package, file);
+    if (lines == null) {
+      return _isInside(file)
+          ? 'the sample package has no file `$file`.'
+          : '`file` is `$file`, which is not a path inside the '
+                'sample package, relative to its root, with forward '
+                'slashes.';
+    }
+    if (startLine == null || endLine == null) return null;
+    if (startLine > lines) {
+      return '`start_line` is $startLine, and `$file` has $lines lines.';
+    }
+    if (endLine < startLine || endLine > lines) {
+      return '`end_line` is $endLine; it is to be '
+          'from `start_line` ($startLine) to the last line of `$file` '
+          '($lines).';
+    }
+    return null;
   }
 
   /// Whether [file] is written as a path inside a package: relative, with
