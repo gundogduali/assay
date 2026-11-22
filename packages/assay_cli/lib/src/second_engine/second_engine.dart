@@ -149,7 +149,22 @@ final class SecondEngine {
   Future<SecondEngineOutcome> judge(
     Project project, {
     Iterable<String>? files,
-  }) async {
+  }) => start(project, files: files).outcome;
+
+  /// Starts what [judge] does, and returns the run: its outcome, and the
+  /// way to stop it. A caller that does other work while the command runs,
+  /// and fails at it, stops the run: the command would else run on to its
+  /// time limit with no one to read its report.
+  SecondEngineRun start(Project project, {Iterable<String>? files}) {
+    final stop = _Stop();
+    return SecondEngineRun._(_outcomeOf(project, files, stop), stop);
+  }
+
+  Future<SecondEngineOutcome> _outcomeOf(
+    Project project,
+    Iterable<String>? files,
+    _Stop stop,
+  ) async {
     final watch = Stopwatch()..start();
     final paths = files == null
         ? const <String>[]
@@ -162,7 +177,8 @@ final class SecondEngine {
       );
     }
     try {
-      final diagnostics = _judged(await _reportsOf(project, paths), project);
+      final reports = await _reportsOf(project, paths, stop);
+      final diagnostics = _judged(reports, project);
       return SecondEngineResult(
         compileErrors: _compileErrorsAmong(diagnostics),
         violations: _violationsAmong(diagnostics, project),
@@ -175,13 +191,19 @@ final class SecondEngine {
 
   /// Runs the command in [project] on [paths], or on the whole project when
   /// there are none, and returns the one line of the report of each run.
-  Future<List<String>> _reportsOf(Project project, List<String> paths) async {
+  /// No run is started, and none is waited for, once [stop] is asked for.
+  Future<List<String>> _reportsOf(
+    Project project,
+    List<String> paths,
+    _Stop stop,
+  ) async {
     final watch = Stopwatch()..start();
     final runs = _runsOf(paths);
     final reports = <String>[];
     for (final (index, some) in runs.indexed) {
       try {
-        reports.add(await _reportOf(project, some, timeLimit - watch.elapsed));
+        final left = timeLimit - watch.elapsed;
+        reports.add(await _reportOf(project, some, left, stop));
       } on _CommandFailed catch (failed) {
         if (runs.length == 1) rethrow;
         throw _CommandFailed(
@@ -228,20 +250,32 @@ final class SecondEngine {
 
   /// Runs the command once in [project] on [paths], or on the whole project
   /// when there are none, and returns the one line of its report. The run
-  /// is stopped when it has taken [left], what is left of the time limit.
+  /// is stopped when it has taken [left], what is left of the time limit,
+  /// and when [stop] is asked for.
   Future<String> _reportOf(
     Project project,
     List<String> paths,
     Duration left,
+    _Stop stop,
   ) async {
     final ProgramRun run;
     try {
+      if (stop.isAskedFor) throw const _Stopped();
       if (left <= Duration.zero) throw TimeoutException(null, timeLimit);
-      final start = _given ?? _processRunner(left);
-      run = await start(dartExecutable, [
-        ..._alwaysGiven,
-        ...paths,
-      ], workingDirectory: project.root).timeout(left);
+      final start = _given ?? _processRunner(left, stop);
+      run = await Future.any([
+        start(dartExecutable, [
+          ..._alwaysGiven,
+          ...paths,
+        ], workingDirectory: project.root).timeout(left),
+        // A runner that is given is not waited for any longer; the process
+        // of the runner of the engine's own is ended by that runner.
+        stop.askedFor.then((_) => throw const _Stopped()),
+      ]);
+    } on _Stopped {
+      throw _CommandFailed(
+        'The standard analysis command was stopped before it ended',
+      );
     } on TimeoutException {
       throw _CommandFailed(
         'The standard analysis command did not end within '
@@ -375,13 +409,20 @@ final class SecondEngine {
   /// The runner that starts a new process of the operating system and ends
   /// it when it has run for [timeLimit], with every process it started:
   /// the standard analysis command starts an analysis server, which would
-  /// run on without it.
-  static ProgramRunner _processRunner(Duration timeLimit) =>
+  /// run on without it. It ends them in the same way when [stop] is asked
+  /// for while the process runs.
+  static ProgramRunner _processRunner(Duration timeLimit, _Stop stop) =>
       (executable, arguments, {required workingDirectory}) async {
         final process = await Process.start(
           executable,
           arguments,
           workingDirectory: workingDirectory,
+        );
+        var runs = true;
+        unawaited(
+          stop.askedFor.then((_) {
+            if (runs) endProcessTree(process.pid);
+          }),
         );
         // What the program writes is read as it comes, so that the program
         // is never held up by a pipe that is full. What is left unread when
@@ -390,13 +431,17 @@ final class SecondEngine {
         final stderr = process.stderr.transform(utf8.decoder).join();
         unawaited(stdout.then((_) {}, onError: (_) {}));
         unawaited(stderr.then((_) {}, onError: (_) {}));
-        final exitCode = await process.exitCode.timeout(
-          timeLimit,
-          onTimeout: () {
-            endProcessTree(process.pid);
-            throw TimeoutException('The program ran too long', timeLimit);
-          },
-        );
+        final exitCode = await process.exitCode
+            .timeout(
+              timeLimit,
+              onTimeout: () {
+                endProcessTree(process.pid);
+                throw TimeoutException('The program ran too long', timeLimit);
+              },
+            )
+            // The identifier of a process that has ended can be the one of
+            // another process later.
+            .whenComplete(() => runs = false);
         return (exitCode: exitCode, stdout: await stdout, stderr: await stderr);
       };
 
@@ -408,6 +453,46 @@ final class SecondEngine {
         ? '${limit.inSeconds} seconds'
         : '${milliseconds / Duration.millisecondsPerSecond} seconds';
   }
+}
+
+/// One run of the second engine that was started: what it ends in, and the
+/// way to stop it before it has ended.
+final class SecondEngineRun {
+  SecondEngineRun._(this.outcome, this._stop);
+
+  /// What the run ends in. It never completes with an error: a run that
+  /// was stopped ends in a [SecondEngineFailure].
+  final Future<SecondEngineOutcome> outcome;
+
+  final _Stop _stop;
+
+  /// Stops the run, and completes when it has ended: the standard analysis
+  /// command is ended with every process it started, and no further run of
+  /// it is started. A run that has ended is left as it ended.
+  Future<void> stop() async {
+    _stop.ask();
+    await outcome;
+  }
+}
+
+/// The request to stop a run of the second engine.
+final class _Stop {
+  final Completer<void> _asked = Completer<void>();
+
+  /// Whether the run is to stop.
+  bool get isAskedFor => _asked.isCompleted;
+
+  /// Completes when the run is to stop.
+  Future<void> get askedFor => _asked.future;
+
+  void ask() {
+    if (!_asked.isCompleted) _asked.complete();
+  }
+}
+
+/// A run of the command was stopped before the command had ended.
+final class _Stopped implements Exception {
+  const _Stopped();
 }
 
 /// What a call of the second engine ended in: a [SecondEngineResult], or a

@@ -30,6 +30,9 @@ import 'package:path/path.dart' as p;
 /// where the state of a session is kept as well. It edits no source file
 /// and applies no fix.
 ///
+/// A run that fails while the standard analysis command runs stops that
+/// command, with every process it started, before it ends.
+///
 /// A run that could not judge never passes. It throws the
 /// [SecondEngineFailure] of a standard analysis command that could not be
 /// run or did not end within its time limit, the [GitFailure] of a git that
@@ -412,7 +415,7 @@ final class Gate {
     // Side by side: the standard analysis command runs in a process of its
     // own while assay's engine judges in this one, so the wait is the
     // longer of the two.
-    final started = _secondEngine(rules).judge(project, files: files);
+    final started = _secondEngine(rules).start(project, files: files);
     // A process of the operating system is started from the event loop and
     // not by the call that asks for it, and assay's engine keeps the loop
     // to itself for as long as it judges. The loop turns once here, so
@@ -421,17 +424,26 @@ final class Gate {
     // would be the sum of the two.
     await Future<void>.delayed(Duration.zero);
     final watch = Stopwatch()..start();
-    final own = await engine.judge(
-      project,
-      configuration,
-      paths: [
-        for (final file in files ?? const <String>[])
-          project.absolutePath(file),
-      ],
-      command: command,
-    );
+    final AssayResult own;
+    try {
+      own = await engine.judge(
+        project,
+        configuration,
+        paths: [
+          for (final file in files ?? const <String>[])
+            project.absolutePath(file),
+        ],
+        command: command,
+      );
+    } on Object {
+      // Nobody will read what the command reports. It is not left to run
+      // on to its time limit: it is ended, with every process it started,
+      // and what the engine threw is what the run ends with.
+      await started.stop();
+      rethrow;
+    }
     final ownEngine = watch.elapsed;
-    final second = await started;
+    final second = await started.outcome;
     return switch (second) {
       // Nothing is known of the files the command was run on.
       SecondEngineFailure() => throw second,

@@ -453,6 +453,79 @@ void main() {
     });
   });
 
+  group("gate, when assay's own engine throws while the standard analysis "
+      'command runs,', () {
+    test('stops the command it has started, with every process that '
+        'command started, and ends with the error of the engine', () async {
+      final directory = Directory.systemTemp.createTempSync('assay_tree_');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      String pidFile(String name) => p.join(directory.path, name);
+      // A standard analysis command that starts a child and never ends.
+      final hangs = File(p.join(directory.path, 'hangs.sh'))
+        ..writeAsStringSync(
+          '#!/bin/sh\n'
+          'sleep 63 &\n'
+          'echo \$! > "${pidFile('child')}"\n'
+          'echo \$\$ > "${pidFile('started')}"\n'
+          'wait\n',
+        );
+      Process.runSync('chmod', ['+x', hangs.path]);
+      // The engine throws once the command and its child run.
+      final rules = RuleRegistry([_ThrowsOnce(File(pidFile('started')))]);
+      final root = await _project(presetPackageWith(rules));
+      final watch = Stopwatch()..start();
+
+      final run = await runGate(
+        root,
+        [],
+        rules: rules,
+        secondEngine: (rules) =>
+            SecondEngine(rules: rules, dartExecutable: hangs.path),
+      );
+
+      expect(run.exitCode, 3);
+      expect(run.out, isEmpty);
+      expect(run.err, 'assay could not run: Bad state: The rule broke.\n');
+      expect(watch.elapsed, lessThan(const Duration(seconds: 30)));
+      for (final name in ['started', 'child']) {
+        final process = File(pidFile(name)).readAsStringSync().trim();
+        addTearDown(() => Process.runSync('kill', ['-9', process]));
+        // The process is gone: no signal can be sent to it any more.
+        var gone = false;
+        for (var tries = 0; tries < 50 && !gone; tries++) {
+          gone = Process.runSync('kill', ['-0', process]).exitCode != 0;
+          if (!gone) {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          }
+        }
+        expect(
+          gone,
+          isTrue,
+          reason: 'The process $process, `$name`, still runs.',
+        );
+      }
+    }, testOn: '!windows');
+
+    test('does not wait for a command that never ends', () async {
+      final rules = RuleRegistry([_ThrowsOnce(null)]);
+      final root = await _project(presetPackageWith(rules));
+
+      final run = await runGate(
+        root,
+        [],
+        rules: rules,
+        secondEngine: (rules) => SecondEngine(
+          rules: rules,
+          run: (executable, arguments, {required workingDirectory}) =>
+              Completer<ProgramRun>().future,
+        ),
+      ).timeout(const Duration(seconds: 30));
+
+      expect(run.exitCode, 3);
+      expect(run.err, 'assay could not run: Bad state: The rule broke.\n');
+    });
+  });
+
   group('gate writes its result', () {
     test('with the console reporter to standard output unless it is asked '
         'for another: the full report of the gate, in the plain form where '
@@ -716,6 +789,40 @@ final class _WaitsForTheCommand extends Rule {
 
 /// A rule that reports nothing and completes [judged] when it has judged a
 /// file: a mark of when assay's own engine was at work.
+/// A test rule that throws when it judges: once the file [started] is
+/// there, where it is given one, which says that the standard analysis
+/// command runs.
+final class _ThrowsOnce extends Rule {
+  const _ThrowsOnce(this.started);
+
+  final File? started;
+
+  @override
+  String get name => 'throws_when_it_judges';
+
+  @override
+  Tier get tier => Tier.advisory;
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  String get message => 'Nothing is wrong.';
+
+  @override
+  String get howToFix => 'Nothing is to be done.';
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+    final started = this.started;
+    for (var tries = 0; tries < 1000 && started != null; tries++) {
+      if (started.existsSync() && started.lengthSync() > 0) break;
+      sleep(const Duration(milliseconds: 10));
+    }
+    throw StateError('The rule broke.');
+  }
+}
+
 final class _SaysWhenItJudged extends Rule {
   const _SaysWhenItJudged(this.judged);
 

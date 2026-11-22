@@ -620,6 +620,99 @@ void main() {
     });
   });
 
+  group('the second engine, started and then stopped before the standard '
+      'analysis command has ended,', () {
+    test('ends the program it started with every process that program '
+        'started, and the call ends as one that could not be run', () async {
+      final root = await temporaryProject({'lib/a.dart': 'int one = 1;\n'});
+      String pidFile(String name) => p.join(root, name);
+      final hangs = File(p.join(root, 'hangs.sh'))
+        ..writeAsStringSync(
+          '#!/bin/sh\n'
+          'sleep 62 &\n'
+          'echo \$! > "${pidFile('child')}"\n'
+          'echo \$\$ > "${pidFile('started')}"\n'
+          'wait\n',
+        );
+      Process.runSync('chmod', ['+x', hangs.path]);
+      final project = Project(root);
+      addTearDown(project.dispose);
+
+      final run = SecondEngine(
+        rules: ruleRegistry,
+        dartExecutable: hangs.path,
+      ).start(project);
+      for (var tries = 0; tries < 500; tries++) {
+        if (File(pidFile('started')).existsSync() &&
+            File(pidFile('started')).lengthSync() > 0) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await run.stop();
+      final outcome = await run.outcome;
+
+      expect(
+        outcome,
+        isA<SecondEngineFailure>().having(
+          (failure) => failure.reason,
+          'reason',
+          'The standard analysis command was stopped before it ended.',
+        ),
+      );
+      for (final name in ['started', 'child']) {
+        final process = File(pidFile(name)).readAsStringSync().trim();
+        addTearDown(() => Process.runSync('kill', ['-9', process]));
+        var gone = false;
+        for (var tries = 0; tries < 50 && !gone; tries++) {
+          gone = Process.runSync('kill', ['-0', process]).exitCode != 0;
+          if (!gone) {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          }
+        }
+        expect(
+          gone,
+          isTrue,
+          reason: 'The process $process, `$name`, still runs.',
+        );
+      }
+    }, testOn: '!windows');
+
+    test('does not wait for a runner that is given and never ends, and '
+        'starts no further run', () async {
+      final project = memoryProject({'lib/a.dart': 'int one = 1;\n'});
+      var calls = 0;
+
+      final run = SecondEngine(
+        rules: ruleRegistry,
+        run: (executable, arguments, {required workingDirectory}) {
+          calls++;
+          return Completer<ProgramRun>().future;
+        },
+      ).start(project);
+      await Future<void>.delayed(Duration.zero);
+      await run.stop().timeout(const Duration(seconds: 10));
+
+      expect(await run.outcome, isA<SecondEngineFailure>());
+      expect(calls, 1);
+    });
+
+    test('changes nothing where the command has ended', () async {
+      final project = memoryProject({'lib/a.dart': 'int one = 1;\n'});
+      final runs = RecordedRuns(stdout: reportOf(const []));
+
+      final run = SecondEngine(
+        rules: ruleRegistry,
+        run: runs.run,
+      ).start(project);
+      final outcome = await run.outcome;
+      await run.stop();
+
+      expect(outcome, isA<SecondEngineResult>());
+      expect(await run.outcome, same(outcome));
+    });
+  });
+
   group('the second engine, with a rule registry of its own,', () {
     test('takes the names to drop from that registry, whatever the severity '
         'of the diagnostic, and keeps a code the registry does not '
