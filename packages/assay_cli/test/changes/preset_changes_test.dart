@@ -57,7 +57,7 @@ void main() {
   group('the changes between two configurations, where the project moved '
       'from one preset of assay to another,', () {
     test('are the preset and the six limits from strict to recommended, '
-        'and none of the 94 SDK lints that only strict switches on', () {
+        'and none of the 92 SDK lints that only strict switches on', () {
       expect(_changes(before: Preset.strict, after: Preset.recommended), [
         'preset: strict -> recommended',
         'assay.rules.max_function_length.max: 40 -> 60',

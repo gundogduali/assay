@@ -166,7 +166,7 @@ linter:
     valid_regexps: true
     void_checks: true
 
-    # The 94 lints of the Dart SDK that only this preset switches on.
+    # The 92 lints of the Dart SDK that only this preset switches on.
     always_declare_return_types: true
     always_put_required_named_parameters_first: true
     always_use_package_imports: true
@@ -205,8 +205,6 @@ linter:
     literal_only_boolean_expressions: true
     matching_super_parameters: true
     missing_code_block_language_in_doc_comment: true
-    missing_whitespace_between_adjacent_strings: true
-    no_adjacent_strings_in_list: true
     no_default_cases: true
     no_literal_bool_comparisons: true
     no_runtimeType_toString: true

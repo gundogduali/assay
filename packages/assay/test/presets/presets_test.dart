@@ -53,7 +53,7 @@ const Map<Preset, Map<String, int>> _limits = {
 const Map<Preset, int> _sdkLintCounts = {
   Preset.core: 0,
   Preset.recommended: 106,
-  Preset.strict: 200,
+  Preset.strict: 198,
 };
 
 /// The path globs of the test directories of a package, where a preset
@@ -554,12 +554,35 @@ assay:
     });
 
     test('switches on every SDK lint the recommended preset switches on, '
-        'and 94 more', () {
+        'and 92 more', () {
       expect(_switchedOn(strict), containsAll(_switchedOn(recommended)));
       expect(
         _switchedOn(strict).difference(_switchedOn(recommended)),
-        hasLength(94),
+        hasLength(92),
       );
+    });
+
+    test('names neither of the two SDK lints about adjacent strings that, '
+        'beside two lints it switches on, would leave no way to write a long '
+        'text in a list: they are not switched on and not switched off', () {
+      const closingTheOtherWays = {
+        'prefer_adjacent_string_concatenation',
+        'unnecessary_parenthesis',
+      };
+
+      expect(_switchedOn(strict), containsAll(closingTheOtherWays));
+      for (final preset in Preset.values) {
+        expect(
+          _sdkLintsOf(_read(presetFileOf(preset))).keys,
+          isNot(
+            anyOf(
+              contains('no_adjacent_strings_in_list'),
+              contains('missing_whitespace_between_adjacent_strings'),
+            ),
+          ),
+          reason: preset.name,
+        );
+      }
     });
 
     test('gives no limit rule a looser limit than the recommended preset', () {
@@ -581,7 +604,7 @@ assay:
 
     test('never mean two things: no rule of assay has the name of an SDK '
         'lint that a preset names', () {
-      expect(sdkLints, hasLength(201));
+      expect(sdkLints, hasLength(199));
       expect(sdkLints.intersection(allRules.toSet()), isEmpty);
     });
 
