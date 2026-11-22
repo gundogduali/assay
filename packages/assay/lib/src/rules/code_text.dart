@@ -1,5 +1,6 @@
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:meta/meta.dart';
 
@@ -110,13 +111,9 @@ bool _isDeclarations(String text) {
 
 /// Whether [text] is members of a class. A method without a body is not
 /// counted: `Call dispose();` is prose, and reads as one.
-///
-/// A constructor parses only in a class of its own name, so the class the
-/// text is tried in is named after the first constructor it seems to hold.
 bool _isMembers(String text) {
-  final className = _constructorStart.firstMatch(text)?.group(1) ?? 'C';
   final parsed = parseString(
-    content: 'class $className {\n$text\n}',
+    content: 'class ${_classNameFor(text)} {\n$text\n}',
     throwIfDiagnostics: false,
   );
   if (parsed.errors.isNotEmpty) return false;
@@ -130,6 +127,21 @@ bool _isMembers(String text) {
         !_namesProseAsType(parsed.unit);
   }
   return false;
+}
+
+/// The name of the class that [text] is tried in as members.
+///
+/// A constructor parses only in a class of its own name, so the class is
+/// named after the first constructor the text seems to hold: the first line
+/// that starts as a constructor does, with a name that a class can have. A
+/// line such as `if (ready) {` starts the same way with a word of Dart's
+/// own, and names nothing.
+String _classNameFor(String text) {
+  for (final match in _constructorStart.allMatches(text)) {
+    final name = match.group(1);
+    if (name != null && !Keyword.keywords.containsKey(name)) return name;
+  }
+  return 'C';
 }
 
 /// How a constructor starts a line: with the name of its class, which a

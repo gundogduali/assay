@@ -167,6 +167,32 @@ class Counter {
       );
     });
 
+    test('a commented-out static method, operator and static getter in '
+        'whose body the first line with a bracket after a word starts with '
+        'a keyword', () async {
+      await expectViolations(
+        '''
+class Probe {
+  // static void report(int count) {
+  //   if (count > 0) {
+  //     print(count);
+  //   }
+  // }
+
+  // bool operator ==(Object other) {
+  //   if (other is Probe) return true;
+  //   return false;
+  // }
+
+  // static int get first {
+  //   for (;;) {}
+  // }
+}
+''',
+        [between(2, 3, 6, 7), between(8, 3, 11, 7), between(13, 3, 15, 7)],
+      );
+    });
+
     test('commented-out code directly above a documentation comment', () async {
       await expectViolations(
         '''
