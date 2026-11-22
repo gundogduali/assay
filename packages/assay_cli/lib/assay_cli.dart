@@ -15,6 +15,7 @@ export 'src/baseline/baseline_file.dart';
 export 'src/baseline/baseline_matching.dart';
 export 'src/baseline/baseline_run.dart';
 export 'src/changes/changed_files_source.dart';
+export 'src/changes/configuration_changes.dart';
 export 'src/changes/git_changed_files.dart';
 export 'src/changes/ledger_changed_files.dart';
 export 'src/changes/new_suppressions.dart';
