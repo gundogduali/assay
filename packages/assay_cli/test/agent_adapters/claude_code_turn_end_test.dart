@@ -140,20 +140,62 @@ void main() {
       expect(answer.err, isEmpty);
     });
 
-    test('when assay could not run: the error on standard error, nothing '
-        'on standard output, and an exit code that is neither 0, which '
-        'would say that the gate judged, nor 2, which blocks the stop', () {
-      final answer = _adapter.couldNotRun(
-        'The standard analysis command did not end within 300 seconds.',
+    test('when the gate could not run: exit code 0 and a JSON object that '
+        'holds a message for the person and nothing else, so that the '
+        'agent stops and is handed nothing, and the person is shown why '
+        'nothing was judged', () {
+      const toPerson =
+          'assay gate: COULD NOT RUN - The standard analysis command did '
+          'not end within 300 seconds and was stopped.\n'
+          'The change of this turn was not judged.';
+
+      final answer = _adapter.couldNotRun(toPerson);
+
+      expect(answer.exitCode, 0);
+      expect(_jsonOf(answer), {'systemMessage': toPerson});
+      // For whoever starts the hook by hand, and for the debug log of the
+      // agent: it shows neither to the agent.
+      expect(answer.err, '$toPerson\n');
+    });
+
+    test('with something to tell the person besides: the same answer to '
+        'the agent, and the message for the person in the same JSON '
+        'object', () {
+      const toPerson = 'assay gate: this session was first seen late.';
+      final failing = _failing();
+      final passing = _passing();
+
+      final block = _adapter.answerTo(failing, toPerson: toPerson);
+      final handOver = _adapter.answerTo(passing, toPerson: toPerson);
+
+      expect(_jsonOf(block), {
+        ..._jsonOf(_adapter.answerTo(failing)),
+        'systemMessage': toPerson,
+      });
+      expect(_jsonOf(block), containsPair('decision', 'block'));
+      expect(_jsonOf(handOver), {
+        ..._jsonOf(_adapter.answerTo(passing)),
+        'systemMessage': toPerson,
+      });
+      for (final answer in [block, handOver]) {
+        expect(answer.exitCode, 0);
+        expect(answer.err, isEmpty);
+      }
+    });
+
+    test('to a gate that passes with nothing new and something to tell the '
+        'person: the message for the person alone, so that the agent stops '
+        'and is handed nothing', () {
+      final answer = _adapter.answerTo(
+        _passing(delivered: true),
+        toPerson: 'assay gate: this session was first seen late.',
       );
 
-      expect(answer.exitCode, 3);
-      expect(answer.out, isEmpty);
-      expect(
-        answer.err,
-        'assay could not run: The standard analysis command did not end '
-        'within 300 seconds.\n',
-      );
+      expect(answer.exitCode, 0);
+      expect(answer.err, isEmpty);
+      expect(_jsonOf(answer), {
+        'systemMessage': 'assay gate: this session was first seen late.',
+      });
     });
 
     test('to a configuration error: it is a gate that fails, so the agent '

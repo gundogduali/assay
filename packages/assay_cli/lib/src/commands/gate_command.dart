@@ -4,6 +4,7 @@ import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
+import 'package:assay_cli/src/gate/person_notice.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
@@ -30,8 +31,9 @@ import 'package:assay_cli/src/result/result.dart';
 /// input from standard input, judges the changed files of the session the
 /// input names, and answers in the protocol of the agent's hooks, through
 /// its agent adapter: what it writes and what it exits with is the
-/// adapter's to say, and none of the above. Only such a run brings the
-/// session's record of what was delivered up to date.
+/// adapter's to say, and none of the above, also when the gate could not
+/// run. Only such a run brings the session's record of what was delivered
+/// up to date.
 final class GateCommand extends AssayCommand {
   /// Creates the command.
   GateCommand(super.environment) {
@@ -159,9 +161,10 @@ final class GateCommand extends AssayCommand {
   ///
   /// Standard output holds the answer and nothing else. What a person is
   /// told besides goes to standard error, and changes no answer: a warning,
-  /// and that the full report could not be written. When assay could not
-  /// run, whatever the cause, the answer is the one [adapter] has for
-  /// that: nothing was judged, and the agent is not held.
+  /// and that the full report could not be written. When the gate could
+  /// not run, whatever the cause, the answer is the one [adapter] has for
+  /// that: nothing was judged, the agent is not held and is handed
+  /// nothing, and the person is shown why, in a [couldNotRunNotice].
   Future<int> _runAsHook(AgentAdapter adapter, ArgResults arguments) async {
     if (arguments.wasParsed(_sessionOption)) {
       usageException(
@@ -184,11 +187,22 @@ final class GateCommand extends AssayCommand {
       );
     }
 
+    final program = runner?.executableName;
     final TurnEnd turnEnd;
     try {
       turnEnd = adapter.readTurnEnd(await environment.readInput());
     } on FormatException catch (exception) {
-      return _write(adapter.couldNotRun('${exception.message}.'));
+      return _write(
+        adapter.couldNotRun(
+          couldNotRunNotice(
+            '${exception.message}.',
+            next:
+                'check how the turn-end hook is wired: `$program $name '
+                '--$agentOption ${arguments.option(agentOption)}` reads the '
+                'hook input of the turn end from standard input.',
+          ),
+        ),
+      );
     }
     try {
       return await _inProject((project, gate) async {
@@ -207,7 +221,18 @@ final class GateCommand extends AssayCommand {
         return _write(adapter.answerTo(run.outcome.result));
       });
     } on Object catch (error) {
-      return _write(adapter.couldNotRun('$error'));
+      return _write(
+        adapter.couldNotRun(
+          couldNotRunNotice(
+            '$error',
+            next:
+                'run `$program $name --$_scopeOption '
+                '${ResultScope.changed.key} --$_sessionOption '
+                '${turnEnd.session}` in the project to judge the change by '
+                'hand.',
+          ),
+        ),
+      );
     }
   }
 

@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
-import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/ledger/file_touch.dart';
 import 'package:assay_cli/src/result/result.dart';
 
@@ -133,6 +132,9 @@ final class ClaudeCodeAdapter implements AgentAdapter {
   /// which the agent goes on for a round. To a gate that passes with
   /// nothing new it is no output, and the agent stops.
   ///
+  /// [toPerson] goes into the same object as its [_forPerson] field, and
+  /// is the whole object where the agent is told nothing.
+  ///
   /// The object is all there is on standard output, on one line: with
   /// anything else around it Claude Code reads the output as plain text,
   /// and nothing is decided. The message is within its budget of
@@ -140,7 +142,7 @@ final class ClaudeCodeAdapter implements AgentAdapter {
   /// Claude Code lets additional context have before it cuts it down to a
   /// preview.
   @override
-  HookAnswer answerTo(AssayResult result) {
+  HookAnswer answerTo(AssayResult result, {String? toPerson}) {
     final message = switch (result.gate) {
       final gate? => gate.message,
       null => throw ArgumentError.value(
@@ -149,33 +151,43 @@ final class ClaudeCodeAdapter implements AgentAdapter {
         'The result is not one of the gate.',
       ),
     };
+    final shown = {_forPerson: ?toPerson};
     if (result.verdict == Verdict.fail) {
-      return _printed({'decision': 'block', 'reason': message.text});
+      return _printed({'decision': 'block', 'reason': message.text, ...shown});
     }
-    if (!message.deliver) return const HookAnswer(exitCode: 0);
+    if (!message.deliver) {
+      return shown.isEmpty ? const HookAnswer(exitCode: 0) : _printed(shown);
+    }
     return _printed({
       'hookSpecificOutput': {
         'hookEventName': _turnEnd,
         'additionalContext': message.text,
       },
+      ...shown,
     });
   }
 
-  /// The answer when assay could not run: [error] on standard error and
-  /// [couldNotRunExitCode].
+  /// The answer when the gate could not run: the JSON object that holds
+  /// [toPerson] as its [_forPerson] field and nothing else, with the exit
+  /// code 0. Nothing in it keeps the agent from stopping, and nothing in
+  /// it is for the agent.
+  ///
+  /// [toPerson] is on standard error as well, which Claude Code shows
+  /// neither to the agent nor to the person when a hook ends with 0: it is
+  /// in the debug log of Claude Code, and before whoever starts the hook
+  /// by hand.
   @override
-  HookAnswer couldNotRun(String error) => HookAnswer(
-    exitCode: couldNotRunExitCode,
-    err: 'assay could not run: $error\n',
-  );
+  HookAnswer couldNotRun(String toPerson) {
+    final answer = _printed({_forPerson: toPerson});
+    return HookAnswer(exitCode: 0, out: answer.out, err: '$toPerson\n');
+  }
 
-  /// The exit code of a hook that could not run: the one assay ends with
-  /// whenever it could not run. To Claude Code an exit code other than 0
-  /// and 2 is an error of the hook that blocks nothing: the agent stops,
-  /// and what the hook wrote on standard error is for the person, never
-  /// for the agent. It must never be 2, which keeps the agent from
-  /// stopping and hands it standard error as the reason.
-  static const couldNotRunExitCode = ExitCodes.couldNotRun;
+  /// The field of the JSON object a hook prints whose text Claude Code
+  /// shows to the person as a warning. Every event that does not discard
+  /// what a hook prints takes it, beside whatever else the object decides;
+  /// the event at turn end is one of them. Like additional context it is
+  /// cut down to a preview above 10,000 characters.
+  static const _forPerson = 'systemMessage';
 
   static HookAnswer _printed(Map<String, Object?> decision) =>
       HookAnswer(exitCode: 0, out: '${jsonEncode(decision)}\n');

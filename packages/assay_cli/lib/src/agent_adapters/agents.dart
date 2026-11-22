@@ -8,3 +8,9 @@ import 'package:assay_cli/src/agent_adapters/claude_code_adapter.dart';
 const agentAdapters = <String, AgentAdapter>{
   ClaudeCodeAdapter.name: ClaudeCodeAdapter(),
 };
+
+/// The agent adapter of the agent that [arguments], those of the
+/// command-line program, name with their `--agent` option; `null` when
+/// they name no agent, or one assay has no agent adapter for.
+AgentAdapter? agentAdapterNamedIn(List<String> arguments) =>
+    agentAdapters[agentNamedIn(arguments)];

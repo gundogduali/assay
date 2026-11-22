@@ -7,10 +7,11 @@ import 'package:meta/meta.dart';
 ///
 /// It translates in both directions and does nothing else: the input of
 /// the agent's hook after an edit becomes a [FileTouch], the input of its
-/// turn-end hook becomes a [TurnEnd], and the result of the gate, or the
-/// reason assay could not run, becomes a [HookAnswer]. It reads no file
-/// and judges nothing, and neither the gate nor the session ledger knows
-/// anything of the protocol: every detail of it is in the adapter.
+/// turn-end hook becomes a [TurnEnd], and the result of the gate, or what
+/// the person is told when the gate could not run, becomes a [HookAnswer].
+/// It reads no file and judges nothing, and neither the gate nor the
+/// session ledger knows anything of the protocol: every detail of it is in
+/// the adapter.
 abstract interface class AgentAdapter {
   /// What [input], the input of the agent's turn-end hook, says.
   ///
@@ -26,12 +27,18 @@ abstract interface class AgentAdapter {
 
   /// The answer to the agent for [result], a result of the gate: whether
   /// the agent may stop, and what it is told.
-  HookAnswer answerTo(AssayResult result);
+  ///
+  /// [toPerson] is what the gate tells the person besides, or `null`. It
+  /// is shown to the person and changes nothing of what the agent is
+  /// answered: a gate that fails still holds the agent, and a gate that
+  /// passes still lets it stop.
+  HookAnswer answerTo(AssayResult result, {String? toPerson});
 
-  /// The answer when assay could not run, for the reason [error]: one that
-  /// lets the agent stop and shows [error] to the person. Nothing was
-  /// judged, and a tool that fails must not trap the agent.
-  HookAnswer couldNotRun(String error);
+  /// The answer when the gate could not run: one that lets the agent stop,
+  /// hands it nothing, and shows [toPerson] to the person. Nothing was
+  /// judged; that is no verdict, and nothing the agent can put right, so a
+  /// tool that fails must not trap the agent.
+  HookAnswer couldNotRun(String toPerson);
 }
 
 /// What the input of an agent's turn-end hook says: whose turn ends. The
@@ -70,6 +77,20 @@ const agentOption = 'agent';
 /// the program is then started by a hook of that agent, and what it writes
 /// and how it ends is read by the agent and not by a person.
 bool namesAnAgent(List<String> arguments) => arguments.any(
-  (argument) =>
-      argument == '--$agentOption' || argument.startsWith('--$agentOption='),
+  (argument) => argument == _agentFlag || argument.startsWith('$_agentFlag='),
 );
+
+/// The name [arguments], those of the command-line program, give their
+/// `--agent` option, whether or not it is the name of an agent; `null`
+/// when they give it none.
+String? agentNamedIn(List<String> arguments) {
+  for (final (index, argument) in arguments.indexed) {
+    if (argument.startsWith('$_agentFlag=')) {
+      return argument.substring(_agentFlag.length + 1);
+    }
+    if (argument == _agentFlag) return arguments.elementAtOrNull(index + 1);
+  }
+  return null;
+}
+
+const _agentFlag = '--$agentOption';

@@ -416,10 +416,10 @@ void main() {
       );
     });
 
-    test('exits with 3, and does not fall back to the session ledger, '
+    test('could not run, and does not fall back to the session ledger, '
         'where the session has a session base and git no longer answers: '
         'the turn-end hook does not pass by a ledger that holds less than '
-        'git knew', () async {
+        'git knew, and shows the person that nothing was judged', () async {
       final repository = await _repository();
       final base = repository.currentCommit;
       // Git answers: the session gets its session base, and the ledger a
@@ -447,20 +447,25 @@ void main() {
       final byHand = await runGate(repository.root, _ofSession, git: noGit);
 
       final error =
-          'assay could not run: The changed files cannot be read from git: '
+          'The changed files cannot be read from git: '
           'the session `abc123` has the session base ${_short(base)}, which '
           'git gave when the session was first observed, and git has '
           'nothing to say about this project now, although there is a '
           '`.git` at `${p.join(repository.root, '.git')}`. The session '
           'ledger does not stand in for it: it does not see a file that a '
           'shell command wrote. Run `git status` in the project to see '
-          'why.\n';
-      expect(hook.exitCode, 3);
-      expect(hook.out, isEmpty);
-      expect(hook.err, error);
+          'why.';
+      expect(hook.exitCode, 0);
+      expect(hook.result, {
+        'systemMessage':
+            'assay gate: COULD NOT RUN - $error\n'
+            'The change of this turn was not judged.\n'
+            'Next: run `assay gate --scope changed --session abc123` in the '
+            'project to judge the change by hand.',
+      });
       expect(byHand.exitCode, 3);
       expect(byHand.out, isEmpty);
-      expect(byHand.err, error);
+      expect(byHand.err, 'assay could not run: $error\n');
     });
 
     test('exits with 3 where there is a `.git`, git gives no answer and '

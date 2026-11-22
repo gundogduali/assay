@@ -118,15 +118,45 @@ void _expectSilent(GateRunOutcome run) {
   expect(run.err, isEmpty);
 }
 
-/// Expects that [run] could not run, for a reason that [error] matches:
-/// nothing for the agent, the reason for the person, and an exit code that
-/// does not block.
-void _expectCouldNotRun(GateRunOutcome run, Object error) {
-  expect(run.exitCode, 3);
-  expect(run.out, isEmpty);
-  expect(run.err, startsWith('assay could not run: '));
-  expect(run.err, isNot(contains('Usage: ')));
-  expect(run.err.substring('assay could not run: '.length), error);
+/// What [run] shows the person and hands to nobody else: the one JSON
+/// object on standard output holds nothing but a message for the person,
+/// and the hook ends with 0, which lets the agent stop.
+String _shownToPersonAloneBy(GateRunOutcome run) {
+  expect(run.exitCode, 0);
+  final decision = _decisionOf(run);
+  expect(decision.keys, ['systemMessage']);
+  return decision['systemMessage']! as String;
+}
+
+const _couldNotRun = 'assay gate: COULD NOT RUN - ';
+
+/// What the person is told to do when the gate could not judge the change
+/// of the session [_session].
+const _judgeByHand =
+    'Next: run `assay gate --scope changed --session $_session` in the '
+    'project to judge the change by hand.';
+
+/// What the person is told to do when the hook is started with a command
+/// line that is wrong.
+const _correctTheCommand =
+    'Next: correct the command of the turn-end hook, which is `assay gate '
+    '--agent claude-code`.';
+
+/// Expects that [run] could not run, for a reason that [reason] matches:
+/// nothing for the agent, which may stop, and for the person a message of
+/// three lines: that the gate could not run and why, that the change of
+/// the turn was not judged, and [next].
+void _expectCouldNotRun(GateRunOutcome run, Object reason, String next) {
+  final message = _shownToPersonAloneBy(run);
+  final lines = message.split('\n');
+  expect(lines, hasLength(3));
+  expect(lines.first, startsWith(_couldNotRun));
+  expect(lines.first.substring(_couldNotRun.length), reason);
+  expect(lines[1], 'The change of this turn was not judged.');
+  expect(lines[2], next);
+  expect(message, isNot(contains('Usage: ')));
+  expect(message.length, lessThan(2000));
+  expect(run.err, '$message\n');
 }
 
 void main() {
@@ -231,22 +261,30 @@ void main() {
     });
   });
 
-  group('gate --agent claude-code, when assay could not run, lets the '
-      'agent stop and shows the person the error:', () {
+  group('gate --agent claude-code, when the gate could not run, lets the '
+      'agent stop, hands it nothing and shows the person why nothing was '
+      'judged:', () {
     test('on a hook input that is malformed', () async {
       final root = await _project();
       _touch(root, 'lib/violating.dart');
 
+      const checkTheWiring =
+          'Next: check how the turn-end hook is wired: `assay gate --agent '
+          'claude-code` reads the hook input of the turn end from standard '
+          'input.';
+
       _expectCouldNotRun(
         await _hook(root, input: ''),
         startsWith('The hook input is not JSON'),
+        checkTheWiring,
       );
       _expectCouldNotRun(
         await _hook(
           root,
           input: claudeCodeTurnEndInput(more: {'session_id': null}),
         ),
-        'The hook input has no `session_id`.\n',
+        'The hook input has no `session_id`.',
+        checkTheWiring,
       );
       _expectCouldNotRun(
         await _hook(
@@ -256,7 +294,8 @@ void main() {
           ),
         ),
         'The hook input is the one of the event `SubagentStop`, and not of '
-        '`Stop`.\n',
+        '`Stop`.',
+        checkTheWiring,
       );
     });
 
@@ -272,7 +311,8 @@ void main() {
       _expectCouldNotRun(
         run,
         'The standard analysis command gave no report (exit code 64: No '
-        'pubspec.).\n',
+        'pubspec.).',
+        _judgeByHand,
       );
     });
 
@@ -294,7 +334,8 @@ void main() {
       _expectCouldNotRun(
         run,
         'The standard analysis command did not end within 0.04 seconds and '
-        'was stopped.\n',
+        'was stopped.',
+        _judgeByHand,
       );
     });
 
@@ -309,7 +350,17 @@ void main() {
 
       final run = await _hook(root);
 
-      _expectCouldNotRun(run, isNotEmpty);
+      _expectCouldNotRun(
+        run,
+        allOf(
+          startsWith('The state of the session `$_session` in `'),
+          endsWith(
+            'cannot be read: it is not JSON (Unexpected character). Remove '
+            'the file to start the session anew.',
+          ),
+        ),
+        _judgeByHand,
+      );
     });
 
     test('when it is used wrongly: never with the exit code 2, which '
@@ -324,31 +375,57 @@ void main() {
           [..._asHook, '--reporter', 'json'],
           [..._asHook, 'lib'],
           [..._asHook, '--no-such-option'],
-          ['--agent', 'another'],
-          ['--agent=another'],
-          ['--agent'],
+          ['--agent=claude-code', '--no-such-option'],
         ])
           arguments.join(' '): await _hook(root, arguments: arguments),
       };
 
       for (final run in runs.values) {
-        _expectCouldNotRun(run, isNotEmpty);
+        _expectCouldNotRun(run, isNotEmpty, _correctTheCommand);
       }
       expect(
-        runs['--agent claude-code --session abc123']?.err,
-        'assay could not run: `--agent` takes the session from the hook '
-        'input, and was given `--session` as well.\n',
+        _shownToPersonAloneBy(
+          runs['--agent claude-code --session abc123']!,
+        ).split('\n').first,
+        '$_couldNotRun`--agent` takes the session from the hook input, and '
+        'was given `--session` as well.',
       );
       expect(
-        runs['--agent claude-code --scope project']?.err,
-        'assay could not run: `--agent` judges the changed files of a '
-        'session, and was given `--scope project`.\n',
+        _shownToPersonAloneBy(
+          runs['--agent claude-code --scope project']!,
+        ).split('\n').first,
+        '$_couldNotRun`--agent` judges the changed files of a session, and '
+        'was given `--scope project`.',
       );
       expect(
-        runs['--agent claude-code --reporter json']?.err,
-        'assay could not run: `--agent` answers the agent in the protocol '
-        'of its hooks, and was given `--reporter` as well.\n',
+        _shownToPersonAloneBy(
+          runs['--agent claude-code --reporter json']!,
+        ).split('\n').first,
+        '$_couldNotRun`--agent` answers the agent in the protocol of its '
+        'hooks, and was given `--reporter` as well.',
       );
+    });
+
+    test('when it names an agent assay has no agent adapter for, or none: '
+        'no protocol is known to answer in, so the error goes to standard '
+        'error in one line, with an exit code that is neither 2, which '
+        'would block the stop, nor 0', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+
+      for (final arguments in [
+        ['--agent', 'another'],
+        ['--agent=another'],
+        ['--agent'],
+      ]) {
+        final run = await _hook(root, arguments: arguments);
+
+        expect(run.exitCode, 3, reason: '$arguments');
+        expect(run.out, isEmpty);
+        expect(run.err, startsWith('assay could not run: '));
+        expect(run.err, isNot(contains('Usage: ')));
+        expect(LineSplitter.split(run.err), hasLength(1));
+      }
     });
   });
 

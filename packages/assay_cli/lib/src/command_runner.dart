@@ -1,6 +1,7 @@
 import 'package:args/command_runner.dart';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
+import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/commands/baseline_command.dart';
 import 'package:assay_cli/src/commands/check_command.dart';
@@ -9,6 +10,8 @@ import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/commands/gate_command.dart';
 import 'package:assay_cli/src/commands/ledger_command.dart';
+import 'package:assay_cli/src/gate/gate_run.dart';
+import 'package:assay_cli/src/gate/person_notice.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
 
 /// Runs the command-line program with [arguments] and returns its exit code.
@@ -29,7 +32,9 @@ import 'package:assay_cli/src/second_engine/second_engine.dart';
 /// The exit code is the one of the command. It is 2 when the program was
 /// used wrongly and 3 when it could not run. Started by a hook of an agent,
 /// which is when [arguments] name the agent, it is 3 when the program was
-/// used wrongly as well, and standard error says so in one line.
+/// used wrongly as well, and standard error says so in one line; but the
+/// turn-end hook of an agent assay has an agent adapter for answers as
+/// that adapter answers when the gate could not run.
 Future<int> runAssay(
   List<String> arguments, {
   required String workingDirectory,
@@ -63,6 +68,22 @@ Future<int> runAssay(
       // ends with the exit code of a usage error: to Claude Code a hook
       // that ends with 2 blocks what the agent does, with standard error
       // as the reason, and the usage is no verdict of the gate.
+      final adapter = agentAdapterNamedIn(arguments);
+      if (adapter != null && arguments.first == Gate.command) {
+        // The turn-end hook of an agent whose protocol is known: the
+        // person is shown that nothing was judged, as the agent shows it.
+        final answer = adapter.couldNotRun(
+          couldNotRunNotice(
+            exception.message,
+            next:
+                'correct the command of the turn-end hook, which is `assay '
+                '${Gate.command} --$agentOption ${agentNamedIn(arguments)}`.',
+          ),
+        );
+        out.write(answer.out);
+        err.write(answer.err);
+        return answer.exitCode;
+      }
       err.writeln('assay could not run: ${exception.message}');
       return ExitCodes.couldNotRun;
     }
