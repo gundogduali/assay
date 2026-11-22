@@ -428,6 +428,39 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
       expect(File(second).readAsStringSync(), run.out);
     });
 
+    test('exits with 2 when two reports are to go to the same file, '
+        'however each names it, and writes neither', () async {
+      final file = p.join(reports.path, 'report.json');
+      final otherwise = p.join(reports.path, 'sub', '..', 'report.json');
+
+      final run = await _check(
+        'clean_project',
+        arguments: ['--reporter', 'json:$file', '--reporter', 'sarif:$file'],
+      );
+      final namedOtherwise = await _check(
+        'clean_project',
+        arguments: [
+          '--reporter=json:$file',
+          '--reporter=console',
+          '--reporter=sarif:$otherwise',
+        ],
+      );
+
+      expect(run.exitCode, 2);
+      expect(run.out, isEmpty);
+      expect(
+        run.err,
+        startsWith(
+          'The reporters `json` and `sarif` are both given the file '
+          '`$file`, and the second report would take the place of the '
+          'first. Name a file of its own for each.\n',
+        ),
+      );
+      expect(namedOtherwise.exitCode, 2);
+      expect(namedOtherwise.out, isEmpty);
+      expect(File(file).existsSync(), isFalse);
+    });
+
     test('exits with 2 on a reporter that does not exist', () async {
       final run = await _check(
         'clean_project',
