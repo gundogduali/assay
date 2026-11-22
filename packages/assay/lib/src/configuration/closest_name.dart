@@ -1,0 +1,52 @@
+import 'package:assay/src/rule_registry.dart';
+
+/// What is said of [name], which none of [rules] has: with the rule it is
+/// closest to when it reads like a slip of the pen for one.
+String noRuleNamed(String name, RuleRegistry rules) {
+  final closest = _closestTo(name, [for (final rule in rules.rules) rule.name]);
+  return closest == null
+      ? 'assay has no rule named `$name`.'
+      : 'assay has no rule named `$name`. Did you mean `$closest`?';
+}
+
+/// The one of [candidates] that [name] is closest to, when it is close enough
+/// to be a misspelling of it: at most a quarter of the candidate's letters
+/// differ, and never fewer than two are allowed. `null` when none is.
+String? _closestTo(String name, Iterable<String> candidates) {
+  const lettersForOneDifference = 4;
+  const alwaysAllowed = 2;
+  String? closest;
+  var closestDistance = 0;
+  for (final candidate in candidates) {
+    final byLength = candidate.length ~/ lettersForOneDifference;
+    final allowed = byLength < alwaysAllowed ? alwaysAllowed : byLength;
+    final distance = _editDistance(name, candidate);
+    if (distance > allowed) continue;
+    if (closest == null || distance < closestDistance) {
+      closest = candidate;
+      closestDistance = distance;
+    }
+  }
+  return closest;
+}
+
+/// The number of single-letter insertions, deletions and replacements that
+/// turn [a] into [b].
+int _editDistance(String a, String b) {
+  var previous = [for (var i = 0; i <= b.length; i++) i];
+  for (var i = 1; i <= a.length; i++) {
+    final current = [i];
+    for (var j = 1; j <= b.length; j++) {
+      final replaced =
+          previous[j - 1] +
+          (a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1);
+      final inserted = current[j - 1] + 1;
+      final deleted = previous[j] + 1;
+      current.add(
+        [replaced, inserted, deleted].reduce((x, y) => x < y ? x : y),
+      );
+    }
+    previous = current;
+  }
+  return previous.last;
+}
