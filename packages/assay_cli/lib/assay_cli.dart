@@ -23,6 +23,7 @@ export 'src/command_runner.dart';
 export 'src/commands/exit_codes.dart';
 export 'src/engine/engine.dart';
 export 'src/fingerprint/fingerprint.dart';
+export 'src/gate/blocked_state.dart';
 export 'src/gate/delivered_record.dart';
 export 'src/gate/gate_decision.dart';
 export 'src/gate/gate_reports.dart';
