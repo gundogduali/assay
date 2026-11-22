@@ -9,6 +9,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:assay_cli/src/second_engine/process_tree.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
@@ -153,22 +154,26 @@ final class ActivatedProgram {
 
   /// Runs the bare command `assay` with [arguments] in [workingDirectory],
   /// through a shell that finds it on the PATH, as a person's shell and
-  /// the shell of a hook do. [input] is what it reads on standard input.
+  /// the shell of a hook do. [input] is what it reads on standard input,
+  /// and [variables] are added to its environment.
   Future<ActivatedRun> run(
     List<String> arguments, {
     required String workingDirectory,
+    Map<String, String> variables = const {},
     String input = '',
   }) => Platform.isWindows
       ? _start(
           'cmd',
           ['/c', 'assay', ...arguments],
           workingDirectory: workingDirectory,
+          variables: variables,
           input: input,
         )
       : _start(
           '/bin/sh',
           ['-c', r'exec assay "$@"', 'sh', ...arguments],
           workingDirectory: workingDirectory,
+          variables: variables,
           input: input,
         );
 
@@ -186,29 +191,59 @@ final class ActivatedProgram {
     input: input,
   );
 
+  /// Runs [command], the command line of a hook as the settings of an
+  /// agent hold it, in [workingDirectory]: through a shell, as the agent
+  /// starts it, in which the bare command `assay` is the activated
+  /// program. [variables] are added to the environment of the shell, and
+  /// [input] is the hook input, which the command reads on standard input.
+  ///
+  /// The command may take [limit], which is longer than the gate lets the
+  /// standard analysis command run: a gate that waits for an analysis
+  /// server that hangs ends by itself, as one that could not run, and says
+  /// so in its answer.
+  Future<ActivatedRun> runHook(
+    String command, {
+    required String workingDirectory,
+    Map<String, String> variables = const {},
+    String input = '',
+    Duration limit = const Duration(minutes: 7),
+  }) => _start(
+    Platform.isWindows ? 'cmd' : '/bin/sh',
+    [if (Platform.isWindows) '/c' else '-c', command],
+    workingDirectory: workingDirectory,
+    variables: variables,
+    input: input,
+    limit: limit,
+  );
+
   Future<ActivatedRun> _start(
     String executable,
     List<String> arguments, {
     required String workingDirectory,
+    Map<String, String> variables = const {},
     String input = '',
+    Duration limit = _limit,
   }) async {
     final process = await Process.start(
       executable,
       arguments,
       workingDirectory: workingDirectory,
-      environment: environment,
+      environment: {...variables, ...environment},
     );
     final out = process.stdout.transform(utf8.decoder).join();
     final err = process.stderr.transform(utf8.decoder).join();
     process.stdin.write(input);
     await process.stdin.close().catchError((Object _) {});
     final exitCode = await process.exitCode.timeout(
-      _limit,
+      limit,
       onTimeout: () {
-        process.kill(ProcessSignal.sigkill);
+        // The program was started through a shell and the Dart tool, and
+        // may have started an analysis server: all of them are ended.
+        endProcessTree(process.pid);
         fail(
           '`$executable ${arguments.join(' ')}` did not end within '
-          '${_limit.inMinutes} minutes, and was stopped.',
+          '${limit.inMinutes} minutes, and was stopped with every process '
+          'it started.',
         );
       },
     );
