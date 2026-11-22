@@ -1,5 +1,6 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
+import 'package:path/path.dart' as p;
 
 /// The changes between two configurations of one project: what is in
 /// effect in [after] and was not in [before], each with its key, the value
@@ -15,7 +16,10 @@ import 'package:assay_cli/src/result/gate_details.dart';
 ///   adopted preset switches a rule on, `true` or `false`, where the preset
 ///   is the same by its name before and after and its file is not.
 /// - `assay.exclude` and `analyzer.exclude`: the path globs of the paths
-///   that nothing judges.
+///   that nothing judges. A path glob of `analyzer.exclude` is read from
+///   the directory of the file that declares it, so one that a file in
+///   another directory than the root options file declares is given behind
+///   the way to that directory, such as `../generated/**`.
 /// - `analyzer.errors.<code>`: the severity that the options files give a
 ///   diagnostic of the standard analysis, as the analyzer takes it:
 ///   `error`, `warning`, `info` or `ignore`; `null` where they give it
@@ -29,7 +33,8 @@ import 'package:assay_cli/src/result/gate_details.dart';
 ///   that a line drops for the analyzer.
 /// - `assay.rules.<rule>.<rule parameter>` for every rule parameter of
 ///   every rule, the two common ones among them: `enabled`, the switch
-///   that turns a single rule off, and `exclude`.
+///   that turns a single rule off, and `exclude`. The switch of a rule that
+///   the adopted preset does not hold switches nothing and is not listed.
 /// - `assay.cross_file.<check>.enabled` and `.exclude` for every cross-file
 ///   check.
 ///
@@ -62,7 +67,10 @@ List<ConfigurationChange> configurationChangesBetween(
   Configuration after,
 ) {
   final was = _settingsOf(before, comparedWith: after);
-  final saidByThePreset = _sdkLintsOnlyThePresetsDecide(before, after);
+  final notListed = {
+    ..._sdkLintsOnlyThePresetsDecide(before, after),
+    ..._switchesWithoutEffect(after),
+  };
   return [
     for (final MapEntry(:key, value: now) in _settingsOf(
       after,
@@ -70,9 +78,37 @@ List<ConfigurationChange> configurationChangesBetween(
     ).entries)
       if (was.containsKey(key) &&
           !_isSame(was[key], now) &&
-          !saidByThePreset.contains(key))
+          !notListed.contains(key))
         ConfigurationChange(key: key, before: was[key], after: now),
   ];
+}
+
+/// The keys of the switches that switch nothing in [after]: those of the
+/// rules that the rule map in effect there does not switch on. Whether
+/// such a rule judges is the preset's to say, and the entry of the rule in
+/// the rule map, or the change of `preset`, says it.
+Set<String> _switchesWithoutEffect(Configuration after) => {
+  for (final rule in after.rules)
+    if (rule.state.value == RuleState.notSwitchedOn)
+      'assay.rules.${rule.name}.${RuleParameterSchema.enabled.name}',
+};
+
+/// The path glob [declared] of `analyzer.exclude` as it is read from the
+/// directory of the root options file at [rootOptions]: as written where
+/// its file is in that directory, and behind the way to the directory of
+/// its file anywhere else, which is the address of that directory for a
+/// file that is at no path beside the root options file.
+String _fromTheRoot(AnalyzerExcludePattern declared, Uri rootOptions) {
+  final directory = declared.file.resolve('.');
+  final root = rootOptions.resolve('.');
+  if (directory == root) return declared.pattern;
+  if (!directory.isScheme('file') || !root.isScheme('file')) {
+    return '$directory${declared.pattern}';
+  }
+  return p.url.join(
+    p.url.relative(directory.path, from: root.path),
+    declared.pattern,
+  );
 }
 
 /// The key of the entry of the rule named [rule] in the rule map of the
@@ -101,7 +137,8 @@ Map<String, Object?> _settingsOf(
   ..._ruleMapOf(configuration, comparedWith: comparedWith),
   'assay.exclude': configuration.exclude.value,
   'analyzer.exclude': [
-    for (final declared in configuration.analyzerExclude) declared.pattern,
+    for (final declared in configuration.analyzerExclude)
+      _fromTheRoot(declared, configuration.optionsFile),
   ],
   ..._ofTheStandardAnalysis(configuration, comparedWith: comparedWith),
   for (final rule in configuration.rules)

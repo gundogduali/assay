@@ -111,6 +111,38 @@ assay:
       ]);
     });
 
+    test('name no switch of a rule that the adopted preset does not hold, '
+        'which switches nothing, and name it where the preset that is '
+        'adopted with it holds the rule', () {
+      const offOutsideThePreset =
+          'assay:\n  rules:\n    no_placeholder_implementation: false\n';
+      const recommended = 'include: package:assay_lints/recommended.yaml\n';
+
+      expect(
+        _changes(
+          before: _adoptsCore,
+          after: '$_adoptsCore$offOutsideThePreset',
+        ),
+        isEmpty,
+      );
+      expect(
+        _changes(
+          before: '$_adoptsCore$offOutsideThePreset',
+          after: _adoptsCore,
+        ),
+        isEmpty,
+      );
+      expect(
+        _changes(
+          before: _adoptsCore,
+          after: '$recommended$offOutsideThePreset',
+        ),
+        contains(
+          'assay.rules.no_placeholder_implementation.enabled: true -> false',
+        ),
+      );
+    });
+
     test('are the same for the short form of a switch as for the map', () {
       const short =
           '''
@@ -253,6 +285,51 @@ analyzer:
       expect(_changes(before: _adoptsCore, after: excluding), [
         'analyzer.exclude: [] -> [lib/generated/**]',
       ]);
+    });
+
+    test('name a path glob of `analyzer.exclude` that moved to a file in '
+        'another directory, from where it is read now: behind the way '
+        'from the project root to that directory', () {
+      const pattern = 'analyzer:\n  exclude: ["gen/**"]\n';
+
+      expect(
+        _changes(
+          before: '$_adoptsCore$pattern',
+          after:
+              'include:\n  - package:assay_lints/core.yaml\n'
+              '  - ../wide.yaml\n',
+          filesBefore: {'file:///wide.yaml': pattern},
+        ),
+        ['analyzer.exclude: [gen/**] -> [../gen/**]'],
+      );
+      expect(
+        _changes(
+          before: '$_adoptsCore$pattern',
+          after:
+              'include:\n  - package:assay_lints/core.yaml\n'
+              '  - tool/options.yaml\n  - package:shared/all.yaml\n',
+          filesBefore: {
+            _inProject('tool/options.yaml'): pattern,
+            'package:shared/all.yaml': pattern,
+          },
+        ),
+        ['analyzer.exclude: [gen/**] -> [tool/gen/**, package:shared/gen/**]'],
+      );
+    });
+
+    test('and none for one that moved to a file in the same directory', () {
+      const pattern = 'analyzer:\n  exclude: ["gen/**"]\n';
+
+      expect(
+        _changes(
+          before: '$_adoptsCore$pattern',
+          after:
+              'include:\n  - package:assay_lints/core.yaml\n'
+              '  - shared.yaml\n',
+          filesBefore: {_inProject('shared.yaml'): pattern},
+        ),
+        isEmpty,
+      );
     });
 
     test('name a cross-file check that was switched off or on, and a '
