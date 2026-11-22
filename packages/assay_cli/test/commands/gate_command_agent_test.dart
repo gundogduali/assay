@@ -14,6 +14,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/fixtures.dart';
 import '../support/gate_runs.dart';
 import '../support/standard_analysis.dart';
 import '../support/temporary_project.dart';
@@ -340,6 +341,25 @@ void main() {
       final run = await _hook(root);
 
       expect(_reasonOf(run).split('\n')[1], fetchThePackages);
+    });
+
+    test('where the project adopts the development variant of a preset, '
+        'which cannot be compared with the preset the package ships', () async {
+      final root = await _project({
+        'analysis_options.yaml':
+            'include: ${developmentVariantAddress('core')}\n',
+      });
+      File(p.join(root, '.dart_tool', 'package_config.json')).deleteSync();
+
+      final reason = _reasonOf(await _hook(root)).split('\n');
+
+      expect(reason[1], fetchThePackages);
+      expect(
+        reason,
+        contains(
+          startsWith('  This file is named like the preset `core`, and '),
+        ),
+      );
     });
 
     test('and says to correct the configuration where the package is '

@@ -213,7 +213,8 @@ final class Gate {
 
   /// Whether [configuration], the configuration of [project], is in error
   /// because the packages of the project are not fetched: an options file
-  /// it includes cannot be read, and the project has no package
+  /// it includes cannot be read, or cannot be compared with the preset it
+  /// is the development variant of, and the project has no package
   /// `assay_lints`, which holds the presets, among its packages. That is
   /// so where the project has no package configuration, as after `flutter
   /// clean` and in a fresh checkout, and where the package configuration
@@ -223,9 +224,15 @@ final class Gate {
     Configuration configuration,
   ) =>
       configuration.errors.any(
-        (error) => error.kind == ConfigurationErrorKind.invalidInclude,
+        (error) => _whereAPackageIsMissing.contains(error.kind),
       ) &&
       project.pathOf(Preset.core.address) == null;
+
+  /// The configuration errors a package that cannot be resolved leads to.
+  static const _whereAPackageIsMissing = {
+    ConfigurationErrorKind.invalidInclude,
+    ConfigurationErrorKind.presetNotComparable,
+  };
 
   /// The changed files of the change under judgement in [project], and
   /// which of them the gate judges under [configuration].
