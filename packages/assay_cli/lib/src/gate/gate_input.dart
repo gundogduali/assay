@@ -69,7 +69,7 @@ final class GateInput {
   /// [ResultScope.project] for the project judgement; the gate judges no
   /// given paths, so [ResultScope.paths] is an [ArgumentError].
   GateInput({
-    required this.scope,
+    required ResultScope scope,
     required this.analysis,
     required this.reportPath,
     Iterable<String> changedFiles = const [],
@@ -80,20 +80,23 @@ final class GateInput {
     Iterable<ResultConfigurationError> configurationErrors = const [],
     this.packagesNotFetched = false,
     DeliveredRecord? delivered,
-  }) : changedFiles = Set.unmodifiable(changedFiles),
+  }) : scope = _ofTheGate(scope),
+       changedFiles = Set.unmodifiable(changedFiles),
        newSuppressions = List.unmodifiable(newSuppressions),
        configurationChanges = List.unmodifiable(configurationChanges),
        wholeProject = wholeProject ?? WholeProjectResults.none,
        configurationErrors = List.unmodifiable(configurationErrors),
-       delivered = delivered ?? DeliveredRecord.empty {
-    if (scope == ResultScope.paths) {
-      throw ArgumentError.value(
-        scope,
-        'scope',
-        'The gate judges the changed files or the project.',
-      );
-    }
-  }
+       delivered = delivered ?? DeliveredRecord.empty;
+
+  /// [scope], which is one the gate judges: the changed files or the
+  /// project.
+  static ResultScope _ofTheGate(ResultScope scope) => scope == ResultScope.paths
+      ? throw ArgumentError.value(
+          scope,
+          'scope',
+          'The gate judges the changed files or the project.',
+        )
+      : scope;
 
   /// What the gate judges: the changed files, at turn end, or the project.
   final ResultScope scope;
