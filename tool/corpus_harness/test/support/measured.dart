@@ -84,27 +84,42 @@ DefectLabel label(
   labelledOn: '2026-01-06',
 );
 
-/// A report of [rule] that starts on [line] of [file].
-Report report(
-  String rule,
-  String file,
-  int line, {
-  int? endLine,
-  int column = 1,
-}) => Report(
+/// A report of [rule] that starts on [line] of [file], at its first column,
+/// and ends on [endLine], which is [line] unless given.
+Report report(String rule, String file, int line, {int? endLine}) => Report(
   rule: rule,
   file: file,
   line: line,
-  column: column,
+  column: 1,
   endLine: endLine ?? line,
   text: 'the text of line $line',
-  fingerprint: Fingerprint(
+  fingerprint: _fingerprintAt(rule, file, line, 1),
+);
+
+/// What a test changes of a made-up report.
+extension MadeUpReport on Report {
+  /// Another report of the same rule on the same line, which starts at
+  /// [column] and has a fingerprint of its own.
+  Report atColumn(int column) => Report(
     rule: rule,
     file: file,
-    lineDigest: lineDigestOf('line $line column $column'),
-    ordinal: 0,
-  ).published,
-);
+    line: line,
+    column: column,
+    endLine: endLine,
+    text: text,
+    fingerprint: _fingerprintAt(rule, file, line, column),
+  );
+}
+
+/// The published fingerprint of a made-up report of [rule] that starts at
+/// [line]:[column] of [file].
+String _fingerprintAt(String rule, String file, int line, int column) =>
+    Fingerprint(
+      rule: rule,
+      file: file,
+      lineDigest: lineDigestOf('line $line column $column'),
+      ordinal: 0,
+    ).published;
 
 /// The adjudication of [report] as [verdict].
 Adjudication adjudication(Report report, AdjudicationVerdict verdict) =>

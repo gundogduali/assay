@@ -151,7 +151,7 @@ void main() {
               report('avoid_dynamic', 'lib/a.dart', 1),
               // A second report on the same labelled defect: the defect is
               // caught once.
-              report('avoid_dynamic', 'lib/a.dart', 1, column: 20),
+              report('avoid_dynamic', 'lib/a.dart', 1).atColumn(20),
             ],
           ),
           judged(
