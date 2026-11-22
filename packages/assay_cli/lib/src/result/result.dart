@@ -175,6 +175,20 @@ enum ViolationSource {
   final String key;
 }
 
+/// What the baseline says of a violation it applies to.
+enum BaselineState {
+  /// The baseline holds the violation.
+  known('known'),
+
+  /// A baseline was consulted, and it does not hold the violation.
+  notKnown('new');
+
+  const BaselineState(this.key);
+
+  /// The name of the state in the result schema.
+  final String key;
+}
+
 /// One violation in a result: what the rule returned, with the rule's tier,
 /// the file as the result names it and the fingerprint of the violation.
 @immutable
@@ -600,6 +614,21 @@ final class AssayResult {
           if (baseline?.known.contains(violation.fingerprint) ?? false)
             violation.fingerprint,
       };
+
+  /// What the baseline says of [violation], one of [violations], or `null`
+  /// when the baseline does not apply to it: no baseline was consulted, or
+  /// the violation is one of a rule at turn end, where every violation in a
+  /// changed file counts whatever the baseline holds.
+  BaselineState? baselineStateOf(ResultViolation violation) {
+    final applies =
+        baseline != null &&
+        (scope != ResultScope.changed ||
+            violation.source == ViolationSource.crossFile);
+    if (!applies) return null;
+    return inBaseline.contains(violation.fingerprint)
+        ? BaselineState.known
+        : BaselineState.notKnown;
+  }
 
   /// Whether [recorded], one of [suppressions], is a new suppression: one
   /// that the change under judgement added. Only the gate at turn end finds
