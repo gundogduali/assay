@@ -173,9 +173,9 @@ void main() {
         ..write('lib/changing.dart', assertion)
         ..write('README.md', '# A project\n');
       const note =
-          '2 changed, 1 of them judged: the Dart files that the '
-          'configuration does not exclude. The rest: 1 that is no Dart '
-          'file. ';
+          '1 changed file, 1 judged: the Dart files that the '
+          'configuration does not exclude. The other files of the change: '
+          '1 that is no Dart file. ';
 
       final run = await runGate(repository.root, [
         '--scope',
@@ -451,7 +451,7 @@ void main() {
         contains(
           'Changed files: from the session ledger of the session `abc123`, '
           'as git had nothing to say about the project when the session '
-          'was first observed. 1 changed, ',
+          'was first observed. 1 changed file, 1 judged: ',
         ),
       );
       expect(hook.result, containsPair('decision', 'block'));

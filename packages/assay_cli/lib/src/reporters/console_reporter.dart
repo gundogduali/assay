@@ -160,7 +160,8 @@ final class ConsoleReporter implements Reporter {
 
   /// The first line of [result], and the rules that are switched off below
   /// it: the command, the adopted preset, the number of rules that are on
-  /// and the number of files judged.
+  /// and the number of files judged, or at turn end the number of changed
+  /// files, of which the verdict line says how many are not judged.
   String head(AssayResult result) {
     final configuration = result.configuration;
     final preset = configuration.preset;
@@ -177,10 +178,10 @@ final class ConsoleReporter implements Reporter {
         ResultScope.project when result.gate != null =>
           '$files in the whole project',
         ResultScope.project => files,
+        // Every changed file, judged or not: what the message of the gate
+        // counts under the same name.
         ResultScope.changed => ConsoleStyle.count(
-          result.files
-              .where((file) => file.changed && file.status == FileStatus.judged)
-              .length,
+          result.files.where((file) => file.changed).length,
           'changed file',
         ),
         ResultScope.paths => '$files in the given paths',

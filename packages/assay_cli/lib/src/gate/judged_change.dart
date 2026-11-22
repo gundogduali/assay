@@ -48,13 +48,14 @@ final class JudgedChange {
     return consulted != null && consulted.removed > 0 ? null : changes?.paths;
   }
 
-  /// What a person is told of the run besides its result: where the
-  /// changed files came from, and that it is not known what the change
-  /// added to the baseline, where it is not.
-  List<String> get notes {
+  /// What a person is told of the run besides [result], what the gate
+  /// decided for it: where the changed files came from and how many of
+  /// them are judged, and that it is not known what the change added to
+  /// the baseline, where it is not.
+  List<String> notesOf(AssayResult result) {
     final consulted = this.consulted;
     return [
-      ?changes?.note,
+      ?changes?.noteOf(result),
       if (consulted != null && !consulted.beforeIsKnown)
         _baselineBeforeNotKnown,
     ];

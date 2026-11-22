@@ -342,9 +342,14 @@ final class Gate {
           ? null
           : DeliveredRecord.of(SessionStore(project.root).read(session.id)),
     );
+    final decided = run.decided(
+      judged.engines,
+      input,
+      consulted: judged.consulted,
+    );
     return run.reported(
-      run.decided(judged.engines, input, consulted: judged.consulted),
-      notes: judged.notes,
+      decided,
+      notes: judged.notesOf(decided.outcome.result),
       warnings: [?changes?.warning],
     );
   }

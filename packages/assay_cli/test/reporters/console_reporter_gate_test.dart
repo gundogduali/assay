@@ -52,7 +52,7 @@ void main() {
         'the rules, baseline growth, the new suppressions, the '
         'configuration changes, the verdict and what to do next', () {
       expect(_reportOf(everything), '''
-assay gate * core * 1 rule * 1 changed file
+assay gate * core * 1 rule * 2 changed files
 
 lib/broken.dart                          [not judged * 1 compile error]
   x 3:15  invalid_assignment
@@ -254,7 +254,10 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
         style: ConsoleStyle.terminalWithoutColour,
       ).report(decideGate(everything).result);
 
-      expect(text, startsWith('assay gate · core · 1 rule · 1 changed file\n'));
+      expect(
+        text,
+        startsWith('assay gate · core · 1 rule · 2 changed files\n'),
+      );
       expect(
         text,
         contains('[not judged · 1 compile error · not a changed file]'),

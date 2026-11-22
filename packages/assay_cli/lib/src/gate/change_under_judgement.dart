@@ -5,7 +5,9 @@ import 'package:assay_cli/src/changes/paths_on_disk.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:assay_cli/src/gate/changed_files_origin.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
+import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:path/path.dart' as p;
 
@@ -197,33 +199,41 @@ final class ChangeUnderJudgement {
     );
   }
 
-  /// What a person is told of the changed files: where they came from, how
-  /// many there are, how many of them are judged, and what the rest is.
-  /// Every changed file is in exactly one of the counts. It closes with
-  /// the [separateRepositories], whose changes are in none of them.
-  String get note {
-    final all =
-        judged.length +
-        couldNotBeJudged.length +
-        excluded +
-        notDart +
-        withoutSource +
-        deleted.length;
-    final separate = _separateRepositoriesNote;
-    if (all == 0) return 'Changed files: $from. None changed.$separate';
-    final rest = [
+  /// What a person is told of the changed files once the gate has decided
+  /// with [result]: where they came from, how many there are, and how many
+  /// of them are judged and not judged.
+  ///
+  /// The counts are those of [result], under the names the first line of
+  /// its report and the message of the gate use: a changed file is one the
+  /// gate keeps, a Dart file that the configuration does not exclude, and
+  /// it is judged, or not judged because it does not compile or could not
+  /// be judged. What else the change holds is named after them, each file
+  /// by what it is. It closes with the [separateRepositories], whose
+  /// changes are in none of the counts.
+  String noteOf(AssayResult result) {
+    final kept = result.files.where((file) => file.changed);
+    final judgedNow = kept
+        .where((file) => file.status == FileStatus.judged)
+        .length;
+    final notJudgedNow = kept.length - judgedNow;
+    final others = [
       if (excluded > 0) '$excluded that the configuration excludes',
       if (notDart == 1) '1 that is no Dart file',
       if (notDart > 1) '$notDart that are no Dart files',
       if (withoutSource > 0)
         '$withoutSource in a directory that holds no source of the project',
       if (deleted.isNotEmpty) '${deleted.length} that the change deleted',
-      if (couldNotBeJudged.isNotEmpty)
-        '${couldNotBeJudged.length} that could not be judged',
     ];
-    return 'Changed files: $from. $all changed, ${judged.length} of them '
-        'judged: the Dart files that the configuration does not exclude.'
-        '${rest.isEmpty ? '' : ' The rest: ${rest.join(', ')}.'}$separate';
+    final separate = _separateRepositoriesNote;
+    if (kept.isEmpty && others.isEmpty) {
+      return 'Changed files: $from. None changed.$separate';
+    }
+    return 'Changed files: $from. '
+        '${ConsoleStyle.count(kept.length, 'changed file')}, $judgedNow '
+        'judged${notJudgedNow > 0 ? ', $notJudgedNow not judged' : ''}: the '
+        'Dart files that the configuration does not exclude.'
+        '${others.isEmpty ? '' : ' The other files of the change: ${others.join(', ')}.'}'
+        '$separate';
   }
 
   /// What a person is told of the [separateRepositories], as a sentence
