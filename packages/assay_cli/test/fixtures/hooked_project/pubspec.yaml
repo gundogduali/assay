@@ -1,0 +1,17 @@
+name: hooked_project
+description: >-
+  A fixture project for the three hooks of an agent, run as the settings of
+  a project wire them. It adopts the recommended preset and reaches assay as
+  a user's project does: assay_lints is its one development dependency, and
+  it names neither the rules and the plugin nor the command-line program.
+  It is clean apart from two blocking violations in a file that no session
+  changes, one of a rule of assay and one of an SDK lint. The tests copy it
+  to a temporary directory and play sessions of an agent in the copy.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

@@ -1,0 +1,4 @@
+# This fixture adopts the recommended preset through its development variant,
+# which loads assay's plugin by path. It sets nothing of its own: every rule,
+# every limit and every severity is the one the preset gives.
+include: ../../../../../development_variants/recommended.yaml
