@@ -23,9 +23,11 @@ ConfigurationMark? _markAfterObserving(String root, DateTime at) {
     projectRoot: root,
     session: 'session-1',
     by: SessionObserver.sessionStart,
-    configurationMark: markOf(root),
-    now: () => at,
-    git: hermeticGit,
+    means: ObservationMeans(
+      configurationMark: markOf(root),
+      now: () => at,
+      git: hermeticGit,
+    ),
   );
   return ConfigurationMark.of(SessionStore(root).read('session-1'));
 }

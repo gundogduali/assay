@@ -33,9 +33,43 @@ enum SessionObserver {
   final String key;
 }
 
+/// What the first observation of a session is taken with: how the
+/// configuration mark of the project is taken, the clock, how git is run,
+/// and who is told of a baseline file that cannot be read.
+@immutable
+final class ObservationMeans {
+  /// Creates the means of an observation. Unless given, [now] is the clock
+  /// of the machine, [git] is the git on the path, and nobody is told of a
+  /// baseline file that cannot be read.
+  const ObservationMeans({
+    required this.configurationMark,
+    this.now = DateTime.now,
+    this.git = const GitProgram(),
+    this.onUnreadableBaseline,
+  });
+
+  /// Takes the configuration mark of the project, from its options files
+  /// as they are now. It is asked only by a call that finds the session not
+  /// observed yet, so a later call reads no options file.
+  final ConfigurationMark Function() configurationMark;
+
+  /// Gives the time.
+  final DateTime Function() now;
+
+  /// How git is run.
+  final GitProgram git;
+
+  /// Is told why, by the call that takes the baseline mark, when the
+  /// baseline file cannot be read. That does not keep the session from
+  /// being observed: its baseline mark then says that the baseline is not
+  /// known.
+  final void Function(BaselineException failure)? onUnreadableBaseline;
+}
+
 /// Records that the session [session] of the project at the directory
-/// [projectRoot] is observed now by the hook [by], and returns what the
-/// per-session store holds of the moment it was first observed.
+/// [projectRoot] is observed now by the hook [by], with [means], and
+/// returns what the per-session store holds of the moment it was first
+/// observed.
 ///
 /// The first call for a session writes the time, the hook, the baseline
 /// mark and the configuration mark of the session ledger and, where the
@@ -52,41 +86,27 @@ enum SessionObserver {
 /// write here, so that whichever command sees the session first takes all
 /// of it.
 ///
-/// [configurationMark] takes the configuration mark of the project, from
-/// its options files as they are now. It is asked only by a call that
-/// finds the session not observed yet, so a later call reads no options
-/// file.
-///
-/// [now] gives the time, which is the clock's unless given, and [git] is
-/// how git is run. A baseline file that cannot be read does not keep the
-/// session from being observed: its baseline mark then says that the
-/// baseline is not known, and the call that takes the mark tells
-/// [onUnreadableBaseline] why.
-///
 /// Throws a [SessionStoreException] when the state of the session cannot
 /// be read.
 SessionObservation observeSession({
   required String projectRoot,
   required String session,
   required SessionObserver by,
-  required ConfigurationMark Function() configurationMark,
-  DateTime Function() now = DateTime.now,
-  GitProgram git = const GitProgram(),
-  void Function(BaselineException failure)? onUnreadableBaseline,
+  required ObservationMeans means,
 }) {
   final store = SessionStore(projectRoot);
   final seen = SessionObservation.of(store.read(session));
   if (seen != null) return seen;
   final observation = SessionObservation(
-    firstObserved: now().toUtc(),
+    firstObserved: means.now().toUtc(),
     firstObservedBy: by,
-    base: GitChangedFiles.of(projectRoot, git: git)?.base,
+    base: GitChangedFiles.of(projectRoot, git: means.git)?.base,
   );
   final mark = BaselineMark.taken(
     projectRoot,
-    onUnreadable: onUnreadableBaseline,
+    onUnreadable: means.onUnreadableBaseline,
   );
-  final configuration = configurationMark();
+  final configuration = means.configurationMark();
   // Another command can have observed the session since it was read; the
   // state inside the write is the one that counts.
   final state = store.update(

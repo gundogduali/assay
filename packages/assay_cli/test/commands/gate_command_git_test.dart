@@ -220,11 +220,13 @@ void main() {
         ..commit('With a submodule');
       observeSession(
         projectRoot: repository.root,
-        configurationMark: markOf(repository.root),
         session: _session,
         by: SessionObserver.sessionStart,
-        now: () => theDayOfTheGate,
-        git: hermeticGit,
+        means: ObservationMeans(
+          configurationMark: markOf(repository.root),
+          now: () => theDayOfTheGate,
+          git: hermeticGit,
+        ),
       );
       submodule.write('inner.dart', assertion);
       const note =
@@ -381,14 +383,16 @@ void main() {
       repository.write('lib/changing.dart', assertion);
       recordFileTouch(
         projectRoot: repository.root,
-        configurationMark: markOf(repository.root),
         touch: FileTouch(
           session: _session,
           file: p.join(repository.root, 'lib', 'changing.dart'),
           change: const FileWritten(existedBefore: true),
         ),
-        now: () => theDayOfTheGate,
-        git: const GitProgram(executable: 'no-such-git-program'),
+        means: ObservationMeans(
+          configurationMark: markOf(repository.root),
+          now: () => theDayOfTheGate,
+          git: const GitProgram(executable: 'no-such-git-program'),
+        ),
       );
       final where = p.join(repository.root, '.git');
 
@@ -430,14 +434,16 @@ void main() {
       // file with nothing in it that fails.
       recordFileTouch(
         projectRoot: repository.root,
-        configurationMark: markOf(repository.root),
         touch: FileTouch(
           session: _session,
           file: p.join(repository.root, 'lib', 'clean.dart'),
           change: const FileWritten(existedBefore: true),
         ),
-        now: () => theDayOfTheGate,
-        git: hermeticGit,
+        means: ObservationMeans(
+          configurationMark: markOf(repository.root),
+          now: () => theDayOfTheGate,
+          git: hermeticGit,
+        ),
       );
       // A violation the ledger does not see, and git would.
       repository.write('lib/changing.dart', assertion);

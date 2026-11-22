@@ -13,14 +13,16 @@ const _session = 'session-1';
 /// forward slashes.
 void _record(String root, String path, FileChange change) => recordFileTouch(
   projectRoot: root,
-  configurationMark: markOf(root),
   touch: FileTouch(
     session: _session,
     file: p.joinAll([root, ...p.posix.split(path)]),
     change: change,
   ),
-  now: () => DateTime.utc(2026, 11, 22, 10),
-  git: hermeticGit,
+  means: ObservationMeans(
+    configurationMark: markOf(root),
+    now: () => DateTime.utc(2026, 11, 22, 10),
+    git: hermeticGit,
+  ),
 );
 
 /// The source of changed files that is the session ledger of [_session] in
@@ -62,10 +64,12 @@ void main() {
       writeFile(root, 'lib/a.dart', 'int a = 1;\n');
       observeSession(
         projectRoot: root,
-        configurationMark: markOf(root),
         session: 'observed',
         by: SessionObserver.sessionStart,
-        git: hermeticGit,
+        means: ObservationMeans(
+          configurationMark: markOf(root),
+          git: hermeticGit,
+        ),
       );
 
       expect(
@@ -180,10 +184,12 @@ void main() {
       for (final root in [none, unreadable]) {
         observeSession(
           projectRoot: root,
-          configurationMark: markOf(root),
           session: _session,
           by: SessionObserver.sessionStart,
-          git: hermeticGit,
+          means: ObservationMeans(
+            configurationMark: markOf(root),
+            git: hermeticGit,
+          ),
         );
       }
 

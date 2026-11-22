@@ -60,14 +60,16 @@ String _absolute(String root, String file) =>
 /// [change], as the hook after an edit does.
 void _record(String root, String file, FileChange change) => recordFileTouch(
   projectRoot: root,
-  configurationMark: markOf(root),
   touch: FileTouch(
     session: _session,
     file: _absolute(root, file),
     change: change,
   ),
-  now: () => theDayOfTheGate,
-  git: hermeticGit,
+  means: ObservationMeans(
+    configurationMark: markOf(root),
+    now: () => theDayOfTheGate,
+    git: hermeticGit,
+  ),
 );
 
 /// The agent puts [after] where [before] stands in the file of the project

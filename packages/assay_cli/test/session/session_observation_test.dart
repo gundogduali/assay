@@ -23,11 +23,13 @@ SessionObservation _observe(
   SessionObserver by = SessionObserver.sessionStart,
 }) => observeSession(
   projectRoot: root,
-  configurationMark: markOf(root),
   session: session,
   by: by,
-  now: () => at,
-  git: hermeticGit,
+  means: ObservationMeans(
+    configurationMark: markOf(root),
+    now: () => at,
+    git: hermeticGit,
+  ),
 );
 
 /// Every file below [root] outside the repository's own directory, by its

@@ -126,11 +126,13 @@ void main() {
         ..commit();
       observeSession(
         projectRoot: root,
-        configurationMark: markOf(root),
         session: _session,
         by: SessionObserver.sessionStart,
-        now: () => theDayOfTheGate,
-        git: hermeticGit,
+        means: ObservationMeans(
+          configurationMark: markOf(root),
+          now: () => theDayOfTheGate,
+          git: hermeticGit,
+        ),
       );
       File(
         p.join(repository.root, 'lib', 'latin.dart'),

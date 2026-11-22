@@ -45,10 +45,12 @@ void _record(
   String session = _session,
 }) => recordFileTouch(
   projectRoot: root,
-  configurationMark: markOf(root),
   touch: FileTouch(session: session, file: file, change: change),
-  now: () => at ?? _first,
-  git: hermeticGit,
+  means: ObservationMeans(
+    configurationMark: markOf(root),
+    now: () => at ?? _first,
+    git: hermeticGit,
+  ),
 );
 
 /// The session ledger of the session [session] of the project at [root].

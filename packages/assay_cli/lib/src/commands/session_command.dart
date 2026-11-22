@@ -119,14 +119,16 @@ final class _StartCommand extends Command<int> {
       by: start.opens
           ? SessionObserver.sessionStart
           : SessionObserver.sessionContinued,
-      configurationMark: () =>
-          ConfigurationMark.taken(project, _environment.rules),
-      now: _environment.now,
-      git: _environment.git,
-      onUnreadableBaseline: (failure) => log.add(
-        _command,
-        'The baseline mark of the session `${start.session}` says that '
-        'the baseline is not known. ${failure.message}',
+      means: ObservationMeans(
+        configurationMark: () =>
+            ConfigurationMark.taken(project, _environment.rules),
+        now: _environment.now,
+        git: _environment.git,
+        onUnreadableBaseline: (failure) => log.add(
+          _command,
+          'The baseline mark of the session `${start.session}` says that '
+          'the baseline is not known. ${failure.message}',
+        ),
       ),
     );
     keepHouse(

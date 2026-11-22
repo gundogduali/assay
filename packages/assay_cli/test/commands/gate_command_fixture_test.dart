@@ -218,14 +218,16 @@ void _agentWrites(String root, String file, String content) {
   writeFile(root, file, content);
   recordFileTouch(
     projectRoot: root,
-    configurationMark: markOf(root),
     touch: FileTouch(
       session: _session,
       file: p.join(root, p.joinAll(p.posix.split(file))),
       change: FileWritten(existedBefore: existedBefore),
     ),
-    now: () => theDayOfTheGate,
-    git: hermeticGit,
+    means: ObservationMeans(
+      configurationMark: markOf(root),
+      now: () => theDayOfTheGate,
+      git: hermeticGit,
+    ),
   );
 }
 

@@ -168,11 +168,13 @@ SessionObservation observe(
   DateTime? at,
 }) => observeSession(
   projectRoot: root,
-  configurationMark: markOf(root),
   session: session,
   by: SessionObserver.sessionStart,
-  now: () => at ?? theDayOfTheGate,
-  git: hermeticGit,
+  means: ObservationMeans(
+    configurationMark: markOf(root),
+    now: () => at ?? theDayOfTheGate,
+    git: hermeticGit,
+  ),
 );
 
 /// The input Claude Code gives a hook of its event `Stop`, at turn end, in

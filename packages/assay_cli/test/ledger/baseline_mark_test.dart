@@ -29,12 +29,14 @@ BaselineMark? _markAfterObserving(
 }) {
   observeSession(
     projectRoot: root,
-    configurationMark: markOf(root),
     session: 'session-1',
     by: SessionObserver.sessionStart,
-    now: () => at,
-    git: hermeticGit,
-    onUnreadableBaseline: onUnreadableBaseline,
+    means: ObservationMeans(
+      configurationMark: markOf(root),
+      now: () => at,
+      git: hermeticGit,
+      onUnreadableBaseline: onUnreadableBaseline,
+    ),
   );
   return BaselineMark.of(SessionStore(root).read('session-1'));
 }

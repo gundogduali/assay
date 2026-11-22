@@ -7,6 +7,7 @@ import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/ledger/ledger_record.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/session/hook_log.dart';
+import 'package:assay_cli/src/session/session_observation.dart';
 
 /// `ledger`: the command on the session ledger, `record`.
 final class LedgerCommand extends Command<int> {
@@ -89,13 +90,15 @@ final class _RecordCommand extends Command<int> {
       recordFileTouch(
         projectRoot: _environment.workingDirectory,
         touch: touch,
-        configurationMark: () =>
-            ConfigurationMark.taken(project, _environment.rules),
-        now: _environment.now,
-        git: _environment.git,
-        onUnreadableBaseline: (failure) => _log(
-          'The baseline mark of the session `${touch.session}` says that '
-          'the baseline is not known. ${failure.message}',
+        means: ObservationMeans(
+          configurationMark: () =>
+              ConfigurationMark.taken(project, _environment.rules),
+          now: _environment.now,
+          git: _environment.git,
+          onUnreadableBaseline: (failure) => _log(
+            'The baseline mark of the session `${touch.session}` says that '
+            'the baseline is not known. ${failure.message}',
+          ),
         ),
       );
     } on FormatException catch (exception) {

@@ -51,14 +51,16 @@ Future<String> _project([Map<String, String> files = const {}]) async {
 void _touch(String root, String file, {String session = _session}) {
   recordFileTouch(
     projectRoot: root,
-    configurationMark: markOf(root),
     touch: FileTouch(
       session: session,
       file: p.joinAll([root, ...p.posix.split(file)]),
       change: const FileWritten(existedBefore: true),
     ),
-    now: () => theDayOfTheGate,
-    git: hermeticGit,
+    means: ObservationMeans(
+      configurationMark: markOf(root),
+      now: () => theDayOfTheGate,
+      git: hermeticGit,
+    ),
   );
 }
 

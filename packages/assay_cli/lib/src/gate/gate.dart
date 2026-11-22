@@ -244,9 +244,11 @@ final class Gate {
             projectRoot: project.root,
             session: judged,
             by: SessionObserver.turnEnd,
-            configurationMark: () => ConfigurationMark.taken(project, rules),
-            now: now,
-            git: git,
+            means: ObservationMeans(
+              configurationMark: () => ConfigurationMark.taken(project, rules),
+              now: now,
+              git: git,
+            ),
           )
         // A run by hand starts no session: one that it named and that no
         // hook has observed would be a session with no change in it, which

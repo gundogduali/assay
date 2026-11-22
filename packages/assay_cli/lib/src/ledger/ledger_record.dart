@@ -1,10 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:assay_cli/src/baseline/baseline.dart';
-import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
-import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/ledger/file_touch.dart';
 import 'package:assay_cli/src/ledger/session_ledger.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
@@ -26,30 +23,22 @@ import 'package:path/path.dart' as p;
 /// does the touch of a file outside the project.
 ///
 /// Nothing is analysed: a Dart file is read for its suppression comments
-/// at most, and the options files are read for the configuration mark, by
-/// [configurationMark], when this call is the one that first observes the
-/// session. [now] gives the time, which is the clock's unless given, [git]
-/// is how git is run, and [onUnreadableBaseline] is told why when this call
-/// takes the baseline mark and the baseline file cannot be read.
+/// at most, and the options files are read for the configuration mark, as
+/// [means] takes it, when this call is the one that first observes the
+/// session. The time of the touch is the one [means] gives.
 ///
 /// Throws a [SessionStoreException] when the state of the session cannot
 /// be read; it is then left as it is.
 void recordFileTouch({
   required String projectRoot,
   required FileTouch touch,
-  required ConfigurationMark Function() configurationMark,
-  DateTime Function() now = DateTime.now,
-  GitProgram git = const GitProgram(),
-  void Function(BaselineException failure)? onUnreadableBaseline,
+  required ObservationMeans means,
 }) {
   observeSession(
     projectRoot: projectRoot,
     session: touch.session,
     by: SessionObserver.afterEdit,
-    configurationMark: configurationMark,
-    now: now,
-    git: git,
-    onUnreadableBaseline: onUnreadableBaseline,
+    means: means,
   );
   final root = _behindLinks(projectRoot);
   final file = _behindLinksAbove(p.normalize(p.join(root, touch.file)));
@@ -67,7 +56,7 @@ void recordFileTouch({
         .touching(
           TouchedFile(
             path: path,
-            firstTouched: now(),
+            firstTouched: means.now(),
             existedBefore: existedBefore,
             suppressionsBefore: !existedBefore || p.extension(path) != '.dart'
                 ? const []

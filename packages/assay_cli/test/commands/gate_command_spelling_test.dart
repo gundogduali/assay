@@ -42,11 +42,13 @@ Future<ThrowawayRepository> _repository(Map<String, String> files) async {
   final repository = ThrowawayRepository.at(root)..commit();
   observeSession(
     projectRoot: root,
-    configurationMark: markOf(root),
     session: _session,
     by: SessionObserver.sessionStart,
-    now: () => theDayOfTheGate,
-    git: hermeticGit,
+    means: ObservationMeans(
+      configurationMark: markOf(root),
+      now: () => theDayOfTheGate,
+      git: hermeticGit,
+    ),
   );
   return repository;
 }

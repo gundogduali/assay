@@ -47,14 +47,16 @@ void _touch(
   final path = p.joinAll([root, ...p.posix.split(file)]);
   recordFileTouch(
     projectRoot: root,
-    configurationMark: markOf(root),
     touch: FileTouch(
       session: session,
       file: path,
       change: const FileWritten(existedBefore: true),
     ),
-    now: () => at ?? theDayOfTheGate,
-    git: hermeticGit,
+    means: ObservationMeans(
+      configurationMark: markOf(root),
+      now: () => at ?? theDayOfTheGate,
+      git: hermeticGit,
+    ),
   );
 }
 
