@@ -426,6 +426,53 @@ options/shared.yaml
 
 Full report: .dart_tool/assay/reports/gate-changed.txt''');
     });
+
+    test('says to fetch the packages, and with which commands, where the '
+        'configuration is in error because the package of the presets '
+        'cannot be resolved: there is nothing to correct in a file', () {
+      const presetNotRead = ResultConfigurationError(
+        file: 'analysis_options.yaml',
+        key: 'include',
+        message: 'The file `package:assay_lints/core.yaml` cannot be read.',
+      );
+      GateMessage messageOf(ResultScope scope) => decideGate(
+        gateInput(
+          scope: scope,
+          analysisConfigurationErrors: const [presetNotRead],
+          packagesNotFetched: true,
+        ),
+      ).message;
+
+      final atTurnEnd = messageOf(ResultScope.changed).text.split('\n');
+      final ofProject = messageOf(ResultScope.project).text.split('\n');
+
+      expect(
+        atTurnEnd.first,
+        'assay gate: FAIL - scope: changed files - 1 configuration error, '
+        'nothing is judged reliably',
+      );
+      expect(
+        atTurnEnd[1],
+        'Next: fetch the packages of the project with `flutter pub get` or '
+        '`dart pub get` (the package `assay_lints`, which holds the '
+        'presets, cannot be resolved). The gate judges again when the turn '
+        'ends.',
+      );
+      expect(
+        ofProject[1],
+        'Next: fetch the packages of the project with `flutter pub get` or '
+        '`dart pub get` (the package `assay_lints`, which holds the '
+        'presets, cannot be resolved), then run `assay gate` again.',
+      );
+      expect(
+        atTurnEnd,
+        containsAllInOrder([
+          'Configuration errors (1)',
+          'analysis_options.yaml: include',
+          '  The file `package:assay_lints/core.yaml` cannot be read.',
+        ]),
+      );
+    });
   });
 
   group('the message of the project judgement', () {

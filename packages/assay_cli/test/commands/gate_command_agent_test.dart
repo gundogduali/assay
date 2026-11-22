@@ -261,6 +261,76 @@ void main() {
     });
   });
 
+  group('gate --agent claude-code, where the packages of the project are '
+      'not fetched, as after `flutter clean`, fails on the configuration '
+      'error and says how to put it right:', () {
+    const fetchThePackages =
+        'Next: fetch the packages of the project with `flutter pub get` or '
+        '`dart pub get` (the package `assay_lints`, which holds the '
+        'presets, cannot be resolved). The gate judges again when the turn '
+        'ends.';
+
+    test('with no package configuration at all', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+      Directory(p.join(root, '.dart_tool')).deleteSync(recursive: true);
+      final analysis = RecordedRuns(stdout: reportOf(const []));
+
+      final run = await _hook(root, analysis: analysis);
+
+      expect(run.exitCode, 0);
+      final reason = _reasonOf(run).split('\n');
+      expect(
+        reason.first,
+        'assay gate: FAIL - scope: changed files - 1 configuration error, '
+        'nothing is judged reliably',
+      );
+      expect(reason[1], fetchThePackages);
+      expect(
+        reason,
+        containsAllInOrder([
+          'analysis_options.yaml: include',
+          '  The file `package:assay_lints/core.yaml` cannot be read.',
+        ]),
+      );
+      expect(analysis.calls, isEmpty);
+    });
+
+    test('with a package configuration that does not hold the package of '
+        'the presets', () async {
+      final root = await _project({
+        '.dart_tool/package_config.json': jsonEncode({
+          'configVersion': 2,
+          'packages': [
+            {
+              'name': 'temporary_project',
+              'rootUri': '../',
+              'packageUri': 'lib/',
+              'languageVersion': '3.11',
+            },
+          ],
+        }),
+      });
+
+      final run = await _hook(root);
+
+      expect(_reasonOf(run).split('\n')[1], fetchThePackages);
+    });
+
+    test('and says to correct the configuration where the package is '
+        'resolved and another file cannot be read', () async {
+      final root = await _project({
+        'analysis_options.yaml': 'include: no_such_options.yaml\n',
+      });
+
+      expect(
+        _reasonOf(await _hook(root)).split('\n')[1],
+        'Next: correct the configuration errors. The gate judges again '
+        'when the turn ends.',
+      );
+    });
+  });
+
   group('gate --agent claude-code, when the gate could not run, lets the '
       'agent stop, hands it nothing and shows the person why nothing was '
       'judged:', () {

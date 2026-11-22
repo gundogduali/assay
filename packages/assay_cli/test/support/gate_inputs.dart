@@ -26,6 +26,7 @@ GateInput gateInput({
   GateBaseline? baseline,
   WholeProjectResults? wholeProject,
   List<ResultConfigurationError> configurationErrors = const [],
+  bool packagesNotFetched = false,
   DeliveredRecord? delivered,
 }) => GateInput(
   scope: scope,
@@ -44,6 +45,7 @@ GateInput gateInput({
   baseline: baseline,
   wholeProject: wholeProject ?? WholeProjectResults.none,
   configurationErrors: configurationErrors,
+  packagesNotFetched: packagesNotFetched,
   delivered: delivered ?? DeliveredRecord.empty,
   reportPath: reportPath,
 );

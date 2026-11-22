@@ -79,6 +79,7 @@ final class Gate {
         scope: ResultScope.project,
         analysis: analysis,
         reportPath: GateReports.pathOf(scope: ResultScope.project),
+        packagesNotFetched: _packagesNotFetched(project, configuration),
         // No baseline is given: the gate does not consult the baseline
         // yet, so every blocking violation fails the project judgement,
         // also one that the baseline file of the project holds. What the
@@ -169,6 +170,7 @@ final class Gate {
         ),
         changedFiles: [...?changes?.judged, ...?changes?.couldNotBeJudged],
         newSuppressions: newSuppressions,
+        packagesNotFetched: _packagesNotFetched(project, configuration),
         // Two parts of the judgement at turn end are not found yet, and
         // each goes in here once it is. The changes the change made to the
         // configuration, as `configurationChanges`: the options file
@@ -187,6 +189,22 @@ final class Gate {
     }
     return run;
   }
+
+  /// Whether [configuration], the configuration of [project], is in error
+  /// because the packages of the project are not fetched: an options file
+  /// it includes cannot be read, and the project has no package
+  /// `assay_lints`, which holds the presets, among its packages. That is
+  /// so where the project has no package configuration, as after `flutter
+  /// clean` and in a fresh checkout, and where the package configuration
+  /// is older than the adoption of the preset.
+  static bool _packagesNotFetched(
+    Project project,
+    Configuration configuration,
+  ) =>
+      configuration.errors.any(
+        (error) => error.kind == ConfigurationErrorKind.invalidInclude,
+      ) &&
+      project.pathOf(Preset.core.address) == null;
 
   /// The changed files of the change under judgement in [project], and
   /// which of them the gate judges under [configuration].

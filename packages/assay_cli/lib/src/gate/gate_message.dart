@@ -15,6 +15,7 @@ final class GateMessageParts {
     required this.failedBecause,
     required this.configurationErrors,
     required this.files,
+    this.packagesNotFetched = false,
     required this.compileErrors,
     required this.violations,
     required this.inBaseline,
@@ -33,6 +34,10 @@ final class GateMessageParts {
 
   /// Every configuration error.
   final List<ResultConfigurationError> configurationErrors;
+
+  /// Whether the configuration is in error because the packages of the
+  /// project are not fetched, so that what to do next is to fetch them.
+  final bool packagesNotFetched;
 
   /// The files of the result, each with its status and whether it is a
   /// changed file.
@@ -204,7 +209,14 @@ final class _Composer {
     ];
     final steps = [
       if (reasons.contains(FailureReason.configurationError))
-        'correct the configuration errors',
+        parts.packagesNotFetched
+            // Nothing in a file of the project is wrong, and neither
+            // `flutter clean` nor a fresh checkout leaves a trace that the
+            // errors below would name.
+            ? 'fetch the packages of the project with `flutter pub get` or '
+                  '`dart pub get` (the package `${Preset.package}`, which '
+                  'holds the presets, cannot be resolved)'
+            : 'correct the configuration errors',
       if (toFix.isNotEmpty) 'fix ${toFix.join(' and ')}',
       if (reasons.contains(FailureReason.baselineGrowth))
         'remove the entries added to the baseline',

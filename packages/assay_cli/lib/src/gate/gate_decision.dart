@@ -72,6 +72,7 @@ final class GateInput {
     this.baseline,
     WholeProjectResults? wholeProject,
     Iterable<ResultConfigurationError> configurationErrors = const [],
+    this.packagesNotFetched = false,
     DeliveredRecord? delivered,
   }) : changedFiles = Set.unmodifiable(changedFiles),
        newSuppressions = List.unmodifiable(newSuppressions),
@@ -127,6 +128,13 @@ final class GateInput {
   /// such as a baseline file that cannot be read. Those of the
   /// configuration of [analysis] count as well.
   final List<ResultConfigurationError> configurationErrors;
+
+  /// Whether the configuration is in error because the packages of the
+  /// project are not fetched: the package that holds the presets cannot be
+  /// resolved, so the preset the project adopts cannot be read. The message
+  /// then says to fetch them, where it would say to correct the
+  /// configuration; the gate fails on the configuration error all the same.
+  final bool packagesNotFetched;
 
   /// The session's record of what earlier gate runs delivered.
   final DeliveredRecord delivered;
@@ -215,6 +223,7 @@ GateOutcome decideGate(GateInput input) {
       scope: input.scope,
       failedBecause: failedBecause,
       configurationErrors: configurationErrors,
+      packagesNotFetched: input.packagesNotFetched,
       files: judged.files,
       compileErrors: judged.compileErrors,
       violations: judged.violations,
