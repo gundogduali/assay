@@ -1,0 +1,5 @@
+# This fixture adopts the core preset through its development variant, which
+# loads assay's plugin by path. The analysis server resolves the plugin in a
+# resolution of its own, apart from the one of this project, which holds
+# another version of the analyzer package.
+include: ../../../../../development_variants/core.yaml

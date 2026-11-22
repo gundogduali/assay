@@ -418,11 +418,17 @@ void main() {
           reason: fixture.path,
         );
         // A fixture that uses Flutter takes its stand-in package by path.
+        // One fixture is a project on another version of the analyzer
+        // package than the plugin of assay accepts.
+        final onAnotherAnalyzer =
+            p.basename(fixture.parent.path) == 'other_analyzer_project';
         expect(
           (pubspec as YamlMap)['dependencies'] ?? const <String, Object?>{},
-          anyOf(isEmpty, {
-            'flutter': {'path': '../stand_in_packages/flutter'},
-          }),
+          onAnotherAnalyzer
+              ? {'analyzer': '^10.0.0'}
+              : anyOf(isEmpty, {
+                  'flutter': {'path': '../stand_in_packages/flutter'},
+                }),
           reason: fixture.path,
         );
         expect(

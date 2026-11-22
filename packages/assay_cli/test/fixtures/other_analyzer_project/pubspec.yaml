@@ -1,0 +1,20 @@
+name: other_analyzer_project
+description: >-
+  A fixture project that depends on a version of the analyzer package which
+  the plugin of assay does not accept. It has one violation of a blocking
+  rule, and is judged by the real standard analysis command and by the real
+  command-line program.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+# The plugin of assay needs the analyzer package in a version of 14. This
+# project needs it in a version of 10, as a project does whose code
+# generator has not moved on yet.
+dependencies:
+  analyzer: ^10.0.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints
