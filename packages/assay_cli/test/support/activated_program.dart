@@ -1,0 +1,241 @@
+/// The command-line program as a person gets it: activated once, into a pub
+/// cache, and then called as the bare command `assay`.
+///
+/// The pub cache is a throwaway one in a temporary directory. The pub cache
+/// of the machine is never written to: every call here names the throwaway
+/// one through the environment variable `PUB_CACHE`.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
+
+import 'fixtures.dart';
+
+/// What one run of the activated program gave: its exit code, what the
+/// program itself wrote on standard output and on standard error, and in
+/// [pub] the lines that the Dart tool wrote on standard output before it
+/// started the program.
+///
+/// A program that is activated from a path is started through
+/// `dart pub global run` at every call, and that command resolves the
+/// packages of the program first and says so on standard output. A program
+/// activated from the package repository is started from a snapshot, with
+/// no such lines. So what the program wrote is [out], and what a person
+/// who activated from a path sees on standard output is [pub] and then
+/// [out].
+typedef ActivatedRun = ({int exitCode, String out, String err, String pub});
+
+/// How long one call of the Dart tool or of the activated program may take
+/// before it is stopped: the first call compiles the program.
+const _limit = Duration(minutes: 4);
+
+/// Activates the program of this workspace into a throwaway pub cache, as
+/// `dart pub global activate --source path` does, and returns it. The pub
+/// cache and everything else this creates is deleted when the tests of the
+/// group, or the test, that asked for it are over.
+///
+/// It is called once for the tests that share the program, in a
+/// `setUpAll`: it fetches the packages the program depends on from the
+/// package repository into the throwaway pub cache, which takes a few
+/// seconds and needs the network.
+///
+/// What is activated is a copy of the workspace in a temporary directory,
+/// which holds its packages as this checkout has them, and not the
+/// checkout itself. Activation from a path resolves the packages of the
+/// workspace it is given against the pub cache it is given, and writes the
+/// package configuration of that workspace anew: of the checkout itself it
+/// would leave a package configuration that points into the throwaway pub
+/// cache, for every test that runs beside this one and after it.
+Future<ActivatedProgram> activateProgram() async {
+  final temporary = Directory(
+    Directory.systemTemp
+        .createTempSync('assay_activated_')
+        .resolveSymbolicLinksSync(),
+  );
+  addTearDown(() => temporary.deleteSync(recursive: true));
+  final workspace = p.join(temporary.path, 'workspace');
+  final pubCache = p.join(temporary.path, 'pub_cache');
+  Directory(pubCache).createSync();
+  _copyWorkspaceTo(workspace);
+
+  final program = ActivatedProgram._(pubCache);
+  final activation = await program._start(Platform.resolvedExecutable, [
+    'pub',
+    'global',
+    'activate',
+    '--source',
+    'path',
+    p.join(workspace, 'packages', 'assay_cli'),
+  ], workingDirectory: temporary.path);
+  if (activation.exitCode != 0) {
+    fail(
+      'The program could not be activated from its path (exit code '
+      '${activation.exitCode}):\n${activation.out}\n${activation.err}',
+    );
+  }
+  return program;
+}
+
+/// Copies what the packages of this workspace are made of to [target]: the
+/// pubspec and the lockfile of the workspace, and of each of its packages
+/// the pubspec, the libraries and the programs. The versions the lockfile
+/// names are the ones the copy resolves to.
+void _copyWorkspaceTo(String target) {
+  final root = workspaceRoot();
+  final pubspec = File(p.join(root, 'pubspec.yaml')).readAsStringSync();
+  final members = switch (loadYaml(pubspec)) {
+    {'workspace': final List<Object?> members} => members.cast<String>(),
+    _ => throw StateError('The workspace names no packages.'),
+  };
+  void copy(String path) {
+    final from = p.join(root, path);
+    final to = p.join(target, path);
+    if (FileSystemEntity.isDirectorySync(from)) {
+      for (final entity in Directory(from).listSync(recursive: true)) {
+        if (entity is File) copy(p.relative(entity.path, from: root));
+      }
+    } else if (FileSystemEntity.isFileSync(from)) {
+      File(to).parent.createSync(recursive: true);
+      File(from).copySync(to);
+    }
+  }
+
+  ['pubspec.yaml', 'pubspec.lock'].forEach(copy);
+  for (final member in members) {
+    for (final part in ['pubspec.yaml', 'lib', 'bin']) {
+      copy(p.joinAll([...p.posix.split(member), part]));
+    }
+  }
+}
+
+/// The program, activated into a pub cache of its own.
+final class ActivatedProgram {
+  ActivatedProgram._(this.pubCache);
+
+  /// The throwaway pub cache the program is activated into.
+  final String pubCache;
+
+  /// The directory of activated programs of [pubCache], which holds the
+  /// command `assay`.
+  String get bin => p.join(pubCache, 'bin');
+
+  /// The command `assay` as the activation installed it.
+  File get command =>
+      File(p.join(bin, Platform.isWindows ? 'assay.bat' : 'assay'));
+
+  /// The environment in which the bare command `assay` is the activated
+  /// program: with [pubCache] as the pub cache, and with a PATH that
+  /// starts with [bin] and with the Dart SDK that runs the tests, and
+  /// holds no other directory with a command of that name. It is added to
+  /// the environment of the test, and is what a shell that runs a hook
+  /// command needs as well.
+  Map<String, String> get environment {
+    final separator = Platform.isWindows ? ';' : ':';
+    bool holdsAnother(String directory) => [
+      'assay',
+      'assay.bat',
+    ].any((name) => File(p.join(directory, name)).existsSync());
+    return {
+      'PUB_CACHE': pubCache,
+      'PATH': [
+        bin,
+        p.dirname(Platform.resolvedExecutable),
+        ...?Platform.environment['PATH']
+            ?.split(separator)
+            .where((entry) => entry.isNotEmpty && !holdsAnother(entry)),
+      ].join(separator),
+    };
+  }
+
+  /// Runs the bare command `assay` with [arguments] in [workingDirectory],
+  /// through a shell that finds it on the PATH, as a person's shell and
+  /// the shell of a hook do. [input] is what it reads on standard input.
+  Future<ActivatedRun> run(
+    List<String> arguments, {
+    required String workingDirectory,
+    String input = '',
+  }) => Platform.isWindows
+      ? _start(
+          'cmd',
+          ['/c', 'assay', ...arguments],
+          workingDirectory: workingDirectory,
+          input: input,
+        )
+      : _start(
+          '/bin/sh',
+          ['-c', r'exec assay "$@"', 'sh', ...arguments],
+          workingDirectory: workingDirectory,
+          input: input,
+        );
+
+  /// Runs the program with [arguments] in [workingDirectory] the other
+  /// way a person can: `dart pub global run assay_cli:assay`, which needs
+  /// no directory on the PATH but the one of the Dart SDK.
+  Future<ActivatedRun> runThroughPub(
+    List<String> arguments, {
+    required String workingDirectory,
+    String input = '',
+  }) => _start(
+    Platform.resolvedExecutable,
+    ['pub', 'global', 'run', 'assay_cli:assay', ...arguments],
+    workingDirectory: workingDirectory,
+    input: input,
+  );
+
+  Future<ActivatedRun> _start(
+    String executable,
+    List<String> arguments, {
+    required String workingDirectory,
+    String input = '',
+  }) async {
+    final process = await Process.start(
+      executable,
+      arguments,
+      workingDirectory: workingDirectory,
+      environment: environment,
+    );
+    final out = process.stdout.transform(utf8.decoder).join();
+    final err = process.stderr.transform(utf8.decoder).join();
+    process.stdin.write(input);
+    await process.stdin.close().catchError((Object _) {});
+    final exitCode = await process.exitCode.timeout(
+      _limit,
+      onTimeout: () {
+        process.kill(ProcessSignal.sigkill);
+        fail(
+          '`$executable ${arguments.join(' ')}` did not end within '
+          '${_limit.inMinutes} minutes, and was stopped.',
+        );
+      },
+    );
+    final written = await out;
+    final pub = _linesOfPub.matchAsPrefix(written)?.group(0) ?? '';
+    return (
+      exitCode: exitCode,
+      out: written.substring(pub.length),
+      err: await err,
+      pub: pub,
+    );
+  }
+
+  /// What `dart pub global run` writes on standard output before it starts
+  /// a program that was activated from a path: that it resolves the
+  /// packages of the program, the packages that have a newer version, and
+  /// what the resolution changed.
+  static final _linesOfPub = RegExp(
+    r'(?:Resolving dependencies(?: in `[^`\n]*`)?\.\.\.\r?\n'
+    r'(?:Downloading packages\.\.\.\r?\n)?'
+    r'(?:[ +>!<*-] .*\r?\n)*'
+    r'(?:Got dependencies|No dependencies would change|Changed \d+ '
+    r'dependenc(?:y|ies))(?: in `[^`\n]*`)?[.!]\r?\n'
+    r'(?:\d+ packages? ha(?:s|ve) newer versions incompatible with '
+    r'dependency constraints\.\r?\n'
+    r'Try `dart pub outdated` for more information\.\r?\n)?'
+    r'|Building package executable\.\.\.\r?\n'
+    r'|Built [^\n]*\r?\n)*',
+  );
+}

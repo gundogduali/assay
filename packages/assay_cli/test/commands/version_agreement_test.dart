@@ -341,6 +341,20 @@ void main() {
     );
   });
 
+  test('the package declares the executable `assay`, so that activating it '
+      'installs the bare command of that name', () {
+    final pubspec = loadYaml(
+      File(p.join(packageRoot(), 'pubspec.yaml')).readAsStringSync(),
+    );
+
+    expect(pubspec, containsPair('name', 'assay_cli'));
+    expect(pubspec, containsPair('executables', {'assay': null}));
+    expect(
+      File(p.join(packageRoot(), 'bin', 'assay.dart')).existsSync(),
+      isTrue,
+    );
+  });
+
   group('the version of assay_lints a project resolves', () {
     test('is the one in the pubspec of the assay_lints package among its '
         'packages', () async {
