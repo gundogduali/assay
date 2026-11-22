@@ -432,7 +432,7 @@ Widget body() => Center(child: SizedBox(child: Text('a')));
     test('anything in a package that does not use Flutter', () async {
       await inAnalyzerHost(
         rule,
-        usesFlutter: false,
+        against: const ResolvedAgainst(usesFlutter: false),
         parameters: const SetRuleParameters(values: {'max': 1}),
         (host) => host.assertViolations('''
 class Widget {

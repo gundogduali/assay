@@ -429,7 +429,7 @@ Widget tags() => ListView(shrinkWrap: true);
     test('anything in a package that does not use Flutter', () async {
       await inAnalyzerHost(
         rule,
-        usesFlutter: false,
+        against: const ResolvedAgainst(usesFlutter: false),
         (host) => host.assertViolations('''
 class Widget {
   const Widget();

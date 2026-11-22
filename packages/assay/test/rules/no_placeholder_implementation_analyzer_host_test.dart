@@ -38,7 +38,7 @@ class UnimplementedError extends Error implements UnsupportedError {
     rule,
     (host) => host.assertViolations(source, places),
     parameters: SetRuleParameters(values: parameters),
-    coreDeclarations: unimplementedError,
+    against: const ResolvedAgainst(coreDeclarations: unimplementedError),
   );
 
   const thrown = 'throw UnimplementedError()';
@@ -57,7 +57,7 @@ int parse(String text) => throw UnimplementedError();
         final diagnostic = host.result.diagnostics.single;
         expect(diagnostic.message, rule.message);
         expect(diagnostic.correctionMessage, rule.howToFix);
-      }, coreDeclarations: unimplementedError);
+      }, against: const ResolvedAgainst(coreDeclarations: unimplementedError));
     });
 
     test('a block body whose only statement throws UnimplementedError, '

@@ -86,42 +86,50 @@ void main() {
   group('the stand-in packages in the analyzer host', () {
     test('let a small widget with a State resolve without a diagnostic in a '
         'project that uses Flutter', () async {
-      await inAnalyzerHost(rule, usesFlutter: true, (host) async {
-        expect(await host.diagnosticsOf(_widgetWithState), isEmpty);
-      });
+      await inAnalyzerHost(
+        rule,
+        against: const ResolvedAgainst(usesFlutter: true),
+        (host) async {
+          expect(await host.diagnosticsOf(_widgetWithState), isEmpty);
+        },
+      );
     });
 
     test('resolve without a diagnostic themselves, each of their '
         'libraries', () async {
-      await inAnalyzerHost(rule, usesFlutter: true, (host) async {
-        // The packages are outside the project of the test, so the analyzer
-        // is asked for them in the session that resolved a file of it.
-        await host.diagnosticsOf(_widgetWithState);
-        final session = host.result.session;
+      await inAnalyzerHost(
+        rule,
+        against: const ResolvedAgainst(usesFlutter: true),
+        (host) async {
+          // The packages are outside the project of the test, so the analyzer
+          // is asked for them in the session that resolved a file of it.
+          await host.diagnosticsOf(_widgetWithState);
+          final session = host.result.session;
 
-        for (final MapEntry(key: package, value: files)
-            in standInPackages.entries) {
-          // A stand-in package has a pubspec besides its libraries, by
-          // which a fixture project on disk takes it by path.
-          for (final file in files.keys.where(
-            (file) => file.endsWith('.dart'),
-          )) {
-            final path = host.convertPath(
-              '${host.standInPackageRoot(package)}/$file',
-            );
+          for (final MapEntry(key: package, value: files)
+              in standInPackages.entries) {
+            // A stand-in package has a pubspec besides its libraries, by
+            // which a fixture project on disk takes it by path.
+            for (final file in files.keys.where(
+              (file) => file.endsWith('.dart'),
+            )) {
+              final path = host.convertPath(
+                '${host.standInPackageRoot(package)}/$file',
+              );
 
-            expect(
-              await session.getErrors(path),
-              isA<ErrorsResult>().having(
-                (result) => result.diagnostics,
-                'diagnostics',
-                isEmpty,
-              ),
-              reason: path,
-            );
+              expect(
+                await session.getErrors(path),
+                isA<ErrorsResult>().having(
+                  (result) => result.diagnostics,
+                  'diagnostics',
+                  isEmpty,
+                ),
+                reason: path,
+              );
+            }
           }
-        }
-      });
+        },
+      );
     });
 
     test('are not among the packages of a project that does not use '

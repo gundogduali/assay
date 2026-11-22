@@ -544,7 +544,7 @@ mixin Refreshing<T extends StatefulWidget> on State<T> {
     test('anything in a package that does not use Flutter', () async {
       await inAnalyzerHost(
         rule,
-        usesFlutter: false,
+        against: const ResolvedAgainst(usesFlutter: false),
         (host) => host.assertViolations('''
 class State {
   bool get mounted => true;

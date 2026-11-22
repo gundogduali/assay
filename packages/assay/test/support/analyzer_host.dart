@@ -16,34 +16,45 @@ import 'package:test/test.dart';
 
 import 'stand_in_packages.dart';
 
+/// What the project of a test resolves against, beside the mock SDK of the
+/// analyzer's rule-testing package, which declares only a part of
+/// `dart:core`.
+final class ResolvedAgainst {
+  /// Creates what a project resolves against: the mock SDK with
+  /// [coreDeclarations] added, and the stand-in packages as [usesFlutter]
+  /// says.
+  const ResolvedAgainst({this.coreDeclarations = '', this.usesFlutter});
+
+  /// Dart source that the test adds to the `dart:core` of the mock SDK, for
+  /// a rule that depends on a declaration the mock SDK leaves out.
+  final String coreDeclarations;
+
+  /// Whether the project of the test uses Flutter. It then has the stand-in
+  /// packages among its packages, the ones assay's own rule-test harness
+  /// resolves against, and a `dart:async` with the timers and the stream
+  /// controller that the mock SDK leaves out. When it is `null`, the
+  /// project of a rule of Flutter scope uses Flutter and the project of any
+  /// other rule does not.
+  final bool? usesFlutter;
+}
+
 /// Runs [body] against [rule] in the analyzer host.
 ///
 /// [parameters] is the provider the plugin adapter takes the rule parameters
-/// from; without one the rule has its defaults.
-///
-/// The analyzer host resolves against the mock SDK of the analyzer's
-/// rule-testing package, which declares only a part of `dart:core`.
-/// [coreDeclarations] is Dart source that the test adds to that library, for
-/// a rule that depends on a declaration the mock SDK leaves out.
-///
-/// [usesFlutter] says whether the project of the test uses Flutter. It then
-/// has the stand-in packages among its packages, the ones assay's own
-/// rule-test harness resolves against, and a `dart:async` with the timers
-/// and the stream controller that the mock SDK leaves out. Unless it is
-/// given, the project of a rule of Flutter scope uses Flutter and the
-/// project of any other rule does not.
+/// from; without one the rule has its defaults. [against] is what the
+/// project of the test resolves against: the mock SDK as it is, with
+/// Flutter for a rule of Flutter scope, unless given.
 Future<void> inAnalyzerHost(
   Rule rule,
   Future<void> Function(AnalyzerHost host) body, {
   RuleParameterProvider parameters = const DefaultRuleParameters(),
-  String coreDeclarations = '',
-  bool? usesFlutter,
+  ResolvedAgainst against = const ResolvedAgainst(),
 }) async {
   final host = AnalyzerHost._(
     rule,
     parameters,
-    coreDeclarations,
-    usesFlutter: usesFlutter ?? rule.scope == RuleScope.flutter,
+    against.coreDeclarations,
+    usesFlutter: against.usesFlutter ?? rule.scope == RuleScope.flutter,
   )..setUp();
   try {
     await body(host);
