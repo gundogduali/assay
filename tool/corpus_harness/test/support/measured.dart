@@ -53,7 +53,7 @@ JudgedSample judged(
   sample: CorpusSample(
     task: 'a-task',
     name: name,
-    provenance: Provenance(
+    provenance: const Provenance(
       task: 'a-task',
       agent: 'an-agent',
       agentVersion: '1.0',

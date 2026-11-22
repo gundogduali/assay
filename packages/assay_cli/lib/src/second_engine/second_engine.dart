@@ -241,7 +241,7 @@ final class SecondEngine {
   }
 
   /// The arguments every run of the command is given.
-  static const _alwaysGiven = ['analyze', _machineReadable];
+  static const List<String> _alwaysGiven = ['analyze', _machineReadable];
 
   /// What [argument] takes of a command line at the most: its bytes, the
   /// quotes around it and the space after it. No operating system counts

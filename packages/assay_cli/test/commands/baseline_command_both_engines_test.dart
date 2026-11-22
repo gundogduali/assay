@@ -24,14 +24,14 @@ const _unawaited =
 const _doubleQuotes = 'const greeting = "hello";\n';
 
 /// The entry of the blocking SDK lint that [_reporting] reports.
-final _ofBlockingLint = entryFor(
+final BaselineEntry _ofBlockingLint = entryFor(
   'unawaited_futures',
   '  save();\n',
   file: 'lib/saving.dart',
 );
 
 /// The entry of the advisory SDK lint that [_reporting] reports.
-final _ofAdvisoryLint = entryFor(
+final BaselineEntry _ofAdvisoryLint = entryFor(
   'prefer_single_quotes',
   _doubleQuotes,
   file: 'lib/greeting.dart',

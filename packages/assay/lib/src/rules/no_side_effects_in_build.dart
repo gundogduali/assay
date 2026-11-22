@@ -458,7 +458,7 @@ final class _BuildWalk extends RecursiveAstVisitor<void> {
   /// a conditional expression or a `switch`, or after an `if` statement that
   /// can leave its function.
   static bool _isUnderCondition(AstNode node) {
-    AstNode inner = node;
+    var inner = node;
     for (
       var outer = node.parent;
       outer != null && outer is! MethodDeclaration;

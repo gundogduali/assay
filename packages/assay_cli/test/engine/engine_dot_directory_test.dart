@@ -15,10 +15,10 @@ import '../support/memory_project.dart';
 void main() {
   final rules = RuleRegistry(const [AvoidDynamic(), AvoidNonNullAssertion()]);
 
-  const violating = '''
+  const violating = r'''
 int hiddenLength(String? text) {
   final dynamic value = text;
-  return text!.length + '\$value'.length;
+  return text!.length + '$value'.length;
 }
 ''';
 

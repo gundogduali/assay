@@ -25,7 +25,7 @@ const _session = 'abc123';
 
 const _asJson = ['--reporter', 'json'];
 
-const _ofSession = [
+const List<String> _ofSession = [
   '--scope',
   'changed',
   '--session',

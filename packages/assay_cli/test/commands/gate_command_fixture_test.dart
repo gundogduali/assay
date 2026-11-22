@@ -31,7 +31,7 @@ const _fixture = 'gate_project';
 
 const _session = 'abc123';
 
-const _ofSession = [
+const List<String> _ofSession = [
   '--scope',
   'changed',
   '--session',
@@ -61,7 +61,7 @@ const _assertionOff =
 
 /// The configuration change that [_assertionOff] makes, as the JSON
 /// reporter writes it.
-const _assertionSwitchedOff = {
+const Map<String, Object> _assertionSwitchedOff = {
   'key': 'assay.rules.avoid_non_null_assertion.enabled',
   'before': true,
   'after': false,
@@ -282,7 +282,8 @@ void main() {
       expect(filesOf(run.result), ['lib/feature.dart not_judged changed']);
       expect(
         [
-          for (final error in run.result?['compileErrors'] as List<Object?>)
+          for (final error
+              in run.result?['compileErrors'] as List<Object?>? ?? const [])
             if (error case {
               'file': final String file,
               'code': final String code,
@@ -547,7 +548,6 @@ void main() {
             root,
             ['--agent', 'claude-code'],
             input: claudeCodeTurnEndInput(
-              session: _session,
               alreadyContinuing: alreadyContinuing,
               more: {'cwd': root},
             ),

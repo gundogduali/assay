@@ -192,8 +192,8 @@ void main() {
 
   group('the ship gate', () {
     ShipGateVerdict gate({
-      Tier tier = Tier.blocking,
       required int reports,
+      Tier tier = Tier.blocking,
       int notAdjudicated = 0,
       int adjudicatedFalse = 0,
     }) => ShipGate.judge(

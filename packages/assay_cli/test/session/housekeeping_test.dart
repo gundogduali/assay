@@ -13,12 +13,12 @@ final _now = DateTime.utc(2026, 11, 22, 9);
 /// A moment that lies [age] before [_now].
 DateTime _ago(Duration age) => _now.subtract(age);
 
-final _old = _ago(const Duration(days: 30));
+final DateTime _old = _ago(const Duration(days: 30));
 
-final _young = _ago(const Duration(hours: 1));
+final DateTime _young = _ago(const Duration(hours: 1));
 
 /// The name that stands for a session whose identifier is not plain.
-final _digest = SessionStore.fileNameOf('A session/with spaces');
+final String _digest = SessionStore.fileNameOf('A session/with spaces');
 
 /// The sessions to remove of [store], the listing of the directory of the
 /// per-session store, and [reports], the listing of the directory of the
@@ -295,7 +295,7 @@ void main() {
       final signals = temporaryDirectory();
       final files = _session(root, 'held', written: _old);
       final go = File(p.join(signals, 'go'));
-      addTearDown(() => go.createSync());
+      addTearDown(go.createSync);
       final holder = await _started('session_lock_holder.dart', [
         root,
         'held',
@@ -332,7 +332,7 @@ void main() {
       final [state, lock, ...] = _session(root, 'over', written: _old);
       String signal(String name) => p.join(signals, name);
       final go = File(signal('go'));
-      addTearDown(() => go.createSync());
+      addTearDown(go.createSync);
       File(signal('at-once')).createSync();
       final remover = await _started('session_lock_holder.dart', [
         root,
@@ -509,7 +509,7 @@ void main() {
     });
 
     test(
-      'include no file that is none of assay\'s own by its name and its '
+      "include no file that is none of assay's own by its name and its "
       'place: nothing of it is removed and nothing of it keeps a session',
       () {
         final removed = _toRemove(

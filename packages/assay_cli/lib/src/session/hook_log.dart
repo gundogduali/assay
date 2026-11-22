@@ -25,10 +25,10 @@ final class HookLog {
   static const afterEdit = 'ledger record';
 
   /// The length in bytes the log is let grow to before [trim] cuts it.
-  static const maximumLength = 256 * 1024;
+  static const int maximumLength = 256 * 1024;
 
   /// The length in bytes [trim] cuts the log to, at most.
-  static const trimmedLength = 128 * 1024;
+  static const int trimmedLength = 128 * 1024;
 
   final File _file;
 

@@ -54,7 +54,7 @@ void _touch(String root, String file, {String session = _session}) {
     touch: FileTouch(
       session: session,
       file: p.joinAll([root, ...p.posix.split(file)]),
-      change: FileWritten(existedBefore: true),
+      change: const FileWritten(existedBefore: true),
     ),
     now: () => theDayOfTheGate,
     git: hermeticGit,

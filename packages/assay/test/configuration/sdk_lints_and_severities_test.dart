@@ -1,7 +1,7 @@
 import 'package:assay/assay.dart';
 import 'package:test/test.dart';
 
-final _root = Uri.parse('file:///project/analysis_options.yaml');
+final Uri _root = Uri.parse('file:///project/analysis_options.yaml');
 
 const _core = 'package:assay_lints/core.yaml';
 

@@ -82,7 +82,7 @@ void main() {
   });
 
   group('wiring the hooks in settings that hold other things', () {
-    const settings = r'''
+    const settings = '''
 {
   "permissions": {
     "allow": ["Bash(dart test:*)", "Read"],
@@ -143,7 +143,7 @@ void main() {
 
     test('keeps the hooks of others, in their order, and adds each of its '
         'own as the last group of its event', () {
-      const withHooks = r'''
+      const withHooks = '''
 {
     "hooks": {
         "Stop": [

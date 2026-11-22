@@ -121,8 +121,7 @@ final class _AssertionlessTestCollector extends RecursiveAstVisitor<void> {
   void _judge(SimpleIdentifier name, ArgumentList arguments) {
     if (!testFunctions.contains(name.name)) return;
     final body = [
-      for (final argument in arguments.arguments)
-        if (_functionLiteralIn(argument) case final function?) function,
+      for (final argument in arguments.arguments) ?_functionLiteralIn(argument),
     ];
     if (body.isEmpty) return;
     final finder = _AssertionFinder(assertions);

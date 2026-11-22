@@ -156,7 +156,7 @@ class Counter {
 // class Unused {}
 ''',
         [
-          at(1, 1, '// import \'dart:math\';'),
+          at(1, 1, "// import 'dart:math';"),
           at(3, 1, '// const limit = 10;'),
           at(8, 3, '// Counter.zero() : value = 0;'),
           at(12, 3, '// static const start = 0;'),
@@ -263,7 +263,7 @@ void open(String address) {}
 ''',
         [
           at(2, 3, '// start(); // too early here'),
-          at(4, 3, '// open(\'https://example.com/old\');'),
+          at(4, 3, "// open('https://example.com/old');"),
         ],
       );
     });

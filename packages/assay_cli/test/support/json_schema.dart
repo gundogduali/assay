@@ -71,8 +71,9 @@ void _check(
           found.add('$place: is not of type ${types.join(' or ')}');
         }
       case 'const':
-        if (value != argument)
+        if (value != argument) {
           found.add('$place: is not ${jsonEncode(argument)}');
+        }
       case 'enum':
         if (!(argument! as List).contains(value)) {
           found.add('$place: is none of ${jsonEncode(argument)}');

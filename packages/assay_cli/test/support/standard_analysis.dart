@@ -28,7 +28,7 @@ const recordedFixture = '.second_engine_project';
 /// to a warning, a violation of a rule of assay, a warning of the analyzer's
 /// own and an SDK lint at info. The command wrote everything twice except
 /// the violation of assay's rule.
-const recordedReport = r'''
+const recordedReport = '''
 {"version":1,"diagnostics":[
 {"code":"expected_token","severity":"ERROR","type":"SYNTACTIC_ERROR","location":{"file":"{root}/lib/broken.dart","range":{"start":{"offset":24,"line":2,"column":10},"end":{"offset":25,"line":2,"column":11}}},"problemMessage":"Expected to find ';'."},
 {"code":"expected_token","severity":"ERROR","type":"SYNTACTIC_ERROR","location":{"file":"{root}/lib/broken.dart","range":{"start":{"offset":24,"line":2,"column":10},"end":{"offset":25,"line":2,"column":11}}},"problemMessage":"Expected to find ';'."},

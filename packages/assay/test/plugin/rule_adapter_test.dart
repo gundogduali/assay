@@ -184,7 +184,7 @@ void other() {}
     // assay's engine does not judge such a file. The analyzer host shows a
     // plugin rule no diagnostic of its compilation unit, so the adapter
     // cannot know, and the two hosts differ here.
-    test('the plugin adapter still reports, unlike assay\'s engine', () async {
+    test("the plugin adapter still reports, unlike assay's engine", () async {
       await inAnalyzerHost(advisory, (host) async {
         final diagnostics = await host.diagnosticsOf('''
 void target() {

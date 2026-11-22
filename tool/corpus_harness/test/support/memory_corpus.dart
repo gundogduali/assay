@@ -13,7 +13,7 @@ const sampleDirectory =
     'samples/01-word-count/some-agent-some-model-1.5-2026-01-05-1';
 
 /// The fingerprint the one adjudication of [validCorpusFiles] is stored by.
-final someFingerprint = 'ab' * 32;
+final String someFingerprint = 'ab' * 32;
 
 /// The files of a small valid corpus: one task without a starter project,
 /// one task with one, and one sample. Each file by its path relative to the

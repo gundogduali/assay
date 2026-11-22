@@ -61,7 +61,7 @@ void _touch(String root, String file, {String session = _session}) {
     touch: FileTouch(
       session: session,
       file: path,
-      change: FileWritten(existedBefore: true),
+      change: const FileWritten(existedBefore: true),
     ),
     now: () => theDayOfTheGate,
     git: hermeticGit,

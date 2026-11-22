@@ -15,7 +15,6 @@ final class GateMessageParts {
     required this.failedBecause,
     required this.configurationErrors,
     required this.files,
-    this.packagesNotFetched = false,
     required this.compileErrors,
     required this.violations,
     required this.inBaseline,
@@ -24,6 +23,7 @@ final class GateMessageParts {
     required this.newSuppressions,
     required this.configurationChanges,
     required this.reportPath,
+    this.packagesNotFetched = false,
   });
 
   /// What the gate judged: the changed files or the project.
@@ -506,10 +506,8 @@ final class _Section {
     var fitted = 0;
     for (final item in items) {
       final (lines: itemLines, :saying) = item.render(said);
-      final added = [
-        if (item.group case final heading? when heading != group) heading,
-        ...itemLines,
-      ];
+      final heading = item.group == group ? null : item.group;
+      final added = [?heading, ...itemLines];
       final length = added.fold(0, (sum, line) => sum + 1 + line.length);
       final left = items.length - fitted - 1;
       final forTheRest = left == 0 ? 0 : 1 + _leftOut(left).length;

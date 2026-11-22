@@ -634,9 +634,9 @@ void main() {
             ),
             toPerson: matches(
               RegExp(
-                r'^assay gate: this session was first seen at '
+                '^assay gate: this session was first seen at '
                 r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC, by the hook after an '
-                r'edit, so commits made earlier in this session were not '
+                'edit, so commits made earlier in this session were not '
                 r'judged\.\n'
                 r'To avoid this, wire the session-start hook \(`assay '
                 r'session start`\) and do not remove `\.dart_tool/assay` '
@@ -790,7 +790,7 @@ void main() {
                     r'\n'
                     r'Blocking violations \(1\)\n'
                     r'lib/feature\.dart\n'
-                    r'  1:35 avoid_non_null_assertion: ',
+                    '  1:35 avoid_non_null_assertion: ',
                   ),
                 ),
                 isNot(contains('4:35')),

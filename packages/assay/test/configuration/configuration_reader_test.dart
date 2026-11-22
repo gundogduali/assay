@@ -1051,7 +1051,7 @@ plugins:
       expect(configuration.rulesOn, isEmpty);
     });
 
-    test("is the same error when an empty plugins section clears the "
+    test('is the same error when an empty plugins section clears the '
         "preset's entry", () {
       final configuration = _read(
         '''

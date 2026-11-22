@@ -183,7 +183,7 @@ final class _NamedCodes {
   /// How a suppression comment starts. The analyzer takes any number of
   /// slashes before a suppression for one location, and exactly two before a
   /// suppression for a file; only spaces may follow them.
-  static final _markers = {
+  static final Map<SuppressionScope, RegExp> _markers = {
     SuppressionScope.file: RegExp('// *ignore_for_file:'),
     SuppressionScope.line: RegExp('//+ *ignore:'),
   };

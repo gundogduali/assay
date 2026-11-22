@@ -353,7 +353,7 @@ ok 2 files changed.
       await _init(root, _withAgent);
       final commands = [
         for (final match in RegExp(
-          r'&& assay ([a-z -]+)"',
+          '&& assay ([a-z -]+)"',
         ).allMatches(_read(root, _shared)))
           match[1]!.split(' '),
       ];

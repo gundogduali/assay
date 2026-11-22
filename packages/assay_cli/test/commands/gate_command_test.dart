@@ -510,7 +510,7 @@ void main() {
     }, testOn: '!windows');
 
     test('does not wait for a command that never ends', () async {
-      final rules = RuleRegistry([_ThrowsOnce(null)]);
+      final rules = RuleRegistry([const _ThrowsOnce(null)]);
       final root = await _project(presetPackageWith(rules));
 
       final run = await runGate(

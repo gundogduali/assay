@@ -63,7 +63,7 @@ void main() {
 
     test('read a path of another path style by its directories', () {
       final legacy = PathGlobs(
-        ['lib/legacy/**'],
+        const ['lib/legacy/**'],
         root: r'C:\project',
         pathContext: p.windows,
       );

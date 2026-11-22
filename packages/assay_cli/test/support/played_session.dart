@@ -18,7 +18,7 @@ import 'fixture_copy.dart';
 import 'throwaway_repository.dart';
 
 /// The root options file of a project.
-const optionsFile = Project.optionsFileName;
+const String optionsFile = Project.optionsFileName;
 
 /// A project in which the three hooks of Claude Code are wired, in a
 /// temporary directory outside the project of assay.
@@ -225,49 +225,6 @@ enum Agent {
 
 /// The answer of the turn-end hook, read as Claude Code reads it.
 final class TurnEndAnswer {
-  TurnEndAnswer._({
-    required this.agent,
-    required this.message,
-    required this.toPerson,
-    required this.err,
-    required this.took,
-    required String? fullReport,
-  }) : _fullReport = fullReport;
-
-  /// What follows for the agent.
-  final Agent agent;
-
-  /// The message of the gate that the agent is given: the reason of a
-  /// block or the additional context. `null` where the agent stops.
-  final String? message;
-
-  /// What the person is shown as a warning, or `null`.
-  final String? toPerson;
-
-  /// What the hook wrote on standard error.
-  final String err;
-
-  /// How long the hook took.
-  final Duration took;
-
-  final String? _fullReport;
-
-  /// The full report that the last line of [message] names, as the file
-  /// held it when the hook had answered: the next turn end writes it anew.
-  String get fullReport =>
-      _fullReport ?? fail('The agent was given no message: $this.');
-
-  /// The path that the last line of [message], a message of the gate,
-  /// gives for the full report, relative to the project root.
-  static String _reportPathIn(String message) {
-    final foot = LineSplitter.split(message).lastOrNull ?? '';
-    const head = 'Full report: ';
-    if (!foot.startsWith(head)) {
-      fail('The message does not end with the path of the full report: $foot');
-    }
-    return foot.substring(head.length);
-  }
-
   /// Reads [run], a run of the turn-end hook that took [took].
   ///
   /// It holds the hook to the protocol on the way. The hook ends with 0.
@@ -368,6 +325,48 @@ final class TurnEndAnswer {
       took: took,
       fullReport: fullReport,
     );
+  }
+  TurnEndAnswer._({
+    required this.agent,
+    required this.message,
+    required this.toPerson,
+    required this.err,
+    required this.took,
+    required String? fullReport,
+  }) : _fullReport = fullReport;
+
+  /// What follows for the agent.
+  final Agent agent;
+
+  /// The message of the gate that the agent is given: the reason of a
+  /// block or the additional context. `null` where the agent stops.
+  final String? message;
+
+  /// What the person is shown as a warning, or `null`.
+  final String? toPerson;
+
+  /// What the hook wrote on standard error.
+  final String err;
+
+  /// How long the hook took.
+  final Duration took;
+
+  final String? _fullReport;
+
+  /// The full report that the last line of [message] names, as the file
+  /// held it when the hook had answered: the next turn end writes it anew.
+  String get fullReport =>
+      _fullReport ?? fail('The agent was given no message: $this.');
+
+  /// The path that the last line of [message], a message of the gate,
+  /// gives for the full report, relative to the project root.
+  static String _reportPathIn(String message) {
+    final foot = LineSplitter.split(message).lastOrNull ?? '';
+    const head = 'Full report: ';
+    if (!foot.startsWith(head)) {
+      fail('The message does not end with the path of the full report: $foot');
+    }
+    return foot.substring(head.length);
   }
 
   @override

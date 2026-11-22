@@ -809,8 +809,8 @@ const _tuneUnderAssay =
 /// The two kinds of value that `enabled` and `exclude` take wherever the
 /// `assay:` key has them: for a rule, for a cross-file check, and
 /// `assay.exclude` itself.
-const _enabled = RuleParameterSchema.enabled;
-const _excludeList = RuleParameterSchema.exclude;
+const BoolRuleParameter _enabled = RuleParameterSchema.enabled;
+const StringListRuleParameter _excludeList = RuleParameterSchema.exclude;
 
 /// The one of [candidates] that [name] is closest to, when it is close enough
 /// to be a misspelling of it: at most a quarter of the candidate's letters

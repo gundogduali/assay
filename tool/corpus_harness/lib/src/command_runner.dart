@@ -184,7 +184,7 @@ final class _MeasureCommand extends _CorpusCommand {
 
   @override
   String get description =>
-      'Judges every corpus sample with assay\'s engine and writes the '
+      "Judges every corpus sample with assay's engine and writes the "
       'measurement table: per rule its reports, false-positive rate, catch '
       'rate and ship gate, and every report that lacks an adjudication.';
 

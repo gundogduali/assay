@@ -51,7 +51,7 @@ List<ResultViolation> _advisory(int count) => [
     ),
 ];
 
-final _files = [
+final List<String> _files = [
   for (var index = 0; index < 10; index++) 'lib/file_$index.dart',
 ];
 

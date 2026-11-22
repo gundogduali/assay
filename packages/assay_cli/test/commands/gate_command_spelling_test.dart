@@ -21,7 +21,7 @@ const _session = 'abc123';
 
 const _report = '.dart_tool/assay/reports/gate-changed-s-abc123.txt';
 
-const _ofSession = [
+const List<String> _ofSession = [
   '--scope',
   'changed',
   '--reporter',

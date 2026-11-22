@@ -64,22 +64,12 @@ void main() {
     test('has the entries sorted by file, rule, digest and ordinal, '
         'whatever order they were given in', () {
       final sorted = [
-        entryOf(file: 'lib/a.dart', rule: 'avoid_dynamic', digest: 'd1'),
-        entryOf(
-          file: 'lib/a.dart',
-          rule: 'avoid_dynamic',
-          digest: 'd1',
-          ordinal: 1,
-        ),
-        entryOf(
-          file: 'lib/a.dart',
-          rule: 'avoid_dynamic',
-          digest: 'd1',
-          ordinal: 10,
-        ),
-        entryOf(file: 'lib/a.dart', rule: 'avoid_dynamic', digest: 'd2'),
-        entryOf(file: 'lib/a.dart', rule: 'max_file_length', digest: 'd0'),
-        entryOf(file: 'lib/b.dart', rule: 'avoid_dynamic', digest: 'd0'),
+        entryOf(file: 'lib/a.dart', digest: 'd1'),
+        entryOf(file: 'lib/a.dart', digest: 'd1', ordinal: 1),
+        entryOf(file: 'lib/a.dart', digest: 'd1', ordinal: 10),
+        entryOf(file: 'lib/a.dart', digest: 'd2'),
+        entryOf(file: 'lib/a.dart', rule: 'max_file_length'),
+        entryOf(file: 'lib/b.dart'),
       ];
 
       final shuffled = Baseline(

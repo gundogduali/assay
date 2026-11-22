@@ -31,7 +31,7 @@ final class Project {
       );
 
   /// The name of the options file that configures a project.
-  static const optionsFileName = OptionsFiles.fileName;
+  static const String optionsFileName = OptionsFiles.fileName;
 
   /// The names of the directories that hold no file of the project, wherever
   /// they are in it: what a tool or a version-control system keeps there is

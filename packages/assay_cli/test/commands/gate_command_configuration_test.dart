@@ -23,7 +23,7 @@ const _session = 'abc123';
 
 const _options = 'analysis_options.yaml';
 
-const _ofSession = [
+const List<String> _ofSession = [
   '--scope',
   'changed',
   '--session',
@@ -42,7 +42,7 @@ const _includesCoreAnd = 'include:\n  - package:assay_lints/core.yaml\n  -';
 
 /// The change that [_dynamicOff] is against [adoptsCore], as the JSON
 /// reporter writes it.
-const _switchedOff = {
+const Map<String, Object> _switchedOff = {
   'key': 'assay.rules.avoid_dynamic.enabled',
   'before': true,
   'after': false,
@@ -301,7 +301,7 @@ void main() {
         'again', () async {
       final root = await _project();
       observe(root);
-      _agentWrites(root, _options, '${_dynamicOff}    avoid_dynamik: false\n');
+      _agentWrites(root, _options, '$_dynamicOff    avoid_dynamik: false\n');
 
       final invalid = await _gate(root);
       _agentWrites(root, _options, _dynamicOff);

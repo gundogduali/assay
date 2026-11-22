@@ -73,9 +73,9 @@ Map<int, int>? _parents() {
     try {
       return {
         for (final entry in Directory('/proc').listSync(followLinks: false))
-          if (int.tryParse(p.basename(entry.path)) case final pid?)
-            if (_parentIn(p.join(entry.path, 'stat')) case final parent?)
-              pid: parent,
+          ?int.tryParse(p.basename(entry.path)): ?_parentIn(
+            p.join(entry.path, 'stat'),
+          ),
       };
     } on FileSystemException {
       return null;

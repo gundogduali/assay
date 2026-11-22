@@ -540,8 +540,9 @@ void main() {
         var gone = false;
         for (var tries = 0; tries < 50 && !gone; tries++) {
           gone = Process.runSync('kill', ['-0', process]).exitCode != 0;
-          if (!gone)
+          if (!gone) {
             await Future<void>.delayed(const Duration(milliseconds: 20));
+          }
         }
         expect(gone, isTrue, reason: 'The process $process still runs.');
       },

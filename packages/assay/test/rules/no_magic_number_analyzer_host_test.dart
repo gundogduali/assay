@@ -351,13 +351,13 @@ int kilo(int value) => value * 1000 - -40;
     });
 
     test('digits in a string, in a name or in a comment', () async {
-      await expectViolations('''
+      await expectViolations(r'''
 // The server answers 503 while it restarts.
 
 /// Port 8080 is the default.
 const label = 'Error 404';
 
-String base64Name(String utf8Text) => 'sha256 of \$utf8Text';
+String base64Name(String utf8Text) => 'sha256 of $utf8Text';
 ''', const []);
     });
   });

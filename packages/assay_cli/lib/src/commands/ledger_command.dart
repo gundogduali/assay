@@ -17,7 +17,7 @@ final class LedgerCommand extends Command<int> {
 
   /// The log of the hook after an edit, relative to the project root, with
   /// forward slashes: one line for each failure of its own.
-  static const log = HookLog.path;
+  static const String log = HookLog.path;
 
   final CommandEnvironment _environment;
 

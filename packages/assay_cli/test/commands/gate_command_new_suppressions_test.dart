@@ -19,7 +19,7 @@ import '../support/throwaway_repository.dart';
 
 const _session = 'abc123';
 
-const _ofSession = [
+const List<String> _ofSession = [
   '--scope',
   'changed',
   '--reporter',
@@ -182,7 +182,7 @@ void main() {
       final atTurnEnd = await runGate(root, [
         '--agent',
         'claude-code',
-      ], input: claudeCodeTurnEndInput(session: _session));
+      ], input: claudeCodeTurnEndInput());
 
       final again = await runGate(root, _ofSession);
 
@@ -369,7 +369,7 @@ void main() {
       repository
         ..write(
           'lib/suppressed.dart',
-          '$_suppressedOnce'.replaceFirst(
+          _suppressedOnce.replaceFirst(
             _first,
             '$_justification$_suppression$_first',
           ),

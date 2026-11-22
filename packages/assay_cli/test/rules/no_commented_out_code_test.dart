@@ -174,7 +174,7 @@ class Counter {
 ''');
 
       expect(violations, [
-        reportedAt(1, 1, '// import \'dart:math\';'),
+        reportedAt(1, 1, "// import 'dart:math';"),
         reportedAt(3, 1, '// const limit = 10;'),
         reportedAt(8, 3, '// Counter.zero() : value = 0;'),
         reportedAt(12, 3, '// static const start = 0;'),
@@ -279,7 +279,7 @@ void open(String address) {}
 
       expect(violations, [
         reportedAt(2, 3, '// start(); // too early here'),
-        reportedAt(4, 3, '// open(\'https://example.com/old\');'),
+        reportedAt(4, 3, "// open('https://example.com/old');"),
       ]);
     });
 

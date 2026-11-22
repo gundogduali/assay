@@ -51,7 +51,7 @@ void _touch(
     touch: FileTouch(
       session: session,
       file: path,
-      change: FileWritten(existedBefore: true),
+      change: const FileWritten(existedBefore: true),
     ),
     now: () => at ?? theDayOfTheGate,
     git: hermeticGit,
@@ -626,7 +626,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
         matches(
           RegExp(
             r'^assay gate \* core \* 11 rules \* 1 changed file .* '
-            r'Changed files: from the session ledger of the session `abc123`, '
+            'Changed files: from the session ledger of the session `abc123`, '
             r'as the project is in no git repository\. 1 changed, 1 of them '
             r'judged: the Dart files that the configuration does not exclude\. '
             r"Timings: assay's engine \d+\.\d s \* standard analysis command "

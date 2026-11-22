@@ -178,7 +178,7 @@ final class _StatusCommand extends _BaselineSubcommand {
         'Baseline',
         [
           _BaselineSubcommand.entries(baseline.size),
-          stale == 1 ? '1 no longer matches' : '$stale no longer match',
+          if (stale == 1) '1 no longer matches' else '$stale no longer match',
           if (match.notJudged.isNotEmpty)
             '${match.notJudged.length} not judged',
         ],

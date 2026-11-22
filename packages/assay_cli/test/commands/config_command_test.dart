@@ -663,7 +663,7 @@ plugins:
     });
 
     test('exits with 2 on a plugins.assay entry where no preset is '
-        'adopted, in the project\'s own file or in an included one: no '
+        "adopted, in the project's own file or in an included one: no "
         'rule is on, and the error says what to do instead', () async {
       const entry = '''
 plugins:

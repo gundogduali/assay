@@ -116,7 +116,7 @@ void main() {
 
     test('changes when the file is moved or renamed', () {
       const content = '  final dynamic value = read();\n';
-      final before = _fingerprints(content, lines: [1], file: 'lib/a.dart');
+      final before = _fingerprints(content, lines: [1]);
       final moved = _fingerprints(content, lines: [1], file: 'lib/src/a.dart');
       final renamed = _fingerprints(content, lines: [1], file: 'lib/b.dart');
 
@@ -128,7 +128,7 @@ void main() {
 
     test('changes with the rule', () {
       const content = '  final dynamic value = read();\n';
-      final one = _fingerprints(content, lines: [1], rule: 'avoid_dynamic');
+      final one = _fingerprints(content, lines: [1]);
       final other = _fingerprints(content, lines: [1], rule: 'avoid_late');
 
       expect(other.single.published, isNot(one.single.published));

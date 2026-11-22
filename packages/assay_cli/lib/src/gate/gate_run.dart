@@ -515,7 +515,7 @@ final class Gate {
       project.pathOf(Preset.core.address) == null;
 
   /// The configuration errors a package that cannot be resolved leads to.
-  static const _whereAPackageIsMissing = {
+  static const Set<ConfigurationErrorKind> _whereAPackageIsMissing = {
     ConfigurationErrorKind.invalidInclude,
     ConfigurationErrorKind.presetNotComparable,
   };

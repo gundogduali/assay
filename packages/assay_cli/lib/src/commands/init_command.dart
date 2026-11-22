@@ -162,7 +162,7 @@ final class InitCommand extends AssayCommand {
       return report;
     }
     return report.withLine(
-      _Line.notice(
+      const _Line.notice(
         'The preset cannot be read until the project has the package '
         '`${Preset.package}`. Add it as a development dependency: `dart pub '
         'add dev:${Preset.package}`, or `flutter pub add '

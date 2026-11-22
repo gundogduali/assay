@@ -30,7 +30,7 @@ const _sdkLintsInNoPreset = {
 };
 
 /// The limits a preset gives the six limit rules.
-const _limits = {
+const Map<Preset, Map<String, int>> _limits = {
   Preset.recommended: {
     'max_function_length': 60,
     'max_cyclomatic_complexity': 15,
@@ -50,7 +50,7 @@ const _limits = {
 };
 
 /// How many SDK lints a preset switches on.
-const _sdkLintCounts = {
+const Map<Preset, int> _sdkLintCounts = {
   Preset.core: 0,
   Preset.recommended: 106,
   Preset.strict: 200,

@@ -24,7 +24,7 @@ const _report = '.dart_tool/assay/reports/gate-changed-s-abc123.txt';
 
 const _changed = ['--scope', 'changed', '--reporter', 'json'];
 
-const _ofSession = [..._changed, '--session', _session];
+const List<String> _ofSession = [..._changed, '--session', _session];
 
 /// A project in a throwaway repository, all of it committed: a blocking
 /// violation of a rule of assay in `lib/untouched.dart` and none in
@@ -136,7 +136,7 @@ void main() {
       expect(filesOf(run.result), ['lib/changing.dart judged changed']);
     });
 
-    test("what assay itself keeps under .dart_tool/, and any other file "
+    test('what assay itself keeps under .dart_tool/, and any other file '
         'there, is not judged where the repository does not ignore that '
         'directory', () async {
       final repository = await _repository();

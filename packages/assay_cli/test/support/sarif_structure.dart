@@ -51,8 +51,9 @@ List<String> sarifMismatches(Object? document) {
     }
   }
 
-  for (final (place, result) in (run['results']! as List<Object?>).indexed) {
-    result as Map<String, Object?>;
+  final results = (run['results']! as List<Object?>)
+      .cast<Map<String, Object?>>();
+  for (final (place, result) in results.indexed) {
     final ruleIndex = result['ruleIndex'] as int?;
     // A result without the place of a descriptor is that of a compile
     // error, which is no rule and has no fingerprint.

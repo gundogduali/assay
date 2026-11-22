@@ -102,7 +102,7 @@ void main() {
       );
     });
 
-    test('gives the violation of an SDK lint the command\'s correction text '
+    test("gives the violation of an SDK lint the command's correction text "
         'as how to fix, and a fingerprint of its rule name, file and '
         'line', () {
       final violation = result.violations.firstWhere(

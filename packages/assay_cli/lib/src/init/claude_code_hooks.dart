@@ -233,7 +233,7 @@ HookWiring wireHooks(
   ];
   if (missing.isEmpty) return const HooksAlreadyWired();
 
-  final expected = _copyOf(settings) as Map<String, Object?>;
+  final expected = _copyOfObject(settings);
   for (final hook in missing) {
     final hooks = expected.putIfAbsent('hooks', () => <String, Object?>{});
     if (hooks is! Map<String, Object?>) {
@@ -275,10 +275,12 @@ HookWiring wireHooks(
   );
 }
 
+Map<String, Object?> _copyOfObject(Map<String, Object?> object) => {
+  for (final MapEntry(:key, :value) in object.entries) key: _copyOf(value),
+};
+
 Object? _copyOf(Object? value) => switch (value) {
-  final Map<String, Object?> map => {
-    for (final MapEntry(:key, :value) in map.entries) key: _copyOf(value),
-  },
+  final Map<String, Object?> map => _copyOfObject(map),
   final List<Object?> list => [for (final one in list) _copyOf(one)],
   _ => value,
 };
@@ -425,7 +427,7 @@ final class _Scanner {
   int _at = 0;
 
   static const _space = {' ', '\t', '\r', '\n'};
-  static const _endsScalar = {',', ']', '}', ..._space};
+  static const Set<String> _endsScalar = {',', ']', '}', ..._space};
 
   void _skipSpace() {
     while (_at < _text.length && _space.contains(_text[_at])) {

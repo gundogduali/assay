@@ -104,7 +104,7 @@ final class _BranchPointCounter extends RecursiveAstVisitor<void> {
     super.visitBinaryExpression(node);
   }
 
-  static const _branching = {
+  static const Set<TokenType> _branching = {
     TokenType.AMPERSAND_AMPERSAND,
     TokenType.BAR_BAR,
     TokenType.QUESTION_QUESTION,
