@@ -49,6 +49,7 @@ export 'src/reporters/sarif_reporter.dart';
 export 'src/result/result.dart';
 export 'src/second_engine/second_engine.dart';
 export 'src/session/hook_log.dart';
+export 'src/session/housekeeping.dart';
 export 'src/session/session_base.dart';
 export 'src/session/session_observation.dart';
 export 'src/session/session_store.dart';

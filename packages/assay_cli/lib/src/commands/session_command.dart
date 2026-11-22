@@ -6,6 +6,7 @@ import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/session/hook_log.dart';
+import 'package:assay_cli/src/session/housekeeping.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 
 /// `session`: the command on the sessions of an agent, `start`.
@@ -39,6 +40,12 @@ final class SessionCommand extends Command<int> {
 ///
 /// A session the per-session store holds is left as it is, which is how a
 /// session that is resumed keeps its session base.
+///
+/// Once the session is observed the command keeps house: it removes what
+/// assay keeps of the sessions that are over, and keeps the log of the
+/// hooks within its bound. It is the one command that does, because it
+/// runs once in a session and holds nobody up; the hook after an edit and
+/// the gate remove nothing. See [keepHouse].
 ///
 /// It analyses nothing and prints nothing, and once it is started as it is
 /// meant to be it always ends with the exit code 0: on malformed input it
@@ -102,6 +109,11 @@ final class _StartCommand extends Command<int> {
           'The baseline mark of the session `${start.session}` says that '
           'the baseline is not known. ${failure.message}',
         ),
+      );
+      keepHouse(
+        projectRoot: _environment.workingDirectory,
+        current: start.session,
+        now: _environment.now(),
       );
     } on FormatException catch (exception) {
       log.add(_command, exception.message);

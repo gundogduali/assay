@@ -376,6 +376,163 @@ void main() {
     });
   });
 
+  group('session start --agent claude-code keeps house', () {
+    final old = _now.subtract(const Duration(days: 30));
+    final young = _now.subtract(const Duration(days: 1));
+
+    /// Writes for [session] in the project at [root], and a full report of
+    /// the gate at turn end, as if both had last been written at
+    /// [written]. Returns the paths of the files, relative to [root].
+    List<String> kept(String root, String session, DateTime written) {
+      SessionStore(root).update(session, (state) => state.withEntry('of', 1));
+      final state = '${SessionStore.directory}/s-$session.json';
+      final report = GateReports.pathOf(
+        scope: ResultScope.changed,
+        session: session,
+      );
+      writeFile(root, report, 'The full report of $session.\n');
+      final files = [state, '$state.lock', report];
+      for (final file in files) {
+        File(
+          p.joinAll([root, ...p.posix.split(file)]),
+        ).setLastModifiedSync(written);
+      }
+      return files;
+    }
+
+    test('once it has observed its session: what assay keeps of the '
+        'sessions that are over is removed, and nothing else; it prints '
+        'nothing and exits with 0', () async {
+      final root = temporaryDirectory();
+      writeFile(root, 'lib/a.dart', 'int a = 1;\n');
+      kept(root, 'over', old);
+      final others = [
+        ...kept(root, 'worked-in', young),
+        '${GateReports.directory}/gate-changed.txt',
+        '${GateReports.directory}/notes.txt',
+      ];
+      for (final file in others.skip(3)) {
+        writeFile(root, file, 'Kept.\n');
+        File(
+          p.joinAll([root, ...p.posix.split(file)]),
+        ).setLastModifiedSync(old);
+      }
+
+      _expectSilent(await _start(root));
+
+      expect(_observationOf(root)?.firstObserved, _now);
+      expect(
+        _filesBelow(root),
+        unorderedEquals([
+          '${SessionStore.directory}/s-$_session.json',
+          '${SessionStore.directory}/s-$_session.json.lock',
+          ...others,
+          'lib/a.dart',
+        ]),
+      );
+      expect(_logOf(root), isEmpty);
+    });
+
+    test('and keeps its own session, however long ago it was written '
+        'for: a session that is resumed is marked as written now, and is '
+        'not over to the session that starts after it', () async {
+      final root = temporaryDirectory();
+      await _start(root, input: _hookInput(session: 'resumed'));
+      final resumed = _filesBelow(root);
+      for (final file in resumed) {
+        File(
+          p.joinAll([root, ...p.posix.split(file)]),
+        ).setLastModifiedSync(old);
+      }
+
+      _expectSilent(
+        await _start(
+          root,
+          input: _hookInput(source: 'resume', session: 'resumed'),
+        ),
+      );
+      _expectSilent(await _start(root, at: _later));
+
+      expect(resumed, hasLength(2));
+      expect(_filesBelow(root), containsAll(resumed));
+      expect(
+        _observationOf(root, 'resumed')?.firstObservedBy,
+        SessionObserver.sessionStart,
+      );
+    });
+
+    test('and is not failed by it: where a directory assay keeps files in '
+        'cannot be listed, the session is observed, nothing is removed, '
+        'and the hook prints nothing and exits with 0', () async {
+      final root = temporaryDirectory();
+      final over = kept(root, 'over', old);
+      final reports = p.joinAll([
+        root,
+        ...p.posix.split(GateReports.directory),
+      ]);
+      Process.runSync('chmod', ['000', reports]);
+      addTearDown(() => Process.runSync('chmod', ['755', reports]));
+
+      final run = await _start(root);
+
+      Process.runSync('chmod', ['755', reports]);
+      _expectSilent(run);
+      expect(_observationOf(root)?.firstObserved, _now);
+      expect(_filesBelow(root), containsAll(over));
+      expect(_logOf(root), isEmpty);
+    }, testOn: '!windows');
+
+    test('only when it has a session to observe: on malformed hook input '
+        'nothing is removed', () async {
+      final root = temporaryDirectory();
+      final over = kept(root, 'over', old);
+
+      _expectSilent(await _start(root, input: '[]'));
+
+      expect(_filesBelow(root), containsAll(over));
+    });
+
+    test('and no other hook does: after an edit and at turn end the files '
+        'of a session that is over stay', () async {
+      final root = await temporaryProject({
+        'analysis_options.yaml': adoptsCore,
+        'lib/clean.dart': 'int one() => 1;\n',
+      });
+      final over = kept(root, 'over', old);
+
+      final afterEdit = await runAssay(
+        ['ledger', 'record', ..._asHook],
+        workingDirectory: root,
+        out: StringBuffer(),
+        err: StringBuffer(),
+        now: () => _now,
+        git: hermeticGit,
+        readInput: () async => jsonEncode({
+          'session_id': _session,
+          'hook_event_name': 'PostToolUse',
+          'tool_name': 'Write',
+          'tool_input': {
+            'file_path': p.join(root, 'lib', 'clean.dart'),
+            'content': 'int one() => 1;\n',
+          },
+        }),
+      );
+      final gate = await runGate(
+        root,
+        _asHook,
+        input: claudeCodeTurnEndInput(),
+      );
+
+      expect(afterEdit, 0);
+      expect(gate.exitCode, 0);
+      expect(
+        SessionLedger.of(SessionStore(root).read(_session)).files,
+        isNotEmpty,
+      );
+      expect(_filesBelow(root), containsAll(over));
+    });
+  });
+
   group('session start --agent claude-code prints nothing, exits with 0 '
       'and observes nothing', () {
     test('on malformed hook input, which goes to the log of the hooks '
