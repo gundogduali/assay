@@ -64,9 +64,20 @@ final class OptionsFiles {
     return path == null ? null : _read(path);
   }
 
+  /// The name of the file that makes the directory it is in the root of a
+  /// package.
+  static const pubspecName = 'pubspec.yaml';
+
   /// The excluded paths of [configuration], a configuration of this project.
-  Exclusions exclusionsOf(Configuration configuration) =>
-      Exclusions(configuration, pathOf: pathOf, pathContext: _pathContext);
+  /// The root of a package is a directory that holds a pubspec on this file
+  /// system.
+  Exclusions exclusionsOf(Configuration configuration) => Exclusions(
+    configuration,
+    pathOf: pathOf,
+    isPackageRoot: (directory) =>
+        _provider.getFile(_pathContext.join(directory, pubspecName)).exists,
+    pathContext: _pathContext,
+  );
 
   /// The path of the file at [address], or `null` when the address is of no
   /// file: a `package:` address of a package the project does not have, or an

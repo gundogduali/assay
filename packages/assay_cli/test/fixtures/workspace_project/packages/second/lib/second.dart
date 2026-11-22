@@ -1,0 +1,1 @@
+int daysOfALeapYear() => 366;

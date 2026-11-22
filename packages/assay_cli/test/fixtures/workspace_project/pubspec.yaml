@@ -1,0 +1,18 @@
+name: workspace_project
+description: >-
+  A fixture pub workspace: a root package and two member packages, each
+  with a file under lib and a file under test that hold the same violation,
+  and one options file, at the workspace root, which adopts the recommended
+  preset. Judged by both hosts from the workspace root.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+workspace:
+  - packages/first
+  - packages/second
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

@@ -1,0 +1,7 @@
+name: second
+description: A member package of the fixture pub workspace.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0

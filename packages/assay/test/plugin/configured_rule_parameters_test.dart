@@ -118,6 +118,47 @@ assay:
       );
     });
 
+    test("reads a rule's exclude and assay.exclude from the root of a "
+        'package below the project root as well: a directory that holds a '
+        'pubspec', () async {
+      await inProject(
+        '''
+include: package:assay_lints/core.yaml
+assay:
+  exclude: ["generated/**"]
+  rules:
+    avoid_dynamic: {exclude: ["test/**"]}
+''',
+        (host) async {
+          host.newFile(
+            '${host.testPackageRootPath}/packages/member/pubspec.yaml',
+            'name: member\n',
+          );
+          for (final path in [
+            'test/a.dart',
+            'packages/member/test/a.dart',
+            'packages/member/generated/api.dart',
+          ]) {
+            expect(
+              await host.violationsAt(path, dynamicVariable),
+              isEmpty,
+              reason: path,
+            );
+          }
+          for (final path in [
+            'packages/member/lib/a.dart',
+            'packages/other/test/a.dart',
+          ]) {
+            expect(
+              await host.violationsAt(path, dynamicVariable),
+              hasLength(1),
+              reason: path,
+            );
+          }
+        },
+      );
+    });
+
     test('reports nothing in a generated file, which assay.exclude covers '
         'by default', () async {
       await inProject('include: package:assay_lints/core.yaml\n', (host) async {

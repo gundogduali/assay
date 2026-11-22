@@ -33,10 +33,14 @@ final class PathGlobs {
   /// directory covers everything below it, as it does for the analyzer.
   ///
   /// A file outside [root] is never matched.
-  bool matches(String path) {
-    if (_globs.isEmpty || !_pathContext.isWithin(root, path)) return false;
+  bool matches(String path) => matchesFrom(root, path);
+
+  /// Whether the path globs match the file at [path] as [matches] says,
+  /// read relative to the directory [from] in place of [root].
+  bool matchesFrom(String from, String path) {
+    if (_globs.isEmpty || !_pathContext.isWithin(from, path)) return false;
     final segments = _pathContext.split(
-      _pathContext.relative(path, from: root),
+      _pathContext.relative(path, from: from),
     );
     for (var length = segments.length; length > 0; length--) {
       final candidate = p.posix.joinAll(segments.take(length));
