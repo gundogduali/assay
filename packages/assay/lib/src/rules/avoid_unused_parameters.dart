@@ -35,7 +35,8 @@ import 'package:assay/src/rule_core/violation.dart';
 ///   expects the signature it has.
 ///
 /// A use as a value is a name that resolves to the declaration and does not
-/// stand directly before the argument list of a call of it, or a constructor
+/// stand directly before the argument list of a call of it, nor before the
+/// `call` by which a function is called like an object, or a constructor
 /// named without arguments, `Label.new`. Only the compilation unit the rule
 /// judges is read for such uses: one in another file, also in another part
 /// of the same library, exempts nothing. A name in a documentation comment
@@ -215,9 +216,24 @@ final class _ValueUseCollector extends RecursiveAstVisitor<void> {
   @override
   void visitComment(Comment node) {}
 
-  /// Whether [name] stands directly before the argument list of a call.
+  /// Whether [name] stands directly before the argument list of a call, or
+  /// names the function whose `call` is called: `onEvent.call(event)`.
   static bool _isCalled(SimpleIdentifier name) {
     final parent = name.parent;
-    return parent is MethodInvocation && parent.methodName == name;
+    if (parent is MethodInvocation && parent.methodName == name) return true;
+    // The name may end a longer one: `this.onEvent`, `Probe.onStart`.
+    final named = switch (parent) {
+      PrefixedIdentifier(:final identifier) when identifier == name => parent,
+      PropertyAccess(:final propertyName) when propertyName == name => parent,
+      _ => name,
+    };
+    final call = named.parent;
+    return call is MethodInvocation &&
+        call.realTarget == named &&
+        call.methodName.name == _callMethod &&
+        call.methodName.element == null;
   }
+
+  /// The method by which a function is called like an object.
+  static const _callMethod = 'call';
 }
