@@ -1,0 +1,9 @@
+name: test_api
+description: >-
+  A stand-in for the library of a test framework: the declarations assay's
+  rules look at, so that a test of a rule can resolve against a test
+  framework that is a package of the project it judges.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0

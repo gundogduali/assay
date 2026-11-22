@@ -49,7 +49,7 @@ Never fail(String message) => throw message;
   /// export, and a file of generated mocks.
   const beside = {
     'test/support/helpers.dart': '''
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test_api/test_api.dart';
 
 void shouldBeOne(int value) => expect(value, 1);
 
@@ -61,8 +61,8 @@ final class Harness {
   void call() {}
 }
 
-extension Pumps on WidgetTester {
-  Future<void> pumpApp() async {}
+extension Evenness on int {
+  void shouldBeEven() {}
 }
 ''',
     'lib/counter.dart': '''
@@ -75,17 +75,17 @@ class Counter {
 }
 ''',
     'tool/settling.dart': '''
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test_api/test_api.dart';
 
-void settles(WidgetTester tester) {}
+void settles(int value) {}
 ''',
     'tool/framework.dart': '''
-export 'package:flutter_test/flutter_test.dart';
+export 'package:test_api/test_api.dart';
 ''',
     'tool/driving.dart': '''
 import 'framework.dart';
 
-void drives(WidgetTester tester) {}
+void drives(int value) {}
 ''',
     'test/source_test.mocks.dart': '''
 import 'package:memory_project/counter.dart';
@@ -1077,7 +1077,7 @@ void main() {
           'function, a method, an object that is called, an extension, and a '
           'function that is handed on', () async {
         final violations = await violationsBeside('''
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test_api/test_api.dart';
 
 import 'support/helpers.dart';
 
@@ -1095,8 +1095,8 @@ void main() {
     final harness = Harness();
     harness();
   });
-  testWidgets('by an extension', (tester) async {
-    await tester.pumpApp();
+  test('by an extension', () {
+    2.shouldBeEven();
   });
   test('handed on', () {
     [1].forEach(shouldBeOne);
@@ -1111,17 +1111,17 @@ void main() {
           'directories which can see a test framework, by an import of its '
           'own or through an export', () async {
         final violations = await violationsBeside('''
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test_api/test_api.dart';
 
 import '../tool/driving.dart';
 import '../tool/settling.dart';
 
 void main() {
-  testWidgets('by its own import', (tester) async {
-    settles(tester);
+  test('by its own import', () {
+    settles(1);
   });
-  testWidgets('through an export', (tester) async {
-    drives(tester);
+  test('through an export', () {
+    drives(1);
   });
 }
 ''');
@@ -1149,7 +1149,7 @@ bool all() => test('first', () => true) && test('second', () => false);
         final violations = await violationsBeside('''
 import 'package:memory_project/counter.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test_api/test_api.dart';
 
 import 'source_test.mocks.dart';
 
@@ -1164,8 +1164,8 @@ void main() {
   test('by a package', () {
     TextEditingController().clear();
   });
-  testWidgets('by the framework', (tester) async {
-    await tester.pumpWidget('a widget');
+  test('by the framework', () async {
+    await pumpEventQueue();
   });
   test('by a generated mock', () {
     MockCounter().add();
@@ -1177,7 +1177,7 @@ void main() {
           reportedAt(8, 3, 'test'),
           reportedAt(12, 3, 'test'),
           reportedAt(15, 3, 'test'),
-          reportedAt(18, 3, 'testWidgets'),
+          reportedAt(18, 3, 'test'),
           reportedAt(21, 3, 'test'),
         ]);
       });
@@ -1185,16 +1185,16 @@ void main() {
       test('a test without an assertion in a file outside the test '
           "directories, declared with a test framework's function", () async {
         final violations = await violationsBeside('''
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test_api/test_api.dart';
 
 void main() {
-  testWidgets('starts', (tester) async {
-    await tester.pumpWidget('the app');
+  test('starts', () async {
+    await pumpEventQueue();
   });
 }
 ''', path: 'tool/smoke.dart');
 
-        expect(violations, [reportedAt(4, 3, 'testWidgets')]);
+        expect(violations, [reportedAt(4, 3, 'test')]);
       });
     });
   });
