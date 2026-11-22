@@ -21,16 +21,21 @@ import 'package:assay_cli/src/result/result.dart';
 ///   title: an `error` for a blocking rule and a `notice` for an advisory
 ///   one. Its text is its message and, on a line below, its how-to-fix
 ///   text, where it has one.
+/// - A violation that the baseline knows fails no judgement, so it is a
+///   `notice` whatever its tier, and its title says that it is in the
+///   baseline. At turn end the baseline does not apply to a violation of a
+///   rule in a changed file: a blocking one fails the gate also when the
+///   baseline holds it, and is an `error` like any other.
 ///
-/// The platform shows a limited number of annotations, so what makes a
-/// judgement fail comes first: the configuration errors, the compile
-/// errors, the violations of blocking rules and then those of advisory
-/// rules. The format has no place for what the baseline says of a
-/// violation, so every violation is written: one the baseline knows comes
-/// after the others of its tier, and its title says that it is in the
-/// baseline. A violation that a suppression hides is left out, and so is
-/// what only the gate finds besides: a new suppression, a configuration
-/// change and the growth of the baseline.
+/// An `error` is therefore what makes a judgement fail, and nothing else.
+/// The platform shows a limited number of annotations, so that comes
+/// first: the configuration errors, the compile errors, the violations of
+/// blocking rules and then those of advisory rules. The format has no
+/// place for what the baseline says of a violation, so every violation is
+/// written, one the baseline knows after the others of its tier. A
+/// violation that a suppression hides is left out, and so is what only the
+/// gate finds besides: a new suppression, a configuration change and the
+/// growth of the baseline.
 ///
 /// A path is the one of the result: relative to the project root, with
 /// forward slashes. Every text is escaped as a workflow command requires,
@@ -48,6 +53,9 @@ final class GithubReporter implements Reporter {
 
   /// The command of what makes a judgement fail.
   static const _error = 'error';
+
+  /// The command of what makes no judgement fail.
+  static const _notice = 'notice';
 
   @override
   String report(AssayResult result) {
@@ -72,7 +80,7 @@ final class GithubReporter implements Reporter {
           for (final violation in result.violations)
             if (violation.tier == tier && _isKnown(violation, result) == known)
               _command(
-                _commandOf(tier),
+                _commandOf(tier, known: known),
                 file: violation.file,
                 range: violation.range,
                 title: known
@@ -85,11 +93,12 @@ final class GithubReporter implements Reporter {
     return '${lines.join('\n')}\n';
   }
 
-  /// The command that stands for [tier]. This is the one place that maps
+  /// The command of a violation of a rule of [tier], which the baseline
+  /// knows or does not, as [known] says. This is the one place that maps
   /// the tiers to the commands of the format.
-  static String _commandOf(Tier tier) => switch (tier) {
-    Tier.blocking => _error,
-    Tier.advisory => 'notice',
+  static String _commandOf(Tier tier, {required bool known}) => switch (tier) {
+    Tier.blocking when !known => _error,
+    Tier.blocking || Tier.advisory => _notice,
   };
 
   /// Whether the baseline applies to [violation], one of [result], and

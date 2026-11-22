@@ -95,8 +95,9 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
     });
 
     test('writes every violation of a result judged against a baseline, '
-        'those the baseline knows after the others of their tier and '
-        'marked in the title, and counts them apart in the closing '
+        'those the baseline knows after the others of their tier, marked '
+        'in the title and as a notice whatever their tier, since they '
+        'make no judgement fail, and counts them apart in the closing '
         'line', () {
       final known = violationIn('lib/old.dart', line: 3);
       final knownAdvisory = advisoryIn('lib/old.dart');
@@ -123,7 +124,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
         [for (final line in lines.take(4)) _commandOf(line), lines.last],
         [
           '::error file=lib/new.dart,line=12,col=9,title=avoid_dynamic',
-          '::error file=lib/old.dart,line=3,col=9,'
+          '::notice file=lib/old.dart,line=3,col=9,'
               'title=avoid_dynamic (in the baseline)',
           '::notice file=lib/new.dart,line=40,col=1,title=max_function_length',
           '::notice file=lib/old.dart,line=40,col=1,'
@@ -133,34 +134,106 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
       );
     });
 
-    test('marks no violation of a rule at turn end, where the baseline '
-        'does not apply to a changed file, and marks a result of a '
-        'cross-file check that the baseline knows', () {
-      final lines = _lines(gateResultAgainstBaseline(ResultScope.changed));
+    test('writes a blocking violation that the baseline knows as an error '
+        'at turn end, unmarked, where it is in a changed file and fails '
+        'the gate like any other, and marks a result of a cross-file '
+        'check that the baseline knows', () {
+      final result = gateResultAgainstBaseline(ResultScope.changed);
+      final lines = _lines(result);
 
+      expect(result.failedBecause, [FailureReason.blockingViolation]);
+      expect(lines, hasLength(4));
       expect(
+        [for (final line in lines.take(3)) _commandOf(line), lines.last],
         [
-          for (final line in lines.take(3))
-            _commandOf(line).split(',title=').last,
+          '::error file=lib/old.dart,line=3,col=9,title=avoid_dynamic',
+          '::error file=lib/old.dart,line=4,col=9,title=avoid_dynamic',
+          '::notice file=lib/untouched.dart,line=5,col=1,'
+              'title=unused_code (in the baseline)',
+          'x FAIL  2 blocking * 1 advisory * 2 of 2 files',
         ],
-        ['avoid_dynamic', 'avoid_dynamic', 'unused_code (in the baseline)'],
       );
     });
 
-    test('writes every violation of the project judgement of the gate', () {
+    test('writes every violation of the project judgement of the gate, a '
+        'blocking one that the baseline knows as a notice', () {
       final lines = _lines(gateResultAgainstBaseline(ResultScope.project));
 
+      expect(lines, hasLength(4));
       expect(
-        [for (final line in lines.take(3)) _commandOf(line)],
+        [for (final line in lines.take(3)) _commandOf(line), lines.last],
         [
           '::error file=lib/old.dart,line=4,col=9,title=avoid_dynamic',
-          '::error file=lib/old.dart,line=3,col=9,'
+          '::notice file=lib/old.dart,line=3,col=9,'
               'title=avoid_dynamic (in the baseline)',
           '::notice file=lib/untouched.dart,line=5,col=1,'
               'title=unused_code (in the baseline)',
+          'x FAIL  1 blocking * 0 advisory * 1 of 2 files * 2 in the baseline',
         ],
       );
-      expect(lines, hasLength(4));
+    });
+
+    test('writes no error for a result that passes because the baseline '
+        'knows every blocking violation of it', () {
+      final known = violationIn('lib/old.dart', line: 3);
+      final result = resultOf(
+        files: [judged('lib/old.dart')],
+        violations: [known, advisoryIn('lib/old.dart')],
+        baseline: ResultBaseline(
+          file: 'assay_baseline.json',
+          size: 1,
+          removedNow: 0,
+          growth: const [],
+          known: [known.fingerprint],
+        ),
+      );
+
+      expect(result.verdict, Verdict.pass);
+      expect(_lines(result), [
+        '::notice file=lib/old.dart,line=3,col=9,'
+            'title=avoid_dynamic (in the baseline)::'
+            'The type is dynamic.%0AName the type.',
+        '::notice file=lib/old.dart,line=40,col=1,title=max_function_length::'
+            'The function is 72 lines long; the limit is 60.%0A'
+            'Split the function.',
+        'ok PASS  0 blocking * 1 advisory * 1 of 1 file * 1 in the baseline',
+      ]);
+    });
+
+    test('closes with totals that agree with what it wrote: as many '
+        'errors as the closing line counts blocking violations, and as '
+        'many notices as it counts advisory ones and ones in the baseline '
+        'together', () {
+      final results = [
+        resultOf(
+          files: [judged('lib/a.dart')],
+          violations: [
+            violationIn('lib/a.dart'),
+            violationIn('lib/a.dart', line: 60),
+            advisoryIn('lib/a.dart'),
+          ],
+        ),
+        resultAgainstBaseline(),
+        gateResultAgainstBaseline(ResultScope.project),
+        gateResultAgainstBaseline(ResultScope.changed),
+      ];
+      final totals = RegExp(
+        r' (\d+) blocking \* (\d+) advisory \* \d+ of \d+ files?'
+        r'(?: \* (\d+) in the baseline)?$',
+      );
+
+      for (final result in results) {
+        final lines = _lines(result);
+        final total = totals.firstMatch(lines.last)!;
+        int written(String command) =>
+            lines.where((line) => line.startsWith('::$command ')).length;
+
+        expect(written('error'), int.parse(total[1]!));
+        expect(
+          written('notice'),
+          int.parse(total[2]!) + int.parse(total[3] ?? '0'),
+        );
+      }
     });
 
     test('writes a configuration error as an error on its options file, '
