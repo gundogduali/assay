@@ -85,6 +85,64 @@ final class NumberListRuleParameter extends RuleParameter<List<num>> {
   }
 }
 
+/// A rule parameter that is a limit: a whole number, zero or more, that a
+/// measured value may reach and not pass.
+///
+/// A rule gives its limit no number: a preset or the project does. The
+/// default is therefore no limit at all, which no value is over, so a rule
+/// reports nothing until a limit is chosen.
+final class LimitRuleParameter extends RuleParameter<Limit> {
+  /// Creates a limit rule parameter.
+  const LimitRuleParameter({required super.name, required super.description})
+    : super(defaultValue: const Limit.none());
+
+  @override
+  String get valueKind => 'a whole number, zero or more';
+
+  /// The limit that [raw] is: a whole number that is not negative, as a
+  /// configuration writes it, or a limit itself, as rule parameters hold it.
+  @override
+  Limit? parse(Object? raw) => switch (raw) {
+    Limit() => raw,
+    int() when raw >= 0 => Limit(raw),
+    _ => null,
+  };
+}
+
+/// A limit on a measured value: the largest whole number the value may
+/// have, or no limit at all.
+@immutable
+final class Limit {
+  /// Creates the limit [max]: a value may reach it and not pass it.
+  const Limit(int this.max);
+
+  /// Creates the limit that is none: no value is over it.
+  const Limit.none() : max = null;
+
+  /// The largest value that is not over the limit, or `null` when there is
+  /// no limit.
+  final int? max;
+
+  /// Whether [value] is over the limit. A value equal to [max] is not.
+  bool isPassedBy(int value) {
+    final max = this.max;
+    return max != null && value > max;
+  }
+
+  /// The limit as a configuration writes it: its number, or `null` when
+  /// there is no limit.
+  Object? toJson() => max;
+
+  @override
+  bool operator ==(Object other) => other is Limit && other.max == max;
+
+  @override
+  int get hashCode => max.hashCode;
+
+  @override
+  String toString() => max?.toString() ?? 'no limit';
+}
+
 /// The rule parameters a rule has: the two common ones, which every rule has,
 /// followed by the rule's own.
 @immutable

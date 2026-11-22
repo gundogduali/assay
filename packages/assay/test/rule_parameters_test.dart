@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:assay/assay.dart';
 import 'package:test/test.dart';
 
@@ -16,6 +18,10 @@ void main() {
     name: 'allowed',
     defaultValue: [0, 1],
     description: 'The numbers that are allowed.',
+  );
+  const max = LimitRuleParameter(
+    name: 'max',
+    description: 'The largest value a function may have.',
   );
   const schema = RuleParameterSchema([markers, allowFinal]);
 
@@ -54,6 +60,8 @@ void main() {
       expect(markers.parse(['FIXME', 'HACK']), ['FIXME', 'HACK']);
       expect(allowed.parse([-1, 0.5, 100]), [-1, 0.5, 100]);
       expect(allowed.parse(const <Object?>[]), isEmpty);
+      expect(max.parse(60), const Limit(60));
+      expect(max.parse(0), const Limit(0));
     });
 
     test('takes no value of another kind', () {
@@ -65,12 +73,60 @@ void main() {
       expect(allowed.parse([1, '2']), isNull);
       expect(allowed.parse([1, true]), isNull);
       expect(allowed.parse([1, null]), isNull);
+      expect(max.parse('60'), isNull);
+      expect(max.parse(60.0), isNull);
+      expect(max.parse(2.5), isNull);
+      expect(max.parse(-1), isNull);
+      expect(max.parse([60]), isNull);
+      expect(max.parse(null), isNull);
     });
 
     test('says in words what kind of value it takes', () {
       expect(allowFinal.valueKind, 'true or false');
       expect(markers.valueKind, 'a list of strings');
       expect(allowed.valueKind, 'a list of numbers');
+      expect(max.valueKind, 'a whole number, zero or more');
+    });
+  });
+
+  group('a rule parameter that is a limit', () {
+    test('has no limit as its default: the rule itself gives none', () {
+      expect(max.defaultValue, const Limit.none());
+      expect(max.defaultValue.max, isNull);
+    });
+
+    test('takes its own value again, as rule parameters hold it', () {
+      expect(max.parse(const Limit(60)), const Limit(60));
+      expect(max.parse(const Limit.none()), const Limit.none());
+    });
+  });
+
+  group('a limit', () {
+    test('is passed by a value over it, and by no value at it or under '
+        'it', () {
+      const limit = Limit(60);
+
+      expect(limit.isPassedBy(61), isTrue);
+      expect(limit.isPassedBy(60), isFalse);
+      expect(limit.isPassedBy(59), isFalse);
+    });
+
+    test('that is none is passed by no value', () {
+      expect(const Limit.none().isPassedBy(1 << 40), isFalse);
+    });
+
+    test('equals a limit of the same number', () {
+      final sixty = Limit(int.parse('60'));
+
+      expect(sixty, const Limit(60));
+      expect(sixty.hashCode, const Limit(60).hashCode);
+      expect(sixty, isNot(const Limit(61)));
+      expect(sixty, isNot(const Limit.none()));
+    });
+
+    test('is written as its number, and as null when it is none', () {
+      expect(jsonEncode({'max': const Limit(60)}), '{"max":60}');
+      expect(jsonEncode({'max': const Limit.none()}), '{"max":null}');
     });
   });
 
@@ -106,6 +162,16 @@ void main() {
           'allowed': [-1, 0.5, 100],
         }).valueOf(allowed),
         [-1, 0.5, 100],
+      );
+    });
+
+    test('hold no limit until one is chosen, and then the chosen one', () {
+      const limited = RuleParameterSchema([max]);
+
+      expect(RuleParameters(limited).valueOf(max), const Limit.none());
+      expect(
+        RuleParameters(limited, const {'max': 60}).valueOf(max),
+        const Limit(60),
       );
     });
 
