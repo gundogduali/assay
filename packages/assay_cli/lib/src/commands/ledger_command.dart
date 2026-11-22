@@ -1,12 +1,10 @@
-import 'dart:io';
-
 import 'package:args/command_runner.dart';
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/ledger/ledger_record.dart';
-import 'package:path/path.dart' as p;
+import 'package:assay_cli/src/session/hook_log.dart';
 
 /// `ledger`: the command on the session ledger, `record`.
 final class LedgerCommand extends Command<int> {
@@ -17,7 +15,7 @@ final class LedgerCommand extends Command<int> {
 
   /// The log of the hook after an edit, relative to the project root, with
   /// forward slashes: one line for each failure of its own.
-  static const log = '.dart_tool/assay/ledger.log';
+  static const log = HookLog.path;
 
   final CommandEnvironment _environment;
 
@@ -99,25 +97,9 @@ final class _RecordCommand extends Command<int> {
     return ExitCodes.pass;
   }
 
-  /// Adds [message] to the log, on one line, with the time. A log that
-  /// cannot be written is done without.
-  void _log(String message) {
-    final time = _environment.now().toUtc().toIso8601String();
-    final line = message.replaceAll(RegExp(r'\s*[\r\n]+\s*'), ' ');
-    try {
-      File(
-          p.joinAll([
-            _environment.workingDirectory,
-            ...p.posix.split(LedgerCommand.log),
-          ]),
-        )
-        ..parent.createSync(recursive: true)
-        ..writeAsStringSync(
-          '$time ledger record: $line\n',
-          mode: FileMode.append,
-        );
-    } on FileSystemException {
-      return;
-    }
-  }
+  /// Adds [message] to the log of the hooks, as a failure of this one.
+  void _log(String message) => HookLog(
+    _environment.workingDirectory,
+    now: _environment.now,
+  ).add('ledger record', message);
 }

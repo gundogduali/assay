@@ -4,14 +4,18 @@ import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/ledger/file_touch.dart';
 import 'package:assay_cli/src/result/result.dart';
 
-/// The agent adapter of Claude Code: for a hook of its event `Stop`, which
-/// runs at turn end, when the agent has finished responding, and for a
-/// hook of its event `PostToolUse`, which runs after a tool ran.
+/// The agent adapter of Claude Code: for a hook of its event
+/// `SessionStart`, which runs when a session starts or starts again, for a
+/// hook of its event `Stop`, which runs at turn end, when the agent has
+/// finished responding, and for a hook of its event `PostToolUse`, which
+/// runs after a tool ran.
 ///
-/// The inputs are the ones that agent's hook documentation names. Both
-/// name the event in `hook_event_name` and the session in `session_id`,
-/// and are read for those in one way. Of the input at turn end the adapter
-/// reads nothing else. Of the input after a tool it reads `tool_name` and
+/// The inputs are the ones that agent's hook documentation names. Each
+/// names the event in `hook_event_name` and the session in `session_id`,
+/// and they are read for those in one way. Of the input at session start
+/// the adapter reads `source` besides, which says how the session started.
+/// Of the input at turn end it reads nothing else. Of the input after a
+/// tool it reads `tool_name` and
 /// `tool_input`; of the tool `Edit` its `file_path`, `old_string` and
 /// `new_string`; of the tool `Write` its `file_path`, and from
 /// `tool_response` the `type`, which is `create` for a file that did not
@@ -23,11 +27,34 @@ final class ClaudeCodeAdapter implements AgentAdapter {
   /// The name the command line knows the agent by.
   static const name = 'claude-code';
 
+  /// The event whose hooks run when a session starts, and when it starts
+  /// again.
+  static const _sessionStart = 'SessionStart';
+
+  /// The ways of starting, as `source` names them, in which a session
+  /// opens: a new session, the one after the conversation was cleared, and
+  /// one forked from another session. The others the documentation names
+  /// are a session that is resumed and one whose conversation was
+  /// compacted: both go on from earlier work.
+  static const _opening = {'startup', 'clear', 'fork'};
+
   /// The event whose hooks run at turn end.
   static const _turnEnd = 'Stop';
 
   /// The event whose hooks run after a tool ran.
   static const _afterTool = 'PostToolUse';
+
+  /// What [input] says of the session that starts. A way of starting the
+  /// adapter does not know is not taken for a session that opens: the
+  /// session is then not held to have been observed from its start.
+  @override
+  SessionStart readSessionStart(String input) {
+    final (:session, :content) = _read(input, event: _sessionStart);
+    return SessionStart(
+      session: session,
+      opens: _opening.contains(_textOf(content, 'source', _theInput)),
+    );
+  }
 
   @override
   TurnEnd readTurnEnd(String input) =>

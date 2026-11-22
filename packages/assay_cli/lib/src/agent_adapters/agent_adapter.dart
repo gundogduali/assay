@@ -6,13 +6,19 @@ import 'package:meta/meta.dart';
 /// hook protocol of that agent and assay's own agent-neutral forms.
 ///
 /// It translates in both directions and does nothing else: the input of
-/// the agent's hook after an edit becomes a [FileTouch], the input of its
+/// the agent's hook at session start becomes a [SessionStart], the input
+/// of its hook after an edit becomes a [FileTouch], the input of its
 /// turn-end hook becomes a [TurnEnd], and the result of the gate, or what
 /// the person is told when the gate could not run, becomes a [HookAnswer].
 /// It reads no file and judges nothing, and neither the gate nor the
 /// session ledger knows anything of the protocol: every detail of it is in
 /// the adapter.
 abstract interface class AgentAdapter {
+  /// What [input], the input of the agent's hook at session start, says.
+  ///
+  /// Throws a [FormatException] when [input] is not such an input.
+  SessionStart readSessionStart(String input);
+
   /// What [input], the input of the agent's turn-end hook, says.
   ///
   /// Throws a [FormatException] when [input] is not such an input.
@@ -39,6 +45,23 @@ abstract interface class AgentAdapter {
   /// judged; that is no verdict, and nothing the agent can put right, so a
   /// tool that fails must not trap the agent.
   HookAnswer couldNotRun(String toPerson);
+}
+
+/// What the input of an agent's hook at session start says: which session
+/// starts, and whether it opens.
+@immutable
+final class SessionStart {
+  /// Creates what a session-start hook input says.
+  const SessionStart({required this.session, required this.opens});
+
+  /// The identifier the agent gives the session that starts.
+  final String session;
+
+  /// Whether the session opens: nothing was done in it before. It does not
+  /// where the session goes on from earlier work, as one that is resumed
+  /// does; an agent starts such a session again, and what it did before
+  /// lies before this start.
+  final bool opens;
 }
 
 /// What the input of an agent's turn-end hook says: whose turn ends. The

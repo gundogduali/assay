@@ -1,0 +1,105 @@
+import 'package:args/command_runner.dart';
+import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
+import 'package:assay_cli/src/agent_adapters/agents.dart';
+import 'package:assay_cli/src/commands/environment.dart';
+import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/session/hook_log.dart';
+import 'package:assay_cli/src/session/session_observation.dart';
+
+/// `session`: the command on the sessions of an agent, `start`.
+final class SessionCommand extends Command<int> {
+  /// Creates the command.
+  SessionCommand(this._environment) {
+    addSubcommand(_StartCommand(_environment));
+  }
+
+  final CommandEnvironment _environment;
+
+  @override
+  String get name => 'session';
+
+  @override
+  String get description =>
+      'Keeps what assay knows of a session of an AI coding agent from its '
+      'start: the session base, which the gate at turn end judges the '
+      'change against.';
+
+  @override
+  void printUsage() => _environment.out.writeln(usage);
+}
+
+/// `session start`: the hook at session start of an agent. It reads the
+/// hook input from standard input and observes the session: the session
+/// base is fixed before the session does anything, so that whatever the
+/// agent commits in the session is part of the change the gate judges.
+///
+/// A session the per-session store holds is left as it is, which is how a
+/// session that is resumed keeps its session base.
+///
+/// It analyses nothing and prints nothing, and once it is started as it is
+/// meant to be it always ends with the exit code 0: on malformed input it
+/// observes nothing, and a failure of its own goes to the [HookLog]. An
+/// agent is never held up by it, and never handed a text by it: what a
+/// hook at session start prints can become context of the agent.
+final class _StartCommand extends Command<int> {
+  _StartCommand(this._environment) {
+    argParser.addOption(
+      agentOption,
+      help: 'The agent whose hook input is read from standard input.',
+      valueHelp: 'agent',
+      allowed: agentAdapters.keys,
+    );
+  }
+
+  /// The command as a person writes it, and as the log names it.
+  static const _command = 'session start';
+
+  final CommandEnvironment _environment;
+
+  @override
+  String get name => 'start';
+
+  @override
+  String get description =>
+      'Observes the session of an agent that starts, and fixes its session '
+      'base. It is the hook at session start: it reads the hook input from '
+      'standard input, analyses nothing, prints nothing and exits with 0.';
+
+  @override
+  void printUsage() => _environment.out.writeln(usage);
+
+  @override
+  Future<int> run() async {
+    final adapter = agentAdapters[argResults?.option(agentOption)];
+    if (adapter == null) {
+      usageException('`$_command` needs `--$agentOption`.');
+    }
+    if (argResults?.rest case [final first, ...]) {
+      usageException('`$_command` takes no argument, and was given `$first`.');
+    }
+    final log = HookLog(_environment.workingDirectory, now: _environment.now);
+    try {
+      final start = adapter.readSessionStart(await _environment.readInput());
+      observeSession(
+        projectRoot: _environment.workingDirectory,
+        session: start.session,
+        by: start.opens
+            ? SessionObserver.sessionStart
+            : SessionObserver.sessionContinued,
+        now: _environment.now,
+        git: _environment.git,
+        onUnreadableBaseline: (failure) => log.add(
+          _command,
+          'The baseline mark of the session `${start.session}` says that '
+          'the baseline is not known. ${failure.message}',
+        ),
+      );
+    } on FormatException catch (exception) {
+      log.add(_command, exception.message);
+    } on Object catch (error) {
+      // Whatever fails here fails the hook alone, never the session.
+      log.add(_command, '$error');
+    }
+    return ExitCodes.pass;
+  }
+}
