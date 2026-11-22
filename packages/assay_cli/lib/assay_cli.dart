@@ -23,6 +23,7 @@ export 'src/changes/new_suppressions.dart';
 export 'src/changes/placed_suppression.dart';
 export 'src/command_runner.dart';
 export 'src/commands/exit_codes.dart';
+export 'src/commands/version_agreement.dart';
 export 'src/engine/engine.dart';
 export 'src/fingerprint/fingerprint.dart';
 export 'src/gate/blocked_state.dart';

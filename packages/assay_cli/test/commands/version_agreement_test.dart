@@ -7,7 +7,9 @@ import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 import '../support/fixtures.dart';
+import '../support/gate_runs.dart';
 import '../support/temporary_project.dart';
+import '../support/throwaway_repository.dart';
 
 /// The globally activated program carries rules of its own version, and a
 /// project resolves the `assay_lints` package its preset comes from, which
@@ -20,6 +22,56 @@ void main() {
       'resolves assay_lints $older, so the editor and the command line can '
       'disagree. Run `dart pub global activate assay_cli $older` to bring '
       'them into line.\n';
+
+  group('the agreement between the version of the program and the version '
+      'of assay_lints a project resolves', () {
+    test('has nothing to say when the two are the same', () {
+      const agreement = VersionAgreement(program: '1.2.0', project: '1.2.0');
+
+      expect(agreement.differ, isFalse);
+      expect(agreement.warning, isNull);
+      expect(agreement.consequence, isNull);
+    });
+
+    test('warns when the program is the newer one, names both versions, '
+        "and gives the command that moves the program to the project's", () {
+      const agreement = VersionAgreement(program: '1.3.0', project: '1.2.0');
+
+      expect(agreement.differ, isTrue);
+      expect(
+        agreement.warning,
+        'warning: this program is assay_cli 1.3.0 and the project resolves '
+        'assay_lints 1.2.0, so the editor and the command line can '
+        'disagree. Run `dart pub global activate assay_cli 1.2.0` to bring '
+        'them into line.',
+      );
+    });
+
+    test('warns in the same words when the program is the older one', () {
+      const agreement = VersionAgreement(program: '1.1.0', project: '1.2.0');
+
+      expect(agreement.differ, isTrue);
+      expect(
+        agreement.warning,
+        'warning: this program is assay_cli 1.1.0 and the project resolves '
+        'assay_lints 1.2.0, so the editor and the command line can '
+        'disagree. Run `dart pub global activate assay_cli 1.2.0` to bring '
+        'them into line.',
+      );
+    });
+
+    test('has nothing to say when the version of the project is not '
+        'known', () {
+      const agreement = VersionAgreement(program: '1.2.0', project: null);
+
+      expect(agreement.differ, isFalse);
+      expect(agreement.warning, isNull);
+    });
+
+    test("is with the program's own version unless another is given", () {
+      expect(const VersionAgreement(project: null).program, assayVersion);
+    });
+  });
 
   group('in a project that resolves an assay_lints of another version than '
       "the program's,", () {
@@ -84,6 +136,107 @@ void main() {
         ),
       );
     });
+
+    test('gate warns in the same line when it judges the project, and its '
+        'verdict and its exit code stay as they are', () async {
+      final passing = await runProgram(project, ['gate']);
+      final failing = await runProgram(
+        await _projectResolvingPresets(version: older, source: _violating),
+        ['gate', '--reporter', 'json'],
+      );
+
+      expect(passing.exitCode, 0);
+      expect(passing.err, warning);
+      expect(passing.out, isNot(contains('warning')));
+      expect(failing.exitCode, 1);
+      expect(failing.err, warning);
+      expect(jsonDecode(failing.out), containsPair('verdict', 'fail'));
+      expect(failing.out, isNot(contains('warning')));
+    });
+
+    test('gate warns in the same line when it judges the changed files of '
+        'a session by hand', () async {
+      observe(project);
+
+      final run = await runProgram(project, [
+        'gate',
+        '--scope',
+        'changed',
+        '--reporter',
+        'json',
+      ]);
+
+      expect(run.exitCode, 0);
+      expect(run.err, warning);
+      expect(jsonDecode(run.out), containsPair('scope', 'changed'));
+      expect(run.out, isNot(contains('warning')));
+    });
+
+    test('gate, as the turn-end hook of an agent, warns on standard error '
+        'and keeps standard output for its answer: nothing, when the '
+        'gate passes with nothing new', () async {
+      observe(project);
+
+      final run = await runGate(project, [
+        '--agent',
+        'claude-code',
+      ], input: claudeCodeTurnEndInput());
+
+      expect(run.exitCode, 0);
+      expect(run.err, warning);
+      expect(run.out, isEmpty);
+    });
+
+    test('baseline status and baseline update warn in the same line, and '
+        'their exit codes stay as they are', () async {
+      final status = await runProgram(project, ['baseline', 'status']);
+      final update = await runProgram(project, ['baseline', 'update']);
+
+      expect(status.exitCode, 0);
+      expect(status.err, warning);
+      expect(status.out, isNot(contains('warning')));
+      expect(update.exitCode, 0);
+      expect(update.err, warning);
+      expect(update.out, isNot(contains('warning')));
+    });
+
+    test('the hook after an edit and the hook at session start judge '
+        'nothing and print nothing at all, the warning included', () async {
+      final file = p.join(project, 'lib', 'a.dart');
+      final hooks = {
+        ['session', 'start']: {
+          'hook_event_name': 'SessionStart',
+          'source': 'startup',
+        },
+        ['ledger', 'record']: {
+          'hook_event_name': 'PostToolUse',
+          'tool_name': 'Write',
+          'tool_input': {'file_path': file, 'content': _clean},
+        },
+      };
+
+      for (final MapEntry(key: command, value: input) in hooks.entries) {
+        final out = StringBuffer();
+        final err = StringBuffer();
+        final exitCode = await runAssay(
+          [...command, '--agent', 'claude-code'],
+          workingDirectory: project,
+          out: out,
+          err: err,
+          git: hermeticGit,
+          readInput: () async => jsonEncode({'session_id': 's1', ...input}),
+        );
+
+        expect(exitCode, 0, reason: '$command');
+        expect('$out', isEmpty, reason: '$command');
+        expect('$err', isEmpty, reason: '$command');
+      }
+      expect(
+        File(p.join(project, '.dart_tool', 'assay', 'ledger.log')).existsSync(),
+        isFalse,
+        reason: 'Neither hook failed.',
+      );
+    });
   });
 
   group('in a project that resolves assay_lints by path, in the '
@@ -142,6 +295,37 @@ void main() {
         ),
       );
       expect(run.err, isEmpty);
+    });
+  });
+
+  group('in a project whose package configuration cannot be read,', () {
+    late String project;
+
+    setUp(() async {
+      project = await temporaryProject({
+        'analysis_options.yaml': '',
+        '.dart_tool/package_config.json': '{"configVersion": 2, "packages": [',
+      });
+    });
+
+    test('check does not warn: the version of the project is not '
+        'known', () async {
+      final run = await _run(['check'], project);
+
+      expect(run.err, isNot(contains('warning')));
+    });
+
+    test('config says that the project resolves no assay_lints', () async {
+      final run = await _run(['config'], project);
+
+      expect(
+        run.out,
+        contains(
+          '  Versions  assay_cli $assayVersion * the project resolves no '
+          'assay_lints package\n',
+        ),
+      );
+      expect(run.err, isNot(contains('warning')));
     });
   });
 
