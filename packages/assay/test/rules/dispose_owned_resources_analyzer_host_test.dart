@@ -264,6 +264,25 @@ void main() {
       );
     });
 
+    test('a resource that a constructor call written as a dot shorthand '
+        'creates', () async {
+      await expectViolations(
+        '''
+  final TextEditingController controller = .new();
+  late final FocusNode focusNode;
+  TextEditingController? named;
+
+  @override
+  void initState() {
+    super.initState();
+    focusNode = .new();
+    named = .fromValue(null);
+  }
+''',
+        [at(1, 31, 'controller'), at(2, 24, 'focusNode'), at(3, 26, 'named')],
+      );
+    });
+
     test("a change notifier of the project's own", () async {
       await expectViolations(
         '''

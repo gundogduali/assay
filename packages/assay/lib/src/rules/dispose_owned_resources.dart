@@ -253,11 +253,11 @@ final class _CreationFinder extends RecursiveAstVisitor<void> {
   }
 
   /// Whether [value] is, or can be, a resource that is created right there:
-  /// a constructor call, the `listen` call that gives a subscription, a
-  /// cascade on one of them, or a `??` or a conditional expression with one
-  /// of them among its operands.
+  /// a constructor call, also one written as a dot shorthand, the `listen`
+  /// call that gives a subscription, a cascade on one of them, or a `??` or
+  /// a conditional expression with one of them among its operands.
   static bool _creates(Expression value) => switch (value.unParenthesized) {
-    InstanceCreationExpression() => true,
+    InstanceCreationExpression() || DotShorthandConstructorInvocation() => true,
     MethodInvocation(:final methodName, :final staticType) =>
       methodName.name == _listen && ResourceTypes.isSubscription(staticType),
     CascadeExpression(:final target) => _creates(target),
