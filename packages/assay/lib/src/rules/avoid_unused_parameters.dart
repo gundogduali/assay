@@ -1,0 +1,162 @@
+import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/token.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/dart/element/element.dart';
+import 'package:assay/src/rule_core/resolved_unit.dart';
+import 'package:assay/src/rule_core/rule.dart';
+import 'package:assay/src/rule_core/rule_parameters.dart';
+import 'package:assay/src/rule_core/tier.dart';
+import 'package:assay/src/rule_core/violation.dart';
+
+/// Reports each parameter that the body of its declaration never uses.
+///
+/// A declaration is a function, top-level or local, a method, a setter, an
+/// operator or a constructor. Its body is what it runs: the block or the
+/// expression after `=>`, and for a constructor its initializers as well. A
+/// parameter is used when its name stands anywhere in there, whether it is
+/// read, assigned, passed on or named in a nested function. The documentation
+/// comment of the declaration is no part of its body.
+///
+/// Not judged, because nothing there chose the parameter or nothing there
+/// could use it:
+///
+/// - the parameters of an override: a member that overrides one of a
+///   superclass, a mixin or an interface, with or without the annotation;
+/// - a parameter whose name is made of underscores only, such as `_`;
+/// - the parameters of a declaration with no body: an abstract member, an
+///   external declaration, a factory constructor that redirects;
+/// - an initializing formal, `this.x`, and a super parameter, `super.x`,
+///   which are used by being declared;
+/// - the parameters of a function literal, whose signature is given by the
+///   place it is passed to, and those of a function type.
+///
+/// Each violation covers the name of the parameter.
+final class AvoidUnusedParameters extends Rule {
+  /// Creates the rule.
+  const AvoidUnusedParameters();
+
+  @override
+  String get name => 'avoid_unused_parameters';
+
+  @override
+  Tier get tier => Tier.advisory;
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  String get message =>
+      'This parameter is never used in the body of its declaration: every '
+      'caller passes a value that changes nothing.';
+
+  @override
+  String get howToFix =>
+      'Remove the parameter and its argument at every call, or use it; where '
+      "the signature is fixed from outside, name a positional parameter '_'.";
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+    final names = <Token>[];
+    unit.unit.accept(_UnusedParameterCollector(names));
+    return [for (final name in names) violationAt(unit, name)];
+  }
+}
+
+/// Collects the name of every parameter that the body of its declaration
+/// never uses, in source order.
+final class _UnusedParameterCollector extends RecursiveAstVisitor<void> {
+  _UnusedParameterCollector(this._names);
+
+  final List<Token> _names;
+
+  @override
+  void visitFunctionDeclaration(FunctionDeclaration node) {
+    final function = node.functionExpression;
+    if (_runsCode(function.body)) {
+      _judge(function.parameters, [function.body]);
+    }
+    super.visitFunctionDeclaration(node);
+  }
+
+  @override
+  void visitMethodDeclaration(MethodDeclaration node) {
+    if (_runsCode(node.body) && !_isOverride(node)) {
+      _judge(node.parameters, [node.body]);
+    }
+    super.visitMethodDeclaration(node);
+  }
+
+  @override
+  void visitConstructorDeclaration(ConstructorDeclaration node) {
+    // A generative constructor with no body still runs its initializers. A
+    // factory constructor with no body redirects: its parameters are those
+    // of the constructor it names.
+    final isJudged =
+        node.externalKeyword == null &&
+        (node.factoryKeyword == null || _runsCode(node.body));
+    if (isJudged) {
+      _judge(node.parameters, [...node.initializers, node.body]);
+    }
+    super.visitConstructorDeclaration(node);
+  }
+
+  /// Adds the name of each of [parameters] that nothing in [body] uses.
+  void _judge(FormalParameterList? parameters, List<AstNode> body) {
+    if (parameters == null) return;
+    final judged = [
+      for (final parameter in parameters.parameters)
+        if (parameter is RegularFormalParameter)
+          if (parameter.name case final name? when !_isWildcard(name))
+            (name: name, element: parameter.declaredFragment?.element),
+    ];
+    if (judged.isEmpty) return;
+
+    final used = <Element>{};
+    final uses = _UseCollector(used);
+    for (final node in body) {
+      node.accept(uses);
+    }
+    for (final (:name, :element) in judged) {
+      if (element != null && !used.contains(element)) _names.add(name);
+    }
+  }
+
+  /// Whether [body] holds code: a block or an expression. The body of an
+  /// abstract or external declaration holds none.
+  static bool _runsCode(FunctionBody body) =>
+      body is BlockFunctionBody || body is ExpressionFunctionBody;
+
+  /// Whether [node] overrides a member of a superclass, a mixin or an
+  /// interface of the type it is declared in.
+  static bool _isOverride(MethodDeclaration node) {
+    final member = node.declaredFragment?.element;
+    if (member == null || member.isStatic) return false;
+    final owner = member.enclosingElement;
+    final name = Name.forElement(member);
+    if (owner is! InterfaceElement || name == null) return false;
+    return owner.getOverridden(name)?.isNotEmpty ?? false;
+  }
+
+  /// Whether [name] is made of underscores only.
+  static bool _isWildcard(Token name) =>
+      name.lexeme.replaceAll('_', '').isEmpty;
+}
+
+/// Collects the element of every name that is used in the nodes it visits.
+final class _UseCollector extends RecursiveAstVisitor<void> {
+  _UseCollector(this._used);
+
+  final Set<Element> _used;
+
+  @override
+  void visitSimpleIdentifier(SimpleIdentifier node) {
+    final element = node.element;
+    if (element != null) _used.add(element);
+  }
+
+  @override
+  void visitAssignedVariablePattern(AssignedVariablePattern node) {
+    final element = node.element;
+    if (element != null) _used.add(element);
+  }
+}
