@@ -82,9 +82,6 @@ final class SarifReporter implements Reporter {
     for (final violation in result.violations) {
       rules.putIfAbsent(violation.rule, () => violation);
     }
-    final placeOf = {
-      for (final (place, rule) in rules.keys.indexed) rule: place,
-    };
     final document = {
       r'$schema': schema,
       'version': version,
@@ -102,33 +99,43 @@ final class SarifReporter implements Reporter {
           'invocations': [_invocation(result)],
           // A column of a result counts the code units of a Dart string.
           'columnKind': 'utf16CodeUnits',
-          'results': [
-            for (final error in result.compileErrors)
-              {
-                'ruleId': error.code,
-                'level': _error,
-                'message': {'text': error.message},
-                'locations': [_location(error.file, error.range)],
-              },
-            for (final violation in result.violations)
-              {
-                'ruleId': violation.rule,
-                'ruleIndex': placeOf[violation.rule],
-                'level': _levelOf(violation.tier),
-                'message': {'text': violation.messageWithHowToFix},
-                'locations': [_location(violation.file, violation.range)],
-                'partialFingerprints': {
-                  fingerprintKey: violation.fingerprint.published,
-                },
-                if (result.baselineStateOf(violation) case final state?)
-                  'baselineState': _baselineStateOf(state),
-              },
-          ],
+          'results': _resultsOf(result, {
+            for (final (place, rule) in rules.keys.indexed) rule: place,
+          }),
         },
       ],
     };
     return '${_encoder.convert(document)}\n';
   }
+
+  /// The results of the run that made [result]: its compile errors, and its
+  /// violations, each with the place of its rule among the rule
+  /// descriptors, which [placeOf] gives by the name of the rule.
+  static List<Map<String, Object?>> _resultsOf(
+    AssayResult result,
+    Map<String, int> placeOf,
+  ) => [
+    for (final error in result.compileErrors)
+      {
+        'ruleId': error.code,
+        'level': _error,
+        'message': {'text': error.message},
+        'locations': [_location(error.file, error.range)],
+      },
+    for (final violation in result.violations)
+      {
+        'ruleId': violation.rule,
+        'ruleIndex': placeOf[violation.rule],
+        'level': _levelOf(violation.tier),
+        'message': {'text': violation.messageWithHowToFix},
+        'locations': [_location(violation.file, violation.range)],
+        'partialFingerprints': {
+          fingerprintKey: violation.fingerprint.published,
+        },
+        if (result.baselineStateOf(violation) case final state?)
+          'baselineState': _baselineStateOf(state),
+      },
+  ];
 
   /// The level that stands for [tier]. This is the one place that maps the
   /// tiers to the levels of the format.
