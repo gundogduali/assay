@@ -328,22 +328,14 @@ void main() {
   });
 
   group('the second engine returns how long the call took', () {
-    Future<ProgramRun> slowly(
-      String executable,
-      List<String> arguments, {
-      required String workingDirectory,
-      required ProgramRun gives,
-    }) => Future.delayed(const Duration(milliseconds: 40), () => gives);
+    Future<ProgramRun> slowly(ProgramRun gives) =>
+        Future.delayed(const Duration(milliseconds: 40), () => gives);
 
     test('with a result', () async {
       final outcome = await SecondEngine(
         rules: ruleRegistry,
-        run: (executable, arguments, {required workingDirectory}) => slowly(
-          executable,
-          arguments,
-          workingDirectory: workingDirectory,
-          gives: (exitCode: 0, stdout: reportOf([]), stderr: ''),
-        ),
+        run: (_, _, {required workingDirectory}) =>
+            slowly((exitCode: 0, stdout: reportOf([]), stderr: '')),
       ).judge(memoryProject({'lib/a.dart': 'int one = 1;\n'}));
 
       expect(outcome, isA<SecondEngineResult>());
@@ -353,12 +345,8 @@ void main() {
     test('with a failure', () async {
       final outcome = await SecondEngine(
         rules: ruleRegistry,
-        run: (executable, arguments, {required workingDirectory}) => slowly(
-          executable,
-          arguments,
-          workingDirectory: workingDirectory,
-          gives: (exitCode: 64, stdout: '', stderr: ''),
-        ),
+        run: (_, _, {required workingDirectory}) =>
+            slowly((exitCode: 64, stdout: '', stderr: '')),
       ).judge(memoryProject({'lib/a.dart': 'int one = 1;\n'}));
 
       expect(outcome, isA<SecondEngineFailure>());
