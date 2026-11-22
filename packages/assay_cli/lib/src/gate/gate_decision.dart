@@ -23,7 +23,10 @@ final class GateBaseline {
   final Set<Fingerprint> known;
 
   /// The entries that are in the baseline now and were not before the
-  /// change under judgement.
+  /// change under judgement. They fail the gate at turn end. In the
+  /// project judgement, which judges no change, they are the entries that
+  /// were not in the baseline at the commit before the one that is checked
+  /// out, and are reported only.
   final List<BaselineGrowthEntry> growth;
 
   /// The growth records that [growth] belongs to.

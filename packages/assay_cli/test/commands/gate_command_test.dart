@@ -674,38 +674,6 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
     });
   });
 
-  group('gate, in a project that has a baseline file,', () {
-    test('does not consult the baseline: a blocking violation that the '
-        'baseline holds fails the project judgement although check passes, '
-        'and the baseline file stays as it is', () async {
-      final root = await _project();
-      final added = await runProgram(root, ['baseline', 'update', '--add']);
-      final baseline = File(p.join(root, Baseline.fileName));
-      final before = baseline.readAsStringSync();
-      final checked = await runProgram(root, ['check']);
-
-      final run = await runGate(root, ['--reporter', 'json']);
-
-      expect(added.exitCode, 0);
-      expect(before, contains('"rule": "avoid_non_null_assertion"'));
-      expect(checked.exitCode, 0);
-      expect(run.exitCode, 1);
-      expect(run.result, containsPair('failedBecause', ['blocking_violation']));
-      expect(run.result, isNot(contains('baseline')));
-      expect(messageOf(run.result).text, isNot(contains('baseline')));
-      expect(baseline.readAsStringSync(), before);
-    });
-
-    test('judges all the same when the baseline file cannot be read', () async {
-      final root = await _project({Baseline.fileName: 'not a baseline'});
-
-      final run = await runGate(root, ['--reporter', 'json']);
-
-      expect(run.exitCode, 1);
-      expect(run.result, containsPair('failedBecause', ['blocking_violation']));
-    });
-  });
-
   group('gate, in a project that resolves an assay_lints of another version '
       "than the program's,", () {
     test('warns in one line on standard error and judges all the same: the '

@@ -109,22 +109,7 @@ abstract class AssayCommand extends Command<int> {
   /// an empty baseline.
   ({Baseline? baseline, List<ResultConfigurationError> errors}) readBaseline(
     BaselineFile file,
-  ) {
-    try {
-      return (baseline: file.read(), errors: const []);
-    } on BaselineException catch (exception) {
-      return (
-        baseline: null,
-        errors: [
-          ResultConfigurationError(
-            file: Baseline.fileName,
-            key: null,
-            message: exception.message,
-          ),
-        ],
-      );
-    }
-  }
+  ) => file.readOrError();
 
   /// Writes [baseline] to [file], and returns `null`, or what to tell the
   /// person when the file cannot be written.

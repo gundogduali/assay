@@ -78,6 +78,36 @@ final class GitChangedFiles implements ChangedFilesSource {
     return GitChangedFiles._(run, projectRoot, base ?? _currentCommit(run));
   }
 
+  /// The source for the project at the directory [projectRoot] whose base
+  /// is the commit before the one that is checked out, its first parent:
+  /// what the project judgement of the gate compares the baseline with.
+  ///
+  /// There is none where [of] has none, and where the commit that is
+  /// checked out has no commit before it that git can read: it is the
+  /// first commit of the repository, there is no commit yet, or the
+  /// repository is a clone that holds no earlier commit.
+  static GitChangedFiles? ofPreviousCommit(
+    String projectRoot, {
+    GitProgram git = const GitProgram(),
+  }) {
+    final current = of(projectRoot, git: git);
+    if (current == null) return null;
+    final previous = current._git.linesIfDone([
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      'HEAD~1^{commit}',
+    ]);
+    return switch (previous) {
+      [final name] => GitChangedFiles._(
+        current._git,
+        projectRoot,
+        SessionBase.commit(name),
+      ),
+      _ => null,
+    };
+  }
+
   /// The commit that is checked out, as a session base.
   static SessionBase _currentCommit(_Git git) {
     final commit = git.linesIfDone([

@@ -1,6 +1,10 @@
 import 'dart:io';
 
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/baseline/baseline.dart';
+import 'package:assay_cli/src/baseline/baseline_file.dart';
+import 'package:assay_cli/src/baseline/baseline_matching.dart';
+import 'package:assay_cli/src/baseline/baseline_run.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/ledger_changed_files.dart';
@@ -8,6 +12,7 @@ import 'package:assay_cli/src/changes/new_suppressions.dart';
 import 'package:assay_cli/src/changes/paths_on_disk.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:assay_cli/src/failure_text.dart';
+import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/blocked_state.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
@@ -35,6 +40,14 @@ import 'package:path/path.dart' as p;
 /// found, decides, and writes the full report under `.dart_tool/assay/`,
 /// where the state of a session is kept as well. It edits no source file
 /// and applies no fix.
+///
+/// A run consults the baseline of a project that has a baseline file
+///. It removes the entries that no longer match as it runs: an
+/// entry whose file it judged, with the engine responsible for the rule of
+/// the entry, and found no violation for, and an entry whose file is gone.
+/// The baseline file is the only file of the project the gate writes, and
+/// it only removes from it. A baseline file that cannot be read is a
+/// configuration error: nothing is judged, and the gate fails.
 ///
 /// A run that fails while the standard analysis command runs stops that
 /// command, with every process it started, before it ends.
@@ -71,30 +84,147 @@ final class Gate {
   final GitProgram git;
 
   /// The project judgement: judges every file of [project] with both
-  /// engines. It is the judgement of CI.
+  /// engines, against the baseline. It is the judgement of CI.
+  ///
+  /// A violation whose fingerprint is in the baseline is known and does
+  /// not fail the gate; a blocking violation that is not in it does, and
+  /// so does a file that does not compile, which is never in a baseline.
+  ///
+  /// The result says how the baseline grew, which fails nothing here. In a
+  /// repository it is the entries that are in the baseline now and were
+  /// not in the commit before the one that is checked out. Where there is
+  /// no such commit to read, in a project in no repository, at the first
+  /// commit and in a clone that holds no earlier one, it is the growth
+  /// records of the baseline file.
   Future<GateRun> judgeProject(Project project) async {
     final total = Stopwatch()..start();
     final configuration = project.readConfiguration(rules);
+    final file = BaselineFile(project.root);
+    final (:baseline, :errors) = file.readOrError();
     final judged = await _engines.judge(
       project,
       configuration,
       command: command,
+      otherConfigurationErrors: errors,
     );
+    final analysis = judged.merged();
+    final consulted = baseline == null || !judged.ran
+        ? null
+        : _consulted(
+            project,
+            file,
+            baseline,
+            judged,
+            analysis,
+            grownSince: _sinceThePreviousCommit(project),
+          );
     return _decided(
       project,
       judged,
       total,
-      (analysis) => GateInput(
+      GateInput(
         scope: ResultScope.project,
         analysis: analysis,
         reportPath: GateReports.pathOf(scope: ResultScope.project),
         packagesNotFetched: _packagesNotFetched(project, configuration),
-        // No baseline is given: the gate does not consult the baseline
-        // yet, so every blocking violation fails the project judgement,
-        // also one that the baseline file of the project holds. What the
-        // baseline says of the violations goes in here as `baseline`.
+        baseline: consulted?.forTheDecision,
+      ),
+      consulted: consulted,
+    );
+  }
+
+  /// What the baseline of [project] was at the commit before the one that
+  /// is checked out, with the name of that commit, or `null` where there
+  /// is none to read: the project is in no repository, the commit that is
+  /// checked out is the first one, a clone holds no earlier one, or git
+  /// does not answer. The growth of the baseline is printed, and fails
+  /// nothing in the project judgement, so neither does a git that fails.
+  ({BeforeState before, String? commit})? _sinceThePreviousCommit(
+    Project project,
+  ) {
+    try {
+      final previous = GitChangedFiles.ofPreviousCommit(project.root, git: git);
+      return previous == null
+          ? null
+          : (before: previous.baselineBefore(), commit: previous.base.commit);
+    } on GitFailure {
+      return null;
+    }
+  }
+
+  /// Consults [baseline], which [file] holds, for a run that [judged] the
+  /// files of [analysis] in [project].
+  ///
+  /// The entries that no longer match are removed from the file: [judged]
+  /// speaks for the entry of a file it judged, and a file that is in the
+  /// project no longer is gone. When the file cannot be written, nothing
+  /// was removed, and the run says why.
+  ///
+  /// [grownSince] is what the baseline was before, and the commit it was
+  /// read at where it was read at one. What the baseline holds now and did
+  /// not hold then is how it grew. Where [grownSince] is `null`, and where
+  /// it holds no baseline that can be read, it is not known how the
+  /// baseline grew, and no entry counts as added.
+  static _Consulted _consulted(
+    Project project,
+    BaselineFile file,
+    Baseline baseline,
+    BothEnginesRun judged,
+    AssayResult analysis, {
+    required ({BeforeState before, String? commit})? grownSince,
+  }) {
+    final match = matchBaseline(
+      baseline,
+      baselineRunOf(
+        analysis,
+        baseline: baseline,
+        project: project,
+        judgesRule: judged.judgesRule,
       ),
     );
+    // The baseline shrinks by itself: what no longer matches goes as the
+    // gate runs.
+    final shrunk = baseline.without(match.noLongerMatching);
+    String? failure;
+    if (shrunk.size != baseline.size) {
+      try {
+        file.write(shrunk);
+      } on FileSystemException catch (exception) {
+        failure =
+            'assay could not write the baseline to `${Baseline.fileName}`: '
+            '${fileErrorText(exception)}.';
+      }
+    }
+    final left = failure == null ? shrunk : baseline;
+    final before = switch (grownSince?.before) {
+      NoBeforeState() => Baseline.empty,
+      BeforeText(:final text) => _baselineIn(text),
+      _ => null,
+    };
+    final held = before?.fingerprints;
+    return _Consulted(
+      left: left,
+      removed: baseline.size - left.size,
+      known: match.known,
+      grown: [
+        if (held != null)
+          for (final entry in left.entries)
+            if (!held.contains(entry.fingerprint)) entry,
+      ],
+      comparedWith: before == null ? null : grownSince?.commit,
+      beforeIsKnown: before != null,
+      failure: failure,
+    );
+  }
+
+  /// The baseline that [text] holds, the text of a baseline file as it was
+  /// before, or `null` when it holds none that can be read.
+  static Baseline? _baselineIn(String text) {
+    try {
+      return Baseline.parse(text);
+    } on BaselineException {
+      return null;
+    }
   }
 
   /// The judgement at turn end: judges the changed files of [session] in
@@ -108,8 +238,22 @@ final class Gate {
   /// A changed Dart file that should be among them and is not is never
   /// left out: it is not judged, and fails the gate with the reason.
   /// The new suppressions are found, by comparing the changed files with
-  /// their before-state. Then the gate decides and writes the full report.
-  /// With no changed file to judge the gate passes, and no engine is run.
+  /// their before-state. The baseline is checked for growth. Then the gate
+  /// decides and writes the full report. With no changed file to judge no
+  /// engine is run, and the gate passes unless the baseline grew.
+  ///
+  /// The baseline does not apply to a changed file: a blocking
+  /// violation in one fails the gate also when the baseline knows it, and
+  /// is marked as such. What the change added to the baseline fails the
+  /// gate, whichever way the entries got there: every entry the baseline
+  /// holds now and did not hold before the change. Before is the baseline
+  /// file at the session base where the changed files come from git, and
+  /// the baseline mark of the session where they come from the session
+  /// ledger. An entry that this run removes because it no longer matches
+  /// is not one the baseline holds now, and removing entries is never
+  /// growth. Where the baseline before the change cannot be read, it is
+  /// not known what was added, and no entry counts as added; the run says
+  /// so among its notes.
   ///
   /// [session] is the identifier of the session whose change is judged.
   /// Without one it is the most recently observed session of the project.
@@ -173,7 +317,9 @@ final class Gate {
                 known: knownSessions(project.root),
               ));
     final configuration = project.readConfiguration(rules);
-    final changes = configuration.errors.isEmpty
+    final file = BaselineFile(project.root);
+    final (:baseline, :errors) = file.readOrError();
+    final changes = configuration.errors.isEmpty && errors.isEmpty
         ? _changesOf(project, configuration, judgedSession, observation)
         : null;
     final judged = await _engines.judge(
@@ -182,15 +328,27 @@ final class Gate {
       command: command,
       files: changes?.judged ?? const [],
       notJudged: changes?.notJudged ?? const [],
+      otherConfigurationErrors: errors,
     );
+    final analysis = judged.merged();
     final newSuppressions = changes == null
         ? const <NewSuppression>[]
         : _newSuppressionsOf(project, changes);
+    final consulted = changes == null || baseline == null
+        ? null
+        : _consulted(
+            project,
+            file,
+            baseline,
+            judged,
+            analysis,
+            grownSince: (before: changes.source.baselineBefore(), commit: null),
+          );
     final run = _decided(
       project,
       judged,
       total,
-      (analysis) => GateInput(
+      GateInput(
         scope: ResultScope.changed,
         analysis: analysis,
         reportPath: GateReports.pathOf(
@@ -200,17 +358,21 @@ final class Gate {
         changedFiles: [...?changes?.judged, ...?changes?.couldNotBeJudged],
         newSuppressions: newSuppressions,
         packagesNotFetched: _packagesNotFetched(project, configuration),
-        // Two parts of the judgement at turn end are not found yet, and
-        // each goes in here once it is. The changes the change made to the
-        // configuration, as `configurationChanges`: the options file
-        // against its before-state. And baseline growth, as `baseline`:
-        // the baseline file against the before-state of the baseline. Both
-        // before-states are answers of `changes.source`.
+        baseline: consulted?.forTheDecision,
+        // One part of the judgement at turn end is not found yet, and goes
+        // in here once it is: the changes the change made to the
+        // configuration, as `configurationChanges`, which is the options
+        // file against its before-state, an answer of `changes.source`.
         delivered: judgedSession == null
             ? null
             : DeliveredRecord.of(store.read(judgedSession)),
       ),
-      notes: [?changes?.note],
+      consulted: consulted,
+      notes: [
+        ?changes?.note,
+        if (consulted != null && !consulted.beforeIsKnown)
+          _baselineBeforeNotKnown,
+      ],
       warnings: [?changes?.warning],
     );
     if (!toAgent || judgedSession == null || observation == null) return run;
@@ -224,9 +386,14 @@ final class Gate {
             project,
             run.outcome.result,
             // Under a configuration in error the changed files were not
-            // asked for, and are asked for now.
+            // asked for, and are asked for now. So they are when this run
+            // removed entries from the baseline: the baseline file is a
+            // file of the change, and what it holds now is what the next
+            // run finds.
             () =>
-                changes?.paths ??
+                (consulted != null && consulted.removed > 0
+                    ? null
+                    : changes?.paths) ??
                 _changeOf(project, judgedSession, observation),
           )
         : null;
@@ -289,6 +456,13 @@ final class Gate {
       return null;
     }
   }
+
+  /// What a run at turn end says when it cannot tell what the change added
+  /// to the baseline.
+  static const _baselineBeforeNotKnown =
+      'Baseline: what the baseline held before the change cannot be read, '
+      'so it is not known which entries the change added, and none counts '
+      'as added.';
 
   /// The directory in which the tools of Dart, and assay among them, keep
   /// what they write for a project.
@@ -541,18 +715,27 @@ final class Gate {
     }
   }
 
-  /// Decides the gate for what [judged] holds, with the input that [input]
-  /// makes of the merged analysis result, and writes the full report.
+  /// Decides the gate for [input], which holds what [judged] found, and
+  /// writes the full report. [consulted] is what the run made of the
+  /// baseline, or `null` when it consulted none: the result says the state
+  /// of the baseline with it.
   GateRun _decided(
     Project project,
     BothEnginesRun judged,
     Stopwatch total,
-    GateInput Function(AssayResult analysis) input, {
+    GateInput input, {
+    _Consulted? consulted,
     List<String> notes = const [],
     List<String> warnings = const [],
   }) {
     final watch = Stopwatch()..start();
-    final outcome = decideGate(input(judged.merged()));
+    final decided = decideGate(input);
+    final outcome = consulted == null
+        ? decided
+        : GateOutcome(
+            result: decided.result.withBaseline(consulted.state),
+            delivered: decided.delivered,
+          );
     final timings = GateTimings(
       ownEngine: judged.ownEngine,
       secondEngine: judged.second?.duration ?? Duration.zero,
@@ -581,8 +764,77 @@ final class Gate {
       notes: notes,
       warnings: warnings,
       reportFailure: reportFailure,
+      baselineFailure: consulted?.failure,
     );
   }
+}
+
+/// What one run of the gate made of the baseline of the project.
+final class _Consulted {
+  _Consulted({
+    required this.left,
+    required this.removed,
+    required this.known,
+    required this.grown,
+    required this.comparedWith,
+    required this.beforeIsKnown,
+    required this.failure,
+  });
+
+  /// The baseline as its file holds it after the run.
+  final Baseline left;
+
+  /// How many entries the run removed because they no longer match.
+  final int removed;
+
+  /// The fingerprints of the violations of the run that the baseline
+  /// holds.
+  final Set<Fingerprint> known;
+
+  /// The entries the baseline holds now and did not hold before.
+  final List<BaselineEntry> grown;
+
+  /// The commit the baseline before was read at, or `null` where it was
+  /// read at none.
+  final String? comparedWith;
+
+  /// Whether it is known what the baseline held before, so that [grown]
+  /// says how it grew.
+  final bool beforeIsKnown;
+
+  /// What to tell the person when the baseline file could not be written,
+  /// or `null` when it was written, or needed no writing.
+  final String? failure;
+
+  /// What the baseline says about the judgement, for the decision of the
+  /// gate: with the growth records that [grown] belongs to.
+  GateBaseline get forTheDecision {
+    final stamps = {for (final entry in grown) entry.addedIn};
+    return GateBaseline(
+      known: known,
+      growth: [
+        for (final entry in grown)
+          BaselineGrowthEntry(
+            fingerprint: entry.fingerprint,
+            addedIn: entry.addedIn,
+          ),
+      ],
+      growthRecords: left.growth.where((record) => stamps.contains(record.seq)),
+    );
+  }
+
+  /// The state of the baseline after the run, for the result.
+  ResultBaseline get state => ResultBaseline(
+    file: Baseline.fileName,
+    size: left.size,
+    removedNow: removed,
+    growth: left.growth,
+    known: known,
+    sincePreviousCommit: switch (comparedWith) {
+      final commit? => BaselineGrowthSince(commit: commit, added: grown.length),
+      null => null,
+    },
+  );
 }
 
 /// Why the gate does not judge a changed file that it need not judge.
@@ -791,6 +1043,7 @@ final class GateRun {
     this.toPerson = const [],
     this.released = false,
     this.reportFailure,
+    this.baselineFailure,
   });
 
   /// What the gate decided: the result, the message and the path of the
@@ -830,6 +1083,12 @@ final class GateRun {
   /// `null` when it was written.
   final String? reportFailure;
 
+  /// What to tell the person when the run could not remove from the
+  /// baseline file the entries that no longer match, or `null`: the file
+  /// was written, or the run had nothing to remove. Nothing was removed
+  /// then, and the result says so.
+  final String? baselineFailure;
+
   /// This run as the turn-end hook of an agent answers it: with whether
   /// the agent is [released], and with [toPerson] as what the person is
   /// told.
@@ -844,6 +1103,7 @@ final class GateRun {
     toPerson: toPerson,
     released: released,
     reportFailure: reportFailure,
+    baselineFailure: baselineFailure,
   );
 }
 

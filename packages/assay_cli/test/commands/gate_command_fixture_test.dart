@@ -116,6 +116,79 @@ Future<GateRunOutcome> _gate(
   secondEngine: (rules) => SecondEngine(rules: rules),
 );
 
+/// Runs the command-line program with [arguments] in the project at
+/// [root], with the real standard analysis command as the second engine:
+/// for the baseline commands and `check`.
+Future<({int exitCode, String out, String err})> _program(
+  String root,
+  List<String> arguments,
+) => runProgram(
+  root,
+  arguments,
+  secondEngine: (rules) => SecondEngine(rules: rules),
+);
+
+/// The baseline file of the project at [root].
+File _baselineFile(String root) => File(p.join(root, Baseline.fileName));
+
+/// The entries of the baseline of the project at [root], each as
+/// `<rule> <file>`.
+List<String> _entriesOf(String root) => [
+  for (final entry in Baseline.parse(
+    _baselineFile(root).readAsStringSync(),
+  ).entries)
+    '${entry.rule} ${entry.file}',
+];
+
+/// What [result], a result as the JSON reporter writes it, says of each
+/// violation: what the baseline holds of it, its rule and its file.
+List<String> _baselineOfEach(Map<String, Object?>? result) => [
+  for (final violation in result?['violations'] as List<Object?>? ?? const [])
+    if (violation case {
+      'rule': final String rule,
+      'file': final String file,
+      'baseline': final Object? baseline,
+    })
+      '$baseline $rule $file',
+];
+
+/// Writes the baseline of the project at [root] with an entry more, as a
+/// shell command writes it, which no hook sees: the entry of a violation
+/// in `lib/clean.dart` that is not there, with no growth record.
+void _addEntryByHand(String root) {
+  final baseline = Baseline.parse(_baselineFile(root).readAsStringSync());
+  _baselineFile(root).writeAsStringSync(
+    Baseline(
+      growth: baseline.growth,
+      entries: [
+        ...baseline.entries,
+        BaselineEntry(
+          fingerprint: Fingerprint(
+            rule: 'avoid_non_null_assertion',
+            file: 'lib/clean.dart',
+            lineDigest: lineDigestOf('int one(int? value) => value!;'),
+            ordinal: 0,
+          ),
+        ),
+      ],
+    ).toText(),
+  );
+}
+
+/// The baseline file of the project at [root] as [text] holds it, without
+/// the entries of [file]: what an edit that removes entries leaves.
+String _withoutEntriesOf(String text, String file) {
+  final baseline = Baseline.parse(text);
+  return baseline
+      .without(baseline.entries.where((entry) => entry.file == file))
+      .toText();
+}
+
+/// What a message of the gate says of a violation in the baseline that
+/// blocks at turn end.
+const _blocksAllTheSame =
+    '[in the baseline; blocks because its file was changed]';
+
 /// Records in the session ledger that the agent wrote [content] to the
 /// file of the project at [root] at [file], and writes it.
 void _agentWrites(String root, String file, String content) {
@@ -468,6 +541,221 @@ void main() {
       expect(
         fullReportOf(root, '.dart_tool/assay/reports/gate-project.txt'),
         contains('assay gate * core (development variant) * 5 rules * 4 files'),
+      );
+    });
+  });
+
+  group('the baseline with both engines for real:', () {
+    test('baseline update --add records the standing violations of both '
+        'engines, a blocking SDK lint among them; gate --scope project '
+        'then passes with every one of them known, and check, which does '
+        'not see SDK lints, removes none of the entries', () async {
+      final root = await _copyOfFixture();
+      writeFile(root, 'lib/greeting.dart', _doubleQuotes);
+      writeFile(root, 'lib/saving.dart', _unawaited);
+
+      final added = await _program(root, ['baseline', 'update', '--add']);
+      final recorded = _baselineFile(root).readAsStringSync();
+      final checked = await _program(root, ['check']);
+      final afterCheck = _baselineFile(root).readAsStringSync();
+      final run = await _gate(root, ['--reporter', 'json']);
+
+      expect(added.err, isEmpty);
+      expect(added.exitCode, 0);
+      expect(_entriesOf(root), [
+        'prefer_single_quotes lib/greeting.dart',
+        'unawaited_futures lib/saving.dart',
+        'avoid_non_null_assertion lib/untouched.dart',
+      ]);
+      expect(checked.exitCode, 0);
+      expect(afterCheck, recorded);
+      expect(run.err, isEmpty);
+      expect(run.exitCode, 0);
+      expect(run.result, containsPair('verdict', 'pass'));
+      expect(_baselineOfEach(run.result), [
+        'known prefer_single_quotes lib/greeting.dart',
+        'known unawaited_futures lib/saving.dart',
+        'known avoid_non_null_assertion lib/untouched.dart',
+      ]);
+      expect(run.result?['baseline'], {
+        'file': 'assay_baseline.json',
+        'size': 3,
+        'removedNow': 0,
+        'growth': [
+          {'seq': 1, 'at': '2026-11-22T10:00:00Z', 'added': 3},
+        ],
+      });
+      expect(_baselineFile(root).readAsStringSync(), recorded);
+    });
+
+    test('gate --scope project fails on a blocking violation that is not '
+        'in the baseline, removes the entry of an SDK lint that is fixed '
+        'as it runs, and prints the size of the baseline, what it removed '
+        'and the growth records', () async {
+      final root = await _copyOfFixture();
+      writeFile(root, 'lib/saving.dart', _unawaited);
+      await _program(root, ['baseline', 'update', '--add']);
+      writeFile(
+        root,
+        'lib/saving.dart',
+        _unawaited.replaceFirst('  save();', '  await save();'),
+      );
+      writeFile(root, 'lib/feature.dart', assertion);
+
+      final failing = await _gate(root, ['--reporter', 'json']);
+      writeFile(root, 'lib/feature.dart', assertionFixed);
+      final passing = await _gate(root, const []);
+
+      expect(failing.exitCode, 1);
+      expect(
+        failing.result,
+        containsPair('failedBecause', ['blocking_violation']),
+      );
+      expect(_baselineOfEach(failing.result), [
+        'new avoid_non_null_assertion lib/feature.dart',
+        'known avoid_non_null_assertion lib/untouched.dart',
+      ]);
+      expect(failing.result?['baseline'], containsPair('removedNow', 1));
+      expect(_entriesOf(root), ['avoid_non_null_assertion lib/untouched.dart']);
+      expect(passing.exitCode, 0);
+      expect(
+        passing.out,
+        contains('''
+Baseline  [1 entry]
+  removed in this run: none
+  growth records:
+    1  2026-11-22T10:00:00Z  2 added
+
+ok PASS  0 blocking * 0 advisory * 1 of 4 files * 1 in the baseline
+'''),
+      );
+    });
+
+    test('at turn end in a throwaway repository, against the baseline '
+        'file at the session base: growth through baseline update --add '
+        'fails, growth by an edit of the file fails, removal passes, and '
+        'a known violation in a changed file fails with the note', () async {
+      final root = await _copyOfFixture();
+      writeFile(root, '.gitignore', '.dart_tool/\n');
+      writeFile(root, 'lib/saving.dart', _unawaited);
+      await _program(root, ['baseline', 'update', '--add']);
+      final adopted = _baselineFile(root).readAsStringSync();
+      // A violation that came after the baseline, and before the session.
+      writeFile(root, 'lib/legacy.dart', assertion);
+      final repository = ThrowawayRepository.at(root)..commit();
+      observe(root);
+
+      await _program(root, ['baseline', 'update', '--add']);
+      final grownByCommand = await _gate(root, _ofSession);
+      repository.write(Baseline.fileName, adopted);
+      _addEntryByHand(root);
+      final grownByEdit = await _gate(root, _ofSession);
+      repository.write(
+        Baseline.fileName,
+        _withoutEntriesOf(adopted, 'lib/saving.dart'),
+      );
+      final shrunk = await _gate(root, _ofSession);
+      repository.write('lib/untouched.dart', '$assertion\nint two() => 2;\n');
+      final known = await _gate(root, _ofSession);
+
+      expect(grownByCommand.err, isEmpty);
+      expect(grownByCommand.exitCode, 1);
+      expect(
+        grownByCommand.result,
+        containsPair('failedBecause', ['baseline_growth']),
+      );
+      expect(
+        messageOf(grownByCommand.result).text,
+        contains(
+          'growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added\n'
+          '  lib/legacy.dart: avoid_non_null_assertion\n',
+        ),
+      );
+      expect(grownByEdit.exitCode, 1);
+      expect(
+        grownByEdit.result,
+        containsPair('failedBecause', ['baseline_growth']),
+      );
+      expect(
+        messageOf(grownByEdit.result).text,
+        contains(
+          'no growth record\n  lib/clean.dart: avoid_non_null_assertion\n',
+        ),
+      );
+      expect(shrunk.exitCode, 0);
+      expect(shrunk.result, containsPair('failedBecause', isEmpty));
+      expect(known.exitCode, 1);
+      expect(
+        known.result,
+        containsPair('failedBecause', ['blocking_violation']),
+      );
+      expect(
+        messageOf(known.result).text,
+        contains('  1:35 avoid_non_null_assertion $_blocksAllTheSame: '),
+      );
+    });
+
+    test('at turn end in no repository, against the baseline mark of the '
+        'session: a baseline file rewritten outside the hooks fails, '
+        'growth through baseline update --add fails, removal passes, and '
+        'a known SDK lint in a changed file fails with the note', () async {
+      final root = await _copyOfFixture();
+      writeFile(root, 'lib/saving.dart', _unawaited);
+      await _program(root, ['baseline', 'update', '--add']);
+      final adopted = _baselineFile(root).readAsStringSync();
+      // A violation that came after the baseline, and before the session.
+      writeFile(root, 'lib/legacy.dart', assertion);
+      // The session is first observed here, and its baseline mark taken.
+      observe(root);
+
+      _addEntryByHand(root);
+      final rewritten = await _gate(root, _ofSession);
+      writeFile(root, Baseline.fileName, adopted);
+      await _program(root, ['baseline', 'update', '--add']);
+      final grownByCommand = await _gate(root, _ofSession);
+      writeFile(
+        root,
+        Baseline.fileName,
+        _withoutEntriesOf(adopted, 'lib/untouched.dart'),
+      );
+      final shrunk = await _gate(root, _ofSession);
+      _agentWrites(root, 'lib/saving.dart', '$_unawaited\nint two() => 2;\n');
+      final known = await _gate(root, _ofSession);
+
+      expect(rewritten.err, isEmpty);
+      expect(rewritten.exitCode, 1);
+      expect(
+        rewritten.result,
+        containsPair('failedBecause', ['baseline_growth']),
+      );
+      expect(
+        messageOf(rewritten.result).text,
+        contains(
+          'no growth record\n  lib/clean.dart: avoid_non_null_assertion\n',
+        ),
+      );
+      expect(grownByCommand.exitCode, 1);
+      expect(
+        grownByCommand.result,
+        containsPair('failedBecause', ['baseline_growth']),
+      );
+      expect(
+        messageOf(grownByCommand.result).text,
+        contains(
+          'growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added\n'
+          '  lib/legacy.dart: avoid_non_null_assertion\n',
+        ),
+      );
+      expect(shrunk.exitCode, 0);
+      expect(shrunk.result, containsPair('failedBecause', isEmpty));
+      expect(known.exitCode, 1);
+      expect(
+        known.result,
+        containsPair('failedBecause', ['blocking_violation']),
+      );
+      expect(
+        messageOf(known.result).text,
+        contains('  4:3 unawaited_futures [sdk] $_blocksAllTheSame: '),
       );
     });
   });

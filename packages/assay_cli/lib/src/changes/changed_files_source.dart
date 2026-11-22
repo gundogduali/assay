@@ -46,7 +46,9 @@ abstract interface class ChangedFilesSource {
   /// the text of the baseline file as it was, to be read with
   /// `Baseline.parse`. It is an [UnknownBeforeState] where the session
   /// ledger could not read the baseline file when it took the baseline
-  /// mark.
+  /// mark. The gate then does not know what the change added to the
+  /// baseline, and counts no entry as added: every entry would be one
+  /// otherwise, and the gate would tell the agent to remove them all.
   BeforeState baselineBefore();
 }
 
@@ -148,8 +150,10 @@ final class BeforeSuppressions extends BeforeState {
 ///
 /// The session ledger gives it for a file whose earlier content the hook
 /// after an edit could not recover, and for a baseline it could not read.
-/// What is judged against it is over-reported and never under-reported:
-/// every suppression in such a file counts as a new suppression.
+/// A file that is judged against it is over-reported and never
+/// under-reported: every suppression in such a file counts as a new
+/// suppression. A baseline is not: see
+/// [ChangedFilesSource.baselineBefore].
 final class UnknownBeforeState extends BeforeState {
   /// Creates the before-state that is not known.
   const UnknownBeforeState();
