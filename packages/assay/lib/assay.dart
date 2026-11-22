@@ -20,6 +20,7 @@ export 'src/rule_core/tier.dart';
 export 'src/rule_core/violation.dart';
 export 'src/rule_registry.dart';
 export 'src/rules/avoid_dynamic.dart';
+export 'src/rules/avoid_global_mutable_state.dart';
 export 'src/rules/avoid_late.dart';
 export 'src/rules/avoid_non_null_assertion.dart';
 export 'src/rules/avoid_swallowed_errors.dart';
