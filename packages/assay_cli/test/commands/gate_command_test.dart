@@ -538,7 +538,7 @@ void main() {
       final run = await runGate(root, []);
 
       expect(run.out, '''
-assay gate * core * 5 rules * 2 files in the whole project
+assay gate * core * 11 rules * 2 files in the whole project
 
 lib/violating.dart                       [1]
   x 1:35  avoid_non_null_assertion
@@ -581,7 +581,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
       ]);
 
       expect(run.exitCode, 1);
-      expect(run.out, startsWith('assay gate * core * 5 rules * '));
+      expect(run.out, startsWith('assay gate * core * 11 rules * '));
       final written = File(p.join(root, 'build', 'gate.json'));
       expect(written.readAsStringSync(), contains('"command": "gate"'));
     });
@@ -616,7 +616,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
       ]);
 
       final report = fullReportOf(root, _projectReport);
-      expect(report, startsWith('assay gate * core * 5 rules * 2 files in '));
+      expect(report, startsWith('assay gate * core * 11 rules * 2 files in '));
       expect(
         report,
         contains('x FAIL  1 blocking * 0 advisory * 1 of 2 files'),

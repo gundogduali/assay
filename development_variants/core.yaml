@@ -15,6 +15,12 @@ plugins:
       avoid_swallowed_errors: true
       no_placeholder_implementation: true
       suppression_requires_justification: true
+      no_equal_branches: true
+      test_requires_assertion: true
+      no_trivial_assertion: true
+      setstate_after_await: true
+      dispose_owned_resources: true
+      no_side_effects_in_build: true
 
 linter:
   rules:

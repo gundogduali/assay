@@ -40,9 +40,10 @@ void main() {
     });
   });
 
-  // No rule of the rule registry is advisory yet, so the advisory tier is
-  // shown with a fixture plugin: assay's plugin with one advisory test rule,
-  // which the fixture project enables in its own options file.
+  // The advisory tier is shown with a fixture plugin: assay's plugin with
+  // one advisory test rule, which the fixture project enables in its own
+  // options file. The advisory rules of the rule registry are shown with the
+  // presets that hold them, among the tests of the `assay_cli` package.
   group('the standard analysis command, on a fixture project that enables a '
       'fixture plugin and its rule in its own options file,', () {
     test('shows a violation of an advisory rule at info severity, and '

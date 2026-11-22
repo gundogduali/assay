@@ -1,4 +1,5 @@
-# Harness test fixture: the defect classes the fixture's labels use. The list
+# Harness test fixture: the defect classes the fixture's labels use, and one
+# for every other rule of assay, since each rule has to name a class. The list
 # of the corpus is `corpus/defect_classes.yaml`.
 classes:
   forced_non_null: A value that can be null is used as if it could not.
@@ -6,9 +7,44 @@ classes:
   swallowed_error: An error is caught and dropped.
   placeholder_implementation: A body that was left unwritten.
   unjustified_suppression: A diagnostic is silenced with no reason given.
+  duplicated_branch: Two branches of one decision do the same thing.
+  test_without_assertion: A test checks nothing.
+  trivial_assertion: A test checks something that is always true.
+  unsafe_late_variable: A late variable can be read before it is set.
+  commented_out_code: Code was left in a comment.
+  unused_parameter: A parameter is never used.
+  magic_number: A number has no name.
+  global_mutable_state: A top-level or static variable that anything can change.
+  oversized_function: A function too large to be followed.
+  oversized_file: A file that holds too much.
+  state_change_after_async_gap: A widget's state is changed after an asynchronous gap.
+  resource_not_released: A resource is created and never released.
+  side_effect_in_build: A build method does more than describe the interface.
+  widget_built_by_method: A part of the interface is built by a helper method.
+  deep_widget_nesting: A widget expression nested too deeply.
+  shrink_wrap_in_scrollable: A scrollable in a scrollable lays out all of its children.
 rules:
   avoid_dynamic: [untyped_value]
   avoid_non_null_assertion: [forced_non_null]
   avoid_swallowed_errors: [swallowed_error]
   no_placeholder_implementation: [placeholder_implementation]
   suppression_requires_justification: [unjustified_suppression]
+  no_equal_branches: [duplicated_branch]
+  test_requires_assertion: [test_without_assertion]
+  no_trivial_assertion: [trivial_assertion]
+  avoid_late: [unsafe_late_variable]
+  no_commented_out_code: [commented_out_code]
+  avoid_unused_parameters: [unused_parameter]
+  no_magic_number: [magic_number]
+  avoid_global_mutable_state: [global_mutable_state]
+  max_function_length: [oversized_function]
+  max_cyclomatic_complexity: [oversized_function]
+  max_nesting_depth: [oversized_function]
+  max_parameters: [oversized_function]
+  max_file_length: [oversized_file]
+  setstate_after_await: [state_change_after_async_gap]
+  dispose_owned_resources: [resource_not_released]
+  no_side_effects_in_build: [side_effect_in_build]
+  avoid_widget_returning_methods: [widget_built_by_method]
+  max_widget_nesting: [deep_widget_nesting]
+  avoid_shrink_wrap_in_scrollables: [shrink_wrap_in_scrollable]

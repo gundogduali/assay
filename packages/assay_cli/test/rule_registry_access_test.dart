@@ -12,8 +12,9 @@ void main() {
     expect(rule?.tier, Tier.blocking);
   });
 
-  test('the command-line program judges with the five rules of the rule '
-      'registry unless it is given others', () async {
+  test('the command-line program knows the 24 rules of the rule registry '
+      'unless it is given others, and names each of them in what `config` '
+      'prints', () async {
     final out = StringBuffer();
 
     await runAssay(
@@ -26,6 +27,6 @@ void main() {
     for (final rule in ruleRegistry.rules) {
       expect('$out', contains(rule.name));
     }
-    expect(ruleRegistry.rules, hasLength(5));
+    expect(ruleRegistry.rules, hasLength(24));
   });
 }

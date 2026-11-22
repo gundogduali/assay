@@ -178,6 +178,12 @@ void main() {
         'avoid_swallowed_errors',
         'no_placeholder_implementation',
         'suppression_requires_justification',
+        'no_equal_branches',
+        'test_requires_assertion',
+        'no_trivial_assertion',
+        'setstate_after_await',
+        'dispose_owned_resources',
+        'no_side_effects_in_build',
       ]);
       expect(result.configuration.rulesOff, isEmpty);
     });

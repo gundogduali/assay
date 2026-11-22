@@ -29,7 +29,7 @@ void main() {
         'with its real message and how-to-fix text, and the verdict, to '
         'standard output', () {
       expect(run.out, '''
-assay check * core (development variant) * 5 rules * 5 files
+assay check * core (development variant) * 11 rules * 5 files
 
 lib/suppressed.dart                      [4]
   x 8:24   suppression_requires_justification
@@ -69,7 +69,7 @@ x FAIL  5 blocking * 0 advisory * 2 of 5 files
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay check * core (development variant) * 5 rules * 1 file
+assay check * core (development variant) * 11 rules * 1 file
 
 ok PASS  0 blocking * 0 advisory * 0 of 1 file
 ''');
@@ -84,7 +84,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 1 file
       expect(
         run.out,
         startsWith(
-          'assay check * core (development variant) * 5 rules * 1 file\n'
+          'assay check * core (development variant) * 11 rules * 1 file\n'
           '\n'
           'lib/broken.dart                          '
           '[not judged * 1 compile error]\n'
@@ -121,7 +121,7 @@ String name() => 42;
       expect(
         run.out,
         startsWith(
-          'assay check * core * 5 rules * 0 files\n'
+          'assay check * core * 11 rules * 0 files\n'
           '\n'
           'lib/broken.dart                          '
           '[not judged * 3 compile errors]\n'
@@ -146,7 +146,7 @@ String name() => 42;
 
       expect(run.exitCode, 2);
       expect(run.out, '''
-assay check * core (development variant) * 5 rules * 0 files
+assay check * core (development variant) * 11 rules * 0 files
 
 Configuration errors  [2]
   x analysis_options.yaml: assay.excluded
@@ -288,7 +288,7 @@ plugins:
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay check * core (development variant) * 5 rules * 2 files in the given paths
+assay check * core (development variant) * 11 rules * 2 files in the given paths
 
 ok PASS  0 blocking * 0 advisory * 0 of 2 files
 ''');
@@ -331,7 +331,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
         expect(run.exitCode, 0, reason: path);
         expect(
           run.out,
-          'assay check * core (development variant) * 5 rules * 0 files in '
+          'assay check * core (development variant) * 11 rules * 0 files in '
           'the given paths\n'
           '\n'
           'ok PASS  0 blocking * 0 advisory * 0 of 0 files\n',
@@ -489,7 +489,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
       expect(
         withoutColour(piped.out),
         startsWith(
-          'assay check · core (development variant) · 5 rules · 5 files\n'
+          'assay check · core (development variant) · 11 rules · 5 files\n'
           '\n'
           'lib/suppressed.dart                      [4]\n'
           '  ✗ 8:24   suppression_requires_justification\n',

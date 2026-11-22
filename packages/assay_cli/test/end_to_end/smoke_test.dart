@@ -24,7 +24,7 @@ import '../support/hosts.dart';
 
 const _fixture = 'end_to_end_project';
 
-/// The one violation of each of the five blocking rules that the fixture
+/// The one violation of each of five blocking rules that the fixture
 /// has, as `<rule> <file>:<line>:<column>`, in the order of the files. The
 /// places are read off the fixture's source by hand.
 const _violations = [
@@ -37,7 +37,7 @@ const _violations = [
 
 void main() {
   group('a fixture project that adopts the core preset and has one violation '
-      'of each of the five blocking rules, a justified suppression and a '
+      'of each of five blocking rules, a justified suppression and a '
       'clean file,', () {
     late AnalysisRun analyzed;
     late AnalysisRun analyzedAgain;

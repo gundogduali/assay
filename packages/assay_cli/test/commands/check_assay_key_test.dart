@@ -45,7 +45,7 @@ void main() {
       expect(
         '$out',
         startsWith(
-          'assay check * core (development variant) * 4 rules * 3 files\n'
+          'assay check * core (development variant) * 10 rules * 3 files\n'
           '  Rules switched off: avoid_dynamic\n'
           '\n',
         ),

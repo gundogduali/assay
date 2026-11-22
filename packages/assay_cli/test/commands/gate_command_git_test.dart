@@ -311,7 +311,7 @@ void main() {
       expect(
         unbroken(byHand.out),
         allOf(
-          contains('assay gate * core * 5 rules * 2 changed files '),
+          contains('assay gate * core * 11 rules * 2 changed files '),
           contains(
             'Changed files: from git, in a repository with no commit, so '
             'every file counts as changed, as no session is known. ',
@@ -416,7 +416,7 @@ void main() {
       expect(unbroken(fullReportOf(repository.root, _report)), contains(note));
       expect(
         unbroken(run.out),
-        contains('assay gate * core * 5 rules * 1 changed file '),
+        contains('assay gate * core * 11 rules * 1 changed file '),
       );
     });
 

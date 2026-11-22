@@ -592,7 +592,7 @@ void main() {
 
       expect(run.exitCode, 1);
       expect(run.out, '''
-assay gate * core * 5 rules * 1 changed file
+assay gate * core * 11 rules * 1 changed file
 
 lib/violating.dart                       [1]
   x 1:35  avoid_non_null_assertion
@@ -625,7 +625,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
         unbroken(fullReportOf(root, _report)),
         matches(
           RegExp(
-            r'^assay gate \* core \* 5 rules \* 1 changed file .* '
+            r'^assay gate \* core \* 11 rules \* 1 changed file .* '
             r'Changed files: from the session ledger of the session `abc123`, '
             r'as the project is in no git repository\. 1 changed, 1 of them '
             r'judged: the Dart files that the configuration does not exclude\. '
@@ -649,7 +649,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay gate * core * 5 rules * 0 changed files
+assay gate * core * 11 rules * 0 changed files
 
 ok PASS  0 blocking * 0 advisory * 0 of 0 files
 

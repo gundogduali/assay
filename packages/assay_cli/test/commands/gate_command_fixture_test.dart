@@ -618,7 +618,9 @@ void main() {
       ]);
       expect(
         fullReportOf(root, '.dart_tool/assay/reports/gate-project.txt'),
-        contains('assay gate * core (development variant) * 5 rules * 4 files'),
+        contains(
+          'assay gate * core (development variant) * 11 rules * 4 files',
+        ),
       );
     });
   });

@@ -431,7 +431,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 3 files * 1 in the baseline
       expect(
         run.out,
         startsWith('''
-assay gate * core * 5 rules * 3 files in the whole project
+assay gate * core * 11 rules * 3 files in the whole project
 
 ! 2 known violations  in the baseline * listed in .dart_tool/assay/reports/gate-project.txt
 

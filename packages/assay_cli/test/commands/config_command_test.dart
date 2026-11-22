@@ -30,7 +30,7 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [5 on * 0 off]
+Rules  [11 on * 0 off * 13 not in the rule map]
   + avoid_dynamic                       blocking
       exclude: ["lib/interop/**"]
       allow_json_maps: false
@@ -38,6 +38,13 @@ Rules  [5 on * 0 off]
   + avoid_swallowed_errors              blocking
   + no_placeholder_implementation       blocking
   + suppression_requires_justification  blocking
+  + no_equal_branches                   blocking
+  + test_requires_assertion             blocking
+  + no_trivial_assertion                blocking
+  + setstate_after_await                blocking
+  + dispose_owned_resources             blocking
+  + no_side_effects_in_build            blocking
+$_advisoryRulesNotInCore
 
 Excluded paths  [6 patterns]
   assay     **/*.g.dart  **/*.freezed.dart  +4
@@ -79,7 +86,7 @@ assay config
   Rule map  ${developmentVariantAddress('core')}
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [5 on * 0 off]
+Rules  [11 on * 0 off * 13 not in the rule map]
   + avoid_dynamic                       blocking
       exclude: ["lib/interop/**"]  (analysis_options.yaml)
       allow_json_maps: false  (options/shared.yaml)
@@ -93,6 +100,22 @@ Rules  [5 on * 0 off]
       markers: ["TODO","FIXME"]  (default)
   + suppression_requires_justification  blocking
       exclude: []  (default)
+  + no_equal_branches                   blocking
+      exclude: []  (default)
+  + test_requires_assertion             blocking
+      exclude: []  (default)
+      test_functions: ["test","testWidgets"]  (default)
+      assertion_patterns: ["expect*","verify*","assert*","fail"]  (default)
+  + no_trivial_assertion                blocking
+      exclude: []  (default)
+  + setstate_after_await                blocking
+      exclude: []  (default)
+  + dispose_owned_resources             blocking
+      exclude: []  (default)
+      extra_disposables: {}  (default)
+  + no_side_effects_in_build            blocking
+      exclude: []  (default)
+$_advisoryRulesNotInCore
 
 Excluded paths  [6 patterns]
   assay     (default)
@@ -122,12 +145,19 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ✓
 
-Rules  [4 on · 1 off]
+Rules  [10 on · 1 off · 13 not in the rule map]
   ● avoid_non_null_assertion            blocking
   ● avoid_swallowed_errors              blocking
   ● no_placeholder_implementation       blocking
   ● suppression_requires_justification  blocking
+  ● no_equal_branches                   blocking
+  ● test_requires_assertion             blocking
+  ● no_trivial_assertion                blocking
+  ● setstate_after_await                blocking
+  ● dispose_owned_resources             blocking
+  ● no_side_effects_in_build            blocking
   ○ avoid_dynamic                       blocking  off in analysis_options.yaml
+${_advisoryRulesNotInCore.replaceAll('  - ', '  ○ ')}
 
 Excluded paths  [6 patterns]
   assay     **/*.g.dart  **/*.freezed.dart  +4
@@ -148,7 +178,10 @@ Excluded paths  [6 patterns]
       expect(forced.out, startsWith('\x1B[1massay config\x1B[0m\n'));
       expect(forced.out, contains('  \x1B[32m●\x1B[0m avoid_non_null_'));
       expect(forced.out, contains('  \x1B[33m○\x1B[0m avoid_dynamic '));
-      expect(forced.out, contains('\x1B[2m[4 on · 1 off]\x1B[0m'));
+      expect(
+        forced.out,
+        contains('\x1B[2m[10 on · 1 off · 13 not in the rule map]\x1B[0m'),
+      );
       expect(
         forced.out,
         endsWith('\x1B[32m✓\x1B[0m No configuration errors\n'),
@@ -167,7 +200,7 @@ Excluded paths  [6 patterns]
       expect(
         run.out,
         contains(
-          '\nRules  [4 on * 1 off]\n'
+          '\nRules  [10 on * 1 off * 13 not in the rule map]\n'
           '  + avoid_non_null_assertion            blocking\n',
         ),
       );
@@ -472,7 +505,10 @@ plugins:
 
         expect(run.exitCode, 2, reason: preset);
         expect(run.out, startsWith('assay config\n\n$head'));
-        expect(run.out, contains('\nRules  [5 on * 0 off]\n'));
+        expect(
+          run.out,
+          contains('\nRules  [11 on * 0 off * 13 not in the rule map]\n'),
+        );
         expect(run.out, contains('\n  + avoid_dynamic  '));
         expect(
           run.out,
@@ -536,7 +572,7 @@ plugins:
         );
         expect(
           run.out,
-          contains('\nRules  [0 on * 0 off * 5 not in the rule map]\n'),
+          contains('\nRules  [0 on * 0 off * 24 not in the rule map]\n'),
         );
         expect(run.out, contains('\n  x $file: plugins.assay\n'));
         expect(
@@ -601,13 +637,15 @@ plugins:
         run.out,
         contains('''
 
-Rules  [0 on * 0 off * 5 not in the rule map]
+Rules  [0 on * 0 off * 24 not in the rule map]
   - avoid_dynamic                       blocking  not in the rule map
   - avoid_non_null_assertion            blocking  not in the rule map
   - avoid_swallowed_errors              blocking  not in the rule map
   - no_placeholder_implementation       blocking  not in the rule map
   - suppression_requires_justification  blocking  not in the rule map
-
+  - no_equal_branches                   blocking  not in the rule map
+  - test_requires_assertion             blocking  not in the rule map
+  - no_trivial_assertion                blocking  not in the rule map
 '''),
       );
       expect(
@@ -645,18 +683,44 @@ Rules  [0 on * 0 off * 5 not in the rule map]
   });
 }
 
-/// The block of the rules, in the plain form, when the five rules of the
+/// The block of the rules, in the plain form, when the eleven rules of the
 /// core preset are on and none carries a rule parameter that is printed.
-const _coreRulesOn = '''
+const _coreRulesOn =
+    '''
 
-Rules  [5 on * 0 off]
+Rules  [11 on * 0 off * 13 not in the rule map]
   + avoid_dynamic                       blocking
   + avoid_non_null_assertion            blocking
   + avoid_swallowed_errors              blocking
   + no_placeholder_implementation       blocking
   + suppression_requires_justification  blocking
+  + no_equal_branches                   blocking
+  + test_requires_assertion             blocking
+  + no_trivial_assertion                blocking
+  + setstate_after_await                blocking
+  + dispose_owned_resources             blocking
+  + no_side_effects_in_build            blocking
+$_advisoryRulesNotInCore
 
 ''';
+
+/// The lines of the thirteen advisory rules under the core preset, whose
+/// rule map does not switch them on, in the plain form and without the line
+/// break after the last.
+const _advisoryRulesNotInCore = '''
+  - avoid_late                          advisory  not in the rule map
+  - no_commented_out_code               advisory  not in the rule map
+  - avoid_unused_parameters             advisory  not in the rule map
+  - no_magic_number                     advisory  not in the rule map
+  - avoid_global_mutable_state          advisory  not in the rule map
+  - max_function_length                 advisory  not in the rule map
+  - max_cyclomatic_complexity           advisory  not in the rule map
+  - max_nesting_depth                   advisory  not in the rule map
+  - max_parameters                      advisory  not in the rule map
+  - max_file_length                     advisory  not in the rule map
+  - avoid_widget_returning_methods      advisory  not in the rule map
+  - max_widget_nesting                  advisory  not in the rule map
+  - avoid_shrink_wrap_in_scrollables    advisory  not in the rule map''';
 
 typedef _Run = ({int exitCode, String out, String err});
 

@@ -37,6 +37,17 @@ Map<String, String> tablesIn(String work) {
   };
 }
 
+/// The rules that the one sample of the harness test fixture has a defect
+/// of. Two of them are the rules that the options file of a test tries to
+/// switch off.
+const rulesWithADefectInTheFixture = {
+  'avoid_dynamic',
+  'avoid_non_null_assertion',
+  'avoid_swallowed_errors',
+  'no_placeholder_implementation',
+  'suppression_requires_justification',
+};
+
 /// The row of [rule] in [table], cell by cell.
 List<String> rowOf(String table, String rule) => table
     .split('\n')
@@ -248,10 +259,9 @@ void main() {
     );
 
     expect(judged.notJudged, isEmpty);
-    expect(
-      {for (final report in judged.reports) report.rule},
-      {for (final rule in ruleRegistry.rules) rule.name},
-    );
+    expect({
+      for (final report in judged.reports) report.rule,
+    }, rulesWithADefectInTheFixture);
   });
 
   group('a sample package with an options file of its own', () {
@@ -338,10 +348,9 @@ assay:
         [for (final report in judged.reports) report.fingerprint],
         [for (final report in withoutOptions.reports) report.fingerprint],
       );
-      expect(
-        {for (final report in judged.reports) report.rule},
-        {for (final rule in ruleRegistry.rules) rule.name},
-      );
+      expect({
+        for (final report in judged.reports) report.rule,
+      }, rulesWithADefectInTheFixture);
     });
   });
 

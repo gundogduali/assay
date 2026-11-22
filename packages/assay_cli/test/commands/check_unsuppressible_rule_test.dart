@@ -36,7 +36,7 @@ void main() {
       final run = await check();
 
       expect(run.out, '''
-assay check * core (development variant) * 5 rules * 4 files
+assay check * core (development variant) * 11 rules * 4 files
 
 lib/blanket_form.dart                    [1]
   x 5:24  suppression_requires_justification

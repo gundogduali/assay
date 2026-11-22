@@ -1,6 +1,6 @@
 name: end_to_end_project
 description: >-
-  A fixture project with one violation of each of the five blocking rules,
+  A fixture project with one violation of each of five blocking rules,
   judged end to end by the real standard analysis command and by the real
   command-line program.
 publish_to: none
