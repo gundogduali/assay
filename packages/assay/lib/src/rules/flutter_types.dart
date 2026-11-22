@@ -8,6 +8,7 @@
 library;
 
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 
 /// The name of the package that holds the Flutter framework.
 const _flutterPackage = 'flutter';
@@ -42,6 +43,18 @@ bool isOrExtendsFlutterClass(InterfaceElement element, String name) =>
     element.allSupertypes.any(
       (supertype) => _isFlutterClass(supertype.element, name),
     );
+
+/// Whether [type] is a widget of the Flutter framework: its `Widget` or a
+/// subtype of it.
+bool isFlutterWidget(DartType? type) =>
+    type is InterfaceType && isOrExtendsFlutterClass(type.element, 'Widget');
+
+/// Whether [element] is a class whose `build` method builds a widget: the
+/// `Widget` or the `State` of the Flutter framework, or a subtype of one of
+/// them.
+bool isWidgetOrStateClass(InterfaceElement element) =>
+    isOrExtendsFlutterClass(element, 'Widget') ||
+    isOrExtendsFlutterClass(element, 'State');
 
 bool _isFlutterClass(InterfaceElement element, String name) =>
     element.name == name && isDeclaredInFlutter(element);

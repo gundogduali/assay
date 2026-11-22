@@ -2,7 +2,6 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
-import 'package:analyzer/dart/element/type.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
@@ -108,16 +107,11 @@ final class _WidgetMethodCollector extends RecursiveAstVisitor<void> {
     final method = node.declaredFragment?.element;
     final owner = method?.enclosingElement;
     if (method == null || owner is! InterfaceElement) return false;
-    return _isWidget(method.returnType) &&
-        (isOrExtendsFlutterClass(owner, 'Widget') ||
-            isOrExtendsFlutterClass(owner, 'State')) &&
+    return isFlutterWidget(method.returnType) &&
+        isWidgetOrStateClass(owner) &&
         !_usedAsValues.contains(method) &&
         !_isOverride(method, owner);
   }
-
-  /// Whether [type] is a widget of Flutter: its `Widget` or a subtype of it.
-  static bool _isWidget(DartType type) =>
-      type is InterfaceType && isOrExtendsFlutterClass(type.element, 'Widget');
 
   /// Whether [method] overrides a member of a superclass, a mixin or an
   /// interface of [owner], the type it is declared in.
