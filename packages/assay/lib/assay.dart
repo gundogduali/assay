@@ -25,5 +25,6 @@ export 'src/rules/avoid_swallowed_errors.dart';
 export 'src/rules/no_equal_branches.dart';
 export 'src/rules/no_placeholder_implementation.dart';
 export 'src/rules/suppression_requires_justification.dart';
+export 'src/rules/test_requires_assertion.dart';
 export 'src/suppression/suppression.dart';
 export 'src/suppression/suppression_scanner.dart';

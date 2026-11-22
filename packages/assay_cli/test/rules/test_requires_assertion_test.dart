@@ -1,0 +1,454 @@
+import 'package:assay/assay.dart';
+import 'package:assay_cli/assay_cli.dart';
+import 'package:test/test.dart';
+
+import '../support/rule_harness.dart';
+
+void main() {
+  const rule = TestRequiresAssertion();
+
+  /// A minimal stand-in for the functions of a test package. It is added
+  /// after the source of each test, so the lines of the source keep their
+  /// numbers.
+  const testApi = '''
+
+void group(String description, void Function() body) {}
+void test(String description, Object? Function() body) {}
+void testWidgets(String description, Object? Function(Object tester) body) {}
+void expect(Object? actual, Object? matcher) {}
+Never fail(String message) => throw message;
+''';
+
+  /// The violations of the rule in [source], a test file that has the
+  /// stand-in for the test package below it.
+  Future<List<ResultViolation>> violationsIn(
+    String source, {
+    Map<String, Object?> parameters = const {},
+  }) => violationsOf(
+    rule,
+    '$source$testApi',
+    parameters: parameters,
+    path: 'test/source_test.dart',
+  );
+
+  /// A violation that covers [text], which starts at [line]:[column] and
+  /// stays on that line.
+  Matcher reportedAt(int line, int column, String text) => isViolationOf(
+    'test_requires_assertion',
+    startLine: line,
+    startColumn: column,
+    endLine: line,
+    endColumn: column + text.length,
+  );
+
+  group('test_requires_assertion declares', () {
+    test('that it is a blocking Dart rule', () {
+      expect(rule.name, 'test_requires_assertion');
+      expect(rule.tier, Tier.blocking);
+      expect(rule.scope, RuleScope.dart);
+    });
+
+    test('the rule parameter test_functions, test and testWidgets by '
+        'default', () {
+      expect(
+        rule.parameterSchema.parameters.map((parameter) => parameter.name),
+        ['enabled', 'exclude', 'test_functions', 'assertion_patterns'],
+      );
+
+      final testFunctions = rule.parameterSchema.find('test_functions');
+      expect(testFunctions, isA<StringListRuleParameter>());
+      expect(testFunctions?.defaultValue, ['test', 'testWidgets']);
+    });
+
+    test('the rule parameter assertion_patterns, expect*, verify*, assert* '
+        'and fail by default', () {
+      final patterns = rule.parameterSchema.find('assertion_patterns');
+      expect(patterns, isA<StringListRuleParameter>());
+      expect(patterns?.defaultValue, ['expect*', 'verify*', 'assert*', 'fail']);
+    });
+
+    test('a message and a how-to-fix text of one line each', () {
+      expect(rule.message, isNotEmpty);
+      expect(rule.message, isNot(contains('\n')));
+      expect(rule.howToFix, isNotEmpty);
+      expect(rule.howToFix, isNot(contains('\n')));
+    });
+
+    test('the address of its documentation page', () {
+      expect(
+        rule.documentationAddress.pathSegments.last,
+        'test_requires_assertion',
+      );
+    });
+  });
+
+  group('test_requires_assertion reports', () {
+    test('a test whose body makes no assertion, at the name of the test '
+        'function, with the message and the how-to-fix text of the '
+        'rule', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('adds two numbers', () {
+    final sum = 1 + 2;
+    print(sum);
+  });
+}
+''');
+
+      expect(violations, [reportedAt(2, 3, 'test')]);
+      expect(violations.single.message, rule.message);
+      expect(violations.single.howToFix, rule.howToFix);
+    });
+
+    test('a test whose body is empty', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('does nothing', () {});
+  test('returns nothing', () => null);
+  test('says what is missing', () {
+    // The assertion comes later.
+  });
+}
+''');
+
+      expect(violations, [
+        reportedAt(2, 3, 'test'),
+        reportedAt(3, 3, 'test'),
+        reportedAt(4, 3, 'test'),
+      ]);
+    });
+
+    test('a test in a group, an asynchronous test and a widget '
+        'test', () async {
+      final violations = await violationsIn('''
+void main() {
+  group('the counter', () {
+    test('loads', () async {
+      await load();
+    });
+  });
+  testWidgets('shows the page', (tester) async {
+    await pump(tester);
+  });
+}
+
+Future<void> load() async {}
+
+Future<void> pump(Object tester) async {}
+''');
+
+      expect(violations, [
+        reportedAt(3, 5, 'test'),
+        reportedAt(7, 3, 'testWidgets'),
+      ]);
+    });
+
+    test('a test that only calls a function whose own body asserts, or '
+        'only mentions an assertion without calling it', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('is three', () {
+    checkIsThree(3);
+  });
+  test('keeps the assertion', () {
+    final check = expect;
+    print(check);
+  });
+}
+
+void checkIsThree(int value) {
+  expect(value, 3);
+}
+''');
+
+      expect(violations, [reportedAt(2, 3, 'test'), reportedAt(5, 3, 'test')]);
+    });
+
+    test('a test whose calls hold the name of an assertion only inside a '
+        'longer name that no pattern matches', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('holds the words', () {
+    unexpected();
+    reverify();
+    failFast();
+  });
+}
+
+void unexpected() {}
+
+void reverify() {}
+
+void failFast() {}
+''');
+
+      expect(violations, [reportedAt(2, 3, 'test')]);
+    });
+
+    test('the calls that the rule parameter test_functions names, a call of '
+        'a variable too, in place of test and testWidgets', () async {
+      final violations = await violationsIn(
+        '''
+void main() {
+  scenario('opens the page', () {
+    print('open');
+  });
+  property('holds for every number', () {
+    print('holds');
+  });
+  test('adds two numbers', () {
+    print('adds');
+  });
+  scenario('closes the page', () {
+    expect(1, 1);
+  });
+}
+
+void scenario(String description, void Function() body) {}
+
+final void Function(String, void Function()) property = scenario;
+''',
+        parameters: {
+          'test_functions': ['scenario', 'property'],
+        },
+      );
+
+      expect(violations, [
+        reportedAt(2, 3, 'scenario'),
+        reportedAt(5, 3, 'property'),
+      ]);
+    });
+
+    test('a test that asserts only by a name the rule parameter '
+        'assertion_patterns no longer holds', () async {
+      final violations = await violationsIn(
+        '''
+void main() {
+  test('by a prefix', () {
+    checkTotal(3);
+  });
+  test('by a suffix', () {
+    goldenMatches('page');
+  });
+  test('by a whole name', () {
+    must(true);
+  });
+  test('by expect', () {
+    expect(1, 1);
+  });
+  test('by a longer name', () {
+    mustNot(false);
+  });
+  test('by an assert statement', () {
+    assert(1 + 1 == 2);
+  });
+}
+
+void checkTotal(int total) {}
+
+void goldenMatches(String name) {}
+
+void must(bool condition) {}
+
+void mustNot(bool condition) {}
+''',
+        parameters: {
+          'assertion_patterns': ['check*', '*Matches', 'must'],
+        },
+      );
+
+      expect(violations, [
+        reportedAt(11, 3, 'test'),
+        reportedAt(14, 3, 'test'),
+        reportedAt(17, 3, 'test'),
+      ]);
+    });
+
+    test('every test when the rule parameter assertion_patterns is '
+        'empty', () async {
+      final violations = await violationsIn(
+        '''
+void main() {
+  test('adds two numbers', () {
+    expect(1 + 2, 3);
+  });
+}
+''',
+        parameters: {'assertion_patterns': <String>[]},
+      );
+
+      expect(violations, [reportedAt(2, 3, 'test')]);
+    });
+  });
+
+  group('test_requires_assertion does not report', () {
+    test('a test whose body calls expect', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('adds two numbers', () {
+    expect(1 + 2, 3);
+  });
+  test('subtracts', () => expect(3 - 2, 1));
+  testWidgets('shows the page', (tester) async {
+    await pump(tester);
+    expect(tester, tester);
+  });
+}
+
+Future<void> pump(Object tester) async {}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a test whose assertion stands in a loop, in a callback or in a '
+        'local function of its body', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('every value is positive', () {
+    for (final value in [1, 2, 3]) {
+      expect(value > 0, true);
+    }
+  });
+  test('every listener is told', () {
+    each([1, 2, 3], (value) {
+      expect(value > 0, true);
+    });
+  });
+  test('the first is one', () {
+    void check(int value) {
+      expect(value, 1);
+    }
+
+    check(1);
+  });
+}
+
+void each(List<int> values, void Function(int value) body) {}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a test whose assertion matches a pattern through the wildcard, '
+        'as a function, a method or a variable', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('later', () {
+    expectLater(1, 1);
+  });
+  test('never called', () {
+    verifyNever(1);
+  });
+  test('on an object', () {
+    Robot().expectVisible();
+  });
+  test('by a variable', () {
+    expectOne(1);
+  });
+  test('by a variable of an object', () {
+    Robot().verifyTapped(1);
+  });
+  test('by a variable of a named object', () {
+    final robot = Robot();
+    robot.verifyTapped(1);
+  });
+}
+
+void expectLater(Object? actual, Object? matcher) {}
+
+void verifyNever(Object? call) {}
+
+final void Function(int value) expectOne = (value) {};
+
+class Robot {
+  final void Function(int count) verifyTapped = (count) {};
+
+  void expectVisible() {}
+}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a test that calls fail, or that has an assert statement', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('is not reached', () {
+    fail('This test always fails.');
+  });
+  test('holds', () {
+    assert(1 + 1 == 2);
+  });
+}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a call of a test function that has no function literal among its '
+        'arguments, and a method of that name on an object', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('by its name', body);
+  Probe().test('a method', () {});
+}
+
+void body() {}
+
+class Probe {
+  void test(String description, void Function() body) {}
+}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a function literal handed to a call that declares no '
+        'test', () async {
+      final violations = await violationsIn('''
+void main() {
+  setUp(() {});
+  group('nothing yet', () {});
+}
+
+void setUp(void Function() body) {}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('anything when the rule parameter test_functions is empty', () async {
+      final violations = await violationsIn(
+        '''
+void main() {
+  test('does nothing', () {});
+}
+''',
+        parameters: {'test_functions': <String>[]},
+      );
+
+      expect(violations, isEmpty);
+    });
+  });
+
+  group("test_requires_assertion, in assay's engine,", () {
+    test('is silenced by a justified suppression directly above the line of '
+        'the test', () async {
+      final violations = await violationsIn('''
+void main() {
+  // The page only has to build; the golden test asserts on how it looks.
+  // ignore: assay/test_requires_assertion
+  test('builds', () {
+    print('built');
+  });
+  test('builds again', () {
+    print('built');
+  });
+}
+''');
+
+      expect(violations, [reportedAt(7, 3, 'test')]);
+    });
+  });
+}
