@@ -6,6 +6,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:corpus_harness/src/corpus.dart';
 import 'package:corpus_harness/src/corpus_reader.dart';
 import 'package:corpus_harness/src/corpus_state.dart';
+import 'package:corpus_harness/src/measure.dart';
 import 'package:corpus_harness/src/measurement.dart';
 import 'package:corpus_harness/src/measurement_table.dart';
 import 'package:corpus_harness/src/sample_judge.dart';
@@ -198,24 +199,7 @@ final class _MeasureCommand extends _CorpusCommand {
       return HarnessExitCodes.corpusNotValid;
     }
 
-    final judged = [
-      for (final sample in valid.samples)
-        await judgeSample(
-          sample,
-          corpusRoot: root,
-          rules: harness.rules,
-          resourceProvider: harness.provider,
-        ),
-    ];
-    final measurement = measure(
-      rules: [
-        for (final rule in harness.rules.rules)
-          MeasuredRule(name: rule.name, tier: rule.tier),
-      ],
-      defectClasses: valid.defectClasses,
-      samples: judged,
-    );
-
+    final measurement = await _measured(valid, root);
     final state = corpusStateOf(root, resourceProvider: harness.provider);
     final date = _day(harness.today());
     final table = renderMeasurementTable(
@@ -226,13 +210,8 @@ final class _MeasureCommand extends _CorpusCommand {
       date: date,
       corpusTasks: valid.tasks.length,
     );
-    final context = harness.provider.pathContext;
     final fileName = '$date-${state.substring(0, _stateInFileName)}.md';
-    final folder = context.join(root, CorpusLayout.measurements);
-    harness.provider.getFolder(folder).create();
-    harness.provider
-        .getFile(context.join(folder, fileName))
-        .writeAsStringSync(table);
+    _write(table, root, fileName);
 
     harness.out
       ..write(table)
@@ -242,6 +221,39 @@ final class _MeasureCommand extends _CorpusCommand {
         '${measurement.pending.length} reports lack an adjudication.',
       );
     return HarnessExitCodes.done;
+  }
+
+  /// Judges every sample of [corpus], the corpus at the directory [root],
+  /// and measures every rule on them.
+  Future<CorpusMeasurement> _measured(Corpus corpus, String root) async {
+    final judged = [
+      for (final sample in corpus.samples)
+        await judgeSample(
+          sample,
+          corpusRoot: root,
+          rules: harness.rules,
+          resourceProvider: harness.provider,
+        ),
+    ];
+    return measure(
+      rules: [
+        for (final rule in harness.rules.rules)
+          MeasuredRule(name: rule.name, tier: rule.tier),
+      ],
+      defectClasses: corpus.defectClasses,
+      samples: judged,
+    );
+  }
+
+  /// Writes [table] to the file named [fileName] among the measurements of
+  /// the corpus at the directory [root].
+  void _write(String table, String root, String fileName) {
+    final context = harness.provider.pathContext;
+    final folder = context.join(root, CorpusLayout.measurements);
+    harness.provider.getFolder(folder).create();
+    harness.provider
+        .getFile(context.join(folder, fileName))
+        .writeAsStringSync(table);
   }
 
   /// How many characters of the corpus state the name of a measurement

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:analyzer/dart/analysis/analysis_context.dart';
 import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
 import 'package:analyzer/dart/analysis/results.dart';
@@ -7,7 +5,9 @@ import 'package:analyzer/file_system/file_system.dart';
 import 'package:analyzer/file_system/overlay_file_system.dart';
 import 'package:analyzer/file_system/physical_file_system.dart';
 import 'package:assay/assay.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/project/dart_files.dart';
+import 'package:assay_cli/src/project/unreadable_file.dart';
+import 'package:assay_cli/src/result/result_file.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
@@ -237,8 +237,7 @@ final class Project {
   /// the project root whose name starts with a dot the two hosts agree:
   /// neither judges it.
   List<String> dartFiles() {
-    final files = <String>[];
-    _addDartFilesIn(_analyzed.getFolder(root), {}, files);
+    final files = dartFilesBelow(_analyzed.getFolder(root), _holdsNoSource);
     return files..sort((a, b) => relativePath(a).compareTo(relativePath(b)));
   }
 
@@ -274,32 +273,6 @@ final class Project {
   /// [underRoot] says whether it is directly under the project root.
   static bool _holdsNoSource(String name, {required bool underRoot}) =>
       directoriesOfTools.contains(name) || (underRoot && name.startsWith('.'));
-
-  /// Adds the Dart files in and below [folder] to [files]. [entered] holds
-  /// the directories that led to [folder], each by the path behind every
-  /// link, so that a link back to one of them is not followed.
-  void _addDartFilesIn(Folder folder, Set<String> entered, List<String> files) {
-    final String target;
-    final List<Resource> children;
-    try {
-      target = folder.resolveSymbolicLinksSync().path;
-      if (!entered.add(target)) return;
-      children = folder.getChildren();
-    } on FileSystemException {
-      // A directory that cannot be read holds nothing to judge.
-      return;
-    }
-    final isRoot = folder.path == root;
-    for (final child in children) {
-      if (child is Folder) {
-        if (_holdsNoSource(child.shortName, underRoot: isRoot)) continue;
-        _addDartFilesIn(child, entered, files);
-      } else if (pathContext.extension(child.path) == '.dart') {
-        files.add(child.path);
-      }
-    }
-    entered.remove(target);
-  }
 
   /// The resolved compilation unit of the Dart file at the absolute [path].
   ///
@@ -363,38 +336,8 @@ final class Project {
   /// whatever it holds. So it is not judged, and what is returned says
   /// why, in the place of a compile error of the file a result names
   /// [file].
-  CompileError? whyNotRead(String path, {required String file}) {
-    final List<int> bytes;
-    try {
-      bytes = _analyzed.getFile(path).readAsBytesSync();
-    } on FileSystemException catch (exception) {
-      return CompileError.notJudged(
-        file: file,
-        code: CompileError.fileCannotBeRead,
-        message:
-            'assay could not judge this file: it cannot be read '
-            '(${exception.message}).',
-      );
-    }
-    try {
-      utf8.decode(bytes);
-      return null;
-    } on FormatException catch (exception) {
-      final before = bytes.take(exception.offset ?? 0);
-      final line = before.where((byte) => byte == _lineFeed).length + 1;
-      return CompileError.notJudged(
-        file: file,
-        code: CompileError.fileIsNotUtf8,
-        message:
-            'assay could not judge this file: it is not valid UTF-8, at line '
-            '$line. The Dart compiler does not compile such a file, and the '
-            'analyzer reads it as if it were not there. Save the file as '
-            'UTF-8.',
-      );
-    }
-  }
-
-  static const _lineFeed = 0x0A;
+  CompileError? whyNotRead(String path, {required String file}) =>
+      whyNotReadable(_analyzed.getFile(path), file: file);
 
   /// The text of the file at the absolute [path]; empty for a file that
   /// cannot be read, as the analyzer takes it. A file that is judged is

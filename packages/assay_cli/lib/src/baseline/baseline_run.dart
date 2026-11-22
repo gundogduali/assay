@@ -2,6 +2,7 @@ import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/baseline/baseline_matching.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_file.dart';
 
 /// The run that gave [result], as far as [baseline] is concerned: what
 /// [matchBaseline] is given.

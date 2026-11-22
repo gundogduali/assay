@@ -2,13 +2,13 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
-import 'package:analyzer/dart/element/type.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/flutter_types.dart';
+import 'package:assay/src/rules/resource_types.dart';
 
 /// Reports each resource that a Flutter `State` creates and never releases.
 ///
@@ -74,62 +74,11 @@ final class DisposeOwnedResources extends Rule {
     unit.unit.accept(
       _StateClassVisitor(
         unreleased,
-        _ResourceTypes(parameters.valueOf(extraDisposables)),
+        ResourceTypes(parameters.valueOf(extraDisposables)),
       ),
     );
     return [for (final field in unreleased) violationAt(unit, field.name)];
   }
-}
-
-/// The types that have to be released, each with the name of the method
-/// that releases it.
-final class _ResourceTypes {
-  const _ResourceTypes(this._ofProject);
-
-  /// The types of the project's own, by name.
-  final Map<String, String> _ofProject;
-
-  static const _ofDartAsync = {
-    'StreamSubscription': 'cancel',
-    'Timer': 'cancel',
-    'StreamController': 'close',
-  };
-
-  static const _ofFlutter = {
-    'ChangeNotifier': 'dispose',
-    'AnimationController': 'dispose',
-    'Ticker': 'dispose',
-  };
-
-  /// The names of the methods that release a value of [type]: one for each
-  /// resource type that [type] is or has among its supertypes. Empty when
-  /// [type] is no resource.
-  Set<String> releaseMethodsOf(DartType type) {
-    if (type is! InterfaceType) return const {};
-    return {
-      for (final element in [
-        type.element,
-        for (final supertype in type.element.allSupertypes) supertype.element,
-      ])
-        ?_releaseMethodOf(element),
-    };
-  }
-
-  String? _releaseMethodOf(InterfaceElement element) {
-    final name = element.name;
-    if (name == null) return null;
-    final ofProject = _ofProject[name];
-    if (ofProject != null) return ofProject;
-    if (element.library.isDartAsync) return _ofDartAsync[name];
-    if (isDeclaredInFlutter(element)) return _ofFlutter[name];
-    return null;
-  }
-
-  /// Whether [type] is the subscription of `dart:async`.
-  static bool isSubscription(DartType? type) =>
-      type is InterfaceType &&
-      type.element.name == 'StreamSubscription' &&
-      type.element.library.isDartAsync;
 }
 
 /// Collects, from every class that extends Flutter's `State`, the fields
@@ -138,7 +87,7 @@ final class _StateClassVisitor extends RecursiveAstVisitor<void> {
   _StateClassVisitor(this._unreleased, this._types);
 
   final List<VariableDeclaration> _unreleased;
-  final _ResourceTypes _types;
+  final ResourceTypes _types;
 
   @override
   void visitClassDeclaration(ClassDeclaration node) {
@@ -146,17 +95,7 @@ final class _StateClassVisitor extends RecursiveAstVisitor<void> {
     if (element == null || !isOrExtendsFlutterClass(element, _stateClass)) {
       return;
     }
-    final resources = <FieldElement, _Resource>{};
-    for (final member in node.body.members) {
-      if (member is! FieldDeclaration || member.isStatic) continue;
-      for (final variable in member.fields.variables) {
-        final field = variable.declaredFragment?.element;
-        if (field is! FieldElement) continue;
-        final releaseMethods = _types.releaseMethodsOf(field.type);
-        if (releaseMethods.isEmpty) continue;
-        resources[field] = _Resource(variable, releaseMethods);
-      }
-    }
+    final resources = _resourcesOf(node);
     if (resources.isEmpty) return;
 
     node.accept(_CreationFinder(resources));
@@ -170,6 +109,23 @@ final class _StateClassVisitor extends RecursiveAstVisitor<void> {
     ]);
   }
 
+  /// The fields of the class [node] that are resources: the fields of an
+  /// instance whose type has to be released.
+  Map<FieldElement, _Resource> _resourcesOf(ClassDeclaration node) {
+    final resources = <FieldElement, _Resource>{};
+    for (final member in node.body.members) {
+      if (member is! FieldDeclaration || member.isStatic) continue;
+      for (final variable in member.fields.variables) {
+        final field = variable.declaredFragment?.element;
+        if (field is! FieldElement) continue;
+        final releaseMethods = _types.releaseMethodsOf(field.type);
+        if (releaseMethods.isEmpty) continue;
+        resources[field] = _Resource(variable, releaseMethods);
+      }
+    }
+    return resources;
+  }
+
   /// The `dispose` method of the class [node], with every method of the
   /// class that it calls on the state itself, directly or through another
   /// one of them. Empty when the class declares no `dispose`.
@@ -181,10 +137,7 @@ final class _StateClassVisitor extends RecursiveAstVisitor<void> {
     };
     final reached = <MethodDeclaration>{
       for (final method in methods.values)
-        if (method.name.lexeme == _dispose &&
-            !method.isGetter &&
-            !method.isSetter)
-          method,
+        if (_isDispose(method)) method,
     };
     final pending = reached.toList();
     while (pending.isNotEmpty) {
@@ -196,6 +149,11 @@ final class _StateClassVisitor extends RecursiveAstVisitor<void> {
     }
     return reached.toList();
   }
+
+  /// Whether [method] is the method named `dispose`, and no getter or
+  /// setter of that name.
+  static bool _isDispose(MethodDeclaration method) =>
+      method.name.lexeme == _dispose && !method.isGetter && !method.isSetter;
 
   static const _stateClass = 'State';
   static const _dispose = 'dispose';
@@ -291,7 +249,7 @@ final class _CreationFinder extends RecursiveAstVisitor<void> {
   static bool _creates(Expression value) => switch (value.unParenthesized) {
     InstanceCreationExpression() => true,
     MethodInvocation(:final methodName, :final staticType) =>
-      methodName.name == _listen && _ResourceTypes.isSubscription(staticType),
+      methodName.name == _listen && ResourceTypes.isSubscription(staticType),
     CascadeExpression(:final target) => _creates(target),
     AsExpression(:final expression) => _creates(expression),
     ConditionalExpression(:final thenExpression, :final elseExpression) =>

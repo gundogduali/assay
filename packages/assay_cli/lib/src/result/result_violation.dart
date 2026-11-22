@@ -1,0 +1,105 @@
+import 'package:assay/assay.dart';
+import 'package:assay_cli/src/fingerprint/fingerprint.dart';
+import 'package:meta/meta.dart';
+
+/// What a violation in a result comes from.
+enum ViolationSource {
+  /// A rule of assay, judged by assay's engine.
+  assay('assay'),
+
+  /// The standard analysis command: an SDK lint, or a warning of the
+  /// analyzer's own.
+  sdk('sdk'),
+
+  /// A cross-file check.
+  crossFile('cross_file');
+
+  const ViolationSource(this.key);
+
+  /// The name of the source in the result schema.
+  final String key;
+}
+
+/// What the baseline says of a violation it applies to.
+enum BaselineState {
+  /// The baseline holds the violation.
+  known('known'),
+
+  /// A baseline was consulted, and it does not hold the violation.
+  notKnown('new');
+
+  const BaselineState(this.key);
+
+  /// The name of the state in the result schema.
+  final String key;
+}
+
+/// One violation in a result: what the rule returned, with the rule's tier,
+/// the file as the result names it and the fingerprint of the violation.
+@immutable
+final class ResultViolation {
+  /// Creates a violation of the rule named [rule].
+  const ResultViolation({
+    required this.rule,
+    required this.source,
+    required this.tier,
+    required this.file,
+    required this.range,
+    required this.message,
+    required this.howToFix,
+    required this.fingerprint,
+    this.fixAvailable = false,
+  });
+
+  /// The name of the rule that is violated.
+  final String rule;
+
+  /// What the violation comes from.
+  final ViolationSource source;
+
+  /// The tier of that rule.
+  final Tier tier;
+
+  /// The path of the file relative to the project root, with forward slashes.
+  final String file;
+
+  /// Where in [file] the violation is.
+  final ViolationRange range;
+
+  /// What is wrong at this place.
+  final String message;
+
+  /// One line that says how to fix the violation. It is empty for a
+  /// violation from the standard analysis command for which the command
+  /// gave no correction text.
+  final String howToFix;
+
+  /// The identity by which the violation is recognised again after the code
+  /// around it has moved.
+  final Fingerprint fingerprint;
+
+  /// Whether a fix removes the violation.
+  final bool fixAvailable;
+
+  /// The [message] and, on a line below it, the [howToFix] text, where the
+  /// violation has one: what a reporter writes of the violation where its
+  /// format has one text for both.
+  String get messageWithHowToFix =>
+      [message, if (howToFix.isNotEmpty) howToFix].join('\n');
+
+  @override
+  String toString() => '$rule at $file:$range: $message';
+}
+
+/// One suppression of a judged file.
+@immutable
+final class ResultSuppression {
+  /// Creates the record of [suppression] in [file].
+  const ResultSuppression({required this.file, required this.suppression});
+
+  /// The path of the file relative to the project root, with forward slashes.
+  final String file;
+
+  /// The suppression as the suppression scanner read it.
+  final Suppression suppression;
+}

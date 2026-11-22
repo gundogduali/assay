@@ -82,20 +82,31 @@ List<Suppression> _suppressionsIn(
   return [
     for (final comment in comments)
       if (comment.named case final named?)
-        Suppression(
-          line: comment.line,
-          column: comment.column,
-          scope: named.scope,
-          appliesToLine: switch (named.scope) {
-            SuppressionScope.file => null,
-            SuppressionScope.line =>
-              comment.startsItsLine ? comment.line + 1 : comment.line,
-          },
-          codes: List.unmodifiable(named.codes),
+        _suppressionOf(
+          comment,
+          named,
           isJustified: ownLine[comment.line - 1]?.isPlain ?? false,
         ),
   ];
 }
+
+/// The suppression that [comment] is, which names [named].
+Suppression _suppressionOf(
+  _Comment comment,
+  _NamedCodes named, {
+  required bool isJustified,
+}) => Suppression(
+  line: comment.line,
+  column: comment.column,
+  scope: named.scope,
+  appliesToLine: switch (named.scope) {
+    SuppressionScope.file => null,
+    SuppressionScope.line =>
+      comment.startsItsLine ? comment.line + 1 : comment.line,
+  },
+  codes: List.unmodifiable(named.codes),
+  isJustified: isJustified,
+);
 
 /// One comment of a file, with what the scan needs to know about it.
 final class _Comment {
@@ -208,27 +219,35 @@ final class _NamedCodes {
     final codes = <String>[];
     var position = 0;
     while (true) {
-      position = _whiteSpace.matchAsPrefix(text, position)?.end ?? position;
+      position = _afterWhiteSpace(text, position);
       final blanket = _blanketForm.matchAsPrefix(text, position);
       final name = blanket ?? _name.matchAsPrefix(text, position);
       if (name == null || _nameEnd.matchAsPrefix(text, name.end) == null) {
         return codes;
       }
-      final String code;
-      if (blanket != null) {
-        code = 'type=${blanket.group(1)?.toLowerCase()}';
-      } else if (name.group(2) case final pluginRule?) {
-        code = '${name.group(1)}/${pluginRule.toLowerCase()}';
-      } else if (name.group(0)?.toLowerCase() == 'type') {
-        // `type` alone starts a blanket form that is not finished.
-        return codes;
-      } else {
-        code = '${name.group(0)?.toLowerCase()}';
-      }
+      final code = _codeOf(name, isBlanket: blanket != null);
+      if (code == null) return codes;
       codes.add(code);
-      position = _whiteSpace.matchAsPrefix(text, name.end)?.end ?? name.end;
+      position = _afterWhiteSpace(text, name.end);
       if (position >= text.length || text[position] != ',') return codes;
       position++;
     }
+  }
+
+  /// The position in [text] after the white space that starts at
+  /// [position].
+  static int _afterWhiteSpace(String text, int position) =>
+      _whiteSpace.matchAsPrefix(text, position)?.end ?? position;
+
+  /// The code that [name] names, a match of the blanket form when
+  /// [isBlanket] and of a name otherwise, or `null` when it is no code.
+  static String? _codeOf(Match name, {required bool isBlanket}) {
+    if (isBlanket) return 'type=${name.group(1)?.toLowerCase()}';
+    if (name.group(2) case final pluginRule?) {
+      return '${name.group(1)}/${pluginRule.toLowerCase()}';
+    }
+    final whole = name.group(0)?.toLowerCase();
+    // `type` alone starts a blanket form that is not finished.
+    return whole == 'type' ? null : '$whole';
   }
 }

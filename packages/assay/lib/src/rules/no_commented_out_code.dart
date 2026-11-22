@@ -79,15 +79,28 @@ final class NoCommentedOutCode extends Rule {
   /// The comments of [unit] that the rule judges, in source order, each run
   /// of end-of-line comments as one.
   static List<_Comment> _commentsOf(ResolvedUnit unit) {
-    final suppressions = suppressionsOf(unit);
-    final suppressionLines = {
-      for (final suppression in suppressions) suppression.line,
-    };
-    final justificationLines = {
-      for (final suppression in suppressions) suppression.line - 1,
-    };
-    final lines = unit.lineInfo;
     final comments = <_Comment>[];
+    for (final comment in _judgedCommentsOf(unit)) {
+      final previous = comments.lastOrNull;
+      if (comment.isRun &&
+          previous != null &&
+          previous.isRun &&
+          previous.endLine == comment.endLine - 1) {
+        previous.extendBy(comment.first, comment.text);
+      } else {
+        comments.add(comment);
+      }
+    }
+    return comments;
+  }
+
+  /// The comments of [unit] that the rule judges, in source order, each
+  /// comment token as a comment of its own: none that is a documentation
+  /// comment or goes on directly below one, a suppression or the
+  /// justification of one.
+  static Iterable<_Comment> _judgedCommentsOf(ResolvedUnit unit) sync* {
+    final (:suppressionLines, :justificationLines) = _suppressionLinesOf(unit);
+    final lines = unit.lineInfo;
     // The line the last documentation comment ends on, with the end-of-line
     // comments that go on directly below it.
     int? documentationEnd;
@@ -107,17 +120,23 @@ final class NoCommentedOutCode extends Rule {
       }
       if (!isBlock && suppressionLines.contains(line)) continue;
       if (startsItsLine && justificationLines.contains(endLine)) continue;
-      final previous = comments.lastOrNull;
-      if (isOfRun &&
-          previous != null &&
-          previous.isRun &&
-          previous.endLine == line - 1) {
-        previous.extendBy(token, text);
-      } else {
-        comments.add(_Comment(token, text, endLine, isRun: isOfRun));
-      }
+      yield _Comment(token, text, endLine, isRun: isOfRun);
     }
-    return comments;
+  }
+
+  /// The lines of [unit] that hold a suppression, and the lines above
+  /// them, where the justification of a suppression stands.
+  static ({Set<int> suppressionLines, Set<int> justificationLines})
+  _suppressionLinesOf(ResolvedUnit unit) {
+    final suppressions = suppressionsOf(unit);
+    return (
+      suppressionLines: {
+        for (final suppression in suppressions) suppression.line,
+      },
+      justificationLines: {
+        for (final suppression in suppressions) suppression.line - 1,
+      },
+    );
   }
 
   /// The text of the comment written as [lexeme], without the characters

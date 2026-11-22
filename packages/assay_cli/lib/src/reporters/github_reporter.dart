@@ -3,6 +3,7 @@ import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
 
 /// The GitHub reporter: a result as workflow commands, which GitHub turns
 /// into annotations on a pull request when a step of a workflow prints

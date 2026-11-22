@@ -93,27 +93,10 @@ final class _StartCommand extends Command<int> {
     final log = HookLog(_environment.workingDirectory, now: _environment.now);
     final project = Project(_environment.workingDirectory);
     try {
-      final start = adapter.readSessionStart(await _environment.readInput());
-      observeSession(
-        projectRoot: _environment.workingDirectory,
-        session: start.session,
-        by: start.opens
-            ? SessionObserver.sessionStart
-            : SessionObserver.sessionContinued,
-        configurationMark: () =>
-            ConfigurationMark.taken(project, _environment.rules),
-        now: _environment.now,
-        git: _environment.git,
-        onUnreadableBaseline: (failure) => log.add(
-          _command,
-          'The baseline mark of the session `${start.session}` says that '
-          'the baseline is not known. ${failure.message}',
-        ),
-      );
-      keepHouse(
-        projectRoot: _environment.workingDirectory,
-        current: start.session,
-        now: _environment.now(),
+      _observe(
+        adapter.readSessionStart(await _environment.readInput()),
+        project,
+        log,
       );
     } on FormatException catch (exception) {
       log.add(_command, exception.message);
@@ -124,5 +107,32 @@ final class _StartCommand extends Command<int> {
       await project.dispose();
     }
     return ExitCodes.pass;
+  }
+
+  /// Observes the session of [project] that [start] names, and keeps
+  /// house among the sessions of the project. What it has to say goes to
+  /// [log].
+  void _observe(SessionStart start, Project project, HookLog log) {
+    observeSession(
+      projectRoot: _environment.workingDirectory,
+      session: start.session,
+      by: start.opens
+          ? SessionObserver.sessionStart
+          : SessionObserver.sessionContinued,
+      configurationMark: () =>
+          ConfigurationMark.taken(project, _environment.rules),
+      now: _environment.now,
+      git: _environment.git,
+      onUnreadableBaseline: (failure) => log.add(
+        _command,
+        'The baseline mark of the session `${start.session}` says that '
+        'the baseline is not known. ${failure.message}',
+      ),
+    );
+    keepHouse(
+      projectRoot: _environment.workingDirectory,
+      current: start.session,
+      now: _environment.now(),
+    );
   }
 }

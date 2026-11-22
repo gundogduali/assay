@@ -71,41 +71,47 @@ abstract class _BaselineSubcommand extends AssayCommand {
     final project = Project(environment.workingDirectory);
     try {
       versionAgreementWith(project);
-      final file = BaselineFile(project.root);
-      final (:baseline, :errors) = readBaseline(file);
-      final judged =
-          await BothEngines(
-            rules: environment.rules,
-            secondEngine: environment.secondEngine,
-          ).judge(
-            project,
-            project.readConfiguration(environment.rules),
-            command: commandLine,
-            otherConfigurationErrors: errors,
-          );
-      final result = judged.merged();
-      if (result.configuration.errors.isNotEmpty) {
-        // Nothing was judged, so nothing is known of the baseline.
-        environment.out.write(reporter.report(result));
-        return ExitCodes.configurationOrUsageError;
-      }
-      return conclude(
-        baseline,
-        result,
-        (baseline) => matchBaseline(
-          baseline,
-          baselineRunOf(
-            result,
-            baseline: baseline,
-            project: project,
-            judgesRule: judged.judgesRule,
-          ),
-        ),
-        file,
-      );
+      return await _runIn(project);
     } finally {
       await project.dispose();
     }
+  }
+
+  /// Judges [project] with both engines and concludes from what they found
+  /// and what its baseline file holds.
+  Future<int> _runIn(Project project) async {
+    final file = BaselineFile(project.root);
+    final (:baseline, :errors) = readBaseline(file);
+    final judged =
+        await BothEngines(
+          rules: environment.rules,
+          secondEngine: environment.secondEngine,
+        ).judge(
+          project,
+          project.readConfiguration(environment.rules),
+          command: commandLine,
+          otherConfigurationErrors: errors,
+        );
+    final result = judged.merged();
+    if (result.configuration.errors.isNotEmpty) {
+      // Nothing was judged, so nothing is known of the baseline.
+      environment.out.write(reporter.report(result));
+      return ExitCodes.configurationOrUsageError;
+    }
+    return conclude(
+      baseline,
+      result,
+      (baseline) => matchBaseline(
+        baseline,
+        baselineRunOf(
+          result,
+          baseline: baseline,
+          project: project,
+          judgesRule: judged.judgesRule,
+        ),
+      ),
+      file,
+    );
   }
 
   /// The reporter whose first line the command prints.
@@ -244,18 +250,9 @@ final class _UpdateCommand extends _BaselineSubcommand {
     BaselineFile file,
   ) {
     if (baseline == null && !_adds) return concludeWithoutBaseline(result);
-    final before = baseline ?? Baseline.empty;
-    final match = matchOf(before);
-    final shrunk = before.without(match.noLongerMatching);
-    final after = _adds
-        ? shrunk.adding(match.newViolations, at: environment.now())
-        : shrunk;
-    final removed = before.size - shrunk.size;
-    final added = after.size - shrunk.size;
-    final created = baseline == null;
-    final changed = created || removed > 0 || added > 0;
-    if (changed) {
-      if (writeBaseline(file, after) case final failure?) {
+    final update = _updateOf(baseline, matchOf(baseline ?? Baseline.empty));
+    if (update.changed) {
+      if (writeBaseline(file, update.after) case final failure?) {
         environment.err.writeln(failure);
         return ExitCodes.couldNotRun;
       }
@@ -264,24 +261,74 @@ final class _UpdateCommand extends _BaselineSubcommand {
       reporter.head(result),
       summaryLine(
         style.green(style.passMark),
-        'Baseline ${created
-            ? 'created'
-            : changed
-            ? 'updated'
-            : 'unchanged'}',
+        'Baseline ${update.outcome}',
         [
-          _BaselineSubcommand.entries(after.size),
-          if (removed > 0) '$removed removed',
-          if (added > 0) ...[
-            if (!created) '$added added',
-            'growth record ${after.lastGrowthRecord?.seq}',
-          ],
+          ...update.parts,
           if (result.filesNotJudged > 0)
             '${ConsoleStyle.count(result.filesNotJudged, 'file')} not judged',
         ],
-        next: changed ? 'commit `${Baseline.fileName}`.' : null,
+        next: update.changed ? 'commit `${Baseline.fileName}`.' : null,
       ),
     ]);
     return ExitCodes.pass;
   }
+
+  /// What the command makes of [baseline], the baseline of the project or
+  /// `null` where it has none, which [match] was matched with as an empty
+  /// one: without the entries that no longer match, and with `--add` with
+  /// every violation that is not in it.
+  _Update _updateOf(Baseline? baseline, BaselineMatch match) {
+    final before = baseline ?? Baseline.empty;
+    final shrunk = before.without(match.noLongerMatching);
+    final after = _adds
+        ? shrunk.adding(match.newViolations, at: environment.now())
+        : shrunk;
+    return _Update(
+      after: after,
+      removed: before.size - shrunk.size,
+      added: after.size - shrunk.size,
+      created: baseline == null,
+    );
+  }
+}
+
+/// What `baseline update` made of a baseline.
+final class _Update {
+  _Update({
+    required this.after,
+    required this.removed,
+    required this.added,
+    required this.created,
+  });
+
+  /// The baseline as the command leaves it.
+  final Baseline after;
+
+  /// How many entries were removed because they no longer match.
+  final int removed;
+
+  /// How many entries were added.
+  final int added;
+
+  /// Whether the project had no baseline before.
+  final bool created;
+
+  /// Whether the baseline file is to be written.
+  bool get changed => created || removed > 0 || added > 0;
+
+  /// What happened to the baseline, in a word.
+  String get outcome {
+    if (created) return 'created';
+    return changed ? 'updated' : 'unchanged';
+  }
+
+  /// The size of the baseline and how it changed, each in a few words.
+  List<String> get parts => [
+    _BaselineSubcommand.entries(after.size),
+    if (removed > 0) '$removed removed',
+    if (added > 0) ...[
+      if (!created) '$added added',
+      'growth record ${after.lastGrowthRecord?.seq}',
+    ],
+  ];
 }

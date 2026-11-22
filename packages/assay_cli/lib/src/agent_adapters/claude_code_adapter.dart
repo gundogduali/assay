@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/ledger/file_touch.dart';
+import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 
 /// The agent adapter of Claude Code: for a hook of its event
 /// `SessionStart`, which runs when a session starts or starts again, for a

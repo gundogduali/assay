@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/claude_code_adapter.dart';
-import 'package:assay_cli/src/gate/gate_run.dart';
+import 'package:assay_cli/src/gate/gate.dart';
+import 'package:assay_cli/src/init/json_text.dart';
 import 'package:assay_cli/src/init/same_in_order.dart';
 import 'package:meta/meta.dart';
 
@@ -222,7 +223,7 @@ HookWiring wireHooks(
 }) {
   final Map<String, Object?> settings;
   try {
-    settings = text == null || text.trim().isEmpty ? {} : _settingsOf(text);
+    settings = _settingsOrNone(text);
   } on UnreadableSettings catch (unreadable) {
     return HookWiringRefused(unreadable.reason);
   }
@@ -234,8 +235,34 @@ HookWiring wireHooks(
   if (missing.isEmpty) return const HooksAlreadyWired();
 
   final expected = _copyOfObject(settings);
+  final refusal = _addGroupsOf(missing, expected);
+  if (refusal != null) return refusal;
+  if (text == null || settings.isEmpty) {
+    // Nothing is there to keep: no file, an empty one, or an empty object.
+    return HooksWired(
+      '${const JsonEncoder.withIndent('  ').convert(expected)}\n',
+      added: missing,
+    );
+  }
+  return _writtenInto(text, missing, expected);
+}
+
+/// The settings that [text] holds, the text of a settings file: none for a
+/// project that has no such file, and for a file that holds nothing.
+///
+/// Throws an [UnreadableSettings] when [text] is no JSON object.
+Map<String, Object?> _settingsOrNone(String? text) =>
+    text == null || text.trim().isEmpty ? {} : _settingsOf(text);
+
+/// Adds the group of each of [missing] to [settings] as the last group of
+/// its event. Returns `null`, or why the settings are refused: their
+/// `hooks` are not in the form Claude Code reads.
+HookWiringRefused? _addGroupsOf(
+  List<ClaudeCodeHook> missing,
+  Map<String, Object?> settings,
+) {
   for (final hook in missing) {
-    final hooks = expected.putIfAbsent('hooks', () => <String, Object?>{});
+    final hooks = settings.putIfAbsent('hooks', () => <String, Object?>{});
     if (hooks is! Map<String, Object?>) {
       return const HookWiringRefused(
         'its `hooks` entry is not an object of events, the form Claude Code '
@@ -251,17 +278,20 @@ HookWiring wireHooks(
     }
     groups.add(hook._group);
   }
-  if (text == null || settings.isEmpty) {
-    // Nothing is there to keep: no file, an empty one, or an empty object.
-    return HooksWired(
-      '${const JsonEncoder.withIndent('  ').convert(expected)}\n',
-      added: missing,
-    );
-  }
+  return null;
+}
 
+/// [text], the text of a settings file, with the group of each of
+/// [missing] written into it, once it is read again and holds [expected].
+/// A text that does not is refused.
+HookWiring _writtenInto(
+  String text,
+  List<ClaudeCodeHook> missing,
+  Map<String, Object?> expected,
+) {
   var edited = text;
   for (final hook in missing) {
-    edited = _JsonText(edited).withGroupOf(hook);
+    edited = JsonText(edited).withHookGroup(hook.event, hook._group);
   }
   const refused = HookWiringRefused(
     'the hooks cannot be written into it without the risk of losing content',
@@ -285,207 +315,3 @@ Object? _copyOf(Object? value) => switch (value) {
   final List<Object?> list => [for (final one in list) _copyOf(one)],
   _ => value,
 };
-
-/// A JSON text that is edited in place: what is added is written between
-/// what is there, and nothing that is there is written anew.
-final class _JsonText {
-  _JsonText(this.text);
-
-  final String text;
-
-  late final String _lineBreak = text.contains('\r\n') ? '\r\n' : '\n';
-
-  /// What one level of the text is indented with: what the first indented
-  /// line starts with, and two spaces in a text with no such line.
-  late final String _unit =
-      RegExp(r'\n([ \t]+)\S').firstMatch(text)?.group(1) ?? '  ';
-
-  /// The text with the group of [hook] as the last group of the hooks of
-  /// its event. The `hooks` object and the list of the event are added
-  /// where the text has none.
-  ///
-  /// The text is a JSON object whose `hooks`, where it has them, are an
-  /// object, and whose list of the event, where it has one, is a list.
-  String withGroupOf(ClaudeCodeHook hook) {
-    final root = _Scanner(text).value() as _Object;
-    final hooks = root.valueOf('hooks');
-    if (hooks is! _Object) {
-      return _withMember(root, 'hooks', {
-        hook.event: [hook._group],
-      });
-    }
-    final groups = hooks.valueOf(hook.event);
-    if (groups is! _Array) {
-      return _withMember(hooks, hook.event, [hook._group]);
-    }
-    return _withChild(groups, (indent) => _written(hook._group, indent));
-  }
-
-  String _withMember(_Object object, String key, Object? value) => _withChild(
-    object,
-    (indent) => '${jsonEncode(key)}: ${_written(value, indent)}',
-  );
-
-  /// The text with one more child in [parent], after the children it has.
-  /// [child] writes the child for a line that starts with the indentation
-  /// it is given, or on one line when it is given none.
-  String _withChild(_Node parent, String Function(String? indent) child) {
-    final children = switch (parent) {
-      _Object(:final members) => [for (final member in members) member.key],
-      _Array(:final elements) => elements,
-      _Scalar() => const <_Node>[],
-    };
-    final ends = switch (parent) {
-      _Object(:final members) => [for (final member in members) member.value],
-      _ => children,
-    };
-    if (children.isEmpty) {
-      // On one line in a text of one line; else on a line of its own, one
-      // level below the line its parent opens on.
-      if (!text.contains('\n')) {
-        return text.replaceRange(parent.start + 1, parent.end - 1, child(null));
-      }
-      final outer = _indentOfLineAt(parent.start);
-      final inner = '$outer$_unit';
-      return text.replaceRange(
-        parent.start + 1,
-        parent.end - 1,
-        '$_lineBreak$inner${child(inner)}$_lineBreak$outer',
-      );
-    }
-    final after = ends.last.end;
-    final first = children.first.start;
-    final lineStart = text.lastIndexOf('\n', first) + 1;
-    final indent = text.substring(lineStart, first);
-    // Children that share a line with what opens their parent are joined
-    // by a comma and a space; children on lines of their own get a line.
-    return indent.trim().isNotEmpty
-        ? text.replaceRange(after, after, ', ${child(null)}')
-        : text.replaceRange(
-            after,
-            after,
-            ',$_lineBreak$indent${child(indent)}',
-          );
-  }
-
-  /// What the line of the character at [offset] is indented with.
-  String _indentOfLineAt(int offset) {
-    final lineStart = offset == 0 ? 0 : text.lastIndexOf('\n', offset - 1) + 1;
-    return RegExp(r'[ \t]*').matchAsPrefix(text, lineStart)?.group(0) ?? '';
-  }
-
-  /// [value] as JSON: on one line when [indent] is `null`, and else over
-  /// lines, each after the first starting with [indent].
-  String _written(Object? value, String? indent) => indent == null
-      ? jsonEncode(value)
-      : JsonEncoder.withIndent(
-          _unit,
-        ).convert(value).replaceAll('\n', '$_lineBreak$indent');
-}
-
-/// A value of a JSON text, with where it starts and ends in the text.
-sealed class _Node {
-  _Node(this.start, this.end);
-
-  /// The offset of its first character.
-  final int start;
-
-  /// The offset after its last character.
-  final int end;
-}
-
-final class _Object extends _Node {
-  _Object(super.start, super.end, this.members);
-
-  final List<({_Scalar key, String name, _Node value})> members;
-
-  /// The value of the member named [name], the last of them where the
-  /// text names it more than once, as a JSON reader takes it.
-  _Node? valueOf(String name) {
-    for (final member in members.reversed) {
-      if (member.name == name) return member.value;
-    }
-    return null;
-  }
-}
-
-final class _Array extends _Node {
-  _Array(super.start, super.end, this.elements);
-
-  final List<_Node> elements;
-}
-
-final class _Scalar extends _Node {
-  _Scalar(super.start, super.end);
-}
-
-/// Finds where the values of a JSON text are. The text is valid JSON: it
-/// was read by a JSON reader before.
-final class _Scanner {
-  _Scanner(this._text);
-
-  final String _text;
-  int _at = 0;
-
-  static const _space = {' ', '\t', '\r', '\n'};
-  static const Set<String> _endsScalar = {',', ']', '}', ..._space};
-
-  void _skipSpace() {
-    while (_at < _text.length && _space.contains(_text[_at])) {
-      _at++;
-    }
-  }
-
-  /// The next value of the text.
-  _Node value() {
-    _skipSpace();
-    final start = _at;
-    switch (_text[_at]) {
-      case '{':
-        _at++;
-        final members = <({_Scalar key, String name, _Node value})>[];
-        _skipSpace();
-        while (_text[_at] != '}') {
-          final key = _string();
-          final name = jsonDecode(_text.substring(key.start, key.end));
-          _skipSpace();
-          _at++; // The colon.
-          members.add((key: key, name: name as String, value: value()));
-          _skipSpace();
-          if (_text[_at] == ',') _at++;
-          _skipSpace();
-        }
-        _at++;
-        return _Object(start, _at, members);
-      case '[':
-        _at++;
-        final elements = <_Node>[];
-        _skipSpace();
-        while (_text[_at] != ']') {
-          elements.add(value());
-          _skipSpace();
-          if (_text[_at] == ',') _at++;
-          _skipSpace();
-        }
-        _at++;
-        return _Array(start, _at, elements);
-      case '"':
-        return _string();
-      default:
-        while (_at < _text.length && !_endsScalar.contains(_text[_at])) {
-          _at++;
-        }
-        return _Scalar(start, _at);
-    }
-  }
-
-  _Scalar _string() {
-    final start = _at;
-    _at++;
-    while (_text[_at] != '"') {
-      _at += _text[_at] == r'\' ? 2 : 1;
-    }
-    _at++;
-    return _Scalar(start, _at);
-  }
-}

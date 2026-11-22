@@ -5,7 +5,8 @@ library;
 import 'dart:convert';
 
 import 'package:assay/assay.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/gate_details.dart';
+import 'package:assay_cli/src/result/result_baseline.dart';
 
 /// What is said of a blocking violation in a changed file that is in the
 /// baseline: the baseline does not apply to a changed file.

@@ -12,6 +12,7 @@ import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_configuration.dart';
 
 /// A command of the command-line program. Its result is its exit code.
 abstract class AssayCommand extends Command<int> {

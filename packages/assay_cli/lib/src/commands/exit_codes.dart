@@ -1,4 +1,5 @@
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 
 /// The exit codes of the commands that judge.
 abstract final class ExitCodes {

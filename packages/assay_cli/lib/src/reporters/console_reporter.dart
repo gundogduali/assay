@@ -1,10 +1,16 @@
 import 'package:assay/assay.dart';
-import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
+import 'package:assay_cli/src/reporters/console_gate_blocks.dart';
+import 'package:assay_cli/src/reporters/console_legend.dart';
+import 'package:assay_cli/src/reporters/console_rows.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_baseline.dart';
+import 'package:assay_cli/src/result/result_file.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 
 /// The console reporter: a result as text for a person to read.
 ///
@@ -80,15 +86,16 @@ final class ConsoleReporter implements Reporter {
 
   @override
   String report(AssayResult result) {
-    final byFile = _violationsByFile(_listed(result));
-    final legend = _Legend.of(byFile.values.expand((inFile) => inFile));
+    final byFile = violationsByFile(_listed(result));
+    final legend = Legend.of(byFile.values.expand((inFile) => inFile));
+    final ofGate = ConsoleGateBlocks(style);
     final blocks = [
       head(result),
       ?style.configurationErrors([
         for (final error in result.configuration.errors)
           (file: error.file, key: error.key, message: error.message),
       ]),
-      for (final file in _sorted(result.files, (file) => file.path))
+      for (final file in sortedByKey(result.files, (file) => file.path))
         if (file.status == FileStatus.notJudged)
           _notJudged(
             file.path,
@@ -100,16 +107,16 @@ final class ConsoleReporter implements Reporter {
       ?_knownNotListed(result),
       ?_rules(legend),
       if (result.gate case final gate?) ...[
-        ?_baselineOfTheProject(result),
-        ?_baselineGrowth(gate),
-        ?_newSuppressions(gate),
-        ?_configurationChanges(gate),
+        ?ofGate.baselineOfTheProject(result),
+        ?ofGate.baselineGrowth(gate),
+        ?ofGate.newSuppressions(gate),
+        ?ofGate.configurationChanges(gate),
       ],
       [
         verdict(result),
-        ...?_next(result),
-        ...?_removedFromBaseline(result),
-        ...?_closing(result),
+        ...?ofGate.next(result),
+        ...?ofGate.removedFromBaseline(result),
+        ...?ofGate.closing(result),
       ].join('\n'),
     ];
     return '${blocks.join('\n\n')}\n';
@@ -202,8 +209,8 @@ final class ConsoleReporter implements Reporter {
     required bool fails,
   }) {
     final errors = compileErrors.where((error) => error.file == file).toList()
-      ..sort((a, b) => _compareRanges(a.range, b.range));
-    final width = _widthOf(errors.map((error) => error.range));
+      ..sort((a, b) => compareRanges(a.range, b.range));
+    final width = widthOfPlaces(errors.map((error) => error.range));
     final chip = style.joined([
       'not judged',
       ConsoleStyle.count(errors.length, 'compile error'),
@@ -214,8 +221,8 @@ final class ConsoleReporter implements Reporter {
     return [
       style.heading(file, paint('[$chip]'), column: _chipColumn),
       for (final error in errors) ...[
-        '  ${paint(mark)} ${_place(error.range, width)}  ${error.code}',
-        ...style.wrapped(error.message, first: _below(width)),
+        '  ${paint(mark)} ${placeOf(error.range, width)}  ${error.code}',
+        ...style.wrapped(error.message, first: belowTheName(width)),
       ],
     ].join('\n');
   }
@@ -275,26 +282,26 @@ final class ConsoleReporter implements Reporter {
   String _violationsIn(
     String file,
     List<ResultViolation> inFile,
-    _Legend legend,
+    Legend legend,
     AssayResult result,
   ) {
-    final width = _widthOf(inFile.map((violation) => violation.range));
+    final width = widthOfPlaces(inFile.map((violation) => violation.range));
     return [
       style.heading(file, style.chip('${inFile.length}'), column: _chipColumn),
       for (final violation in inFile) ...[
-        '  ${_markOf(violation.tier)} ${_place(violation.range, width)}  '
+        '  ${_markOf(violation.tier)} ${placeOf(violation.range, width)}  '
             '${violation.rule}'
             '${[for (final mark in _marksOf(violation, result)) '  ${style.chip(mark)}'].join()}',
         if (legend.of(violation.rule).message == null)
-          ...style.wrapped(violation.message, first: _below(width)),
+          ...style.wrapped(violation.message, first: belowTheName(width)),
         if (legend.of(violation.rule).howToFix == null)
-          ..._fix(violation.howToFix, _below(width)),
+          ..._fix(violation.howToFix, belowTheName(width)),
       ],
     ].join('\n');
   }
 
   /// The block of the rules that are violated, or `null` when none is.
-  String? _rules(_Legend legend) {
+  String? _rules(Legend legend) {
     if (legend.entries.isEmpty) return null;
     final widest = legend.entries
         .map((entry) => entry.rule.length)
@@ -311,167 +318,13 @@ final class ConsoleReporter implements Reporter {
     ].join('\n');
   }
 
-  /// The block on the baseline of the project judgement of the gate, or
-  /// `null` for any other result and where no baseline was consulted: the
-  /// size of the baseline, what the run removed from it, and its growth.
-  /// The growth is the number of entries added since the commit before the
-  /// one that is checked out, and the growth records of the baseline file
-  /// where there is no such commit.
-  String? _baselineOfTheProject(AssayResult result) {
-    final baseline = result.baseline;
-    if (baseline == null || !_isProjectJudgement(result)) return null;
-    final since = baseline.sincePreviousCommit;
-    return [
-      '${style.bold('Baseline')}  '
-          '${style.chip(_entries(baseline.size))}',
-      '  removed in this run: ${switch (baseline.removedNow) {
-        0 => 'none',
-        1 => '1 entry that no longer matches',
-        final removed => '$removed entries that no longer match',
-      }}',
-      if (since != null)
-        '  added since the previous commit ${ConsoleStyle.shortCommit(since.commit)}: '
-            '${since.added == 0 ? 'none' : _entries(since.added)}'
-      else if (baseline.growth.isEmpty)
-        '  growth records: none'
-      else ...[
-        '  growth records:',
-        ...growthRecordRows(baseline.growth, indent: '    '),
-      ],
-    ].join('\n');
-  }
-
   /// The rows of [records], growth records of a baseline file: each with
   /// its sequence number, its time and the number of entries added, behind
   /// [indent].
   static List<String> growthRecordRows(
     List<BaselineGrowthRecord> records, {
     String indent = '  ',
-  }) {
-    final width = records
-        .map((record) => '${record.seq}'.length)
-        .fold(0, (widest, width) => width > widest ? width : widest);
-    return [
-      for (final record in records)
-        '$indent${'${record.seq}'.padLeft(width)}  '
-            '${growthTimeText(record.at)}  ${record.added} added',
-    ];
-  }
-
-  /// Whether [result] is the project judgement of the gate.
-  static bool _isProjectJudgement(AssayResult result) =>
-      result.gate != null && result.scope == ResultScope.project;
-
-  /// [count] entries, as `1 entry` or `3 entries`.
-  static String _entries(int count) =>
-      count == 1 ? '1 entry' : '$count entries';
-
-  /// The block of the entries added to the baseline, each under its growth
-  /// record, or `null` when there is none: those the change added, at turn
-  /// end, and in the project judgement those added since the commit before
-  /// the one that is checked out.
-  String? _baselineGrowth(GateDetails gate) {
-    if (gate.baselineGrowth.isEmpty) return null;
-    return [
-      _titled('Baseline growth', gate.baselineGrowth.length),
-      for (final (:record, :entries) in growthByRecord(
-        gate.baselineGrowth,
-        gate.growthRecords,
-      )) ...[
-        '  $record',
-        for (final entry in entries) '    ${growthEntryText(entry)}',
-      ],
-    ].join('\n');
-  }
-
-  /// The block of the suppressions the change added, by file, or `null`
-  /// when there is none.
-  String? _newSuppressions(GateDetails gate) {
-    if (gate.newSuppressions.isEmpty) return null;
-    final byFile = <String, List<Suppression>>{};
-    for (final added in _sorted(gate.newSuppressions, (added) => added.file)) {
-      (byFile[added.file] ??= []).add(added.suppression);
-    }
-    return [
-      _titled('New suppressions', gate.newSuppressions.length),
-      for (final MapEntry(key: file, value: inFile) in byFile.entries) ...[
-        '  $file',
-        for (final suppression
-            in inFile..sort((a, b) => a.line.compareTo(b.line)))
-          '    ${suppressionText(suppression)}',
-      ],
-    ].join('\n');
-  }
-
-  /// The block of the changes the change made to the configuration, or
-  /// `null` when there is none.
-  String? _configurationChanges(GateDetails gate) {
-    if (gate.configurationChanges.isEmpty) return null;
-    return [
-      _titled('Configuration changes', gate.configurationChanges.length),
-      for (final change in gate.configurationChanges)
-        '  ${configurationChangeText(change, arrow: style.arrow)}',
-    ].join('\n');
-  }
-
-  /// The line that heads a block of the gate: [title] and [count].
-  String _titled(String title, int count) =>
-      '${style.bold(title)}  ${style.chip('$count')}';
-
-  /// The one line that says what to do about a judgement that fails, or
-  /// `null` for one that passes.
-  List<String>? _next(AssayResult result) {
-    final reasons = result.failedBecause;
-    if (reasons.isEmpty) return null;
-    final toFix = [
-      if (reasons.contains(FailureReason.compileError)) 'the compile errors',
-      if (reasons.contains(FailureReason.blockingViolation))
-        'the blocking violations',
-    ];
-    final steps = [
-      if (toFix.isNotEmpty) 'fix ${toFix.join(' and ')}',
-      if (reasons.contains(FailureReason.baselineGrowth))
-        'remove the entries added to the baseline',
-    ];
-    final what = reasons.contains(FailureReason.configurationError)
-        // Nothing was judged, so there is nothing else to name.
-        ? 'correct the configuration errors'
-        : steps.join(' and ');
-    final command = [
-      'assay ${result.command}',
-      if (result.scope == ResultScope.changed) '--scope changed',
-    ].join(' ');
-    return style.wrapped(
-      '$what, then run `$command` again.',
-      first: '  Next: ',
-    );
-  }
-
-  /// The line that says what the run removed from the baseline, or `null`
-  /// when it removed nothing: the run changed a file of the project. The
-  /// project judgement of the gate says it in its block on the baseline.
-  List<String>? _removedFromBaseline(AssayResult result) {
-    final baseline = result.baseline;
-    if (baseline == null ||
-        baseline.removedNow == 0 ||
-        _isProjectJudgement(result)) {
-      return null;
-    }
-    final entries = baseline.removedNow == 1
-        ? '1 entry that no longer matches'
-        : '${baseline.removedNow} entries that no longer match';
-    return style.wrapped(
-      'Removed $entries from ${baseline.file}.',
-      first: '  ',
-      paint: style.dim,
-    );
-  }
-
-  /// The line the project judgement of the gate closes with, or `null` for
-  /// any other result.
-  List<String>? _closing(AssayResult result) => _isProjectJudgement(result)
-      ? style.wrapped(projectJudgementClosing, first: '  ', paint: style.dim)
-      : null;
+  }) => rowsOfGrowthRecords(records, indent: indent);
 
   /// A how-to-fix text behind the arrow, its first line starting with
   /// [indent]. An empty text is no line: a violation from the standard
@@ -489,118 +342,4 @@ final class ConsoleReporter implements Reporter {
     Tier.blocking => style.red(style.failMark),
     Tier.advisory => style.yellow(style.noticeMark),
   };
-
-  /// The violations of each file, the files in the order of their paths and
-  /// the violations of a file in source order.
-  static Map<String, List<ResultViolation>> _violationsByFile(
-    Iterable<ResultViolation> violations,
-  ) {
-    final byFile = <String, List<ResultViolation>>{};
-    for (final violation in _sorted(violations, (each) => each.file)) {
-      (byFile[violation.file] ??= []).add(violation);
-    }
-    for (final inFile in byFile.values) {
-      inFile.sort(_compareViolations);
-    }
-    return byFile;
-  }
-
-  /// In source order, whatever the tier.
-  static int _compareViolations(ResultViolation a, ResultViolation b) {
-    final byPlace = _compareRanges(a.range, b.range);
-    return byPlace != 0 ? byPlace : a.rule.compareTo(b.rule);
-  }
-
-  static int _compareRanges(ViolationRange a, ViolationRange b) {
-    final byLine = a.startLine.compareTo(b.startLine);
-    return byLine != 0 ? byLine : a.startColumn.compareTo(b.startColumn);
-  }
-
-  static List<T> _sorted<T>(Iterable<T> items, String Function(T) key) =>
-      items.toList()..sort((a, b) => key(a).compareTo(key(b)));
-
-  static String _location(ViolationRange range) =>
-      '${range.startLine}:${range.startColumn}';
-
-  static int _widthOf(Iterable<ViolationRange> ranges) => ranges
-      .map((range) => _location(range).length)
-      .fold(0, (widest, width) => width > widest ? width : widest);
-
-  static String _place(ViolationRange range, int width) =>
-      _location(range).padRight(width);
-
-  /// What a line starts with that stands below the name in a row whose
-  /// place is [width] wide.
-  static String _below(int width) => ' ' * (width + _besideThePlace);
-
-  /// The characters of a row before its name that are not its place: two
-  /// spaces, the mark and a space before the place, and two spaces after
-  /// it.
-  static const _besideThePlace = 6;
-}
-
-/// The rules that are violated, each with what is said once for it.
-final class _Legend {
-  _Legend._(this._byRule);
-
-  /// The legend of [violations], the rules in the order in which
-  /// [violations] first names them.
-  factory _Legend.of(Iterable<ResultViolation> violations) {
-    final byRule = <String, _LegendEntry>{};
-    for (final violation in violations) {
-      final entry = byRule[violation.rule];
-      byRule[violation.rule] = entry == null
-          ? _LegendEntry(
-              rule: violation.rule,
-              tier: violation.tier,
-              count: 1,
-              message: violation.message,
-              howToFix: violation.howToFix,
-            )
-          : entry.counting(violation);
-    }
-    return _Legend._(byRule);
-  }
-
-  final Map<String, _LegendEntry> _byRule;
-
-  Iterable<_LegendEntry> get entries => _byRule.values;
-
-  /// The entry of the rule named [rule], which is violated.
-  _LegendEntry of(String rule) =>
-      _byRule[rule] ?? (throw StateError('No violation names `$rule`.'));
-}
-
-/// One violated rule in the legend.
-final class _LegendEntry {
-  const _LegendEntry({
-    required this.rule,
-    required this.tier,
-    required this.count,
-    required this.message,
-    required this.howToFix,
-  });
-
-  final String rule;
-  final Tier tier;
-
-  /// How many violations of the rule there are.
-  final int count;
-
-  /// The message every violation of the rule has, or `null` when they
-  /// differ in it.
-  final String? message;
-
-  /// The how-to-fix text every violation of the rule has, or `null` when
-  /// they differ in it.
-  final String? howToFix;
-
-  /// This entry with [violation] counted in.
-  _LegendEntry counting(ResultViolation violation) => _LegendEntry(
-    rule: rule,
-    tier: tier,
-    count: count + 1,
-    message: message == violation.message ? message : null,
-    howToFix: howToFix == violation.howToFix ? howToFix : null,
-  );
 }

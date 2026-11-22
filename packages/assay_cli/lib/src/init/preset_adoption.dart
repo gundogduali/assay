@@ -91,6 +91,13 @@ PresetAdoption adoptPreset(String? text, Preset preset) {
     );
   }
 
+  return _adoptedIn(document, edit, preset);
+}
+
+/// Writes the address of [preset] into the `include:` of [document], the
+/// block of top-level keys that the text of [edit] holds.
+PresetAdoption _adoptedIn(YamlMap document, _Edit edit, Preset preset) {
+  final address = edit.address;
   final entry = _includeOf(document);
   if (entry == null) {
     return edit.checked(
@@ -99,8 +106,7 @@ PresetAdoption adoptPreset(String? text, Preset preset) {
       includes: [address],
     );
   }
-  final (:key, :value) = entry;
-  final included = _addressesIn(value);
+  final included = _addressesIn(entry.value);
   if (included == null) {
     return const PresetAdoptionRefused(
       'its `include:` is neither one address nor a list of addresses',
@@ -111,11 +117,7 @@ PresetAdoption adoptPreset(String? text, Preset preset) {
       if (_presetAt(one.value) case final found?) (index: index, preset: found),
   ];
   if (presets.length > 1) {
-    return PresetAdoptionRefused(
-      'its `include:` names more than one preset of assay '
-      '(${presets.map((one) => '`${one.preset.name}`').join(', ')}). Leave the '
-      'one the project adopts',
-    );
+    return _namesSeveral(presets.map((one) => one.preset));
   }
   if (presets case [(:final index, preset: final other)]) {
     if (other == preset) return const PresetAlreadyAdopted();
@@ -129,15 +131,34 @@ PresetAdoption adoptPreset(String? text, Preset preset) {
       replaced: other,
     );
   }
-  return edit.checked(
-    switch (value) {
-      final YamlList list => edit.asLastOf(list),
-      _ => edit.asListWith(key, value),
-    },
-    before: document,
-    includes: [for (final one in included) one.value as String, address],
-  );
+  return _joined(document, edit, entry, included);
 }
+
+/// The refusal of an `include:` that names [presets], more than one preset
+/// of assay.
+PresetAdoptionRefused _namesSeveral(Iterable<Preset> presets) =>
+    PresetAdoptionRefused(
+      'its `include:` names more than one preset of assay '
+      '(${presets.map((one) => '`${one.name}`').join(', ')}). Leave the '
+      'one the project adopts',
+    );
+
+/// Writes the address of [edit] after the addresses that [entry], the
+/// `include:` of [document], names already, which are [included]: none of
+/// them is a preset of assay.
+PresetAdoption _joined(
+  YamlMap document,
+  _Edit edit,
+  ({YamlNode key, YamlNode value}) entry,
+  List<YamlScalar> included,
+) => edit.checked(
+  switch (entry.value) {
+    final YamlList list => edit.asLastOf(list),
+    final value => edit.asListWith(entry.key, value),
+  },
+  before: document,
+  includes: [for (final one in included) one.value as String, edit.address],
+);
 
 /// The `include` key of [options] and its value, or `null` when the file
 /// includes nothing.

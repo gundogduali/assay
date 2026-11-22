@@ -2,30 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:analyzer/source/line_info.dart';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/failure_text.dart';
-import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/project/project.dart';
-import 'package:assay_cli/src/result/result.dart';
-import 'package:assay_cli/src/second_engine/process_tree.dart';
-import 'package:meta/meta.dart';
-
-/// What a program gave when it ran: its exit code and what it wrote.
-typedef ProgramRun = ({int exitCode, String stdout, String stderr});
-
-/// Runs the program [executable] with [arguments] in [workingDirectory] and
-/// gives what it wrote when it has ended.
-///
-/// It throws a [ProcessException] when the program cannot be started, and a
-/// [FormatException] when what the program wrote is not text. A runner that
-/// ends a program which runs too long throws a [TimeoutException].
-typedef ProgramRunner =
-    Future<ProgramRun> Function(
-      String executable,
-      List<String> arguments, {
-      required String workingDirectory,
-    });
+import 'package:assay_cli/src/second_engine/analysis_report.dart';
+import 'package:assay_cli/src/second_engine/program_runner.dart';
+import 'package:assay_cli/src/second_engine/second_engine_outcome.dart';
 
 /// The second engine of the gate: the standard analysis command, run on a
 /// project and read.
@@ -110,9 +92,6 @@ final class SecondEngine {
   /// The option that makes the command write its machine-readable report.
   static const _machineReadable = '--format=json';
 
-  /// The version of the machine-readable report that is read here.
-  static const _reportVersion = 1;
-
   /// The exit codes the command ends an analysis with: 0 when it reports
   /// nothing that fails it, and 1, 2 and 3 when the worst it reports is an
   /// info, a warning or an error. Any other says that it did not analyze.
@@ -179,13 +158,13 @@ final class SecondEngine {
     }
     try {
       final reports = await _reportsOf(project, paths, stop);
-      final diagnostics = _judged(reports, project);
+      final diagnostics = judgedDiagnostics(reports, project, rules);
       return SecondEngineResult(
-        compileErrors: _compileErrorsAmong(diagnostics),
-        violations: _violationsAmong(diagnostics, project),
+        compileErrors: compileErrorsAmong(diagnostics),
+        violations: violationsAmong(diagnostics, project),
         duration: watch.elapsed,
       );
-    } on _CommandFailed catch (failed) {
+    } on CommandFailed catch (failed) {
       return SecondEngineFailure(failed.reason, duration: watch.elapsed);
     }
   }
@@ -205,9 +184,9 @@ final class SecondEngine {
       try {
         final left = timeLimit - watch.elapsed;
         reports.add(await _reportOf(project, some, left, stop));
-      } on _CommandFailed catch (failed) {
+      } on CommandFailed catch (failed) {
         if (runs.length == 1) rethrow;
-        throw _CommandFailed(
+        throw CommandFailed(
           '${failed.reason.substring(0, failed.reason.length - 1)} (run '
           '${index + 1} of ${runs.length}, which the files of the change '
           'were handed over in)',
@@ -263,12 +242,42 @@ final class SecondEngine {
     Duration left,
     _Stop stop,
   ) async {
-    final ProgramRun run;
+    final run = await _run(project, paths, left, stop);
+    final report = LineSplitter.split(
+      run.stdout,
+    ).firstWhere((line) => line.startsWith('{'), orElse: () => '');
+    final said = firstLineOf(run.stderr.isEmpty ? run.stdout : run.stderr);
+    final ending = 'exit code ${run.exitCode}${said.isEmpty ? '' : ': $said'}';
+    if (report.isEmpty) {
+      throw CommandFailed(
+        'The standard analysis command gave no report ($ending)',
+      );
+    }
+    if (!_exitCodesOfAnAnalysis.contains(run.exitCode)) {
+      throw CommandFailed(
+        'The standard analysis command did not finish its analysis ($ending)',
+      );
+    }
+    return report;
+  }
+
+  /// Runs the command once in [project] on [paths] and returns what it
+  /// gave. The run is stopped when it has taken [left], and when [stop] is
+  /// asked for.
+  ///
+  /// Throws a [CommandFailed] when the command was stopped, did not end in
+  /// time, could not be started, or wrote what is no text.
+  Future<ProgramRun> _run(
+    Project project,
+    List<String> paths,
+    Duration left,
+    _Stop stop,
+  ) async {
     try {
       if (stop.isAskedFor) throw const _Stopped();
       if (left <= Duration.zero) throw TimeoutException(null, timeLimit);
-      final start = _given ?? _processRunner(left, stop);
-      run = await Future.any([
+      final start = _given ?? processRunner(left, stop.askedFor);
+      return await Future.any([
         start(dartExecutable, [
           ..._alwaysGiven,
           ...paths,
@@ -278,177 +287,23 @@ final class SecondEngine {
         stop.askedFor.then((_) => throw const _Stopped()),
       ]);
     } on _Stopped {
-      throw _CommandFailed(
+      throw CommandFailed(
         'The standard analysis command was stopped before it ended',
       );
     } on TimeoutException {
-      throw _CommandFailed(
+      throw CommandFailed(
         'The standard analysis command did not end within '
         '${_secondsOf(timeLimit)} and was stopped',
       );
     } on ProcessException catch (exception) {
-      throw _CommandFailed(
+      throw CommandFailed(
         'The standard analysis command could not be started with '
         '`$dartExecutable`: ${firstLineOf(exception.message)}',
       );
     } on FormatException catch (exception) {
-      throw _CommandFailed.unreadable(exception);
+      throw CommandFailed.unreadable(exception);
     }
-
-    final report = LineSplitter.split(
-      run.stdout,
-    ).firstWhere((line) => line.startsWith('{'), orElse: () => '');
-    final said = firstLineOf(run.stderr.isEmpty ? run.stdout : run.stderr);
-    final ending = 'exit code ${run.exitCode}${said.isEmpty ? '' : ': $said'}';
-    if (report.isEmpty) {
-      throw _CommandFailed(
-        'The standard analysis command gave no report ($ending)',
-      );
-    }
-    if (!_exitCodesOfAnAnalysis.contains(run.exitCode)) {
-      throw _CommandFailed(
-        'The standard analysis command did not finish its analysis ($ending)',
-      );
-    }
-    return report;
   }
-
-  /// The diagnostics of [reports] that the gate judges, in the order of
-  /// their files and in source order in each: without those under the name
-  /// of a rule of assay, and each of the rest once. Each of [reports] is
-  /// the one line of the report of one run of the command.
-  List<_Diagnostic> _judged(List<String> reports, Project project) {
-    final List<_Diagnostic> read;
-    try {
-      read = [for (final report in reports) ..._read(report, project)];
-    } on FormatException catch (exception) {
-      throw _CommandFailed.unreadable(exception);
-    }
-    final ofAssay = {for (final rule in rules.rules) rule.name};
-    // The two copies of a diagnostic that the command wrote twice are alike
-    // in every part.
-    final seen = <Object>{};
-    return read
-        .where((diagnostic) => !ofAssay.contains(diagnostic.code))
-        .where((diagnostic) => seen.add(diagnostic.parts))
-        .toList()
-      ..sort(_Diagnostic.compare);
-  }
-
-  /// The diagnostics of [report], the one line of the command's report for
-  /// [project].
-  ///
-  /// Throws a [FormatException] when the line is not a report of the
-  /// version read here.
-  static List<_Diagnostic> _read(String report, Project project) {
-    final Object? content = jsonDecode(report);
-    final roots = {project.root, project.rootBehindLinks};
-    return switch (content) {
-      {'version': _reportVersion, 'diagnostics': final List<Object?> entries} =>
-        [for (final entry in entries) _Diagnostic.read(entry, project, roots)],
-      {'version': final Object version} when version != _reportVersion =>
-        throw FormatException(
-          'it is of version $version, and assay reads version '
-          '$_reportVersion',
-        ),
-      _ => throw const FormatException('it has no list of diagnostics'),
-    };
-  }
-
-  static List<CompileError> _compileErrorsAmong(
-    List<_Diagnostic> diagnostics,
-  ) => [
-    for (final diagnostic in diagnostics)
-      if (diagnostic.tier == null)
-        CompileError(
-          file: diagnostic.file,
-          range: diagnostic.range,
-          code: diagnostic.code,
-          message: diagnostic.message,
-        ),
-  ];
-
-  /// The violations among [diagnostics], which are in source order, each
-  /// with its fingerprint: built as for a rule of assay, with the code of
-  /// the diagnostic as the rule name.
-  static List<ResultViolation> _violationsAmong(
-    List<_Diagnostic> diagnostics,
-    Project project,
-  ) {
-    final violations = [
-      for (final diagnostic in diagnostics)
-        if (diagnostic.tier case final tier?) (diagnostic, tier),
-    ];
-    final texts = <String, ({String content, LineInfo lineInfo})>{};
-    String lineOf(_Diagnostic diagnostic) {
-      final text = texts.putIfAbsent(diagnostic.path, () {
-        final content = project.textOf(diagnostic.path);
-        return (content: content, lineInfo: LineInfo.fromContent(content));
-      });
-      return lineAt(text.content, text.lineInfo, diagnostic.range.startLine);
-    }
-
-    final fingerprints = fingerprintsOf([
-      for (final (diagnostic, _) in violations)
-        (
-          rule: diagnostic.code,
-          file: diagnostic.file,
-          line: lineOf(diagnostic),
-        ),
-    ]);
-    return [
-      for (final (index, (diagnostic, tier)) in violations.indexed)
-        ResultViolation(
-          rule: diagnostic.code,
-          source: ViolationSource.sdk,
-          tier: tier,
-          file: diagnostic.file,
-          range: diagnostic.range,
-          message: diagnostic.message,
-          howToFix: diagnostic.correction ?? '',
-          fingerprint: fingerprints[index],
-        ),
-    ];
-  }
-
-  /// The runner that starts a new process of the operating system and ends
-  /// it when it has run for [timeLimit], with every process it started:
-  /// the standard analysis command starts an analysis server, which would
-  /// run on without it. It ends them in the same way when [stop] is asked
-  /// for while the process runs.
-  static ProgramRunner _processRunner(Duration timeLimit, _Stop stop) =>
-      (executable, arguments, {required workingDirectory}) async {
-        final process = await Process.start(
-          executable,
-          arguments,
-          workingDirectory: workingDirectory,
-        );
-        var runs = true;
-        unawaited(
-          stop.askedFor.then((_) {
-            if (runs) endProcessTree(process.pid);
-          }),
-        );
-        // What the program writes is read as it comes, so that the program
-        // is never held up by a pipe that is full. What is left unread when
-        // the program is ended is of no use to anyone.
-        final stdout = process.stdout.transform(utf8.decoder).join();
-        final stderr = process.stderr.transform(utf8.decoder).join();
-        unawaited(stdout.then((_) {}, onError: (_) {}));
-        unawaited(stderr.then((_) {}, onError: (_) {}));
-        final exitCode = await process.exitCode
-            .timeout(
-              timeLimit,
-              onTimeout: () {
-                endProcessTree(process.pid);
-                throw TimeoutException('The program ran too long', timeLimit);
-              },
-            )
-            // The identifier of a process that has ended can be the one of
-            // another process later.
-            .whenComplete(() => runs = false);
-        return (exitCode: exitCode, stdout: await stdout, stderr: await stderr);
-      };
 
   /// [limit] in seconds, as a failure names it.
   static String _secondsOf(Duration limit) {
@@ -498,172 +353,4 @@ final class _Stop {
 /// A run of the command was stopped before the command had ended.
 final class _Stopped implements Exception {
   const _Stopped();
-}
-
-/// What a call of the second engine ended in: a [SecondEngineResult], or a
-/// [SecondEngineFailure] when the standard analysis command could not be
-/// run or its report could not be read.
-sealed class SecondEngineOutcome {
-  SecondEngineOutcome({required this.duration});
-
-  /// How long the call took, from its start to this outcome.
-  final Duration duration;
-}
-
-/// What the standard analysis command reported, without what assay's own
-/// engine judges.
-@immutable
-final class SecondEngineResult extends SecondEngineOutcome {
-  /// Creates a result. Its lists are kept in the order given.
-  SecondEngineResult({
-    required Iterable<CompileError> compileErrors,
-    required Iterable<ResultViolation> violations,
-    required super.duration,
-  }) : compileErrors = List.unmodifiable(compileErrors),
-       violations = List.unmodifiable(violations);
-
-  /// The diagnostics of error severity, in the order of their files and in
-  /// source order in each.
-  final List<CompileError> compileErrors;
-
-  /// The diagnostics of warning severity, as blocking violations, and those
-  /// of info severity, as advisory ones: each from the source
-  /// [ViolationSource.sdk], under its code as the rule name. They are in the
-  /// order of their files and in source order in each.
-  ///
-  /// The how-to-fix of a violation is the command's correction text, and
-  /// empty where the command gave none.
-  final List<ResultViolation> violations;
-}
-
-/// The standard analysis command could not be started, or what it wrote
-/// could not be read: nothing is known about the files it was run on.
-///
-/// For a command this is "assay could not run". It is an exception so that
-/// a command can throw it as it is.
-@immutable
-final class SecondEngineFailure extends SecondEngineOutcome
-    implements Exception {
-  /// Creates the failure that [reason] describes.
-  SecondEngineFailure(this.reason, {required super.duration});
-
-  /// What went wrong, in one line that names the standard analysis command.
-  final String reason;
-
-  @override
-  String toString() => reason;
-}
-
-/// The command did not run, or its report cannot be read.
-final class _CommandFailed implements Exception {
-  _CommandFailed(String reason) : reason = '$reason.';
-
-  _CommandFailed.unreadable(FormatException exception)
-    : this(
-        'The standard analysis command wrote a report that could not be '
-        'read: ${firstLineOf(exception.message)}',
-      );
-
-  final String reason;
-}
-
-/// One diagnostic of the report of the standard analysis command.
-final class _Diagnostic {
-  _Diagnostic({
-    required this.code,
-    required this.tier,
-    required this.path,
-    required this.file,
-    required this.range,
-    required this.message,
-    required this.correction,
-  });
-
-  /// Reads [entry], one diagnostic of the report for [project], whose root
-  /// the report names by one of [roots].
-  ///
-  /// Throws a [FormatException] when [entry] is not a diagnostic as the
-  /// report of the version read here states one.
-  factory _Diagnostic.read(Object? entry, Project project, Set<String> roots) {
-    if (entry case {
-      'code': final String code,
-      'severity': final String severity,
-      'location': {
-        'file': final String path,
-        'range': {
-          'start': {'line': final int startLine, 'column': final int start},
-          'end': {'line': final int endLine, 'column': final int end},
-        },
-      },
-      'problemMessage': final String message,
-    }) {
-      final context = project.pathContext;
-      final root = roots.firstWhere(
-        (root) => context.isWithin(root, path),
-        orElse: () => project.root,
-      );
-      return _Diagnostic(
-        code: code,
-        tier: switch (severity) {
-          'ERROR' => null,
-          'WARNING' => Tier.blocking,
-          'INFO' => Tier.advisory,
-          _ => throw FormatException(
-            'the diagnostic `$code` has the severity $severity',
-          ),
-        },
-        path: path,
-        file: project.relativePath(
-          context.join(project.root, context.relative(path, from: root)),
-        ),
-        range: ViolationRange(
-          startLine: startLine,
-          startColumn: start,
-          endLine: endLine,
-          endColumn: end,
-        ),
-        message: message,
-        correction: switch (entry['correctionMessage']) {
-          final String correction => correction,
-          _ => null,
-        },
-      );
-    }
-    throw const FormatException('a diagnostic lacks a part');
-  }
-
-  /// The code of the diagnostic: the name of an SDK lint, of a diagnostic
-  /// of the analyzer's own, or of a rule of a plugin.
-  final String code;
-
-  /// The tier the severity stands for, or `null` for an error.
-  final Tier? tier;
-
-  /// The absolute path of the file, as the report gives it.
-  final String path;
-
-  /// The file as a result names it: relative to the project root, with
-  /// forward slashes.
-  final String file;
-
-  final ViolationRange range;
-  final String message;
-
-  /// The command's correction text, or `null` when it gave none.
-  final String? correction;
-
-  /// Every part of the diagnostic: two diagnostics with equal parts are one
-  /// that the command wrote twice.
-  Object get parts => (code, tier, path, range, message, correction);
-
-  /// The order of the files, source order in a file, and the code where two
-  /// diagnostics start together.
-  static int compare(_Diagnostic a, _Diagnostic b) {
-    final byFile = a.file.compareTo(b.file);
-    if (byFile != 0) return byFile;
-    final byLine = a.range.startLine.compareTo(b.range.startLine);
-    if (byLine != 0) return byLine;
-    final byColumn = a.range.startColumn.compareTo(b.range.startColumn);
-    return byColumn != 0 ? byColumn : a.code.compareTo(b.code);
-  }
 }

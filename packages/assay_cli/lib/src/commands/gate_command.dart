@@ -3,12 +3,13 @@ import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/gate/gate.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/gate/person_notice.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 
 /// `gate`: the gate, with both engines.
 ///
@@ -103,17 +104,7 @@ final class GateCommand extends AssayCommand {
     }
     final targets = reportTargets;
     final atTurnEnd = arguments.option(_scopeOption) == ResultScope.changed.key;
-    final session = arguments.option(_sessionOption);
-    if (session != null && !atTurnEnd) {
-      usageException(
-        '`--$_sessionOption` names the session whose changed files are '
-        'judged, and belongs to `--$_scopeOption '
-        '${ResultScope.changed.key}`.',
-      );
-    }
-    if (session != null && session.isEmpty) {
-      usageException('`--$_sessionOption` names no session.');
-    }
+    final session = _sessionOf(arguments, atTurnEnd: atTurnEnd);
 
     return _inProject((project, gate) async {
       final GateRun run;
@@ -137,6 +128,24 @@ final class GateCommand extends AssayCommand {
       }
       return _answer(run, targets, project);
     });
+  }
+
+  /// The session that [arguments] name, or `null` when they name none. It
+  /// is a usage error to name one for the project judgement, and to name
+  /// one by nothing.
+  String? _sessionOf(ArgResults arguments, {required bool atTurnEnd}) {
+    final session = arguments.option(_sessionOption);
+    if (session != null && !atTurnEnd) {
+      usageException(
+        '`--$_sessionOption` names the session whose changed files are '
+        'judged, and belongs to `--$_scopeOption '
+        '${ResultScope.changed.key}`.',
+      );
+    }
+    if (session != null && session.isEmpty) {
+      usageException('`--$_sessionOption` names no session.');
+    }
+    return session;
   }
 
   /// Runs [judge] with the project the command runs in and the gate that
@@ -183,6 +192,48 @@ final class GateCommand extends AssayCommand {
   /// that: nothing was judged, the agent is not held and is handed
   /// nothing, and the person is shown why, in a [couldNotRunNotice].
   Future<int> _runAsHook(AgentAdapter adapter, ArgResults arguments) async {
+    _checkHookArguments(arguments);
+    final program = runner?.executableName;
+    final TurnEnd turnEnd;
+    try {
+      turnEnd = adapter.readTurnEnd(await environment.readInput());
+    } on FormatException catch (exception) {
+      return _write(
+        adapter.couldNotRun(
+          couldNotRunNotice(
+            '${exception.message}.',
+            next:
+                'check how the turn-end hook is wired: `$program $name '
+                '--$agentOption ${arguments.option(agentOption)}` reads the '
+                'hook input of the turn end from standard input.',
+          ),
+        ),
+      );
+    }
+    try {
+      return await _inProject(
+        (project, gate) => _answerAsHook(adapter, project, gate, turnEnd),
+      );
+    } on Object catch (error) {
+      return _write(
+        adapter.couldNotRun(
+          couldNotRunNotice(
+            '$error',
+            next:
+                'run `$program $name --$_scopeOption '
+                '${ResultScope.changed.key} --$_sessionOption '
+                '${turnEnd.session}` in the project to judge the change by '
+                'hand.',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Fails with a usage error when [arguments], those of a run as the
+  /// turn-end hook of an agent, name what such a run takes from the hook
+  /// input or does not do: a session, another scope, a reporter.
+  void _checkHookArguments(ArgResults arguments) {
     if (arguments.wasParsed(_sessionOption)) {
       usageException(
         '`--$agentOption` takes the session from the hook input, and was '
@@ -203,66 +254,39 @@ final class GateCommand extends AssayCommand {
         'and was given `--$reporter` as well.',
       );
     }
+  }
 
-    final program = runner?.executableName;
-    final TurnEnd turnEnd;
-    try {
-      turnEnd = adapter.readTurnEnd(await environment.readInput());
-    } on FormatException catch (exception) {
-      return _write(
-        adapter.couldNotRun(
-          couldNotRunNotice(
-            '${exception.message}.',
-            next:
-                'check how the turn-end hook is wired: `$program $name '
-                '--$agentOption ${arguments.option(agentOption)}` reads the '
-                'hook input of the turn end from standard input.',
-          ),
-        ),
-      );
-    }
-    try {
-      return await _inProject((project, gate) async {
-        // The gate judges on every call, also when the agent is already
-        // continuing because of an earlier block, and wherever the agent
-        // works: what else the input says changes no judgement, and it
-        // is not what releases an agent either.
-        final run = await gate.judgeChanges(
-          project,
-          session: turnEnd.session,
-          toAgent: true,
-        );
-        run.warnings.forEach(environment.err.writeln);
-        [
-          ?run.baselineFailure,
-          ?run.reportFailure,
-        ].forEach(environment.err.writeln);
-        final toPerson = run.toPerson.join('\n');
-        return _write(
-          // Whether the agent is released from a gate that still fails is
-          // the gate's to say; the adapter gives either answer its form.
-          run.released
-              ? adapter.released(toPerson)
-              : adapter.answerTo(
-                  run.outcome.result,
-                  toPerson: toPerson.isEmpty ? null : toPerson,
-                ),
-        );
-      });
-    } on Object catch (error) {
-      return _write(
-        adapter.couldNotRun(
-          couldNotRunNotice(
-            '$error',
-            next:
-                'run `$program $name --$_scopeOption '
-                '${ResultScope.changed.key} --$_sessionOption '
-                '${turnEnd.session}` in the project to judge the change by '
-                'hand.',
-          ),
-        ),
-      );
-    }
+  /// Judges the change of the session that [turnEnd] names in [project]
+  /// with [gate], and answers the agent as [adapter] says.
+  ///
+  /// The gate judges on every call, also when the agent is already
+  /// continuing because of an earlier block, and wherever the agent
+  /// works: what else the input says changes no judgement, and it is not
+  /// what releases an agent either.
+  Future<int> _answerAsHook(
+    AgentAdapter adapter,
+    Project project,
+    Gate gate,
+    TurnEnd turnEnd,
+  ) async {
+    final run = await gate.judgeChanges(
+      project,
+      session: turnEnd.session,
+      toAgent: true,
+    );
+    run.warnings.forEach(environment.err.writeln);
+    [?run.baselineFailure, ?run.reportFailure].forEach(environment.err.writeln);
+    final toPerson = run.toPerson.join('\n');
+    return _write(
+      // Whether the agent is released from a gate that still fails is
+      // the gate's to say; the adapter gives either answer its form.
+      run.released
+          ? adapter.released(toPerson)
+          : adapter.answerTo(
+              run.outcome.result,
+              toPerson: toPerson.isEmpty ? null : toPerson,
+            ),
+    );
   }
 
   /// Writes [answer] and returns its exit code.

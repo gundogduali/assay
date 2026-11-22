@@ -3,7 +3,12 @@ import 'dart:convert';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
+import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_baseline.dart';
+import 'package:assay_cli/src/result/result_configuration.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/version.dart';
 
 /// The JSON reporter: a result in assay's own result schema, for a tool to
@@ -39,96 +44,121 @@ final class JsonReporter implements Reporter {
       Verdict.fail => 'fail',
     },
     'failedBecause': [for (final reason in result.failedBecause) reason.key],
-    'config': {
-      'optionsFile': result.configuration.optionsFile,
-      'preset': result.configuration.preset,
-      'rulesOff': result.configuration.rulesOff,
-      'errors': [
-        for (final error in result.configuration.errors)
-          {'file': error.file, 'key': error.key, 'message': error.message},
-      ],
-    },
-    'summary': {
-      'filesJudged': result.filesJudged,
-      'filesNotJudged': result.filesNotJudged,
-      'blocking': result.blocking,
-      'advisory': result.advisory,
-      // Only the gate finds a new suppression.
-      'newSuppressions': result.gate?.newSuppressions.length ?? 0,
-      'inBaseline': result.inBaseline.length,
-      'crossFile': result.violations
-          .where((violation) => violation.source == ViolationSource.crossFile)
-          .length,
-    },
+    'config': _configuration(result.configuration),
+    'summary': _summary(result),
     'files': [
       for (final file in result.files)
         {'path': file.path, 'changed': file.changed, 'status': file.status.key},
     ],
-    'compileErrors': [
-      for (final error in result.compileErrors)
-        {
-          'file': error.file,
-          'range': _range(error.range),
-          'code': error.code,
-          'message': error.message,
-        },
-    ],
+    'compileErrors': _compileErrors(result),
     'violations': [
-      for (final violation in result.violations)
-        {
-          'rule': violation.rule,
-          'source': violation.source.key,
-          'tier': switch (violation.tier) {
-            Tier.blocking => 'blocking',
-            Tier.advisory => 'advisory',
-          },
-          'file': violation.file,
-          'range': _range(violation.range),
-          'message': violation.message,
-          'howToFix': violation.howToFix,
-          'fingerprint': violation.fingerprint.published,
-          'baseline': result.baselineStateOf(violation)?.key,
-          'fixAvailable': violation.fixAvailable,
-        },
+      for (final violation in result.violations) _violation(violation, result),
     ],
     'suppressions': [
       for (final recorded in result.suppressions)
-        {
-          'file': recorded.file,
-          'line': recorded.suppression.line,
-          'scope': switch (recorded.suppression.scope) {
-            SuppressionScope.line => 'line',
-            SuppressionScope.file => 'file',
-          },
-          'codes': recorded.suppression.codes,
-          'justified': recorded.suppression.isJustified,
-          'new': result.isNew(recorded),
-        },
+        _suppression(recorded, result),
     ],
-    // Only the gate finds a configuration change.
-    'configurationChanges': [
-      for (final change
-          in result.gate?.configurationChanges ?? const <ConfigurationChange>[])
-        {'key': change.key, 'before': change.before, 'after': change.after},
-    ],
-    if (result.baseline case final baseline?)
-      'baseline': {
-        'file': baseline.file,
-        'size': baseline.size,
-        'removedNow': baseline.removedNow,
-        'growth': [
-          for (final record in baseline.growth)
-            {
-              'seq': record.seq,
-              'at': growthTimeText(record.at),
-              'added': record.added,
-            },
-        ],
-      },
+    'configurationChanges': _configurationChanges(result),
+    if (result.baseline case final baseline?) 'baseline': _baseline(baseline),
     if (result.gate case final gate?) ...{
       'message': {'text': gate.message.text, 'deliver': gate.message.deliver},
       'report': {'path': gate.reportPath},
     },
+  };
+
+  static List<Map<String, Object?>> _compileErrors(AssayResult result) => [
+    for (final error in result.compileErrors)
+      {
+        'file': error.file,
+        'range': _range(error.range),
+        'code': error.code,
+        'message': error.message,
+      },
+  ];
+
+  /// The configuration changes of [result]. Only the gate finds one.
+  static List<Map<String, Object?>> _configurationChanges(
+    AssayResult result,
+  ) => [
+    for (final change
+        in result.gate?.configurationChanges ?? const <ConfigurationChange>[])
+      {'key': change.key, 'before': change.before, 'after': change.after},
+  ];
+
+  static Map<String, Object?> _configuration(
+    ResultConfiguration configuration,
+  ) => {
+    'optionsFile': configuration.optionsFile,
+    'preset': configuration.preset,
+    'rulesOff': configuration.rulesOff,
+    'errors': [
+      for (final error in configuration.errors)
+        {'file': error.file, 'key': error.key, 'message': error.message},
+    ],
+  };
+
+  static Map<String, Object?> _summary(AssayResult result) => {
+    'filesJudged': result.filesJudged,
+    'filesNotJudged': result.filesNotJudged,
+    'blocking': result.blocking,
+    'advisory': result.advisory,
+    // Only the gate finds a new suppression.
+    'newSuppressions': result.gate?.newSuppressions.length ?? 0,
+    'inBaseline': result.inBaseline.length,
+    'crossFile': result.violations
+        .where((violation) => violation.source == ViolationSource.crossFile)
+        .length,
+  };
+
+  /// [violation], one of [result], which says what the baseline knows of
+  /// it.
+  static Map<String, Object?> _violation(
+    ResultViolation violation,
+    AssayResult result,
+  ) => {
+    'rule': violation.rule,
+    'source': violation.source.key,
+    'tier': switch (violation.tier) {
+      Tier.blocking => 'blocking',
+      Tier.advisory => 'advisory',
+    },
+    'file': violation.file,
+    'range': _range(violation.range),
+    'message': violation.message,
+    'howToFix': violation.howToFix,
+    'fingerprint': violation.fingerprint.published,
+    'baseline': result.baselineStateOf(violation)?.key,
+    'fixAvailable': violation.fixAvailable,
+  };
+
+  /// [recorded], a suppression of [result], which says whether it is new.
+  static Map<String, Object?> _suppression(
+    ResultSuppression recorded,
+    AssayResult result,
+  ) => {
+    'file': recorded.file,
+    'line': recorded.suppression.line,
+    'scope': switch (recorded.suppression.scope) {
+      SuppressionScope.line => 'line',
+      SuppressionScope.file => 'file',
+    },
+    'codes': recorded.suppression.codes,
+    'justified': recorded.suppression.isJustified,
+    'new': result.isNew(recorded),
+  };
+
+  static Map<String, Object?> _baseline(ResultBaseline baseline) => {
+    'file': baseline.file,
+    'size': baseline.size,
+    'removedNow': baseline.removedNow,
+    'growth': [
+      for (final record in baseline.growth)
+        {
+          'seq': record.seq,
+          'at': growthTimeText(record.at),
+          'added': record.added,
+        },
+    ],
   };
 
   static Map<String, Object?> _range(ViolationRange range) => {

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:assay_cli/src/baseline/baseline.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:path/path.dart' as p;
 
 /// The baseline file of a project on disk: `assay_baseline.json` at the

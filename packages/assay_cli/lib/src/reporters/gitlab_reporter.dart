@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_configuration.dart';
+import 'package:assay_cli/src/result/result_file.dart';
 import 'package:crypto/crypto.dart';
 
 /// The GitLab reporter: a result as a code quality report, which GitLab
@@ -50,33 +52,8 @@ final class GitlabReporter implements Reporter {
     final digests = _Digests();
     final entries = [
       for (final error in result.configuration.errors)
-        _entry(
-          description: [?error.key, error.message].join(': '),
-          checkName: configurationErrorCheck,
-          fingerprint: digests.of([
-            configurationErrorCheck,
-            error.file,
-            error.key ?? '',
-            error.message,
-          ]),
-          severity: _severityOfWhatIsNotJudged,
-          path: error.file,
-          line: 1,
-        ),
-      for (final error in result.compileErrors)
-        _entry(
-          description: error.message,
-          checkName: error.code,
-          fingerprint: digests.of([
-            _compileErrorKind,
-            error.code,
-            error.file,
-            error.message,
-          ]),
-          severity: _severityOfWhatIsNotJudged,
-          path: error.file,
-          line: error.range.startLine,
-        ),
+        _ofConfigurationError(error, digests),
+      for (final error in result.compileErrors) _ofCompileError(error, digests),
       for (final violation in result.violations)
         _entry(
           description: violation.message,
@@ -89,6 +66,44 @@ final class GitlabReporter implements Reporter {
     ];
     return '${_encoder.convert(entries)}\n';
   }
+
+  /// The entry of the configuration error [error], with a fingerprint that
+  /// [digests] gives.
+  static Map<String, Object?> _ofConfigurationError(
+    ResultConfigurationError error,
+    _Digests digests,
+  ) => _entry(
+    description: [?error.key, error.message].join(': '),
+    checkName: configurationErrorCheck,
+    fingerprint: digests.of([
+      configurationErrorCheck,
+      error.file,
+      error.key ?? '',
+      error.message,
+    ]),
+    severity: _severityOfWhatIsNotJudged,
+    path: error.file,
+    line: 1,
+  );
+
+  /// The entry of the compile error [error], with a fingerprint that
+  /// [digests] gives.
+  static Map<String, Object?> _ofCompileError(
+    CompileError error,
+    _Digests digests,
+  ) => _entry(
+    description: error.message,
+    checkName: error.code,
+    fingerprint: digests.of([
+      _compileErrorKind,
+      error.code,
+      error.file,
+      error.message,
+    ]),
+    severity: _severityOfWhatIsNotJudged,
+    path: error.file,
+    line: error.range.startLine,
+  );
 
   /// The severity of a compile error, and of a configuration error: with
   /// either, rules were not applied.
