@@ -1,7 +1,10 @@
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/reporters/github_reporter.dart';
+import 'package:assay_cli/src/reporters/gitlab_reporter.dart';
 import 'package:assay_cli/src/reporters/json_reporter.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
+import 'package:assay_cli/src/reporters/sarif_reporter.dart';
 
 /// The reporters a command can be asked for, by the name the `--reporter`
 /// option takes. A reporter is added here.
@@ -11,6 +14,9 @@ import 'package:assay_cli/src/reporters/reporter.dart';
 final Map<String, Reporter Function(ConsoleStyle style)> reporters = {
   'console': (style) => ConsoleReporter(style: style),
   'json': (style) => const JsonReporter(),
+  'sarif': (style) => const SarifReporter(),
+  'gitlab': (style) => const GitlabReporter(),
+  'github': (style) => const GithubReporter(),
 };
 
 /// The reporter a command writes with when it is asked for none.

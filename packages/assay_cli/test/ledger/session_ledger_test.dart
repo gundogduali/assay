@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/baselines.dart';
+import '../support/configuration_marks.dart';
 import '../support/throwaway_repository.dart';
 
 final _first = DateTime.utc(2026, 11, 22, 10);
@@ -44,6 +45,7 @@ void _record(
   String session = _session,
 }) => recordFileTouch(
   projectRoot: root,
+  configurationMark: markOf(root),
   touch: FileTouch(session: session, file: file, change: change),
   now: () => at ?? _first,
   git: hermeticGit,

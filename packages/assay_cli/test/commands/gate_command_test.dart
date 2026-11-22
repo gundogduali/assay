@@ -372,7 +372,7 @@ void main() {
 
       final unknownScope = await runGate(root, ['--scope', 'turn']);
       final argument = await runGate(root, ['lib']);
-      final unknownReporter = await runGate(root, ['--reporter', 'sarif']);
+      final unknownReporter = await runGate(root, ['--reporter', 'teletype']);
 
       for (final run in [unknownScope, argument, unknownReporter]) {
         expect(run.exitCode, 2);
@@ -384,7 +384,10 @@ void main() {
         argument.err,
         startsWith('`gate` takes no argument, and was given `lib`.'),
       );
-      expect(unknownReporter.err, startsWith('No reporter is named `sarif`.'));
+      expect(
+        unknownReporter.err,
+        startsWith('No reporter is named `teletype`.'),
+      );
     });
 
     test('3 when the standard analysis command could not be run: the gate '
@@ -671,38 +674,6 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
         run.err,
         endsWith('x FAIL  1 blocking * 0 advisory * 1 of 2 files\n'),
       );
-    });
-  });
-
-  group('gate, in a project that has a baseline file,', () {
-    test('does not consult the baseline: a blocking violation that the '
-        'baseline holds fails the project judgement although check passes, '
-        'and the baseline file stays as it is', () async {
-      final root = await _project();
-      final added = await runProgram(root, ['baseline', 'update', '--add']);
-      final baseline = File(p.join(root, Baseline.fileName));
-      final before = baseline.readAsStringSync();
-      final checked = await runProgram(root, ['check']);
-
-      final run = await runGate(root, ['--reporter', 'json']);
-
-      expect(added.exitCode, 0);
-      expect(before, contains('"rule": "avoid_non_null_assertion"'));
-      expect(checked.exitCode, 0);
-      expect(run.exitCode, 1);
-      expect(run.result, containsPair('failedBecause', ['blocking_violation']));
-      expect(run.result, isNot(contains('baseline')));
-      expect(messageOf(run.result).text, isNot(contains('baseline')));
-      expect(baseline.readAsStringSync(), before);
-    });
-
-    test('judges all the same when the baseline file cannot be read', () async {
-      final root = await _project({Baseline.fileName: 'not a baseline'});
-
-      final run = await runGate(root, ['--reporter', 'json']);
-
-      expect(run.exitCode, 1);
-      expect(run.result, containsPair('failedBecause', ['blocking_violation']));
     });
   });
 

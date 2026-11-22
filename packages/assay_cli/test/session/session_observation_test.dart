@@ -7,6 +7,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/configuration_marks.dart';
 import '../support/fixtures.dart';
 import '../support/throwaway_repository.dart';
 
@@ -22,6 +23,7 @@ SessionObservation _observe(
   SessionObserver by = SessionObserver.sessionStart,
 }) => observeSession(
   projectRoot: root,
+  configurationMark: markOf(root),
   session: session,
   by: by,
   now: () => at,

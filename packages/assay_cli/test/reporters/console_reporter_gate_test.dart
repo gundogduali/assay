@@ -150,6 +150,41 @@ lib/a.dart                               [3]
       );
     });
 
+    test('lists a violation the baseline knows in a changed file all the '
+        'same, with what it says of it, and counts none as not listed: the '
+        'baseline does not apply to a changed file', () {
+      final known = violationIn('lib/a.dart', line: 3);
+      final knownAdvisory = advisoryIn('lib/a.dart');
+      final input = gateInput(
+        files: [judged('lib/a.dart')],
+        changedFiles: ['lib/a.dart'],
+        violations: [known, knownAdvisory],
+        baseline: baselineWith(known: [known, knownAdvisory]),
+      );
+      const listed = '''
+assay gate * core * 1 rule * 1 changed file
+
+lib/a.dart                               [2]
+  x 3:9   avoid_dynamic  [in the baseline; blocks because its file was changed]
+  ! 40:1  max_function_length  [in the baseline]
+
+Rules
+  avoid_dynamic        [x1 blocking]
+    The type is dynamic.
+    -> Name the type.
+  max_function_length  [x1 advisory]
+    The function is 72 lines long; the limit is 60.
+    -> Split the function.
+
+x FAIL  1 blocking * 1 advisory * 1 of 1 file
+  Next: fix the blocking violations, then run `assay gate --scope changed`
+        again.
+''';
+
+      expect(_reportOf(input), listed);
+      expect(decideGate(input).fullReport, listed);
+    });
+
     test('tells to remove the entries when baseline growth alone fails '
         'the gate', () {
       final text = _reportOf(
@@ -168,6 +203,40 @@ x FAIL  0 blocking * 0 advisory * 0 of 1 file
         `assay gate --scope changed` again.
 '''),
       );
+    });
+
+    test('says what the run removed from the baseline, in a line below '
+        'the verdict, and prints no block on the baseline', () {
+      final known = violationIn('lib/a.dart', line: 3);
+      final text = const ConsoleReporter().report(
+        decideGate(
+          gateInput(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            violations: [known],
+            baseline: baselineWith(known: [known]),
+          ),
+        ).result.withBaseline(
+          ResultBaseline(
+            file: 'assay_baseline.json',
+            size: 3,
+            removedNow: 1,
+            growth: const [],
+            known: [known.fingerprint],
+          ),
+        ),
+      );
+
+      expect(
+        text,
+        endsWith('''
+x FAIL  1 blocking * 0 advisory * 1 of 1 file
+  Next: fix the blocking violations, then run `assay gate --scope changed`
+        again.
+  Removed 1 entry that no longer matches from assay_baseline.json.
+'''),
+      );
+      expect(text, isNot(contains('Baseline  [')));
     });
 
     test('prints the marks and the chips of the gate in the form for a '
@@ -200,10 +269,41 @@ x FAIL  0 blocking * 0 advisory * 0 of 1 file
       baseline: baselineWith(known: [known, knownAdvisory], added: 1),
     );
 
-    test('names the scope in the first line, marks what the baseline '
-        'knows, counts it apart, and closes with a line on the files no '
+    test('names the scope in the first line, lists what the baseline does '
+        'not know, counts what it knows in one line below the list, which '
+        'names the full report, and closes with a line on the files no '
         'turn touched', () {
       expect(_reportOf(project), '''
+assay gate * core * 1 rule * 2 files in the whole project
+
+lib/new.dart                             [2]
+  x 12:9  avoid_dynamic
+  ! 40:1  max_function_length
+
+! 2 known violations  in the baseline * listed in .dart_tool/assay/reports/gate-changed.txt
+
+Rules
+  avoid_dynamic        [x1 blocking]
+    The type is dynamic.
+    -> Name the type.
+  max_function_length  [x1 advisory]
+    The function is 72 lines long; the limit is 60.
+    -> Split the function.
+
+Baseline growth  [1]
+  growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added
+    lib/grown_0.dart: avoid_dynamic
+
+x FAIL  1 blocking * 1 advisory * 1 of 2 files * 2 in the baseline
+  Next: fix the blocking violations, then run `assay gate` again.
+  Files that no turn touched are judged only here, in the project judgement: the
+  gate at turn end judges the changed files.
+''');
+    });
+
+    test('lists every violation in the full report, each one the baseline '
+        'knows with its mark, and has no line that counts them there', () {
+      expect(decideGate(project).fullReport, '''
 assay gate * core * 1 rule * 2 files in the whole project
 
 lib/new.dart                             [2]
@@ -233,6 +333,180 @@ x FAIL  1 blocking * 1 advisory * 2 of 2 files * 2 in the baseline
 ''');
     });
 
+    test('counts one violation the baseline knows in the singular, and '
+        'lists no file when the baseline knows every violation', () {
+      final text = _reportOf(
+        gateInput(
+          scope: ResultScope.project,
+          files: [judged('lib/old.dart')],
+          violations: [known],
+          baseline: baselineWith(known: [known]),
+        ),
+      );
+
+      expect(
+        text,
+        startsWith('''
+assay gate * core * 1 rule * 1 file in the whole project
+
+! 1 known violation  in the baseline * listed in .dart_tool/assay/reports/gate-changed.txt
+
+ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
+'''),
+      );
+    });
+
+    test('has no such line when the baseline knows none of the '
+        'violations', () {
+      final text = _reportOf(
+        gateInput(
+          scope: ResultScope.project,
+          files: [judged('lib/new.dart')],
+          violations: [violationIn('lib/new.dart')],
+          baseline: baselineWith(),
+        ),
+      );
+
+      expect(text, isNot(contains('known violation')));
+      expect(text, contains('x FAIL  1 blocking * 0 advisory * 1 of 1 file\n'));
+    });
+
+    test('draws that line as a warning on a terminal: the mark and the '
+        'count in the colour of what makes nothing fail', () {
+      final text = const ConsoleReporter(
+        style: ConsoleStyle.terminal,
+      ).report(decideGate(project).result);
+
+      expect(
+        text,
+        contains(
+          '\n\n\x1B[33m! 2 known violations\x1B[0m  in the baseline · listed '
+          'in .dart_tool/assay/reports/gate-changed.txt\n\n',
+        ),
+      );
+      expect(withoutColour(text), isNot(contains('lib/old.dart')));
+    });
+
+    /// The report of the project judgement in which the baseline knows
+    /// the one violation, and holds [size] entries after a run that removed
+    /// [removedNow] of them.
+    String againstBaseline({
+      int size = 4,
+      int removedNow = 0,
+      List<BaselineGrowthRecord> growth = const [],
+      BaselineGrowthSince? sincePreviousCommit,
+      int added = 0,
+    }) => const ConsoleReporter().report(
+      decideGate(
+        gateInput(
+          scope: ResultScope.project,
+          files: [judged('lib/old.dart')],
+          violations: [known],
+          baseline: baselineWith(known: [known], added: added),
+        ),
+      ).result.withBaseline(
+        ResultBaseline(
+          file: 'assay_baseline.json',
+          size: size,
+          removedNow: removedNow,
+          growth: growth,
+          known: [known.fingerprint],
+          sincePreviousCommit: sincePreviousCommit,
+        ),
+      ),
+    );
+
+    test('prints the size of the baseline, what the run removed from it '
+        'and its growth records, where there is no previous commit to '
+        'compare the baseline with', () {
+      final text = againstBaseline(
+        removedNow: 1,
+        growth: [
+          BaselineGrowthRecord(
+            seq: 1,
+            at: DateTime.utc(2026, 11, 20, 12),
+            added: 132,
+          ),
+          BaselineGrowthRecord(
+            seq: 2,
+            at: DateTime.utc(2026, 11, 22, 9, 30),
+            added: 1,
+          ),
+        ],
+      );
+
+      expect(
+        text,
+        endsWith('''
+Baseline  [4 entries]
+  removed in this run: 1 entry that no longer matches
+  growth records:
+    1  2026-11-20T12:00:00Z  132 added
+    2  2026-11-22T09:30:00Z  1 added
+
+ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
+  Files that no turn touched are judged only here, in the project judgement: the
+  gate at turn end judges the changed files.
+'''),
+      );
+    });
+
+    test('says so when the run removed nothing and the baseline file has '
+        'no growth record, and counts one entry in the singular', () {
+      expect(
+        againstBaseline(size: 1),
+        contains('''
+Baseline  [1 entry]
+  removed in this run: none
+  growth records: none
+
+'''),
+      );
+    });
+
+    test('says how many entries were added since the previous commit, '
+        'where there is one, above the entries themselves', () {
+      final text = againstBaseline(
+        removedNow: 2,
+        sincePreviousCommit: const BaselineGrowthSince(
+          commit: '0123456789abcdef0123456789abcdef01234567',
+          added: 1,
+        ),
+        added: 1,
+      );
+
+      expect(
+        text,
+        contains('''
+Baseline  [4 entries]
+  removed in this run: 2 entries that no longer match
+  added since the previous commit 0123456789ab: 1 entry
+
+Baseline growth  [1]
+  growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added
+    lib/grown_0.dart: avoid_dynamic
+
+'''),
+      );
+    });
+
+    test('says that nothing was added since the previous commit', () {
+      expect(
+        againstBaseline(
+          sincePreviousCommit: const BaselineGrowthSince(
+            commit: '0123456789abcdef0123456789abcdef01234567',
+            added: 0,
+          ),
+        ),
+        contains('''
+Baseline  [4 entries]
+  removed in this run: none
+  added since the previous commit 0123456789ab: none
+
+'''),
+      );
+    });
+
     test('closes with that line when it passes too', () {
       final text = _reportOf(
         gateInput(
@@ -246,7 +520,7 @@ x FAIL  1 blocking * 1 advisory * 2 of 2 files * 2 in the baseline
       expect(
         text,
         endsWith('''
-ok PASS  0 blocking * 0 advisory * 1 of 1 file * 1 in the baseline
+ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
   Files that no turn touched are judged only here, in the project judgement: the
   gate at turn end judges the changed files.
 '''),

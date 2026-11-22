@@ -12,10 +12,14 @@ import 'package:assay_cli/src/result/result.dart';
 
 /// `gate`: the gate, with both engines.
 ///
-/// With `--scope project`, the default, it judges the whole project: the
-/// judgement of CI. With `--scope changed` it judges the changed files of a
-/// session of an AI coding agent: the judgement at turn end, which a person
-/// runs by hand to see what the agent would be told. The session is the
+/// With `--scope project`, the default, it judges the whole project
+/// against the baseline: the judgement of CI, which says the size of the
+/// baseline and how it grew. With `--scope changed` it judges the changed
+/// files of a session of an AI coding agent, to which the baseline does
+/// not apply, and fails on what the change added to the baseline: the
+/// judgement at turn end, which a person runs by hand to see what the
+/// agent would be told. Either removes from the baseline file the entries
+/// that no longer match. The session is the
 /// one `--session` names, and else the most recently observed one. A run
 /// by hand starts no session: only the hooks of an agent do, so a session
 /// that `--session` names and that is not known is a usage error.
@@ -24,8 +28,9 @@ import 'package:assay_cli/src/result/result.dart';
 /// a configuration error, where its result still says that the gate failed,
 /// and on a usage error, where it writes no result; and with 3 when assay
 /// could not run, which includes a standard analysis command that could not
-/// be started or did not end within its time limit, and a report that could
-/// not be written.
+/// be started or did not end within its time limit, a report that could not
+/// be written, and a baseline file from which the entries that no longer
+/// match could not be removed.
 ///
 /// With `--agent` it is the turn-end hook of that agent. It reads the hook
 /// input from standard input, judges the changed files of the session the
@@ -164,7 +169,8 @@ final class GateCommand extends AssayCommand {
   /// tells the person of the session is part of the answer, as [adapter]
   /// shows it, and changes nothing of what the agent is answered. What a
   /// person is told besides goes to standard error, and changes no answer:
-  /// a warning, and that the full report could not be written.
+  /// a warning, and that the baseline file or the full report could not be
+  /// written.
   ///
   /// When the gate fails in the state the agent was last blocked in, the
   /// run says that the agent is released, and the answer is the one
@@ -226,7 +232,7 @@ final class GateCommand extends AssayCommand {
           toAgent: true,
         );
         run.warnings.forEach(environment.err.writeln);
-        if (run.reportFailure case final failure?) {
+        for (final failure in [?run.baselineFailure, ?run.reportFailure]) {
           environment.err.writeln(failure);
         }
         final toPerson = run.toPerson.join('\n');
@@ -289,9 +295,9 @@ final class GateCommand extends AssayCommand {
             .forEach(environment.out.writeln);
       }
     }
-    final failure = run.reportFailure;
-    if (failure == null) return exitCode;
-    environment.err.writeln(failure);
+    final failures = [?run.baselineFailure, ?run.reportFailure];
+    if (failures.isEmpty) return exitCode;
+    failures.forEach(environment.err.writeln);
     // A report file that could not be written has shown the verdict.
     if (exitCode != ExitCodes.couldNotRun) {
       environment.err.writeln(const ConsoleReporter().verdict(result));

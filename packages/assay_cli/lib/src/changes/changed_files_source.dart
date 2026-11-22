@@ -46,8 +46,27 @@ abstract interface class ChangedFilesSource {
   /// the text of the baseline file as it was, to be read with
   /// `Baseline.parse`. It is an [UnknownBeforeState] where the session
   /// ledger could not read the baseline file when it took the baseline
-  /// mark.
+  /// mark. The gate then does not know what the change added to the
+  /// baseline, and counts no entry as added: every entry would be one
+  /// otherwise, and the gate would tell the agent to remove them all.
   BeforeState baselineBefore();
+
+  /// The before-state of the options file at [address]: what the
+  /// configuration reader was given for that address, or would have been
+  /// given, before the change under judgement. [address] is the address
+  /// the reader asks by, of the root options file or of a file that an
+  /// `include:` names, and [file] is the path of that file relative to the
+  /// project root, with forward slashes, or `null` for a file outside the
+  /// project, such as the preset of a package.
+  ///
+  /// The configuration before the change is read from these answers, and
+  /// compared with the configuration now. An [UnknownBeforeState] says
+  /// that the source holds nothing of the file as it was. The file is then
+  /// taken as it is now, so that nothing in it counts as changed.
+  ///
+  /// Throws an [ArgumentError] when [file] is not a path inside the
+  /// project.
+  BeforeState optionsFileBefore(Uri address, {required String? file});
 }
 
 /// [file], a path relative to the project root with forward slashes, as a
@@ -148,8 +167,10 @@ final class BeforeSuppressions extends BeforeState {
 ///
 /// The session ledger gives it for a file whose earlier content the hook
 /// after an edit could not recover, and for a baseline it could not read.
-/// What is judged against it is over-reported and never under-reported:
-/// every suppression in such a file counts as a new suppression.
+/// A file that is judged against it is over-reported and never
+/// under-reported: every suppression in such a file counts as a new
+/// suppression. A baseline is not: see
+/// [ChangedFilesSource.baselineBefore].
 final class UnknownBeforeState extends BeforeState {
   /// Creates the before-state that is not known.
   const UnknownBeforeState();

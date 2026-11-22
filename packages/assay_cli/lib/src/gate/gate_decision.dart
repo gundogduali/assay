@@ -23,7 +23,10 @@ final class GateBaseline {
   final Set<Fingerprint> known;
 
   /// The entries that are in the baseline now and were not before the
-  /// change under judgement.
+  /// change under judgement. They fail the gate at turn end. In the
+  /// project judgement, which judges no change, they are the entries that
+  /// were not in the baseline at the commit before the one that is checked
+  /// out, and are reported only.
   final List<BaselineGrowthEntry> growth;
 
   /// The growth records that [growth] belongs to.
@@ -165,8 +168,9 @@ final class GateOutcome {
   String get reportPath => _gate.reportPath;
 
   /// The full report: the console form of [result] in the plain form, with
-  /// nothing cut.
-  String get fullReport => const ConsoleReporter().report(result);
+  /// nothing cut. It lists the violations that the baseline knows as well,
+  /// each marked, where the report for a terminal counts them.
+  String get fullReport => const ConsoleReporter.fullReport().report(result);
 
   GateDetails get _gate =>
       result.gate ?? (throw StateError('The result is not one of the gate.'));

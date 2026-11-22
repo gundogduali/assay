@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:assay_cli/src/baseline/baseline.dart';
+import 'package:assay_cli/src/result/result.dart';
 import 'package:path/path.dart' as p;
 
 /// The baseline file of a project on disk: `assay_baseline.json` at the
@@ -30,6 +31,26 @@ final class BaselineFile {
       throw BaselineException('The baseline file cannot be read: $cause.');
     }
     return Baseline.parse(text);
+  }
+
+  /// What [read] gives, with a file that cannot be read as a configuration
+  /// error, which is returned and not thrown: with it nothing is judged,
+  /// and the file is never taken for an empty baseline.
+  ({Baseline? baseline, List<ResultConfigurationError> errors}) readOrError() {
+    try {
+      return (baseline: read(), errors: const []);
+    } on BaselineException catch (exception) {
+      return (
+        baseline: null,
+        errors: [
+          ResultConfigurationError(
+            file: Baseline.fileName,
+            key: null,
+            message: exception.message,
+          ),
+        ],
+      );
+    }
   }
 
   /// Writes [baseline] to the file, in place of what it held.

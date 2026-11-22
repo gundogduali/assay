@@ -387,6 +387,51 @@ void main() {
     });
   });
 
+  group('the before-state of an options file from git', () {
+    test('is the file at the session base for a file of the project, also '
+        'when a commit has changed it since, and none for one that was not '
+        'there', () {
+      final repository = ThrowawayRepository.create()
+        ..write('analysis_options.yaml', 'include: shared.yaml\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('analysis_options.yaml', 'assay:\n  exclude: []\n')
+        ..write('shared.yaml', 'assay:\n  exclude: []\n')
+        ..commit('A commit of the agent')
+        ..write('analysis_options.yaml', 'assay:\n  exclude: [lib/**]\n');
+      Uri addressOf(String file) => p.toUri(p.join(repository.root, file));
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(
+        source.optionsFileBefore(
+          addressOf('analysis_options.yaml'),
+          file: 'analysis_options.yaml',
+        ),
+        const BeforeText('include: shared.yaml\n'),
+      );
+      expect(
+        source.optionsFileBefore(addressOf('shared.yaml'), file: 'shared.yaml'),
+        const NoBeforeState(),
+      );
+    });
+
+    test('is not known for a file outside the project, such as the preset '
+        'of a package: git holds nothing of it', () {
+      final repository = ThrowawayRepository.create()
+        ..write('analysis_options.yaml', 'include: shared.yaml\n')
+        ..commit();
+
+      expect(
+        _sourceOf(repository.root).optionsFileBefore(
+          Uri.parse('package:assay_lints/core.yaml'),
+          file: null,
+        ),
+        const UnknownBeforeState(),
+      );
+    });
+  });
+
   group('the before-state from git', () {
     test('of a file is its content at the session base, also when a '
         'commit has changed the file since', () {

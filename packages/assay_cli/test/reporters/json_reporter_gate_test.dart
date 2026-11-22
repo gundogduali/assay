@@ -115,6 +115,43 @@ void main() {
       expect(written['summary'], containsPair('newSuppressions', 1));
     });
 
+    test('lists the configuration changes of the change, each with its key '
+        'and its value before and after, and none where there is none', () {
+      final changed = _decoded(
+        decideGate(
+          gateInput(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            configurationChanges: const [
+              ruleSwitchedOff,
+              ConfigurationChange(
+                key: 'assay.exclude',
+                before: ['**/*.g.dart'],
+                after: ['**/*.g.dart', 'lib/legacy/**'],
+              ),
+              ConfigurationChange(key: 'preset', before: null, after: 'core'),
+            ],
+          ),
+        ).result,
+      );
+
+      expect(changed['configurationChanges'], [
+        {
+          'key': 'assay.rules.avoid_dynamic.enabled',
+          'before': true,
+          'after': false,
+        },
+        {
+          'key': 'assay.exclude',
+          'before': ['**/*.g.dart'],
+          'after': ['**/*.g.dart', 'lib/legacy/**'],
+        },
+        {'key': 'preset', 'before': null, 'after': 'core'},
+      ]);
+      expect(changed['verdict'], 'pass');
+      expect(written['configurationChanges'], isEmpty);
+    });
+
     test('carries the message with whether it is to be handed over, and '
         'the path of the full report, after the other fields', () {
       expect(written['message'], {
@@ -143,6 +180,59 @@ void main() {
       expect(passing['verdict'], 'pass');
       expect(passing['failedBecause'], isEmpty);
       expect((passing['message']! as Map<String, Object?>)['deliver'], isFalse);
+    });
+  });
+
+  group('the JSON reporter, for a result of the gate judged against a '
+      'baseline,', () {
+    final known = violationIn('lib/old.dart', line: 3);
+    final crossFile = crossFileIn('lib/untouched.dart');
+    Map<String, Object?> written(ResultScope scope) => _decoded(
+      decideGate(
+        gateInput(
+          scope: scope,
+          files: [judged('lib/old.dart')],
+          changedFiles: ['lib/old.dart'],
+          violations: [known, violationIn('lib/old.dart', line: 4)],
+          baseline: baselineWith(known: [known, crossFile]),
+          wholeProject: WholeProjectResults(violations: [crossFile]),
+        ),
+      ).result.withBaseline(
+        ResultBaseline(
+          file: 'assay_baseline.json',
+          size: 2,
+          removedNow: 1,
+          growth: const [],
+          known: [known.fingerprint, crossFile.fingerprint],
+        ),
+      ),
+    );
+    List<Object?> baselineOfEach(Map<String, Object?> result) => [
+      for (final violation in result['violations']! as List<Object?>)
+        (violation! as Map<String, Object?>)['baseline'],
+    ];
+
+    test('says of each violation of the project judgement whether the '
+        'baseline knows it, and writes the state of the baseline', () {
+      final project = written(ResultScope.project);
+
+      expect(baselineOfEach(project), ['known', 'new', 'known']);
+      expect(project['baseline'], {
+        'file': 'assay_baseline.json',
+        'size': 2,
+        'removedNow': 1,
+        'growth': isEmpty,
+      });
+      expect(project['summary'], containsPair('inBaseline', 2));
+    });
+
+    test('writes null for a violation of a rule at turn end, where the '
+        'baseline does not apply to it, and says it of a result of a '
+        'cross-file check, where it does', () {
+      final changed = written(ResultScope.changed);
+
+      expect(baselineOfEach(changed), [null, null, 'known']);
+      expect(changed['baseline'], containsPair('removedNow', 1));
     });
   });
 

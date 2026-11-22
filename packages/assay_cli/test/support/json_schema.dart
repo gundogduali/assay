@@ -1,6 +1,7 @@
 /// A check of a JSON document against a description written as a JSON
-/// Schema, for the small part of that vocabulary the description of assay's
-/// result schema uses.
+/// Schema, for the small part of that vocabulary that assay's own
+/// descriptions use: the description of its result schema, and the
+/// description of what its SARIF reporter writes.
 library;
 
 import 'dart:convert';
@@ -108,9 +109,35 @@ void _check(
             );
           }
         }
+      case 'additionalProperties':
+        if (argument != false) {
+          throw UnsupportedError(
+            'The check does not know `$keyword: $argument`.',
+          );
+        }
+        if (value is Map) {
+          final described =
+              schema['properties'] as Map<String, Object?>? ?? const {};
+          for (final name in value.keys) {
+            if (described.containsKey(name)) continue;
+            found.add('$place: has the field `$name`, which is not described');
+          }
+        }
+      case 'minItems':
+        if (value is List && value.length < (argument! as int)) {
+          found.add('$place: has fewer than $argument elements');
+        }
+      case 'maxItems':
+        if (value is List && value.length > (argument! as int)) {
+          found.add('$place: has more than $argument elements');
+        }
       case 'minimum':
         if (value is num && value < (argument! as num)) {
           found.add('$place: is less than $argument');
+        }
+      case 'format':
+        if (value is String && !_isOfFormat(value, argument)) {
+          found.add('$place: is not ${_formats[argument]}');
         }
       case 'pattern':
         if (value is String && !RegExp(argument! as String).hasMatch(value)) {
@@ -123,6 +150,25 @@ void _check(
     }
   }
 }
+
+/// The formats of a text the check knows, each with what a text of it is.
+const _formats = {
+  'uri': 'an address',
+  'uri-reference': 'an address or a relative one',
+};
+
+/// The characters an address is written with, a percent code among them.
+final _addressCharacters = RegExp(
+  r"^(?:[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=]|%[0-9A-Fa-f]{2})*$",
+);
+
+final _scheme = RegExp(r'^[A-Za-z][A-Za-z0-9+.\-]*:');
+
+bool _isOfFormat(String value, Object? format) => switch (format) {
+  'uri' => _addressCharacters.hasMatch(value) && _scheme.hasMatch(value),
+  'uri-reference' => _addressCharacters.hasMatch(value),
+  _ => throw UnsupportedError('The check does not know the format `$format`.'),
+};
 
 bool _isOfType(Object? value, Object? type) => switch (type) {
   'object' => value is Map,

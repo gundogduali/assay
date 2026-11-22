@@ -52,12 +52,14 @@ void main() {
 
   group('check, in a project whose baseline holds every violation,', () {
     test('passes, lists no violation and counts those the baseline '
-        'holds', () async {
+        'holds, in a line that names the command that lists them', () async {
       final run = await runIn(project, ['check']);
 
       expect(run.exitCode, 0);
       expect(run.out, '''
 assay check * core * 2 rules * 2 files
+
+! 3 known violations  in the baseline * listed by `assay check --no-baseline`
 
 ok PASS  0 blocking * 0 advisory * 0 of 2 files * 3 in the baseline
 ''');
@@ -113,6 +115,8 @@ assay check * core * 2 rules * 2 files
 lib/old.dart                             [1]
   x 4:31  avoid_non_null_assertion
 
+! 3 known violations  in the baseline * listed by `assay check --no-baseline`
+
 Rules
   avoid_non_null_assertion  [x1 blocking]
     The '!' operator throws at run time when the value is null.
@@ -155,6 +159,8 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files * 3 in the baseline
       expect(run.exitCode, 0);
       expect(run.out, '''
 assay check * core * 2 rules * 2 files
+
+! 2 known violations  in the baseline * listed by `assay check --no-baseline`
 
 ok PASS  0 blocking * 0 advisory * 0 of 2 files * 2 in the baseline
   Removed 1 entry that no longer matches from assay_baseline.json.

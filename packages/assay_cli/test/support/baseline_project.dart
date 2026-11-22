@@ -10,6 +10,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 
+import 'standard_analysis.dart';
 import 'temporary_project.dart';
 import 'test_rules.dart';
 
@@ -78,11 +79,17 @@ Future<String> baselineProject([Map<String, String> files = const {}]) =>
 
 /// Runs the command-line program with [arguments] in [project], with the
 /// [baselineRules], at the moment [now].
+///
+/// The standard analysis command is not started: a command that judges
+/// with both engines is answered with [analysis], which reports nothing
+/// unless given.
 Future<ProgramOutcome> runIn(
   String project,
   List<String> arguments, {
   DateTime? now,
+  RecordedRuns? analysis,
 }) async {
+  final answered = analysis ?? RecordedRuns(stdout: reportOf(const []));
   final out = StringBuffer();
   final err = StringBuffer();
   final exitCode = await runAssay(
@@ -92,6 +99,7 @@ Future<ProgramOutcome> runIn(
     err: err,
     rules: baselineRules,
     now: () => now ?? theFirstDay,
+    secondEngine: (rules) => SecondEngine(rules: rules, run: answered.run),
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }

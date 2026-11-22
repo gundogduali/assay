@@ -11,6 +11,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/configuration_marks.dart';
 import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/standard_analysis.dart';
@@ -219,6 +220,7 @@ void main() {
         ..commit('With a submodule');
       observeSession(
         projectRoot: repository.root,
+        configurationMark: markOf(repository.root),
         session: _session,
         by: SessionObserver.sessionStart,
         now: () => theDayOfTheGate,
@@ -379,6 +381,7 @@ void main() {
       repository.write('lib/changing.dart', assertion);
       recordFileTouch(
         projectRoot: repository.root,
+        configurationMark: markOf(repository.root),
         touch: FileTouch(
           session: _session,
           file: p.join(repository.root, 'lib', 'changing.dart'),
@@ -427,6 +430,7 @@ void main() {
       // file with nothing in it that fails.
       recordFileTouch(
         projectRoot: repository.root,
+        configurationMark: markOf(repository.root),
         touch: FileTouch(
           session: _session,
           file: p.join(repository.root, 'lib', 'clean.dart'),

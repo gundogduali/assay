@@ -171,8 +171,12 @@ GateBaseline baselineWith({
   growth: [
     for (var index = 0; index < added; index++)
       BaselineGrowthEntry(
-        rule: 'avoid_dynamic',
-        file: 'lib/grown_$index.dart',
+        fingerprint: Fingerprint(
+          rule: 'avoid_dynamic',
+          file: 'lib/grown_$index.dart',
+          lineDigest: 'd0',
+          ordinal: 0,
+        ),
         addedIn: 2,
       ),
   ],
@@ -185,6 +189,33 @@ GateBaseline baselineWith({
       ),
   ],
 );
+
+/// A result of the gate judged against a baseline, in [scope]: in
+/// `lib/old.dart`, a changed file, a blocking violation on line 3 that the
+/// baseline knows and one on line 4 that it does not, and in
+/// `lib/untouched.dart` a result of a cross-file check that it knows.
+AssayResult gateResultAgainstBaseline(ResultScope scope) {
+  final known = violationIn('lib/old.dart', line: 3);
+  final crossFile = crossFileIn('lib/untouched.dart');
+  return decideGate(
+    gateInput(
+      scope: scope,
+      files: [judged('lib/old.dart')],
+      changedFiles: ['lib/old.dart'],
+      violations: [known, violationIn('lib/old.dart', line: 4)],
+      baseline: baselineWith(known: [known, crossFile]),
+      wholeProject: WholeProjectResults(violations: [crossFile]),
+    ),
+  ).result.withBaseline(
+    ResultBaseline(
+      file: 'assay_baseline.json',
+      size: 2,
+      removedNow: 1,
+      growth: const [],
+      known: [known.fingerprint, crossFile.fingerprint],
+    ),
+  );
+}
 
 /// A configuration error.
 const configurationError = ResultConfigurationError(

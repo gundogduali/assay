@@ -175,6 +175,20 @@ enum ViolationSource {
   final String key;
 }
 
+/// What the baseline says of a violation it applies to.
+enum BaselineState {
+  /// The baseline holds the violation.
+  known('known'),
+
+  /// A baseline was consulted, and it does not hold the violation.
+  notKnown('new');
+
+  const BaselineState(this.key);
+
+  /// The name of the state in the result schema.
+  final String key;
+}
+
 /// One violation in a result: what the rule returned, with the rule's tier,
 /// the file as the result names it and the fingerprint of the violation.
 @immutable
@@ -221,6 +235,12 @@ final class ResultViolation {
 
   /// Whether a fix removes the violation.
   final bool fixAvailable;
+
+  /// The [message] and, on a line below it, the [howToFix] text, where the
+  /// violation has one: what a reporter writes of the violation where its
+  /// format has one text for both.
+  String get messageWithHowToFix =>
+      [message, if (howToFix.isNotEmpty) howToFix].join('\n');
 
   @override
   String toString() => '$rule at $file:$range: $message';
@@ -368,27 +388,46 @@ final class BaselineGrowthRecord {
   final int added;
 }
 
-/// One entry of the baseline that is there now and was not there before the
-/// change under judgement.
+/// One entry of the baseline that is there now and was not there before:
+/// before the change under judgement at turn end, and in the project
+/// judgement at the commit before the one that is checked out.
 @immutable
 final class BaselineGrowthEntry {
-  /// Creates the record of an added entry.
-  const BaselineGrowthEntry({
-    required this.rule,
-    required this.file,
-    required this.addedIn,
-  });
+  /// Creates the record of the added entry of the violation with
+  /// [fingerprint].
+  const BaselineGrowthEntry({required this.fingerprint, required this.addedIn});
 
-  /// The name of the rule of the violation the entry stands for.
-  final String rule;
-
-  /// The file of that violation, relative to the project root, with forward
-  /// slashes.
-  final String file;
+  /// The fingerprint of the violation the entry stands for: what the entry
+  /// is told by from every other.
+  final Fingerprint fingerprint;
 
   /// The sequence number of the growth record the entry is stamped with, or
   /// `null` for an entry without a stamp, as one written by hand can be.
   final int? addedIn;
+
+  /// The name of the rule of the violation the entry stands for.
+  String get rule => fingerprint.rule;
+
+  /// The file of that violation, relative to the project root, with forward
+  /// slashes.
+  String get file => fingerprint.file;
+}
+
+/// How the baseline grew since the commit before the one that is checked
+/// out: what the project judgement of the gate says of the growth of the
+/// baseline in a repository.
+@immutable
+final class BaselineGrowthSince {
+  /// Creates the record of [added] entries added since [commit].
+  const BaselineGrowthSince({required this.commit, required this.added});
+
+  /// The name of the commit the baseline is compared with: the first parent
+  /// of the commit that is checked out.
+  final String commit;
+
+  /// How many entries the baseline holds now that it did not hold at
+  /// [commit].
+  final int added;
 }
 
 /// What the baseline says of a result: the state of the baseline file after
@@ -403,6 +442,7 @@ final class ResultBaseline {
     required this.removedNow,
     required Iterable<BaselineGrowthRecord> growth,
     required Iterable<Fingerprint> known,
+    this.sincePreviousCommit,
   }) : growth = List.unmodifiable(growth),
        known = Set.unmodifiable(known);
 
@@ -421,6 +461,12 @@ final class ResultBaseline {
   /// The fingerprints the baseline holds among those of the violations of
   /// the result: the `known` violations. Every other violation is `new`.
   final Set<Fingerprint> known;
+
+  /// How the baseline grew since the commit before the one that is checked
+  /// out. Only the project judgement of the gate says it, and only where
+  /// there is such a commit to read the baseline file at: `null` everywhere
+  /// else, where [growth] is what is known of how the baseline grew.
+  final BaselineGrowthSince? sincePreviousCommit;
 }
 
 /// What the gate tells an agent: the ordered text within the budget, and
@@ -484,7 +530,9 @@ final class GateDetails {
   /// knows.
   final Set<Fingerprint> inBaseline;
 
-  /// The entries the change added to the baseline.
+  /// The entries the change added to the baseline; in the project
+  /// judgement, those added since the commit before the one that is
+  /// checked out.
   final List<BaselineGrowthEntry> baselineGrowth;
 
   /// The growth records that [baselineGrowth] belongs to.
@@ -572,6 +620,21 @@ final class AssayResult {
           if (baseline?.known.contains(violation.fingerprint) ?? false)
             violation.fingerprint,
       };
+
+  /// What the baseline says of [violation], one of [violations], or `null`
+  /// when the baseline does not apply to it: no baseline was consulted, or
+  /// the violation is one of a rule at turn end, where every violation in a
+  /// changed file counts whatever the baseline holds.
+  BaselineState? baselineStateOf(ResultViolation violation) {
+    final applies =
+        baseline != null &&
+        (scope != ResultScope.changed ||
+            violation.source == ViolationSource.crossFile);
+    if (!applies) return null;
+    return inBaseline.contains(violation.fingerprint)
+        ? BaselineState.known
+        : BaselineState.notKnown;
+  }
 
   /// Whether [recorded], one of [suppressions], is a new suppression: one
   /// that the change under judgement added. Only the gate at turn end finds

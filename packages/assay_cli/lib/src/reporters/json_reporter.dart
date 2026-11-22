@@ -87,13 +87,7 @@ final class JsonReporter implements Reporter {
           'message': violation.message,
           'howToFix': violation.howToFix,
           'fingerprint': violation.fingerprint.published,
-          // The gate does not say yet where the baseline applies to a
-          // violation.
-          'baseline': result.baseline == null
-              ? null
-              : result.inBaseline.contains(violation.fingerprint)
-              ? 'known'
-              : 'new',
+          'baseline': result.baselineStateOf(violation)?.key,
           'fixAvailable': violation.fixAvailable,
         },
     ],
@@ -111,8 +105,12 @@ final class JsonReporter implements Reporter {
           'new': result.isNew(recorded),
         },
     ],
-    // No result lists the configuration changes yet.
-    'configurationChanges': const <Object?>[],
+    // Only the gate finds a configuration change.
+    'configurationChanges': [
+      for (final change
+          in result.gate?.configurationChanges ?? const <ConfigurationChange>[])
+        {'key': change.key, 'before': change.before, 'after': change.after},
+    ],
     if (result.baseline case final baseline?)
       'baseline': {
         'file': baseline.file,

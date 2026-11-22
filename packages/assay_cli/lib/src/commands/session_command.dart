@@ -3,6 +3,8 @@ import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/ledger/configuration_mark.dart';
+import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/session/hook_log.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 
@@ -31,14 +33,18 @@ final class SessionCommand extends Command<int> {
 /// `session start`: the hook at session start of an agent. It reads the
 /// hook input from standard input and observes the session: the session
 /// base is fixed before the session does anything, so that whatever the
-/// agent commits in the session is part of the change the gate judges.
+/// agent commits in the session is part of the change the gate judges, and
+/// the marks are taken, of the baseline and of the configuration, so that
+/// what the session changes in either is found.
 ///
 /// A session the per-session store holds is left as it is, which is how a
 /// session that is resumed keeps its session base.
 ///
 /// It analyses nothing and prints nothing, and once it is started as it is
 /// meant to be it always ends with the exit code 0: on malformed input it
-/// observes nothing, and a failure of its own goes to the [HookLog]. An
+/// observes nothing, and a failure of its own goes to the [HookLog]. It
+/// reads the options files of the project for the configuration mark, and
+/// one that cannot be read fails nothing. An
 /// agent is never held up by it, and never handed a text by it: what a
 /// hook at session start prints can become context of the agent.
 final class _StartCommand extends Command<int> {
@@ -78,6 +84,7 @@ final class _StartCommand extends Command<int> {
       usageException('`$_command` takes no argument, and was given `$first`.');
     }
     final log = HookLog(_environment.workingDirectory, now: _environment.now);
+    final project = Project(_environment.workingDirectory);
     try {
       final start = adapter.readSessionStart(await _environment.readInput());
       observeSession(
@@ -86,6 +93,8 @@ final class _StartCommand extends Command<int> {
         by: start.opens
             ? SessionObserver.sessionStart
             : SessionObserver.sessionContinued,
+        configurationMark: () =>
+            ConfigurationMark.taken(project, _environment.rules),
         now: _environment.now,
         git: _environment.git,
         onUnreadableBaseline: (failure) => log.add(
@@ -99,6 +108,8 @@ final class _StartCommand extends Command<int> {
     } on Object catch (error) {
       // Whatever fails here fails the hook alone, never the session.
       log.add(_command, '$error');
+    } finally {
+      await project.dispose();
     }
     return ExitCodes.pass;
   }

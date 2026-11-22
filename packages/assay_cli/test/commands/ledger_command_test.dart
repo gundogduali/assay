@@ -381,6 +381,64 @@ void main() {
       );
     });
 
+    test('takes the configuration mark with the first touch of a session: '
+        'the options files as they are then, whatever is written to them '
+        'afterwards', () async {
+      final root = temporaryDirectory();
+      const options = 'assay:\n  exclude: ["lib/legacy/**"]\n';
+      writeFile(root, 'analysis_options.yaml', options);
+      writeFile(root, 'lib/a.dart', 'int a = 1;\n');
+      final address = p.toUri(p.join(root, 'analysis_options.yaml'));
+
+      final first = await _record(
+        root,
+        _newFile(p.join(root, 'lib', 'a.dart'), 'int a = 1;\n'),
+      );
+      writeFile(root, 'analysis_options.yaml', 'assay:\n  exclude: []\n');
+      final second = await _record(
+        root,
+        _newFile(p.join(root, 'analysis_options.yaml'), 'assay:\n'),
+      );
+
+      [first, second].forEach(_expectSilent);
+      expect(
+        _ledgerOf(root).configurationMark?.before(address),
+        const BeforeText(options),
+      );
+      expect(
+        LedgerChangedFiles.of(
+          root,
+          session: _session,
+        ).optionsFileBefore(address, file: 'analysis_options.yaml'),
+        const BeforeText(options),
+      );
+      expect(_logOf(root), isEmpty);
+    });
+
+    test('does not fail on an options file that cannot be read: the touch '
+        'is recorded, and the configuration mark says that there was '
+        'none', () async {
+      final root = temporaryDirectory();
+      writeFile(root, 'analysis_options.yaml', 'assay:\n  exclude: []\n');
+      writeFile(root, 'lib/a.dart', 'int a = 1;\n');
+      final options = p.join(root, 'analysis_options.yaml');
+      Process.runSync('chmod', ['000', options]);
+      addTearDown(() => Process.runSync('chmod', ['644', options]));
+
+      final run = await _record(
+        root,
+        _newFile(p.join(root, 'lib', 'a.dart'), 'int a = 1;\n'),
+      );
+
+      _expectSilent(run);
+      expect(_ledgerOf(root).files.single.path, 'lib/a.dart');
+      expect(
+        _ledgerOf(root).configurationMark?.before(p.toUri(options)),
+        const NoBeforeState(),
+      );
+      expect(_logOf(root), isEmpty);
+    }, testOn: '!windows');
+
     test('in a repository records the session base as well, and the gate '
         'then has the changed files from git', () async {
       final repository = ThrowawayRepository.create()

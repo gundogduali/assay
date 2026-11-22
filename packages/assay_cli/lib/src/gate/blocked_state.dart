@@ -21,8 +21,17 @@ import 'package:meta/meta.dart';
 /// failure reasons, the configuration errors, the compile errors of the
 /// changed files that are not judged, the blocking violations by their
 /// fingerprints and their places, and the entries the change added to the
-/// baseline. An edit to a changed file, a file more or less in the change
-/// and a difference in what fails each give another digest.
+/// baseline by their fingerprints and their growth records. An edit to a
+/// changed file, a file more or less in the change and a difference in
+/// what fails each give another digest: so does another entry added to the
+/// baseline, also where the baseline file is no changed file, as in a
+/// project in no repository when a shell command wrote it.
+///
+/// A configuration change is not covered as such: it is listed and fails
+/// nothing, so it is nothing the agent is held for. The options file is
+/// covered like every changed file, by what it holds, and what a
+/// configuration change does to what fails is covered by what fails. A
+/// configuration in error fails the gate, and is covered by its errors.
 ///
 /// It is one entry of the per-session store, which holds the state of the
 /// last block only: a block in another state takes its place, and a gate
@@ -90,7 +99,7 @@ final class BlockedState {
       ]),
       'baselineGrowth': _sorted([
         for (final entry in gate.baselineGrowth)
-          [entry.rule, entry.file, entry.addedIn],
+          [entry.fingerprint.published, entry.addedIn],
       ]),
     });
     return BlockedState._('${sha256.convert(utf8.encode(form))}');
@@ -119,7 +128,7 @@ final class BlockedState {
 
   /// The name and the version of the form the digest is made of. A digest
   /// of another form is never equal to one of this.
-  static const _form = 'assay.blocked_state/1';
+  static const _form = 'assay.blocked_state/2';
 
   static final _digest = RegExp(r'^[0-9a-f]{64}$');
 

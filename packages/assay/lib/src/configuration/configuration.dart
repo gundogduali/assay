@@ -209,6 +209,9 @@ final class Configuration {
     required this.rules,
     required this.crossFileChecks,
     required this.errors,
+    this.sdkLints = const {},
+    this.analyzerErrors = const {},
+    this.presetFiles = const {},
   });
 
   /// The address of the project's root options file.
@@ -238,6 +241,35 @@ final class Configuration {
 
   /// Every configuration error, in the order the files were read.
   final List<ConfigurationError> errors;
+
+  /// The SDK lints that the options files name under `linter.rules`, each
+  /// by its name in lower case: whether it is switched on, and the file
+  /// that says so. A lint is named by a list, which switches each of its
+  /// names on, or by a map, which switches a name on or off. The files are
+  /// applied as the analyzer applies them, name by name, a file over the
+  /// files it includes. A lint that no file names is not here, and is off.
+  ///
+  /// assay judges with none of it: the standard analysis reads the lints
+  /// itself. It is here so that two configurations can be compared.
+  final Map<String, ConfiguredValue<bool>> sdkLints;
+
+  /// The severities that the options files give under `analyzer.errors`,
+  /// each by the code of its diagnostic in lower case: the severity as
+  /// written, in lower case, such as `error`, `warning`, `info` or
+  /// `ignore`, and the file that gives it. The files are applied as the
+  /// analyzer applies them, code by code, a file over the files it
+  /// includes. Whether the analyzer knows the code and takes the severity
+  /// is the analyzer's to say.
+  ///
+  /// assay judges with none of it: the standard analysis reads the
+  /// severities itself. It is here so that two configurations can be
+  /// compared.
+  final Map<String, ConfiguredValue<String>> analyzerErrors;
+
+  /// The addresses of the files the adopted preset is made of: its own
+  /// file, and every file that file includes, directly or through another.
+  /// Empty when no preset is adopted.
+  final Set<Uri> presetFiles;
 
   /// Whether the configuration is in error.
   bool get hasErrors => errors.isNotEmpty;

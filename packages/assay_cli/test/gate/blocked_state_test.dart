@@ -165,6 +165,32 @@ void main() {
       expect(_state(result: grownMore), isNot(_state(result: grown)));
     });
 
+    test('is another one for another entry added to the baseline, also '
+        'one of the same rule in the same file under the same growth '
+        'record: the entries are told by their fingerprints', () {
+      AssayResult grownBy(String lineDigest) => _failing(
+        baseline: GateBaseline(
+          growth: [
+            BaselineGrowthEntry(
+              fingerprint: Fingerprint(
+                rule: 'avoid_dynamic',
+                file: 'lib/grown.dart',
+                lineDigest: lineDigest,
+                ordinal: 0,
+              ),
+              addedIn: 2,
+            ),
+          ],
+        ),
+      );
+
+      expect(_state(result: grownBy('d0')), _state(result: grownBy('d0')));
+      expect(
+        _state(result: grownBy('d1')),
+        isNot(_state(result: grownBy('d0'))),
+      );
+    });
+
     test('is the same whatever does not fail the gate: an advisory '
         'violation is in a changed file, whose content is in the digest '
         'already', () {

@@ -2,6 +2,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:assay_cli/src/ledger/baseline_mark.dart';
+import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 import 'package:meta/meta.dart';
@@ -12,23 +13,25 @@ import 'package:meta/meta.dart';
 ///
 /// It holds when the session was first observed; for each file the agent
 /// touched its path, when it was first touched, whether it existed before,
-/// and the suppressions it held before the first touch; and the baseline
-/// mark. It is written by the hook after an edit, which analyses nothing.
+/// and the suppressions it held before the first touch; the baseline
+/// mark; and the configuration mark. It is written by the hook after an
+/// edit, which analyses nothing.
 ///
 /// It is a view of the per-session store: the files are one entry of the
-/// state of the session, and the time and the baseline mark are the
-/// entries the first observation of the session wrote.
+/// state of the session, and the time and the two marks are the entries
+/// the first observation of the session wrote.
 @immutable
 final class SessionLedger {
   SessionLedger._({
     required this.firstObserved,
     required this.baselineMark,
+    required this.configurationMark,
     required Map<String, TouchedFile> files,
   }) : _files = Map.unmodifiable(files);
 
   /// The session ledger that the per-session store keeps in [state], the
   /// state of a session. It is empty for a session in which no file was
-  /// touched, and has no time and no baseline mark for a session that was
+  /// touched, and has no time and neither mark for a session that was
   /// never observed.
   ///
   /// Throws a [SessionStoreException] when the entries are no ledger.
@@ -45,6 +48,7 @@ final class SessionLedger {
     return SessionLedger._(
       firstObserved: SessionObservation.of(state)?.firstObserved,
       baselineMark: BaselineMark.of(state),
+      configurationMark: ConfigurationMark.of(state),
       files: {
         for (final MapEntry(key: path, value: record) in files.entries)
           path: TouchedFile._of(path, record) ?? notALedger(),
@@ -62,6 +66,10 @@ final class SessionLedger {
 
   /// The baseline mark, or `null` for a session that was never observed.
   final BaselineMark? baselineMark;
+
+  /// The configuration mark, or `null` for a session that was never
+  /// observed.
+  final ConfigurationMark? configurationMark;
 
   final Map<String, TouchedFile> _files;
 
@@ -82,12 +90,13 @@ final class SessionLedger {
       : SessionLedger._(
           firstObserved: firstObserved,
           baselineMark: baselineMark,
+          configurationMark: configurationMark,
           files: {..._files, file.path: file},
         );
 
   /// [state], the state of a session in the per-session store, with the
   /// touched files of this ledger as those of the session. The time and
-  /// the baseline mark are not written: they are the first observation's.
+  /// the two marks are not written: they are the first observation's.
   SessionState storedIn(SessionState state) => state.withEntry(entry, {
     'files': {for (final file in files) file.path: file._toJson()},
   });

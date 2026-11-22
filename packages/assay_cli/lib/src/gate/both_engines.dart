@@ -1,0 +1,205 @@
+import 'package:assay/assay.dart';
+import 'package:assay_cli/src/engine/engine.dart';
+import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/second_engine/second_engine.dart';
+
+/// The two engines of the gate, run side by side on a project:
+/// assay's own engine for assay's rules, and the standard analysis command
+/// for the SDK lints and the compile errors.
+///
+/// The gate judges with them, and so do the commands that maintain the
+/// baseline, which holds the violations of both.
+///
+/// A run that fails while the standard analysis command runs stops that
+/// command, with every process it started, before it ends.
+final class BothEngines {
+  /// Creates the pair that judges with [rules] and with the second engine
+  /// that [secondEngine] makes for them.
+  BothEngines({
+    required this.rules,
+    required SecondEngine Function(RuleRegistry rules) secondEngine,
+  }) : _secondEngine = secondEngine;
+
+  /// The rules of assay that assay's own engine judges with.
+  final RuleRegistry rules;
+
+  final SecondEngine Function(RuleRegistry rules) _secondEngine;
+
+  /// Runs both engines on [project] under [configuration], for the command
+  /// named [command]: on the whole project, or on [files] only, each a path
+  /// relative to the project root with forward slashes. [notJudged] says
+  /// of each file that no engine could be run on why it is not judged.
+  ///
+  /// [otherConfigurationErrors] are the configuration errors that something
+  /// else than the configuration reader found, such as a baseline file that
+  /// cannot be read.
+  ///
+  /// No engine is run under a configuration in error, where nothing can be
+  /// judged reliably, and none where [files] is empty: both engines take no
+  /// file to mean the whole project.
+  ///
+  /// Throws the [SecondEngineFailure] of a standard analysis command that
+  /// could not be run or did not end within its time limit: nothing is
+  /// known then of the files the command was run on.
+  Future<BothEnginesRun> judge(
+    Project project,
+    Configuration configuration, {
+    required String command,
+    List<String>? files,
+    List<CompileError> notJudged = const [],
+    List<ResultConfigurationError> otherConfigurationErrors = const [],
+  }) async {
+    final engine = Engine(rules: rules);
+    final resultConfiguration = engine.configurationOf(
+      project,
+      configuration,
+      otherConfigurationErrors: otherConfigurationErrors,
+    );
+    if (resultConfiguration.errors.isNotEmpty ||
+        (files != null && files.isEmpty)) {
+      return BothEnginesRun._(
+        notJudged: notJudged,
+        own: AssayResult(
+          command: command,
+          scope: ResultScope.project,
+          configuration: resultConfiguration,
+          files: const [],
+          compileErrors: const [],
+          violations: const [],
+          hiddenViolations: const [],
+          suppressions: const [],
+        ),
+      );
+    }
+
+    // Side by side: the standard analysis command runs in a process of its
+    // own while assay's engine judges in this one, so the wait is the
+    // longer of the two.
+    final started = _secondEngine(rules).start(project, files: files);
+    // A process of the operating system is started from the event loop and
+    // not by the call that asks for it, and assay's engine keeps the loop
+    // to itself for as long as it judges. The loop turns once here, so
+    // that the command is running before the engine begins: without this
+    // the command would start when the engine has ended, and the wait
+    // would be the sum of the two.
+    await Future<void>.delayed(Duration.zero);
+    final watch = Stopwatch()..start();
+    final AssayResult own;
+    try {
+      own = await engine.judge(
+        project,
+        configuration,
+        paths: [
+          for (final file in files ?? const <String>[])
+            project.absolutePath(file),
+        ],
+        command: command,
+      );
+    } on Object {
+      // Nobody will read what the command reports. It is not left to run
+      // on to its time limit: it is ended, with every process it started,
+      // and what the engine threw is what the run ends with.
+      await started.stop();
+      rethrow;
+    }
+    final ownEngine = watch.elapsed;
+    final second = await started.outcome;
+    return switch (second) {
+      // Nothing is known of the files the command was run on.
+      SecondEngineFailure() => throw second,
+      SecondEngineResult() => BothEnginesRun._(
+        own: own,
+        second: second,
+        ownEngine: ownEngine,
+        notJudged: notJudged,
+      ),
+    };
+  }
+}
+
+/// What the two engines found in one run.
+final class BothEnginesRun {
+  BothEnginesRun._({
+    required this.own,
+    this.second,
+    this.ownEngine = Duration.zero,
+    this.notJudged = const [],
+  });
+
+  /// What assay's own engine found, or the result of a judgement of no
+  /// file.
+  final AssayResult own;
+
+  /// What the standard analysis command reported, or `null` when it was not
+  /// run.
+  final SecondEngineResult? second;
+
+  /// How long assay's own engine took.
+  final Duration ownEngine;
+
+  /// Why each changed file that no engine could be run on is not judged.
+  final List<CompileError> notJudged;
+
+  /// Whether the engines were run. They were not under a configuration in
+  /// error, nor on no file.
+  bool get ran => second != null;
+
+  /// Whether an engine of the run is responsible for the rule named
+  /// [rule], switched on or not. Where the engines [ran] one of them is,
+  /// whatever the name: assay's own engine for the rules of assay, and the
+  /// standard analysis command for every other name, which is an SDK lint
+  /// or a warning of the analyzer's own.
+  bool judgesRule(String rule) => ran;
+
+  /// The merged analysis result. The violations of assay's rules are those
+  /// of assay's own engine, and what the second engine returns is added:
+  /// it has dropped assay's rule names and what the command wrote twice.
+  /// The violations are in the order of their files and in source order in
+  /// each. A compile error that both engines report is in it twice; the
+  /// decision of the gate counts it once. A file of [notJudged] is in it by
+  /// the reason it is not judged, among the compile errors.
+  ///
+  /// A file that either engine reports a compile error in is not judged,
+  /// whatever the other engine made of it, and no violation in it is
+  /// reported.
+  AssayResult merged() {
+    final compileErrors = [
+      ...own.compileErrors,
+      ...?second?.compileErrors,
+      ...notJudged,
+    ];
+    final notCompiling = {for (final error in compileErrors) error.file};
+    return AssayResult(
+      command: own.command,
+      scope: own.scope,
+      configuration: own.configuration,
+      files: [
+        for (final file in own.files)
+          notCompiling.contains(file.path)
+              ? ResultFile(
+                  path: file.path,
+                  status: FileStatus.notJudged,
+                  changed: file.changed,
+                )
+              : file,
+      ],
+      compileErrors: compileErrors,
+      violations: [
+        for (final violation in [...own.violations, ...?second?.violations])
+          if (!notCompiling.contains(violation.file)) violation,
+      ]..sort(_compare),
+      hiddenViolations: own.hiddenViolations,
+      suppressions: own.suppressions,
+    );
+  }
+
+  static int _compare(ResultViolation a, ResultViolation b) {
+    final byFile = a.file.compareTo(b.file);
+    if (byFile != 0) return byFile;
+    final byLine = a.range.startLine.compareTo(b.range.startLine);
+    if (byLine != 0) return byLine;
+    final byColumn = a.range.startColumn.compareTo(b.range.startColumn);
+    return byColumn != 0 ? byColumn : a.rule.compareTo(b.rule);
+  }
+}
