@@ -35,6 +35,10 @@ import 'package:assay_cli/src/result/result.dart';
 /// A path is the one of the result: relative to the project root, with
 /// forward slashes. Every text is escaped as a workflow command requires,
 /// so no message, path or rule ends a command or starts another.
+///
+/// GitHub reads workflow commands from the standard output of a step only.
+/// A report that is written to a file holds the same lines, and annotates
+/// nothing until a step prints the file.
 final class GithubReporter implements Reporter {
   /// Creates the reporter.
   const GithubReporter();
@@ -74,10 +78,7 @@ final class GithubReporter implements Reporter {
                 title: known
                     ? '${violation.rule} ($inBaseline)'
                     : violation.rule,
-                text: [
-                  violation.message,
-                  if (violation.howToFix.isNotEmpty) violation.howToFix,
-                ].join('\n'),
+                text: violation.messageWithHowToFix,
               ),
       const ConsoleReporter().verdict(result),
     ];

@@ -236,6 +236,12 @@ final class ResultViolation {
   /// Whether a fix removes the violation.
   final bool fixAvailable;
 
+  /// The [message] and, on a line below it, the [howToFix] text, where the
+  /// violation has one: what a reporter writes of the violation where its
+  /// format has one text for both.
+  String get messageWithHowToFix =>
+      [message, if (howToFix.isNotEmpty) howToFix].join('\n');
+
   @override
   String toString() => '$rule at $file:$range: $message';
 }
