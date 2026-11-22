@@ -104,25 +104,119 @@ Future<void> pump(Object tester) async {}
       );
     });
 
-    test('a test that only calls a function whose own body asserts, or '
-        'only mentions an assertion without calling it', () async {
+    test('a test that only mentions an assertion without calling '
+        'it', () async {
       await expectViolations(
         '''
 void main() {
-  test('is three', () {
-    checkIsThree(3);
-  });
   test('keeps the assertion', () {
     final check = expect;
     print(check);
   });
+  test('keeps the assertion of an object', () {
+    final check = Robot().verifyTapped;
+    print(check);
+  });
 }
 
-void checkIsThree(int value) {
-  expect(value, 3);
+class Robot {
+  void verifyTapped() {}
 }
 ''',
-        [at(2, 3, 'test'), at(5, 3, 'test')],
+        [at(2, 3, 'test'), at(6, 3, 'test')],
+      );
+    });
+
+    test('a test that only calls helpers of the same file that make no '
+        'assertion, directly or through one another', () async {
+      await expectViolations(
+        '''
+void main() {
+  test('loads', () {
+    load(3);
+  });
+  test('loads twice', () {
+    loadTwice();
+  });
+  test('loads by a method', () {
+    Loader().load(3);
+  });
+}
+
+void load(int value) {
+  print(value);
+}
+
+void loadTwice() {
+  load(1);
+  load(2);
+}
+
+class Loader {
+  void load(int value) => print(value);
+}
+''',
+        [at(2, 3, 'test'), at(5, 3, 'test'), at(8, 3, 'test')],
+      );
+    });
+
+    test('a test whose helpers call each other in a circle and none of them '
+        'asserts', () async {
+      await expectViolations(
+        '''
+void main() {
+  test('goes round', () {
+    ping(3);
+  });
+}
+
+void ping(int count) {
+  if (count > 0) pong(count - 1);
+}
+
+void pong(int count) {
+  if (count > 0) ping(count - 1);
+}
+''',
+        [at(2, 3, 'test')],
+      );
+    });
+
+    test('a test whose helper makes no assertion, although a function of the '
+        'same name in another scope does', () async {
+      await expectViolations(
+        '''
+void main() {
+  void check(int value) {
+    print(value);
+  }
+
+  test('by a local function', () {
+    check(1);
+  });
+  test('by a static method', () {
+    Probe.check(1);
+  });
+  test('by a method', () {
+    Probe().confirm(1);
+  });
+}
+
+void check(int value) {
+  expect(value, 1);
+}
+
+void confirm(int value) {
+  expect(value, 1);
+}
+
+class Probe {
+  static void check(int value) => print(value);
+
+  void confirm(int value) => print(value);
+}
+''',
+        [at(6, 3, 'test'), at(9, 3, 'test'), at(12, 3, 'test')],
       );
     });
 
@@ -396,6 +490,139 @@ final void Function(int value) _assertEven = (value) {};
 
 class Robot {
   void _expectVisible() {}
+}
+''', const []);
+    });
+
+    test(
+      'a test that calls a helper of the same file whose body asserts, '
+      'whatever the helper is called: a function, a local function, a '
+      'static method, a method, or a variable that holds a function',
+      () async {
+        await expectViolations('''
+void main() {
+  void isOne(int value) {
+    expect(value, 1);
+  }
+
+  test('by a function', () {
+    checkIsThree(3);
+  });
+  test('by a local function of main', () {
+    isOne(1);
+  });
+  test('by a static method', () {
+    Probe.isTwo(2);
+  });
+  test('by a method', () {
+    Probe().isFour(4);
+  });
+  test('by a variable', () {
+    isFive(5);
+  });
+  test('by a variable of an object', () {
+    Probe().isSix(6);
+  });
+}
+
+void checkIsThree(int value) {
+  expect(value, 3);
+}
+
+final void Function(int value) isFive = (value) {
+  expect(value, 5);
+};
+
+class Probe {
+  final void Function(int value) isSix = (value) => expect(value, 6);
+
+  static void isTwo(int value) => expect(value, 2);
+
+  void isFour(int value) {
+    assert(value == 4);
+  }
+}
+''', const []);
+      },
+    );
+
+    test(
+      'a test that reaches the assertion through several helpers of the '
+      'same file, and through helpers that call each other in a circle',
+      () async {
+        await expectViolations('''
+void main() {
+  test('through three', () {
+    outer();
+  });
+  test('round', () {
+    ping(3);
+  });
+  test('round from the other side', () {
+    pong(3);
+  });
+}
+
+void outer() => middle();
+
+void middle() => inner();
+
+void inner() => expect(1, 1);
+
+void ping(int count) {
+  if (count > 0) pong(count - 1);
+  expect(count >= 0, true);
+}
+
+void pong(int count) => ping(count);
+''', const []);
+      },
+    );
+
+    test('a test that hands a helper of the same file whose body asserts on '
+        'as a callback, without calling it', () async {
+      await expectViolations('''
+void main() {
+  test('by a function', () {
+    each([1, 2], isPositive);
+  });
+  test('by a method', () {
+    each([1, 2], Probe().isPositive);
+  });
+}
+
+void each(List<int> values, void Function(int value) body) {}
+
+void isPositive(int value) => expect(value > 0, true);
+
+class Probe {
+  void isPositive(int value) => expect(value > 0, true);
+}
+''', const []);
+    });
+
+    test('a test that calls a method by a name under which a class of the '
+        'same file has a method that asserts, whatever the type of the '
+        'object is: the object may be of that class', () async {
+      await expectViolations('''
+void main() {
+  test('by the type above it', () {
+    final Base probe = Sub();
+    probe.check(1);
+  });
+  test('by no type', () {
+    final dynamic probe = Sub();
+    probe.check(1);
+  });
+}
+
+class Base {
+  void check(int value) {}
+}
+
+class Sub extends Base {
+  @override
+  void check(int value) => expect(value, 1);
 }
 ''', const []);
     });
