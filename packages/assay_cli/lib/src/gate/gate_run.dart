@@ -24,8 +24,8 @@ import 'package:path/path.dart' as p;
 /// the full report together.
 ///
 /// A run judges with both engines side by side: assay's own
-/// engine for assay's rules, and the standard analysis command, called
-/// once, for the SDK lints and the compile errors. It merges what the two
+/// engine for assay's rules, and the standard analysis command for the
+/// SDK lints and the compile errors. It merges what the two
 /// found, decides, and writes the full report under `.dart_tool/assay/`,
 /// where the state of a session is kept as well. It edits no source file
 /// and applies no fix.

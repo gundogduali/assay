@@ -30,9 +30,11 @@ typedef ProgramRunner =
 ///
 /// assay's own engine cannot run SDK lints, so the gate takes them, the
 /// analyzer's own warnings and the compile errors from the standard analysis
-/// command. This class runs that command once, reads its machine-readable
+/// command. This class runs that command, reads its machine-readable
 /// report and turns it into what the gate merges with the result of assay's
-/// engine:
+/// engine. The command is run once, and for a change of more files than
+/// one argument list holds in several runs one after the other, whose
+/// reports are read as one:
 ///
 /// - A diagnostic whose code is the name of a rule of assay is dropped. The
 ///   command runs assay's plugin too, and assay's own engine is the one that
@@ -47,25 +49,26 @@ typedef ProgramRunner =
 ///
 /// The plugin's work during the call is thrown away.
 ///
-/// The command gets a time limit. An analysis server that hangs would
-/// otherwise hold the gate for ever; a command that has not ended within
-/// the limit is stopped, and the call ends as one that could not be run.
+/// The command gets a time limit, which holds for all its runs together.
+/// An analysis server that hangs would otherwise hold the gate for ever; a
+/// command that has not ended within the limit is stopped, and the call
+/// ends as one that could not be run.
 final class SecondEngine {
   /// Creates a second engine that drops the diagnostics named like one of
   /// [rules].
   ///
   /// [dartExecutable] is the `dart` program whose `analyze` command is run:
   /// the one that runs assay unless given. [run] starts it; it is a new
-  /// process of the operating system unless given, which is ended when it
-  /// has run for [timeLimit]. The limit holds for a [run] that is given as
-  /// well: the call does not wait for it any longer.
+  /// process of the operating system unless given, which is ended when the
+  /// call has taken [timeLimit]. The limit holds for a [run] that is given
+  /// as well: the call does not wait for it any longer.
   SecondEngine({
     required this.rules,
     String? dartExecutable,
     ProgramRunner? run,
     this.timeLimit = defaultTimeLimit,
   }) : dartExecutable = dartExecutable ?? Platform.resolvedExecutable,
-       _run = run ?? _processRunner(timeLimit);
+       _given = run;
 
   /// How long the standard analysis command may run unless a second engine
   /// is given another limit. The command needs seconds on a project of
@@ -81,12 +84,25 @@ final class SecondEngine {
   /// command.
   final String dartExecutable;
 
-  /// How long the standard analysis command may run. A command that has
-  /// not ended by then is stopped and the call returns a
-  /// [SecondEngineFailure]: never a result, and never nothing.
+  /// How long the standard analysis command may run, all its runs
+  /// together. A command that has not ended by then is stopped and the call
+  /// returns a [SecondEngineFailure]: never a result, and never nothing.
   final Duration timeLimit;
 
-  final ProgramRunner _run;
+  /// The runner the engine was given, or `null` for a new process of the
+  /// operating system.
+  final ProgramRunner? _given;
+
+  /// The most bytes the command line of one run of the command has: the
+  /// program and its arguments, each counted with the quotes and the space
+  /// a command line can hold around it. A change of more files than that
+  /// holds is handed to the command in several runs.
+  ///
+  /// Windows takes 32,767 characters as the command line of a program,
+  /// which is the least of the operating systems assay runs on; macOS and
+  /// Linux take a megabyte and more. The bound is well under that on every
+  /// one of them, so that no run fails by the length of its argument list.
+  static const argumentBytesOfOneRun = 20000;
 
   /// The option that makes the command write its machine-readable report.
   static const _machineReadable = '--format=json';
@@ -99,8 +115,8 @@ final class SecondEngine {
   /// info, a warning or an error. Any other says that it did not analyze.
   static const _exitCodesOfAnAnalysis = {0, 1, 2, 3};
 
-  /// Runs the standard analysis command once in [project] and returns what
-  /// it reported, or that it could not be run.
+  /// Runs the standard analysis command in [project] and returns what it
+  /// reported, or that it could not be run.
   ///
   /// [files] are the files to report on, each by its absolute path or by its
   /// path relative to the project root; a directory stands for the files
@@ -109,6 +125,16 @@ final class SecondEngine {
   /// reports on the whole project. With an empty list nothing is run and the
   /// result is empty: there is no file to report on, and the command would
   /// take no file to mean the whole project.
+  ///
+  /// However many [files] there are, the call does not fail by their
+  /// number. The command is run once when the paths of the files fit one
+  /// argument list of [argumentBytesOfOneRun], and else as often as it
+  /// takes, each file named to one run. A file is reported on alike
+  /// whatever files are named with it, so the runs together report what
+  /// one run would. The whole project is no substitute for the list: asked
+  /// for the whole project, the command leaves out the files that a
+  /// leading dot hides and those a nested options file excludes, which it
+  /// reports on when they are named. When one run fails, the call fails.
   ///
   /// The command runs in a process of its own and the returned future
   /// completes when it has ended, so a caller can start the call, do other
@@ -134,7 +160,7 @@ final class SecondEngine {
       );
     }
     try {
-      final diagnostics = _judged(await _reportOf(project, paths), project);
+      final diagnostics = _judged(await _reportsOf(project, paths), project);
       return SecondEngineResult(
         compileErrors: _compileErrorsAmong(diagnostics),
         violations: _violationsAmong(diagnostics, project),
@@ -146,15 +172,74 @@ final class SecondEngine {
   }
 
   /// Runs the command in [project] on [paths], or on the whole project when
-  /// there are none, and returns the one line of its report.
-  Future<String> _reportOf(Project project, List<String> paths) async {
+  /// there are none, and returns the one line of the report of each run.
+  Future<List<String>> _reportsOf(Project project, List<String> paths) async {
+    final watch = Stopwatch()..start();
+    final runs = _runsOf(paths);
+    final reports = <String>[];
+    for (final (index, some) in runs.indexed) {
+      try {
+        reports.add(await _reportOf(project, some, timeLimit - watch.elapsed));
+      } on _CommandFailed catch (failed) {
+        if (runs.length == 1) rethrow;
+        throw _CommandFailed(
+          '${failed.reason.substring(0, failed.reason.length - 1)} (run '
+          '${index + 1} of ${runs.length}, which the files of the change '
+          'were handed over in)',
+        );
+      }
+    }
+    return reports;
+  }
+
+  /// [paths] as the runs of the command take them, in their order: all of
+  /// them in one run where its command line stays within
+  /// [argumentBytesOfOneRun], and else as many in each run as do. A path
+  /// that is longer than that by itself has a run to itself.
+  List<List<String>> _runsOf(List<String> paths) {
+    final fixed = [
+      dartExecutable,
+      ..._alwaysGiven,
+    ].fold(0, (bytes, argument) => bytes + _bytesOf(argument));
+    final runs = [<String>[]];
+    var bytes = fixed;
+    for (final path in paths) {
+      if (runs.last.isNotEmpty &&
+          bytes + _bytesOf(path) > argumentBytesOfOneRun) {
+        runs.add([]);
+        bytes = fixed;
+      }
+      runs.last.add(path);
+      bytes += _bytesOf(path);
+    }
+    return runs;
+  }
+
+  /// The arguments every run of the command is given.
+  static const _alwaysGiven = ['analyze', _machineReadable];
+
+  /// What [argument] takes of a command line at the most: its bytes, the
+  /// quotes around it and the space after it. No operating system counts
+  /// more for it: where the length is counted in characters, a character
+  /// is one byte or more.
+  static int _bytesOf(String argument) => utf8.encode(argument).length + 3;
+
+  /// Runs the command once in [project] on [paths], or on the whole project
+  /// when there are none, and returns the one line of its report. The run
+  /// is stopped when it has taken [left], what is left of the time limit.
+  Future<String> _reportOf(
+    Project project,
+    List<String> paths,
+    Duration left,
+  ) async {
     final ProgramRun run;
     try {
-      run = await _run(dartExecutable, [
-        'analyze',
-        _machineReadable,
+      if (left <= Duration.zero) throw TimeoutException(null, timeLimit);
+      final start = _given ?? _processRunner(left);
+      run = await start(dartExecutable, [
+        ..._alwaysGiven,
         ...paths,
-      ], workingDirectory: project.root).timeout(timeLimit);
+      ], workingDirectory: project.root).timeout(left);
     } on TimeoutException {
       throw _CommandFailed(
         'The standard analysis command did not end within '
@@ -187,13 +272,14 @@ final class SecondEngine {
     return report;
   }
 
-  /// The diagnostics of [report] that the gate judges, in the order of their
-  /// files and in source order in each: without those under the name of a
-  /// rule of assay, and each of the rest once.
-  List<_Diagnostic> _judged(String report, Project project) {
+  /// The diagnostics of [reports] that the gate judges, in the order of
+  /// their files and in source order in each: without those under the name
+  /// of a rule of assay, and each of the rest once. Each of [reports] is
+  /// the one line of the report of one run of the command.
+  List<_Diagnostic> _judged(List<String> reports, Project project) {
     final List<_Diagnostic> read;
     try {
-      read = _read(report, project);
+      read = [for (final report in reports) ..._read(report, project)];
     } on FormatException catch (exception) {
       throw _CommandFailed.unreadable(exception);
     }
