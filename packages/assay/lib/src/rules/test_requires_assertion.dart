@@ -17,10 +17,12 @@ import 'package:assay/src/rule_core/violation.dart';
 /// The body makes an assertion when it holds, at any depth, a call whose name
 /// matches one of the [assertionPatterns]: in a loop, in a callback, in a
 /// local function. The name of a call is the name directly before its
-/// argument list, whatever stands before that name. An `assert` statement is
-/// a call of the name `assert`. A name that is only mentioned and not called
-/// is no assertion, and neither is a call of a function whose own body
-/// asserts but whose name matches no pattern.
+/// argument list, whatever stands before that name, and it is matched as it
+/// is written and without its leading underscores: `_expectSilent` matches
+/// `expect*`. An `assert` statement is a call of the name `assert`. A name
+/// that is only mentioned and not called is no assertion, and neither is a
+/// call of a function whose own body asserts but whose name matches no
+/// pattern.
 ///
 /// Each violation covers the name of the test function in the call.
 final class TestRequiresAssertion extends Rule {
@@ -42,7 +44,8 @@ final class TestRequiresAssertion extends Rule {
     defaultValue: ['expect*', 'verify*', 'assert*', 'fail'],
     description:
         'The names whose call in the body of a test counts as an assertion. '
-        'A * stands for any run of characters, also for none.',
+        'A * stands for any run of characters, also for none. The leading '
+        'underscores of a called name are left out.',
   );
 
   @override
@@ -183,8 +186,17 @@ final class _AssertionNames {
   /// when there is no pattern.
   final RegExp? _name;
 
-  /// Whether [name] counts as an assertion.
-  bool has(String name) => _name?.hasMatch(name) ?? false;
+  /// Whether [name] counts as an assertion: as it is written, or without
+  /// its leading underscores, so that a private helper counts like a public
+  /// one of the same name.
+  bool has(String name) {
+    final pattern = _name;
+    if (pattern == null) return false;
+    return pattern.hasMatch(name) ||
+        pattern.hasMatch(name.replaceFirst(_leadingUnderscores, ''));
+  }
+
+  static final _leadingUnderscores = RegExp('^_+');
 
   static RegExp? _expressionOf(List<String> patterns) {
     final alternatives = [

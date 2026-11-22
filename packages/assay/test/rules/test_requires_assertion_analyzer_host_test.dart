@@ -148,6 +148,28 @@ void failFast() {}
       );
     });
 
+    test('a test whose calls match a pattern only once more than the leading '
+        'underscores of their names is left out', () async {
+      await expectViolations(
+        '''
+void main() {
+  test('holds the words', () {
+    _unexpected();
+    check_expect();
+    _re_verify();
+  });
+}
+
+void _unexpected() {}
+
+void check_expect() {}
+
+void _re_verify() {}
+''',
+        [at(2, 3, 'test')],
+      );
+    });
+
     test('the calls that the rule parameter test_functions names, a call of '
         'a variable too, in place of test and testWidgets', () async {
       await expectViolations(
@@ -214,6 +236,30 @@ void mustNot(bool condition) {}
         [at(11, 3, 'test'), at(14, 3, 'test'), at(17, 3, 'test')],
         parameters: {
           'assertion_patterns': ['check*', '*Matches', 'must'],
+        },
+      );
+    });
+
+    test('a test whose call lacks the underscore that a pattern of the rule '
+        'parameter assertion_patterns starts with', () async {
+      await expectViolations(
+        '''
+void main() {
+  test('without the underscore', () {
+    checkTotal(3);
+  });
+  test('with it', () {
+    _checkTotal(3);
+  });
+}
+
+void checkTotal(int total) {}
+
+void _checkTotal(int total) {}
+''',
+        [at(2, 3, 'test')],
+        parameters: {
+          'assertion_patterns': ['_check*'],
         },
       );
     });
@@ -314,6 +360,42 @@ class Robot {
   final void Function(int count) verifyTapped = (count) {};
 
   void expectVisible() {}
+}
+''', const []);
+    });
+
+    test('a test whose assertion matches a pattern once the leading '
+        'underscores of its name are left out, as a function, a method or '
+        'a variable', () async {
+      await expectViolations('''
+void main() {
+  test('by a private function', () {
+    _expectSilent(1);
+  });
+  test('by two underscores', () {
+    __verifyAll();
+  });
+  test('by a private method', () {
+    Robot()._expectVisible();
+  });
+  test('by a private variable', () {
+    _assertEven(2);
+  });
+  test('by a whole name', () {
+    _fail();
+  });
+}
+
+void _expectSilent(int value) {}
+
+void __verifyAll() {}
+
+void _fail() {}
+
+final void Function(int value) _assertEven = (value) {};
+
+class Robot {
+  void _expectVisible() {}
 }
 ''', const []);
     });
