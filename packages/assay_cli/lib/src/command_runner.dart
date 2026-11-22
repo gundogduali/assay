@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:args/command_runner.dart';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
@@ -9,6 +11,7 @@ import 'package:assay_cli/src/commands/config_command.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/commands/gate_command.dart';
+import 'package:assay_cli/src/commands/init_command.dart';
 import 'package:assay_cli/src/commands/ledger_command.dart';
 import 'package:assay_cli/src/commands/session_command.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
@@ -47,6 +50,7 @@ Future<int> runAssay(
   DateTime Function()? now,
   GitProgram git = const GitProgram(),
   Future<String> Function() readInput = readStandardInput,
+  Map<String, String>? environmentVariables,
   SecondEngine Function(RuleRegistry rules)? secondEngine,
 }) async {
   final environment = CommandEnvironment(
@@ -59,12 +63,16 @@ Future<int> runAssay(
     now: now ?? DateTime.now,
     git: git,
     readInput: readInput,
+    variables: environmentVariables ?? Platform.environment,
     secondEngine: secondEngine,
   );
   try {
     return await _Runner(environment).run(arguments) ?? ExitCodes.pass;
   } on UsageException catch (exception) {
-    if (namesAnAgent(arguments)) {
+    // `init` names an agent as well, to wire its hooks, and no hook starts
+    // it: used wrongly, it is a usage error like any other.
+    final setsUp = arguments.firstOrNull == InitCommand.commandName;
+    if (namesAnAgent(arguments) && !setsUp) {
       // A hook of an agent that is wired wrongly could not run. It never
       // ends with the exit code of a usage error: to Claude Code a hook
       // that ends with 2 blocks what the agent does, with standard error
@@ -110,6 +118,7 @@ final class _Runner extends CommandRunner<int> {
     addCommand(GateCommand(_environment));
     addCommand(ConfigCommand(_environment));
     addCommand(BaselineCommand(_environment));
+    addCommand(InitCommand(_environment));
     addCommand(LedgerCommand(_environment));
     addCommand(SessionCommand(_environment));
   }

@@ -6,8 +6,9 @@ import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
 
 /// What a command is run with: where it runs, where it writes and what it
-/// reads, the rules it judges with, its clock, how it runs git and the
-/// second engine of the gate.
+/// reads, the rules it judges with, its clock, how it runs git, the
+/// environment variables it was started with and the second engine of the
+/// gate.
 final class CommandEnvironment {
   /// Creates the environment of one run of the command-line program.
   const CommandEnvironment({
@@ -20,6 +21,7 @@ final class CommandEnvironment {
     this.now = DateTime.now,
     this.git = const GitProgram(),
     this.readInput = readStandardInput,
+    this.variables = const {},
     SecondEngine Function(RuleRegistry rules)? secondEngine,
   }) : secondEngine = secondEngine ?? _secondEngine;
 
@@ -52,6 +54,10 @@ final class CommandEnvironment {
   /// Reads standard input to its end, as text: what a hook of an agent
   /// hands to the command it starts.
   final Future<String> Function() readInput;
+
+  /// The environment variables the program was started with: what says
+  /// where a program is looked for.
+  final Map<String, String> variables;
 
   /// Makes the second engine of the gate, which drops the diagnostics
   /// named like one of the rules it is given: the standard analysis
