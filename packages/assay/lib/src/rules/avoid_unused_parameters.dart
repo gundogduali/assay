@@ -28,7 +28,18 @@ import 'package:assay/src/rule_core/violation.dart';
 /// - an initializing formal, `this.x`, and a super parameter, `super.x`,
 ///   which are used by being declared;
 /// - the parameters of a function literal, whose signature is given by the
-///   place it is passed to, and those of a function type.
+///   place it is passed to, and those of a function type;
+/// - the parameters of a function, a method or a constructor that is used
+///   as a value somewhere in the same file: handed on as an argument,
+///   stored, returned or compared, and not called there. Whoever takes it
+///   expects the signature it has.
+///
+/// A use as a value is a name that resolves to the declaration and does not
+/// stand directly before the argument list of a call of it, or a constructor
+/// named without arguments, `Label.new`. Only the compilation unit the rule
+/// judges is read for such uses: one in another file, also in another part
+/// of the same library, exempts nothing. A name in a documentation comment
+/// is no use.
 ///
 /// Each violation covers the name of the parameter.
 final class AvoidUnusedParameters extends Rule {
@@ -57,7 +68,9 @@ final class AvoidUnusedParameters extends Rule {
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final names = <Token>[];
-    unit.unit.accept(_UnusedParameterCollector(names));
+    final handedOn = <Element>{};
+    unit.unit.accept(_ValueUseCollector(handedOn));
+    unit.unit.accept(_UnusedParameterCollector(names, handedOn));
     return [for (final name in names) violationAt(unit, name)];
   }
 }
@@ -65,14 +78,18 @@ final class AvoidUnusedParameters extends Rule {
 /// Collects the name of every parameter that the body of its declaration
 /// never uses, in source order.
 final class _UnusedParameterCollector extends RecursiveAstVisitor<void> {
-  _UnusedParameterCollector(this._names);
+  _UnusedParameterCollector(this._names, this._handedOn);
 
   final List<Token> _names;
+
+  /// The functions, methods and constructors that the compilation unit uses
+  /// as a value.
+  final Set<Element> _handedOn;
 
   @override
   void visitFunctionDeclaration(FunctionDeclaration node) {
     final function = node.functionExpression;
-    if (_runsCode(function.body)) {
+    if (_runsCode(function.body) && !_isHandedOn(node.declaredFragment)) {
       _judge(function.parameters, [function.body]);
     }
     super.visitFunctionDeclaration(node);
@@ -80,9 +97,11 @@ final class _UnusedParameterCollector extends RecursiveAstVisitor<void> {
 
   @override
   void visitMethodDeclaration(MethodDeclaration node) {
-    if (_runsCode(node.body) && !_isOverride(node)) {
-      _judge(node.parameters, [node.body]);
-    }
+    final isJudged =
+        _runsCode(node.body) &&
+        !_isOverride(node) &&
+        !_isHandedOn(node.declaredFragment);
+    if (isJudged) _judge(node.parameters, [node.body]);
     super.visitMethodDeclaration(node);
   }
 
@@ -93,7 +112,8 @@ final class _UnusedParameterCollector extends RecursiveAstVisitor<void> {
     // of the constructor it names.
     final isJudged =
         node.externalKeyword == null &&
-        (node.factoryKeyword == null || _runsCode(node.body));
+        (node.factoryKeyword == null || _runsCode(node.body)) &&
+        !_isHandedOn(node.declaredFragment);
     if (isJudged) {
       _judge(node.parameters, [...node.initializers, node.body]);
     }
@@ -120,6 +140,10 @@ final class _UnusedParameterCollector extends RecursiveAstVisitor<void> {
       if (element != null && !used.contains(element)) _names.add(name);
     }
   }
+
+  /// Whether the declaration that [declared] is of is used as a value in
+  /// the compilation unit.
+  bool _isHandedOn(Fragment? declared) => _handedOn.contains(declared?.element);
 
   /// Whether [body] holds code: a block or an expression. The body of an
   /// abstract or external declaration holds none.
@@ -158,5 +182,42 @@ final class _UseCollector extends RecursiveAstVisitor<void> {
   void visitAssignedVariablePattern(AssignedVariablePattern node) {
     final element = node.element;
     if (element != null) _used.add(element);
+  }
+}
+
+/// Collects the element of every function, method and constructor that the
+/// nodes it visits use as a value: name without calling.
+final class _ValueUseCollector extends RecursiveAstVisitor<void> {
+  _ValueUseCollector(this._handedOn);
+
+  final Set<Element> _handedOn;
+
+  @override
+  void visitSimpleIdentifier(SimpleIdentifier node) {
+    final element = node.element?.baseElement;
+    final isFunction =
+        element is TopLevelFunctionElement ||
+        element is LocalFunctionElement ||
+        element is MethodElement;
+    if (element != null && isFunction && !_isCalled(node)) {
+      _handedOn.add(element);
+    }
+  }
+
+  @override
+  void visitConstructorReference(ConstructorReference node) {
+    final constructor = node.constructorName.element?.baseElement;
+    if (constructor != null) _handedOn.add(constructor);
+    super.visitConstructorReference(node);
+  }
+
+  /// A name in a documentation comment uses nothing.
+  @override
+  void visitComment(Comment node) {}
+
+  /// Whether [name] stands directly before the argument list of a call.
+  static bool _isCalled(SimpleIdentifier name) {
+    final parent = name.parent;
+    return parent is MethodInvocation && parent.methodName == name;
   }
 }

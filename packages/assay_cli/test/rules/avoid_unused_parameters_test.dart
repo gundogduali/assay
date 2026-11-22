@@ -134,6 +134,48 @@ int sum(List<int> values) {
       expect(violations, [reportedAt(2, 28, 'weight')]);
     });
 
+    test(
+      'a parameter of a function that is only ever called, beside a '
+      'function of the same name in another scope that is handed on',
+      () async {
+        final violations = await violationsOf(rule, '''
+void record(int value, String label) {
+  print(value);
+}
+
+void each(List<int> values, void Function(int value) body) {
+  for (final value in values) {
+    body(value);
+  }
+}
+
+void recordAll(List<int> values) {
+  void record(int value) {
+    print('recorded');
+  }
+
+  each(values, record);
+}
+
+void recordOne() => record(1, 'one');
+''');
+
+        expect(violations, [reportedAt(1, 31, 'label')]);
+      },
+    );
+
+    test('a parameter of a function that a documentation comment names and '
+        'every use calls', () async {
+      final violations = await violationsOf(rule, '''
+/// Counts like [count], which is handed on nowhere.
+int total(List<int> values) => values.length + count(values, 0);
+
+int count(List<int> values, int start) => values.length;
+''');
+
+      expect(violations, [reportedAt(4, 33, 'start')]);
+    });
+
     test('a parameter that only a documentation comment names, and one '
         'that a variable of the same name hides', () async {
       final violations = await violationsOf(rule, '''
@@ -431,6 +473,72 @@ void run(void callback(int item), Handler handler, Legacy legacy) {
     test('the representation of an extension type', () async {
       final violations = await violationsOf(rule, '''
 extension type Id(int value) {}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a parameter of a function or a method that is handed on as a '
+        'value in the same file: as an argument, stored in a variable or '
+        'in a list, returned, compared, or as a default value', () async {
+      final violations = await violationsOf(rule, '''
+void each(List<int> values, void Function(int value) body) {
+  for (final value in values) {
+    body(value);
+  }
+}
+
+void onValue(int value) {}
+
+void onStored(int value) {}
+
+void onListed(int value) {}
+
+void onReturned(int value) {}
+
+void onCompared(int value) {}
+
+void Function(int value) wire(List<int> values) {
+  each(values, onValue);
+  final stored = onStored;
+  final listed = [onListed];
+  print([stored, listed, onCompared == stored]);
+  return onReturned;
+}
+
+class Listener {
+  Listener({this.handler = onDefault});
+
+  final void Function(int value) handler;
+
+  static void onDefault(int value) {}
+
+  void onEvent(int value) {}
+
+  void onOther(int value) {}
+
+  void listenTo(List<int> values) => each(values, onEvent);
+}
+
+void listenWith(Listener listener, List<int> values) =>
+    each(values, listener.onOther);
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a parameter of a constructor that is handed on as a value in the '
+        'same file', () async {
+      final violations = await violationsOf(rule, '''
+class Label {
+  Label(int index);
+
+  Label.of(int index, String text);
+}
+
+List<Label> labels(List<int> indexes) => indexes.map(Label.new).toList();
+
+final Label Function(int index, String text) labelOf = Label.of;
 ''');
 
       expect(violations, isEmpty);
