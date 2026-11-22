@@ -7,7 +7,7 @@ import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/changed_files_origin.dart';
 import 'package:assay_cli/src/gate/consulted_baseline.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
-import 'package:assay_cli/src/gate/gate_decision.dart';
+import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/gate/judged_change.dart';
@@ -16,7 +16,6 @@ import 'package:assay_cli/src/gate/open_gate_run.dart';
 import 'package:assay_cli/src/gate/turn_end_answer.dart';
 import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
-import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
@@ -44,7 +43,7 @@ import 'package:assay_cli/src/session/session_store.dart';
 /// command, with every process it started, before it ends.
 ///
 /// A run that could not judge never passes. It throws the
-/// [SecondEngineFailure] of a standard analysis command that could not be
+/// `SecondEngineFailure` of a standard analysis command that could not be
 /// run or did not end within its time limit, the [GitFailure] of a git that
 /// did not say which files changed, and a [SessionStoreException] when the
 /// state of a session cannot be read.
@@ -185,7 +184,7 @@ final class Gate {
   /// often the hook after an edit failed in it.
   ///
   /// Only then, too, is the agent blocked once in a state. A run that
-  /// fails stores the state it fails in, a [BlockedState]: the change
+  /// fails stores the state it fails in, a `BlockedState`: the change
   /// under judgement and everything that made the gate fail. A run that
   /// fails in the state the session holds from its last block is
   /// [GateRun.released]: the agent has changed nothing since it was told
@@ -286,14 +285,12 @@ final class Gate {
       otherConfigurationErrors: errors,
     );
     final analysis = engines.merged();
-    final newSuppressions =
-        changes?.newSuppressionsIn(project) ?? const <NewSuppression>[];
     return JudgedChange(
       configuration: configuration,
       changes: changes,
       engines: engines,
       analysis: analysis,
-      newSuppressions: newSuppressions,
+      newSuppressions: changes?.newSuppressionsIn(project) ?? const [],
       consulted: changes == null || baseline == null
           ? null
           : run.consulted(

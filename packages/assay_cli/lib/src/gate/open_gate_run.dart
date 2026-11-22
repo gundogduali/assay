@@ -8,6 +8,7 @@ import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/consulted_baseline.dart';
 import 'package:assay_cli/src/gate/gate_decision.dart';
+import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/project/project.dart';

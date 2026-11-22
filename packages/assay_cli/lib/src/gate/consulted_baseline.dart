@@ -6,7 +6,7 @@ import 'package:assay_cli/src/baseline/baseline_matching.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
-import 'package:assay_cli/src/gate/gate_decision.dart';
+import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 
 /// What the baseline of a project was before, and the name of the commit it
@@ -38,7 +38,7 @@ final class ConsultedBaseline {
   /// not hold then is how it grew. Where [grownSince] is `null`, and where
   /// it holds no baseline that can be read, it is not known how the
   /// baseline grew, and no entry counts as added.
-  static ConsultedBaseline of(
+  factory ConsultedBaseline.of(
     BaselineFile file,
     Baseline baseline,
     BaselineRun run, {
