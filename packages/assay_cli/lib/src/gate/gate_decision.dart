@@ -2,6 +2,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
 import 'package:assay_cli/src/gate/gate_message.dart';
+import 'package:assay_cli/src/gate/gate_message_parts.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:meta/meta.dart';
@@ -193,54 +194,8 @@ final class GateOutcome {
 /// whole-project results never fail it.
 GateOutcome decideGate(GateInput input) {
   final judged = _Judged.of(input);
-  final baseline = input.baseline;
-  final configurationErrors = [
-    ...input.analysis.configuration.errors,
-    ...input.configurationErrors,
-  ];
-  final atTurnEnd = input.scope == ResultScope.changed;
-  final growth = baseline?.growth ?? const <BaselineGrowthEntry>[];
-  final inBaseline = {
-    for (final violation in judged.violations)
-      if (baseline?.known.contains(violation.fingerprint) ?? false)
-        violation.fingerprint,
-  };
-  bool fails(ResultViolation violation) =>
-      violation.tier == Tier.blocking &&
-      violation.source != ViolationSource.crossFile &&
-      (atTurnEnd || !inBaseline.contains(violation.fingerprint));
-
-  final failedBecause = [
-    if (judged.violations.any(fails)) FailureReason.blockingViolation,
-    if (judged.files.any(
-      (file) =>
-          file.status == FileStatus.notJudged && judged.isInScope(file.path),
-    ))
-      FailureReason.compileError,
-    if (atTurnEnd && growth.isNotEmpty) FailureReason.baselineGrowth,
-    if (configurationErrors.isNotEmpty) FailureReason.configurationError,
-  ];
-  final growthRecords =
-      baseline?.growthRecords ?? const <BaselineGrowthRecord>[];
-  final (:message, :delivered) = composeGateMessage(
-    GateMessageParts(
-      scope: input.scope,
-      failedBecause: failedBecause,
-      configurationErrors: configurationErrors,
-      packagesNotFetched: input.packagesNotFetched,
-      files: judged.files,
-      compileErrors: judged.compileErrors,
-      violations: judged.violations,
-      inBaseline: inBaseline,
-      baselineGrowth: growth,
-      growthRecords: growthRecords,
-      newSuppressions: input.newSuppressions,
-      configurationChanges: input.configurationChanges,
-      reportPath: input.reportPath,
-    ),
-    input.delivered,
-  );
-
+  final parts = _partsOf(input, judged);
+  final (:message, :delivered) = composeGateMessage(parts, input.delivered);
   final configuration = input.analysis.configuration;
   return GateOutcome(
     result: AssayResult(
@@ -252,7 +207,7 @@ GateOutcome decideGate(GateInput input) {
         presetIsDevelopmentVariant: configuration.presetIsDevelopmentVariant,
         rulesOn: configuration.rulesOn,
         rulesOff: configuration.rulesOff,
-        errors: configurationErrors,
+        errors: parts.configurationErrors,
       ),
       files: judged.files,
       compileErrors: judged.compileErrors,
@@ -260,10 +215,10 @@ GateOutcome decideGate(GateInput input) {
       hiddenViolations: judged.hiddenViolations,
       suppressions: judged.suppressions,
       gate: GateDetails(
-        failedBecause: failedBecause,
-        inBaseline: inBaseline,
-        baselineGrowth: growth,
-        growthRecords: growthRecords,
+        failedBecause: parts.failedBecause,
+        inBaseline: parts.inBaseline,
+        baselineGrowth: parts.baselineGrowth,
+        growthRecords: parts.growthRecords,
         newSuppressions: input.newSuppressions,
         configurationChanges: input.configurationChanges,
         message: message,
@@ -272,6 +227,69 @@ GateOutcome decideGate(GateInput input) {
     ),
     delivered: delivered,
   );
+}
+
+/// What the gate decides for [input], whose analysis [judged] holds tidied,
+/// as the message is composed from it: the ways in which the gate fails,
+/// with everything they were decided from.
+GateMessageParts _partsOf(GateInput input, _Judged judged) {
+  final baseline = input.baseline;
+  final configurationErrors = [
+    ...input.analysis.configuration.errors,
+    ...input.configurationErrors,
+  ];
+  final growth = baseline?.growth ?? const <BaselineGrowthEntry>[];
+  final inBaseline = {
+    for (final violation in judged.violations)
+      if (baseline?.known.contains(violation.fingerprint) ?? false)
+        violation.fingerprint,
+  };
+  return GateMessageParts(
+    scope: input.scope,
+    failedBecause: [
+      ..._failuresOf(input, judged, inBaseline),
+      if (configurationErrors.isNotEmpty) FailureReason.configurationError,
+    ],
+    configurationErrors: configurationErrors,
+    packagesNotFetched: input.packagesNotFetched,
+    files: judged.files,
+    compileErrors: judged.compileErrors,
+    violations: judged.violations,
+    inBaseline: inBaseline,
+    baselineGrowth: growth,
+    growthRecords: baseline?.growthRecords ?? const <BaselineGrowthRecord>[],
+    newSuppressions: input.newSuppressions,
+    configurationChanges: input.configurationChanges,
+    reportPath: input.reportPath,
+  );
+}
+
+/// The ways in which the gate fails for [input] by what was judged: a
+/// blocking violation, a file that does not compile, and at turn end what
+/// the change added to the baseline. [inBaseline] holds the fingerprints of
+/// the violations the baseline knows, which fail nothing in the project
+/// judgement.
+List<FailureReason> _failuresOf(
+  GateInput input,
+  _Judged judged,
+  Set<Fingerprint> inBaseline,
+) {
+  final atTurnEnd = input.scope == ResultScope.changed;
+  bool fails(ResultViolation violation) =>
+      violation.tier == Tier.blocking &&
+      violation.source != ViolationSource.crossFile &&
+      (atTurnEnd || !inBaseline.contains(violation.fingerprint));
+
+  return [
+    if (judged.violations.any(fails)) FailureReason.blockingViolation,
+    if (judged.files.any(
+      (file) =>
+          file.status == FileStatus.notJudged && judged.isInScope(file.path),
+    ))
+      FailureReason.compileError,
+    if (atTurnEnd && (input.baseline?.growth.isNotEmpty ?? false))
+      FailureReason.baselineGrowth,
+  ];
 }
 
 /// The analysis result and the whole-project results of an input, tidied:
@@ -283,62 +301,25 @@ final class _Judged {
     required this.violations,
     required this.hiddenViolations,
     required this.suppressions,
-    required bool Function(String file) isInScope,
-  }) : _isInScope = isInScope;
+    required _Scope scope,
+  }) : _scope = scope;
 
   factory _Judged.of(GateInput input) {
     final analysis = input.analysis;
     final wholeProject = input.wholeProject;
-    final atTurnEnd = input.scope == ResultScope.changed;
-    bool isChanged(String file) =>
-        atTurnEnd && input.changedFiles.contains(file);
-    // Whether a blocking violation or a compile error in [file] fails the
-    // gate: in a changed file at turn end, anywhere in the project
-    // judgement.
-    bool isInScope(String file) => !atTurnEnd || isChanged(file);
-
+    final scope = _Scope(input);
     // The two engines report the same compile error alike.
     final compileErrors = <CompileError>{
       ...analysis.compileErrors,
       ...wholeProject.compileErrors,
     }.toList();
-    final notCompiling = {for (final error in compileErrors) error.file};
-    final files = <String, ResultFile>{
-      for (final file in analysis.files)
-        if (isInScope(file.path))
-          file.path: ResultFile(
-            path: file.path,
-            status: notCompiling.contains(file.path)
-                ? FileStatus.notJudged
-                : file.status,
-            changed: isChanged(file.path),
-          ),
-    };
-    for (final file in notCompiling) {
-      files[file] ??= ResultFile(
-        path: file,
-        status: FileStatus.notJudged,
-        changed: isChanged(file),
-      );
-    }
-    // A result of a cross-file check can be in a file that nothing else
-    // named.
-    for (final violation in [
-      ...analysis.violations,
-      ...wholeProject.violations,
-    ]) {
-      if (violation.source == ViolationSource.crossFile) {
-        files[violation.file] ??= ResultFile(
-          path: violation.file,
-          status: FileStatus.judged,
-          changed: isChanged(violation.file),
-        );
-      }
-    }
+    final files = _filesOf(input, scope, {
+      for (final error in compileErrors) error.file,
+    });
     bool compiles(String file) => files[file]?.status != FileStatus.notJudged;
     bool isReported(ResultViolation violation) =>
         violation.source == ViolationSource.crossFile ||
-        (isInScope(violation.file) && compiles(violation.file));
+        (scope.holds(violation.file) && compiles(violation.file));
 
     return _Judged._(
       files: files.values.toList(),
@@ -350,11 +331,54 @@ final class _Judged {
       hiddenViolations: analysis.hiddenViolations.where(isReported).toList(),
       suppressions: [
         for (final suppression in analysis.suppressions)
-          if (isInScope(suppression.file) && compiles(suppression.file))
+          if (scope.holds(suppression.file) && compiles(suppression.file))
             suppression,
       ],
-      isInScope: isInScope,
+      scope: scope,
     );
+  }
+
+  /// The files of [input] the result names, by their paths: those of the
+  /// analysis that are in [scope], every file of [notCompiling], which is
+  /// not judged, and every file a result of a cross-file check is in.
+  static Map<String, ResultFile> _filesOf(
+    GateInput input,
+    _Scope scope,
+    Set<String> notCompiling,
+  ) {
+    final files = <String, ResultFile>{
+      for (final file in input.analysis.files)
+        if (scope.holds(file.path))
+          file.path: ResultFile(
+            path: file.path,
+            status: notCompiling.contains(file.path)
+                ? FileStatus.notJudged
+                : file.status,
+            changed: scope.isChanged(file.path),
+          ),
+    };
+    for (final file in notCompiling) {
+      files[file] ??= ResultFile(
+        path: file,
+        status: FileStatus.notJudged,
+        changed: scope.isChanged(file),
+      );
+    }
+    // A result of a cross-file check can be in a file that nothing else
+    // named.
+    for (final violation in [
+      ...input.analysis.violations,
+      ...input.wholeProject.violations,
+    ]) {
+      if (violation.source == ViolationSource.crossFile) {
+        files[violation.file] ??= ResultFile(
+          path: violation.file,
+          status: FileStatus.judged,
+          changed: scope.isChanged(violation.file),
+        );
+      }
+    }
+    return files;
   }
 
   final List<ResultFile> files;
@@ -362,10 +386,29 @@ final class _Judged {
   final List<ResultViolation> violations;
   final List<ResultViolation> hiddenViolations;
   final List<ResultSuppression> suppressions;
-  final bool Function(String file) _isInScope;
+  final _Scope _scope;
 
   /// Whether [file] is one the gate judges: a blocking violation in it, or
   /// that it does not compile, fails the gate. It is a changed file at turn
   /// end, and any file in the project judgement.
-  bool isInScope(String file) => _isInScope(file);
+  bool isInScope(String file) => _scope.holds(file);
+}
+
+/// What the gate judges of an input: the changed files at turn end, every
+/// file in the project judgement.
+final class _Scope {
+  _Scope(GateInput input)
+    : _atTurnEnd = input.scope == ResultScope.changed,
+      _changedFiles = input.changedFiles;
+
+  final bool _atTurnEnd;
+  final Set<String> _changedFiles;
+
+  /// Whether [file] is a changed file of a judgement at turn end.
+  bool isChanged(String file) => _atTurnEnd && _changedFiles.contains(file);
+
+  /// Whether a blocking violation or a compile error in [file] fails the
+  /// gate: in a changed file at turn end, anywhere in the project
+  /// judgement.
+  bool holds(String file) => !_atTurnEnd || isChanged(file);
 }
