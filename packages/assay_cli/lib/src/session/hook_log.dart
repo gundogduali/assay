@@ -24,6 +24,12 @@ final class HookLog {
   /// The command of the hook after an edit, as the log names it.
   static const afterEdit = 'ledger record';
 
+  /// The length in bytes the log is let grow to before [trim] cuts it.
+  static const maximumLength = 256 * 1024;
+
+  /// The length in bytes [trim] cuts the log to, at most.
+  static const trimmedLength = 128 * 1024;
+
   final File _file;
 
   final DateTime Function() _now;
@@ -38,6 +44,40 @@ final class HookLog {
       _file
         ..parent.createSync(recursive: true)
         ..writeAsStringSync('$time $hook: $line\n', mode: FileMode.append);
+    } on FileSystemException {
+      return;
+    }
+  }
+
+  /// Cuts a log that has grown longer than [maximumLength] down to its
+  /// newest lines, as many whole ones as [trimmedLength] holds. A log
+  /// within the bound is left as it is and is not read: its length alone
+  /// says so.
+  ///
+  /// The bound is on the length of the log and not on the age of its
+  /// lines: a hook that fails at every edit fills a log within days, and
+  /// the length is known without reading the log. A line that is cut is
+  /// counted no longer by [failuresOf].
+  ///
+  /// The rest is written whole into a new file that is moved over the
+  /// log, so a reader finds the log before the cut or after it. A line
+  /// that a hook adds at that very moment can be lost. A log that cannot
+  /// be read or written is left as it is.
+  void trim() {
+    try {
+      if (_file.lengthSync() <= maximumLength) return;
+      final log = _file.readAsBytesSync();
+      const lineEnd = 0x0A;
+      // The first line that begins within the length to keep.
+      final cut = log.indexOf(lineEnd, log.length - trimmedLength - 1);
+      final rest = cut < 0 ? const <int>[] : log.sublist(cut + 1);
+      final written = File('${_file.path}.$pid.new')
+        ..writeAsBytesSync(rest, flush: true);
+      try {
+        written.renameSync(_file.path);
+      } on FileSystemException {
+        written.deleteSync();
+      }
     } on FileSystemException {
       return;
     }

@@ -56,6 +56,76 @@ void main() {
       );
     });
 
+    test('is cut, once it has grown past its bound, to its newest lines, '
+        'whole ones, as many as the length it is cut to holds', () {
+      final root = temporaryDirectory();
+      final file = File(p.join(root, '.dart_tool', 'assay', 'ledger.log'));
+      String line(int number) =>
+          '2026-11-22T10:00:00.000Z ledger record: Failure $number of the '
+          'hook, ${'with a text as long as a failure has ' * 4}.\n';
+      const lines = 2000;
+      writeFile(
+        root,
+        HookLog.path,
+        [for (var number = 0; number < lines; number++) line(number)].join(),
+      );
+      final grown = file.lengthSync();
+
+      HookLog(root).trim();
+
+      final kept = file.readAsStringSync();
+      final first = lines - 'Failure '.allMatches(kept).length;
+      expect(grown, greaterThan(HookLog.maximumLength));
+      expect(HookLog.trimmedLength, lessThan(HookLog.maximumLength));
+      expect(kept.length, lessThanOrEqualTo(HookLog.trimmedLength));
+      expect(
+        kept.length + line(first - 1).length,
+        greaterThan(HookLog.trimmedLength),
+        reason: 'One more line would not have been held.',
+      );
+      expect(kept, startsWith(line(first)));
+      expect(kept, endsWith(line(lines - 1)));
+      expect(
+        HookLog(root).failuresOf(HookLog.afterEdit, since: _first),
+        lines - first,
+      );
+      expect(file.parent.listSync(), hasLength(1));
+    });
+
+    test('is left as it is, byte for byte, while it is within its bound, '
+        'and is not made where there is none', () {
+      final none = temporaryDirectory();
+      final within = temporaryDirectory();
+      const line = '2026-11-22T10:00:00.000Z ledger record: One failure.\n';
+      final text = line * (HookLog.maximumLength ~/ line.length);
+      writeFile(within, HookLog.path, text);
+      final file = File(p.join(within, '.dart_tool', 'assay', 'ledger.log'))
+        ..setLastModifiedSync(DateTime.utc(2020));
+
+      HookLog(none).trim();
+      HookLog(within).trim();
+
+      expect(text.length, greaterThan(HookLog.trimmedLength));
+      expect(Directory(none).listSync(), isEmpty);
+      expect(file.readAsStringSync(), text);
+      expect(file.lastModifiedSync().toUtc(), DateTime.utc(2020));
+    });
+
+    test('is added to after it was cut as before', () {
+      final root = temporaryDirectory();
+      writeFile(root, HookLog.path, 'x' * (HookLog.maximumLength + 1));
+
+      HookLog(root).trim();
+      HookLog(root, now: () => _later).add(HookLog.sessionStart, 'It failed.');
+
+      expect(
+        File(
+          p.join(root, '.dart_tool', 'assay', 'ledger.log'),
+        ).readAsLinesSync(),
+        ['2026-11-22T11:30:00.000Z session start: It failed.'],
+      );
+    });
+
     test('counts nothing where there is no log, and passes over a line '
         'that is none of its own', () {
       final none = temporaryDirectory();

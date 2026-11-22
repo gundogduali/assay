@@ -21,6 +21,11 @@ import 'package:path/path.dart' as p;
 /// builds on what the first wrote, and no write is lost. The lock ends with
 /// the process that holds it.
 ///
+/// The lock is a file beside the state, and each write opens it anew, also
+/// a write that has nothing to add. The time the lock was last modified at
+/// is therefore the time a command last wrote for the session, which tells
+/// a session that is worked in from one that is over.
+///
 /// The lock keeps other processes out, not other isolates of the same
 /// process. Every call is synchronous for that reason: within one isolate
 /// nothing runs between the reading and the replacing.
@@ -44,10 +49,27 @@ final class SessionStore {
   /// file system may take for the same.
   static final _plainIdentifier = RegExp(r'^[a-z0-9_-]{1,64}$');
 
+  /// A name that stands for a session in the name of a file, as
+  /// [fileNameOf] gives it.
+  static const _fileName = '(?:s-[a-z0-9_-]{1,64}|h-[0-9a-f]{64})';
+
+  static final _aFileName = RegExp('^$_fileName\$');
+
+  /// The name of a file the store writes: a state, the lock of a state, or
+  /// a state that a write has not put in place yet, which is named after
+  /// the process that writes it.
+  static final _ownFile = RegExp(
+    '^($_fileName)\\.json(?:\\.lock|\\.[0-9]+\\.new)?\$',
+  );
+
   static const _encoder = JsonEncoder.withIndent('  ');
 
   /// What the name of a file that holds a state ends with.
   static const _extension = '.json';
+
+  /// What the name of the lock of a state ends with, after the name of the
+  /// state.
+  static const _lockExtension = '.lock';
 
   /// What is kept for [session]: nothing, for a session that nothing was
   /// written for.
@@ -74,9 +96,8 @@ final class SessionStore {
   ) {
     Directory(_directory).createSync(recursive: true);
     final state = _fileOf(session);
-    final lock = File('${state.path}.lock').openSync(mode: FileMode.write);
+    final lock = _lockOf(state);
     try {
-      lock.lockSync(FileLock.blockingExclusive);
       final current = _read(session);
       final next = change(current);
       if (identical(next, current)) return current;
@@ -91,6 +112,71 @@ final class SessionStore {
         rethrow;
       }
       return next;
+    } finally {
+      lock.closeSync();
+    }
+  }
+
+  /// Marks what is kept for [session] as written at [at], and changes
+  /// nothing of it. It is how a session that goes on from earlier work
+  /// says that it is worked in again, before it has anything to write.
+  /// Nothing is marked where nothing is kept for the session.
+  ///
+  /// Throws a [FileSystemException] when the time cannot be set.
+  void touch(String session, DateTime at) {
+    final state = _fileOf(session);
+    if (state.existsSync()) state.setLastModifiedSync(at);
+  }
+
+  /// Hands what is kept of the session that [name] stands for to [remove],
+  /// to be removed, unless a command writes for the session at this
+  /// moment. [name] is a name as [fileNameOf] gives it.
+  ///
+  /// [remove] runs while the lock of the session is held, so no command
+  /// writes for the session meanwhile. It removes the files of the session
+  /// and leaves the lock where it is, or finds that the session is to be
+  /// kept after all, and says whether it removed them. The lock is removed
+  /// here, after them, and a command that waited for it takes a new one.
+  ///
+  /// Returns whether the session was removed. It is not when another
+  /// process holds its lock, which is not waited for: [remove] is then
+  /// not called.
+  ///
+  /// Throws an [ArgumentError] when [name] is no name that stands for a
+  /// session, and a [FileSystemException] when the lock cannot be opened.
+  bool removeUnlessWritten(String name, bool Function() remove) {
+    if (!isFileName(name)) {
+      throw ArgumentError.value(
+        name,
+        'name',
+        'Not a name that stands for a session in the name of a file',
+      );
+    }
+    Directory(_directory).createSync(recursive: true);
+    final file = File(p.join(_directory, '$name$_extension$_lockExtension'));
+    // Opened as it is: emptying it would mark it as modified, as a write
+    // for the session does, and would take from it what says that it was
+    // removed.
+    final lock = file.openSync(mode: FileMode.append);
+    try {
+      try {
+        lock.lockSync();
+      } on FileSystemException {
+        return false;
+      }
+      // One that holds something was removed with its session already.
+      if (lock.lengthSync() != 0 || !remove()) return false;
+      try {
+        file.deleteSync();
+      } on FileSystemException {
+        // The lock stays, empty, and is as good as a new one.
+        return true;
+      }
+      // A command that opened the lock before it was removed, and waits
+      // for it, finds by this that it is no longer the lock of the
+      // session.
+      lock.writeByteSync(1);
+      return true;
     } finally {
       lock.closeSync();
     }
@@ -172,9 +258,47 @@ final class SessionStore {
       ? 's-$session'
       : 'h-${sha256.convert(utf8.encode(session))}';
 
+  /// Whether [name] is a name that stands for a session in the name of a
+  /// file, as [fileNameOf] gives it.
+  static bool isFileName(String name) => _aFileName.hasMatch(name);
+
+  /// The name that stands for a session in [file], the name of a file in
+  /// the directory of the store, or `null` where [file] is no name the
+  /// store gives a file. It gives three: the name of a state, of the lock
+  /// of a state, and of a state that a write has not put in place yet.
+  static String? sessionNameIn(String file) =>
+      _ownFile.firstMatch(file)?.group(1);
+
+  /// Whether [file], the name of a file of the store, is the name of a
+  /// lock.
+  static bool isLock(String file) => file.endsWith(_lockExtension);
+
   /// The file that holds the state of [session].
   File _fileOf(String session) =>
       File(p.join(_directory, '${fileNameOf(session)}$_extension'));
+
+  /// Opens the lock of the state in the file [state] and holds it: no
+  /// other process writes that state before the lock is closed.
+  ///
+  /// A lock that holds something is one that [removeUnlessWritten] removed
+  /// while this call waited for it. Its file is in the directory no
+  /// longer, and whoever comes next takes the lock in a new file, so this
+  /// call does as well.
+  static RandomAccessFile _lockOf(File state) {
+    while (true) {
+      final lock = File(
+        '${state.path}$_lockExtension',
+      ).openSync(mode: FileMode.write);
+      try {
+        lock.lockSync(FileLock.blockingExclusive);
+        if (lock.lengthSync() == 0) return lock;
+      } on Object {
+        lock.closeSync();
+        rethrow;
+      }
+      lock.closeSync();
+    }
+  }
 }
 
 /// What the per-session store keeps for one session: entries, each a JSON
