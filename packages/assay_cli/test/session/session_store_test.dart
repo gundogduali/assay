@@ -1,3 +1,6 @@
+@Tags(['processes'])
+library;
+
 import 'dart:io';
 
 import 'package:assay_cli/assay_cli.dart';

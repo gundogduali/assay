@@ -14,3 +14,8 @@ tags:
   #   dart test --tags end_to_end
   end_to_end:
     timeout: 10m
+  # The tests tagged `processes` start several Dart programs from source at
+  # the same time. On a machine that is busy, their start alone takes longer
+  # than the limit a test has by default.
+  processes:
+    timeout: 5m
