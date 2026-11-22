@@ -9,10 +9,12 @@ void main() {
   /// A violation that covers the word `dynamic` at [line]:[column].
   Matcher reportedAt(int line, int column) => isViolationOf(
     'avoid_dynamic',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + 'dynamic'.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + 'dynamic'.length,
+    ),
   );
 
   group('avoid_dynamic declares', () {

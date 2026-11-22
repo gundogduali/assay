@@ -8,10 +8,12 @@ void main() {
 
   Matcher reportedAt(int line, int column) => isViolationOf(
     'avoid_non_null_assertion',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + 1,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + 1,
+    ),
   );
 
   group('avoid_non_null_assertion declares', () {

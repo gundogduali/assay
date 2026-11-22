@@ -28,17 +28,19 @@ Never fail(String message) => throw message;
     rule,
     '$source$testApi',
     parameters: parameters,
-    path: 'test/source_test.dart',
+    placed: const Placed(path: 'test/source_test.dart'),
   );
 
   /// A violation that covers [text], which starts at [line]:[column] and
   /// stays on that line.
   Matcher reportedAt(int line, int column, String text) => isViolationOf(
     'test_requires_assertion',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + text.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + text.length,
+    ),
   );
 
   group('test_requires_assertion declares', () {

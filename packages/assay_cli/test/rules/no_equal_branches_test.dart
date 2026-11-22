@@ -10,10 +10,12 @@ void main() {
   /// stays on that line.
   Matcher reportedAt(int line, int column, String text) => isViolationOf(
     'no_equal_branches',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + text.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + text.length,
+    ),
   );
 
   group('no_equal_branches declares', () {
@@ -178,10 +180,12 @@ int height(bool tall) => tall
       expect(violations, [
         isViolationOf(
           'no_equal_branches',
-          startLine: 1,
-          startColumn: 26,
-          endLine: 3,
-          endColumn: 9,
+          const ViolationRange(
+            startLine: 1,
+            startColumn: 26,
+            endLine: 3,
+            endColumn: 9,
+          ),
         ),
       ]);
     });

@@ -11,10 +11,12 @@ void main() {
   /// parameter list of a closure, which starts at [line]:[column].
   Matcher reportedAt(int line, int column, String text) => isViolationOf(
     'max_cyclomatic_complexity',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + text.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + text.length,
+    ),
   );
 
   /// The violations of the rule in [source] when its limit is [max], and

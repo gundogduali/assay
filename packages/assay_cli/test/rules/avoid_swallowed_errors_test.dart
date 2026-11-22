@@ -10,10 +10,12 @@ void main() {
   /// [startColumn] up to, and not including, [endColumn].
   Matcher reportedAt(int line, int startColumn, int endColumn) => isViolationOf(
     'avoid_swallowed_errors',
-    startLine: line,
-    startColumn: startColumn,
-    endLine: line,
-    endColumn: endColumn,
+    ViolationRange(
+      startLine: line,
+      startColumn: startColumn,
+      endLine: line,
+      endColumn: endColumn,
+    ),
   );
 
   group('avoid_swallowed_errors declares', () {

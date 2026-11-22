@@ -31,10 +31,12 @@ void main() {
   /// [column] of line [line] of a source.
   Matcher reportedInSource(int line, int column, String name) => isViolationOf(
     'avoid_widget_returning_methods',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + name.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + name.length,
+    ),
   );
 
   /// A violation that covers [name], the name of a method, which starts at
@@ -374,7 +376,7 @@ class Label extends StatelessWidget {
 
   Widget _text() => const Widget();
 }
-''', usesFlutter: false);
+''', placed: const Placed(usesFlutter: false));
 
       expect(violations, isEmpty);
     });

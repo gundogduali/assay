@@ -10,10 +10,12 @@ void main() {
   /// The violation of a file, which is shown at the start of the file.
   final reportedAtStartOfFile = isViolationOf(
     'max_file_length',
-    startLine: 1,
-    startColumn: 1,
-    endLine: 1,
-    endColumn: 1,
+    const ViolationRange(
+      startLine: 1,
+      startColumn: 1,
+      endLine: 1,
+      endColumn: 1,
+    ),
   );
 
   /// A file of [count] lines, each a declaration.

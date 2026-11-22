@@ -17,17 +17,29 @@ import 'package:test/test.dart';
 
 import 'memory_project.dart';
 
+/// Where the harness places the source of a test: at which path of its
+/// in-memory project, and whether that project uses Flutter.
+final class Placed {
+  /// Creates the place at [path] of a project that uses Flutter as
+  /// [usesFlutter] says.
+  const Placed({this.path = 'lib/source.dart', this.usesFlutter});
+
+  /// Where the source is placed in the harness's in-memory project,
+  /// relative to its root; it is the file a violation carries.
+  final String path;
+
+  /// Whether the in-memory project uses Flutter, and so has the stand-in
+  /// packages among its packages. When it is `null`, the project of a rule
+  /// of Flutter scope uses Flutter and the project of any other rule does
+  /// not.
+  final bool? usesFlutter;
+}
+
 /// The violations of [rule] in [source], as assay's engine reports them.
 ///
 /// [parameters] are the rule parameters of the test, by name; a rule parameter
-/// that is not named has its default. [path] is where the source is placed in
-/// the harness's in-memory project, relative to its root; it is the file a
-/// violation carries. No path is excluded.
-///
-/// [usesFlutter] says whether the in-memory project uses Flutter, and so has
-/// the stand-in packages among its packages. Unless it is given, the project
-/// of a rule of Flutter scope uses Flutter and the project of any other rule
-/// does not.
+/// that is not named has its default. [placed] is where the source is placed:
+/// at `lib/source.dart` unless given. No path is excluded.
 ///
 /// Throws an [ArgumentError] when [parameters] names a rule parameter the
 /// rule does not have, or gives one a value of the wrong type. Throws
@@ -37,8 +49,7 @@ Future<List<ResultViolation>> violationsOf(
   Rule rule,
   String source, {
   Map<String, Object?> parameters = const {},
-  String path = 'lib/source.dart',
-  bool? usesFlutter,
+  Placed placed = const Placed(),
 }) async {
   final rules = RuleRegistry([rule]);
   // JSON is YAML, so the rule parameters are written as they are.
@@ -52,10 +63,10 @@ assay:
   rules:
     ${rule.name}: ${jsonEncode(parameters)}
 ''',
-      path: source,
+      placed.path: source,
     },
     rulesOn: [rule.name],
-    usesFlutter: usesFlutter ?? rule.scope == RuleScope.flutter,
+    usesFlutter: placed.usesFlutter ?? rule.scope == RuleScope.flutter,
   );
   try {
     final configuration = project.readConfiguration(rules);
@@ -80,26 +91,13 @@ assay:
   }
 }
 
-/// Matches a violation of the rule named [rule] that covers exactly the given
-/// range. Lines and columns are one-based; the end is the position directly
-/// after the last character.
-Matcher isViolationOf(
-  String rule, {
-  required int startLine,
-  required int startColumn,
-  required int endLine,
-  required int endColumn,
-}) {
-  final range = ViolationRange(
-    startLine: startLine,
-    startColumn: startColumn,
-    endLine: endLine,
-    endColumn: endColumn,
-  );
-  return isA<ResultViolation>()
-      .having((violation) => violation.rule, 'rule', rule)
-      .having((violation) => violation.range, 'range', range);
-}
+/// Matches a violation of the rule named [rule] that covers exactly
+/// [range]. Lines and columns are one-based; the end is the position
+/// directly after the last character.
+Matcher isViolationOf(String rule, ViolationRange range) =>
+    isA<ResultViolation>()
+        .having((violation) => violation.rule, 'rule', rule)
+        .having((violation) => violation.range, 'range', range);
 
 /// Thrown by [violationsOf] when the source of a test does not compile.
 final class SourceDoesNotCompile implements Exception {

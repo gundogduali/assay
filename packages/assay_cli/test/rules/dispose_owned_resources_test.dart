@@ -77,10 +77,12 @@ void main() {
   /// [line] of the members given to [stateWith].
   Matcher reportedAt(int line, int column, String name) => isViolationOf(
     'dispose_owned_resources',
-    startLine: linesBefore + line,
-    startColumn: column,
-    endLine: linesBefore + line,
-    endColumn: column + name.length,
+    ViolationRange(
+      startLine: linesBefore + line,
+      startColumn: column,
+      endLine: linesBefore + line,
+      endColumn: column + name.length,
+    ),
   );
 
   /// The violations of the rule in a State with the members [members],
@@ -526,7 +528,7 @@ class Clock extends State {
     timer = Timer(const Duration(seconds: 1), () {});
   }
 }
-''', usesFlutter: false);
+''', placed: const Placed(usesFlutter: false));
 
       expect(violations, isEmpty);
     });

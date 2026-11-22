@@ -10,10 +10,12 @@ void main() {
   /// [line]:[column].
   Matcher reportedAt(int line, int column, String text) => isViolationOf(
     'suppression_requires_justification',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + text.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + text.length,
+    ),
   );
 
   group('suppression_requires_justification declares', () {
@@ -332,7 +334,7 @@ int length(String? text) {
         parameters: {
           'exclude': ['lib/generated/**'],
         },
-        path: 'lib/generated/source.dart',
+        placed: const Placed(path: 'lib/generated/source.dart'),
       );
       final judged = await violationsOf(
         rule,

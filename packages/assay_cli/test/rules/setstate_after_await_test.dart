@@ -35,10 +35,12 @@ void main() {
   /// of the members given to [stateWith].
   Matcher reportedAt(int line, int column) => isViolationOf(
     'setstate_after_await',
-    startLine: linesBefore + line,
-    startColumn: column,
-    endLine: linesBefore + line,
-    endColumn: column + 'setState'.length,
+    ViolationRange(
+      startLine: linesBefore + line,
+      startColumn: column,
+      endLine: linesBefore + line,
+      endColumn: column + 'setState'.length,
+    ),
   );
 
   /// The violations of the rule in a State with the members [members].
@@ -326,10 +328,12 @@ mixin Refreshing<T extends StatefulWidget> on State<T> {
       expect(violations, [
         isViolationOf(
           'setstate_after_await',
-          startLine: 6,
-          startColumn: 5,
-          endLine: 6,
-          endColumn: 13,
+          const ViolationRange(
+            startLine: 6,
+            startColumn: 5,
+            endLine: 6,
+            endColumn: 13,
+          ),
         ),
       ]);
     });
@@ -615,7 +619,7 @@ class Counter extends State {
     setState(() => count = loaded);
   }
 }
-''', usesFlutter: false);
+''', placed: const Placed(usesFlutter: false));
 
       expect(violations, isEmpty);
     });

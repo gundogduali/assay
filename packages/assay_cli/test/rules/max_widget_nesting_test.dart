@@ -44,10 +44,12 @@ void main() {
   /// [screenThatBuilds].
   Matcher reportedAt(int line, int column, String text) => isViolationOf(
     'max_widget_nesting',
-    startLine: linesBefore + line,
-    startColumn: column,
-    endLine: linesBefore + line,
-    endColumn: column + text.length,
+    ViolationRange(
+      startLine: linesBefore + line,
+      startColumn: column,
+      endLine: linesBefore + line,
+      endColumn: column + text.length,
+    ),
   );
 
   /// The violations of the rule in a widget whose `build` holds
@@ -449,7 +451,7 @@ class Box extends Widget {
 Widget tree() => Box(child: Box(child: Box(child: Box())));
 ''',
         parameters: {'max': 1},
-        usesFlutter: false,
+        placed: const Placed(usesFlutter: false),
       );
 
       expect(violations, isEmpty);

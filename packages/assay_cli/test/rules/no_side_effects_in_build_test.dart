@@ -59,10 +59,12 @@ void main() {
   /// of a source.
   Matcher reportedInSource(int line, int column, String text) => isViolationOf(
     'no_side_effects_in_build',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + text.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + text.length,
+    ),
   );
 
   /// A violation that covers [text], which starts at [column] of line [line]
@@ -795,7 +797,7 @@ class Label extends StatelessWidget {
     return const Widget();
   }
 }
-''', usesFlutter: false);
+''', placed: const Placed(usesFlutter: false));
 
       expect(violations, isEmpty);
     });

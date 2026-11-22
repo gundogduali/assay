@@ -10,10 +10,12 @@ void main() {
   /// [line]:[column].
   Matcher reportedAt(int line, int column, String name) => isViolationOf(
     'avoid_global_mutable_state',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + name.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + name.length,
+    ),
   );
 
   group('avoid_global_mutable_state declares', () {

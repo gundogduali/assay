@@ -24,17 +24,22 @@ const Object isNotNull = 'isNotNull';
 
   /// The violations of the rule in [source], a file that has the stand-in
   /// for the test package below it.
-  Future<List<ResultViolation>> violationsIn(String source) =>
-      violationsOf(rule, '$source$testApi', path: 'test/source_test.dart');
+  Future<List<ResultViolation>> violationsIn(String source) => violationsOf(
+    rule,
+    '$source$testApi',
+    placed: const Placed(path: 'test/source_test.dart'),
+  );
 
   /// A violation that covers [text], which starts at [line]:[column] and
   /// stays on that line.
   Matcher reportedAt(int line, int column, String text) => isViolationOf(
     'no_trivial_assertion',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + text.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + text.length,
+    ),
   );
 
   group('no_trivial_assertion declares', () {

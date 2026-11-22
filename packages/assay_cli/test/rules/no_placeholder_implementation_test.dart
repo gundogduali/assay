@@ -10,10 +10,12 @@ void main() {
   /// stays on that line.
   Matcher reportedAt(int line, int column, String text) => isViolationOf(
     'no_placeholder_implementation',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + text.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + text.length,
+    ),
   );
 
   const thrown = 'throw UnimplementedError()';

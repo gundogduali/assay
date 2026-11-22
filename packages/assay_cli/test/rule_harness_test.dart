@@ -14,10 +14,12 @@ void target() {}
       expect(violations, [
         isViolationOf(
           'report_named_functions',
-          startLine: 1,
-          startColumn: 1,
-          endLine: 1,
-          endColumn: 17,
+          const ViolationRange(
+            startLine: 1,
+            startColumn: 1,
+            endLine: 1,
+            endColumn: 17,
+          ),
         ),
       ]);
     });
@@ -46,10 +48,12 @@ void other() {}
       expect(violations, [
         isViolationOf(
           'report_named_functions',
-          startLine: 3,
-          startColumn: 1,
-          endLine: 3,
-          endColumn: 16,
+          const ViolationRange(
+            startLine: 3,
+            startColumn: 1,
+            endLine: 3,
+            endColumn: 16,
+          ),
         ),
       ]);
     });
@@ -66,10 +70,12 @@ int untouched() => 0;
       expect(violations, [
         isViolationOf(
           'report_named_functions',
-          startLine: 3,
-          startColumn: 3,
-          endLine: 5,
-          endColumn: 4,
+          const ViolationRange(
+            startLine: 3,
+            startColumn: 3,
+            endLine: 5,
+            endColumn: 4,
+          ),
         ),
       ]);
     });
@@ -79,7 +85,7 @@ int untouched() => 0;
       final violations = await violationsOf(
         const ReportNamedFunctions(),
         'void target() {}\n',
-        path: 'lib/named.dart',
+        placed: const Placed(path: 'lib/named.dart'),
       );
 
       expect(violations, hasLength(1));
@@ -100,10 +106,12 @@ final text = 'one';
       expect(violations, [
         isViolationOf(
           'report_int_variables',
-          startLine: 1,
-          startColumn: 7,
-          endLine: 1,
-          endColumn: 12,
+          const ViolationRange(
+            startLine: 1,
+            startColumn: 7,
+            endLine: 1,
+            endColumn: 12,
+          ),
         ),
       ]);
     });
@@ -150,7 +158,7 @@ void target() {}
       final violations = await violationsOf(
         const ReportNamedFunctions(),
         'void target() {}\n',
-        path: 'lib/model.g.dart',
+        placed: const Placed(path: 'lib/model.g.dart'),
       );
 
       expect(violations, hasLength(1));

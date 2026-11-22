@@ -10,10 +10,12 @@ void main() {
   /// at [line]:[column].
   Matcher reportedAt(int line, int column, String comment) => isViolationOf(
     'no_commented_out_code',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + comment.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + comment.length,
+    ),
   );
 
   /// A violation that covers a comment of several lines, from
@@ -25,10 +27,12 @@ void main() {
     int endColumn,
   ) => isViolationOf(
     'no_commented_out_code',
-    startLine: startLine,
-    startColumn: startColumn,
-    endLine: endLine,
-    endColumn: endColumn,
+    ViolationRange(
+      startLine: startLine,
+      startColumn: startColumn,
+      endLine: endLine,
+      endColumn: endColumn,
+    ),
   );
 
   group('no_commented_out_code declares', () {

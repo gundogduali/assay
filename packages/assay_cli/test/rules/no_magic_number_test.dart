@@ -10,10 +10,12 @@ void main() {
   /// starts at [line]:[column].
   Matcher reportedAt(int line, int column, String number) => isViolationOf(
     'no_magic_number',
-    startLine: line,
-    startColumn: column,
-    endLine: line,
-    endColumn: column + number.length,
+    ViolationRange(
+      startLine: line,
+      startColumn: column,
+      endLine: line,
+      endColumn: column + number.length,
+    ),
   );
 
   group('no_magic_number declares', () {

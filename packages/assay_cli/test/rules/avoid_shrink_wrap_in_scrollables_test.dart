@@ -64,10 +64,12 @@ void main() {
   /// line [line] of the statements given to [screenThatBuilds].
   Matcher reportedAt(int line, int column) => isViolationOf(
     'avoid_shrink_wrap_in_scrollables',
-    startLine: linesBefore + line,
-    startColumn: column,
-    endLine: linesBefore + line,
-    endColumn: column + 'shrinkWrap: true'.length,
+    ViolationRange(
+      startLine: linesBefore + line,
+      startColumn: column,
+      endLine: linesBefore + line,
+      endColumn: column + 'shrinkWrap: true'.length,
+    ),
   );
 
   /// The violations of the rule in a widget whose `build` holds
@@ -461,7 +463,7 @@ class ListView extends Widget {
 }
 
 Widget tree() => ListView(children: [ListView(shrinkWrap: true)]);
-''', usesFlutter: false);
+''', placed: const Placed(usesFlutter: false));
 
       expect(violations, isEmpty);
     });
