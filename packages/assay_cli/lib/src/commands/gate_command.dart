@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:args/args.dart';
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/agents.dart';
@@ -305,8 +303,8 @@ final class GateCommand extends AssayCommand {
   /// none it can read. The next turn end then answers the same again.
   Future<void> _recordAnswered(GateRun run) async {
     try {
-      if (environment.out case final IOSink out) await out.flush();
-      run.recordAnswered();
+      // An answer that did not arrive was given to nobody.
+      if (await environment.out.delivered()) run.recordAnswered();
     } on Object catch (error) {
       environment.err.writeln(
         'assay gate: what the session was answered could not be recorded, '

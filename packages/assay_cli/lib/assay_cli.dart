@@ -25,6 +25,7 @@ export 'src/changes/placed_suppression.dart';
 export 'src/command_runner.dart';
 export 'src/commands/environment.dart';
 export 'src/commands/exit_codes.dart';
+export 'src/commands/program_output.dart';
 export 'src/commands/version_agreement.dart';
 export 'src/engine/engine.dart';
 export 'src/fingerprint/fingerprint.dart';

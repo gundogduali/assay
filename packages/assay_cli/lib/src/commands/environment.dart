@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
+import 'package:assay_cli/src/commands/program_output.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
 
 /// What a command is run with: where it runs, where it writes and what it
@@ -21,8 +22,8 @@ final class CommandEnvironment {
   /// limit.
   CommandEnvironment({
     required this.workingDirectory,
-    required this.out,
-    required this.err,
+    required StringSink out,
+    required StringSink err,
     this.outIsTerminal = false,
     this.noColour = false,
     RuleRegistry? rules,
@@ -31,18 +32,21 @@ final class CommandEnvironment {
     this.readInput = readStandardInput,
     Map<String, String>? variables,
     SecondEngine Function(RuleRegistry rules)? secondEngine,
-  }) : rules = rules ?? ruleRegistry,
+  }) : out = ProgramOutput(out),
+       err = ProgramOutput(err),
+       rules = rules ?? ruleRegistry,
        variables = variables ?? Platform.environment,
        secondEngine = secondEngine ?? _secondEngine;
 
   /// The directory the command runs in: the project root.
   final String workingDirectory;
 
-  /// Standard output.
-  final StringSink out;
+  /// Standard output. A write to it that fails, because what read it has
+  /// gone, ends nothing.
+  final ProgramOutput out;
 
-  /// Standard error.
-  final StringSink err;
+  /// Standard error, which a write that fails does not end either.
+  final ProgramOutput err;
 
   /// Whether standard output is a terminal that shows colour.
   final bool outIsTerminal;

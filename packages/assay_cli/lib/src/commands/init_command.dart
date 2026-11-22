@@ -30,6 +30,9 @@ import 'package:path/path.dart' as p;
 /// It exits with 0 when everything it was asked for was written or was
 /// there already, and with the code of a configuration or usage error when
 /// it refused something. A second run on the same project changes nothing.
+/// Where it wrote a file and standard output is closed, so that nobody was
+/// told, it names the file on standard error and exits with the code of a
+/// program that could not run.
 final class InitCommand extends AssayCommand {
   /// Creates the command.
   InitCommand(super.environment) {
@@ -109,6 +112,30 @@ final class InitCommand extends AssayCommand {
     );
     final files = [await _adopt(preset), if (withHooks) _wire(local: local)];
     _print(files, withHooks: withHooks);
+    return _exitCodeOf(files);
+  }
+
+  /// The exit code of a run that did with each file what [files] says and
+  /// has printed it.
+  ///
+  /// A file that was written and could not be reported, because standard
+  /// output is closed, is named on standard error, and the run ends as one
+  /// that could not run: it never ends as if all were said. What reads the
+  /// output of any other run may go without a word.
+  Future<int> _exitCodeOf(List<InitFileReport> files) async {
+    final written = [
+      for (final file in files)
+        if (file.outcome == InitOutcome.created ||
+            file.outcome == InitOutcome.changed)
+          '`${file.file}` was ${file.outcome.label}',
+    ];
+    if (written.isNotEmpty && !await environment.out.delivered()) {
+      environment.err.writeln(
+        'assay $name: ${written.join(' and ')}, and that could not be '
+        'reported: standard output is closed.',
+      );
+      return ExitCodes.couldNotRun;
+    }
     return files.any((file) => file.outcome == InitOutcome.refused)
         ? ExitCodes.configurationOrUsageError
         : ExitCodes.pass;
