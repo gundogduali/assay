@@ -31,6 +31,7 @@ export 'src/rules/avoid_late.dart';
 export 'src/rules/avoid_non_null_assertion.dart';
 export 'src/rules/avoid_swallowed_errors.dart';
 export 'src/rules/avoid_unused_parameters.dart';
+export 'src/rules/max_function_length.dart';
 export 'src/rules/no_commented_out_code.dart';
 export 'src/rules/no_equal_branches.dart';
 export 'src/rules/no_magic_number.dart';
