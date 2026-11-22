@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/version.dart';
 
 /// The SARIF reporter: a result as a document of the Static Analysis

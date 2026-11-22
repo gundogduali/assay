@@ -4,7 +4,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
 

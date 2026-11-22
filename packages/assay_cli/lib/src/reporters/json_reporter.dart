@@ -3,7 +3,12 @@ import 'dart:convert';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
+import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_baseline.dart';
+import 'package:assay_cli/src/result/result_configuration.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/version.dart';
 
 /// The JSON reporter: a result in assay's own result schema, for a tool to

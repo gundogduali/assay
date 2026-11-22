@@ -7,7 +7,7 @@ import 'package:analyzer/file_system/file_system.dart';
 import 'package:analyzer/file_system/overlay_file_system.dart';
 import 'package:analyzer/file_system/physical_file_system.dart';
 import 'package:assay/assay.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_file.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 

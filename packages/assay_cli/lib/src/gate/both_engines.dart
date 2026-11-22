@@ -2,6 +2,10 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_configuration.dart';
+import 'package:assay_cli/src/result/result_file.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
 import 'package:assay_cli/src/second_engine/second_engine_outcome.dart';
 

@@ -4,7 +4,12 @@ import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
+import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_baseline.dart';
+import 'package:assay_cli/src/result/result_file.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 
 /// The console reporter: a result as text for a person to read.
 ///

@@ -5,7 +5,9 @@ import 'package:assay_cli/src/gate/delivered_record.dart';
 import 'package:assay_cli/src/gate/gate_message_parts.dart';
 import 'package:assay_cli/src/gate/gate_message_sections.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/gate_details.dart';
+import 'package:assay_cli/src/result/result_file.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 
 /// Composes the message of the gate for an agent from [parts], and returns
 /// it with the session's record of what was delivered, brought up to date.

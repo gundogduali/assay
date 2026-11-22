@@ -1,7 +1,10 @@
 import 'dart:convert';
 
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_file.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';

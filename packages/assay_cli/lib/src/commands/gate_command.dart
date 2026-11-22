@@ -9,7 +9,7 @@ import 'package:assay_cli/src/gate/person_notice.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 
 /// `gate`: the gate, with both engines.
 ///

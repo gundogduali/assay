@@ -9,6 +9,8 @@ import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_baseline.dart';
+import 'package:assay_cli/src/result/result_configuration.dart';
 
 /// `check [paths…]`: judges the project, or the given paths, with assay's
 /// engine only: assay's rules, no SDK lints.

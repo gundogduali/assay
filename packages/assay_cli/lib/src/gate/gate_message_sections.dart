@@ -1,6 +1,6 @@
 import 'package:assay_cli/src/gate/delivered_record.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
 
 /// One part of the message between the head and the foot: a heading with
 /// the count of its items, and the items.

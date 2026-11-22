@@ -5,7 +5,8 @@ import 'package:assay_cli/src/changes/paths_on_disk.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:assay_cli/src/gate/changed_files_origin.dart';
 import 'package:assay_cli/src/project/project.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/gate_details.dart';
+import 'package:assay_cli/src/result/result_file.dart';
 import 'package:path/path.dart' as p;
 
 /// Why the gate does not judge a changed file that it need not judge.

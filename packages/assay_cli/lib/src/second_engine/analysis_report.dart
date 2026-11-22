@@ -5,7 +5,8 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/project/project.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_file.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
 
 /// The version of the report of the standard analysis command that is read.
 const _reportVersion = 1;

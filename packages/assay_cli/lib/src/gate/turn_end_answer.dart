@@ -9,6 +9,7 @@ import 'package:assay_cli/src/gate/person_notice.dart';
 import 'package:assay_cli/src/gate/told_record.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/session/hook_log.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 import 'package:crypto/crypto.dart';

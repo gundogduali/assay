@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:assay_cli/src/gate/gate_decision.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 import 'package:path/path.dart' as p;
 

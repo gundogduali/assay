@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_configuration.dart';
+import 'package:assay_cli/src/result/result_file.dart';
 import 'package:crypto/crypto.dart';
 
 /// The GitLab reporter: a result as a code quality report, which GitLab

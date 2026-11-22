@@ -1,5 +1,5 @@
 import 'package:assay/assay.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/gate_details.dart';
 
 /// The changes between two configurations of one project: what is in
 /// effect in [after] and was not in [before], each with its key, the value

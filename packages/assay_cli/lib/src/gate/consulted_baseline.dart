@@ -7,7 +7,7 @@ import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/gate_decision.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_baseline.dart';
 
 /// What the baseline of a project was before, and the name of the commit it
 /// was read at, or `null` where it was read at none.

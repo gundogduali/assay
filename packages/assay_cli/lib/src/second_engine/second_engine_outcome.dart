@@ -1,4 +1,5 @@
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_file.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:meta/meta.dart';
 
 /// What a call of the second engine ended in: a [SecondEngineResult], or a

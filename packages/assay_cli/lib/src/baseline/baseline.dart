@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
-import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_baseline.dart';
 import 'package:meta/meta.dart';
 
 /// The baseline of a project: the record of the violations the project
