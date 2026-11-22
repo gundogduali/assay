@@ -69,14 +69,17 @@ Provenance? _readProvenance(
   final map = files.readMap(path);
   if (map == null) return null;
   final fields = RecordFields(map, path, 'a provenance record', files.problem);
-  final writtenTask = fields.text('task');
-  final agent = fields.text('agent', form: _nameInDirectory);
-  final agentVersion = fields.text('agent_version');
-  final provider = fields.text('provider', form: _nameInDirectory);
-  final model = fields.text('model', form: _nameInDirectory);
-  final date = fields.date('date');
+  final written = (
+    task: fields.text('task'),
+    agent: fields.text('agent', form: _nameInDirectory),
+    agentVersion: fields.text('agent_version'),
+    provider: fields.text('provider', form: _nameInDirectory),
+    model: fields.text('model', form: _nameInDirectory),
+    date: fields.date('date'),
+  );
   fields.finish();
 
+  final writtenTask = written.task;
   if (writtenTask != null && writtenTask != task) {
     files.problem(
       path,
@@ -84,6 +87,7 @@ Provenance? _readProvenance(
       'corpus task `$task`.',
     );
   }
+  final (agent, model, date) = (written.agent, written.model, written.date);
   if (agent != null && model != null && date != null) {
     final start = '$agent-$model-$date-';
     if (!_isNamed(name, start)) {
@@ -94,26 +98,41 @@ Provenance? _readProvenance(
       );
     }
   }
-  return switch ((writtenTask, agent, agentVersion, provider, model, date)) {
-    (
-      final writtenTask?,
-      final agent?,
-      final agentVersion?,
-      final provider?,
-      final model?,
-      final date?,
-    ) =>
-      Provenance(
-        task: writtenTask,
-        agent: agent,
-        agentVersion: agentVersion,
-        provider: provider,
-        model: model,
-        date: date,
-      ),
-    _ => null,
-  };
+  return _whole(written);
 }
+
+/// The fields of a provenance record as they are written, each `null`
+/// where it is missing or wrong.
+typedef _WrittenProvenance = ({
+  String? task,
+  String? agent,
+  String? agentVersion,
+  String? provider,
+  String? model,
+  String? date,
+});
+
+/// The provenance record that [written] is, or `null` when one of its
+/// fields is missing or wrong.
+Provenance? _whole(_WrittenProvenance written) => switch (written) {
+  (
+    task: final task?,
+    agent: final agent?,
+    agentVersion: final agentVersion?,
+    provider: final provider?,
+    model: final model?,
+    date: final date?,
+  ) =>
+    Provenance(
+      task: task,
+      agent: agent,
+      agentVersion: agentVersion,
+      provider: provider,
+      model: model,
+      date: date,
+    ),
+  _ => null,
+};
 
 /// Whether [name], the name of the directory of a sample, is [start] with
 /// a running number from 1 after it.

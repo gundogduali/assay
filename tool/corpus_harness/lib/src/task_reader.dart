@@ -45,28 +45,32 @@ CorpusTask? _readTask(CorpusFiles files, String id, Set<int> numbers) {
     );
   }
 
-  return switch ((record, assignment)) {
-    (
+  return record == null || assignment == null
+      ? null
+      : _whole(id, record, assignment);
+}
+
+/// The corpus task of the directory named [id] that [record] is, with its
+/// [assignment], or `null` when a field of the record is missing or wrong.
+CorpusTask? _whole(String id, _TaskRecord record, String assignment) =>
+    switch (record) {
       (
         id: _?,
         number: final number?,
         title: final title?,
         kind: final kind?,
         hasStarter: final hasStarter?,
-      ),
-      final assignment?,
-    ) =>
-      CorpusTask(
-        id: id,
-        number: number,
-        title: title,
-        kind: kind,
-        hasStarter: hasStarter,
-        assignment: assignment,
-      ),
-    _ => null,
-  };
-}
+      ) =>
+        CorpusTask(
+          id: id,
+          number: number,
+          title: title,
+          kind: kind,
+          hasStarter: hasStarter,
+          assignment: assignment,
+        ),
+      _ => null,
+    };
 
 /// The fields of the record of a corpus task, each `null` where it is
 /// missing or wrong.
@@ -94,20 +98,7 @@ _TaskRecord? _readRecord(CorpusFiles files, String id, Set<int> numbers) {
   final kind = fields.oneOf('kind', TaskKind.values.asNameMap());
   final hasStarter = fields.boolean('starter');
   fields.finish();
-  if (!_identifier.hasMatch(id)) {
-    files.problem(
-      directory,
-      'The name of a task directory is in lower case, '
-      'with digits and single hyphens.',
-    );
-  }
-  if (writtenId != null && writtenId != id) {
-    files.problem(
-      path,
-      '`id` is `$writtenId`, and the directory is named '
-      '`$id`: they must be the same.',
-    );
-  }
+  _checkNames(files, id, writtenId);
   if (number != null && !numbers.add(number)) {
     files.problem(
       path,
@@ -122,4 +113,25 @@ _TaskRecord? _readRecord(CorpusFiles files, String id, Set<int> numbers) {
     kind: kind,
     hasStarter: hasStarter,
   );
+}
+
+/// Notes as a problem a directory of a corpus task whose name [id] is not
+/// in the form of an identifier, and an `id` of its record, [writtenId],
+/// that is not that name.
+void _checkNames(CorpusFiles files, String id, String? writtenId) {
+  final directory = '${CorpusLayout.tasks}/$id';
+  if (!_identifier.hasMatch(id)) {
+    files.problem(
+      directory,
+      'The name of a task directory is in lower case, '
+      'with digits and single hyphens.',
+    );
+  }
+  if (writtenId != null && writtenId != id) {
+    files.problem(
+      '$directory/${CorpusLayout.task}',
+      '`id` is `$writtenId`, and the directory is named '
+          '`$id`: they must be the same.',
+    );
+  }
 }

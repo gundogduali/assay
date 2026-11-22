@@ -33,18 +33,26 @@ DefectClasses? readDefectClasses(CorpusFiles files, List<String> ruleNames) {
     }
     ofRule[rule] = _classesNamedFor(rule, value, classes, files);
   }
-  if (rules != null) {
-    for (final rule in ruleNames) {
-      if (ofRule[rule]?.isEmpty ?? true) {
-        files.problem(
-          path,
-          'The rule `$rule` names no defect class it is '
-          'meant to catch.',
-        );
-      }
+  if (rules != null) _checkEveryRuleNamesOne(files, ruleNames, ofRule);
+  return DefectClasses(classes: classes, ofRule: ofRule);
+}
+
+/// Notes as a problem each of [ruleNames] for which [ofRule] holds no
+/// defect class.
+void _checkEveryRuleNamesOne(
+  CorpusFiles files,
+  List<String> ruleNames,
+  Map<String, List<String>> ofRule,
+) {
+  for (final rule in ruleNames) {
+    if (ofRule[rule]?.isEmpty ?? true) {
+      files.problem(
+        CorpusLayout.defectClasses,
+        'The rule `$rule` names no defect class it is '
+        'meant to catch.',
+      );
     }
   }
-  return DefectClasses(classes: classes, ofRule: ofRule);
 }
 
 /// The defect classes that [written] holds, the `classes` of the list of

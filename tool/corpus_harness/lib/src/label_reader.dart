@@ -56,6 +56,18 @@ List<DefectLabel>? readLabels(
   return complete == null || entries == null ? null : labels;
 }
 
+/// The fields of a label as they are written, each `null` where it is
+/// missing or wrong.
+typedef _WrittenLabel = ({
+  String? file,
+  int? startLine,
+  int? endLine,
+  String? defectClass,
+  String? note,
+  String? labelledBy,
+  String? labelledOn,
+});
+
 /// Reads the labels of one label file, each by itself.
 final class _LabelReader {
   _LabelReader(this._files, String directory, this._defectClasses)
@@ -87,39 +99,50 @@ final class _LabelReader {
       _files.problem,
       where: where,
     );
-    final file = entry.text('file');
-    final startLine = entry.integer('start_line');
-    final endLine = entry.integer('end_line');
-    final defectClass = entry.text('class');
-    final note = entry.text('note');
-    final labelledBy = entry.text('labelled_by');
-    final labelledOn = entry.date('labelled_on');
+    final written = (
+      file: entry.text('file'),
+      startLine: entry.integer('start_line'),
+      endLine: entry.integer('end_line'),
+      defectClass: entry.text('class'),
+      note: entry.text('note'),
+      labelledBy: entry.text('labelled_by'),
+      labelledOn: entry.date('labelled_on'),
+    );
     entry.finish();
 
-    final isOfTheList = _isOfTheList(defectClass, where);
-    final isInThePackage = _isInThePackage(file, startLine, endLine, where);
-    if (!isOfTheList || !isInThePackage) return null;
-    return switch ((file, startLine, endLine, defectClass, note)) {
-      (
-        final file?,
-        final startLine?,
-        final endLine?,
-        final defectClass?,
-        final note?,
-      )
-          when labelledBy != null && labelledOn != null =>
-        DefectLabel(
-          file: file,
-          startLine: startLine,
-          endLine: endLine,
-          defectClass: defectClass,
-          note: note,
-          labelledBy: labelledBy,
-          labelledOn: labelledOn,
-        ),
-      _ => null,
-    };
+    final isOfTheList = _isOfTheList(written.defectClass, where);
+    final isInThePackage = _isInThePackage(
+      written.file,
+      written.startLine,
+      written.endLine,
+      where,
+    );
+    return isOfTheList && isInThePackage ? _whole(written) : null;
   }
+
+  /// The label that [written] is, the fields of a label as they are
+  /// written, or `null` when one of them is missing or wrong.
+  static DefectLabel? _whole(_WrittenLabel written) => switch (written) {
+    (
+      file: final file?,
+      startLine: final startLine?,
+      endLine: final endLine?,
+      defectClass: final defectClass?,
+      note: final note?,
+      labelledBy: final labelledBy?,
+      labelledOn: final labelledOn?,
+    ) =>
+      DefectLabel(
+        file: file,
+        startLine: startLine,
+        endLine: endLine,
+        defectClass: defectClass,
+        note: note,
+        labelledBy: labelledBy,
+        labelledOn: labelledOn,
+      ),
+    _ => null,
+  };
 
   /// Whether [defectClass], which the label at [where] names, is a defect
   /// class of the list, as far as that can be told; a problem when it is
