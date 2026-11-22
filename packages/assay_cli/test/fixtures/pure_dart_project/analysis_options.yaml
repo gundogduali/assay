@@ -1,0 +1,3 @@
+# This fixture adopts the strict preset through its development variant,
+# which loads assay's plugin by path.
+include: ../../../../../development_variants/strict.yaml

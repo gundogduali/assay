@@ -1,0 +1,13 @@
+name: pure_dart_project
+description: >-
+  A fixture project that does not use Flutter and adopts the strict preset.
+  Its code has classes that are named like Flutter's and are not Flutter's,
+  and nothing that any rule or SDK lint of the preset reports.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

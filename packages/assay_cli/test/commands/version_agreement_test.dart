@@ -199,7 +199,8 @@ void main() {
   group('a project that resolves assay_lints and no assay package, as a '
       'project that adopts a preset does,', () {
     test('is what every fixture project of this package is: each depends '
-        'on assay_lints by path and on no other package of assay', () {
+        'on assay_lints by path and on no other package of assay, and '
+        'beyond it at most on a stand-in package', () {
       final fixtures = Directory(p.join(packageRoot(), 'test', 'fixtures'))
           .listSync()
           .whereType<Directory>()
@@ -218,7 +219,14 @@ void main() {
           }),
           reason: fixture.path,
         );
-        expect(pubspec, isNot(contains('dependencies')), reason: fixture.path);
+        // A fixture that uses Flutter takes its stand-in package by path.
+        expect(
+          (pubspec as YamlMap)['dependencies'] ?? const <String, Object?>{},
+          anyOf(isEmpty, {
+            'flutter': {'path': '../stand_in_packages/flutter'},
+          }),
+          reason: fixture.path,
+        );
         expect(
           pubspec,
           isNot(contains('dependency_overrides')),
@@ -240,7 +248,7 @@ void main() {
       expect(run.exitCode, 1);
       expect(run.out, contains('avoid_non_null_assertion'));
       expect(run.out, isNot(contains('onfiguration error')));
-      expect(run.out, startsWith('assay check * core * 5 rules * 1 file\n'));
+      expect(run.out, startsWith('assay check * core * 11 rules * 1 file\n'));
       expect(run.err, isEmpty);
     });
   });

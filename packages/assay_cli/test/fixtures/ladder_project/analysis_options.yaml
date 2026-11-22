@@ -1,0 +1,4 @@
+# This fixture adopts a preset through its development variant, which loads
+# assay's plugin by path. The one word after the last slash names the
+# preset: core, recommended or strict.
+include: ../../../../../development_variants/core.yaml

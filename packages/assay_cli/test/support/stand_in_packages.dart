@@ -5,9 +5,10 @@
 /// package's public interface that assay's rules look at, written for these
 /// tests. Each is a directory under `test/fixtures/stand_in_packages`, named
 /// like the package it stands for, with the libraries of the package below
-/// its `lib` directory at the paths the package itself has them at. The
-/// tests of the analyzer host read the same directory, so that both hosts
-/// resolve one source against the same declarations.
+/// its `lib` directory at the paths the package itself has them at, and a
+/// pubspec, by which a fixture project on disk takes the package by path.
+/// The tests of the analyzer host read the same directory, so that both
+/// hosts resolve one source against the same declarations.
 library;
 
 import 'dart:io';

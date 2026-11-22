@@ -101,7 +101,11 @@ void main() {
 
         for (final MapEntry(key: package, value: files)
             in standInPackages.entries) {
-          for (final file in files.keys) {
+          // A stand-in package has a pubspec besides its libraries, by
+          // which a fixture project on disk takes it by path.
+          for (final file in files.keys.where(
+            (file) => file.endsWith('.dart'),
+          )) {
             final path = host.convertPath(
               '${host.standInPackageRoot(package)}/$file',
             );

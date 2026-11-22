@@ -28,11 +28,16 @@ typedef AnalysisRun = ({int exitCode, List<String> diagnostics});
 
 /// What `check` gave in the fixture project named [fixture], run inside the
 /// test's own process.
-Future<CheckRun> checkFixture(String fixture) async {
+Future<CheckRun> checkFixture(String fixture) =>
+    checkProjectAt(fixtureProject(fixture));
+
+/// What `check` gave in the project at [root], run inside the test's own
+/// process.
+Future<CheckRun> checkProjectAt(String root) async {
   final out = StringBuffer();
   final exitCode = await runAssay(
     ['check', '--reporter', 'json'],
-    workingDirectory: fixtureProject(fixture),
+    workingDirectory: root,
     out: out,
     err: StringBuffer(),
   );
@@ -86,15 +91,16 @@ CheckRun _checkRun(int exitCode, String out) {
 }
 
 /// Resolves the packages of the fixture project named [fixture].
-Future<void> resolveFixture(String fixture) async {
+Future<void> resolveFixture(String fixture) =>
+    resolveProjectAt(fixtureProject(fixture));
+
+/// Resolves the packages of the project at [root], a fixture project or a
+/// copy of one.
+Future<void> resolveProjectAt(String root) async {
   // Every package a fixture needs is one the workspace itself resolved.
-  final resolution = await _dart([
-    'pub',
-    'get',
-    '--offline',
-  ], fixtureProject(fixture));
+  final resolution = await _dart(['pub', 'get', '--offline'], root);
   if (resolution.exitCode != 0) {
-    fail('The fixture $fixture did not resolve:\n${resolution.stderr}');
+    fail('The project at $root did not resolve:\n${resolution.stderr}');
   }
 }
 
@@ -115,8 +121,17 @@ Future<AnalysisRun> analyzeFixture(String fixture) async {
 Future<AnalysisRun> runAnalysisCommand(
   String fixture, {
   Map<String, String> environment = const {},
+}) => runAnalysisCommandAt(fixtureProject(fixture), environment: environment);
+
+/// What the real standard analysis command, `dart analyze`, gave in the
+/// project at [project], whose packages are resolved. [environment] is
+/// added to the environment the command runs in. The diagnostics name
+/// their files relative to [project], a diagnostic of an options file or
+/// of the pubspec among them.
+Future<AnalysisRun> runAnalysisCommandAt(
+  String project, {
+  Map<String, String> environment = const {},
 }) async {
-  final project = fixtureProject(fixture);
   final analysis = await _dart(
     ['analyze', '--format=json'],
     project,
@@ -127,7 +142,7 @@ Future<AnalysisRun> runAnalysisCommand(
   ).firstWhere((line) => line.startsWith('{'), orElse: () => '');
   if (report.isEmpty) {
     fail(
-      'The standard analysis command gave no report for $fixture:\n'
+      'The standard analysis command gave no report for $project:\n'
       '${analysis.stdout}\n${analysis.stderr}',
     );
   }

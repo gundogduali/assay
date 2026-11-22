@@ -1,0 +1,18 @@
+name: ladder_project
+description: >-
+  A fixture project that uses Flutter, through its stand-in package, and has
+  violations that each of the three presets adds to the one before it. It
+  adopts the core preset; the tests judge copies of it under each preset,
+  which differ in the one word of the include line.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    path: ../stand_in_packages/flutter
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

@@ -1,0 +1,8 @@
+name: flutter
+description: >-
+  A stand-in for Flutter: the declarations assay's rules look at, so that a
+  fixture project can use Flutter's types without the Flutter SDK.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
