@@ -32,6 +32,7 @@ export 'src/rules/avoid_non_null_assertion.dart';
 export 'src/rules/avoid_swallowed_errors.dart';
 export 'src/rules/avoid_unused_parameters.dart';
 export 'src/rules/max_cyclomatic_complexity.dart';
+export 'src/rules/max_file_length.dart';
 export 'src/rules/max_function_length.dart';
 export 'src/rules/max_nesting_depth.dart';
 export 'src/rules/max_parameters.dart';
