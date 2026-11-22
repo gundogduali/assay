@@ -34,7 +34,32 @@ final class GateReports {
       scope.key,
       if (session != null) SessionStore.fileNameOf(session),
     ].join('-');
-    return '$directory/$name.txt';
+    return '$directory/$name$_extension';
+  }
+
+  /// What the name of a report file begins with.
+  static const _prefix = 'gate-';
+
+  /// What the name of a report file ends with.
+  static const _extension = '.txt';
+
+  /// The name that stands for a session in [file], the name of a file in
+  /// [directory]: the session whose report of some scope the file is, as
+  /// [SessionStore.fileNameOf] names it. `null` where [file] is no report
+  /// of a session: the report of a judgement outside one is none, and
+  /// neither is a file that [pathOf] does not name.
+  static String? sessionNameIn(String file) {
+    if (!file.startsWith(_prefix) || !file.endsWith(_extension)) return null;
+    final named = file.substring(
+      _prefix.length,
+      file.length - _extension.length,
+    );
+    for (final scope in ResultScope.values) {
+      if (!named.startsWith('${scope.key}-')) continue;
+      final session = named.substring(scope.key.length + 1);
+      return SessionStore.isFileName(session) ? session : null;
+    }
+    return null;
   }
 
   /// Writes the full report of [outcome] to its report path, followed by

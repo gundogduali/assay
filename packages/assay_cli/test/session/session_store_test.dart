@@ -348,6 +348,188 @@ void main() {
     });
   });
 
+  group('the files of the per-session store', () {
+    test('are told by their names, each with the name that stands for its '
+        'session: the state, its lock, and a state that a write has not '
+        'put in place yet', () {
+      final root = _temporaryRoot();
+      const sessions = ['session-1', 'Session 1/../x', ''];
+      final store = SessionStore(root);
+      for (final session in sessions) {
+        store.update(session, (state) => state.withEntry('who', session));
+      }
+
+      final names = {
+        for (final file in _filesBelow(root))
+          p.posix.basename(file): SessionStore.sessionNameIn(
+            p.posix.basename(file),
+          ),
+      };
+
+      expect(names, hasLength(6));
+      expect(
+        names.values.toSet(),
+        sessions.map(SessionStore.fileNameOf).toSet(),
+      );
+      expect(names.keys.where(SessionStore.isLock), hasLength(3));
+      expect(SessionStore.sessionNameIn('s-other.json.123.new'), 's-other');
+      expect(SessionStore.isLock('s-other.json.123.new'), isFalse);
+    });
+
+    test('are no others: a name the store gives no file stands for no '
+        'session', () {
+      const others = [
+        's-a.json.bak',
+        's-a.json.lock.old',
+        's-a.json.new',
+        's-a.json.x1.new',
+        's-a.txt',
+        's-a',
+        'S-A.json',
+        's-.json',
+        's-a b.json',
+        'h-abc.json',
+        'a.json',
+        'x/s-a.json',
+        's-a.json\n',
+        '',
+      ];
+
+      for (final other in others) {
+        expect(SessionStore.sessionNameIn(other), isNull, reason: other);
+      }
+      expect(SessionStore.isFileName('s-a'), isTrue);
+      expect(SessionStore.isFileName('s-a.json'), isFalse);
+      expect(SessionStore.isFileName('../s-a'), isFalse);
+    });
+
+    test('say when a command last wrote for a session, also one that had '
+        'nothing to add: each write marks the lock as modified', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 'kept'));
+      final lock = File(
+        p.joinAll([
+          root,
+          ...p.posix.split(SessionStore.directory),
+          's-session-1.json.lock',
+        ]),
+      )..setLastModifiedSync(DateTime.utc(2020));
+
+      store.update('session-1', (state) => state);
+
+      expect(lock.lastModifiedSync().toUtc().year, greaterThan(2020));
+    }, testOn: '!windows');
+
+    test('are marked as written at a time without a change to the state, '
+        'and nothing is made for a session nothing is kept for', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 'kept'));
+      final file = File(
+        p.joinAll([
+          root,
+          ...p.posix.split(SessionStore.directory),
+          's-session-1.json',
+        ]),
+      );
+      final text = file.readAsStringSync();
+      final before = _filesBelow(root);
+
+      store
+        ..touch('session-1', DateTime.utc(2021, 3, 4, 5))
+        ..touch('never seen', DateTime.utc(2021, 3, 4, 5));
+
+      expect(file.lastModifiedSync().toUtc(), DateTime.utc(2021, 3, 4, 5));
+      expect(file.readAsStringSync(), text);
+      expect(_filesBelow(root), before);
+    });
+  });
+
+  group('removing a session from the per-session store', () {
+    /// The names of the files in the directory of the store of [root].
+    List<String> filesOf(String root) => [
+      for (final file in _filesBelow(root)) p.posix.basename(file),
+    ];
+
+    test('is left to the caller while the lock of the session is held, '
+        'and the lock goes after it when the caller removed the session', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 1))
+        ..update('session-2', (state) => state.withEntry('entry', 2));
+      final state = File(
+        p.joinAll([
+          root,
+          ...p.posix.split(SessionStore.directory),
+          's-session-1.json',
+        ]),
+      );
+      late List<String> during;
+
+      final removed = store.removeUnlessWritten('s-session-1', () {
+        state.deleteSync();
+        during = filesOf(root);
+        return true;
+      });
+
+      expect(removed, isTrue);
+      expect(during, [
+        's-session-1.json.lock',
+        's-session-2.json',
+        's-session-2.json.lock',
+      ]);
+      expect(filesOf(root), ['s-session-2.json', 's-session-2.json.lock']);
+      expect(store.read('session-1').isEmpty, isTrue);
+    });
+
+    test('keeps the lock where the caller finds that the session is to '
+        'be kept', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 1));
+      final before = filesOf(root);
+
+      final removed = store.removeUnlessWritten('s-session-1', () => false);
+
+      expect(removed, isFalse);
+      expect(filesOf(root), before);
+      expect(store.read('session-1')['entry'], 1);
+    });
+
+    test('leaves the store as good as before: the session is written for '
+        'anew', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 1))
+        ..removeUnlessWritten('s-session-1', () => true)
+        ..update('session-1', (state) => state.withEntry('again', 2));
+
+      expect(store.read('session-1')['again'], 2);
+      expect(filesOf(root), ['s-session-1.json', 's-session-1.json.lock']);
+    });
+
+    test('is refused for a name that stands for no session, so that '
+        'nothing outside the store is reached', () {
+      final root = _temporaryRoot();
+      final store = SessionStore(root)
+        ..update('session-1', (state) => state.withEntry('entry', 1));
+      final before = filesOf(root);
+      var called = false;
+
+      for (final name in ['session-1', '../s-session-1', 's-session-1.json']) {
+        expect(
+          () => store.removeUnlessWritten(name, () => called = true),
+          throwsArgumentError,
+          reason: name,
+        );
+      }
+
+      expect(called, isFalse);
+      expect(filesOf(root), before);
+    });
+  });
+
   group('the record of what was delivered, in the per-session store,', () {
     test('is empty for a session that nothing was delivered in', () {
       final store = SessionStore(_temporaryRoot());

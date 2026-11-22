@@ -117,6 +117,58 @@ void main() {
     });
   });
 
+  group('the session a report file is the full report of', () {
+    test('is told from the name of the file, by the name that stands for '
+        'the session in the per-session store, whatever the scope and the '
+        'identifier are', () {
+      const sessions = [
+        'abc123',
+        '0b5c8f6e-6d0f-4f43-9a55-0e7e2b0c6a11',
+        'A session/with spaces',
+        '../../outside',
+        'changed',
+        'gate-project',
+      ];
+
+      for (final session in sessions) {
+        for (final scope in ResultScope.values) {
+          final path = GateReports.pathOf(scope: scope, session: session);
+
+          expect(
+            GateReports.sessionNameIn(p.posix.basename(path)),
+            SessionStore.fileNameOf(session),
+            reason: path,
+          );
+        }
+      }
+    });
+
+    test('is none for the report of a judgement outside a session, and '
+        'none for a file the gate does not name so', () {
+      const others = [
+        'gate-changed-s-a.txt.bak',
+        'gate-changed-s-a.md',
+        'gate-unknown-s-a.txt',
+        'gate-changed-a.txt',
+        'gate-changed-s-A.txt',
+        'gate-changed-s-.txt',
+        'gate-changed-h-abc.txt',
+        'gate-changeds-a.txt',
+        'changed-s-a.txt',
+        's-a.json',
+        '',
+      ];
+
+      for (final scope in ResultScope.values) {
+        final path = GateReports.pathOf(scope: scope);
+        expect(GateReports.sessionNameIn(p.posix.basename(path)), isNull);
+      }
+      for (final other in others) {
+        expect(GateReports.sessionNameIn(other), isNull, reason: other);
+      }
+    });
+  });
+
   group('writing the full report', () {
     GateOutcome decided(String path, {List<ResultViolation>? violations}) =>
         decideGate(
