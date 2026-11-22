@@ -108,7 +108,7 @@ void main() {
       _record(
         root,
         p.join(root, 'lib', 'new.dart'),
-        const FileWritten(content: content, existedBefore: false),
+        const FileWritten(existedBefore: false),
       );
 
       final file = _ledgerOf(root).files.single;
@@ -126,7 +126,7 @@ void main() {
       _record(
         root,
         p.join(root, 'lib', 'a.dart'),
-        const FileWritten(content: _before, existedBefore: true),
+        const FileWritten(existedBefore: true),
       );
 
       final file = _ledgerOf(root).files.single;
@@ -182,8 +182,8 @@ void main() {
       }
     });
 
-    test('recovers the earlier content of an edit that replaced the text '
-        'everywhere, where it stood in one place', () {
+    test('recovers the earlier content of an edit that took a text out, '
+        'where what it put in stands in one place', () {
       final root = temporaryDirectory();
       writeFile(root, 'lib/a.dart', 'dynamic b;\n');
 
@@ -193,7 +193,6 @@ void main() {
         const TextReplaced(
           before: '// ignore: assay/avoid_dynamic\ndynamic b;\n',
           after: 'dynamic b;\n',
-          everywhere: true,
         ),
       );
 
@@ -239,7 +238,7 @@ int a(int? value) => value!; // ignore: assay/avoid_non_null_assertion
       _record(
         root,
         p.join(root, 'analysis_options.yaml'),
-        const FileWritten(content: '# ignore: nothing\n', existedBefore: true),
+        const FileWritten(existedBefore: true),
       );
       _record(
         root,
@@ -278,12 +277,7 @@ int a(int? value) => value!; // ignore: assay/avoid_non_null_assertion
       ).readAsStringSync();
 
       writeFile(root, 'lib/a.dart', 'int rewritten = 1;\n');
-      _record(
-        root,
-        path,
-        const FileWritten(content: 'int rewritten = 1;\n', existedBefore: true),
-        at: _later,
-      );
+      _record(root, path, const FileWritten(existedBefore: true), at: _later);
       _record(
         root,
         path,
@@ -319,10 +313,7 @@ int a(int? value) => value!; // ignore: assay/avoid_non_null_assertion
       writeFile(root, 'lib/src/a.dart', 'int a = 1;\n');
       writeFile(root, 'lib/src/b.dart', 'int b = 1;\n');
       writeFile(root, 'lib/src/c.dart', 'int c = 1;\n');
-      const written = FileWritten(
-        content: 'int a = 1;\n',
-        existedBefore: false,
-      );
+      const written = FileWritten(existedBefore: false);
 
       _record(root, p.join(root, 'lib', 'src', 'a.dart'), written);
       _record(root, p.join('lib', 'src', 'b.dart'), written);
@@ -343,10 +334,7 @@ int a(int? value) => value!; // ignore: assay/avoid_non_null_assertion
       final link = p.join(temporaryDirectory(), 'linked');
       Link(link).createSync(root);
       writeFile(root, 'lib/a.dart', 'int a = 1;\n');
-      const written = FileWritten(
-        content: 'int a = 1;\n',
-        existedBefore: false,
-      );
+      const written = FileWritten(existedBefore: false);
 
       _record(root, p.join(link, 'lib', 'a.dart'), written);
       _record(root, p.join(root, 'lib', 'a.dart'), written, at: _later);
@@ -363,10 +351,7 @@ int a(int? value) => value!; // ignore: assay/avoid_non_null_assertion
       final root = temporaryDirectory();
       final outside = temporaryDirectory();
       writeFile(outside, 'a.dart', 'int a = 1;\n');
-      const written = FileWritten(
-        content: 'int a = 1;\n',
-        existedBefore: false,
-      );
+      const written = FileWritten(existedBefore: false);
 
       _record(root, p.join(outside, 'a.dart'), written);
       _record(root, p.join('..', 'a.dart'), written);
@@ -386,10 +371,7 @@ int a(int? value) => value!; // ignore: assay/avoid_non_null_assertion
       writeFile(root, Baseline.fileName, baseline.toText());
       writeFile(root, 'lib/a.dart', 'int a = 1;\n');
       writeFile(root, 'lib/b.dart', 'int b = 1;\n');
-      const written = FileWritten(
-        content: 'int a = 1;\n',
-        existedBefore: false,
-      );
+      const written = FileWritten(existedBefore: false);
 
       _record(root, p.join(root, 'lib', 'a.dart'), written);
       writeFile(root, Baseline.fileName, Baseline.empty.toText());
@@ -409,10 +391,7 @@ int a(int? value) => value!; // ignore: assay/avoid_non_null_assertion
       final root = temporaryDirectory();
       writeFile(root, 'lib/a.dart', 'int a = 1;\n');
       writeFile(root, 'lib/b.dart', 'int b = 1;\n');
-      const written = FileWritten(
-        content: 'int a = 1;\n',
-        existedBefore: false,
-      );
+      const written = FileWritten(existedBefore: false);
       SessionStore(
         root,
       ).update(_session, DeliveredRecord(const ['delivered']).storedIn);
@@ -470,7 +449,7 @@ int a(int? value) => value!; // ignore: assay/avoid_non_null_assertion
         () => _record(
           root,
           p.join(root, 'lib', 'a.dart'),
-          const FileWritten(content: 'int a = 1;\n', existedBefore: false),
+          const FileWritten(existedBefore: false),
         ),
         throwsA(isA<SessionStoreException>()),
       );

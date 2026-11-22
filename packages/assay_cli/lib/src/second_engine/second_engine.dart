@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:analyzer/source/line_info.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -284,7 +285,7 @@ final class SecondEngine {
     } on ProcessException catch (exception) {
       throw _CommandFailed(
         'The standard analysis command could not be started with '
-        '`$dartExecutable`: ${_firstLineOf(exception.message)}',
+        '`$dartExecutable`: ${firstLineOf(exception.message)}',
       );
     } on FormatException catch (exception) {
       throw _CommandFailed.unreadable(exception);
@@ -293,7 +294,7 @@ final class SecondEngine {
     final report = LineSplitter.split(
       run.stdout,
     ).firstWhere((line) => line.startsWith('{'), orElse: () => '');
-    final said = _firstLineOf(run.stderr.isEmpty ? run.stdout : run.stderr);
+    final said = firstLineOf(run.stderr.isEmpty ? run.stdout : run.stderr);
     final ending = 'exit code ${run.exitCode}${said.isEmpty ? '' : ': $said'}';
     if (report.isEmpty) {
       throw _CommandFailed(
@@ -556,7 +557,7 @@ final class _CommandFailed implements Exception {
   _CommandFailed.unreadable(FormatException exception)
     : this(
         'The standard analysis command wrote a report that could not be '
-        'read: ${_firstLineOf(exception.message)}',
+        'read: ${firstLineOf(exception.message)}',
       );
 
   final String reason;
@@ -662,9 +663,3 @@ final class _Diagnostic {
     return byColumn != 0 ? byColumn : a.code.compareTo(b.code);
   }
 }
-
-/// The first line of [text] that is not blank, trimmed; empty when there is
-/// none.
-String _firstLineOf(String text) => LineSplitter.split(text)
-    .map((line) => line.trim())
-    .firstWhere((line) => line.isNotEmpty, orElse: () => '');

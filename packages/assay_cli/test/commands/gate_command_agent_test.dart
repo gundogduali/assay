@@ -47,10 +47,7 @@ void _touch(String root, String file, {String session = _session}) {
     touch: FileTouch(
       session: session,
       file: path,
-      change: FileWritten(
-        content: File(path).readAsStringSync(),
-        existedBefore: true,
-      ),
+      change: FileWritten(existedBefore: true),
     ),
     now: () => theDayOfTheGate,
     git: hermeticGit,

@@ -381,7 +381,7 @@ void main() {
         touch: FileTouch(
           session: _session,
           file: p.join(repository.root, 'lib', 'changing.dart'),
-          change: const FileWritten(content: assertion, existedBefore: true),
+          change: const FileWritten(existedBefore: true),
         ),
         now: () => theDayOfTheGate,
         git: const GitProgram(executable: 'no-such-git-program'),
@@ -429,10 +429,7 @@ void main() {
         touch: FileTouch(
           session: _session,
           file: p.join(repository.root, 'lib', 'clean.dart'),
-          change: const FileWritten(
-            content: 'int one() => 1;\n',
-            existedBefore: true,
-          ),
+          change: const FileWritten(existedBefore: true),
         ),
         now: () => theDayOfTheGate,
         git: hermeticGit,

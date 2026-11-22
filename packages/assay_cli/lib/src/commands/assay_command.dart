@@ -6,6 +6,7 @@ import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/commands/version_agreement.dart';
+import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
@@ -132,9 +133,8 @@ abstract class AssayCommand extends Command<int> {
       file.write(baseline);
       return null;
     } on FileSystemException catch (exception) {
-      final cause = exception.osError?.message ?? '';
       return 'assay could not write the baseline to `${Baseline.fileName}`: '
-          '${exception.message}${cause.isEmpty ? '' : ' ($cause)'}.';
+          '${fileErrorText(exception)}.';
     }
   }
 
@@ -167,10 +167,9 @@ abstract class AssayCommand extends Command<int> {
           ..parent.createSync(recursive: true)
           ..writeAsStringSync(report);
       } on FileSystemException catch (exception) {
-        final cause = exception.osError?.message ?? '';
         failures.add(
           'assay could not write the report to `$file`: '
-          '${exception.message}${cause.isEmpty ? '' : ' ($cause)'}.',
+          '${fileErrorText(exception)}.',
         );
       }
     }

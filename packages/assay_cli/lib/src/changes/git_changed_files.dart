@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
+import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/session/session_base.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
@@ -408,7 +409,7 @@ final class _Git {
     final why = run == null
         ? 'it could not be started'
         : 'it ended with the exit code ${run.exitCode}'
-              '${_firstLineOf(_decoded(run.stderr))}';
+              '${_said(_decoded(run.stderr))}';
     throw GitFailure(
       'The changed files cannot be read from git: '
       '`$_executable ${arguments.join(' ')}` in `$_directory` did not run '
@@ -441,9 +442,11 @@ final class _Git {
     _ => '',
   };
 
-  static String _firstLineOf(String text) {
-    final line = const LineSplitter().convert(text.trim()).firstOrNull;
-    return line == null ? '' : ' and said: $line';
+  /// What git said when it failed, as the end of a sentence: the first
+  /// line of [text], or nothing where it said nothing.
+  static String _said(String text) {
+    final line = firstLineOf(text);
+    return line.isEmpty ? '' : ' and said: $line';
   }
 }
 

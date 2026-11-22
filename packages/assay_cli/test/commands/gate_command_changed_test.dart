@@ -49,10 +49,7 @@ void _touch(
     touch: FileTouch(
       session: session,
       file: path,
-      change: FileWritten(
-        content: File(path).readAsStringSync(),
-        existedBefore: true,
-      ),
+      change: FileWritten(existedBefore: true),
     ),
     now: () => at ?? theDayOfTheGate,
     git: hermeticGit,

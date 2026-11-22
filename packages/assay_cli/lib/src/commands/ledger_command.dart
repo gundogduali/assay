@@ -2,10 +2,9 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
-import 'package:assay_cli/src/agent_adapters/claude_code_after_edit.dart';
+import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
-import 'package:assay_cli/src/ledger/file_touch.dart';
 import 'package:assay_cli/src/ledger/ledger_record.dart';
 import 'package:path/path.dart' as p;
 
@@ -49,15 +48,9 @@ final class _RecordCommand extends Command<int> {
       agentOption,
       help: 'The agent whose hook input is read from standard input.',
       valueHelp: 'agent',
-      allowed: _readers.keys,
+      allowed: agentAdapters.keys,
     );
   }
-
-  /// By the name of an agent, what reads the input its hook after an edit
-  /// hands over.
-  static const _readers = <String, FileTouch? Function(String input)>{
-    'claude-code': claudeCodeFileTouch,
-  };
 
   final CommandEnvironment _environment;
 
@@ -75,8 +68,8 @@ final class _RecordCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final reader = _readers[argResults?.option(agentOption)];
-    if (reader == null) {
+    final adapter = agentAdapters[argResults?.option(agentOption)];
+    if (adapter == null) {
       usageException('`ledger record` needs `--$agentOption`.');
     }
     if (argResults?.rest case [final first, ...]) {
@@ -85,7 +78,7 @@ final class _RecordCommand extends Command<int> {
       );
     }
     try {
-      final touch = reader(await _environment.readInput());
+      final touch = adapter.readFileTouch(await _environment.readInput());
       if (touch == null) return ExitCodes.pass;
       recordFileTouch(
         projectRoot: _environment.workingDirectory,

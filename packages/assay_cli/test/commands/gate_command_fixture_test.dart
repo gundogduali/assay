@@ -128,7 +128,7 @@ void _agentWrites(String root, String file, String content) {
     touch: FileTouch(
       session: _session,
       file: p.join(root, p.joinAll(p.posix.split(file))),
-      change: FileWritten(content: content, existedBefore: existedBefore),
+      change: FileWritten(existedBefore: existedBefore),
     ),
     now: () => theDayOfTheGate,
     git: hermeticGit,

@@ -87,11 +87,7 @@ void _agentEdits(
 void _agentWrites(String root, String file, String content) {
   final existedBefore = File(_absolute(root, file)).existsSync();
   writeFile(root, file, content);
-  _record(
-    root,
-    file,
-    FileWritten(content: content, existedBefore: existedBefore),
-  );
+  _record(root, file, FileWritten(existedBefore: existedBefore));
 }
 
 /// A git that writes the arguments of each call as a line to the file

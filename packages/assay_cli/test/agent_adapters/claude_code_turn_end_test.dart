@@ -234,33 +234,28 @@ void main() {
   });
 
   group("what Claude Code's hook input at turn end says", () {
-    test('the session, the directory the agent works in, and that the '
-        'agent is not continuing because of an earlier block', () {
+    test('the session whose turn ends', () {
       final turnEnd = _adapter.readTurnEnd(_hookInput());
 
       expect(turnEnd.session, 'abc123');
-      expect(turnEnd.workingDirectory, '/work/project');
-      expect(turnEnd.alreadyContinuing, isFalse);
     });
 
-    test('that the agent is already continuing because of an earlier '
-        'block', () {
+    test('the same whether or not the agent is already continuing because '
+        'of an earlier block: the gate judges on every call', () {
       final turnEnd = _adapter.readTurnEnd(
         _hookInput({'stop_hook_active': true}),
       );
 
-      expect(turnEnd.alreadyContinuing, isTrue);
+      expect(turnEnd.session, 'abc123');
     });
 
     test('is read without the fields the judgement does not need: the '
-        'directory and whether the agent is continuing', () {
+        'directory the agent works in and whether it is continuing', () {
       final turnEnd = _adapter.readTurnEnd(
         jsonEncode({'session_id': 'abc123', 'hook_event_name': 'Stop'}),
       );
 
       expect(turnEnd.session, 'abc123');
-      expect(turnEnd.workingDirectory, isNull);
-      expect(turnEnd.alreadyContinuing, isFalse);
     });
 
     test('is malformed when it is not a JSON object', () {

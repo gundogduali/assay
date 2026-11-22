@@ -1,6 +1,6 @@
 import 'package:args/args.dart';
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
-import 'package:assay_cli/src/agent_adapters/claude_code_turn_end.dart';
+import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
@@ -65,7 +65,7 @@ final class GateCommand extends AssayCommand {
           'are judged, and the agent is answered in the protocol of its '
           'hooks.',
       valueHelp: 'agent',
-      allowed: _adapters.keys,
+      allowed: agentAdapters.keys,
     );
     addReporterOption();
   }
@@ -73,11 +73,6 @@ final class GateCommand extends AssayCommand {
   static const _scopeOption = 'scope';
 
   static const _sessionOption = 'session';
-
-  /// By the name of an agent, its agent adapter.
-  static const _adapters = <String, AgentAdapter>{
-    ClaudeCodeAdapter.name: ClaudeCodeAdapter(),
-  };
 
   @override
   String get name => Gate.command;
@@ -94,7 +89,7 @@ final class GateCommand extends AssayCommand {
     if (arguments.rest case [final first, ...]) {
       usageException('`$name` takes no argument, and was given `$first`.');
     }
-    if (_adapters[arguments.option(agentOption)] case final adapter?) {
+    if (agentAdapters[arguments.option(agentOption)] case final adapter?) {
       return _runAsHook(adapter, arguments);
     }
     final targets = reportTargets;

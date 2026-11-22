@@ -8,6 +8,7 @@ import 'package:assay_cli/src/changes/new_suppressions.dart';
 import 'package:assay_cli/src/changes/paths_on_disk.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:assay_cli/src/engine/engine.dart';
+import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
 import 'package:assay_cli/src/gate/gate_decision.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
@@ -499,10 +500,9 @@ final class Gate {
         ].join('\n'),
       );
     } on FileSystemException catch (exception) {
-      final cause = exception.osError?.message ?? '';
       reportFailure =
           'assay could not write the full report to `${outcome.reportPath}`: '
-          '${exception.message}${cause.isEmpty ? '' : ' ($cause)'}.';
+          '${fileErrorText(exception)}.';
     }
     return GateRun(
       outcome: outcome,

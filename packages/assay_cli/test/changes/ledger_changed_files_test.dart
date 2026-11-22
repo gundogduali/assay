@@ -32,7 +32,7 @@ void main() {
         'whatever kind, in the order of their paths, and those that are '
         'gone are named apart', () {
       final root = temporaryDirectory();
-      const written = FileWritten(content: 'a text\n', existedBefore: false);
+      const written = FileWritten(existedBefore: false);
       for (final file in [
         'lib/b.dart',
         'lib/a.dart',
@@ -110,16 +110,8 @@ void main() {
       final root = temporaryDirectory();
       writeFile(root, 'lib/new.dart', 'int n = 1;\n');
       writeFile(root, 'lib/over.dart', 'int o = 1;\n');
-      _record(
-        root,
-        'lib/new.dart',
-        const FileWritten(content: 'int n = 1;\n', existedBefore: false),
-      );
-      _record(
-        root,
-        'lib/over.dart',
-        const FileWritten(content: 'int o = 1;\n', existedBefore: true),
-      );
+      _record(root, 'lib/new.dart', const FileWritten(existedBefore: false));
+      _record(root, 'lib/over.dart', const FileWritten(existedBefore: true));
       final source = _sourceOf(root);
 
       expect(source.beforeStateOf('lib/new.dart'), const NoBeforeState());
@@ -158,11 +150,7 @@ void main() {
       final baseline = Baseline(entries: [entryOf(file: 'lib/a.dart')]);
       writeFile(root, Baseline.fileName, baseline.toText());
       writeFile(root, 'lib/a.dart', 'int a = 1;\n');
-      _record(
-        root,
-        'lib/a.dart',
-        const FileWritten(content: 'int a = 1;\n', existedBefore: true),
-      );
+      _record(root, 'lib/a.dart', const FileWritten(existedBefore: true));
       writeFile(
         root,
         Baseline.fileName,
@@ -221,7 +209,7 @@ void main() {
       final root = temporaryDirectory();
       writeFile(root, 'lib/a.dart', 'int a = 1;\n');
       writeFile(root, 'lib/b.dart', 'int b = 1;\n');
-      const written = FileWritten(content: 'a text\n', existedBefore: false);
+      const written = FileWritten(existedBefore: false);
       _record(root, 'lib/a.dart', written);
       final source = _sourceOf(root);
 

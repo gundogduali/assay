@@ -47,15 +47,10 @@ sealed class FileChange {
 
 /// The agent replaced a text in a file that existed: an edit. With both
 /// texts the content before the edit can be recovered from the file as it
-/// is afterwards.
+/// is afterwards, where the text that was put in stands in one place.
 final class TextReplaced extends FileChange {
-  /// Creates the edit that put [after] where [before] stood: in one place,
-  /// or [everywhere] it stood.
-  const TextReplaced({
-    required this.before,
-    required this.after,
-    this.everywhere = false,
-  });
+  /// Creates the edit that put [after] where [before] stood.
+  const TextReplaced({required this.before, required this.after});
 
   /// The text that stood in the file.
   final String before;
@@ -63,35 +58,25 @@ final class TextReplaced extends FileChange {
   /// The text that stands there now.
   final String after;
 
-  /// Whether every place [before] stood in was replaced, and not one.
-  final bool everywhere;
-
   @override
   bool operator ==(Object other) =>
-      other is TextReplaced &&
-      other.before == before &&
-      other.after == after &&
-      other.everywhere == everywhere;
+      other is TextReplaced && other.before == before && other.after == after;
 
   @override
-  int get hashCode => Object.hash(before, after, everywhere);
+  int get hashCode => Object.hash(before, after);
 
   @override
   String toString() =>
-      'TextReplaced(${before.length} characters with ${after.length}'
-      '${everywhere ? ', everywhere' : ''})';
+      'TextReplaced(${before.length} characters with ${after.length})';
 }
 
 /// The agent wrote the whole content of a file: a new file, or a full
-/// overwrite of one that existed. What an overwritten file held before is
-/// not carried.
+/// overwrite of one that existed. What the file holds now is in the file,
+/// and what an overwritten file held before is not carried.
 final class FileWritten extends FileChange {
-  /// Creates the write of [content] to a file that existed before or did
-  /// not, as [existedBefore] says.
-  const FileWritten({required this.content, required this.existedBefore});
-
-  /// What the file holds now.
-  final String content;
+  /// Creates the write to a file that existed before or did not, as
+  /// [existedBefore] says.
+  const FileWritten({required this.existedBefore});
 
   /// Whether there was such a file before the write. Where the agent does
   /// not say, it is `true`: that claims nothing of what the file held.
@@ -99,15 +84,12 @@ final class FileWritten extends FileChange {
 
   @override
   bool operator ==(Object other) =>
-      other is FileWritten &&
-      other.content == content &&
-      other.existedBefore == existedBefore;
+      other is FileWritten && other.existedBefore == existedBefore;
 
   @override
-  int get hashCode => Object.hash(content, existedBefore);
+  int get hashCode => existedBefore.hashCode;
 
   @override
   String toString() =>
-      'FileWritten(${content.length} characters, '
-      '${existedBefore ? 'over a file' : 'a new file'})';
+      'FileWritten(${existedBefore ? 'over a file' : 'a new file'})';
 }

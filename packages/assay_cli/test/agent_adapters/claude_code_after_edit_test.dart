@@ -30,7 +30,7 @@ void main() {
   group("what Claude Code's hook input after a tool ran says of a touch", () {
     test('for an edit: the session, the file, and the text that was '
         'replaced with the text that replaced it', () {
-      final touch = claudeCodeFileTouch(
+      final touch = const ClaudeCodeAdapter().readFileTouch(
         _hookInput('Edit', {
           'file_path': '/work/project/lib/a.dart',
           'old_string': 'int a = 1;',
@@ -49,9 +49,9 @@ void main() {
       );
     });
 
-    test('for an edit of every place the text stood in: that it was '
-        'replaced everywhere', () {
-      final touch = claudeCodeFileTouch(
+    test('for an edit of every place the text stood in: the two texts '
+        'alike, since where a text was put is told from the file', () {
+      final touch = const ClaudeCodeAdapter().readFileTouch(
         _hookInput('Edit', {
           'file_path': '/work/project/lib/a.dart',
           'old_string': 'a',
@@ -60,14 +60,11 @@ void main() {
         }),
       );
 
-      expect(
-        touch?.change,
-        const TextReplaced(before: 'a', after: 'b', everywhere: true),
-      );
+      expect(touch?.change, const TextReplaced(before: 'a', after: 'b'));
     });
 
     test('for an edit that does not say where it replaced: one place', () {
-      final touch = claudeCodeFileTouch(
+      final touch = const ClaudeCodeAdapter().readFileTouch(
         _hookInput('Edit', {
           'file_path': '/work/project/lib/a.dart',
           'old_string': 'a',
@@ -78,9 +75,9 @@ void main() {
       expect(touch?.change, const TextReplaced(before: 'a', after: 'b'));
     });
 
-    test('for a write of a new file: the content, and that the file did '
-        'not exist before', () {
-      final touch = claudeCodeFileTouch(
+    test('for a write of a new file: that the file did not exist '
+        'before', () {
+      final touch = const ClaudeCodeAdapter().readFileTouch(
         _hookInput(
           'Write',
           {'file_path': '/work/project/lib/new.dart', 'content': 'int n = 1;'},
@@ -96,14 +93,13 @@ void main() {
         const FileTouch(
           session: 'abc123',
           file: '/work/project/lib/new.dart',
-          change: FileWritten(content: 'int n = 1;', existedBefore: false),
+          change: FileWritten(existedBefore: false),
         ),
       );
     });
 
-    test('for a full overwrite: the content, and that the file existed '
-        'before', () {
-      final touch = claudeCodeFileTouch(
+    test('for a full overwrite: that the file existed before', () {
+      final touch = const ClaudeCodeAdapter().readFileTouch(
         _hookInput(
           'Write',
           {'file_path': '/work/project/lib/a.dart', 'content': 'int a = 3;'},
@@ -114,16 +110,13 @@ void main() {
         ),
       );
 
-      expect(
-        touch?.change,
-        const FileWritten(content: 'int a = 3;', existedBefore: true),
-      );
+      expect(touch?.change, const FileWritten(existedBefore: true));
     });
 
     test('for a write that does not say whether it created the file: that '
         'the file existed before, which claims nothing of what it held', () {
       for (final toolResponse in [null, 'written', <String, Object?>{}]) {
-        final touch = claudeCodeFileTouch(
+        final touch = const ClaudeCodeAdapter().readFileTouch(
           _hookInput('Write', {
             'file_path': '/work/project/lib/a.dart',
             'content': 'int a = 3;',
@@ -132,10 +125,27 @@ void main() {
 
         expect(
           touch?.change,
-          const FileWritten(content: 'int a = 3;', existedBefore: true),
+          const FileWritten(existedBefore: true),
           reason: 'the answer of the tool: $toolResponse',
         );
       }
+    });
+
+    test('for a write whose input does not name the content: a touch all '
+        'the same, since what was written is read from the file and not '
+        'from the input', () {
+      final touch = const ClaudeCodeAdapter().readFileTouch(
+        _hookInput('Write', {'file_path': '/work/project/lib/a.dart'}),
+      );
+
+      expect(
+        touch,
+        const FileTouch(
+          session: 'abc123',
+          file: '/work/project/lib/a.dart',
+          change: FileWritten(existedBefore: true),
+        ),
+      );
     });
 
     test('nothing for a tool that is not known to write a file', () {
@@ -146,7 +156,7 @@ void main() {
         'mcp__files__write',
       ]) {
         expect(
-          claudeCodeFileTouch(
+          const ClaudeCodeAdapter().readFileTouch(
             _hookInput(tool, {'file_path': '/work/project/lib/a.dart'}),
           ),
           isNull,
@@ -186,9 +196,7 @@ void main() {
           ...edit,
           'new_string': 1,
         }),
-        'a write with no content': _hookInput('Write', {
-          'file_path': '/work/project/lib/a.dart',
-        }),
+        'a write with no file': _hookInput('Write', {'content': 'int a = 1;'}),
         // Before the tool ran the file does not hold the edit yet.
         'another event': _hookInput(
           'Edit',
@@ -199,7 +207,7 @@ void main() {
 
       for (final MapEntry(key: what, value: input) in malformed.entries) {
         expect(
-          () => claudeCodeFileTouch(input),
+          () => const ClaudeCodeAdapter().readFileTouch(input),
           throwsFormatException,
           reason: what,
         );
