@@ -58,7 +58,7 @@ final class TestRequiresAssertion extends Rule {
   /// The rule parameter that names what counts as an assertion.
   static const assertionPatterns = StringListRuleParameter(
     name: 'assertion_patterns',
-    defaultValue: ['expect*', 'verify*', 'assert*', 'fail'],
+    defaultValue: ['expect*', 'verify*', 'assert*', 'check*', 'fail'],
     description:
         'The names whose call in the body of a test counts as an assertion. '
         'A * stands for any run of characters, also for none. The leading '

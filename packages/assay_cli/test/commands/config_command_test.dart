@@ -107,7 +107,7 @@ Rules  [11 on * 0 off * 13 not in the rule map]
   + test_requires_assertion             blocking
       exclude: []  (default)
       test_functions: ["test","testWidgets"]  (default)
-      assertion_patterns: ["expect*","verify*","assert*","fail"]  (default)
+      assertion_patterns: ["expect*","verify*","assert*","check*","fail"]  (default)
   + no_trivial_assertion                blocking
       exclude: []  (default)
   + setstate_after_await                blocking

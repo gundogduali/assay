@@ -187,22 +187,22 @@ void pong(int count) {
       await expectViolations(
         '''
 void main() {
-  void check(int value) {
+  void weigh(int value) {
     print(value);
   }
 
   test('by a local function', () {
-    check(1);
+    weigh(1);
   });
   test('by a static method', () {
-    Probe.check(1);
+    Probe.weigh(1);
   });
   test('by a method', () {
     Probe().confirm(1);
   });
 }
 
-void check(int value) {
+void weigh(int value) {
   expect(value, 1);
 }
 
@@ -211,7 +211,7 @@ void confirm(int value) {
 }
 
 class Probe {
-  static void check(int value) => print(value);
+  static void weigh(int value) => print(value);
 
   void confirm(int value) => print(value);
 }
@@ -249,14 +249,14 @@ void failFast() {}
 void main() {
   test('holds the words', () {
     _unexpected();
-    check_expect();
+    note_expect();
     _re_verify();
   });
 }
 
 void _unexpected() {}
 
-void check_expect() {}
+void note_expect() {}
 
 void _re_verify() {}
 ''',
@@ -392,6 +392,28 @@ Future<void> pump(Object tester) async {}
 ''', const []);
     });
 
+    test('a test that asserts with check, on what it returns, or with a '
+        'helper whose name starts with it', () async {
+      await expectViolations('''
+void main() {
+  test('adds', () {
+    check(1 + 1).equals(2);
+  });
+  test('totals', () {
+    checkTotals([1, 2]);
+  });
+}
+
+class Subject<T> {
+  void equals(T other) {}
+}
+
+Subject<T> check<T>(T value) => Subject<T>();
+
+void checkTotals(List<int> values) {}
+''', const []);
+    });
+
     test('a test whose assertion stands in a loop, in a callback or in a '
         'local function of its body', () async {
       await expectViolations('''
@@ -506,7 +528,7 @@ void main() {
   }
 
   test('by a function', () {
-    checkIsThree(3);
+    isThree(3);
   });
   test('by a local function of main', () {
     isOne(1);
@@ -525,7 +547,7 @@ void main() {
   });
 }
 
-void checkIsThree(int value) {
+void isThree(int value) {
   expect(value, 3);
 }
 
@@ -608,21 +630,21 @@ class Probe {
 void main() {
   test('by the type above it', () {
     final Base probe = Sub();
-    probe.check(1);
+    probe.settle(1);
   });
   test('by no type', () {
     final dynamic probe = Sub();
-    probe.check(1);
+    probe.settle(1);
   });
 }
 
 class Base {
-  void check(int value) {}
+  void settle(int value) {}
 }
 
 class Sub extends Base {
   @override
-  void check(int value) => expect(value, 1);
+  void settle(int value) => expect(value, 1);
 }
 ''', const []);
     });
