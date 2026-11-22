@@ -40,8 +40,7 @@ Map<String, Map<String, List<String>>> _toRemove({
         (name: name, modified: modified),
     ],
     current: current,
-    now: _now,
-    retention: retention,
+    overSince: _now.subtract(retention),
   ))
     session.name: {'store': session.inStore, 'reports': session.reports},
 };

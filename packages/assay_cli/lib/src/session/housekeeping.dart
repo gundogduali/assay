@@ -46,8 +46,8 @@ final class SessionFiles {
 }
 
 /// The sessions whose files housekeeping removes, in the order of their
-/// names: those that were last written longer than [retention] before
-/// [now].
+/// names: those that were last written before the moment [overSince],
+/// which is the retention before now.
 ///
 /// [store] is the listing of the directory of the per-session store and
 /// [reports] the listing of the directory of the full reports. A session
@@ -65,8 +65,7 @@ List<SessionFiles> sessionsToRemove({
   required Iterable<ListedFile> store,
   required Iterable<ListedFile> reports,
   required String current,
-  required DateTime now,
-  Duration retention = sessionRetention,
+  required DateTime overSince,
 }) {
   final sessions = <String, _Kept>{};
   for (final file in store) {
@@ -83,7 +82,7 @@ List<SessionFiles> sessionsToRemove({
   final old = [
     for (final session in sessions.entries)
       if (session.value.lastWritten case final last?
-          when _isOlderThan(retention, last, now))
+          when last.isBefore(overSince))
         session,
   ]..sort((a, b) => a.key.compareTo(b.key));
   return [
@@ -95,10 +94,6 @@ List<SessionFiles> sessionsToRemove({
       ),
   ];
 }
-
-/// Whether [modified] lies more than [retention] before [now].
-bool _isOlderThan(Duration retention, DateTime modified, DateTime now) =>
-    now.difference(modified) > retention;
 
 /// The files of one session as the listings give them, and the time the
 /// youngest of them was last modified at.
@@ -146,6 +141,7 @@ void keepHouse({
   Duration retention = sessionRetention,
 }) {
   final sessions = SessionStore(projectRoot);
+  final overSince = now.subtract(retention);
   _unlessItFails(() => sessions.touch(current, now));
   final store = _path(projectRoot, SessionStore.directory);
   final reports = _path(projectRoot, GateReports.directory);
@@ -156,8 +152,7 @@ void keepHouse({
       store: inStore,
       reports: ofReports,
       current: current,
-      now: now,
-      retention: retention,
+      overSince: overSince,
     );
     for (final session in over) {
       final files = [
@@ -167,7 +162,7 @@ void keepHouse({
       _unlessItFails(
         () => sessions.removeUnlessWritten(session.name, () {
           // Written since the directories were listed: it is not over.
-          if (!files.every((file) => _isStillOld(file, now, retention))) {
+          if (!files.every((file) => _isStillOld(file, overSince))) {
             return false;
           }
           for (final file in files) {
@@ -210,12 +205,12 @@ List<ListedFile>? _listing(String directory) {
   ];
 }
 
-/// Whether the file at [path] is gone, or was last modified more than
-/// [retention] before [now].
-bool _isStillOld(String path, DateTime now, Duration retention) {
+/// Whether the file at [path] is gone, or was last modified before
+/// [overSince].
+bool _isStillOld(String path, DateTime overSince) {
   final stat = FileStat.statSync(path);
   return stat.type == FileSystemEntityType.notFound ||
-      _isOlderThan(retention, stat.modified, now);
+      stat.modified.isBefore(overSince);
 }
 
 /// Does [action], and passes over what the file system refuses of it.
