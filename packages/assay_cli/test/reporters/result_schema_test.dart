@@ -237,8 +237,18 @@ void main() {
     });
 
     test('holds every field of schema version 1 that a document may not '
-        'leave out, but for the fields no command fills yet', () {
-      final written = _placesIn(_written(resultWithEverything())).toSet();
+        'leave out, the fields of a configuration change in a result of the '
+        'gate, which alone finds one', () {
+      final written = {
+        ..._placesIn(_written(resultWithEverything())),
+        ..._placesIn(
+          _written(
+            decideGate(
+              gateInput(configurationChanges: const [ruleSwitchedOff]),
+            ).result,
+          ),
+        ),
+      };
       final owed = {
         for (final MapEntry(key: field, value: said)
             in _fieldsOfVersion1.entries)
@@ -248,11 +258,8 @@ void main() {
             field,
       };
 
-      expect(owed.difference(written), {
-        'configurationChanges[].key',
-        'configurationChanges[].before',
-        'configurationChanges[].after',
-      });
+      expect(owed, contains('configurationChanges[].key'));
+      expect(owed.difference(written), isEmpty);
     });
   });
 

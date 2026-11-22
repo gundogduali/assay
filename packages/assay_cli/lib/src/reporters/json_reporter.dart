@@ -109,8 +109,12 @@ final class JsonReporter implements Reporter {
           'new': result.isNew(recorded),
         },
     ],
-    // No result lists the configuration changes yet.
-    'configurationChanges': const <Object?>[],
+    // Only the gate finds a configuration change.
+    'configurationChanges': [
+      for (final change
+          in result.gate?.configurationChanges ?? const <ConfigurationChange>[])
+        {'key': change.key, 'before': change.before, 'after': change.after},
+    ],
     if (result.baseline case final baseline?)
       'baseline': {
         'file': baseline.file,

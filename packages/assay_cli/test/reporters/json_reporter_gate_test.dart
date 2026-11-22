@@ -115,6 +115,43 @@ void main() {
       expect(written['summary'], containsPair('newSuppressions', 1));
     });
 
+    test('lists the configuration changes of the change, each with its key '
+        'and its value before and after, and none where there is none', () {
+      final changed = _decoded(
+        decideGate(
+          gateInput(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            configurationChanges: const [
+              ruleSwitchedOff,
+              ConfigurationChange(
+                key: 'assay.exclude',
+                before: ['**/*.g.dart'],
+                after: ['**/*.g.dart', 'lib/legacy/**'],
+              ),
+              ConfigurationChange(key: 'preset', before: null, after: 'core'),
+            ],
+          ),
+        ).result,
+      );
+
+      expect(changed['configurationChanges'], [
+        {
+          'key': 'assay.rules.avoid_dynamic.enabled',
+          'before': true,
+          'after': false,
+        },
+        {
+          'key': 'assay.exclude',
+          'before': ['**/*.g.dart'],
+          'after': ['**/*.g.dart', 'lib/legacy/**'],
+        },
+        {'key': 'preset', 'before': null, 'after': 'core'},
+      ]);
+      expect(changed['verdict'], 'pass');
+      expect(written['configurationChanges'], isEmpty);
+    });
+
     test('carries the message with whether it is to be handed over, and '
         'the path of the full report, after the other fields', () {
       expect(written['message'], {
