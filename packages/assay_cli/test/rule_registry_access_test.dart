@@ -19,9 +19,11 @@ void main() {
 
     await runAssay(
       ['config'],
-      workingDirectory: fixtureProject('clean_project'),
-      out: out,
-      err: StringBuffer(),
+      CommandEnvironment(
+        workingDirectory: fixtureProject('clean_project'),
+        out: out,
+        err: StringBuffer(),
+      ),
     );
 
     for (final rule in ruleRegistry.rules) {

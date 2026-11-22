@@ -940,20 +940,22 @@ Baseline  [2 entries]
       final root = await _projectWithLegacy();
       final exitCode = await runAssay(
         ['session', 'start', '--agent', 'claude-code'],
-        workingDirectory: root,
-        out: StringBuffer(),
-        err: StringBuffer(),
-        now: () => theDayOfTheGate,
-        git: hermeticGit,
-        readInput: () async => jsonEncode({
-          'session_id': _session,
-          'transcript_path': '/Users/someone/.claude/projects/p/s.jsonl',
-          'cwd': root,
-          'permission_mode': 'default',
-          'hook_event_name': 'SessionStart',
-          'source': 'startup',
-          'model': 'a-model',
-        }),
+        CommandEnvironment(
+          workingDirectory: root,
+          out: StringBuffer(),
+          err: StringBuffer(),
+          now: () => theDayOfTheGate,
+          git: hermeticGit,
+          readInput: () async => jsonEncode({
+            'session_id': _session,
+            'transcript_path': '/Users/someone/.claude/projects/p/s.jsonl',
+            'cwd': root,
+            'permission_mode': 'default',
+            'hook_event_name': 'SessionStart',
+            'source': 'startup',
+            'model': 'a-model',
+          }),
+        ),
       );
       expect(exitCode, 0);
       return root;

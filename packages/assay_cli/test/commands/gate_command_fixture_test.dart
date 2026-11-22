@@ -497,28 +497,7 @@ void main() {
       final root = await _copyOfFixture();
       final sessionStart = await runAssay(
         ['session', 'start', '--agent', 'claude-code'],
-        workingDirectory: root,
-        out: StringBuffer(),
-        err: StringBuffer(),
-        now: () => theDayOfTheGate,
-        git: hermeticGit,
-        readInput: () async => jsonEncode({
-          'session_id': _session,
-          'transcript_path': '/Users/someone/.claude/projects/p/s.jsonl',
-          'cwd': root,
-          'permission_mode': 'default',
-          'hook_event_name': 'SessionStart',
-          'source': 'startup',
-          'model': 'a-model',
-        }),
-      );
-      expect(sessionStart, 0);
-      Future<void> agentWrites(String content) async {
-        final file = p.join(root, 'lib', 'feature.dart');
-        final existedBefore = File(file).existsSync();
-        writeFile(root, 'lib/feature.dart', content);
-        final afterEdit = await runAssay(
-          ['ledger', 'record', '--agent', 'claude-code'],
+        CommandEnvironment(
           workingDirectory: root,
           out: StringBuffer(),
           err: StringBuffer(),
@@ -529,16 +508,41 @@ void main() {
             'transcript_path': '/Users/someone/.claude/projects/p/s.jsonl',
             'cwd': root,
             'permission_mode': 'default',
-            'hook_event_name': 'PostToolUse',
-            'tool_name': 'Write',
-            'tool_input': {'file_path': file, 'content': content},
-            'tool_response': {
-              'filePath': file,
-              'type': existedBefore ? 'update' : 'create',
-            },
-            'tool_use_id': 'toolu_01ABC123',
-            'duration_ms': 12,
+            'hook_event_name': 'SessionStart',
+            'source': 'startup',
+            'model': 'a-model',
           }),
+        ),
+      );
+      expect(sessionStart, 0);
+      Future<void> agentWrites(String content) async {
+        final file = p.join(root, 'lib', 'feature.dart');
+        final existedBefore = File(file).existsSync();
+        writeFile(root, 'lib/feature.dart', content);
+        final afterEdit = await runAssay(
+          ['ledger', 'record', '--agent', 'claude-code'],
+          CommandEnvironment(
+            workingDirectory: root,
+            out: StringBuffer(),
+            err: StringBuffer(),
+            now: () => theDayOfTheGate,
+            git: hermeticGit,
+            readInput: () async => jsonEncode({
+              'session_id': _session,
+              'transcript_path': '/Users/someone/.claude/projects/p/s.jsonl',
+              'cwd': root,
+              'permission_mode': 'default',
+              'hook_event_name': 'PostToolUse',
+              'tool_name': 'Write',
+              'tool_input': {'file_path': file, 'content': content},
+              'tool_response': {
+                'filePath': file,
+                'type': existedBefore ? 'update' : 'create',
+              },
+              'tool_use_id': 'toolu_01ABC123',
+              'duration_ms': 12,
+            }),
+          ),
         );
         expect(afterEdit, 0);
       }

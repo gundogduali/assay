@@ -220,11 +220,13 @@ void main() {
         final err = StringBuffer();
         final exitCode = await runAssay(
           [...command, '--agent', 'claude-code'],
-          workingDirectory: project,
-          out: out,
-          err: err,
-          git: hermeticGit,
-          readInput: () async => jsonEncode({'session_id': 's1', ...input}),
+          CommandEnvironment(
+            workingDirectory: project,
+            out: out,
+            err: err,
+            git: hermeticGit,
+            readInput: () async => jsonEncode({'session_id': 's1', ...input}),
+          ),
         );
 
         expect(exitCode, 0, reason: '$command');
@@ -522,9 +524,7 @@ Future<_Run> _run(List<String> arguments, String workingDirectory) async {
   final err = StringBuffer();
   final exitCode = await runAssay(
     arguments,
-    workingDirectory: workingDirectory,
-    out: out,
-    err: err,
+    CommandEnvironment(workingDirectory: workingDirectory, out: out, err: err),
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }

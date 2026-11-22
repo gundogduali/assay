@@ -1,10 +1,6 @@
-import 'dart:io';
-
 import 'package:args/command_runner.dart';
-import 'package:assay/assay.dart';
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/agents.dart';
-import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/commands/baseline_command.dart';
 import 'package:assay_cli/src/commands/check_command.dart';
 import 'package:assay_cli/src/commands/config_command.dart';
@@ -16,22 +12,9 @@ import 'package:assay_cli/src/commands/ledger_command.dart';
 import 'package:assay_cli/src/commands/session_command.dart';
 import 'package:assay_cli/src/gate/gate.dart';
 import 'package:assay_cli/src/gate/person_notice.dart';
-import 'package:assay_cli/src/second_engine/second_engine.dart';
 
-/// Runs the command-line program with [arguments] and returns its exit code.
-///
-/// [workingDirectory] is the directory the program runs in, which is the
-/// project root. The program writes to [out] and [err]; [outIsTerminal] says
-/// whether [out] is a terminal that shows colour, and [noColour] whether the
-/// environment variable `NO_COLOR` asks for no colour. [rules] are the rules
-/// it judges with: assay's rule registry unless given. [now] gives the
-/// moment a growth record of the baseline is dated with, and a session is
-/// first observed at: the clock of the machine unless given. [git] is how
-/// git is run, and [readInput] reads standard input to its end, which a
-/// command does that a hook of an agent starts: the standard input of the
-/// program unless given. [secondEngine] makes the second engine of the
-/// gate for the rules it is given: the standard analysis command with its
-/// time limit unless given.
+/// Runs the command-line program with [arguments] in [environment] and
+/// returns its exit code.
 ///
 /// The exit code is the one of the command. It is 2 when the program was
 /// used wrongly and 3 when it could not run. Started by a hook of an agent,
@@ -40,32 +23,10 @@ import 'package:assay_cli/src/second_engine/second_engine.dart';
 /// turn-end hook of an agent assay has an agent adapter for answers as
 /// that adapter answers when the gate could not run.
 Future<int> runAssay(
-  List<String> arguments, {
-  required String workingDirectory,
-  required StringSink out,
-  required StringSink err,
-  bool outIsTerminal = false,
-  bool noColour = false,
-  RuleRegistry? rules,
-  DateTime Function()? now,
-  GitProgram git = const GitProgram(),
-  Future<String> Function() readInput = readStandardInput,
-  Map<String, String>? environmentVariables,
-  SecondEngine Function(RuleRegistry rules)? secondEngine,
-}) async {
-  final environment = CommandEnvironment(
-    workingDirectory: workingDirectory,
-    out: out,
-    err: err,
-    outIsTerminal: outIsTerminal,
-    noColour: noColour,
-    rules: rules ?? ruleRegistry,
-    now: now ?? DateTime.now,
-    git: git,
-    readInput: readInput,
-    variables: environmentVariables ?? Platform.environment,
-    secondEngine: secondEngine,
-  );
+  List<String> arguments,
+  CommandEnvironment environment,
+) async {
+  final CommandEnvironment(:out, :err) = environment;
   try {
     return await _Runner(environment).run(arguments) ?? ExitCodes.pass;
   } on UsageException catch (exception) {

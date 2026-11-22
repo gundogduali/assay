@@ -1035,11 +1035,13 @@ Future<_Run> _run(
   final err = StringBuffer();
   final exitCode = await runAssay(
     arguments,
-    workingDirectory: workingDirectory,
-    out: out,
-    err: err,
-    outIsTerminal: outIsTerminal,
-    noColour: noColour,
+    CommandEnvironment(
+      workingDirectory: workingDirectory,
+      out: out,
+      err: err,
+      outIsTerminal: outIsTerminal,
+      noColour: noColour,
+    ),
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }

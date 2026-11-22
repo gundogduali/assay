@@ -106,10 +106,12 @@ Future<_Run> _init(
   final err = StringBuffer();
   final exitCode = await runAssay(
     ['init', ...arguments],
-    workingDirectory: root,
-    out: out,
-    err: err,
-    environmentVariables: environment,
+    CommandEnvironment(
+      workingDirectory: root,
+      out: out,
+      err: err,
+      variables: environment,
+    ),
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }
@@ -377,18 +379,20 @@ ok 2 files changed.
         final err = StringBuffer();
         final exitCode = await runAssay(
           command,
-          workingDirectory: root,
-          out: out,
-          err: err,
-          git: hermeticGit,
-          readInput: () async => jsonEncode({
-            'session_id': 'abc123',
-            'cwd': root,
-            ...?inputs[command.first],
-          }),
-          secondEngine: (rules) => SecondEngine(
-            rules: rules,
-            run: RecordedRuns(stdout: reportOf(const [])).run,
+          CommandEnvironment(
+            workingDirectory: root,
+            out: out,
+            err: err,
+            git: hermeticGit,
+            readInput: () async => jsonEncode({
+              'session_id': 'abc123',
+              'cwd': root,
+              ...?inputs[command.first],
+            }),
+            secondEngine: (rules) => SecondEngine(
+              rules: rules,
+              run: RecordedRuns(stdout: reportOf(const [])).run,
+            ),
           ),
         );
 

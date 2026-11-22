@@ -7,11 +7,13 @@ import 'package:assay_cli/assay_cli.dart';
 Future<void> main(List<String> arguments) async {
   exitCode = await runAssay(
     arguments,
-    workingDirectory: Directory.current.path,
-    out: stdout,
-    err: stderr,
-    outIsTerminal: stdout.hasTerminal && stdout.supportsAnsiEscapes,
-    // The convention of https://no-color.org: set to anything but nothing.
-    noColour: Platform.environment['NO_COLOR']?.isNotEmpty ?? false,
+    CommandEnvironment(
+      workingDirectory: Directory.current.path,
+      out: stdout,
+      err: stderr,
+      outIsTerminal: stdout.hasTerminal && stdout.supportsAnsiEscapes,
+      // The convention of https://no-color.org: set to anything but nothing.
+      noColour: Platform.environment['NO_COLOR']?.isNotEmpty ?? false,
+    ),
   );
 }

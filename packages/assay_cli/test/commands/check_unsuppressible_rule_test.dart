@@ -22,9 +22,11 @@ void main() {
     final err = StringBuffer();
     final exitCode = await runAssay(
       ['check', ...arguments],
-      workingDirectory: fixtureProject('unsuppressible_project'),
-      out: out,
-      err: err,
+      CommandEnvironment(
+        workingDirectory: fixtureProject('unsuppressible_project'),
+        out: out,
+        err: err,
+      ),
     );
     return (exitCode: exitCode, out: '$out', err: '$err');
   }

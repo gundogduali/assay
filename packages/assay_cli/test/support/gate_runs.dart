@@ -97,14 +97,16 @@ Future<({int exitCode, String out, String err})> runProgram(
   final answered = analysis ?? RecordedRuns(stdout: reportOf(const []));
   final exitCode = await runAssay(
     arguments,
-    workingDirectory: root,
-    out: out,
-    err: err,
-    now: () => now ?? theDayOfTheGate,
-    git: hermeticGit,
-    secondEngine:
-        secondEngine ??
-        (rules) => SecondEngine(rules: rules, run: answered.run),
+    CommandEnvironment(
+      workingDirectory: root,
+      out: out,
+      err: err,
+      now: () => now ?? theDayOfTheGate,
+      git: hermeticGit,
+      secondEngine:
+          secondEngine ??
+          (rules) => SecondEngine(rules: rules, run: answered.run),
+    ),
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }
@@ -132,16 +134,18 @@ Future<GateRunOutcome> runGate(
   final answered = analysis ?? RecordedRuns(stdout: reportOf(const []));
   final exitCode = await runAssay(
     ['gate', ...arguments],
-    workingDirectory: root,
-    out: out,
-    err: err,
-    rules: rules,
-    now: () => now ?? theDayOfTheGate,
-    git: git ?? hermeticGit,
-    readInput: () async => input,
-    secondEngine:
-        secondEngine ??
-        (rules) => SecondEngine(rules: rules, run: answered.run),
+    CommandEnvironment(
+      workingDirectory: root,
+      out: out,
+      err: err,
+      rules: rules,
+      now: () => now ?? theDayOfTheGate,
+      git: git ?? hermeticGit,
+      readInput: () async => input,
+      secondEngine:
+          secondEngine ??
+          (rules) => SecondEngine(rules: rules, run: answered.run),
+    ),
   );
   final text = '$out';
   return (

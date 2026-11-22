@@ -37,9 +37,11 @@ void main() {
 
       await runAssay(
         ['check'],
-        workingDirectory: fixtureProject('switched_off_project'),
-        out: out,
-        err: StringBuffer(),
+        CommandEnvironment(
+          workingDirectory: fixtureProject('switched_off_project'),
+          out: out,
+          err: StringBuffer(),
+        ),
       );
 
       expect(

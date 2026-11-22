@@ -10,20 +10,30 @@ import 'package:assay_cli/src/second_engine/second_engine.dart';
 /// environment variables it was started with and the second engine of the
 /// gate.
 final class CommandEnvironment {
-  /// Creates the environment of one run of the command-line program.
-  const CommandEnvironment({
+  /// Creates the environment of one run of the command-line program in
+  /// [workingDirectory], which writes to [out] and [err].
+  ///
+  /// Unless given, [out] is no terminal and nothing asks for no colour,
+  /// the [rules] are assay's rule registry, [now] is the clock of the
+  /// machine, [git] is the git on the path, [readInput] reads the standard
+  /// input of the program, the [variables] are those of the program, and
+  /// [secondEngine] makes the standard analysis command with its time
+  /// limit.
+  CommandEnvironment({
     required this.workingDirectory,
     required this.out,
     required this.err,
-    required this.outIsTerminal,
-    required this.noColour,
-    required this.rules,
+    this.outIsTerminal = false,
+    this.noColour = false,
+    RuleRegistry? rules,
     this.now = DateTime.now,
     this.git = const GitProgram(),
     this.readInput = readStandardInput,
-    this.variables = const {},
+    Map<String, String>? variables,
     SecondEngine Function(RuleRegistry rules)? secondEngine,
-  }) : secondEngine = secondEngine ?? _secondEngine;
+  }) : rules = rules ?? ruleRegistry,
+       variables = variables ?? Platform.environment,
+       secondEngine = secondEngine ?? _secondEngine;
 
   /// The directory the command runs in: the project root.
   final String workingDirectory;
@@ -45,7 +55,7 @@ final class CommandEnvironment {
   final RuleRegistry rules;
 
   /// The moment a command takes for now: what a growth record of the
-  /// baseline is dated with.
+  /// baseline is dated with, and what a session is first observed at.
   final DateTime Function() now;
 
   /// How the commands run git.

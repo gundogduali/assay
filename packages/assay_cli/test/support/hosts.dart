@@ -36,12 +36,11 @@ Future<CheckRun> checkFixture(String fixture) =>
 /// process.
 Future<CheckRun> checkProjectAt(String root) async {
   final out = StringBuffer();
-  final exitCode = await runAssay(
-    ['check', '--reporter', 'json'],
-    workingDirectory: root,
-    out: out,
-    err: StringBuffer(),
-  );
+  final exitCode = await runAssay([
+    'check',
+    '--reporter',
+    'json',
+  ], CommandEnvironment(workingDirectory: root, out: out, err: StringBuffer()));
   return _checkRun(exitCode, '$out');
 }
 

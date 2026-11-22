@@ -39,9 +39,11 @@ void main() {
       final out = StringBuffer();
       await runAssay(
         ['config'],
-        workingDirectory: fixtureProject(_fixture),
-        out: out,
-        err: StringBuffer(),
+        CommandEnvironment(
+          workingDirectory: fixtureProject(_fixture),
+          out: out,
+          err: StringBuffer(),
+        ),
       );
       config = '$out';
     });

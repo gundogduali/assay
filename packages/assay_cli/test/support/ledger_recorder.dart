@@ -18,10 +18,10 @@ Future<void> main(List<String> arguments) async {
   while (!File(go).existsSync()) {
     sleep(const Duration(milliseconds: 2));
   }
-  exitCode = await runAssay(
-    ['ledger', 'record', '--agent', 'claude-code'],
-    workingDirectory: root,
-    out: stdout,
-    err: stderr,
-  );
+  exitCode = await runAssay([
+    'ledger',
+    'record',
+    '--agent',
+    'claude-code',
+  ], CommandEnvironment(workingDirectory: root, out: stdout, err: stderr));
 }

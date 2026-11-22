@@ -94,12 +94,14 @@ Future<ProgramOutcome> runIn(
   final err = StringBuffer();
   final exitCode = await runAssay(
     arguments,
-    workingDirectory: project,
-    out: out,
-    err: err,
-    rules: baselineRules,
-    now: () => now ?? theFirstDay,
-    secondEngine: (rules) => SecondEngine(rules: rules, run: answered.run),
+    CommandEnvironment(
+      workingDirectory: project,
+      out: out,
+      err: err,
+      rules: baselineRules,
+      now: () => now ?? theFirstDay,
+      secondEngine: (rules) => SecondEngine(rules: rules, run: answered.run),
+    ),
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }

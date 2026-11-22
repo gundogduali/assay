@@ -49,12 +49,14 @@ Future<ProgramOutcome> _start(
   final err = StringBuffer();
   final exitCode = await runAssay(
     ['session', 'start', ...arguments],
-    workingDirectory: root,
-    out: out,
-    err: err,
-    now: () => at ?? _now,
-    git: hermeticGit,
-    readInput: () async => input ?? _hookInput(),
+    CommandEnvironment(
+      workingDirectory: root,
+      out: out,
+      err: err,
+      now: () => at ?? _now,
+      git: hermeticGit,
+      readInput: () async => input ?? _hookInput(),
+    ),
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }
@@ -502,20 +504,22 @@ void main() {
 
       final afterEdit = await runAssay(
         ['ledger', 'record', ..._asHook],
-        workingDirectory: root,
-        out: StringBuffer(),
-        err: StringBuffer(),
-        now: () => _now,
-        git: hermeticGit,
-        readInput: () async => jsonEncode({
-          'session_id': _session,
-          'hook_event_name': 'PostToolUse',
-          'tool_name': 'Write',
-          'tool_input': {
-            'file_path': p.join(root, 'lib', 'clean.dart'),
-            'content': 'int one() => 1;\n',
-          },
-        }),
+        CommandEnvironment(
+          workingDirectory: root,
+          out: StringBuffer(),
+          err: StringBuffer(),
+          now: () => _now,
+          git: hermeticGit,
+          readInput: () async => jsonEncode({
+            'session_id': _session,
+            'hook_event_name': 'PostToolUse',
+            'tool_name': 'Write',
+            'tool_input': {
+              'file_path': p.join(root, 'lib', 'clean.dart'),
+              'content': 'int one() => 1;\n',
+            },
+          }),
+        ),
       );
       final gate = await runGate(
         root,

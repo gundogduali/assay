@@ -90,13 +90,15 @@ Future<ProgramOutcome> _record(
   final err = StringBuffer();
   final exitCode = await runAssay(
     ['ledger', 'record', ...arguments],
-    workingDirectory: root,
-    out: out,
-    err: err,
-    rules: RuleRegistry(const [_NeverJudges()]),
-    now: () => _now,
-    git: hermeticGit,
-    readInput: () async => input,
+    CommandEnvironment(
+      workingDirectory: root,
+      out: out,
+      err: err,
+      rules: RuleRegistry(const [_NeverJudges()]),
+      now: () => _now,
+      git: hermeticGit,
+      readInput: () async => input,
+    ),
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }
