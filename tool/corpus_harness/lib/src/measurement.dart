@@ -102,7 +102,11 @@ final class Rate {
   final int whole;
 
   /// The share in percent, with one decimal.
-  String get percent => '${(part * 100 / whole).toStringAsFixed(1)}%';
+  String get percent =>
+      '${(part * _wholeInPercent / whole).toStringAsFixed(1)}%';
+
+  /// A whole, in percent.
+  static const _wholeInPercent = 100;
 }
 
 /// What the corpus says about one rule.
@@ -237,117 +241,4 @@ final class CorpusMeasurement {
   /// The measurement of the rule named [name].
   RuleMeasurement rule(String name) =>
       rules.firstWhere((measured) => measured.rule.name == name);
-}
-
-/// Measures [rules] on [samples].
-///
-/// A report that falls on a labelled defect of a class its rule names in
-/// [defectClasses] is a true report: the label is in the report's file and
-/// shares at least one line with it. Every other report is what its
-/// adjudication says, found by fingerprint, or still lacks one.
-CorpusMeasurement measure({
-  required List<MeasuredRule> rules,
-  required DefectClasses defectClasses,
-  required List<JudgedSample> samples,
-}) {
-  final counts = {for (final rule in rules) rule.name: _Counts()};
-  final pending = <PendingAdjudication>[];
-  final unused = <UnusedAdjudication>[];
-
-  for (final JudgedSample(:sample, :reports) in samples) {
-    final adjudications = {
-      for (final adjudication in sample.adjudications)
-        adjudication.fingerprint: adjudication,
-    };
-    final used = <String>{};
-    final onLabel = <String>{};
-    final caught = <String, Set<DefectLabel>>{};
-
-    for (final report in reports) {
-      final count = counts[report.rule];
-      if (count == null) continue;
-      count.reports++;
-      final classes = defectClasses.classesOf(report.rule);
-      final labels = [
-        for (final label in sample.labels)
-          if (classes.contains(label.defectClass) && _isOn(report, label))
-            label,
-      ];
-      if (labels.isNotEmpty) {
-        count.onLabel++;
-        onLabel.add(report.fingerprint);
-        caught.putIfAbsent(report.rule, () => {}).addAll(labels);
-        continue;
-      }
-      final adjudication = adjudications[report.fingerprint];
-      if (adjudication == null) {
-        pending.add(PendingAdjudication(sample: sample, report: report));
-        continue;
-      }
-      used.add(report.fingerprint);
-      switch (adjudication.verdict) {
-        case AdjudicationVerdict.realDefect:
-          count.adjudicatedReal++;
-        case AdjudicationVerdict.falsePositive:
-          count.adjudicatedFalse++;
-      }
-    }
-
-    for (final rule in rules) {
-      final classes = defectClasses.classesOf(rule.name);
-      final count = counts[rule.name];
-      if (count == null) continue;
-      count
-        ..labelledDefects += sample.labels
-            .where((label) => classes.contains(label.defectClass))
-            .length
-        ..caughtDefects += caught[rule.name]?.length ?? 0;
-    }
-    for (final adjudication in sample.adjudications) {
-      if (used.contains(adjudication.fingerprint)) continue;
-      unused.add(
-        UnusedAdjudication(
-          sample: sample,
-          adjudication: adjudication,
-          reason: onLabel.contains(adjudication.fingerprint)
-              ? UnusedReason.reportIsOnLabel
-              : UnusedReason.noSuchReport,
-        ),
-      );
-    }
-  }
-
-  return CorpusMeasurement(
-    samples: samples,
-    rules: [
-      for (final rule in rules)
-        if (counts[rule.name] case final count?)
-          RuleMeasurement(
-            rule: rule,
-            reports: count.reports,
-            onLabel: count.onLabel,
-            adjudicatedReal: count.adjudicatedReal,
-            adjudicatedFalse: count.adjudicatedFalse,
-            labelledDefects: count.labelledDefects,
-            caughtDefects: count.caughtDefects,
-          ),
-    ],
-    pending: pending,
-    unused: unused,
-  );
-}
-
-/// Whether [report] falls on [label]: same file, and a line in common.
-bool _isOn(Report report, DefectLabel label) =>
-    report.file == label.file &&
-    report.line <= label.endLine &&
-    report.endLine >= label.startLine;
-
-final class _Counts {
-  int reports = 0;
-  int onLabel = 0;
-  int adjudicatedReal = 0;
-  int adjudicatedFalse = 0;
-  int labelledDefects = 0;
-  int caughtDefects = 0;
 }

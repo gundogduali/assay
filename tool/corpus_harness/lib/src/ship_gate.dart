@@ -26,9 +26,18 @@ abstract final class ShipGate {
   /// The ship threshold of [tier]: the highest false-positive rate a rule of
   /// that tier may have and still ship, in percent.
   static int thresholdPercentOf(Tier tier) => switch (tier) {
-    Tier.blocking => 5,
-    Tier.advisory => 20,
+    Tier.blocking => _blockingThresholdPercent,
+    Tier.advisory => _advisoryThresholdPercent,
   };
+
+  /// The ship threshold of a blocking rule, in percent.
+  static const _blockingThresholdPercent = 5;
+
+  /// The ship threshold of an advisory rule, in percent.
+  static const _advisoryThresholdPercent = 20;
+
+  /// A whole, in percent.
+  static const _wholeInPercent = 100;
 
   /// Judges a rule of [tier] that has [reports] reports on the corpus, of
   /// which [notAdjudicated] still lack an adjudication and
@@ -44,7 +53,7 @@ abstract final class ShipGate {
     if (notAdjudicated > 0) ShipGateCondition.everyReportAdjudicated,
     if (reports < minimumReports) ShipGateCondition.enoughReports,
     // The rate is `adjudicatedFalse / reports`; compared without dividing.
-    if (adjudicatedFalse * 100 > thresholdPercentOf(tier) * reports)
+    if (adjudicatedFalse * _wholeInPercent > thresholdPercentOf(tier) * reports)
       ShipGateCondition.falsePositiveRateWithinThreshold,
   ]);
 }
