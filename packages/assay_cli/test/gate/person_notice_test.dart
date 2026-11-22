@@ -60,4 +60,82 @@ void main() {
       expect(notice, endsWith('\nNext: run it by hand.'));
     });
   });
+
+  group('the notice of a session that was not observed from its start', () {
+    final at = DateTime.utc(2026, 11, 22, 9, 5, 7);
+    SessionObservation seenBy(SessionObserver? hook) => SessionObservation(
+      firstObserved: at,
+      firstObservedBy: hook,
+      base: const SessionBase.commit('0123456789abcdef'),
+    );
+
+    test('says when the session was first seen and by which hook, that '
+        'commits made earlier in the session were not judged, and how to '
+        'avoid it', () {
+      expect(
+        firstSeenLateNotice(seenBy(SessionObserver.turnEnd)),
+        'assay gate: this session was first seen at 2026-11-22 09:05:07 '
+        'UTC, by the turn-end hook, so commits made earlier in this '
+        'session were not judged.\n'
+        'To avoid this, wire the session-start hook (`assay session '
+        'start`) and do not remove `.dart_tool/assay` during a session.',
+      );
+      expect(
+        firstSeenLateNotice(seenBy(SessionObserver.afterEdit)),
+        startsWith(
+          'assay gate: this session was first seen at 2026-11-22 09:05:07 '
+          'UTC, by the hook after an edit, so commits made earlier in this '
+          'session were not judged.\n'
+          'To avoid this, wire the session-start hook ',
+        ),
+      );
+    });
+
+    test('does not say to wire the session-start hook where that hook saw '
+        'the session first, as one that was continued', () {
+      expect(
+        firstSeenLateNotice(seenBy(SessionObserver.sessionContinued)),
+        'assay gate: this session was first seen at 2026-11-22 09:05:07 '
+        'UTC, by the session-start hook when the session was continued, so '
+        'commits made earlier in this session were not judged.\n'
+        'To avoid this, do not remove `.dart_tool/assay` during a session.',
+      );
+    });
+
+    test('names no hook where the per-session store does not say which '
+        'one it was', () {
+      expect(
+        firstSeenLateNotice(seenBy(null)),
+        startsWith(
+          'assay gate: this session was first seen at 2026-11-22 09:05:07 '
+          'UTC, so commits made earlier ',
+        ),
+      );
+    });
+
+    test('is within the budget of a notice', () {
+      for (final hook in [...SessionObserver.values, null]) {
+        expect(
+          firstSeenLateNotice(seenBy(hook)).length,
+          lessThan(personNoticeBudget),
+        );
+      }
+    });
+  });
+
+  group('the notice of failures of the hook after an edit', () {
+    test('is one line that says how often it failed since the session was '
+        'first seen, and where the log is', () {
+      expect(
+        afterEditFailuresNotice(3),
+        'assay gate: the hook after an edit failed 3 times since this '
+        'session was first seen; see `.dart_tool/assay/ledger.log`.',
+      );
+      expect(
+        afterEditFailuresNotice(1),
+        'assay gate: the hook after an edit failed 1 time since this '
+        'session was first seen; see `.dart_tool/assay/ledger.log`.',
+      );
+    });
+  });
 }

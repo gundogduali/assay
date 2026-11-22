@@ -12,10 +12,13 @@ import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
 import 'package:assay_cli/src/gate/gate_decision.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
+import 'package:assay_cli/src/gate/person_notice.dart';
+import 'package:assay_cli/src/gate/told_record.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
+import 'package:assay_cli/src/session/hook_log.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 import 'package:meta/meta.dart';
@@ -107,9 +110,13 @@ final class Gate {
   ///
   /// [toAgent] says that the run is the turn-end hook of the agent of the
   /// session, which is handed the message of this run. Only then is the
-  /// session observed here as by the hook after an edit, so that a session
-  /// the gate sees first is first observed now; and only then is the
-  /// session's record of what was delivered brought up to date. A run that
+  /// session observed here as by the other hooks, so that a session the
+  /// gate sees first is first observed now; and only then is the session's
+  /// record of what was delivered brought up to date. Only then, too, does
+  /// the run say what the person is to be told, each thing once in a
+  /// session: that the session was not observed from its start, so that
+  /// what it committed before its session base is not judged, and how
+  /// often the hook after an edit failed in it. A run that
   /// a person starts by hand writes nothing to the per-session store. It
   /// judges a session that was observed, and starts none; it reads the
   /// record and leaves it as it is: it shows what the agent would be told
@@ -185,10 +192,23 @@ final class Gate {
       notes: [?changes?.note],
       warnings: [?changes?.warning],
     );
-    if (toAgent && judgedSession != null) {
-      store.update(judgedSession, run.outcome.delivered.storedIn);
-    }
-    return run;
+    if (!toAgent || judgedSession == null || observation == null) return run;
+    final told = ToldRecord.of(store.read(judgedSession));
+    final failures = HookLog(
+      project.root,
+    ).failuresOf(HookLog.afterEdit, since: observation.firstObserved);
+    final late = !observation.fromItsStart && !told.firstSeenLate;
+    store.update(
+      judgedSession,
+      (state) => ToldRecord(
+        firstSeenLate: late,
+        afterEditFailures: failures,
+      ).storedIn(run.outcome.delivered.storedIn(state)),
+    );
+    return run._telling([
+      if (late) firstSeenLateNotice(observation),
+      if (failures > told.afterEditFailures) afterEditFailuresNotice(failures),
+    ]);
   }
 
   /// Whether [configuration], the configuration of [project], is in error
@@ -777,6 +797,7 @@ final class GateRun {
     required this.timings,
     this.notes = const [],
     this.warnings = const [],
+    this.toPerson = const [],
     this.reportFailure,
   });
 
@@ -796,9 +817,25 @@ final class GateRun {
   /// warning changes no verdict.
   final List<String> warnings;
 
+  /// What the gate tells the person, and not the agent, of the session at
+  /// turn end, each a notice of a line or two: what the agent adapter
+  /// shows the person beside its answer to the agent. Empty for a run by
+  /// hand, and where there is nothing to tell that was not told before.
+  final List<String> toPerson;
+
   /// What to tell the person when the full report could not be written, or
   /// `null` when it was written.
   final String? reportFailure;
+
+  /// This run with [notices] as what the person is told.
+  GateRun _telling(List<String> notices) => GateRun(
+    outcome: outcome,
+    timings: timings,
+    notes: notes,
+    warnings: warnings,
+    toPerson: notices,
+    reportFailure: reportFailure,
+  );
 }
 
 /// The gate's own timings of one run: what the full report closes with, so

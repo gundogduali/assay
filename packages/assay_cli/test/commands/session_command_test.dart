@@ -227,6 +227,95 @@ void main() {
     });
   });
 
+  group('where the per-session store is removed during a session, as '
+      '`flutter clean` removes it,', () {
+    test('the gate at turn end sees the session for the first time: it '
+        'judges what differs from the commit that is checked out now, '
+        'tells the person that what the session committed before was not '
+        'judged, and does not hold the agent for it', () async {
+      final repository = await _repository();
+      await _start(repository.root);
+      repository
+        ..write('lib/violating.dart', assertion)
+        ..commit('A commit of the agent');
+      Directory(
+        p.join(repository.root, '.dart_tool', 'assay'),
+      ).deleteSync(recursive: true);
+
+      final gate = await runGate(
+        repository.root,
+        _asHook,
+        input: claudeCodeTurnEndInput(),
+      );
+
+      expect(gate.exitCode, 0);
+      expect(gate.result, {
+        'systemMessage':
+            'assay gate: this session was first seen at 2026-11-22 10:00:00 '
+            'UTC, by the turn-end hook, so commits made earlier in this '
+            'session were not judged.\n'
+            'To avoid this, wire the session-start hook (`assay session '
+            'start`) and do not remove `.dart_tool/assay` during a session.',
+      });
+    });
+
+    test('what the session has not committed is judged all the same, and '
+        'the notice goes with the block', () async {
+      final repository = await _repository();
+      await _start(repository.root);
+      repository
+        ..write('lib/committed.dart', assertion)
+        ..commit('A commit of the agent')
+        ..write('lib/violating.dart', assertion);
+      Directory(
+        p.join(repository.root, '.dart_tool', 'assay'),
+      ).deleteSync(recursive: true);
+
+      final gate = await runGate(
+        repository.root,
+        _asHook,
+        input: claudeCodeTurnEndInput(),
+      );
+
+      expect(gate.result?.keys, ['decision', 'reason', 'systemMessage']);
+      expect(gate.result, containsPair('decision', 'block'));
+      expect(
+        gate.result?['reason'],
+        allOf(
+          contains('lib/violating.dart'),
+          isNot(contains('lib/committed.dart')),
+        ),
+      );
+      expect(gate.result?['systemMessage'], contains('first seen at '));
+    });
+
+    test('a session that is resumed afterwards is observed by the hook at '
+        'session start as one that was continued, and the person is told '
+        'at its next turn end', () async {
+      final repository = await _repository();
+      await _start(repository.root);
+      Directory(
+        p.join(repository.root, '.dart_tool', 'assay'),
+      ).deleteSync(recursive: true);
+      await _start(repository.root, input: _hookInput(source: 'resume'));
+
+      final gate = await runGate(
+        repository.root,
+        _asHook,
+        input: claudeCodeTurnEndInput(),
+      );
+
+      expect(gate.result, {
+        'systemMessage':
+            'assay gate: this session was first seen at 2026-11-22 09:00:00 '
+            'UTC, by the session-start hook when the session was continued, '
+            'so commits made earlier in this session were not judged.\n'
+            'To avoid this, do not remove `.dart_tool/assay` during a '
+            'session.',
+      });
+    });
+  });
+
   group('session start --agent claude-code prints nothing, exits with 0 '
       'and observes nothing', () {
     test('on malformed hook input, which goes to the log of the hooks '

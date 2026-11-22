@@ -5,6 +5,9 @@
 /// handed.
 library;
 
+import 'package:assay_cli/src/session/hook_log.dart';
+import 'package:assay_cli/src/session/session_observation.dart';
+
 /// The most characters a notice has. It is short, and far below the 10,000
 /// characters at which an agent may cut a message for the person down to a
 /// preview.
@@ -35,3 +38,42 @@ String couldNotRunNotice(String reason, {String? next}) {
       : '${oneLine.substring(0, room - _cut.length).trimRight()}$_cut';
   return '$_couldNotRunHead$said\n$rest';
 }
+
+/// The notice of a session that was not observed from its start, whose
+/// first observation is [observation]: its session base can be later than
+/// the start of the session, and what the session committed before it is
+/// not part of the change the gate judges.
+///
+/// Its first line says when the session was first seen, by which hook
+/// where the per-session store says so, and that commits made earlier in
+/// the session were not judged. Its second line says how to avoid it. The
+/// gate judges all the same, against the session base it has.
+String firstSeenLateNotice(SessionObservation observation) {
+  final at = observation.firstObserved.toUtc().toIso8601String();
+  // The date and the time of day to the second, as a person reads them.
+  final moment = '${at.substring(0, 10)} ${at.substring(11, 19)} UTC';
+  final by = switch (observation.firstObservedBy) {
+    SessionObserver.turnEnd => ', by the turn-end hook',
+    SessionObserver.afterEdit => ', by the hook after an edit',
+    SessionObserver.sessionContinued =>
+      ', by the session-start hook when the session was continued',
+    SessionObserver.sessionStart || null => '',
+  };
+  // The directory that holds the per-session store, and all else assay
+  // keeps for a project.
+  const keepTheStore = 'do not remove `.dart_tool/assay` during a session.';
+  final avoid = observation.firstObservedBy == SessionObserver.sessionContinued
+      ? 'To avoid this, $keepTheStore'
+      : 'To avoid this, wire the session-start hook (`assay '
+            '${HookLog.sessionStart}`) and $keepTheStore';
+  return 'assay gate: this session was first seen at $moment$by, so commits '
+      'made earlier in this session were not judged.\n$avoid';
+}
+
+/// The notice that the hook after an edit failed [failures] times since
+/// the session was first seen, in one line that names its log. The hook
+/// itself never says so: it prints nothing and lets the agent go on.
+String afterEditFailuresNotice(int failures) =>
+    'assay gate: the hook after an edit failed $failures '
+    "${failures == 1 ? 'time' : 'times'} since this session was first "
+    'seen; see `${HookLog.path}`.';

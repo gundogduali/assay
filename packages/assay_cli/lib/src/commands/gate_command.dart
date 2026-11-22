@@ -159,9 +159,12 @@ final class GateCommand extends AssayCommand {
   /// judgement at turn end of the session that the hook input on standard
   /// input names, answered as [adapter] says.
   ///
-  /// Standard output holds the answer and nothing else. What a person is
-  /// told besides goes to standard error, and changes no answer: a warning,
-  /// and that the full report could not be written. When the gate could
+  /// Standard output holds the answer and nothing else. What the gate
+  /// tells the person of the session is part of the answer, as [adapter]
+  /// shows it, and changes nothing of what the agent is answered. What a
+  /// person is told besides goes to standard error, and changes no answer:
+  /// a warning, and that the full report could not be written. When the
+  /// gate could
   /// not run, whatever the cause, the answer is the one [adapter] has for
   /// that: nothing was judged, the agent is not held and is handed
   /// nothing, and the person is shown why, in a [couldNotRunNotice].
@@ -218,7 +221,12 @@ final class GateCommand extends AssayCommand {
         if (run.reportFailure case final failure?) {
           environment.err.writeln(failure);
         }
-        return _write(adapter.answerTo(run.outcome.result));
+        return _write(
+          adapter.answerTo(
+            run.outcome.result,
+            toPerson: run.toPerson.isEmpty ? null : run.toPerson.join('\n'),
+          ),
+        );
       });
     } on Object catch (error) {
       return _write(

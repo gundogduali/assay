@@ -52,7 +52,7 @@ final class _StartCommand extends Command<int> {
   }
 
   /// The command as a person writes it, and as the log names it.
-  static const _command = 'session start';
+  static const _command = HookLog.sessionStart;
 
   final CommandEnvironment _environment;
 

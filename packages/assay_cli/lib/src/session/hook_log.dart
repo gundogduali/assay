@@ -18,6 +18,12 @@ final class HookLog {
   /// it.
   static const path = '.dart_tool/assay/ledger.log';
 
+  /// The command of the hook at session start, as the log names it.
+  static const sessionStart = 'session start';
+
+  /// The command of the hook after an edit, as the log names it.
+  static const afterEdit = 'ledger record';
+
   final File _file;
 
   final DateTime Function() _now;
@@ -35,5 +41,26 @@ final class HookLog {
     } on FileSystemException {
       return;
     }
+  }
+
+  /// How many failures of the hook whose command is [hook] the log holds
+  /// that are dated [since] or later. None where there is no log, or where
+  /// it cannot be read; a line that is none of the log's own counts for
+  /// nothing.
+  int failuresOf(String hook, {required DateTime since}) {
+    final List<String> lines;
+    try {
+      lines = _file.readAsLinesSync();
+    } on FileSystemException {
+      return 0;
+    }
+    var failures = 0;
+    for (final line in lines) {
+      final space = line.indexOf(' ');
+      if (space < 0 || !line.startsWith('$hook: ', space + 1)) continue;
+      final at = DateTime.tryParse(line.substring(0, space));
+      if (at != null && !at.isBefore(since)) failures++;
+    }
+    return failures;
   }
 }

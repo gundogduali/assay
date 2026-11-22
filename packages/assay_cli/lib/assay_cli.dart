@@ -28,6 +28,7 @@ export 'src/gate/gate_decision.dart';
 export 'src/gate/gate_reports.dart';
 export 'src/gate/gate_run.dart';
 export 'src/gate/person_notice.dart';
+export 'src/gate/told_record.dart';
 export 'src/ledger/baseline_mark.dart';
 export 'src/ledger/file_touch.dart';
 export 'src/ledger/ledger_record.dart';

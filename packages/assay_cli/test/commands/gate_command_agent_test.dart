@@ -27,8 +27,9 @@ const _asHook = ['--agent', 'claude-code'];
 
 /// A project in no repository, with a blocking violation of a rule of
 /// assay in `lib/violating.dart` and in `lib/untouched.dart` and none in
-/// `lib/clean.dart`, with [files] added or in place of those.
-Future<String> _project([Map<String, String> files = const {}]) =>
+/// `lib/clean.dart`, with [files] added or in place of those. No session
+/// was observed in it.
+Future<String> _unobservedProject([Map<String, String> files = const {}]) =>
     temporaryProject({
       'analysis_options.yaml': adoptsCore,
       'lib/violating.dart': assertion,
@@ -36,6 +37,14 @@ Future<String> _project([Map<String, String> files = const {}]) =>
       'lib/clean.dart': 'int one() => 1;\n',
       ...files,
     });
+
+/// The same project, in which the hook at session start has observed the
+/// session [_session]: the session was observed from its start.
+Future<String> _project([Map<String, String> files = const {}]) async {
+  final root = await _unobservedProject(files);
+  observe(root);
+  return root;
+}
 
 /// Records in the session ledger of [session] that the agent wrote the
 /// file of the project at [root] at [file], a path relative to the root
@@ -191,7 +200,7 @@ void main() {
     test('it observes a session it is the first to see, as the hook at '
         'turn end, and leaves a session another hook saw first as it '
         'is', () async {
-      final root = await _project();
+      final root = await _unobservedProject();
       _touch(root, 'lib/clean.dart', session: 'edited');
 
       await _hook(root);
@@ -289,7 +298,7 @@ void main() {
     test('with no package configuration at all', () async {
       final root = await _project();
       _touch(root, 'lib/violating.dart');
-      Directory(p.join(root, '.dart_tool')).deleteSync(recursive: true);
+      File(p.join(root, '.dart_tool', 'package_config.json')).deleteSync();
       final analysis = RecordedRuns(stdout: reportOf(const []));
 
       final run = await _hook(root, analysis: analysis);
@@ -512,6 +521,180 @@ void main() {
         expect(run.err, isNot(contains('Usage: ')));
         expect(LineSplitter.split(run.err), hasLength(1));
       }
+    });
+  });
+
+  group('gate --agent claude-code tells the person, once in a session, '
+      'that the session was not observed from its start, and answers the '
+      'agent as it would without:', () {
+    String seenLate(String byWhichHook) =>
+        'assay gate: this session was first seen at 2026-11-22 10:00:00 '
+        'UTC, by $byWhichHook, so commits made earlier in this session '
+        'were not judged.\n'
+        'To avoid this, wire the session-start hook (`assay session '
+        'start`) and do not remove `.dart_tool/assay` during a session.';
+
+    test('of a session it is the first to see, where the gate passes with '
+        'nothing new: the person is shown the notice, the agent stops and '
+        'is handed nothing, and the next turn end says nothing', () async {
+      final root = await _unobservedProject();
+
+      final first = await _hook(root);
+      final second = await _hook(root);
+
+      expect(_shownToPersonAloneBy(first), seenLate('the turn-end hook'));
+      expect(first.err, isEmpty);
+      _expectSilent(second);
+      expect(
+        ToldRecord.of(SessionStore(root).read(_session)).firstSeenLate,
+        isTrue,
+      );
+    });
+
+    test('of a session the hook after an edit saw first, where the gate '
+        'fails: the stop is blocked with the reason it would have, the '
+        'notice is in the same answer, and the next block is without '
+        'it', () async {
+      final root = await _unobservedProject();
+      _touch(root, 'lib/violating.dart');
+
+      final first = await _hook(root);
+      final second = await _hook(root);
+
+      expect(first.exitCode, 0);
+      expect(first.err, isEmpty);
+      final decision = _decisionOf(first);
+      expect(decision.keys, ['decision', 'reason', 'systemMessage']);
+      expect(decision, containsPair('decision', 'block'));
+      expect(decision['systemMessage'], seenLate('the hook after an edit'));
+      expect(decision['reason'], startsWith('assay gate: FAIL - '));
+      expect(decision['reason'], isNot(contains('first seen')));
+      expect(_reasonOf(second), decision['reason']);
+    });
+
+    test('where the gate passes with something new: what is new is handed '
+        'to the agent as it would be, and the notice is in the same '
+        'answer', () async {
+      final root = await _unobservedProject();
+      _touch(root, 'lib/clean.dart');
+
+      final run = await _hook(root, analysis: _advisory(root));
+
+      final decision = _decisionOf(run);
+      expect(decision.keys, ['hookSpecificOutput', 'systemMessage']);
+      expect(decision['systemMessage'], seenLate('the hook after an edit'));
+      expect(
+        decision['hookSpecificOutput'],
+        containsPair('additionalContext', contains('prefer_single_quotes')),
+      );
+    });
+
+    test('and tells nothing of a session the hook at session start '
+        'observed', () async {
+      final root = await _project();
+      _touch(root, 'lib/violating.dart');
+
+      expect(_decisionOf(await _hook(root)).keys, ['decision', 'reason']);
+      expect(
+        ToldRecord.of(SessionStore(root).read(_session)),
+        ToldRecord.nothing,
+      );
+    });
+
+    test('a run by hand tells nothing of it and leaves the record as it '
+        'is, so the person is still told at turn end', () async {
+      final root = await _unobservedProject();
+      _touch(root, 'lib/clean.dart');
+
+      final byHand = await runGate(root, [
+        '--scope',
+        'changed',
+        '--session',
+        _session,
+      ]);
+      final hook = await _hook(root);
+
+      expect(byHand.exitCode, 0);
+      expect('${byHand.out}${byHand.err}', isNot(contains('first seen')));
+      expect(_shownToPersonAloneBy(hook), seenLate('the hook after an edit'));
+    });
+
+    test('a gate that could not run has not told it: the notice comes '
+        'with the next answer', () async {
+      final root = await _unobservedProject();
+      _touch(root, 'lib/violating.dart');
+
+      final couldNotRun = await _hook(
+        root,
+        analysis: RecordedRuns(stderr: 'No pubspec.', exitCode: 64),
+      );
+      final judged = await _hook(root);
+
+      expect(
+        _shownToPersonAloneBy(couldNotRun),
+        allOf(startsWith(_couldNotRun), isNot(contains('first seen'))),
+      );
+      expect(
+        _decisionOf(judged)['systemMessage'],
+        seenLate('the hook after an edit'),
+      );
+    });
+  });
+
+  group('gate --agent claude-code tells the person that the hook after an '
+      'edit failed in the session:', () {
+    String failed(String howOften) =>
+        'assay gate: the hook after an edit failed $howOften since this '
+        'session was first seen; see `.dart_tool/assay/ledger.log`.';
+
+    test('in one line with the count of its failures in the log since the '
+        'session was first seen, once for each count', () async {
+      final root = await _project();
+      _touch(root, 'lib/clean.dart');
+      final log = HookLog(root, now: () => theDayOfTheGate)
+        ..add(HookLog.afterEdit, 'The hook input is not JSON.')
+        ..add(HookLog.afterEdit, 'The hook input is not JSON.');
+
+      final first = await _hook(root);
+      final second = await _hook(root);
+      log.add(HookLog.afterEdit, 'The hook input has no `tool_name`.');
+      final third = await _hook(root);
+
+      expect(_shownToPersonAloneBy(first), failed('2 times'));
+      _expectSilent(second);
+      expect(_shownToPersonAloneBy(third), failed('3 times'));
+    });
+
+    test('and counts neither a failure from before the session was first '
+        'seen nor one of another hook', () async {
+      final root = await _project();
+      _touch(root, 'lib/clean.dart');
+      HookLog(
+        root,
+        now: () => theDayOfTheGate.subtract(const Duration(minutes: 1)),
+      ).add(HookLog.afterEdit, 'In an earlier session.');
+      HookLog(
+        root,
+        now: () => theDayOfTheGate,
+      ).add(HookLog.sessionStart, 'The hook input is not JSON.');
+
+      _expectSilent(await _hook(root));
+    });
+
+    test('below the notice of a session that was not observed from its '
+        'start, where both are to be told', () async {
+      final root = await _unobservedProject();
+      _touch(root, 'lib/clean.dart');
+      HookLog(
+        root,
+        now: () => theDayOfTheGate,
+      ).add(HookLog.afterEdit, 'The hook input is not JSON.');
+
+      final lines = _shownToPersonAloneBy(await _hook(root)).split('\n');
+
+      expect(lines, hasLength(3));
+      expect(lines.first, contains('first seen at 2026-11-22 10:00:00 UTC'));
+      expect(lines.last, failed('1 time'));
     });
   });
 

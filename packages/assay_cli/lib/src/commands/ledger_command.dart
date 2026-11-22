@@ -101,5 +101,5 @@ final class _RecordCommand extends Command<int> {
   void _log(String message) => HookLog(
     _environment.workingDirectory,
     now: _environment.now,
-  ).add('ledger record', message);
+  ).add(HookLog.afterEdit, message);
 }

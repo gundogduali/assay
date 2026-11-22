@@ -335,13 +335,32 @@ void main() {
     });
   });
 
-  group('the two hooks of Claude Code with both engines for real, each '
+  group('the three hooks of Claude Code with both engines for real, each '
       'with a sample of its hook input on standard input:', () {
     test('gate --agent claude-code blocks the stop of the agent on a file '
-        'that ledger record --agent claude-code recorded, with the message '
-        'as the reason, and lets the agent stop without a word once the '
-        'file is fixed', () async {
+        'that ledger record --agent claude-code recorded, in a session '
+        'that session start --agent claude-code observed, with the '
+        'message as the reason, and lets the agent stop without a word '
+        'once the file is fixed', () async {
       final root = await _copyOfFixture();
+      final sessionStart = await runAssay(
+        ['session', 'start', '--agent', 'claude-code'],
+        workingDirectory: root,
+        out: StringBuffer(),
+        err: StringBuffer(),
+        now: () => theDayOfTheGate,
+        git: hermeticGit,
+        readInput: () async => jsonEncode({
+          'session_id': _session,
+          'transcript_path': '/Users/someone/.claude/projects/p/s.jsonl',
+          'cwd': root,
+          'permission_mode': 'default',
+          'hook_event_name': 'SessionStart',
+          'source': 'startup',
+          'model': 'a-model',
+        }),
+      );
+      expect(sessionStart, 0);
       Future<void> agentWrites(String content) async {
         final file = p.join(root, 'lib', 'feature.dart');
         final existedBefore = File(file).existsSync();
