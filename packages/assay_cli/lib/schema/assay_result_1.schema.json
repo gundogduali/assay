@@ -334,11 +334,169 @@
       }
     },
     "metrics": {
-      "description": "The metric values. Present only in the metric report.",
-      "type": "object"
+      "description": "The metric values. Present only in the metric report, the result of the command `metrics`, which judges nothing: it holds no violation and no suppression, and nothing but a configuration error fails it. A file that is not measured, because it does not compile or cannot be read, is in `files` as `not_judged`, with why in `compileErrors`. A metric is named by its key, the name of the field that holds its value.",
+      "type": "object",
+      "required": ["limits", "summaries", "files"],
+      "properties": {
+        "limits": {
+          "description": "The limit of each metric that the configuration sets, one for each metric.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["metric", "unit", "rule", "max", "exclude"],
+            "properties": {
+              "metric": {"$ref": "#/$defs/metric"},
+              "unit": {
+                "description": "What the metric is measured for.",
+                "enum": ["function", "class", "file"]
+              },
+              "rule": {
+                "description": "The rule that limits the metric, or null for methods per class, which no rule limits.",
+                "type": ["string", "null"]
+              },
+              "max": {
+                "description": "The limit: the largest value that is not over it. Null when there is none: for methods per class, and for a limit rule that is not on or has no number.",
+                "type": ["integer", "null"],
+                "minimum": 0
+              },
+              "exclude": {
+                "description": "The path globs of the rule's own `exclude`: in a file they cover, the metric has no limit, as the rule is silent there.",
+                "type": "array",
+                "items": {"type": "string"}
+              }
+            }
+          }
+        },
+        "summaries": {
+          "description": "What the report says of each metric over everything measured, one for each metric.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["metric", "measured", "highest", "overLimit", "suppressed"],
+            "properties": {
+              "metric": {"$ref": "#/$defs/metric"},
+              "measured": {
+                "description": "How many functions, classes or files were measured.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "highest": {
+                "description": "The highest value and where it is, or null when nothing was measured. Of two equal values the first in file and source order.",
+                "type": ["object", "null"],
+                "required": ["file", "name", "line", "column", "value"],
+                "properties": {
+                  "file": {"type": "string"},
+                  "name": {
+                    "description": "The function or the class, or null for a file.",
+                    "type": ["string", "null"]
+                  },
+                  "line": {"type": "integer", "minimum": 1},
+                  "column": {"type": "integer", "minimum": 1},
+                  "value": {"type": "integer", "minimum": 0}
+                }
+              },
+              "overLimit": {
+                "description": "How many values are over their limit, suppressed or not. Each is a violation of the rule that limits the metric.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "suppressed": {
+                "description": "How many of the values over their limit a suppression silences, which `check` does not report.",
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "files": {
+          "description": "The values of each file that was measured, in the order of their paths.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "limitsExcluded", "fileLength", "classes", "functions"],
+            "properties": {
+              "path": {
+                "description": "Relative to the project root, with forward slashes.",
+                "type": "string"
+              },
+              "limitsExcluded": {
+                "description": "The metrics that have a limit and none in this file, because the `exclude` of their rule covers it.",
+                "type": "array",
+                "items": {"$ref": "#/$defs/metric"}
+              },
+              "fileLength": {"$ref": "#/$defs/metricValue"},
+              "classes": {
+                "description": "Each class, mixin, extension, enum and extension type of the file, in source order.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "kind", "line", "column", "methodsPerClass"],
+                  "properties": {
+                    "name": {"type": "string"},
+                    "kind": {"enum": ["class", "mixin", "extension", "enum", "extension_type"]},
+                    "line": {"type": "integer", "minimum": 1},
+                    "column": {"type": "integer", "minimum": 1},
+                    "methodsPerClass": {"$ref": "#/$defs/metricValue"}
+                  }
+                }
+              },
+              "functions": {
+                "description": "Each function of the file, in source order: a top-level function, a method, a getter, a setter, an operator, a constructor that has a body, a local function or a closure. A member is named by its class, as `Cart.total`, a local function or a closure by the function it is declared in.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "line",
+                    "column",
+                    "cyclomaticComplexity",
+                    "functionLength",
+                    "nestingDepth",
+                    "parameterCount"
+                  ],
+                  "properties": {
+                    "name": {"type": "string"},
+                    "line": {"type": "integer", "minimum": 1},
+                    "column": {"type": "integer", "minimum": 1},
+                    "cyclomaticComplexity": {"$ref": "#/$defs/metricValue"},
+                    "functionLength": {"$ref": "#/$defs/metricValue"},
+                    "nestingDepth": {"$ref": "#/$defs/metricValue"},
+                    "parameterCount": {"$ref": "#/$defs/metricValue"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
+    "metric": {
+      "description": "A metric, by its key.",
+      "enum": ["cyclomaticComplexity", "functionLength", "nestingDepth", "parameterCount", "methodsPerClass", "fileLength"]
+    },
+    "metricValue": {
+      "description": "One value of a metric, with the limit in effect where it was measured.",
+      "type": "object",
+      "required": ["value", "limit", "overLimit", "suppressed"],
+      "properties": {
+        "value": {"type": "integer", "minimum": 0},
+        "limit": {
+          "description": "The limit in effect here, or null when there is none: the metric has no limit, or the `exclude` of its rule covers the file.",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "overLimit": {
+          "description": "Whether the value is over its limit, and so a violation of the rule that limits the metric. A value equal to its limit is not.",
+          "type": "boolean"
+        },
+        "suppressed": {
+          "description": "Whether a suppression silences that violation, which `check` does not report then. The value is over its limit all the same. Always false for a value that is not over its limit.",
+          "type": "boolean"
+        }
+      }
+    },
     "range": {
       "description": "A stretch of source. Lines and columns are one-based; the end is the position directly after the last character.",
       "type": "object",

@@ -2,6 +2,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/reporters/console_gate_blocks.dart';
 import 'package:assay_cli/src/reporters/console_legend.dart';
+import 'package:assay_cli/src/reporters/console_metrics.dart';
 import 'package:assay_cli/src/reporters/console_rows.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
@@ -91,6 +92,9 @@ final class ConsoleReporter implements Reporter {
 
   @override
   String report(AssayResult result) {
+    if (result.metrics case final metrics?) {
+      return ConsoleMetrics(style).report(result, metrics);
+    }
     final byFile = violationsByFile(_listed(result));
     final legend = Legend.of(byFile.values.expand((inFile) => inFile));
     final ofGate = ConsoleGateBlocks(style);
@@ -128,8 +132,12 @@ final class ConsoleReporter implements Reporter {
   }
 
   /// The verdict line of [result]: the verdict and the counts, or the
-  /// number of configuration errors when nothing was judged.
+  /// number of configuration errors when nothing was judged. The metric
+  /// report has no verdict, and its last line stands in its place.
   String verdict(AssayResult result) {
+    if (result.metrics case final metrics?) {
+      return ConsoleMetrics(style).closing(result, metrics);
+    }
     final verdict = switch (result.verdict) {
       Verdict.pass => style.green('${style.passMark} PASS'),
       Verdict.fail => style.red('${style.failMark} FAIL'),

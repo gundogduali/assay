@@ -1,0 +1,229 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:assay_cli/assay_cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import '../support/console_text.dart';
+import '../support/fixtures.dart';
+import '../support/json_schema.dart';
+import '../support/json_values.dart';
+import '../support/temporary_project.dart';
+
+void main() {
+  group('metrics, on a fixture project with values over their limits,', () {
+    late _Run run;
+
+    setUpAll(() async {
+      run = await _metrics('metrics_project');
+    });
+
+    test('exits with 0, for a metric over its limit belongs to check', () {
+      expect(run.exitCode, 0);
+      expect(run.err, isEmpty);
+    });
+
+    test('prints the files not measured, the summary and the values the '
+        'highest first, in a form that fits a terminal', () {
+      expect(
+        run.out,
+        startsWith(
+          'assay metrics * strict (development variant) * 3 files\n'
+          '\n'
+          'lib/broken.dart                          '
+          '[not measured * 1 compile error]\n',
+        ),
+      );
+      expect(
+        run.out,
+        contains('''
+Metric                 limit  measured  highest  over limit
+cyclomatic complexity     10        15       11           1
+function length           40        15       46           1
+nesting depth              3        15        4           1
+parameter count            4        15        5  2 (1 suppressed)
+methods per class       none         2        2           -
+file length               30         3       97  2 (1 suppressed)
+'''),
+      );
+      expect(
+        run.out,
+        contains('''
+Function length                          [limit 40 * 1 over * 15 functions]
+  No limit in test/**, integration_test/**, test_driver/**
+    46  test/long_test.dart:1:6  main  [no limit here]
+  ! 45  lib/over_limits.dart:53:14  longList
+'''),
+      );
+      expect(
+        run.out,
+        endsWith(
+          '3 files measured * 1 not measured * 7 values over their '
+          'limit\n',
+        ),
+      );
+      expect(nonAsciiIn(run.out), isEmpty);
+      expect(widestLine(run.out), lessThanOrEqualTo(80));
+    });
+  });
+
+  group('metrics', () {
+    test('writes the result schema with the command metrics and the metrics '
+        'field with --reporter json, which check does not write', () async {
+      final measured = await _metrics(
+        'metrics_project',
+        arguments: ['--reporter', 'json'],
+      );
+      final judged = await _run([
+        'check',
+        '--reporter',
+        'json',
+      ], workingDirectory: fixtureProject('metrics_project'));
+
+      final result = jsonObject(jsonDecode(measured.out));
+      expect(measured.exitCode, 0);
+      expect(result['command'], 'metrics');
+      expect(jsonObject(result['metrics'])['files'], hasLength(3));
+      expect(mismatches(result, readResultSchema()), isEmpty);
+      expect(jsonObject(jsonDecode(judged.out)), isNot(contains('metrics')));
+    });
+
+    test('writes the JSON report to a file that the reporter names', () async {
+      final reports = await Directory.systemTemp.createTemp('assay_metrics_');
+      addTearDown(() => reports.delete(recursive: true));
+      final file = p.join(reports.path, 'metrics.json');
+
+      final run = await _metrics(
+        'metrics_project',
+        arguments: ['--reporter', 'json:$file'],
+      );
+
+      expect(run.exitCode, 0);
+      expect(run.out, isEmpty);
+      final written = jsonObject(jsonDecode(File(file).readAsStringSync()));
+      expect(written['command'], 'metrics');
+    });
+
+    test('exits with 3 when a report file cannot be written, and shows its '
+        'last line on standard error in the place of a verdict', () async {
+      final run = await _metrics(
+        'metrics_project',
+        arguments: ['--reporter', 'json:lib'],
+      );
+
+      expect(run.exitCode, 3);
+      expect(run.err, contains('assay could not write the report to `lib`'));
+      expect(
+        run.err,
+        endsWith(
+          '3 files measured * 1 not measured * 7 values over their '
+          'limit\n',
+        ),
+      );
+    });
+
+    test('measures only the given paths, and says so', () async {
+      final run = await _metrics(
+        'metrics_project',
+        arguments: ['lib/measured.dart'],
+      );
+
+      expect(run.exitCode, 0);
+      expect(
+        run.out,
+        startsWith(
+          'assay metrics * strict (development variant) * 1 file in the '
+          'given paths\n',
+        ),
+      );
+    });
+
+    test('refuses a reporter that does not write the metric report, as a '
+        'usage error', () async {
+      final run = await _metrics(
+        'metrics_project',
+        arguments: ['--reporter', 'sarif'],
+      );
+
+      expect(run.exitCode, 2);
+      expect(
+        run.err,
+        startsWith(
+          '`metrics` does not write with the reporter `sarif`. Its reporters '
+          'are: console, json.',
+        ),
+      );
+      expect(run.out, isEmpty);
+    });
+
+    test('refuses a path outside the project, as a usage error', () async {
+      final run = await _metrics('metrics_project', arguments: ['../other']);
+
+      expect(run.exitCode, 2);
+      expect(
+        run.err,
+        startsWith('The path `../other` is outside the project.'),
+      );
+    });
+
+    test(
+      'exits with 2 and measures nothing on a configuration error',
+      () async {
+        final project = await temporaryProject({
+          'analysis_options.yaml':
+              'include: ${developmentVariantAddress('strict')}\n'
+              '\n'
+              'assay:\n'
+              '  rules:\n'
+              '    max_parameters:\n'
+              '      max: many\n',
+          'lib/a.dart': 'int f() => 1;\n',
+        });
+
+        final run = await _run(['metrics'], workingDirectory: project);
+
+        expect(run.exitCode, 2);
+        expect(run.out, contains('Configuration errors  [1]'));
+        expect(
+          run.out,
+          endsWith('x 1 configuration error, nothing was measured\n'),
+        );
+      },
+    );
+
+    test('is listed among the commands of the program', () async {
+      final run = await _run([
+        '--help',
+      ], workingDirectory: fixtureProject('metrics_project'));
+
+      expect(
+        run.out,
+        contains(
+          '  metrics    Prints the metric report of the project, or of the '
+          'given paths.',
+        ),
+      );
+    });
+  });
+}
+
+typedef _Run = ({int exitCode, String out, String err});
+
+/// Runs `metrics` with [arguments] in the fixture project named [fixture].
+Future<_Run> _metrics(String fixture, {List<String> arguments = const []}) =>
+    _run(['metrics', ...arguments], workingDirectory: fixtureProject(fixture));
+
+/// Runs the command-line program with [arguments] in [workingDirectory].
+Future<_Run> _run(
+  List<String> arguments, {
+  required String workingDirectory,
+}) async {
+  final out = StringBuffer();
+  final err = StringBuffer();
+  final exitCode = await runAssay(
+    arguments,
+    CommandEnvironment(workingDirectory: workingDirectory, out: out, err: err),
+  );
+  return (exitCode: exitCode, out: '$out', err: '$err');
+}

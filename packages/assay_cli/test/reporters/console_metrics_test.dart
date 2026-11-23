@@ -1,0 +1,189 @@
+import 'package:assay_cli/assay_cli.dart';
+import 'package:test/test.dart';
+
+import '../support/console_text.dart';
+import '../support/metric_reports.dart';
+
+void main() {
+  group('the console reporter, given a metric report,', () {
+    final result = metricReportResult();
+
+    test('prints the files not measured, the summary, then the values of '
+        'each metric the highest first, and the counts', () {
+      expect(const ConsoleReporter().report(result), '''
+assay metrics * strict * 2 files
+
+lib/broken.dart                          [not measured * 1 compile error]
+  ! 1:17  return_of_invalid_type
+          A value of type 'String' can't be returned.
+
+Metric                 limit  measured  highest  over limit
+cyclomatic complexity     10         3       12           1
+function length           40         3       80           0
+nesting depth              3         3        2           0
+parameter count            4         3        5  1 (1 suppressed)
+methods per class       none         1        2           -
+file length              400         2      420           0
+
+Cyclomatic complexity                    [limit 10 * 1 over * 3 functions]
+  ! 12  lib/cart.dart:5:3  Cart.total
+     2  lib/cart.dart:40:3  Cart.add
+     1  test/cart_test.dart:3:3  main
+
+Function length                          [limit 40 * 0 over * 3 functions]
+  No limit in test/**
+    80  test/cart_test.dart:3:3  main  [no limit here]
+    30  lib/cart.dart:5:3  Cart.total
+     3  lib/cart.dart:40:3  Cart.add
+
+Nesting depth                            [limit 3 * 0 over * 3 functions]
+    2  lib/cart.dart:5:3  Cart.total
+    0  lib/cart.dart:40:3  Cart.add
+    0  test/cart_test.dart:3:3  main
+
+Parameter count                          [limit 4 * 1 over * 3 functions]
+  ! 5  lib/cart.dart:40:3  Cart.add  [suppressed]
+    1  lib/cart.dart:5:3  Cart.total
+    0  test/cart_test.dart:3:3  main
+
+Methods per class                        [no limit * 1 class]
+    2  lib/cart.dart:3:7  Cart
+
+File length                              [limit 400 * 0 over * 2 files]
+  No limit in test/**
+    420  test/cart_test.dart  [no limit here]
+    120  lib/cart.dart
+
+2 files measured * 1 not measured * 2 values over their limit
+''');
+    });
+
+    test('writes ASCII characters only, and no line wider than 80 columns, '
+        'in the plain form', () {
+      final text = const ConsoleReporter().report(result);
+
+      expect(nonAsciiIn(text), isEmpty);
+      expect(widestLine(text), lessThanOrEqualTo(80));
+    });
+
+    test('draws a value over its limit in colour and with Unicode marks on '
+        'a terminal', () {
+      final text = const ConsoleReporter(
+        style: ConsoleStyle.terminal,
+      ).report(result);
+
+      expect(text, contains('\x1B[33m!\x1B[0m 12'));
+      expect(withoutColour(text), contains('assay metrics · strict'));
+    });
+
+    test('lists every value over its limit, and as many more as make ten, '
+        'and counts the values left out', () {
+      final text = const ConsoleReporter().report(
+        _manyFunctions([for (var count = 1; count <= 14; count++) count]),
+      );
+      final listed = _rowsUnder(text, 'Parameter count');
+
+      expect(listed, hasLength(11));
+      expect(listed.first, '  ! 14  lib/many.dart:14:3  f14');
+      expect(listed[9], '  !  5  lib/many.dart:5:3  f5');
+      expect(
+        listed.last,
+        '  4 more values, listed by `assay metrics --reporter json`',
+      );
+
+      final allOver = const ConsoleReporter().report(
+        _manyFunctions([for (var count = 1; count <= 12; count++) 5]),
+      );
+      expect(_rowsUnder(allOver, 'Parameter count'), hasLength(12));
+    });
+
+    test('puts a name that does not fit beside its place on the line below '
+        'it', () {
+      final text = const ConsoleReporter().report(
+        _manyFunctions(
+          [1],
+          name: 'ARatherLongClassNameThatTakesUpTheWidth.aMethodWithALongName',
+        ),
+      );
+      final listed = _rowsUnder(text, 'Parameter count');
+
+      expect(listed, [
+        '    1  lib/many.dart:1:3',
+        '       ARatherLongClassNameThatTakesUpTheWidth.aMethodWithALongName',
+      ]);
+      expect(widestLine(text), lessThanOrEqualTo(80));
+    });
+
+    test('shows a file name and a function name that carry characters a '
+        'terminal would act on, and passes none of them on', () {
+      final text = const ConsoleReporter().report(
+        _manyFunctions([1], name: 'f\x1B[2J'),
+      );
+
+      expect(text, contains(r'lib/many.dart:1:3  f\x1B[2J'));
+      expect(text, isNot(contains('\x1B')));
+    });
+
+    test('says under a configuration error that nothing was measured', () {
+      final text = const ConsoleReporter().report(
+        metricResultOf(
+          MetricReport(limits: strictLimits, files: const []),
+          configurationErrors: const [
+            ResultConfigurationError(
+              file: 'analysis_options.yaml',
+              key: 'assay.rules.max_parameters.max',
+              message: 'The value is not a whole number.',
+            ),
+          ],
+        ),
+      );
+
+      expect(text, '''
+assay metrics * strict * 0 files
+
+Configuration errors  [1]
+  x analysis_options.yaml: assay.rules.max_parameters.max
+    The value is not a whole number.
+
+x 1 configuration error, nothing was measured
+''');
+    });
+  });
+}
+
+/// A metric report of one file, `lib/many.dart`, with a function for each
+/// of [parameters], named `f` and its line, or all named [name], each with
+/// that many parameters.
+AssayResult _manyFunctions(List<int> parameters, {String? name}) {
+  final functions = [
+    for (final (index, count) in parameters.indexed)
+      MeasuredDeclaration(
+        name: name ?? 'f${index + 1}',
+        line: index + 1,
+        column: 3,
+        values: {Metric.parameterCount: measured(count, max: 4)},
+      ),
+  ];
+  return metricResultOf(
+    MetricReport(
+      limits: strictLimits,
+      files: [
+        FileMetrics(
+          path: 'lib/many.dart',
+          fileLength: measured(parameters.length, max: 400),
+          classes: const [],
+          functions: functions,
+        ),
+      ],
+    ),
+    files: const [ResultFile(path: 'lib/many.dart', status: FileStatus.judged)],
+  );
+}
+
+/// The lines of the block of [metric] in [text], below its heading.
+List<String> _rowsUnder(String text, String metric) => text
+    .split('\n\n')
+    .firstWhere((block) => block.startsWith(metric))
+    .split('\n')
+    .skip(1)
+    .toList();

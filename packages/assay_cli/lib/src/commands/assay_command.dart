@@ -42,18 +42,27 @@ abstract class AssayCommand extends Command<int> {
   static const reporterOption = 'reporter';
 
   /// Gives the command the `--reporter` option: the reporters its result
-  /// is written with, see [reportTargets] and [writeReports].
-  void addReporterOption() => argParser.addMultiOption(
-    reporterOption,
-    valueHelp: 'name[:file]',
-    help:
-        'The reporter to write the result with, and the file to write it '
-        'to instead of standard output. Repeatable. The reporters are: '
-        "${reporters.keys.join(', ')}. Standard output takes one at most of "
-        "${documentReporters.join(', ')}, which each write one document.",
-    defaultsTo: [defaultReporter],
-    splitCommas: false,
-  );
+  /// is written with, see [reportTargets] and [writeReports]. [only] names
+  /// the reporters the command takes, when it takes not all of them.
+  void addReporterOption({Set<String>? only}) {
+    final taken = only ?? reporters.keys.toSet();
+    _reportersTaken = taken;
+    argParser.addMultiOption(
+      reporterOption,
+      valueHelp: 'name[:file]',
+      help:
+          'The reporter to write the result with, and the file to write it '
+          'to instead of standard output. Repeatable. The reporters are: '
+          "${taken.join(', ')}. Standard output takes one at most of "
+          "${documentReporters.where(taken.contains).join(', ')}, which "
+          'each write one document.',
+      defaultsTo: [defaultReporter],
+      splitCommas: false,
+    );
+  }
+
+  /// The names of the reporters the `--reporter` option takes.
+  Set<String> _reportersTaken = const {};
 
   /// The values of the `--reporter` option the command was given. A value
   /// that names no reporter is a usage error, and so are two values that
@@ -109,11 +118,19 @@ abstract class AssayCommand extends Command<int> {
       p.canonicalize(p.join(environment.workingDirectory, file));
 
   ReportTarget _targetOf(String value) {
+    final ReportTarget target;
     try {
-      return ReportTarget.parse(value);
+      target = ReportTarget.parse(value);
     } on FormatException catch (exception) {
       usageException(exception.message);
     }
+    if (!_reportersTaken.contains(target.reporter)) {
+      usageException(
+        '`$name` does not write with the reporter `${target.reporter}`. '
+        "Its reporters are: ${_reportersTaken.join(', ')}.",
+      );
+    }
+    return target;
   }
 
   /// What the command is run with.

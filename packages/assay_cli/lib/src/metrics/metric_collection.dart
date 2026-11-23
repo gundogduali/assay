@@ -1,0 +1,181 @@
+import 'package:assay/assay.dart';
+import 'package:assay_cli/src/engine/engine.dart';
+import 'package:assay_cli/src/engine/opened_file.dart';
+import 'package:assay_cli/src/metrics/file_measurement.dart';
+import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/result/metric_report.dart';
+import 'package:assay_cli/src/result/metric_values.dart';
+import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_file.dart';
+import 'package:assay_cli/src/result/verdict.dart';
+
+/// The collection of the metric report: every metric value of a project,
+/// or of the given paths in it, measured through assay's engine.
+///
+/// It measures the files the engine judges, opened as the engine opens
+/// them: a file in an excluded path is not measured, and a file that does
+/// not compile, or cannot be read, is listed as not measured with why not.
+/// The values are those of the shared functions the limit rules use, and
+/// the limits those of the configuration, so a value over its limit is
+/// exactly a violation of the matching limit rule in `check`. In a file
+/// that the rule's own `exclude` covers, the metric has no limit, as the
+/// rule is silent there. A value over its limit that a suppression silences
+/// is still over it, and is marked as suppressed: a metric is a
+/// measurement, and the suppression a judgement about it.
+///
+/// The collection judges nothing: its result holds no violation, and
+/// nothing but a configuration error fails it.
+final class MetricCollection {
+  /// Creates the collection through [engine], whose rules give the limits.
+  const MetricCollection(this.engine);
+
+  /// The name of the command the collection is made for, as a result
+  /// carries it.
+  static const command = 'metrics';
+
+  /// The engine the files are opened and the suppressions applied as.
+  final Engine engine;
+
+  /// The metric report of [project] under [configuration].
+  ///
+  /// [paths] are absolute paths of files and directories inside the
+  /// project. When there are any, only the files at and below them are
+  /// measured, and the scope of the result is the paths.
+  ///
+  /// When [configuration] is in error nothing is measured: the result names
+  /// the configuration errors, holds the limits as far as they can be read
+  /// and no file, and fails.
+  Future<AssayResult> collect(
+    Project project,
+    Configuration configuration, {
+    List<String> paths = const [],
+  }) async {
+    final scope = paths.isEmpty ? ResultScope.project : ResultScope.paths;
+    final resultConfiguration = engine.configurationOf(project, configuration);
+    final limits = limitsOf(configuration, engine.rules);
+    if (resultConfiguration.errors.isNotEmpty) {
+      return AssayResult.ofNoFile(
+        command: command,
+        scope: scope,
+        configuration: resultConfiguration,
+        metrics: MetricReport(limits: limits, files: const []),
+      );
+    }
+    final collected = _Collected(
+      engine,
+      project,
+      exclusions: project.exclusionsOf(configuration),
+      limits: limits,
+    );
+    for (final path in filesAskedFor(project, configuration, paths: paths)) {
+      await collected.measure(path);
+    }
+    return AssayResult(
+      command: command,
+      scope: scope,
+      configuration: resultConfiguration,
+      files: collected.files,
+      compileErrors: collected.compileErrors,
+      violations: const [],
+      hiddenViolations: const [],
+      suppressions: const [],
+      metrics: MetricReport(limits: limits, files: collected.measured),
+    );
+  }
+
+  /// The limit of each metric under [configuration], in the order of the
+  /// metrics: the `max` of the rule that limits it, with that rule's
+  /// `exclude`, when the rule is on, and none otherwise. The rules are
+  /// found in [rules], each with its rule parameter that is a limit.
+  static List<MetricLimit> limitsOf(
+    Configuration configuration,
+    RuleRegistry rules,
+  ) => [
+    for (final metric in Metric.values)
+      _limitOf(metric, configuration, rules) ?? MetricLimit(metric),
+  ];
+
+  static MetricLimit? _limitOf(
+    Metric metric,
+    Configuration configuration,
+    RuleRegistry rules,
+  ) {
+    final name = metric.limitRule;
+    if (name == null) return null;
+    final configured = configuration.rule(name);
+    final rule = rules.find(name);
+    if (configured == null || !configured.isOn || rule == null) return null;
+    final parameter = rule.parameterSchema.own
+        .whereType<LimitRuleParameter>()
+        .firstOrNull;
+    if (parameter == null) return null;
+    final parameters = configured.parameters;
+    return MetricLimit(
+      metric,
+      max: parameters.valueOf(parameter),
+      exclude: parameters.valueOf(RuleParameterSchema.exclude),
+    );
+  }
+}
+
+/// One collection of the metric report while it runs: what was measured so
+/// far, and what was not.
+final class _Collected {
+  _Collected(
+    this._engine,
+    this._project, {
+    required Exclusions exclusions,
+    required List<MetricLimit> limits,
+  }) : _exclusions = exclusions,
+       _withNumber = [
+         for (final limit in limits)
+           if (limit.max.max != null) limit,
+       ];
+
+  final Engine _engine;
+  final Project _project;
+  final Exclusions _exclusions;
+
+  /// The limits that have a number.
+  final List<MetricLimit> _withNumber;
+
+  final files = <ResultFile>[];
+  final compileErrors = <CompileError>[];
+  final measured = <FileMetrics>[];
+
+  /// Measures the file at the absolute path [path], or notes why it is not
+  /// measured.
+  Future<void> measure(String path) async {
+    final file = _project.relativePath(path);
+    final (:unit, :whyNot) = await openFile(_project, path, file: file);
+    if (unit == null) {
+      files.add(ResultFile(path: file, status: FileStatus.notJudged));
+      compileErrors.addAll(whyNot);
+      return;
+    }
+    files.add(ResultFile(path: file, status: FileStatus.judged));
+    measured.add(_measurementOf(unit, path).measure(unit, file: file));
+  }
+
+  /// The measurement of [unit], the file at [path]: the limits that have a
+  /// number are in effect in it, except those whose rule's `exclude`
+  /// covers it.
+  FileMeasurement _measurementOf(ResolvedUnit unit, String path) {
+    final excluded = {
+      for (final limit in _withNumber)
+        if (limit.metric.limitRule case final rule?
+            when _exclusions.excludesFileFor(rule, path))
+          limit.metric,
+    };
+    final suppressions = suppressionsOf(unit);
+    return FileMeasurement(
+      limits: {
+        for (final limit in _withNumber)
+          if (!excluded.contains(limit.metric)) limit.metric: limit.max,
+      },
+      limitsExcluded: excluded,
+      silenced: (rule, {required line}) =>
+          _engine.isSilenced(rule, line: line, suppressions: suppressions),
+    );
+  }
+}

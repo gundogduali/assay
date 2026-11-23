@@ -1,0 +1,16 @@
+# This fixture adopts the strict preset through its development variant,
+# which loads assay's plugin by path. Its file length limit is tuned down,
+# so that a file of the fixture is over it; the rule keeps the `exclude` of
+# the preset.
+include: ../../../../../development_variants/strict.yaml
+
+analyzer:
+  exclude:
+    - lib/vendored/**
+
+assay:
+  exclude:
+    - lib/legacy/**
+  rules:
+    max_file_length:
+      max: 30
