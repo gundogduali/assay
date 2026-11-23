@@ -35,17 +35,22 @@ void main() {
       expect(registered.alwaysOn, isEmpty);
     });
 
-    test('registers the fix of no_commented_out_code for its diagnostic, and '
-        'a fix for no rule that has none', () {
+    test('registers the fix of each rule that has one for its diagnostic: '
+        'no_commented_out_code and setstate_after_await, and a fix for no '
+        'rule that has none', () {
       final registered = _RecordingRegistry();
 
       entry_point.plugin.register(registered);
 
-      expect(registered.fixesFor, ['no_commented_out_code']);
-      final adapter = registered.switchedOnByOptions
-          .whereType<RuleAdapter>()
-          .singleWhere((rule) => rule.name == 'no_commented_out_code');
-      expect(registered.fixCodes.single, same(adapter.diagnosticCode));
+      const withFix = ['no_commented_out_code', 'setstate_after_await'];
+      expect(registered.fixesFor, withFix);
+      final adapters = registered.switchedOnByOptions.whereType<RuleAdapter>();
+      expect(registered.fixCodes, [
+        for (final name in withFix)
+          same(
+            adapters.singleWhere((rule) => rule.name == name).diagnosticCode,
+          ),
+      ]);
     });
   });
 

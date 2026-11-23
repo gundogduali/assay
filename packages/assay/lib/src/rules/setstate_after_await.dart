@@ -2,11 +2,13 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
+import 'package:assay/src/rule_core/rule_fix.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
-import 'package:assay/src/rules/flutter_types.dart';
 import 'package:assay/src/rules/gap_walk.dart';
+import 'package:assay/src/rules/setstate_after_await_fix.dart';
+import 'package:assay/src/rules/setstate_calls.dart';
 
 /// Reports each `setState` call that can run after an asynchronous gap with
 /// no `mounted` check between the gap and the call.
@@ -26,6 +28,9 @@ import 'package:assay/src/rules/gap_walk.dart';
 /// too. A gap inside it is not a gap of the function around it.
 ///
 /// Each violation covers the word `setState` of the call.
+///
+/// Its fix adds `if (!mounted) return;` before the statement that holds the
+/// call, where that is correct, see [setstateAfterAwaitFix].
 final class SetstateAfterAwait extends Rule {
   /// Creates the rule.
   const SetstateAfterAwait();
@@ -51,9 +56,12 @@ final class SetstateAfterAwait extends Rule {
       "inside 'if (mounted)'.";
 
   @override
+  RuleFix get fix => setstateAfterAwaitFix;
+
+  @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final calls = <MethodInvocation>{};
-    unit.unit.accept(_SetStateCallCollector(calls));
+    unit.unit.accept(SetStateCallCollector(calls));
     if (calls.isEmpty) return const [];
     final afterGap = <MethodInvocation>{};
     unit.unit.accept(_OutermostBodyVisitor(calls, afterGap));
@@ -63,34 +71,6 @@ final class SetstateAfterAwait extends Rule {
         violationAt(unit, call.methodName),
     ];
   }
-}
-
-/// Collects every call of the `setState` of Flutter's `State` on the state
-/// the call stands in: a call with no target, or on `this` or `super`.
-final class _SetStateCallCollector extends RecursiveAstVisitor<void> {
-  _SetStateCallCollector(this._calls);
-
-  final Set<MethodInvocation> _calls;
-
-  @override
-  void visitMethodInvocation(MethodInvocation node) {
-    super.visitMethodInvocation(node);
-    final onItself = switch (node.realTarget?.unParenthesized) {
-      null || ThisExpression() || SuperExpression() => true,
-      _ => false,
-    };
-    if (onItself &&
-        isFlutterMember(
-          node.methodName.element,
-          of: _stateClass,
-          named: _setState,
-        )) {
-      _calls.add(node);
-    }
-  }
-
-  static const _stateClass = 'State';
-  static const _setState = 'setState';
 }
 
 /// Walks every function body that stands in no other function body, if one

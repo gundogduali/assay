@@ -150,6 +150,76 @@ Done  Nothing was fixed.
     });
   });
 
+  group('fix --rule setstate_after_await, on a fixture project that uses '
+      'Flutter,', () {
+    late String root;
+
+    setUp(() async {
+      root = await copyOfFixture('ladder_project');
+    });
+
+    test('with --dry-run prints the check it would add and writes '
+        'nothing', () async {
+      final before = _filesOf(root);
+
+      final run = await _run([
+        'fix',
+        '--rule',
+        'setstate_after_await',
+        '--dry-run',
+      ], root);
+
+      expect(run.exitCode, 0);
+      expect(
+        run.out,
+        endsWith('''
+
+lib/counter.dart                         [1 to fix]
+  + 15:5  setstate_after_await: Add 'if (!mounted) return;' before the call
+      - 15 |     setState(() {
+      + 15 |     if (!mounted) return;
+      + 16 |     setState(() {
+
+Dry run  Would fix 1 violation in 1 file. Nothing was written.
+'''),
+      );
+      expect(run.err, isEmpty);
+      expect(widestLine(run.out), lessThanOrEqualTo(80));
+      expect(_filesOf(root), before);
+    });
+
+    test('adds the check before the setState, changes nothing else, and '
+        'check reports the rule there no more', () async {
+      final before = _filesOf(root);
+
+      final run = await _run(['fix', '--rule', 'setstate_after_await'], root);
+
+      expect(run.exitCode, 0);
+      expect(run.out, contains('Done  Fixed 1 violation in 1 file.'));
+      final after = _filesOf(root);
+      expect(
+        after['lib/counter.dart'],
+        before['lib/counter.dart']?.replaceFirst(
+          '    setState(',
+          '    if (!mounted) return;\n    setState(',
+        ),
+      );
+      expect(
+        {...after}..remove('lib/counter.dart'),
+        {...before}..remove('lib/counter.dart'),
+      );
+
+      final check = await _run(['check', '--reporter', 'json'], root);
+      final result = jsonDecode(check.out) as Map<String, Object?>;
+      final rules = [
+        for (final violation in result['violations'] as List<Object?>? ?? [])
+          if (violation case {'rule': final String rule}) rule,
+      ];
+      expect(rules, isNotEmpty);
+      expect(rules, isNot(contains('setstate_after_await')));
+    });
+  });
+
   group('fix', () {
     test('ends with a usage error on a rule that has no fix, and on a name '
         'of no rule, and names the rules that have one', () async {
@@ -167,7 +237,8 @@ Done  Nothing was fixed.
         expect(
           run.err,
           startsWith(
-            '$says The rules with a fix are: no_commented_out_code.\n',
+            '$says The rules with a fix are: no_commented_out_code, '
+            'setstate_after_await.\n',
           ),
         );
         expect(run.out, isEmpty);

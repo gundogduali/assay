@@ -11,10 +11,19 @@ import 'package:assay/src/rules/gap_conditions.dart';
 final class GapWalk extends ConditionWalk {
   /// Creates the walk of one function body. Of the given calls it notes,
   /// in the given set, each that it reaches with an open gap.
-  GapWalk(this._calls, this._afterGap);
+  ///
+  /// Directly before each statement of [checkedBefore] the walk takes a
+  /// `mounted` check to be made, as an `if (!mounted) return;` there makes
+  /// it: so a fix can find out what a check it would add closes.
+  GapWalk(
+    this._calls,
+    this._afterGap, {
+    Set<Statement> checkedBefore = const {},
+  }) : _checkedBefore = checkedBefore;
 
   final Set<MethodInvocation> _calls;
   final Set<MethodInvocation> _afterGap;
+  final Set<Statement> _checkedBefore;
 
   /// What is known where a `break` leaves each statement.
   final Map<AstNode, Gap> _leaving = {};
@@ -53,6 +62,19 @@ final class GapWalk extends ConditionWalk {
 
   @override
   void visitAssertInitializer(AssertInitializer node) {}
+
+  @override
+  void visitBlock(Block node) => _walkStatements(node.statements);
+
+  /// Walks [statements], one after another, with a check before each of
+  /// those it is to take one to be made before.
+  void _walkStatements(NodeList<Statement> statements) {
+    for (final statement in statements) {
+      if (_checkedBefore.contains(statement)) gap = gap.checked;
+      statement.accept(this);
+    }
+  }
+
   @override
   void visitWhileStatement(WhileStatement node) {
     var after = Gap.unreachable;
@@ -174,7 +196,7 @@ final class GapWalk extends ConditionWalk {
       }
       // A case with no statements shares those of the case after it.
       if (member.statements.isEmpty && member != node.members.last) continue;
-      member.statements.accept(this);
+      _walkStatements(member.statements);
       after = after.meeting(gap);
     }
     // Without a default, no case may match.
