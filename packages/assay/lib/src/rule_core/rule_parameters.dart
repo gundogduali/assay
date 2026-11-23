@@ -110,6 +110,48 @@ final class StringListRuleParameter extends RuleParameter<List<String>> {
   }
 }
 
+/// A rule parameter that is a list of file extensions, each written
+/// without the dot, such as the extensions of the files that are images.
+/// An extension is compared without regard to case.
+final class FileExtensionListRuleParameter extends RuleParameter<List<String>> {
+  /// Creates a rule parameter of a list of file extensions.
+  const FileExtensionListRuleParameter({
+    required super.name,
+    required super.defaultValue,
+    required super.description,
+  });
+
+  /// What an extension is: letters, digits, `_`, `+` and `-`, and no dot.
+  static final _extension = RegExp(r'^[A-Za-z0-9_+-]+$');
+
+  @override
+  String get valueKind =>
+      'a list of file extensions without the dot, such as png';
+
+  @override
+  List<String>? parse(Object? raw) {
+    if (raw is! List<Object?>) return null;
+    final extensions = [
+      for (final entry in raw)
+        if (entry is String && _extension.hasMatch(entry)) entry,
+    ];
+    return extensions.length == raw.length
+        ? List.unmodifiable(extensions)
+        : null;
+  }
+
+  /// Whether the name of the file at [path] ends with a dot and one of
+  /// [extensions], compared without regard to case. A name that starts
+  /// with its only dot has no extension.
+  static bool hasOneOf(String path, List<String> extensions) {
+    final name = path.substring(path.lastIndexOf('/') + 1);
+    final dot = name.lastIndexOf('.');
+    if (dot <= 0) return false;
+    final extension = name.substring(dot + 1).toLowerCase();
+    return extensions.any((one) => one.toLowerCase() == extension);
+  }
+}
+
 /// A rule parameter that is a list of numbers, whole or not, such as the
 /// numbers a rule allows.
 final class NumberListRuleParameter extends RuleParameter<List<num>> {
