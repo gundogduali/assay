@@ -450,6 +450,36 @@ List<String> counts(int count, String name) => [
       );
     });
 
+    test('counts a key built with + of a constant part and a part that is '
+        'not constant as one built by interpolation, and lets no sum that '
+        'names no key keep one alive', () async {
+      final result = await _crossFile(
+        await _project(
+          'easy_localization_project',
+          files: {
+            'lib/main.dart': _easyMainOfFixture()
+                .replaceFirst(
+                  r"'errors.$code'.tr(),",
+                  "('errors.' + code).tr(),",
+                )
+                .replaceFirst(
+                  "'about'.tr(),",
+                  "'about'.tr(), 'unused' + code,",
+                ),
+          },
+        ),
+      );
+
+      expect(
+        _entriesIn(result),
+        allOf(
+          isNot(contains('errors.network')),
+          isNot(contains('errors.timeout')),
+          containsAll(['unusedKey', 'unusedPlural']),
+        ),
+      );
+    });
+
     test('keeps every key nested in a key that a string names', () async {
       final result = await _crossFile(
         await _project(

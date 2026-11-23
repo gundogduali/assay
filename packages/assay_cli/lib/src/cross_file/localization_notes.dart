@@ -1,4 +1,5 @@
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/source/line_info.dart';
@@ -109,6 +110,8 @@ final class LocalizationNotes {
         _strings.add(stringValue);
       case StringInterpolation() when _holdsKeys(node):
         if (_keyPatternOf(node) case final pattern?) _patterns.add(pattern);
+      case BinaryExpression() when _holdsKeys(node):
+        if (_sumPatternOf(node) case final pattern?) _patterns.add(pattern);
       case InstanceCreationExpression():
         if (_setupOf(node) case final setup?) _setups.add(setup);
       case VariableDeclaration() when _isTranslationKeysOutput:
@@ -175,18 +178,61 @@ final class LocalizationNotes {
 /// `null` for any other, such as `'$count items'`, which names no key.
 List<String>? _keyPatternOf(StringInterpolation node) {
   final parts = <String>[''];
-  var joined = false;
   for (final element in node.elements) {
     switch (element) {
       case InterpolationString(:final value):
         parts.last += value;
       case InterpolationExpression():
-        joined = joined || _endsWithJoint(parts.last);
         parts.add('');
     }
   }
-  for (final part in parts.skip(1)) {
-    joined = joined || _startsWithJoint(part);
+  return _keyPatternOfParts(parts, node);
+}
+
+/// The constant parts of [node], a sum of strings with `+`, when it reads
+/// like a translation key built of parts, by the same rule as a string
+/// with interpolations: each operand that is not a constant string stands
+/// for a part that is not constant, as an interpolation does, so
+/// `'errors.' + code` reads as `'errors.$code'`. `null` for a sum that is
+/// part of a larger one, which is read as a whole, for one that is not of
+/// strings, and for one that names no key.
+List<String>? _sumPatternOf(BinaryExpression node) {
+  if (!_isSumOfStrings(node) || _isSumOfStrings(node.parent)) return null;
+  final parts = <String>[''];
+  for (final operand in _operandsOf(node)) {
+    if (constantStringOf(operand) case final text?) {
+      parts.last += text;
+    } else {
+      parts.add('');
+    }
+  }
+  return parts.length > 1 ? _keyPatternOfParts(parts, node) : null;
+}
+
+bool _isSumOfStrings(AstNode? node) =>
+    node is BinaryExpression &&
+    node.operator.type == TokenType.PLUS &&
+    (node.staticType?.isDartCoreString ?? false);
+
+/// The operands of the sum [node], in their order, with the sums among
+/// them, written in parentheses or not, taken apart.
+Iterable<Expression> _operandsOf(Expression node) {
+  final inner = node is ParenthesizedExpression ? node.expression : node;
+  return _isSumOfStrings(inner) && inner is BinaryExpression
+      ? [..._operandsOf(inner.leftOperand), ..._operandsOf(inner.rightOperand)]
+      : [node];
+}
+
+/// [parts], the constant parts of [node] between which stand parts that
+/// are not constant, when they read like a translation key built of parts
+/// (see [_keyPatternOf]); `null` when they do not.
+List<String>? _keyPatternOfParts(List<String> parts, Expression node) {
+  var joined = false;
+  for (final (index, part) in parts.indexed) {
+    joined =
+        joined ||
+        (index < parts.length - 1 && _endsWithJoint(part)) ||
+        (index > 0 && _startsWithJoint(part));
   }
   if (!parts.any((part) => part.contains(_letterOrDigit))) return null;
   return joined || _isHandedToTranslation(node) ? parts : null;
@@ -202,16 +248,31 @@ bool _startsWithJoint(String part) =>
 /// Whether [node] is handed to easy_localization itself: the receiver of
 /// one of its methods, as of `tr()` and `plural()` on a string, or the
 /// first argument of one of its functions, as of `tr()` and `context.tr()`.
+/// Parentheses around [node] are no part of it.
 bool _isHandedToTranslation(Expression node) {
-  final element = switch (node.parent) {
-    MethodInvocation(:final target, :final methodName) when target == node =>
+  final handed = _outsideParenthesesOf(node);
+  final element = switch (handed.parent) {
+    MethodInvocation(:final target, :final methodName) when target == handed =>
       methodName.element,
     ArgumentList(:final arguments, parent: MethodInvocation(:final methodName))
-        when arguments.firstOrNull == node =>
+        when arguments.firstOrNull == handed =>
       methodName.element,
     _ => null,
   };
   return _isOfEasyLocalization(element);
+}
+
+/// [node] with every pair of parentheses around it.
+Expression _outsideParenthesesOf(Expression node) {
+  var outer = node;
+  for (
+    var parent = outer.parent;
+    parent is ParenthesizedExpression;
+    parent = outer.parent
+  ) {
+    outer = parent;
+  }
+  return outer;
 }
 
 bool _isOfEasyLocalization(Element? element) =>
