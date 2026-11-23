@@ -14,6 +14,12 @@
 # script `tool/judge_own_source.dart` judges assay's own source with assay's
 # own strict preset, once in each package that holds Dart source, and fails
 # on a violation of either tier.
+#
+# The release checks are a step of the leg as well, all but one: the
+# provenance check looks for names the repository must never hold, so it
+# takes them from the secret ASSAY_PROVENANCE_TERMS (one name per line) and
+# runs in a step of its own, on one leg, where the secret is set. A run
+# without the secret, as from a fork, leaves that step out.
 name: ci
 
 on:
@@ -31,6 +37,9 @@ jobs:
     # A leg takes about twenty minutes on a hosted runner, most of it in the
     # tests that start the standard analysis command and the plugin.
     timeout-minutes: 60
+    env:
+      # Empty where the repository has no such secret.
+      ASSAY_PROVENANCE_TERMS: ${{ secrets.ASSAY_PROVENANCE_TERMS }}
     strategy:
       # A failure on one SDK says nothing about the other: both legs finish.
       fail-fast: false
@@ -52,3 +61,8 @@ jobs:
           sdk: ${{ matrix.sdk }}
       - name: Run the leg
         run: dart tool/leg.dart ${{ matrix.leg-arguments }}
+      # A secret cannot be named in the condition of a step; the variable
+      # that holds it can.
+      - name: Check the provenance
+        if: ${{ !cancelled() && matrix.sdk == '3.11' && env.ASSAY_PROVENANCE_TERMS != '' }}
+        run: dart tool/release_checks.dart --provenance-only

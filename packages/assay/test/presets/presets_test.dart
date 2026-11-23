@@ -641,14 +641,15 @@ assay:
     // assay. So no such name may be one the SDK knows. The SDK that runs
     // the test answers: the standard analysis command, in a project that
     // loads no plugin, names each code under `analyzer.errors` that is
-    // neither an SDK lint nor an analyzer diagnostic.
+    // neither an SDK lint nor an analyzer diagnostic. It starts an analysis
+    // server, which the release checks leave to the leg.
     test('never mean two things: no rule of assay has the name of an SDK '
         'lint or of an analyzer diagnostic that this SDK knows', () async {
       const known = ['avoid_print', 'unused_import'];
       final unknown = await _codesTheSdkDoesNotKnow([...known, ...allRules]);
 
       expect(unknown, allRules.toSet());
-    });
+    }, tags: 'analysis_server');
 
     test('keep the spelling the Dart SDK gives them: three of them have a '
         'capital letter', () {
