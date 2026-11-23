@@ -43,7 +43,7 @@ final RegExp _closing = RegExp('[<>&]');
 /// format, so that no text of a name can end the element or open a comment
 /// in it, and so is every character a terminal acts on. Whatever reads the
 /// text as JSON reads [value].
-String jsonInScript(Object? value) => jsonWithEscapes(
+String jsonInScript(Object value) => jsonWithEscapes(
   jsonEncode(value),
 ).replaceAllMapped(_closing, (match) => _unicodeEscape(match[0] ?? ''));
 

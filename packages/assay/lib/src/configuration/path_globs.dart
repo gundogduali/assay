@@ -21,8 +21,8 @@ final class PathGlobs {
   PathGlobs(
     Iterable<String> patterns, {
     required this.root,
-    p.Context? pathContext,
-  }) : _pathContext = pathContext ?? p.context,
+    required p.Context pathContext,
+  }) : _pathContext = pathContext,
        _globs = [for (final pattern in patterns) ?_globOf(pattern)];
 
   /// The directory the path globs are relative to.

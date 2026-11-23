@@ -14,7 +14,7 @@ import 'package:test/test.dart';
 
 import '../support/throwaway_repository.dart';
 
-GitChangedFiles _sourceOf(String root, {SessionBase? base}) {
+GitChangedFiles _sourceOf(String root, {required SessionBase base}) {
   final source = GitChangedFiles.of(root, base: base, git: hermeticGit);
   if (source == null) fail('`$root` is taken to be in no repository.');
   return source;

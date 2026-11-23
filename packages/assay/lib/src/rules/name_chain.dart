@@ -96,7 +96,7 @@ final class NameChain {
   /// The test `this == null` in [condition]: the condition itself, or one
   /// of the operands of a chain of `||`. The last one, when there are
   /// several.
-  BinaryExpression? nullTestIn(Expression? condition) => _testIn(
+  BinaryExpression? nullTestIn(Expression condition) => _testIn(
     condition,
     comparison: TokenType.EQ_EQ,
     joining: TokenType.BAR_BAR,

@@ -1,4 +1,5 @@
 import 'package:analyzer/dart/analysis/results.dart';
+import 'package:assay_cli/src/cross_file/call_facts.dart';
 import 'package:assay_cli/src/cross_file/code_walk.dart';
 import 'package:assay_cli/src/cross_file/declaration_fact.dart';
 import 'package:assay_cli/src/cross_file/element_keys.dart';
@@ -21,6 +22,7 @@ final class CodeFacts {
     this.linkedMembers = const {},
     this.exports = const {},
     this.holdsEntryPointAnnotation = false,
+    this.calls = const CallFacts(),
   });
 
   /// Collects the facts of the code of [resolved] in one walk over it.
@@ -30,7 +32,11 @@ final class CodeFacts {
     ResolvedUnitResult resolved, {
     required bool Function(String path) isOfTheProject,
   }) {
-    final walk = CodeWalk(resolved.lineInfo, isOfTheProject: isOfTheProject);
+    final walk = CodeWalk(
+      resolved.lineInfo,
+      resolved.typeSystem,
+      isOfTheProject: isOfTheProject,
+    );
     resolved.unit.accept(walk);
     return CodeFacts(
       declarations: List.unmodifiable(walk.declarations),
@@ -52,6 +58,7 @@ final class CodeFacts {
                   ?keyOf(element)?.key,
             },
       holdsEntryPointAnnotation: walk.holdsEntryPointAnnotation,
+      calls: walk.calls.facts,
     );
   }
 
@@ -89,4 +96,7 @@ final class CodeFacts {
   /// Whether a declaration of the file carries the annotation that keeps it
   /// for the Dart VM, `@pragma('vm:entry-point')`.
   final bool holdsEntryPointAnnotation;
+
+  /// The parameters the file declares nullable, and what its calls pass.
+  final CallFacts calls;
 }

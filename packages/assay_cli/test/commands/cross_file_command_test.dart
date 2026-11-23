@@ -28,7 +28,7 @@ void main() {
       expect(
         run.out,
         startsWith(
-          'assay cross-file * strict (development variant) * 2 checks * '
+          'assay cross-file * strict (development variant) * 3 checks * '
           '3 files\n'
           '\n'
           'lib/broken.dart                          '
@@ -81,6 +81,7 @@ void main() {
         expect(report['checks'], [
           {'name': 'unused_code', 'status': 'ran'},
           {'name': 'unused_files', 'status': 'ran'},
+          {'name': 'unnecessary_nullable', 'status': 'ran'},
         ]);
         expect(report['filesRead'], 4);
         expect(jsonInt(report['milliseconds']), greaterThanOrEqualTo(0));
@@ -116,7 +117,7 @@ void main() {
         run.err,
         startsWith(
           'assay has no cross-file check named `unused_filez`. The checks '
-          'are: unused_code, unused_files.\n',
+          'are: unused_code, unused_files, unnecessary_nullable.\n',
         ),
       );
     });
@@ -170,7 +171,7 @@ void main() {
       expect(
         console.out,
         startsWith(
-          'assay cross-file * strict (development variant) * 1 check * '
+          'assay cross-file * strict (development variant) * 2 checks * '
           '3 files\n'
           '  Checks switched off: unused_files\n',
         ),
@@ -235,6 +236,7 @@ void main() {
         'checks': [
           {'name': 'unused_code', 'status': 'off'},
           {'name': 'unused_files', 'status': 'ran'},
+          {'name': 'unnecessary_nullable', 'status': 'ran'},
         ],
         'rules': {'unused_files'},
       });
@@ -244,6 +246,86 @@ void main() {
           'checks': [
             {'name': 'unused_code', 'status': 'ran'},
             {'name': 'unused_files', 'status': 'ran'},
+            {'name': 'unnecessary_nullable', 'status': 'ran'},
+          ],
+          'rules': {'unused_files'},
+        },
+      );
+    });
+
+    test('runs unnecessary_nullable alone when it is named', () async {
+      final project = await temporaryProject(_projectWithNullableParameter);
+
+      final run = await _run([
+        'cross-file',
+        'unnecessary_nullable',
+        '--reporter',
+        'json',
+      ], project);
+
+      final result = jsonObject(jsonDecode(run.out));
+      expect(run.exitCode, 0);
+      expect(jsonObject(result['crossFileChecks'])['checks'], [
+        {'name': 'unnecessary_nullable', 'status': 'ran'},
+      ]);
+      expect(
+        [
+          for (final violation in jsonObjects(result['violations']))
+            (violation['rule'], violation['file'], violation['message']),
+        ],
+        [
+          (
+            'unnecessary_nullable',
+            'lib/used.dart',
+            'The parameter `times` of the function `used` is nullable, but '
+                'every call in the project passes it a value that cannot be '
+                'null.',
+          ),
+        ],
+      );
+    });
+
+    test('runs no unnecessary_nullable when the configuration switches it '
+        "off, and places no result of it in a path that the check's own "
+        'exclude covers', () async {
+      Future<Map<String, Object?>> checksOf(String options) async {
+        final project = await temporaryProject({
+          ..._projectWithNullableParameter,
+          'analysis_options.yaml':
+              'include: ${developmentVariantAddress('strict')}\n'
+              '\n'
+              'assay:\n'
+              '  cross_file:\n'
+              '$options',
+        });
+        final run = await _run(['cross-file', '--reporter', 'json'], project);
+        final result = jsonObject(jsonDecode(run.out));
+        return {
+          'checks': jsonObject(result['crossFileChecks'])['checks'],
+          'rules': {
+            for (final violation in jsonObjects(result['violations']))
+              violation['rule'],
+          },
+        };
+      }
+
+      expect(await checksOf('    unnecessary_nullable: false\n'), {
+        'checks': [
+          {'name': 'unused_code', 'status': 'ran'},
+          {'name': 'unused_files', 'status': 'ran'},
+          {'name': 'unnecessary_nullable', 'status': 'off'},
+        ],
+        'rules': {'unused_files'},
+      });
+      expect(
+        await checksOf(
+          '    unnecessary_nullable:\n      exclude: ["lib/used.dart"]\n',
+        ),
+        {
+          'checks': [
+            {'name': 'unused_code', 'status': 'ran'},
+            {'name': 'unused_files', 'status': 'ran'},
+            {'name': 'unnecessary_nullable', 'status': 'ran'},
           ],
           'rules': {'unused_files'},
         },
@@ -327,6 +409,16 @@ final Map<String, String> _project = {
 final Map<String, String> _projectWithUnusedCode = {
   ..._project,
   'lib/used.dart': 'void used() {}\n\nvoid unusedToo() {}\n',
+};
+
+/// [_project] with a parameter declared nullable to which the one call
+/// passes a value that cannot be null.
+final Map<String, String> _projectWithNullableParameter = {
+  ..._project,
+  'bin/main.dart':
+      "import 'package:temporary_project/used.dart';\n\n"
+      'void main() => used(1);\n',
+  'lib/used.dart': 'void used(int? times) {}\n',
 };
 
 /// A check that throws whatever the project holds.

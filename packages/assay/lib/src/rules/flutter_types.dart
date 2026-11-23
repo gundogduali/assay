@@ -14,8 +14,8 @@ import 'package:analyzer/dart/element/type.dart';
 const _flutterPackage = 'flutter';
 
 /// Whether [element] is declared in the Flutter framework.
-bool isDeclaredInFlutter(Element? element) {
-  final uri = element?.library?.uri;
+bool isDeclaredInFlutter(Element element) {
+  final uri = element.library?.uri;
   return uri != null &&
       uri.isScheme('package') &&
       uri.pathSegments.firstOrNull == _flutterPackage;

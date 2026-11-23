@@ -212,8 +212,8 @@ final class AssayKey {
   /// The map written for one rule or one cross-file check at [key] of
   /// [file]. Such an entry is a map, or the short form `true` or `false`,
   /// which the caller has already taken; anything else is an error.
-  YamlMap? _entryAt(Uri file, String key, YamlNode? node) {
-    if (node == null || node.value == null) return null;
+  YamlMap? _entryAt(Uri file, String key, YamlNode node) {
+    if (node.value == null) return null;
     if (node is YamlMap) return node;
     _errors.wrongType(file, key, 'a map, `true` or `false`');
     return null;

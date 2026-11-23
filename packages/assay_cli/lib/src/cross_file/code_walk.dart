@@ -1,9 +1,12 @@
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
+import 'package:analyzer/dart/element/type_system.dart';
 import 'package:analyzer/source/line_info.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/cross_file/call_walk.dart';
 import 'package:assay_cli/src/cross_file/declaration_fact.dart';
 import 'package:assay_cli/src/cross_file/declaration_syntax.dart';
 import 'package:assay_cli/src/cross_file/element_keys.dart';
@@ -12,13 +15,21 @@ import 'package:assay_cli/src/cross_file/element_keys.dart';
 /// cross-file checks know of its code (see `CodeFacts`).
 final class CodeWalk extends GeneralizingAstVisitor<void> {
   /// Creates the walk over a file, whose lines the given line information
-  /// knows. [isOfTheProject] says whether the file at an absolute path is a file
+  /// knows and whose types the given type system tells apart.
+  /// [isOfTheProject] says whether the file at an absolute path is a file
   /// of the project.
-  CodeWalk(this._lineInfo, {required bool Function(String path) isOfTheProject})
-    : _isOfTheProject = isOfTheProject;
+  CodeWalk(
+    this._lineInfo,
+    TypeSystem typeSystem, {
+    required bool Function(String path) isOfTheProject,
+  }) : _isOfTheProject = isOfTheProject,
+       calls = CallNotes(_lineInfo, typeSystem);
 
   final LineInfo _lineInfo;
   final bool Function(String path) _isOfTheProject;
+
+  /// What the walk notes of the file's calls.
+  final CallNotes calls;
 
   /// The declarations found, in source order.
   final declarations = <DeclarationFact>[];
@@ -50,7 +61,10 @@ final class CodeWalk extends GeneralizingAstVisitor<void> {
       return;
     }
     _declare(node, element, keyed);
-    if (element is InterfaceElement) _linkHierarchyOf(element);
+    if (element is InterfaceElement) {
+      _linkHierarchyOf(element);
+      calls.declareType(element);
+    }
     _within.add(keyed.key);
     super.visitDeclaration(node);
     _within.removeLast();
@@ -68,6 +82,7 @@ final class CodeWalk extends GeneralizingAstVisitor<void> {
   @override
   void visitNode(AstNode node) {
     _noteReferencesOf(node);
+    calls.note(node, _within);
     super.visitNode(node);
   }
 
@@ -162,32 +177,60 @@ final class CodeWalk extends GeneralizingAstVisitor<void> {
   }
 
   void _declare(Declaration node, Element? element, ElementKey keyed) {
-    final syntax = declarationSyntaxOf(node);
-    if (syntax == null || element == null) return;
+    if (element == null) return;
+    if (declarationSyntaxOf(node) case final syntax?) {
+      final declaration = _factOf(node, element, keyed, syntax);
+      declarations.add(declaration);
+      calls.declare(node, declaration);
+    } else if (node case ConstructorDeclaration(name: null, :final typeName?)) {
+      calls.declare(
+        node,
+        _factOf(node, element, keyed, (
+          name: typeName.token,
+          kind: DeclarationKind.constructor,
+        )),
+      );
+    }
+  }
+
+  /// The fact of [node], which declares [element], known by [keyed], whose
+  /// name and kind [syntax] gives. A constructor without a name has the
+  /// name `new` of its own, as the analyzer gives it, and a result names it
+  /// by its type.
+  DeclarationFact _factOf(
+    Declaration node,
+    Element element,
+    ElementKey keyed,
+    ({Token name, DeclarationKind kind}) syntax,
+  ) {
     final (:name, :kind) = syntax;
     final start = _lineInfo.getLocation(name.offset);
     final end = _lineInfo.getLocation(name.end);
     final container = element.enclosingElement;
-    final ownName = kind == DeclarationKind.extension && element.name == null
-        ? ''
-        : name.lexeme;
-    declarations.add(
-      DeclarationFact(
-        key: keyed.key,
-        kind: kind,
-        simpleName: ownName,
-        name: container is InstanceElement
-            ? '${shownNameOf(container)}.$ownName'
-            : shownNameOf(element),
-        range: ViolationRange(
-          startLine: start.lineNumber,
-          startColumn: start.columnNumber,
-          endLine: end.lineNumber,
-          endColumn: end.columnNumber,
-        ),
-        container: keyed.container,
-        isKeptAlive: metadataOf(node).any(keepsAlive) || isPrivateGuard(node),
+    final isUnnamedConstructor =
+        node is ConstructorDeclaration && node.name == null;
+    final ownName = switch (element) {
+      ExtensionElement(name: null) => '',
+      _ when isUnnamedConstructor => 'new',
+      _ => name.lexeme,
+    };
+    return DeclarationFact(
+      key: keyed.key,
+      kind: kind,
+      simpleName: ownName,
+      name: switch (container) {
+        InstanceElement() when isUnnamedConstructor => shownNameOf(container),
+        InstanceElement() => '${shownNameOf(container)}.$ownName',
+        _ => shownNameOf(element),
+      },
+      range: ViolationRange(
+        startLine: start.lineNumber,
+        startColumn: start.columnNumber,
+        endLine: end.lineNumber,
+        endColumn: end.columnNumber,
       ),
+      container: keyed.container,
+      isKeptAlive: metadataOf(node).any(keepsAlive) || isPrivateGuard(node),
     );
   }
 

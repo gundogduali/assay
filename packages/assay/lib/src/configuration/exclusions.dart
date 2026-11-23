@@ -38,9 +38,9 @@ final class Exclusions {
   Exclusions(
     Configuration configuration, {
     required String? Function(Uri address) pathOf,
+    required p.Context pathContext,
     bool Function(String directory)? isPackageRoot,
-    p.Context? pathContext,
-  }) : _context = pathContext ?? p.context,
+  }) : _context = pathContext,
        _isPackageRoot = isPackageRoot ?? _noPackageRoot {
     final context = _context;
     String? directoryOf(Uri? file) {

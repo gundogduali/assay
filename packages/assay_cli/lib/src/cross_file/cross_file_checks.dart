@@ -2,6 +2,7 @@ import 'package:analyzer/source/line_info.dart';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/cross_file/cross_file_analysis.dart';
 import 'package:assay_cli/src/cross_file/cross_file_pass.dart';
+import 'package:assay_cli/src/cross_file/unnecessary_nullable.dart';
 import 'package:assay_cli/src/cross_file/unused_code.dart';
 import 'package:assay_cli/src/cross_file/unused_files.dart';
 import 'package:assay_cli/src/engine/engine.dart';
@@ -17,7 +18,11 @@ import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 
 /// The cross-file checks that exist, in the order of the checks.
-const List<CrossFileAnalysis> crossFileAnalyses = [UnusedCode(), UnusedFiles()];
+const List<CrossFileAnalysis> crossFileAnalyses = [
+  UnusedCode(),
+  UnusedFiles(),
+  UnnecessaryNullable(),
+];
 
 /// A run of the cross-file checks on the whole project: the one pass that
 /// they share, then each check that is on over what the pass collected.

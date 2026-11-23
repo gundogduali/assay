@@ -22,7 +22,7 @@ final class JsonText {
   ///
   /// The text is a JSON object whose `hooks`, where it has them, are an
   /// object, and whose list of the event, where it has one, is a list.
-  String withHookGroup(String event, Object? group) {
+  String withHookGroup(String event, Object group) {
     final root = _Scanner(text).value() as _Object;
     final hooks = root.valueOf('hooks');
     if (hooks is! _Object) {
@@ -37,7 +37,7 @@ final class JsonText {
     return _withChild(groups, (indent) => _written(group, indent));
   }
 
-  String _withMember(_Object object, String key, Object? value) => _withChild(
+  String _withMember(_Object object, String key, Object value) => _withChild(
     object,
     (indent) => '${jsonEncode(key)}: ${_written(value, indent)}',
   );
@@ -92,7 +92,7 @@ final class JsonText {
 
   /// [value] as JSON: on one line when [indent] is `null`, and else over
   /// lines, each after the first starting with [indent].
-  String _written(Object? value, String? indent) => indent == null
+  String _written(Object value, String? indent) => indent == null
       ? jsonEncode(value)
       : JsonEncoder.withIndent(
           _unit,
