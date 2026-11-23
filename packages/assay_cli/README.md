@@ -46,10 +46,13 @@ assay config                       # the configuration in effect
 `json`, `sarif`, `gitlab`, `github`, or for `metrics` `json` and `html`. `check` and `gate` exit with 0 when they pass, 1 when they
 fail, 2 on a configuration or usage error and 3 when assay could not run.
 
-In CI, install the program at the version of the project's `assay_lints`,
-since the three packages share one version number:
+In CI, resolve the project's dependencies first, since the program reads
+the preset from the project's `assay_lints`, and install the program at
+that version, since the three packages share one version number:
 
 ```sh
+dart pub get                                   # or flutter pub get
 dart pub global activate assay_cli 0.1.0-dev   # the project's assay_lints version
+export PATH="$PATH:$HOME/.pub-cache/bin"
 assay gate --reporter github
 ```
