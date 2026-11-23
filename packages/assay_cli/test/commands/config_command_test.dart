@@ -121,6 +121,16 @@ Rules  [11 on * 0 off * 13 not in the rule map]
       exclude: []  (default)
 $_advisoryRulesNotInCore
 
+Cross-file checks  [4 on * 0 off]
+  + unused_code
+      exclude: []  (default)
+  + unused_files
+      exclude: []  (default)
+  + unused_l10n
+      exclude: []  (default)
+  + unnecessary_nullable
+      exclude: []  (default)
+
 Asset checks  [3 on * 0 off]
   + unused_assets
       exclude: []  (default)
@@ -277,6 +287,49 @@ assay:
           '      image_extensions: ["png","jpg","jpeg","gif","webp","bmp",'
           '"wbmp"]  (default)\n'
           '  - missing_asset_variants  off in analysis_options.yaml\n',
+        ),
+      );
+    });
+
+    test('names the cross-file checks where the project changed one of '
+        'them: each that is on with its exclude where it is set, each that '
+        'is off with the file that switches it off, and with --verbose the '
+        'exclude of each with the file it came from', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': '''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    unused_code:
+      exclude: ["lib/legacy/**"]
+    unused_l10n: false
+''',
+      });
+
+      final summary = await _config(project);
+      final verbose = await _config(project, ['--verbose']);
+
+      expect(summary.exitCode, 0);
+      expect(
+        summary.out,
+        contains(
+          '\n\nCross-file checks  [3 on * 1 off]\n'
+          '  + unused_code\n'
+          '      exclude: ["lib/legacy/**"]\n'
+          '  + unused_files\n'
+          '  - unused_l10n  off in analysis_options.yaml\n'
+          '  + unnecessary_nullable\n'
+          '\nExcluded paths  ',
+        ),
+      );
+      expect(
+        verbose.out,
+        contains(
+          '\n  + unused_code\n'
+          '      exclude: ["lib/legacy/**"]  (analysis_options.yaml)\n'
+          '  + unused_files\n'
+          '      exclude: []  (default)\n'
+          '  - unused_l10n  off in analysis_options.yaml\n',
         ),
       );
     });
