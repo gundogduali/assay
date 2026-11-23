@@ -94,6 +94,14 @@ void main() {
       expect(reported, isNot(contains('`value` of the method `Impl.hook`')));
     });
 
+    test('leaves out the parameters of a method named copyWith, which a '
+        'call leaves out to keep a value as it is', () {
+      expect(
+        reported,
+        isNot(contains('`total` of the method `Cart.copyWith`')),
+      );
+    });
+
     test('leaves out a declaration that an annotation keeps alive, and one '
         'whose name is called on a value of the type dynamic', () {
       expect(
@@ -228,6 +236,8 @@ class Cart {
   int add(int? count) => total + (count ?? 0);
 
   int handOn(int? value) => value ?? 0;
+
+  Cart copyWith({int? total}) => Cart(total ?? this.total);
 }
 
 class Base {
@@ -267,7 +277,7 @@ void run(int? maybe) {
   print([withDefault(), withDefault(value: 2), Cart(1).add(2)]);
   print([Cart.sized(size: 3), [1].map(tornOff), tornOff(1)]);
   final cart = Cart(2);
-  print([cart.handOn(1), [1].map(cart.handOn)]);
+  print([cart.handOn(1), [1].map(cart.handOn), cart.copyWith(total: 3)]);
   final Base base = Impl();
   base.hook(1);
   Impl().hook(2);

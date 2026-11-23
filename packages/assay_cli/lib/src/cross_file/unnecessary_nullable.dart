@@ -37,6 +37,9 @@ import 'package:assay_cli/src/cross_file/project_uses.dart';
 ///   a declaration whose name is used without an element, and the public
 ///   API of a package that has one;
 /// - that carries an annotation of code generation or of a framework;
+/// - of a method named `copyWith`, whose parameters are nullable so that
+///   a call can leave out each value it keeps as it is, however every call
+///   of the project happens to pass them;
 /// - in a file that is not judged, that `unused_files` reports, or that
 ///   only a condition of an import or an export names.
 final class UnnecessaryNullable implements CrossFileAnalysis {
@@ -76,6 +79,7 @@ final class UnnecessaryNullable implements CrossFileAnalysis {
             !uses.isBranch(file))
           for (final parameter in file.code.calls.parameters)
             if (seen.add(parameter.key) &&
+                !_isOfCopyWith(parameter) &&
                 calls.passOnlyValuesThatAreNotNull(parameter) &&
                 !_mayBeCalledUnseen(parameter, file, uses))
               CrossFileFinding(
@@ -86,6 +90,11 @@ final class UnnecessaryNullable implements CrossFileAnalysis {
               ),
     ];
   }
+
+  /// Whether [parameter] is one of a method named `copyWith`.
+  static bool _isOfCopyWith(ParameterFact parameter) =>
+      parameter.function.kind == DeclarationKind.method &&
+      parameter.function.simpleName == 'copyWith';
 
   /// Whether the function of [parameter], of [file], may be called from
   /// where the pass cannot see, or the parameter be filled so.
