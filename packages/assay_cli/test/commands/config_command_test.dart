@@ -121,6 +121,16 @@ Rules  [11 on * 0 off * 13 not in the rule map]
       exclude: []  (default)
 $_advisoryRulesNotInCore
 
+Asset checks  [3 on * 0 off]
+  + unused_assets
+      exclude: []  (default)
+  + oversized_assets
+      exclude: []  (default)
+      max_kb: {"1.0x":500,"2.0x":1000,"3.0x":1500}  (default)
+      image_extensions: ["png","jpg","jpeg","gif","webp","bmp","wbmp"]  (default)
+  + missing_asset_variants
+      exclude: []  (default)
+
 Excluded paths  [6 patterns]
   assay     (default)
     **/*.g.dart
@@ -216,6 +226,49 @@ Excluded paths  [6 patterns]
         ),
       );
       expect(run.out, isNot(contains('+ avoid_dynamic')));
+    });
+
+    test('names the asset checks where the project changed one of them: '
+        'each that is on with its keys that are not at their default, each '
+        'that is off with the file that switches it off, and with --verbose '
+        'every key with the file it came from', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': '''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: {1x: 300, 2x: 600}
+    missing_asset_variants: false
+''',
+      });
+
+      final summary = await _config(project);
+      final verbose = await _config(project, ['--verbose']);
+
+      expect(summary.exitCode, 0);
+      expect(
+        summary.out,
+        contains(
+          '\n\nAsset checks  [2 on * 1 off]\n'
+          '  + unused_assets\n'
+          '  + oversized_assets\n'
+          '      max_kb: {"1.0x":300,"2.0x":600}\n'
+          '  - missing_asset_variants  off in analysis_options.yaml\n'
+          '\nExcluded paths  ',
+        ),
+      );
+      expect(
+        verbose.out,
+        contains(
+          '\n  + oversized_assets\n'
+          '      exclude: []  (default)\n'
+          '      max_kb: {"1.0x":300,"2.0x":600}  (analysis_options.yaml)\n'
+          '      image_extensions: ["png","jpg","jpeg","gif","webp","bmp",'
+          '"wbmp"]  (default)\n'
+          '  - missing_asset_variants  off in analysis_options.yaml\n',
+        ),
+      );
     });
 
     test('names the excluded paths, and with --verbose the file each '
