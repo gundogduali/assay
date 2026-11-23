@@ -9,6 +9,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
@@ -16,6 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/configuration_marks.dart';
+import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/json_values.dart';
 import '../support/temporary_project.dart';
@@ -89,6 +91,36 @@ void _agentWrites(String root, String file, String content) {
 
 /// Runs `gate --scope changed` for the session in the project at [root].
 Future<GateRunOutcome> _gate(String root) => runGate(root, _ofSession);
+
+/// Bytes that are no text in UTF-8.
+const List<int> _notText = [0xff, 0xfe, 0x00, 0x80, 0xc3, 0x28];
+
+/// What a run says among its notes where the root options file could not
+/// be read before the change.
+const _beforeNotRead =
+    'Configuration: the root options file could not be read before the '
+    'change, so it is not known what the change did to the configuration, '
+    'and no configuration change is listed.';
+
+/// Expects of the gate in the project at [root], whose root options file
+/// could not be read before the change and can be now, that it passes,
+/// lists no configuration change and says why: on standard output below
+/// the console report, and at the end of the full report.
+Future<void> _expectNothingListedAndSaidSo(String root) async {
+  final run = await _gate(root);
+  final console = await runGate(root, _ofSession.sublist(0, 4));
+
+  expect(run.exitCode, 0);
+  expect(run.result?['configurationChanges'], isEmpty);
+  expect(messageOf(run.result).text, isNot(contains('onfiguration')));
+  expect(unbroken(console.out), contains(_beforeNotRead));
+  expect(
+    unbroken(
+      fullReportOf(root, '.dart_tool/assay/reports/gate-changed-s-abc123.txt'),
+    ),
+    contains(_beforeNotRead),
+  );
+}
 
 /// Runs `gate --agent claude-code` in the project at [root], as the hook
 /// at turn end does.
@@ -363,6 +395,48 @@ void main() {
       expect(valid.result?['configurationChanges'], [_switchedOff]);
     });
 
+    test('does not know what the change did to the configuration where '
+        'the root options file could not be read when the session was '
+        'first observed, not text in UTF-8 or a directory of that name: no '
+        'configuration change is listed, and the run says so', () async {
+      final notText = await _project();
+      File(p.join(notText, _options)).writeAsBytesSync(_notText);
+      final directory = await _project();
+      File(p.join(directory, _options)).deleteSync();
+      Directory(p.join(directory, _options)).createSync();
+
+      for (final root in [notText, directory]) {
+        observe(root);
+        if (root == directory) Directory(p.join(root, _options)).deleteSync();
+        _agentWrites(root, _options, _dynamicOff);
+
+        await _expectNothingListedAndSaidSo(root);
+      }
+    });
+
+    test('says nothing of the kind where the root options file was read '
+        'before the change, or was not there', () async {
+      final read = await _project();
+      final none = await _project();
+      File(p.join(none, _options)).deleteSync();
+
+      for (final root in [read, none]) {
+        observe(root);
+        _agentWrites(root, _options, _dynamicOff);
+        final console = await runGate(root, _ofSession.sublist(0, 4));
+
+        expect(console.exitCode, 0);
+        expect(unbroken(console.out), isNot(contains('could not be read')));
+      }
+      expect((await _gate(read)).result?['configurationChanges'], [
+        _switchedOff,
+      ]);
+      expect(
+        (await _gate(none)).result?['configurationChanges'],
+        contains(containsPair('key', 'preset')),
+      );
+    });
+
     test('lists nothing for a session that has no configuration mark: '
         'there is nothing to compare the configuration with', () async {
       final root = await _project();
@@ -418,6 +492,20 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.result?['configurationChanges'], [_switchedOff]);
+    });
+
+    test('does not know what the change did to the configuration where '
+        'the root options file at the session base is not text in UTF-8: '
+        'no configuration change is listed, and the run says so', () async {
+      final root = await _project();
+      File(p.join(root, _options)).writeAsBytesSync(_notText);
+      final repository = ThrowawayRepository.at(root)
+        ..write('.gitignore', '.dart_tool/\n')
+        ..commit();
+      observe(repository.root);
+      repository.write(_options, _dynamicOff);
+
+      await _expectNothingListedAndSaidSo(repository.root);
     });
 
     test('reads an options file of the project that the root options file '

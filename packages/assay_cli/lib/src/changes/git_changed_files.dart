@@ -317,6 +317,10 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// known, like a file outside the repository and an address that is of
   /// no file: git has nothing to say of a file it does not track there,
   /// and the file is then taken as it is now.
+  ///
+  /// An options file is text in UTF-8 or it cannot be read, at the session
+  /// base as now: where the session base holds a file there that is no
+  /// such text, or a directory of that name, it could not be read.
   @override
   BeforeState optionsFileBefore(Uri address, {required String? file}) {
     // A path that does not start at the project root leads to another
@@ -324,9 +328,12 @@ final class GitChangedFiles implements ChangedFilesSource {
     if (file == null || p.isAbsolute(file)) return const UnknownBeforeState();
     final path = p.posix.normalize(file);
     final stepsOut = p.posix.split(path).takeWhile((part) => part == '..');
-    if (stepsOut.isEmpty) return beforeStateOf(file);
+    if (stepsOut.isEmpty) {
+      return _atTheBase.optionsOf(pathInsideProject(file)) ??
+          const NoBeforeState();
+    }
     final isInTheRepository = stepsOut.length <= _directoriesBelowTheTop;
-    return (isInTheRepository ? _atTheBase.textOf(path) : null) ??
+    return (isInTheRepository ? _atTheBase.optionsOf(path) : null) ??
         const UnknownBeforeState();
   }
 

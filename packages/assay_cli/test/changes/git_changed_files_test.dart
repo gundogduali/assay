@@ -638,6 +638,38 @@ void main() {
       );
     });
 
+    test('says of a file that the session base holds and that is not '
+        'text in UTF-8 that it could not be read, and of a directory of '
+        'its name the same: the configuration reader could read neither '
+        'then', () {
+      final repository = ThrowawayRepository.create()
+        ..write('shared.yaml/a.txt', 'a\n');
+      File(
+        p.join(repository.root, 'analysis_options.yaml'),
+      ).writeAsBytesSync(const [0x23, 0x20, 0x63, 0x61, 0x66, 0xe9, 0x0a]);
+      final base = SessionBase.commit(repository.commit());
+      repository.write('analysis_options.yaml', 'assay:\n  exclude: []\n');
+      Uri addressOf(String file) => p.toUri(p.join(repository.root, file));
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(
+        source.optionsFileBefore(
+          addressOf('analysis_options.yaml'),
+          file: 'analysis_options.yaml',
+        ),
+        const UnreadableBeforeState(),
+      );
+      expect(
+        source.optionsFileBefore(addressOf('shared.yaml'), file: 'shared.yaml'),
+        const UnreadableBeforeState(),
+      );
+      // Any other file is read as far as it is text.
+      expect(
+        source.beforeStateOf('analysis_options.yaml'),
+        const BeforeText('# caf�\n'),
+      );
+    });
+
     test('is the file at the session base for a file above the project '
         'that the repository holds, by its path from the project root: a '
         'project below the root of the repository can read its '

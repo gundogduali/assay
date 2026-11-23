@@ -1,5 +1,4 @@
 import 'package:assay/assay.dart';
-import 'package:assay_cli/src/changes/configuration_changes.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/engine/engine.dart';
@@ -168,7 +167,10 @@ final class Gate {
   /// nothing. A configuration that is in error fails the gate as a
   /// configuration error, and is compared with nothing: its changes are
   /// listed once it is valid again. Where the session has no configuration
-  /// mark there is nothing to compare with, and none is listed.
+  /// mark there is nothing to compare with, and none is listed. Neither is
+  /// one where the root options file was there before the change and could
+  /// not be read: it is then not known what the change did to the
+  /// configuration, and the run says so among its notes.
   ///
   /// [session] is the identifier of the session whose change is judged.
   /// Without one it is the most recently observed session of the project.
@@ -286,10 +288,7 @@ final class Gate {
       project,
       configuration,
       command: JudgingCommand(command, otherConfigurationErrors: errors),
-      only: FilesToJudge(
-        changes?.judged ?? const [],
-        notJudged: changes?.notJudged ?? const [],
-      ),
+      only: _toJudge(changes),
     );
     final analysis = engines.merged();
     return JudgedChange(
@@ -298,6 +297,7 @@ final class Gate {
       engines: engines,
       analysis: analysis,
       newSuppressions: changes?.newSuppressionsIn(project) ?? const [],
+      configurationBefore: changes?.configurationBefore(project, rules),
       consulted: changes == null || baseline == null
           ? null
           : run.consulted(
@@ -311,6 +311,15 @@ final class Gate {
             ),
     );
   }
+
+  /// The files the engines judge of [changes]: the changed files the gate
+  /// judges, and those it could not judge, which are not judged with their
+  /// reason. None under a configuration in error, where [changes] is
+  /// `null`.
+  static FilesToJudge _toJudge(ChangeUnderJudgement? changes) => FilesToJudge(
+    changes?.judged ?? const [],
+    notJudged: changes?.notJudged ?? const [],
+  );
 
   /// Decides the gate for [judged], the change of [session] as the run
   /// [run] judged it, and writes the full report.
@@ -331,12 +340,7 @@ final class Gate {
       changedFiles: [...?changes?.judged, ...?changes?.couldNotBeJudged],
       newSuppressions: judged.newSuppressions,
       packagesNotFetched: run.packagesNotFetched(judged.configuration),
-      configurationChanges: changes == null
-          ? const []
-          : configurationChangesBetween(
-              changes.configurationBefore(project, rules),
-              judged.configuration,
-            ),
+      configurationChanges: judged.configurationChanges,
       baseline: judged.consulted?.forTheDecision,
       delivered: session == null
           ? null

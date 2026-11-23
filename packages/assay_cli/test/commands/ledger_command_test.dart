@@ -413,8 +413,8 @@ void main() {
     });
 
     test('does not fail on an options file that cannot be read: the touch '
-        'is recorded, and the configuration mark says that there was '
-        'none', () async {
+        'is recorded, and the configuration mark says that the file could '
+        'not be read', () async {
       final root = temporaryDirectory();
       writeFile(root, 'analysis_options.yaml', 'assay:\n  exclude: []\n');
       writeFile(root, 'lib/a.dart', 'int a = 1;\n');
@@ -431,7 +431,7 @@ void main() {
       expect(_ledgerOf(root).files.single.path, 'lib/a.dart');
       expect(
         _ledgerOf(root).configurationMark?.before(p.toUri(options)),
-        const NoBeforeState(),
+        const UnreadableBeforeState(),
       );
       expect(_logOf(root), isEmpty);
     }, testOn: '!windows');

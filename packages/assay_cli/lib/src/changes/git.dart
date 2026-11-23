@@ -77,9 +77,31 @@ final class Git {
   /// What git wrote when run with [arguments].
   ///
   /// Throws a [GitFailure] when git does not do it.
-  String text(List<String> arguments) {
+  String text(List<String> arguments) => _decoded(_written(arguments));
+
+  /// What git wrote when run with [arguments], or `null` when that is not
+  /// text in UTF-8: what a file holds that is read as text or not at all.
+  ///
+  /// Throws a [GitFailure] when git does not do it.
+  String? textInUtf8(List<String> arguments) {
+    try {
+      return utf8.decode(_written(arguments));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// The bytes git wrote when run with [arguments].
+  ///
+  /// Throws a [GitFailure] when git does not do it.
+  List<int> _written(List<String> arguments) {
     final run = _run(arguments);
-    if (run != null && run.exitCode == 0) return _decoded(run.stdout);
+    if (run != null && run.exitCode == 0) {
+      return switch (run.stdout) {
+        final List<int> bytes => bytes,
+        _ => const [],
+      };
+    }
     final why = run == null
         ? 'it could not be started'
         : 'it ended with the exit code ${run.exitCode}'

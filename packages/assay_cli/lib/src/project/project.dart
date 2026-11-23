@@ -123,6 +123,11 @@ final class Project {
   /// configuration reader knows it by.
   Uri get optionsFileAddress => _optionsFiles.rootOptionsAddress;
 
+  /// The text of the root options file as it is now, as the configuration
+  /// reader is given it: the empty text where there is no such file, and
+  /// `null` where what is at its path cannot be read.
+  String? get rootOptionsText => _optionsFiles.rootOptionsText;
+
   /// The text of the options file at [address] as it is now, as the
   /// configuration reader is given it: the root options file by its
   /// [optionsFileAddress], or a file that an `include:` names, a `package:`

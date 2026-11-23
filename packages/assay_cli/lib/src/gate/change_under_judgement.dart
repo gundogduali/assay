@@ -175,26 +175,43 @@ final class ChangeUnderJudgement {
   /// the changed files come from git, such as the preset of a package,
   /// and for every file of a session that has no configuration mark.
   ///
+  /// It is `null` where the root options file was there before the change
+  /// and could not be read, such as one that is not text in UTF-8.
+  /// The reader made a configuration error of that file then, and nothing
+  /// is known of what it was meant to hold: there is no configuration to
+  /// compare the one of now with, and it is never taken for the
+  /// configuration of an empty file, which every setting of now would be
+  /// a change against.
+  ///
   /// Throws a `GitFailure` when git does not say what a file held.
-  Configuration configurationBefore(Project project, RuleRegistry rules) {
-    String? before(Uri address) {
+  Configuration? configurationBefore(Project project, RuleRegistry rules) {
+    BeforeState before(Uri address) {
       final path = project.pathOf(address);
       // The path leads out of the project for a file outside it.
       final file = path == null ? null : project.relativePath(path);
-      return switch (source.optionsFileBefore(address, file: file)) {
-        BeforeText(:final text) => text,
-        NoBeforeState() => null,
-        _ => project.optionsTextOf(address),
-      };
+      return source.optionsFileBefore(address, file: file);
     }
 
     final root = project.optionsFileAddress;
-    return readConfiguration(
-      optionsFile: root,
+    final text = switch (before(root)) {
+      BeforeText(:final text) => text,
       // A project with no root options file is read as one with an empty
       // file, before the change as now.
-      text: before(root) ?? '',
-      readIncluded: before,
+      NoBeforeState() => '',
+      UnreadableBeforeState() => null,
+      _ => project.rootOptionsText,
+    };
+    if (text == null) return null;
+    return readConfiguration(
+      optionsFile: root,
+      text: text,
+      // An included file that could not be read is one the reader is told
+      // nothing of, like one that was not there.
+      readIncluded: (address) => switch (before(address)) {
+        BeforeText(:final text) => text,
+        NoBeforeState() || UnreadableBeforeState() => null,
+        _ => project.optionsTextOf(address),
+      },
       rules: rules,
     );
   }

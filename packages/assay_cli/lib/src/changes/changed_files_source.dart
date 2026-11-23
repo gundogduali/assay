@@ -66,7 +66,10 @@ abstract interface class ChangedFilesSource {
   /// The configuration before the change is read from these answers, and
   /// compared with the configuration now. An [UnknownBeforeState] says
   /// that the source holds nothing of the file as it was. The file is then
-  /// taken as it is now, so that nothing in it counts as changed.
+  /// taken as it is now, so that nothing in it counts as changed. An
+  /// [UnreadableBeforeState] says that the file was there and could not
+  /// be read: the reader was given no text for it then, and is given none
+  /// for it now.
   BeforeState optionsFileBefore(Uri address, {required String? file});
 }
 
@@ -184,4 +187,24 @@ final class UnknownBeforeState extends BeforeState {
 
   @override
   String toString() => 'UnknownBeforeState()';
+}
+
+/// The before-state of an options file that was there before the change
+/// and could not be read: it was not text in UTF-8, a directory had its
+/// name, or it was not allowed to be read. Nothing is known of what it was
+/// meant to hold, and it is never taken for a file that was not there, nor
+/// for an empty one: the configuration reader could not read it then,
+/// which was a configuration error for a root options file.
+final class UnreadableBeforeState extends BeforeState {
+  /// Creates the before-state of a file that could not be read.
+  const UnreadableBeforeState();
+
+  @override
+  bool operator ==(Object other) => other is UnreadableBeforeState;
+
+  @override
+  int get hashCode => (UnreadableBeforeState).hashCode;
+
+  @override
+  String toString() => 'UnreadableBeforeState()';
 }

@@ -222,7 +222,8 @@ void main() {
     });
 
     test('does not fail on an options file that cannot be read: the '
-        'session is observed all the same', () async {
+        'session is observed all the same, and its configuration mark says '
+        'that the file could not be read', () async {
       final root = await temporaryProject({
         'analysis_options.yaml': adoptsCore,
       });
@@ -238,7 +239,7 @@ void main() {
         ConfigurationMark.of(
           SessionStore(root).read(_session),
         )?.before(p.toUri(options)),
-        const NoBeforeState(),
+        const UnreadableBeforeState(),
       );
       expect(_logOf(root), isEmpty);
     }, testOn: '!windows');

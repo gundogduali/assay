@@ -115,6 +115,27 @@ assay:
       );
     });
 
+    test('says of a root options file that could not be read that it '
+        'could not, and not that there was none: one that is not text in '
+        'UTF-8, and a directory of that name', () async {
+      final notText = temporaryDirectory();
+      File(
+        p.join(notText, 'analysis_options.yaml'),
+      ).writeAsBytesSync(const [0xff, 0xfe, 0x00, 0x80, 0xc3, 0x28]);
+      final directory = temporaryDirectory();
+      Directory(p.join(directory, 'analysis_options.yaml')).createSync();
+
+      for (final root in [notText, directory]) {
+        final mark = _markAfterObserving(root, _first);
+
+        expect(mark?.before(_addressOf(root)), const UnreadableBeforeState());
+        expect(
+          mark?.before(_addressOf(root, 'other.yaml')),
+          const NoBeforeState(),
+        );
+      }
+    });
+
     test('is taken in a repository as well, beside the session base', () async {
       final root = await temporaryProject({
         'analysis_options.yaml': adoptsCore,

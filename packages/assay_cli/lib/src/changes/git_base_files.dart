@@ -29,6 +29,23 @@ final class GitBaseFiles {
     _ => null,
   };
 
+  /// What the options file at [path] was at the session base, or `null`
+  /// when the session base holds nothing there: its text; or that it could
+  /// not be read, for a file that is not text in UTF-8 and for a directory
+  /// of its name, neither of which the configuration reader could read.
+  BeforeState? optionsOf(String path) => switch (_entryAt(path)) {
+    null => null,
+    (:final kind, :final mode, :final name)
+        when kind == 'blob' && GitDifferences.isFileMode(mode) =>
+      switch (_git.textInUtf8(['cat-file', 'blob', name])) {
+        final text? => BeforeText(text),
+        null => const UnreadableBeforeState(),
+      },
+    (:final kind, mode: _, name: _) when kind == 'tree' =>
+      const UnreadableBeforeState(),
+    _ => null,
+  };
+
   /// The entry of the session base at [path], or `null` when it holds
   /// nothing there: the mode git keeps for it, its kind, which is `blob`
   /// for a file and `tree` for a directory, and the name of its object.

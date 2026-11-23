@@ -131,7 +131,9 @@ List<NewSuppression> newSuppressionsOf({
   final held = suppressionIdentitiesOf(file, switch (before) {
     BeforeText(:final text) => placedSuppressionsOf(text),
     BeforeSuppressions(:final suppressions) => suppressions,
-    NoBeforeState() || UnknownBeforeState() => const [],
+    NoBeforeState() ||
+    UnknownBeforeState() ||
+    UnreadableBeforeState() => const [],
   }).toSet();
   final identities = suppressionIdentitiesOf(file, now);
   return [

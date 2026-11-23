@@ -1,4 +1,5 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/changes/configuration_changes.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/consulted_baseline.dart';
@@ -12,6 +13,7 @@ final class JudgedChange {
   /// Creates the record of a change that was judged.
   JudgedChange({
     required this.configuration,
+    required this.configurationBefore,
     required this.changes,
     required this.engines,
     required this.analysis,
@@ -21,6 +23,20 @@ final class JudgedChange {
 
   /// The configuration the change was judged under.
   final Configuration configuration;
+
+  /// The configuration before the change, or `null` where there is none
+  /// to compare [configuration] with: under a configuration in error,
+  /// which is compared with nothing, and where the root options file could
+  /// not be read before the change.
+  final Configuration? configurationBefore;
+
+  /// What the change changed in the configuration: none where there is no
+  /// [configurationBefore].
+  List<ConfigurationChange> get configurationChanges =>
+      switch (configurationBefore) {
+        final before? => configurationChangesBetween(before, configuration),
+        null => const [],
+      };
 
   /// The changed files, or `null` under a configuration in error, where
   /// they are not asked for and nothing is judged.
@@ -50,14 +66,18 @@ final class JudgedChange {
 
   /// What a person is told of the run besides [result], what the gate
   /// decided for it: where the changed files came from and how many of
-  /// them are judged, and that it is not known what the change added to
-  /// the baseline, where it is not.
+  /// them are judged, that it is not known what the change added to the
+  /// baseline, where it is not, and that it is not known what the change
+  /// did to the configuration, where the root options file could not be
+  /// read before it.
   List<String> notesOf(AssayResult result) {
     final consulted = this.consulted;
     return [
       ?changes?.noteOf(result),
       if (consulted != null && !consulted.beforeIsKnown)
         _baselineBeforeNotKnown,
+      if (changes != null && configurationBefore == null)
+        _configurationBeforeNotRead,
     ];
   }
 
@@ -67,4 +87,12 @@ final class JudgedChange {
       'Baseline: what the baseline held before the change cannot be read, '
       'so it is not known which entries the change added, and none counts '
       'as added.';
+
+  /// What a run at turn end says when it has no configuration to compare
+  /// the one of now with, because the root options file could not be read
+  /// before the change.
+  static const _configurationBeforeNotRead =
+      'Configuration: the root options file could not be read before the '
+      'change, so it is not known what the change did to the configuration, '
+      'and no configuration change is listed.';
 }

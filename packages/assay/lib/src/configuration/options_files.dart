@@ -48,14 +48,15 @@ final class OptionsFiles {
   Configuration readConfiguration(RuleRegistry rules) =>
       reader.readConfiguration(
         optionsFile: rootOptionsAddress,
-        text: _rootOptionsText,
+        text: rootOptionsText,
         readIncluded: textOf,
         rules: rules,
       );
 
-  /// The text of the root options file: the empty text where there is no
-  /// such file, and `null` where what is at its path cannot be read.
-  String? get _rootOptionsText {
+  /// The text of the root options file as the reader is given it: the
+  /// empty text where there is no such file, and `null` where what is at
+  /// its path cannot be read.
+  String? get rootOptionsText {
     final text = _read(rootOptionsFile);
     if (text != null) return text;
     return _provider.getResource(rootOptionsFile).exists ? null : '';
