@@ -92,9 +92,15 @@ final class LocalizationSources {
     endColumn: 1,
   );
 
+  /// How deep the objects and lists of a translation file may be nested:
+  /// a file nested deeper cannot be read. No translation file nests its
+  /// keys nearly so deep.
+  static const _deepest = 100;
+
   final Project _project;
   final ResourceProvider _provider;
   final _byDirectory = <String, List<TranslationFile>>{};
+  final _notChecked = <String>{};
 
   /// The template ARB file that Flutter's localization generator generates
   /// the classes of the package whose root is the absolute [packageRoot]
@@ -131,11 +137,19 @@ final class LocalizationSources {
   /// The translation files directly in the directory at the absolute
   /// [directory], in the order of their paths: each file whose name ends
   /// with `.json` that holds a JSON object.
+  ///
+  /// None where one of those files cannot be read: it holds no JSON, as a
+  /// file being edited may for a moment, or it is nested too deep. Which
+  /// file holds a key decides where the key is reported, so no key of the
+  /// directory is judged then, and each of its files is [notChecked].
   List<TranslationFile> translationFilesIn(String directory) =>
-      _byDirectory[directory] ??= [
-        for (final path in _filesIn(directory))
-          if (path.endsWith('.json')) ?_translationFileAt(path),
-      ];
+      _byDirectory[directory] ??= _readIn(directory);
+
+  /// The files of the translations that were asked for in which no key was
+  /// judged, each by its path relative to the project root, with forward
+  /// slashes: every file whose name ends with `.json` in a directory that
+  /// holds one that cannot be read.
+  Set<String> get notChecked => {..._notChecked};
 
   /// The absolute paths of the files directly in [directory], in the order
   /// of their paths; none where there is no such directory or it cannot be
@@ -170,18 +184,66 @@ final class LocalizationSources {
     }
   }
 
-  TranslationFile? _translationFileAt(String path) {
-    final text = _project.textOf(path);
-    try {
-      if (jsonDecode(text) is! Map) return null;
-    } on FormatException {
-      // A file that is not JSON is not a translation file of the default
-      // loader.
-      return null;
+  List<TranslationFile> _readIn(String directory) {
+    final paths = [
+      for (final path in _filesIn(directory))
+        if (path.endsWith('.json')) path,
+    ];
+    final files = <TranslationFile>[];
+    for (final path in paths) {
+      final text = _project.textOf(path);
+      final value = _decoded(text);
+      if (value == _unreadable) {
+        _notChecked.addAll(paths.map(_project.relativePath));
+        return const [];
+      }
+      if (value is Map) files.add(_translationFile(path, text, value));
     }
+    return files;
+  }
+
+  /// What stands for a file that cannot be read.
+  static const _unreadable = #unreadable;
+
+  /// What [text] holds as JSON, or [_unreadable] where it holds no JSON or
+  /// is nested deeper than [_deepest].
+  static Object? _decoded(String text) {
+    final Object? value;
+    try {
+      value = jsonDecode(text);
+    } on FormatException {
+      return _unreadable;
+    }
+    return _isNestedDeeperThan(value, _deepest) ? _unreadable : value;
+  }
+
+  /// Whether [value], what a JSON text holds, nests its objects and lists
+  /// deeper than [depth].
+  static bool _isNestedDeeperThan(Object? value, int depth) {
+    final open = [(value, 0)];
+    while (open.isNotEmpty) {
+      final (each, level) = open.removeLast();
+      if (level > depth) return true;
+      final members = switch (each) {
+        final Map<Object?, Object?> map => map.values,
+        final List<Object?> list => list,
+        _ => const <Object?>[],
+      };
+      open.addAll([for (final member in members) (member, level + 1)]);
+    }
+    return false;
+  }
+
+  /// The translation file at [path], whose [text] holds the JSON object
+  /// [value].
+  static TranslationFile _translationFile(
+    String path,
+    String text,
+    Map<Object?, Object?> value,
+  ) {
     final keys = <TranslationKey>[];
     final links = <String>{};
-    _collect(_withPlaces(text) ?? jsonDecode(text), '', keys, links);
+    _collect(_withPlaces(text) ?? value, '', keys, links);
     return TranslationFile(path: path, keys: keys, links: links);
   }
 
@@ -201,7 +263,7 @@ final class LocalizationSources {
   }
 
   static void _collect(
-    Object? map,
+    Object map,
     String prefix,
     List<TranslationKey> keys,
     Set<String> links,
@@ -229,7 +291,7 @@ final class LocalizationSources {
   /// The members of [map], a JSON object, each with the place of its key
   /// where it is known.
   static Iterable<({String name, Object? value, ViolationRange range})>
-  _membersOf(Object? map) => switch (map) {
+  _membersOf(Object map) => switch (map) {
     YamlMap(:final nodes) => [
       for (final MapEntry(:key, :value) in nodes.entries)
         (

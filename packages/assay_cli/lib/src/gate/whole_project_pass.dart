@@ -80,10 +80,13 @@ final class WholeProjectRun {
       if (check.status == CrossFileCheckStatus.failed) check,
   ];
 
-  /// The files the pass could not judge: those that do not compile.
+  /// The files in which the checks could not judge: those that do not
+  /// compile, and the translation files that `unused_l10n` could not
+  /// judge.
   Set<String> get notChecked => {
     for (final file in result?.files ?? const <ResultFile>[])
       if (file.status == FileStatus.notJudged) file.path,
+    ...?result?.crossFile?.notChecked,
   };
 
   /// What the checks found, for a decision of the gate at turn end: every

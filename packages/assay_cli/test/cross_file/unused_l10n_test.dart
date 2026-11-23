@@ -437,6 +437,38 @@ List<String> counts(int count, String name) => [
     });
   });
 
+  group('unused_l10n, with easy_localization, where a translation file '
+      'cannot be read,', () {
+    late String root;
+
+    setUp(() async {
+      root = await _project('easy_localization_project');
+    });
+
+    void breakEnglish() => File(
+      p.join(root, 'assets', 'translations', 'en.json'),
+    ).writeAsStringSync('{"title": "Demo",, "greeting": "Hello"}');
+
+    test('reports no key of its directory, since which key is used where '
+        'cannot be known', () async {
+      breakEnglish();
+
+      expect(_violationsIn(await _crossFile(root)), isEmpty);
+    });
+
+    test('speaks for no entry of the baseline in a translation file of its '
+        'directory, which baseline update keeps', () async {
+      await _run(['baseline', 'update', '--add'], root);
+      final added = _baselineEntriesOf(root);
+      breakEnglish();
+
+      await _run(['baseline', 'update'], root);
+
+      expect(added, containsAll(['assets/translations/en.json']));
+      expect(_baselineEntriesOf(root), added);
+    });
+  });
+
   group('unused_l10n', () {
     test('runs with the other checks when no check is named, and alone when '
         'it is named', () async {
@@ -621,6 +653,15 @@ Future<String> _run(List<String> arguments, String project) async {
   expect(exitCode, 0, reason: '$err');
   return '$out';
 }
+
+/// The file of each entry of the baseline of [project] that is of
+/// `unused_l10n`.
+List<String> _baselineEntriesOf(String project) => [
+  for (final entry in Baseline.parse(
+    File(p.join(project, Baseline.fileName)).readAsStringSync(),
+  ).entries)
+    if (entry.rule == 'unused_l10n') entry.file,
+];
 
 /// The JSON result of `cross-file unused_l10n` in [project].
 Future<Map<String, Object?>> _crossFile(String project) async => jsonObject(
