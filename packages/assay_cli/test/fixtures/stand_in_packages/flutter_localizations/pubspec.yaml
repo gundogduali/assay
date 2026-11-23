@@ -1,0 +1,12 @@
+name: flutter_localizations
+description: >-
+  A stand-in for Flutter's localizations package: the declarations that the
+  output of Flutter's localization generator refers to.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    path: ../flutter

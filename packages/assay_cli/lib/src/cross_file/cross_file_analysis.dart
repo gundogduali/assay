@@ -10,15 +10,19 @@ final class CrossFileFinding {
   ///
   /// [ofTheWholeFile] says that the result has no meaningful line, as an
   /// unused file has none: its fingerprint is made of the empty text.
+  /// [evenWhereExcluded] says that it is placed in a Dart file that
+  /// `assay.exclude` or `analyzer.exclude` covers all the same.
   const CrossFileFinding({
     required this.path,
     required this.range,
     required this.message,
     required this.howToFix,
     this.ofTheWholeFile = false,
+    this.evenWhereExcluded = false,
   });
 
-  /// The absolute path of the file the result is in.
+  /// The absolute path of the file the result is in: a Dart file of the
+  /// project, or another file of it, such as a translation file.
   final String path;
 
   /// Where in the file the result is.
@@ -33,6 +37,13 @@ final class CrossFileFinding {
   /// Whether the result is of the file as a whole, with no meaningful
   /// line.
   final bool ofTheWholeFile;
+
+  /// Whether the result is placed in its Dart file although
+  /// `assay.exclude` or `analyzer.exclude` covers the file, as a result of
+  /// `unused_l10n` is placed in the generated localization class that the
+  /// default `assay.exclude` covers. The check's own `exclude` still
+  /// leaves it out.
+  final bool evenWhereExcluded;
 }
 
 /// The implementation of one cross-file check: what it finds in the facts
@@ -41,7 +52,8 @@ final class CrossFileFinding {
 /// A check reads the facts and adds no pass of its own. Every result is
 /// advisory, and the place of a result in an excluded path, or in a path
 /// that the check's own `exclude` covers, is left out by the run of the
-/// checks and not by the check.
+/// checks and not by the check (see [CrossFileFinding.evenWhereExcluded]
+/// for the one exception).
 abstract interface class CrossFileAnalysis {
   /// The check, by which the configuration names it and switches it.
   CrossFileCheck get check;

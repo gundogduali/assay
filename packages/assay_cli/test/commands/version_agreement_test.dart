@@ -421,25 +421,22 @@ void main() {
       for (final fixture in fixtures) {
         final pubspec = loadYaml(fixture.readAsStringSync());
 
-        expect(
-          pubspec,
-          containsPair('dev_dependencies', {
-            'assay_lints': {'path': '../../../../assay_lints'},
-          }),
-          reason: fixture.path,
-        );
-        // A fixture that uses Flutter takes its stand-in package by path.
+        // A fixture that uses Flutter, or a package that stands in for
+        // another, takes the stand-in package by path.
+        final devDependencies = {
+          ...?((pubspec as YamlMap)['dev_dependencies'] as YamlMap?)?.value,
+        };
+        expect(devDependencies.remove('assay_lints'), {
+          'path': '../../../../assay_lints',
+        }, reason: fixture.path);
+        expect(devDependencies, _standIns, reason: fixture.path);
         // One fixture is a project on another version of the analyzer
         // package than the plugin of assay accepts.
         final onAnotherAnalyzer =
             p.basename(fixture.parent.path) == 'other_analyzer_project';
         expect(
-          (pubspec as YamlMap)['dependencies'] ?? const <String, Object?>{},
-          onAnotherAnalyzer
-              ? {'analyzer': '^10.0.0'}
-              : anyOf(isEmpty, {
-                  'flutter': {'path': '../stand_in_packages/flutter'},
-                }),
+          pubspec['dependencies'] ?? const <String, Object?>{},
+          onAnotherAnalyzer ? {'analyzer': '^10.0.0'} : _standIns,
           reason: fixture.path,
         );
         expect(
@@ -537,3 +534,15 @@ Future<_Run> _run(List<String> arguments, String workingDirectory) async {
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }
+
+/// Matches a map of dependencies on stand-in packages only, each taken by
+/// path from the directory of the stand-in packages, or none.
+final Matcher _standIns = predicate<Map<Object?, Object?>>(
+  (dependencies) => dependencies.entries.every(
+    (dependency) =>
+        dependency.value is Map &&
+        (dependency.value as Map?)?['path'] ==
+            '../stand_in_packages/${dependency.key}',
+  ),
+  'dependencies on stand-in packages only',
+);

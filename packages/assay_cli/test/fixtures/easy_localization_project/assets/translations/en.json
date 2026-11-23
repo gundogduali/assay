@@ -1,0 +1,28 @@
+{
+  "title": "Demo",
+  "greeting": "Hello",
+  "brand": "Assay",
+  "about": "About @:brand",
+  "home": {
+    "subtitle": "Welcome",
+    "unusedNested": "Nobody reads this"
+  },
+  "items": {
+    "zero": "No items",
+    "one": "One item",
+    "other": "{} items"
+  },
+  "profile": {
+    "name": "Name"
+  },
+  "errors": {
+    "network": "Network error",
+    "timeout": "Timed out"
+  },
+  "testKey": "Only in tests",
+  "unusedKey": "Nobody reads this",
+  "unusedPlural": {
+    "one": "A day",
+    "other": "{} days"
+  }
+}

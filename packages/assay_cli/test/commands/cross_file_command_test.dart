@@ -28,7 +28,7 @@ void main() {
       expect(
         run.out,
         startsWith(
-          'assay cross-file * strict (development variant) * 3 checks * '
+          'assay cross-file * strict (development variant) * 4 checks * '
           '3 files\n'
           '\n'
           'lib/broken.dart                          '
@@ -81,6 +81,7 @@ void main() {
         expect(report['checks'], [
           {'name': 'unused_code', 'status': 'ran'},
           {'name': 'unused_files', 'status': 'ran'},
+          {'name': 'unused_l10n', 'status': 'ran'},
           {'name': 'unnecessary_nullable', 'status': 'ran'},
         ]);
         expect(report['filesRead'], 4);
@@ -117,7 +118,7 @@ void main() {
         run.err,
         startsWith(
           'assay has no cross-file check named `unused_filez`. The checks '
-          'are: unused_code, unused_files, unnecessary_nullable.\n',
+          'are: unused_code, unused_files, unused_l10n, unnecessary_nullable.\n',
         ),
       );
     });
@@ -171,7 +172,7 @@ void main() {
       expect(
         console.out,
         startsWith(
-          'assay cross-file * strict (development variant) * 2 checks * '
+          'assay cross-file * strict (development variant) * 3 checks * '
           '3 files\n'
           '  Checks switched off: unused_files\n',
         ),
@@ -236,6 +237,7 @@ void main() {
         'checks': [
           {'name': 'unused_code', 'status': 'off'},
           {'name': 'unused_files', 'status': 'ran'},
+          {'name': 'unused_l10n', 'status': 'ran'},
           {'name': 'unnecessary_nullable', 'status': 'ran'},
         ],
         'rules': {'unused_files'},
@@ -246,6 +248,7 @@ void main() {
           'checks': [
             {'name': 'unused_code', 'status': 'ran'},
             {'name': 'unused_files', 'status': 'ran'},
+            {'name': 'unused_l10n', 'status': 'ran'},
             {'name': 'unnecessary_nullable', 'status': 'ran'},
           ],
           'rules': {'unused_files'},
@@ -313,6 +316,7 @@ void main() {
         'checks': [
           {'name': 'unused_code', 'status': 'ran'},
           {'name': 'unused_files', 'status': 'ran'},
+          {'name': 'unused_l10n', 'status': 'ran'},
           {'name': 'unnecessary_nullable', 'status': 'off'},
         ],
         'rules': {'unused_files'},
@@ -325,6 +329,7 @@ void main() {
           'checks': [
             {'name': 'unused_code', 'status': 'ran'},
             {'name': 'unused_files', 'status': 'ran'},
+            {'name': 'unused_l10n', 'status': 'ran'},
             {'name': 'unnecessary_nullable', 'status': 'ran'},
           ],
           'rules': {'unused_files'},

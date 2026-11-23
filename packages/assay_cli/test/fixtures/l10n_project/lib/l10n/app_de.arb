@@ -1,0 +1,10 @@
+{
+  "@@locale": "de",
+  "title": "Demo",
+  "testOnly": "Nur in Tests",
+  "unusedEntry": "Niemand liest das",
+  "greeting": "Hallo {name}",
+  "itemCount": "{count, plural, =0{keine} =1{eins} other{{count} Stück}}",
+  "overrideOnly": "Durch Deutsch",
+  "viaExtension": "Durch die Erweiterung"
+}

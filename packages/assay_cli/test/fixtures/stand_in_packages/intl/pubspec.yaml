@@ -1,0 +1,8 @@
+name: intl
+description: >-
+  A stand-in for the intl package: the declarations that the output of
+  Flutter's localization generator refers to.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0

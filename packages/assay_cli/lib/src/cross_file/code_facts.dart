@@ -3,6 +3,8 @@ import 'package:assay_cli/src/cross_file/call_facts.dart';
 import 'package:assay_cli/src/cross_file/code_walk.dart';
 import 'package:assay_cli/src/cross_file/declaration_fact.dart';
 import 'package:assay_cli/src/cross_file/element_keys.dart';
+import 'package:assay_cli/src/cross_file/localization_facts.dart';
+import 'package:assay_cli/src/cross_file/localization_notes.dart';
 import 'package:meta/meta.dart';
 
 /// What the cross-file pass keeps of the code of one Dart file: what it
@@ -23,6 +25,7 @@ final class CodeFacts {
     this.exports = const {},
     this.holdsEntryPointAnnotation = false,
     this.calls = const CallFacts(),
+    this.localization = const LocalizationFacts(),
   });
 
   /// Collects the facts of the code of [resolved] in one walk over it.
@@ -36,6 +39,7 @@ final class CodeFacts {
       resolved.lineInfo,
       resolved.typeSystem,
       isOfTheProject: isOfTheProject,
+      isTranslationKeysOutput: isTranslationKeysOutput(resolved.unit),
     );
     resolved.unit.accept(walk);
     return CodeFacts(
@@ -59,6 +63,7 @@ final class CodeFacts {
             },
       holdsEntryPointAnnotation: walk.holdsEntryPointAnnotation,
       calls: walk.calls.facts,
+      localization: walk.localization.facts,
     );
   }
 
@@ -99,4 +104,8 @@ final class CodeFacts {
 
   /// The parameters the file declares nullable, and what its calls pass.
   final CallFacts calls;
+
+  /// The localization classes, strings and setups of easy_localization
+  /// that the file holds.
+  final LocalizationFacts localization;
 }

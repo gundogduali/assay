@@ -1,0 +1,26 @@
+name: easy_localization_project
+description: >-
+  A fixture project that localizes with easy_localization, in English and
+  German, with the keys class its generator wrote from the translation files.
+  Its test file is named so that the test runner of assay does not take it
+  for one of assay's own tests.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  easy_localization:
+    path: ../stand_in_packages/easy_localization
+  flutter:
+    path: ../stand_in_packages/flutter
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints
+  test_api:
+    path: ../stand_in_packages/test_api
+
+flutter:
+  assets:
+    - assets/translations/

@@ -1,0 +1,29 @@
+{
+  "title": "Demo",
+  "greeting": "Hallo",
+  "brand": "Assay",
+  "about": "Über @:brand",
+  "home": {
+    "subtitle": "Willkommen",
+    "unusedNested": "Niemand liest das"
+  },
+  "items": {
+    "zero": "Keine",
+    "one": "Eins",
+    "other": "{} Stück"
+  },
+  "profile": {
+    "name": "Name"
+  },
+  "errors": {
+    "network": "Netzwerkfehler",
+    "timeout": "Zeitüberschreitung"
+  },
+  "testKey": "Nur in Tests",
+  "unusedKey": "Niemand liest das",
+  "unusedPlural": {
+    "one": "Ein Tag",
+    "other": "{} Tage"
+  },
+  "onlyInGerman": "Nur auf Deutsch"
+}

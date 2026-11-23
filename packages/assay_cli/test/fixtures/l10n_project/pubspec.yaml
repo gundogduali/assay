@@ -1,0 +1,27 @@
+name: l10n_project
+description: >-
+  A fixture project that localizes with Flutter's localization generator, in
+  English and German. The generated classes are kept as the generator wrote
+  them from the ARB files beside them. Its test file is named so that the
+  test runner of assay does not take it for one of assay's own tests.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    path: ../stand_in_packages/flutter
+  flutter_localizations:
+    path: ../stand_in_packages/flutter_localizations
+  intl:
+    path: ../stand_in_packages/intl
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints
+  test_api:
+    path: ../stand_in_packages/test_api
+
+flutter:
+  generate: true

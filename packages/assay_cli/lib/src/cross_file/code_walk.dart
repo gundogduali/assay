@@ -10,6 +10,7 @@ import 'package:assay_cli/src/cross_file/call_walk.dart';
 import 'package:assay_cli/src/cross_file/declaration_fact.dart';
 import 'package:assay_cli/src/cross_file/declaration_syntax.dart';
 import 'package:assay_cli/src/cross_file/element_keys.dart';
+import 'package:assay_cli/src/cross_file/localization_notes.dart';
 
 /// The one walk over a file's syntax tree that collects what the
 /// cross-file checks know of its code (see `CodeFacts`).
@@ -17,19 +18,28 @@ final class CodeWalk extends GeneralizingAstVisitor<void> {
   /// Creates the walk over a file, whose lines the given line information
   /// knows and whose types the given type system tells apart.
   /// [isOfTheProject] says whether the file at an absolute path is a file
-  /// of the project.
+  /// of the project. [isTranslationKeysOutput] says that the generator of
+  /// easy_localization wrote the file.
   CodeWalk(
     this._lineInfo,
     TypeSystem typeSystem, {
     required bool Function(String path) isOfTheProject,
+    bool isTranslationKeysOutput = false,
   }) : _isOfTheProject = isOfTheProject,
-       calls = CallNotes(_lineInfo, typeSystem);
+       calls = CallNotes(_lineInfo, typeSystem),
+       localization = LocalizationNotes(
+         _lineInfo,
+         isTranslationKeysOutput: isTranslationKeysOutput,
+       );
 
   final LineInfo _lineInfo;
   final bool Function(String path) _isOfTheProject;
 
   /// What the walk notes of the file's calls.
   final CallNotes calls;
+
+  /// What the walk notes for the localization check.
+  final LocalizationNotes localization;
 
   /// The declarations found, in source order.
   final declarations = <DeclarationFact>[];
@@ -64,6 +74,7 @@ final class CodeWalk extends GeneralizingAstVisitor<void> {
     if (element is InterfaceElement) {
       _linkHierarchyOf(element);
       calls.declareType(element);
+      localization.declareType(element, keyed.key);
     }
     _within.add(keyed.key);
     super.visitDeclaration(node);
@@ -83,6 +94,7 @@ final class CodeWalk extends GeneralizingAstVisitor<void> {
   void visitNode(AstNode node) {
     _noteReferencesOf(node);
     calls.note(node, _within);
+    localization.note(node);
     super.visitNode(node);
   }
 

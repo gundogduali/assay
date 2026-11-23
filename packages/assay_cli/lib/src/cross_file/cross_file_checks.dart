@@ -5,6 +5,7 @@ import 'package:assay_cli/src/cross_file/cross_file_pass.dart';
 import 'package:assay_cli/src/cross_file/unnecessary_nullable.dart';
 import 'package:assay_cli/src/cross_file/unused_code.dart';
 import 'package:assay_cli/src/cross_file/unused_files.dart';
+import 'package:assay_cli/src/cross_file/unused_l10n.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
@@ -21,6 +22,7 @@ import 'package:assay_cli/src/result/verdict.dart';
 const List<CrossFileAnalysis> crossFileAnalyses = [
   UnusedCode(),
   UnusedFiles(),
+  UnusedL10n(),
   UnnecessaryNullable(),
 ];
 
@@ -29,7 +31,8 @@ const List<CrossFileAnalysis> crossFileAnalyses = [
 ///
 /// Every result is a violation with the source `cross_file`, the check's
 /// name as its rule, the advisory tier and a fingerprint. No result is
-/// placed in a file that `assay.exclude` or `analyzer.exclude` covers, nor
+/// placed in a file that `assay.exclude` or `analyzer.exclude` covers,
+/// except a result of `unused_l10n` in a generated localization class, nor
 /// in one that the check's own `exclude` covers. The files of the result
 /// are the files `check` judges, each judged, or not judged with why not;
 /// the pass reads the files in excluded paths as well, and they are not
@@ -105,12 +108,14 @@ final class CrossFileChecks {
 /// found where a result may be placed.
 final class _Ran {
   _Ran(this._project, this._configuration, this._facts)
-    : _exclusions = _project.exclusionsOf(_configuration);
+    : _exclusions = _project.exclusionsOf(_configuration),
+      _isSource = _project.sourceUnder(_configuration);
 
   final Project _project;
   final Configuration _configuration;
   final ProjectFacts _facts;
   final Exclusions _exclusions;
+  final bool Function(String file) _isSource;
 
   final _outcomes = <CrossFileCheckOutcome>[];
   final _found = <(CrossFileCheck, CrossFileFinding)>[];
@@ -175,16 +180,23 @@ final class _Ran {
     _outcomes.add(CrossFileCheckOutcome(check.key, CrossFileCheckStatus.ran));
     _found.addAll([
       for (final finding in findings)
-        if (_isPlaceOfAResult(check, finding.path)) (check, finding),
+        if (_isPlaceOfAResult(check, finding)) (check, finding),
     ]);
   }
 
-  /// Whether a result of [check] may be placed in the file at the absolute
-  /// [path]: a Dart file of the project in no excluded path, and in none
-  /// that the check's own `exclude` covers.
-  bool _isPlaceOfAResult(CrossFileCheck check, String path) =>
-      !(_facts.byPath[path]?.isExcluded ?? true) &&
-      !_exclusions.excludesFileForCheck(check, path);
+  /// Whether [finding], a result of [check], may be placed where it is: in
+  /// no path that the check's own `exclude` covers, and in a Dart file of
+  /// the project in no excluded path, or one in an excluded path that the
+  /// finding is placed in all the same; or in another file of the project,
+  /// in no excluded path and in no directory that holds no source.
+  bool _isPlaceOfAResult(CrossFileCheck check, CrossFileFinding finding) {
+    final path = finding.path;
+    if (_exclusions.excludesFileForCheck(check, path)) return false;
+    if (_facts.byPath[path] case final file?) {
+      return !file.isExcluded || finding.evenWhereExcluded;
+    }
+    return _project.contains(path) && _isSource(_project.relativePath(path));
+  }
 
   /// What the checks found, as violations in the order of their files, by
   /// place and check in each.

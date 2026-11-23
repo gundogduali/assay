@@ -1,0 +1,12 @@
+name: easy_localization
+description: >-
+  A stand-in for the easy_localization package: the declarations by which an
+  application sets it up and looks up its translations.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    path: ../flutter

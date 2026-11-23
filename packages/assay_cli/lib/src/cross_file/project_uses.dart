@@ -86,7 +86,7 @@ final class ProjectUses {
       _isKeptAlive(declaration) ||
       isNamedWithoutElement(declaration.simpleName) ||
       _isEntryPoint(declaration, file) ||
-      _isPublicApi(declaration, file);
+      isPublicApi(declaration, file);
 
   /// Whether the project uses [name] without the analyzer knowing what it
   /// names.
@@ -124,7 +124,7 @@ final class ProjectUses {
   /// Whether [declaration], of [file], is part of the public API of a
   /// package that has one (see `DartPackage.hasPublicApi`): exported by one
   /// of its public libraries, or a public member of a public type.
-  bool _isPublicApi(DeclarationFact declaration, FileFacts file) {
+  bool isPublicApi(DeclarationFact declaration, FileFacts file) {
     if (_project.packages.packageOf(file.path)?.hasPublicApi != true) {
       return false;
     }

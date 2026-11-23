@@ -1,5 +1,6 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/cross_file/file_facts.dart';
+import 'package:assay_cli/src/cross_file/localization_sources.dart';
 import 'package:assay_cli/src/cross_file/packages.dart';
 import 'package:assay_cli/src/engine/opened_file.dart';
 import 'package:assay_cli/src/failure_text.dart';
@@ -8,12 +9,17 @@ import 'package:assay_cli/src/result/result_file.dart';
 import 'package:meta/meta.dart';
 
 /// What the cross-file pass collected of a whole project: the facts of
-/// every Dart file of it, and its packages.
+/// every Dart file of it, its packages, and the files of its localization
+/// that are not Dart files.
 @immutable
 final class ProjectFacts {
-  /// Creates the facts of [files], whose packages are [packages].
-  ProjectFacts({required Iterable<FileFacts> files, required this.packages})
-    : files = List.unmodifiable(files);
+  /// Creates the facts of [files], whose packages are [packages] and the
+  /// files of whose localization [localizationSources] reads.
+  ProjectFacts({
+    required Iterable<FileFacts> files,
+    required this.packages,
+    required this.localizationSources,
+  }) : files = List.unmodifiable(files);
 
   /// The facts of every Dart file of the project, in the order of their
   /// relative paths: the files in excluded paths among them.
@@ -21,6 +27,11 @@ final class ProjectFacts {
 
   /// The packages the files are in.
   final ProjectPackages packages;
+
+  /// The files of the project's localization that are not Dart files: the
+  /// options of Flutter's localization generator and the translation files
+  /// of easy_localization, read when a check asks for them.
+  final LocalizationSources localizationSources;
 
   /// The facts of each file, by its absolute path.
   late final Map<String, FileFacts> byPath = {
@@ -56,6 +67,7 @@ final class CrossFilePass {
           await _read(project, path, isExcluded: exclusions.excludesFile(path)),
       ],
       packages: ProjectPackages(project),
+      localizationSources: LocalizationSources(project),
     );
   }
 
