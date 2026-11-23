@@ -10,9 +10,9 @@
 ///
 /// How the packages are covered. A run of assay judges one analysis root:
 /// the directory the command runs in, configured by the options file of
-/// that directory. So there is one run for each of [_judged], and each of
-/// those directories has an options file of one line, which includes the
-/// options file at the root of the workspace. That file includes the
+/// that directory. So there is one run for each of [packagesWithSource],
+/// and each of those directories has an options file of one line, which
+/// includes the options file at the root of the workspace. That file includes the
 /// development variant of the `strict` preset, which loads the plugin by
 /// path, and states the one exclusion: the fixture directories, whose files
 /// carry violations on purpose. `packages/assay_lints` holds the preset
@@ -25,14 +25,14 @@
 /// advisory violations, and it does not count a violation the baseline
 /// knows. This repository keeps both at zero, so the check counts them
 /// itself: an advisory violation fails it, a baseline file fails it, and so
-/// does a rule that the options switch off and any preset but `strict`.
+/// does a rule that the options switch off and any preset but `strict`. A
+/// run that judged no file fails it as well: such a run passes with
+/// nothing found and says nothing about the source.
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
-/// The packages whose source is judged, each in a run of its own.
-const _judged = ['packages/assay', 'packages/assay_cli', 'tool/corpus_harness'];
+import 'own_source.dart';
 
 /// The command-line program, in the source of this workspace.
 const _program = 'packages/assay_cli/bin/assay.dart';
@@ -45,7 +45,7 @@ Future<void> main() async {
   final scratch = Directory.systemTemp.createTempSync('assay_own_source_');
   final failures = <String>[];
   try {
-    for (final package in _judged) {
+    for (final package in packagesWithSource) {
       stdout.writeln('\n=== $package');
       final found = await _judge(root, package, scratch);
       stdout.writeln(found.isEmpty ? 'passed   $package' : 'FAILED   $package');
@@ -60,7 +60,7 @@ Future<void> main() async {
   stdout.writeln(
     failures.isEmpty
         ? 'The repository check passed: no violation of either tier in '
-              '${_judged.join(', ')}.'
+              '${packagesWithSource.join(', ')}.'
         : 'The repository check FAILED.',
   );
   exitCode = failures.isEmpty ? 0 : 1;
@@ -100,33 +100,8 @@ Future<List<String>> _judge(
     if (File('$directory$separator$_baselineFile').existsSync())
       'there is a baseline file, $_baselineFile',
     if (report.existsSync())
-      ..._countedIn(report.readAsStringSync())
+      ...failuresCountedIn(report.readAsStringSync())
     else
       'the gate wrote no result',
   ];
-}
-
-/// What the result of a gate run, the JSON text [result], holds that fails
-/// the check although the gate may have passed.
-List<String> _countedIn(String result) {
-  if (jsonDecode(result) case {
-    'config': {
-      'preset': final Object? preset,
-      'rulesOff': final List<Object?> off,
-    },
-    'summary': {
-      'blocking': final int blocking,
-      'advisory': final int advisory,
-      'inBaseline': final int inBaseline,
-    },
-  }) {
-    return [
-      if (preset != 'strict') 'the preset is $preset, and not strict',
-      if (off.isNotEmpty) 'the options switch off ${off.join(', ')}',
-      if (blocking > 0) '$blocking blocking violations',
-      if (advisory > 0) '$advisory advisory violations',
-      if (inBaseline > 0) '$inBaseline violations the baseline knows',
-    ];
-  }
-  return const ['the result of the gate is not in the form the check reads'];
 }
