@@ -191,6 +191,29 @@ void main() {
       expect(textsOf(rowsOf(page, 'functions'))[0]?.first, r'a\x1B[2Jb');
     });
 
+    test('holds in its data each name and path in the form the page shows '
+        'it, so that the filter finds a row by what it shows', () {
+      final data = dataOf(
+        _written(_resultWithNames('a\u001B[2Jb', 'lib/new\nline\u202E.dart')),
+      );
+
+      expect(data['paths'], [r'lib/new\nline\u202E.dart']);
+      expect(jsonList(jsonObject(data['functions'])['rows'])[0], [
+        0,
+        r'a\x1B[2Jb',
+        1,
+        1,
+        0,
+        0,
+      ]);
+      expect(jsonList(jsonObject(data['classes'])['rows'])[0], [
+        0,
+        r'a\x1B[2Jb',
+        'class',
+        1,
+      ]);
+    });
+
     test('writes a project with no limits: every metric says it has none, '
         'and no value is marked', () {
       final page = _written(
@@ -318,6 +341,29 @@ void main() {
       expect(
         _written(_named(metricReportResult()), at: local),
         contains('2026-11-23 14:05 $zone'),
+      );
+    });
+
+    test('gives the time to the machine as a global date and time: to the '
+        'millisecond, with its offset from UTC', () {
+      final local = DateTime(2026, 11, 23, 14, 5, 9, 123, 456);
+      final offset = local.timeZoneOffset;
+      final hours = '${offset.inHours.abs()}'.padLeft(2, '0');
+      final minutes = '${offset.inMinutes.abs() % 60}'.padLeft(2, '0');
+      final zone = offset == Duration.zero
+          ? 'Z'
+          : '${offset.isNegative ? '-' : '+'}$hours:$minutes';
+
+      expect(
+        _written(_named(metricReportResult()), at: local),
+        contains('<time datetime="2026-11-23T14:05:09.123$zone">'),
+      );
+      expect(
+        _written(
+          _named(metricReportResult()),
+          at: DateTime.utc(2026, 11, 23, 11, 5, 9, 7, 999),
+        ),
+        contains('<time datetime="2026-11-23T11:05:09.007Z">'),
       );
     });
 

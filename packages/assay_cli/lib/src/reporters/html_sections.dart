@@ -19,7 +19,7 @@ String headSection(
     if (metrics.package case final package?)
       'package <b>${escaped(package)}</b>',
     'assay <b>${escaped(assayVersion)}</b>',
-    'written <time datetime="${writtenAt.toIso8601String()}">'
+    'written <time datetime="${datetimeOf(writtenAt)}">'
         '<b>${writtenText(writtenAt)}</b></time>',
     'preset <b>${_presetText(result)}</b>',
     '<b>${grouped(result.filesJudged)}</b> '
@@ -47,18 +47,34 @@ String _presetText(AssayResult result) {
 
 /// [at] as the head of the report writes it, to the minute with its offset
 /// from UTC, as `2026-11-23 14:05 UTC+03:00`.
-String writtenText(DateTime at) {
-  String two(int number) => '$number'.padLeft(2, '0');
+String writtenText(DateTime at) =>
+    '${at.year}-${_two(at.month)}-${_two(at.day)} '
+    '${_two(at.hour)}:${_two(at.minute)} UTC${_offsetOf(at)}';
+
+/// [at] as the `datetime` of a `<time>` element holds it, a global date and
+/// time: to the millisecond, with its offset from UTC, as
+/// `2026-11-23T14:05:09.123+03:00`, and `Z` for no offset.
+String datetimeOf(DateTime at) {
+  final offset = _offsetOf(at);
+  return '${at.year}-${_two(at.month)}-${_two(at.day)}'
+      'T${_two(at.hour)}:${_two(at.minute)}:${_two(at.second)}'
+      '.${'${at.millisecond}'.padLeft(_digitsOfMilliseconds, '0')}'
+      '${offset.isEmpty ? 'Z' : offset}';
+}
+
+/// The offset of [at] from UTC, as `+03:00`; empty for none.
+String _offsetOf(DateTime at) {
   final offset = at.timeZoneOffset;
   final minutes = offset.inMinutes.abs();
-  final zone = minutes == 0
-      ? 'UTC'
-      : 'UTC${offset.isNegative ? '-' : '+'}'
-            '${two(minutes ~/ Duration.minutesPerHour)}:'
-            '${two(minutes % Duration.minutesPerHour)}';
-  return '${at.year}-${two(at.month)}-${two(at.day)} '
-      '${two(at.hour)}:${two(at.minute)} $zone';
+  if (minutes == 0) return '';
+  return '${offset.isNegative ? '-' : '+'}'
+      '${_two(minutes ~/ Duration.minutesPerHour)}:'
+      '${_two(minutes % Duration.minutesPerHour)}';
 }
+
+String _two(int number) => '$number'.padLeft(2, '0');
+
+const _digitsOfMilliseconds = 3;
 
 /// The block of the configuration errors of [result], under which nothing
 /// was measured.

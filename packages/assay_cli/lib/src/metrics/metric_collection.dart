@@ -17,6 +17,9 @@ import 'package:yaml/yaml.dart';
 /// It measures the files the engine judges, opened as the engine opens
 /// them: a file in an excluded path is not measured, and a file that does
 /// not compile, or cannot be read, is listed as not measured with why not.
+/// So is a file on which a rule that is on throws, or a fix while it says
+/// whether it is available: the collection runs the engine's pass of the
+/// rules over each file for that, and leaves what they find aside.
 /// The values are those of the shared functions the limit rules use, and
 /// the limits those of the configuration, so a value over its limit is
 /// exactly a violation of the matching limit rule in `check`. In a file
@@ -71,7 +74,7 @@ final class MetricCollection {
     final collected = _Collected(
       engine,
       project,
-      exclusions: project.exclusionsOf(configuration),
+      pass: engine.rulePassOf(project, configuration),
       limits: limits,
     );
     for (final path in filesAskedFor(project, configuration, paths: paths)) {
@@ -141,9 +144,9 @@ final class _Collected {
   _Collected(
     this._engine,
     this._project, {
-    required Exclusions exclusions,
+    required RulePass pass,
     required List<MetricLimit> limits,
-  }) : _exclusions = exclusions,
+  }) : _pass = pass,
        _limits = limits,
        _withNumber = [
          for (final limit in limits)
@@ -152,7 +155,10 @@ final class _Collected {
 
   final Engine _engine;
   final Project _project;
-  final Exclusions _exclusions;
+
+  /// The pass of the rules that are on, which says on which files a rule
+  /// fails.
+  final RulePass _pass;
 
   /// The limit of each metric.
   final List<MetricLimit> _limits;
@@ -187,9 +193,12 @@ final class _Collected {
   Future<void> measure(String path) async {
     final file = _project.relativePath(path);
     final (:unit, :whyNot) = await openFile(_project, path, file: file);
-    if (unit == null) {
+    final failed = unit == null
+        ? whyNot
+        : _pass.foundIn(unit, path, file).failed;
+    if (unit == null || failed.isNotEmpty) {
       files.add(ResultFile(path: file, status: FileStatus.notJudged));
-      compileErrors.addAll(whyNot);
+      compileErrors.addAll(failed);
       return;
     }
     files.add(ResultFile(path: file, status: FileStatus.judged));
@@ -203,7 +212,7 @@ final class _Collected {
     final excluded = {
       for (final limit in _withNumber)
         if (limit.metric.limitRule case final rule?
-            when _exclusions.excludesFileFor(rule, path))
+            when _pass.excludesFileFor(rule, path))
           limit.metric,
     };
     final suppressions = suppressionsOf(unit);

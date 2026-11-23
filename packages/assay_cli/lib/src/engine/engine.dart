@@ -154,6 +154,21 @@ final class Engine {
     ],
   );
 
+  /// The pass of the rules that [configuration], the configuration of
+  /// [project], switches on, as the engine judges a file of [project] with
+  /// it.
+  ///
+  /// Throws a [StateError] when [configuration] switches on a rule that
+  /// [rules] does not have.
+  RulePass rulePassOf(Project project, Configuration configuration) =>
+      RulePass._([
+        for (final configured in configuration.rulesOn)
+          (
+            rule: _ruleNamed(configured.name),
+            parameters: configured.parameters,
+          ),
+      ], project.exclusionsOf(configuration));
+
   Rule _ruleNamed(String name) =>
       rules.find(name) ??
       (throw StateError(
@@ -190,23 +205,15 @@ final class Engine {
   }
 }
 
-/// One judgement of a project by the engine while it runs: the rules that
-/// are on, and what was found in the files judged so far.
+/// One judgement of a project by the engine while it runs: the pass of
+/// the rules that are on, and what was found in the files judged so far.
 final class _Judgement {
   _Judgement(this._engine, this._project, Configuration configuration)
-    : _rulesOn = [
-        for (final configured in configuration.rulesOn)
-          (
-            rule: _engine._ruleNamed(configured.name),
-            parameters: configured.parameters,
-          ),
-      ],
-      _exclusions = _project.exclusionsOf(configuration);
+    : _pass = _engine.rulePassOf(_project, configuration);
 
   final Engine _engine;
   final Project _project;
-  final List<({Rule rule, RuleParameters parameters})> _rulesOn;
-  final Exclusions _exclusions;
+  final RulePass _pass;
 
   final files = <ResultFile>[];
   final compileErrors = <CompileError>[];
@@ -222,7 +229,7 @@ final class _Judgement {
       _notJudged(file, whyNot);
       return;
     }
-    final (:found, :failed) = _foundIn(unit, path, file);
+    final (:found, :failed) = _pass.foundIn(unit, path, file);
     if (failed.isNotEmpty) {
       _notJudged(file, failed);
       return;
@@ -252,6 +259,28 @@ final class _Judgement {
     }
   }
 
+  /// Notes that [file] is not judged, because of [errors].
+  void _notJudged(String file, List<CompileError> errors) {
+    files.add(ResultFile(path: file, status: FileStatus.notJudged));
+    compileErrors.addAll(errors);
+  }
+}
+
+/// The pass of the rules that a configuration switches on, each with its
+/// rule parameters, over one file of a project at a time, as the engine
+/// judges the file: a rule whose own `exclude` covers the file does not
+/// judge it.
+final class RulePass {
+  RulePass._(this._rulesOn, this._exclusions);
+
+  final List<({Rule rule, RuleParameters parameters})> _rulesOn;
+  final Exclusions _exclusions;
+
+  /// Whether the `exclude` of the rule named [rule] covers the file at the
+  /// absolute path [path], so that the rule does not judge it.
+  bool excludesFileFor(String rule, String path) =>
+      _exclusions.excludesFileFor(rule, path);
+
   /// What the rules that are on find in [unit], the file at the absolute
   /// path [path] that a result names [file]: the violations, in no order,
   /// and apart from them why the file is not judged, for each rule that
@@ -261,7 +290,7 @@ final class _Judgement {
   /// error like a stack that overflowed as well, and the other rules still
   /// judge the file, so that each rule that fails on it is named. What
   /// they found is not reported then: the file was not judged.
-  ({List<FoundViolation> found, List<CompileError> failed}) _foundIn(
+  ({List<FoundViolation> found, List<CompileError> failed}) foundIn(
     ResolvedUnit unit,
     String path,
     String file,
@@ -300,11 +329,5 @@ final class _Judgement {
       }
     }
     return (found: found, failed: failed);
-  }
-
-  /// Notes that [file] is not judged, because of [errors].
-  void _notJudged(String file, List<CompileError> errors) {
-    files.add(ResultFile(path: file, status: FileStatus.notJudged));
-    compileErrors.addAll(errors);
   }
 }
