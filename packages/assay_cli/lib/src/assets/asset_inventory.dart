@@ -227,13 +227,19 @@ final class _Reading {
 
   /// The path that the entry [written] names, as Flutter's tool reads it:
   /// as an address, with what is escaped in it decoded. `null` for an
-  /// entry that is no address.
+  /// entry that is no address, and for one that names no path inside the
+  /// package: an absolute path, which Flutter's tool refuses, or one that
+  /// leads out of the package root.
   static String? _pathOf(String written) {
+    final String path;
     try {
-      return Uri.decodeFull(Uri.parse(written).path);
+      path = Uri.decodeFull(Uri.parse(written).path);
     } on FormatException {
       // Flutter's tool rejects such an entry; it declares nothing.
       return null;
     }
+    if (p.posix.isAbsolute(path)) return null;
+    final normalized = p.posix.normalize(path);
+    return normalized == '..' || normalized.startsWith('../') ? null : path;
   }
 }

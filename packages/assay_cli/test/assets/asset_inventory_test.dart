@@ -120,6 +120,21 @@ flutter:
       expect(inventory.assets, isEmpty);
     });
 
+    test('holds nothing for an absolute entry, which the tool of Flutter '
+        'refuses, nor for one that leads out of the package', () async {
+      final inventory = await _inventoryOf({
+        'pubspec.yaml': _declaring([
+          '/etc/hosts',
+          '../outside/',
+          'assets/../../outside/out.png',
+          'assets/../assets/logo.png',
+        ]),
+        'assets/logo.png': '1',
+      });
+
+      expect(_described(inventory), ['assets/logo.png 1']);
+    });
+
     test('holds no font that flutter: fonts: declares', () async {
       final inventory = await _inventoryOf({
         'pubspec.yaml': '''
