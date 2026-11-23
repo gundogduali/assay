@@ -44,7 +44,7 @@ void main() {
       [for (final task in tasks) task.kind],
       [
         for (var number = 1; number <= 20; number++)
-          number <= 8 ? TaskKind.dart : TaskKind.flutter,
+          if (number <= 8) TaskKind.dart else TaskKind.flutter,
       ],
     );
   });

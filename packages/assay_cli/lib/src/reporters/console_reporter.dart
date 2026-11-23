@@ -280,7 +280,10 @@ final class ConsoleReporter implements Reporter {
         violation.tier == Tier.blocking &&
         violation.source != ViolationSource.crossFile;
     return [
-      if (known) blocksAllTheSame ? inBaselineOfChangedFile : inBaseline,
+      if (known && blocksAllTheSame)
+        inBaselineOfChangedFile
+      else if (known)
+        inBaseline,
       if (violation.fixAvailable) fixAvailable,
     ];
   }

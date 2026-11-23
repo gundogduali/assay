@@ -126,7 +126,7 @@ PresetAdoption _adoptedIn(YamlMap document, _Edit edit, Preset preset) {
       before: document,
       includes: [
         for (final (at, one) in included.indexed)
-          at == index ? address : one.value as String,
+          if (at == index) address else one.value as String,
       ],
       replaced: other,
     );

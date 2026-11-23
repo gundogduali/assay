@@ -168,15 +168,16 @@ final class _Composer {
         'the blocking violations',
     ];
     return [
-      if (reasons.contains(FailureReason.configurationError))
-        parts.packagesNotFetched
-            // Nothing in a file of the project is wrong, and neither
-            // `flutter clean` nor a fresh checkout leaves a trace that the
-            // errors below would name.
-            ? 'fetch the packages of the project with `flutter pub get` or '
-                  '`dart pub get` (the package `${Preset.package}`, which '
-                  'holds the presets, cannot be resolved)'
-            : 'correct the configuration errors',
+      // Nothing in a file of the project is wrong when the packages were not
+      // fetched, and neither `flutter clean` nor a fresh checkout leaves a
+      // trace that the configuration errors would name.
+      if (reasons.contains(FailureReason.configurationError) &&
+          parts.packagesNotFetched)
+        'fetch the packages of the project with `flutter pub get` or '
+            '`dart pub get` (the package `${Preset.package}`, which '
+            'holds the presets, cannot be resolved)'
+      else if (reasons.contains(FailureReason.configurationError))
+        'correct the configuration errors',
       if (toFix.isNotEmpty) 'fix ${toFix.join(' and ')}',
       if (reasons.contains(FailureReason.baselineGrowth))
         'remove the entries added to the baseline',

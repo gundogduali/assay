@@ -226,13 +226,14 @@ final class BothEnginesRun {
       configuration: own.configuration,
       files: [
         for (final file in own.files)
-          notCompiling.contains(file.path)
-              ? ResultFile(
-                  path: file.path,
-                  status: FileStatus.notJudged,
-                  changed: file.changed,
-                )
-              : file,
+          if (notCompiling.contains(file.path))
+            ResultFile(
+              path: file.path,
+              status: FileStatus.notJudged,
+              changed: file.changed,
+            )
+          else
+            file,
       ],
       compileErrors: compileErrors,
       violations: [

@@ -250,9 +250,10 @@ void main() {
       const files = ['lib/a.dart', 'lib/b.dart'];
       List<ResultViolation> many({required bool blocking}) => [
         for (var index = 0; index < 600; index++)
-          blocking
-              ? violationIn(files[index % 2], line: index + 1)
-              : advisoryIn(files[index % 2], line: index + 1),
+          if (blocking)
+            violationIn(files[index % 2], line: index + 1)
+          else
+            advisoryIn(files[index % 2], line: index + 1),
       ];
       AssayResult resultOf(List<ResultViolation> violations) => decideGate(
         InputParts(

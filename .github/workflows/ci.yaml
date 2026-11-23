@@ -28,7 +28,9 @@ jobs:
   leg:
     name: Dart ${{ matrix.sdk }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A leg takes about twenty minutes on a hosted runner, most of it in the
+    # tests that start the standard analysis command and the plugin.
+    timeout-minutes: 60
     strategy:
       # A failure on one SDK says nothing about the other: both legs finish.
       fail-fast: false
