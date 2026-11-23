@@ -28,6 +28,7 @@ export 'src/metrics/nesting_depth.dart';
 export 'src/metrics/parameter_count.dart';
 export 'src/rule_core/documentation.dart';
 export 'src/rule_core/fix_edits.dart';
+export 'src/rule_core/resolution_limits.dart';
 export 'src/rule_core/resolved_unit.dart';
 export 'src/rule_core/rule.dart';
 export 'src/rule_core/rule_fix.dart';

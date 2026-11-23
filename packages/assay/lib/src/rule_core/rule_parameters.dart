@@ -1,3 +1,4 @@
+import 'package:assay/src/rule_core/resolution_limits.dart';
 import 'package:meta/meta.dart';
 
 /// One rule parameter in a rule's schema: its name, the kind of value it
@@ -67,6 +68,26 @@ final class StringMapRuleParameter extends RuleParameter<Map<String, String>> {
     }
     return Map.unmodifiable(strings);
   }
+}
+
+/// A rule parameter that is a whole number above zero for each of some
+/// resolutions, such as the largest size of an image by the resolution it
+/// is made for. A chosen map takes the place of the default as a whole.
+final class ResolutionLimitsRuleParameter
+    extends RuleParameter<ResolutionLimits> {
+  /// Creates a rule parameter of a whole number for each resolution.
+  const ResolutionLimitsRuleParameter({
+    required super.name,
+    required super.defaultValue,
+    required super.description,
+  });
+
+  @override
+  String get valueKind =>
+      'a map from a resolution, such as 2.0x, to a whole number above zero';
+
+  @override
+  ResolutionLimits? parse(Object? raw) => ResolutionLimits.parse(raw);
 }
 
 /// A rule parameter that is a list of strings, such as a list of path globs.
