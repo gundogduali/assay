@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/git.dart';
+import 'package:assay_cli/src/changes/git_base_files.dart';
 import 'package:assay_cli/src/changes/git_differences.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/changes/standing_ignores.dart';
@@ -297,36 +298,10 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// that did not exist there.
   @override
   BeforeState beforeStateOf(String file) =>
-      _textAtTheBase(pathInsideProject(file)) ?? const NoBeforeState();
+      _atTheBase.textOf(pathInsideProject(file)) ?? const NoBeforeState();
 
-  /// What the file at [path] held at the session base, or `null` when the
-  /// session base holds no file there. [path] is relative to the project
-  /// root, with forward slashes, and can lead out of the project to a file
-  /// elsewhere in the repository.
-  BeforeText? _textAtTheBase(String path) {
-    final commit = base.commit;
-    if (commit == null) return null;
-    // The path is taken as it is: a name can hold what git would otherwise
-    // read as a pattern.
-    final entries = _git.records([
-      '--literal-pathspecs',
-      'ls-tree',
-      '-z',
-      commit,
-      '--',
-      path,
-    ]);
-    for (final entry in entries) {
-      final [mode, kind, name] = entry
-          .substring(0, entry.indexOf('\t'))
-          .split(' ');
-      final isTheFile = entry.substring(entry.indexOf('\t') + 1) == path;
-      if (isTheFile && kind == 'blob' && GitDifferences.isFileMode(mode)) {
-        return BeforeText(_git.text(['cat-file', 'blob', name]));
-      }
-    }
-    return null;
-  }
+  /// What the session base holds, at a path relative to the project root.
+  late final GitBaseFiles _atTheBase = GitBaseFiles(_git, base);
 
   /// The baseline file at the session base, and none where there was no
   /// baseline file.
@@ -351,7 +326,7 @@ final class GitChangedFiles implements ChangedFilesSource {
     final stepsOut = p.posix.split(path).takeWhile((part) => part == '..');
     if (stepsOut.isEmpty) return beforeStateOf(file);
     final isInTheRepository = stepsOut.length <= _directoriesBelowTheTop;
-    return (isInTheRepository ? _textAtTheBase(path) : null) ??
+    return (isInTheRepository ? _atTheBase.textOf(path) : null) ??
         const UnknownBeforeState();
   }
 
