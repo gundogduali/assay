@@ -69,10 +69,6 @@ final class Engine {
   /// assay's analyzer plugin. The unprefixed form silences no rule of assay.
   static const pluginPrefix = 'assay';
 
-  /// The code under which the engine says that a file is not judged
-  /// because a rule threw while it judged the file.
-  static const ruleFailed = 'rule_failed';
-
   /// The blanket form that silences every rule of assay where it applies.
   ///
   /// The engine follows the analyzer host. There a rule of assay is a lint
@@ -366,7 +362,7 @@ final class _Judgement {
         failed.add(
           CompileError.notJudged(
             file: file,
-            code: Engine.ruleFailed,
+            code: CompileError.ruleFailed,
             message:
                 'assay could not judge this file: the rule `${rule.name}` '
                 'failed while it judged the file, with '
