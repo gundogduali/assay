@@ -21,7 +21,8 @@ import 'package:assay/src/rules/setstate_calls.dart';
 /// one in source order whose check alone removes the violation at [site]
 /// gets it, so the violations after one gap share the check before the
 /// first of them, and each gap gets a check of its own. Whether a check
-/// removes the violation is asked of the rule itself.
+/// removes the violation is asked of the rule itself, once for each
+/// statement of a function body, whatever the number of violations in it.
 ///
 /// There is no such statement, and no fix, where the `return` would be
 /// wrong or would not compile, see [_mayReturnBefore], and where no single
@@ -31,19 +32,50 @@ Statement? checkedStatementFor(FixSite site) {
   final call = _callAt(site);
   final body = call == null ? null : _outermostBodyOf(call);
   if (call == null || body == null) return null;
-  final reported = setStateCallsAfterGap(body);
-  if (!reported.contains(call)) return null;
-  for (final earlier in reported) {
-    if (earlier.offset > call.offset) break;
-    final statement = _holdingStatement(earlier);
-    if (statement == null || !_mayReturnBefore(statement, site.unit)) continue;
-    final stillReported = setStateCallsAfterGap(
-      body,
-      checkedBefore: {statement},
-    );
-    if (!stillReported.contains(call)) return statement;
+  return (_checksOf[body] ??= _BodyChecks(body, site.unit)).checkedFor(call);
+}
+
+/// What the fix has worked out for each function body, kept with the body
+/// so that it is worked out once for all the violations in it.
+final _checksOf = Expando<_BodyChecks>();
+
+/// The checks that the fix can add in one function body that stands in no
+/// other one: what it works out is kept, so that each walk of the body is
+/// made once, however many violations ask.
+final class _BodyChecks {
+  _BodyChecks(this._body, this._unit)
+    : _reported = setStateCallsAfterGap(_body);
+
+  final FunctionBody _body;
+  final ResolvedUnit _unit;
+
+  /// The calls that the rule reports in the body, in source order.
+  final List<MethodInvocation> _reported;
+
+  /// For each statement before which a check was tried, the calls that are
+  /// still reported with it; `null` where no check may stand there.
+  final Map<Statement, Set<MethodInvocation>?> _stillReported = {};
+
+  /// The statement before which the check goes for the reported [call], or
+  /// `null` where there is none, see [checkedStatementFor].
+  Statement? checkedFor(MethodInvocation call) {
+    if (!_reported.contains(call)) return null;
+    for (final earlier in _reported) {
+      if (earlier.offset > call.offset) break;
+      final statement = _holdingStatement(earlier);
+      if (statement == null) continue;
+      final stillReported = _stillReported.putIfAbsent(
+        statement,
+        () => _mayReturnBefore(statement, _unit)
+            ? setStateCallsAfterGap(_body, checkedBefore: {statement}).toSet()
+            : null,
+      );
+      if (stillReported != null && !stillReported.contains(call)) {
+        return statement;
+      }
+    }
+    return null;
   }
-  return null;
 }
 
 /// The `setState` call whose name is the text at [site], or `null` where
