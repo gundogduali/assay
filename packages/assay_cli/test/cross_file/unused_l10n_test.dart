@@ -481,6 +481,22 @@ List<String> counts(int count, String name) => [
       expect(_violationsIn(await _crossFile(root)), isEmpty);
     });
 
+    test('takes a file nested more than 100 deep for one that cannot be '
+        'read, and runs all the same on one nested 10,000 deep', () async {
+      File(
+        p.join(root, 'assets', 'translations', 'deep.json'),
+      ).writeAsStringSync(
+        '{"used": "u", ${'"a": {' * 10000}"leaf": "x"${'}' * 10000}}',
+      );
+
+      final result = await _crossFile(root);
+
+      expect(_violationsIn(result), isEmpty);
+      expect(jsonObject(result['crossFileChecks'])['checks'], [
+        {'name': 'unused_l10n', 'status': 'ran'},
+      ]);
+    });
+
     test('speaks for no entry of the baseline in a translation file of its '
         'directory, which baseline update keeps', () async {
       await _run(['baseline', 'update', '--add'], root);
