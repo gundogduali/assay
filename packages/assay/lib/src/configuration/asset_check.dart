@@ -29,7 +29,9 @@ enum AssetCheck {
   /// The largest size of an image, in kilobytes of 1,000 bytes, by the
   /// resolution the image is made for; the base file is 1.0x. A
   /// resolution the map does not name takes the limit of the nearest
-  /// lower one it names.
+  /// lower one it names. A map that an options file writes is laid over
+  /// the default resolution by resolution: `{3.0x: 2000}` changes only
+  /// the limit of 3.0x.
   static const maxKb = ResolutionLimitsRuleParameter(
     name: 'max_kb',
     defaultValue: ResolutionLimits.of([

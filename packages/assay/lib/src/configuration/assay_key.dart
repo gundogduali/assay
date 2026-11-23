@@ -152,7 +152,7 @@ final class AssayKey {
       return;
     }
     final value = _valueAt(file, key, raw, parameter);
-    if (value != null) (_ruleValues[rule.name] ??= {})[name] = value;
+    if (value != null) _setIn(_ruleValues[rule.name] ??= {}, parameter, value);
   }
 
   void _applyCrossFile(Uri file, YamlNode checks) {
@@ -261,7 +261,28 @@ final class AssayKey {
       return;
     }
     final value = _valueAt(file, key, raw, parameter);
-    if (value != null) (_assetValues[check] ??= {})[entry] = value;
+    if (value != null) _setIn(_assetValues[check] ??= {}, parameter, value);
+  }
+
+  /// Sets [parameter] in [values] to [written], laid over what [values]
+  /// holds for it, or over its default, as the kind of [parameter] lays a
+  /// written value; a part that [written] sets has its file.
+  static void _setIn(
+    Map<String, ConfiguredValue<Object>> values,
+    RuleParameter<Object> parameter,
+    ConfiguredValue<Object> written,
+  ) {
+    final earlier =
+        values[parameter.name] ?? ConfiguredValue(parameter.defaultValue, null);
+    final parts = parameter.partsOf(written.value)?.keys ?? const <String>[];
+    values[parameter.name] = ConfiguredValue(
+      parameter.over(earlier.value, written.value),
+      written.file,
+      fileOfPart: Map.unmodifiable({
+        ...earlier.fileOfPart,
+        for (final part in parts) part: ?written.file,
+      }),
+    );
   }
 
   /// The value written at [key] of [file] as [kind] takes it, or `null`

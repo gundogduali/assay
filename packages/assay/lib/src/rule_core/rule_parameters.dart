@@ -27,6 +27,19 @@ sealed class RuleParameter<T extends Object> {
   /// The typed value of [raw], or `null` when [raw] is not a value this rule
   /// parameter takes.
   T? parse(Object? raw);
+
+  /// The value in effect when an options file writes [written] over the
+  /// first argument, the value in effect before it: the default, or what
+  /// the files before it set. A written value takes the place of the earlier
+  /// one as a whole, unless the kind lays it over the earlier one part by
+  /// part.
+  T over(T _, T written) => written;
+
+  /// The parts of the value given by their names, each as an options file
+  /// writes it, where the kind lays a written value over the earlier one part by
+  /// part; `null` where a written value takes the place of the earlier one
+  /// as a whole.
+  Map<String, Object>? partsOf(T _) => null;
 }
 
 /// A rule parameter that is either `true` or `false`.
@@ -72,7 +85,11 @@ final class StringMapRuleParameter extends RuleParameter<Map<String, String>> {
 
 /// A rule parameter that is a whole number above zero for each of some
 /// resolutions, such as the largest size of an image by the resolution it
-/// is made for. A chosen map takes the place of the default as a whole.
+/// is made for.
+///
+/// A written map is laid over the one in effect before it, resolution by
+/// resolution: the resolutions it names take its numbers, and the others
+/// keep theirs, so `{3.0x: 2000}` over the default changes only 3.0x.
 final class ResolutionLimitsRuleParameter
     extends RuleParameter<ResolutionLimits> {
   /// Creates a rule parameter of a whole number for each resolution.
@@ -88,6 +105,13 @@ final class ResolutionLimitsRuleParameter
 
   @override
   ResolutionLimits? parse(Object? raw) => ResolutionLimits.parse(raw);
+
+  @override
+  ResolutionLimits over(ResolutionLimits earlier, ResolutionLimits written) =>
+      earlier.overriddenBy(written);
+
+  @override
+  Map<String, Object> partsOf(ResolutionLimits value) => value.toJson();
 }
 
 /// A rule parameter that is a list of strings, such as a list of path globs.

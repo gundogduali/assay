@@ -402,6 +402,13 @@ assay:
             '[png, jpg, jpeg, gif, webp, bmp, wbmp] -> [png, svg]',
       ]);
       expect(_changes(before: _adoptsCore, after: same), isEmpty);
+      expect(
+        _changes(before: tuned, after: tuned.replaceAll('1x: 500, ', '')),
+        isEmpty,
+        reason:
+            'the limits are laid over the default resolution by '
+            'resolution, so naming a default one changes nothing',
+      );
     });
 
     test('name another preset that was adopted, first, and with it the '

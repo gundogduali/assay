@@ -87,15 +87,23 @@ final class AdoptedPreset {
 @immutable
 final class ConfiguredValue<T extends Object> {
   /// Creates a value that the options file at [file] sets, or a default
-  /// when [file] is `null`.
-  const ConfiguredValue(this.value, this.file);
+  /// when [file] is `null`; a value laid over its default part by part
+  /// has the file of each part that a file sets in [fileOfPart].
+  const ConfiguredValue(this.value, this.file, {this.fileOfPart = const {}});
 
   /// The value in effect.
   final T value;
 
   /// The address of the options file that sets the value, or `null` when no
-  /// options file sets it and it is the default.
+  /// options file sets it and it is the default. Of a value laid over its
+  /// default part by part, it is the last file that sets a part of it.
   final Uri? file;
+
+  /// Of a value laid over its default part by part, such as the limits of
+  /// an image by resolution, the address of the options file that sets
+  /// each part, by the name of the part. A part that is not here is at its
+  /// default.
+  final Map<String, Uri> fileOfPart;
 
   /// Whether no options file sets the value.
   bool get isDefault => file == null;

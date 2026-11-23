@@ -129,14 +129,17 @@ void main() {
   });
 
   group('oversized_assets', () {
-    test('judges by the limits the project chooses, which take the place of '
-        'the default as a whole', () async {
+    test('judges by the limits the project chooses, each in place of the '
+        "default's for its resolution, and by the default's for the "
+        'resolutions the project does not name', () async {
       final result = await _assets({
         ..._images({
           'assets/a.png': 100001,
           'assets/b.png': 100000,
           'assets/2.0x/b.png': 200000,
-          'assets/3.0x/b.png': 200001,
+          'assets/3.0x/b.png': 1500001,
+          'assets/3.0x/c.png': 1500000,
+          'assets/4.0x/b.png': 1500001,
         }),
         'analysis_options.yaml':
             'include: ${developmentVariantAddress('strict')}\n'
@@ -147,11 +150,15 @@ void main() {
             '      max_kb: {1.0x: 100, 2x: 200}\n',
       });
 
-      expect(_oversizedIn(result), {'assets/a.png', 'assets/3.0x/b.png'});
+      expect(_oversizedIn(result), {
+        'assets/a.png',
+        'assets/3.0x/b.png',
+        'assets/4.0x/b.png',
+      });
       expect(
-        _violationAt(result, 'assets/3.0x/b.png')['message'],
-        'The 3.0x image is 200.001 kB, over its limit of 200 kB, the one of '
-        '2.0x.',
+        _violationAt(result, 'assets/4.0x/b.png')['message'],
+        'The 4.0x image is 1500.001 kB, over its limit of 1500 kB, the one '
+        'of 3.0x.',
       );
     });
 

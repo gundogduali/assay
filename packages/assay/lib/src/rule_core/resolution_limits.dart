@@ -19,6 +19,18 @@ final class ResolutionLimits {
   /// each number above zero. There is at least one.
   const ResolutionLimits.of(this.entries);
 
+  /// The map of the numbers of [byResolution], which is not empty, in the
+  /// order of their resolutions.
+  factory ResolutionLimits._ofMap(Map<double, int> byResolution) {
+    final resolutions = byResolution.keys.toList()..sort();
+    return ResolutionLimits.of(
+      List.unmodifiable([
+        for (final resolution in resolutions)
+          (resolution: resolution, max: byResolution[resolution] ?? 0),
+      ]),
+    );
+  }
+
   /// The name of a resolution as a key of the map writes it: the whole
   /// key is a number, perhaps with a decimal point, and `x`.
   static final _key = RegExp(r'^(\d+(\.\d*)?)x$');
@@ -38,13 +50,7 @@ final class ResolutionLimits {
       }
       byResolution[entry.resolution] = entry.max;
     }
-    final resolutions = byResolution.keys.toList()..sort();
-    return ResolutionLimits.of(
-      List.unmodifiable([
-        for (final resolution in resolutions)
-          (resolution: resolution, max: byResolution[resolution] ?? 0),
-      ]),
-    );
+    return ResolutionLimits._ofMap(byResolution);
   }
 
   /// The entry that [key] and [value] are, as a configuration writes them,
@@ -74,6 +80,15 @@ final class ResolutionLimits {
     }
     return chosen;
   }
+
+  /// This map with the numbers of [other] in place of its own for the
+  /// resolutions [other] holds, and with the resolutions only [other]
+  /// holds added.
+  ResolutionLimits overriddenBy(ResolutionLimits other) =>
+      ResolutionLimits._ofMap({
+        for (final entry in [...entries, ...other.entries])
+          entry.resolution: entry.max,
+      });
 
   /// The map as a configuration writes it, each resolution as `2.0x`.
   Map<String, int> toJson() => {

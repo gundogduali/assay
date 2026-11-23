@@ -19,6 +19,8 @@ import 'package:assay_cli/src/reporters/console_style.dart';
 /// changed one of them, and a list of excluded paths is cut short. With
 /// `--verbose` nothing is left out: every rule parameter and every key of
 /// an asset check is printed with the options file its value came from,
+/// a value laid over its default part by part, such as the limits of
+/// `oversized_assets`, with each part and the file it came from,
 /// every pattern of the excluded paths with the file that declares it, and
 /// the file of the rule map.
 ///
@@ -263,11 +265,39 @@ final class _Printed {
         // Whether the rule is on is what its mark says.
         if (parameter != RuleParameterSchema.enabled.name)
           if (verbose)
-            '      $parameter: ${_written(value.value)}  '
-                '${_style.dim(_origin(value))}'
+            ..._verboseLinesOf(parameter, value, schema?.find(parameter))
           else if (!_isDefault(value, schema?.find(parameter)))
             '      $parameter: ${_written(value.value)}',
     ];
+  }
+
+  /// The lines of the rule parameter named [name], whose kind is [kind],
+  /// when nothing is left out: its [value] with the file it came from, or,
+  /// of a value laid over its default part by part, each part on a line of
+  /// its own with the file it came from.
+  List<String> _verboseLinesOf(
+    String name,
+    ConfiguredValue<Object> value,
+    RuleParameter<Object>? kind,
+  ) {
+    final parts = kind?.partsOf(value.value);
+    if (parts == null) {
+      return [
+        '      $name: ${_written(value.value)}  ${_style.dim(_origin(value))}',
+      ];
+    }
+    return [
+      '      $name:',
+      for (final MapEntry(key: part, value: written) in parts.entries)
+        '        ${ConsoleStyle.shown(part)}: ${_written(written)}  '
+            '${_style.dim(_originOfPart(value, part))}',
+    ];
+  }
+
+  /// Where the part named [part] of [value] came from, in brackets.
+  String _originOfPart(ConfiguredValue<Object> value, String part) {
+    final file = value.fileOfPart[part];
+    return file == null ? '(default)' : '(${_nameOf(file)})';
   }
 
   /// The [value] of a rule parameter as it is printed: as an options file

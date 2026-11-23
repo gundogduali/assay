@@ -8,7 +8,8 @@ import 'package:assay_cli/src/assets/declared_asset.dart';
 /// Every image file is judged on its own: the base file of an asset, which
 /// is 1.0x, and each of its variants, each against the limit of its own
 /// resolution, which `max_kb` gives; a resolution `max_kb` does not name
-/// takes the limit of the nearest lower one it names. A file exactly at
+/// takes the limit of the nearest lower one it names. The resolutions a
+/// project names in `max_kb` keep the default's limits for the others. A file exactly at
 /// its limit is not over it. A file is an image when its extension is one
 /// of `image_extensions`, compared without regard to case; no other file
 /// is judged, however large.

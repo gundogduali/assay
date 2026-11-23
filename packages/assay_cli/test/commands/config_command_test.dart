@@ -126,7 +126,10 @@ Asset checks  [3 on * 0 off]
       exclude: []  (default)
   + oversized_assets
       exclude: []  (default)
-      max_kb: {"1.0x":500,"2.0x":1000,"3.0x":1500}  (default)
+      max_kb:
+        1.0x: 500  (default)
+        2.0x: 1000  (default)
+        3.0x: 1500  (default)
       image_extensions: ["png","jpg","jpeg","gif","webp","bmp","wbmp"]  (default)
   + missing_asset_variants
       exclude: []  (default)
@@ -229,16 +232,18 @@ Excluded paths  [6 patterns]
     });
 
     test('names the asset checks where the project changed one of them: '
-        'each that is on with its keys that are not at their default, each '
-        'that is off with the file that switches it off, and with --verbose '
-        'every key with the file it came from', () async {
+        'each that is on with its keys that are not at their default, the '
+        'limits of oversized_assets as they are in effect, laid over the '
+        'default, each that is off with the file that switches it off, and '
+        'with --verbose every key with the file it came from, and each '
+        'resolution of the limits with the file it came from', () async {
       final project = await temporaryProject({
         'analysis_options.yaml': '''
 include: package:assay_lints/core.yaml
 assay:
   assets:
     oversized_assets:
-      max_kb: {1x: 300, 2x: 600}
+      max_kb: {1x: 300, 3x: 2000}
     missing_asset_variants: false
 ''',
       });
@@ -253,7 +258,7 @@ assay:
           '\n\nAsset checks  [2 on * 1 off]\n'
           '  + unused_assets\n'
           '  + oversized_assets\n'
-          '      max_kb: {"1.0x":300,"2.0x":600}\n'
+          '      max_kb: {"1.0x":300,"2.0x":1000,"3.0x":2000}\n'
           '  - missing_asset_variants  off in analysis_options.yaml\n'
           '\nExcluded paths  ',
         ),
@@ -263,7 +268,10 @@ assay:
         contains(
           '\n  + oversized_assets\n'
           '      exclude: []  (default)\n'
-          '      max_kb: {"1.0x":300,"2.0x":600}  (analysis_options.yaml)\n'
+          '      max_kb:\n'
+          '        1.0x: 300  (analysis_options.yaml)\n'
+          '        2.0x: 1000  (default)\n'
+          '        3.0x: 2000  (analysis_options.yaml)\n'
           '      image_extensions: ["png","jpg","jpeg","gif","webp","bmp",'
           '"wbmp"]  (default)\n'
           '  - missing_asset_variants  off in analysis_options.yaml\n',

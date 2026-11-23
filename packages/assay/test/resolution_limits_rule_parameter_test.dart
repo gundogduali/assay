@@ -68,8 +68,8 @@ void main() {
       );
     });
 
-    test('has its default when nothing is chosen, and the chosen map in '
-        'place of it, as a whole', () {
+    test('has its default when nothing is chosen, and the map it is given '
+        'in place of it', () {
       expect(RuleParameters(schema).valueOf(maxKb).toJson(), {
         '1.0x': 500,
         '2.0x': 1000,
@@ -81,6 +81,33 @@ void main() {
         }).valueOf(maxKb).toJson(),
         {'2.0x': 800},
       );
+    });
+
+    test('lays a written map over the one before it, resolution by '
+        'resolution: the resolutions it names take its numbers, the others '
+        'keep theirs, and one only it names is added', () {
+      final written =
+          maxKb.parse({'3x': 2000, '4.0x': 2500}) ?? maxKb.defaultValue;
+
+      expect(maxKb.over(maxKb.defaultValue, written).toJson(), {
+        '1.0x': 500,
+        '2.0x': 1000,
+        '3.0x': 2000,
+        '4.0x': 2500,
+      });
+      expect(maxKb.partsOf(written), {'3.0x': 2000, '4.0x': 2500});
+    });
+
+    test('is the only kind of rule parameter whose written value is laid '
+        'over the one before it; the others take its place as a whole', () {
+      const markers = StringListRuleParameter(
+        name: 'markers',
+        defaultValue: ['TODO'],
+        description: 'Markers.',
+      );
+
+      expect(markers.over(['TODO'], ['FIXME']), ['FIXME']);
+      expect(markers.partsOf(['FIXME']), isNull);
     });
 
     test('refuses a value of another kind', () {
