@@ -94,6 +94,29 @@ PresetAdoption adoptPreset(String? text, Preset preset) {
   return _adoptedIn(document, edit, preset);
 }
 
+/// The one preset of assay that [text], the text of a root options file,
+/// includes, or `null` where it includes none, more than one or the text
+/// cannot be read as YAML; `null` too for a project with no such file.
+Preset? includedPreset(String? text) {
+  if (text == null) return null;
+  final YamlNode document;
+  try {
+    document = loadYamlNode(text);
+  } on YamlException {
+    // A text that is not YAML includes nothing that can be told.
+    return null;
+  }
+  final entry = document is YamlMap ? _includeOf(document) : null;
+  final presets = {
+    for (final one in switch (entry) {
+      (:final value, key: _) => _addressesIn(value) ?? const <YamlScalar>[],
+      null => const <YamlScalar>[],
+    })
+      ?_presetAt(one.value),
+  };
+  return presets.length == 1 ? presets.single : null;
+}
+
 /// Writes the address of [preset] into the `include:` of [document], the
 /// block of top-level keys that the text of [edit] holds.
 PresetAdoption _adoptedIn(YamlMap document, _Edit edit, Preset preset) {

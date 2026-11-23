@@ -271,6 +271,28 @@ ok 1 file changed.
 ''');
     });
 
+    test('keeps the preset of assay the file includes when no preset is '
+        'asked for, with --agent claude-code as well', () async {
+      final root = await _project({
+        _options: 'include: package:assay_lints/strict.yaml\n',
+      });
+
+      final run = await _init(root, _withAgent);
+
+      expect(run.exitCode, 0);
+      expect(
+        _read(root, _options),
+        'include: package:assay_lints/strict.yaml\n',
+      );
+      expect(
+        run.out,
+        contains(
+          'analysis_options.yaml  [no change]\n'
+          '  = It includes `package:assay_lints/strict.yaml` already.\n',
+        ),
+      );
+    });
+
     test('changes nothing in a file with a plugins.assay entry, explains '
         'that the entry would replace the rule list of the preset, and '
         'exits with 2', () async {

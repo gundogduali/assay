@@ -40,7 +40,9 @@ final class InitCommand extends AssayCommand {
     argParser
       ..addOption(
         _presetOption,
-        help: 'The preset the project adopts.',
+        help:
+            'The preset the project adopts; by default the preset of assay '
+            'it includes already, and else recommended.',
         valueHelp: 'preset',
         allowed: [for (final preset in Preset.values) preset.name],
         allowedHelp: {
@@ -48,7 +50,6 @@ final class InitCommand extends AssayCommand {
           Preset.recommended.name: 'Every rule, with moderate limits.',
           Preset.strict.name: 'Every rule, with tight limits.',
         },
-        defaultsTo: Preset.recommended.name,
       )
       ..addOption(
         agentOption,
@@ -108,9 +109,10 @@ final class InitCommand extends AssayCommand {
       );
     }
 
-    final preset = Preset.values.byName(
-      arguments.option(_presetOption) ?? Preset.recommended.name,
-    );
+    final preset = switch (arguments.option(_presetOption)) {
+      final name? => Preset.values.byName(name),
+      null => null,
+    };
     final files = [await _adopt(preset), if (withHooks) _wire(local: local)];
     _print(files, withHooks: withHooks);
     return _exitCodeOf(files);
@@ -155,8 +157,11 @@ final class InitCommand extends AssayCommand {
         ].join('\n\n'),
       );
 
-  /// Adopts [preset] in the root options file of the project.
-  Future<InitFileReport> _adopt(Preset preset) async {
+  /// Adopts [asked], the preset that the command was asked for, in the
+  /// root options file of the project. Asked for none, it adopts the
+  /// preset of assay the file includes already, and else `recommended`: a
+  /// preset that a project adopted is not replaced unless asked.
+  Future<InitFileReport> _adopt(Preset? asked) async {
     const name = Project.optionsFileName;
     final file = _fileAt(name);
     final String? text;
@@ -168,6 +173,7 @@ final class InitCommand extends AssayCommand {
         'it cannot be read: ${fileErrorText(exception)}',
       );
     }
+    final preset = asked ?? includedPreset(text) ?? Preset.recommended;
     final report = switch (adoptPreset(text, preset)) {
       PresetAdoptionRefused(:final reason) => InitFileReport.refused(
         name,
