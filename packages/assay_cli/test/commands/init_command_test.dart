@@ -772,6 +772,90 @@ ok 1 file changed.
     });
   });
 
+  group('init, in a file that starts with a byte order mark,', () {
+    const mark = [0xEF, 0xBB, 0xBF];
+
+    List<int> bytesOf(String root, String file) =>
+        File(p.joinAll([root, ...p.posix.split(file)])).readAsBytesSync();
+
+    Future<String> projectWith(Map<String, String> marked) async {
+      final root = await _project();
+      for (final MapEntry(key: file, value: text) in marked.entries) {
+        File(p.joinAll([root, ...p.posix.split(file)]))
+          ..parent.createSync(recursive: true)
+          ..writeAsBytesSync([...mark, ...utf8.encode(text)]);
+      }
+      return root;
+    }
+
+    test('keeps the mark in the options file and in the settings, with '
+        'every other byte that was not to change', () async {
+      final root = await projectWith({
+        _options: 'analyzer:\n  exclude: []\n',
+        _shared: '{\n  "model": "opus"\n}\n',
+      });
+
+      final run = await _init(root, _withAgent);
+
+      expect(run.exitCode, 0, reason: run.out);
+      expect(bytesOf(root, _options), [
+        ...mark,
+        ...utf8.encode(
+          'include: package:assay_lints/recommended.yaml\n'
+          '\n'
+          'analyzer:\n  exclude: []\n',
+        ),
+      ]);
+      expect(bytesOf(root, _shared).take(mark.length), mark);
+      expect(
+        utf8.decode(bytesOf(root, _shared).skip(mark.length).toList()),
+        startsWith('{\n  "model": "opus",\n  "hooks": {\n'),
+      );
+    });
+
+    test('keeps it in a file that holds nothing else, and changes nothing '
+        'in a second run', () async {
+      final root = await projectWith({_options: '', _shared: '{}'});
+
+      await _init(root, _withAgent);
+      final written = [bytesOf(root, _options), bytesOf(root, _shared)];
+      final again = await _init(root, _withAgent);
+
+      expect(written.first, [
+        ...mark,
+        ...utf8.encode('include: package:assay_lints/recommended.yaml\n'),
+      ]);
+      expect(written.last.take(mark.length), mark);
+      expect(again.out, contains('Nothing to change.'));
+      expect([bytesOf(root, _options), bytesOf(root, _shared)], written);
+    });
+
+    test('writes none into a file that had none', () async {
+      final root = await _project({_options: 'analyzer:\n  exclude: []\n'});
+
+      await _init(root, _withAgent);
+
+      expect(bytesOf(root, _options).first, 'i'.codeUnitAt(0));
+      expect(bytesOf(root, _shared).first, '{'.codeUnitAt(0));
+    });
+  });
+
+  test('init leaves a file that is not valid UTF-8 as it is, with the '
+      'reason, and exits with 2', () async {
+    final root = await _project();
+    final options = File(p.join(root, _options))
+      ..writeAsBytesSync([...'# caf'.codeUnits, 0xE9, 0x0A]);
+
+    final run = await _init(root);
+
+    expect(run.exitCode, 2);
+    expect(
+      run.out,
+      contains('  x Left as it is: it cannot be read: it is not valid UTF-8'),
+    );
+    expect(options.readAsBytesSync(), [...'# caf'.codeUnits, 0xE9, 0x0A]);
+  });
+
   test('init writes ASCII characters only where standard output is no '
       'terminal, and marks a file and a line with colour on one', () async {
     final root = await _project({_shared: '{"hooks": []}'});
