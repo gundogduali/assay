@@ -122,12 +122,13 @@ enum ConsoleStyle {
   String chip(String text) => dim('[$text]');
 
   /// The line that heads a block: [title], then [chip] in the column where
-  /// the chips of such lines stand, [column]. A title that reaches the
-  /// column pushes its chip to the right; nothing is cut. The title is
+  /// the chips of such lines stand, [column], counted as [columnsOf]
+  /// counts. A title that reaches the column pushes its chip to the right;
+  /// nothing is cut. The title is
   /// [shown].
   String heading(String title, String chip, {required int column}) {
     final seen = shown(title);
-    final gap = column - seen.length;
+    final gap = column - columnsOf(seen);
     return '${bold(seen)}${' ' * (gap < 2 ? 2 : gap)}$chip';
   }
 
@@ -138,35 +139,89 @@ enum ConsoleStyle {
   /// The first line starts with [first] and every later line with [rest],
   /// which is as many spaces as [first] is wide unless given. [paint] is
   /// applied to the words of each line and not to what the line starts
-  /// with.
+  /// with. A width is counted in columns, see [columnsOf]: what colours
+  /// [first] takes none.
   List<String> wrapped(
     String text, {
     required String first,
     String? rest,
     String Function(String)? paint,
   }) {
-    final later = rest ?? ' ' * first.length;
+    final later = rest ?? ' ' * columnsOf(first);
     final lines = <String>[];
     var start = first;
     var line = StringBuffer();
+    // The columns the line takes so far, with what it starts with.
+    var taken = columnsOf(start);
     void end() {
       final words = '$line';
       lines.add('$start${paint == null ? words : paint(words)}');
       start = later;
       line = StringBuffer();
+      taken = columnsOf(start);
     }
 
     for (final word in _unbreakable(shown(text))) {
-      if (line.isNotEmpty &&
-          start.length + line.length + 1 + word.length > width) {
-        end();
+      final columns = columnsOf(word);
+      if (line.isNotEmpty && taken + 1 + columns > width) end();
+      if (line.isNotEmpty) {
+        line.write(' ');
+        taken++;
       }
-      if (line.isNotEmpty) line.write(' ');
       line.write(word);
+      taken += columns;
     }
     if (line.isNotEmpty || lines.isEmpty) end();
     return lines;
   }
+
+  /// How many columns of a terminal [text] takes, a text of one line: two
+  /// for a character that is drawn wide, as the characters of Chinese,
+  /// Japanese and Korean and most emoji are, none for a mark that joins
+  /// the character before it, none for an escape code of the style, and
+  /// one for any other. The length of a string counts something else: the
+  /// units it is stored in.
+  static int columnsOf(String text) => text
+      .replaceAll(ownCodes, '')
+      .runes
+      .fold(0, (columns, rune) => columns + _columnsOf(rune));
+
+  static int _columnsOf(int rune) {
+    bool isIn(List<(int, int)> ranges) =>
+        ranges.any((range) => rune >= range.$1 && rune <= range.$2);
+    if (isIn(_joining)) return 0;
+    return isIn(_wide) ? 2 : 1;
+  }
+
+  /// The ranges of the characters that take no column of their own:
+  /// combining marks, characters of no width and variation selectors.
+  static const List<(int, int)> _joining = [
+    (0x0300, 0x036F),
+    (0x200B, 0x200F),
+    (0x20D0, 0x20FF),
+    (0xFE00, 0xFE0F),
+    (0xFE20, 0xFE2F),
+    (0xE0100, 0xE01EF),
+  ];
+
+  /// The ranges of the characters a terminal draws two columns wide.
+  static const List<(int, int)> _wide = [
+    (0x1100, 0x115F),
+    (0x2E80, 0x303E),
+    (0x3041, 0x33FF),
+    (0x3400, 0x4DBF),
+    (0x4E00, 0x9FFF),
+    (0xA000, 0xA4CF),
+    (0xAC00, 0xD7A3),
+    (0xF900, 0xFAFF),
+    (0xFE30, 0xFE4F),
+    (0xFF00, 0xFF60),
+    (0xFFE0, 0xFFE6),
+    (0x1F300, 0x1F64F),
+    (0x1F680, 0x1F6FF),
+    (0x1F900, 0x1F9FF),
+    (0x20000, 0x3FFFD),
+  ];
 
   /// The block of the configuration errors [errors], or `null` when there
   /// is none: a heading with their number, and each error by its options

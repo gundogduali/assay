@@ -97,6 +97,64 @@ void main() {
     });
   });
 
+  group('the width of a text', () {
+    test('is counted in the columns a terminal gives its characters: two '
+        'for a wide one, none for a mark that joins the character before '
+        'it, and none for an escape code of the style', () {
+      expect(ConsoleStyle.columnsOf('lib/a.dart'), 10);
+      expect(ConsoleStyle.columnsOf('日本語'), 6);
+      expect(ConsoleStyle.columnsOf('😀'), 2);
+      expect(ConsoleStyle.columnsOf('e\u0301'), 1);
+      expect(ConsoleStyle.columnsOf('é — ✓'), 5);
+      expect(ConsoleStyle.columnsOf(ConsoleStyle.terminal.red('x y')), 3);
+    });
+
+    test('puts the chip of a heading in its column behind a title with '
+        'wide characters', () {
+      expect(
+        style.heading('lib/日本語😀.dart', '[1]', column: 20),
+        'lib/日本語😀.dart${' ' * 3}[1]',
+      );
+      expect(
+        style.heading('lib/a_b_c_d_.dart', '[1]', column: 20),
+        'lib/a_b_c_d_.dart   [1]',
+      );
+    });
+
+    test('breaks running text where the columns are used up, whatever '
+        'colours what the first line starts with', () {
+      const terminal = ConsoleStyle.terminal;
+      final words = List.filled(20, 'word').join(' ');
+
+      final plain = style.wrapped(words, first: '  + ');
+      final coloured = terminal.wrapped(
+        words,
+        first: '  ${terminal.green('+')} ',
+      );
+
+      expect(plain, [
+        '  + ${List.filled(15, 'word').join(' ')}',
+        '    ${List.filled(5, 'word').join(' ')}',
+      ]);
+      expect(coloured, [
+        for (final line in plain) line.replaceFirst('+', terminal.green('+')),
+      ]);
+    });
+
+    test('breaks running text of wide characters at 80 columns', () {
+      final lines = style.wrapped(
+        List.filled(30, '日本語').join(' '),
+        first: '  ',
+      );
+
+      expect(lines.first, '  ${List.filled(11, '日本語').join(' ')}');
+      expect(
+        lines.map(ConsoleStyle.columnsOf),
+        everyElement(lessThanOrEqualTo(80)),
+      );
+    });
+  });
+
   group('a text that comes from what a project holds', () {
     const hostile = 'a\x1B[2Jb\nc\x1B[31md';
     const seen = r'a\x1B[2Jb\nc\x1B[31md';
