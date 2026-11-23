@@ -191,6 +191,29 @@ void main() {
       expect(textsOf(rowsOf(page, 'functions'))[0]?.first, r'a\x1B[2Jb');
     });
 
+    test('holds in its data each name and path in the form the page shows '
+        'it, so that the filter finds a row by what it shows', () {
+      final data = dataOf(
+        _written(_resultWithNames('a\u001B[2Jb', 'lib/new\nline\u202E.dart')),
+      );
+
+      expect(data['paths'], [r'lib/new\nline\u202E.dart']);
+      expect(jsonList(jsonObject(data['functions'])['rows'])[0], [
+        0,
+        r'a\x1B[2Jb',
+        1,
+        1,
+        0,
+        0,
+      ]);
+      expect(jsonList(jsonObject(data['classes'])['rows'])[0], [
+        0,
+        r'a\x1B[2Jb',
+        'class',
+        1,
+      ]);
+    });
+
     test('writes a project with no limits: every metric says it has none, '
         'and no value is marked', () {
       final page = _written(

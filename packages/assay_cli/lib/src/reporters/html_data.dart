@@ -1,3 +1,4 @@
+import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/reporters/json_metrics.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
@@ -13,11 +14,15 @@ import 'package:assay_cli/src/result/metric_values.dart';
 /// of the paths, and within a file the order of the rows, is also the order
 /// of the places.
 ///
+/// A path and a name stand in the data as the page shows them, in the form
+/// [printable] gives them, so that the filter finds a row by the text it
+/// shows and a column of names sorts by it.
+///
 /// The kind of a class is the key the result schema gives it, such as
 /// `extension_type`. A file's `over` is the number of its values over their
 /// limit, suppressed or not.
 Map<String, Object?> htmlData(MetricReport report) => {
-  'paths': [for (final file in report.files) file.path],
+  'paths': [for (final file in report.files) printable(file.path)],
   'functions': _functions(report),
   'classes': _classes(report),
   'files': {
@@ -40,7 +45,7 @@ Map<String, Object?> _functions(MetricReport report) => {
       for (final function in file.functions)
         [
           index,
-          function.name,
+          printable(function.name),
           for (final metric in _functionMetrics) function.values[metric]?.value,
         ],
   ],
@@ -53,7 +58,7 @@ Map<String, Object?> _classes(MetricReport report) => {
       for (final declaration in file.classes)
         [
           index,
-          declaration.name,
+          printable(declaration.name),
           classKindKeys[declaration.kind],
           declaration.values[Metric.methodsPerClass]?.value,
         ],
