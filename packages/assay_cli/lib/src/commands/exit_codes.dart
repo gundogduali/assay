@@ -13,7 +13,8 @@ abstract final class ExitCodes {
   static const configurationOrUsageError = 2;
 
   /// assay could not run, or could not write a report file it was asked
-  /// for.
+  /// for, or wrote a file of the project and could not say so because
+  /// standard output is closed.
   static const couldNotRun = 3;
 
   /// The exit code of a command that judged and found [result]: the one of a

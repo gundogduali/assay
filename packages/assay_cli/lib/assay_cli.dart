@@ -25,6 +25,7 @@ export 'src/changes/new_suppressions.dart';
 export 'src/changes/placed_suppression.dart';
 export 'src/changes/standing_ignores.dart';
 export 'src/command_runner.dart';
+export 'src/commands/end_requests.dart';
 export 'src/commands/environment.dart';
 export 'src/commands/exit_codes.dart';
 export 'src/commands/program_output.dart';

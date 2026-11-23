@@ -21,11 +21,24 @@ typedef ProgramRunner =
       required String workingDirectory,
     });
 
+/// The processes that the runners of this program started and that have
+/// not ended, by their identifiers.
+final Set<int> _running = {};
+
+/// Ends every process that a [processRunner] of this program started and
+/// that has not ended, each with every process it started in turn: what a
+/// program does that is told to end before its work is done. A process
+/// that is left to itself then runs on with no one to read what it
+/// reports, as the standard analysis command does with its analysis
+/// server.
+void endStartedProcesses() => _running.toList().forEach(endProcessTree);
+
 /// The runner that starts a new process of the operating system and ends
 /// it when it has run for [timeLimit], with every process it started:
 /// the standard analysis command starts an analysis server, which would
 /// run on without it. It ends them in the same way when [stopAsked]
-/// completes while the process runs.
+/// completes while the process runs, and [endStartedProcesses] ends them
+/// while the process runs.
 ///
 /// What the program wrote is what it had written when it ended. A process
 /// that it left behind can hold its output open for as long as it likes:
@@ -38,6 +51,9 @@ ProgramRunner processRunner(Duration timeLimit, Future<void> stopAsked) =>
         workingDirectory: workingDirectory,
       );
       var runs = true;
+      // Nothing happens between the start of the process and this line:
+      // a process that runs is always one that can be ended.
+      _running.add(process.pid);
       unawaited(
         stopAsked.then((_) {
           if (runs) endProcessTree(process.pid);
@@ -60,6 +76,7 @@ ProgramRunner processRunner(Duration timeLimit, Future<void> stopAsked) =>
           // another process later.
           .whenComplete(() {
             runs = false;
+            _running.remove(process.pid);
             stdout.readNoLongerThan(_Written.followsWithin);
             stderr.readNoLongerThan(_Written.followsWithin);
           });

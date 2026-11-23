@@ -45,31 +45,70 @@ final class ProgramOutput implements StringSink {
   /// has.
   Object? _failure;
 
+  /// Whether the output takes no more, see [end].
+  var _ended = false;
+
+  /// Whether something was written after the output took no more.
+  var _leftOut = false;
+
   void _fail(Object failure) => _failure ??= failure;
 
   /// Whether everything written so far has arrived where it goes. It
   /// completes once that is known: a standard stream takes what it is
-  /// given at once and writes it later.
+  /// given at once and writes it later. What was written after [end] has
+  /// not arrived.
   Future<bool> delivered() async {
+    // What is written while this waits is not what it was asked about.
+    final leftOut = _leftOut;
+    await _flushed();
+    return _failure == null && !leftOut;
+  }
+
+  /// Makes the output take no more, and completes when what it had taken
+  /// before has arrived or has failed to: what a program does that is told
+  /// to end. What was written whole arrives whole, and nothing is started
+  /// that the end of the program would cut short. A write after this goes
+  /// nowhere.
+  Future<void> end() {
+    _ended = true;
+    return _flushed();
+  }
+
+  /// Completes when what the sink was given has been written, or has
+  /// failed to be. A stream can be flushed by one caller at a time: who
+  /// asks while it is being flushed waits for the same end.
+  Future<void> _flushed() =>
+      _flushing ??= _flush().whenComplete(() => _flushing = null);
+
+  Future<void>? _flushing;
+
+  Future<void> _flush() async {
     final sink = _sink;
-    if (_failure == null && sink is IOSink) {
-      try {
-        await sink.flush();
-      } on Object catch (failure) {
-        _fail(failure);
-      }
+    if (_failure != null || sink is! IOSink) return;
+    try {
+      await sink.flush();
+    } on Object catch (failure) {
+      _fail(failure);
     }
-    return _failure == null;
+  }
+
+  /// Hands [text] to the sink, unless the output takes no more.
+  void _take(String text) {
+    if (_ended) {
+      _leftOut = true;
+    } else {
+      _sink.write(text);
+    }
   }
 
   /// Writes [text] as it is: a report in the format of its reporter, or
   /// the answer of an agent adapter in the protocol of its agent. What
   /// made it is responsible for every character of it.
-  void writeAsItIs(String text) => _sink.write(text);
+  void writeAsItIs(String text) => _take(text);
 
   @override
   void write(Object? object) =>
-      _sink.write(printable('$object', keepsLines: true, keeping: _keeping));
+      _take(printable('$object', keepsLines: true, keeping: _keeping));
 
   @override
   void writeln([Object? object = '']) => write('$object\n');

@@ -147,6 +147,26 @@ void main() {
       expect(written.toString(), '\x1B[31mred\x1B[0m\\x1B[5m\\x1B[2J');
     });
 
+    test('arrives whole when the output is told to take no more while a '
+        'command waits for what it wrote: both wait for the same end, and '
+        'what is written afterwards goes nowhere', () async {
+      final directory = Directory.systemTemp.createTempSync('assay_output_');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final file = File(p.join(directory.path, 'out.txt'));
+      final sink = file.openWrite();
+      final output = ProgramOutput(sink)..writeAsItIs('x' * 500000);
+
+      final delivered = output.delivered();
+      final ended = output.end();
+      output.writeln('too late');
+
+      expect(await delivered, isTrue);
+      await ended;
+      expect(await output.delivered(), isFalse);
+      await sink.close();
+      expect(file.readAsStringSync(), 'x' * 500000);
+    });
+
     test('is written as it is when it is a report or an answer in a '
         'format of its own', () {
       final written = StringBuffer();
