@@ -36,7 +36,10 @@ Configuration readConfiguration({
 /// The state of one read: what the files applied so far produce.
 ///
 /// Files are applied as the analyzer applies them: the files a file includes
-/// first, in the order written, then the file itself over them.
+/// first, in the order written, then the file itself over them. A file that
+/// the `include:` chain reaches more than once is applied where it is
+/// reached first and not again, as the analyzer applies it: what a file
+/// after it set over it stays.
 final class _Reading {
   _Reading(
     Uri root,
@@ -66,6 +69,9 @@ final class _Reading {
 
   /// The files that each file of the `include:` chain includes itself.
   final Map<Uri, Set<Uri>> _included = {};
+
+  /// The included files that were applied.
+  final Set<Uri> _applied = {};
 
   void readRoot(String text) {
     final options = _optionsOf(_root, text);
@@ -148,6 +154,10 @@ final class _Reading {
         _errors.invalidInclude(file, 'The file `$address` includes itself.');
         continue;
       }
+      if (_applied.contains(address)) {
+        (_included[file] ??= {}).add(address);
+        continue;
+      }
       final text = _readIncluded(address);
       if (text == null) {
         _errors.invalidInclude(file, 'The file `$address` cannot be read.');
@@ -156,6 +166,7 @@ final class _Reading {
       final included = _optionsOf(address, text);
       if (included == null) continue;
       (_included[file] ??= {}).add(address);
+      _applied.add(address);
       _analyzer.open();
       _applyIncludes(address, included, {...chain, address});
       _apply(address, included);

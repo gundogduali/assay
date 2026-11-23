@@ -14,8 +14,7 @@ final class ReadErrors {
   /// it sets is unknown.
   bool get chainIsIncomplete => _chainIsIncomplete;
 
-  /// Reports an error, once: a file that the chain reaches by two ways is
-  /// applied twice, as the analyzer applies it.
+  /// Reports an error, once for one kind of error at one key of one file.
   void report(
     ConfigurationErrorKind kind,
     Uri file,

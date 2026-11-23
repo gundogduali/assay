@@ -223,6 +223,93 @@ assay:
       expect(configuration.analyzerExclude, hasLength(1));
     });
 
+    test('that reaches one file by two ways applies it once, where it is '
+        'reached first, as the analyzer does: what a file after it sets '
+        'over it stays, also where a later file includes it again', () {
+      const base = '''
+include: package:assay_lints/core.yaml
+linter:
+  rules:
+    avoid_print: true
+assay:
+  rules:
+    avoid_dynamic: {allow_json_maps: true}
+''';
+      const over = '''
+include: base.yaml
+linter:
+  rules:
+    avoid_print: false
+assay:
+  rules:
+    avoid_dynamic: {allow_json_maps: false}
+''';
+      final asked = <String>[];
+      final configuration = _read(
+        'include: [over.yaml, beside.yaml, base.yaml]',
+        files: {
+          'base.yaml': base,
+          'over.yaml': over,
+          'beside.yaml': 'include: base.yaml',
+          'package:assay_lints/core.yaml': _core,
+        },
+        asked: asked,
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.sdkLints['avoid_print']?.value, isFalse);
+      expect(
+        configuration
+            .rule('avoid_dynamic')
+            ?.parameterValues['allow_json_maps']
+            ?.value,
+        isFalse,
+      );
+      expect(asked, [
+        'over.yaml',
+        'base.yaml',
+        'package:assay_lints/core.yaml',
+        'beside.yaml',
+      ]);
+    });
+
+    test('whose files each include the next one twice is read in a time '
+        'that grows with the number of files, each asked for once', () {
+      const depth = 40;
+      final asked = <String>[];
+      final configuration = _read(
+        'include: [f0.yaml, f0.yaml]',
+        files: {
+          for (var i = 0; i < depth; i++)
+            'f$i.yaml': 'include: [f${i + 1}.yaml, f${i + 1}.yaml]',
+          'f$depth.yaml': 'include: package:assay_lints/core.yaml',
+          'package:assay_lints/core.yaml': _core,
+        },
+        asked: asked,
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(configuration.preset?.preset, Preset.core);
+      expect(asked, hasLength(depth + 2));
+    });
+
+    test('names a file that cannot be read as an error in every file that '
+        'includes it', () {
+      final configuration = _read(
+        'include: [package:assay_lints/core.yaml, first.yaml, second.yaml]',
+        files: {
+          'first.yaml': 'include: missing.yaml',
+          'second.yaml': 'include: missing.yaml',
+          'package:assay_lints/core.yaml': _core,
+        },
+      );
+
+      expect(configuration.errors.map((error) => '${error.file}'), [
+        'first.yaml',
+        'second.yaml',
+      ]);
+    });
+
     test('with an address that is no address is a configuration error and '
         'does not stop the read', () {
       final configuration = _read(
