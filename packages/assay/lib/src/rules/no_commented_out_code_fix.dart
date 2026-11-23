@@ -3,15 +3,65 @@ import 'package:analyzer/source/source_range.dart';
 import 'package:assay/src/rule_core/rule_fix.dart';
 
 /// The fix of `no_commented_out_code`: it deletes the comment a violation
-/// covers, and nothing else; see [deletedRange].
+/// covers, and nothing else; see [deletedRange]. Where the code on the two
+/// sides of the comment would join into one token, it writes one space in
+/// its place; see [_wouldJoin].
 const noCommentedOutCodeFix = RuleFix(
   description: 'Delete the commented-out code',
   write: _delete,
 );
 
 void _delete(FixSite site, DartFileEditBuilder builder) {
-  if (deletedRange(site) case final range?) builder.addDeletion(range);
+  if (deletedRange(site) case final range?) {
+    if (_wouldJoin(site.unit.content, range)) {
+      builder.addSimpleReplacement(range, ' ');
+    } else {
+      builder.addDeletion(range);
+    }
+  }
 }
+
+/// Whether deleting [range] from [text] would join the characters on its
+/// two sides into one token, or into a token they were not, so that the
+/// code would change: two characters of a name, a keyword or a number
+/// (`int/*…*/y`), a name and a quote that would make it a raw string, two
+/// quotes, two characters of operators (`-/*…*/-a`, which would become
+/// `--a`), and a digit beside a dot. Two characters that stay two tokens
+/// side by side, such as a name and an operator (`a/*…*/-1`), are not
+/// joined. The fix then writes one space in place of the range.
+bool _wouldJoin(String text, SourceRange range) {
+  if (range.offset == 0 || range.end >= text.length) return false;
+  final left = text[range.offset - 1];
+  final right = text[range.end];
+  return _joinAsWord(left, right) ||
+      _joinAsOperator(left, right) ||
+      _joinAsNumber(left, right);
+}
+
+/// Whether [left] and [right] would join into a name, a keyword, a number
+/// or a raw string, or two quotes into another string.
+bool _joinAsWord(String left, String right) =>
+    _isWordCharacter(left) &&
+        (_isWordCharacter(right) || _quotes.contains(right)) ||
+    _quotes.contains(left) && _quotes.contains(right);
+
+/// Whether [left] and [right] would join into an operator they were not,
+/// or into the start of a comment.
+bool _joinAsOperator(String left, String right) =>
+    _operatorCharacters.contains(left) && _operatorCharacters.contains(right);
+
+/// Whether a digit and a dot would join into a number.
+bool _joinAsNumber(String left, String right) =>
+    _isDigit(left) && right == '.' || left == '.' && _isDigit(right);
+
+bool _isWordCharacter(String character) => _wordCharacter.hasMatch(character);
+
+bool _isDigit(String character) => _digit.hasMatch(character);
+
+final _wordCharacter = RegExp(r'[A-Za-z0-9_$]');
+final _digit = RegExp('[0-9]');
+const _quotes = '\'"';
+const _operatorCharacters = '!%&*+-./:<=>?^|~';
 
 /// What the fix deletes at [site], a violation of `no_commented_out_code`:
 /// the comment, and the white space that only stood beside it.

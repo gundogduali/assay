@@ -234,6 +234,21 @@ void stop() {}
       expect(await fixed('void run() {}\n// run();'), 'void run() {}\n');
     });
 
+    test('writes one space where the comment stood between two characters '
+        'that would make one token without it, and nothing where they stay '
+        'two tokens', () async {
+      expect(await fixed('int/*final k = 1;*/y = 0;\n'), 'int y = 0;\n');
+      expect(await fixed('int/*final k = 1;*/ y = 0;\n'), 'int y = 0;\n');
+      expect(
+        await fixed('const n = 2;\nfinal m = -/*return m;*/-n;\n'),
+        'const n = 2;\nfinal m = - -n;\n',
+      );
+      expect(
+        await fixed('const y = 2;\nfinal n = y/*return n;*/-1;\n'),
+        'const y = 2;\nfinal n = y-1;\n',
+      );
+    });
+
     test('keeps the line breaks of a file that ends its lines with a '
         'carriage return and a line feed', () async {
       expect(
