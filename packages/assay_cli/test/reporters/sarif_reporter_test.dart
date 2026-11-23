@@ -326,6 +326,30 @@ void main() {
       expect(addressOf('a:b/c "d".dart'), 'a%3Ab/c%20%22d%22.dart');
     });
 
+    test('writes a backslash and a percent sign of a file name as their '
+        'percent codes: neither is a separator or the start of a code in '
+        'a path of a result, and the address names the same file', () {
+      String addressOf(String file) => jsonEncode(
+        _run(
+          ResultParts(
+            files: [judged(file)],
+            violations: [violationIn(file)],
+          ).result,
+        ),
+      ).split('"uri":"').last.split('"').first;
+
+      for (final file in [r'lib/back\slash#?.dart', 'lib/a%20b.dart']) {
+        final address = addressOf(file);
+
+        expect(Uri.parse(address).pathSegments, file.split('/'));
+      }
+      expect(
+        addressOf(r'lib/back\slash#?.dart'),
+        'lib/back%5Cslash%23%3F.dart',
+      );
+      expect(addressOf('lib/a%20b.dart'), 'lib/a%2520b.dart');
+    });
+
     test('escapes a message, a rule and a path as JSON requires, so that '
         'quotes, a backslash and line breaks break nothing', () {
       const message = 'The text "a\\b" spans\ntwo lines,\r\nand has a tab\t.';

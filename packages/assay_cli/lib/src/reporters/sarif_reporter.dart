@@ -44,7 +44,8 @@ import 'package:assay_cli/src/version.dart';
 /// A path is written as an address relative to the root of the sources:
 /// the path of the result, relative to the project root with forward
 /// slashes, with every character an address does not take as its percent
-/// code. A violation that a suppression hides is left out, and so is what
+/// code, a backslash and a percent sign of a file name among them. A
+/// violation that a suppression hides is left out, and so is what
 /// only the gate finds besides: the format has no place for a new
 /// suppression, a configuration change or the growth of the baseline.
 ///
@@ -194,7 +195,9 @@ final class SarifReporter implements Reporter {
   static Map<String, Object?> _location(String file, ViolationRange range) => {
     'physicalLocation': {
       'artifactLocation': {
-        'uri': '${Uri(path: file)}',
+        // Segment by segment: taken as one path, a backslash would be read
+        // as a separator and a percent sign as the start of a code.
+        'uri': '${Uri(pathSegments: file.split('/'))}',
         'uriBaseId': sourceRoot,
       },
       'region': {
