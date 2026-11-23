@@ -148,7 +148,11 @@ final class _Ran {
         checks: _outcomes,
         filesRead: _facts.files.length,
         took: took,
-        notChecked: _facts.localizationSources.notChecked,
+        notChecked: [
+          for (final file in _facts.files)
+            if (file.isExcluded && !file.isJudged) file.file,
+          ..._facts.localizationSources.notChecked,
+        ],
       ),
     );
   }

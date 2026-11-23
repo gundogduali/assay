@@ -91,6 +91,31 @@ void main() {
       expect(_entriesIn(result), ['unusedEntry', 'greeting']);
     });
 
+    test('speaks for no entry of the baseline in the generated class while '
+        'it does not compile, which the default assay.exclude covers, and '
+        'baseline update keeps them', () async {
+      final root = await _project('l10n_project');
+      await _run(['baseline', 'update', '--add'], root);
+      final added = _baselineEntriesOf(root);
+      final generated = File(
+        p.join(root, 'lib', 'l10n', 'app_localizations.dart'),
+      );
+      generated.writeAsStringSync(
+        generated.readAsStringSync().replaceFirst(
+          'final String localeName;',
+          'final String;',
+        ),
+      );
+
+      await _run(['baseline', 'update'], root);
+
+      expect(added, [
+        'lib/l10n/app_localizations.dart',
+        'lib/l10n/app_localizations.dart',
+      ]);
+      expect(_baselineEntriesOf(root), added);
+    });
+
     test("places no result in a path that the check's own exclude "
         'covers', () async {
       final result = await _crossFile(

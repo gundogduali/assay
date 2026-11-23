@@ -69,8 +69,10 @@ final class CrossFileReport implements ChecksRun {
 
   /// The files that are not among the files of the result and in which
   /// the checks could not judge, each by its path relative to the project
-  /// root, with forward slashes: the translation files of a directory that
-  /// holds one that cannot be read. A run speaks for no result in them that it does not
+  /// root, with forward slashes: a Dart file in an excluded path that does
+  /// not compile, in which `unused_l10n` may place its results all the
+  /// same, and the translation files of a directory that holds one that
+  /// cannot be read. A run speaks for no result in them that it does not
   /// find. The result schema does not carry them.
   final Set<String> notChecked;
 
