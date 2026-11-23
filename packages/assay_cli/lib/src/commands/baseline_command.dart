@@ -6,6 +6,7 @@ import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/baseline/baseline_matching.dart';
 import 'package:assay_cli/src/baseline/baseline_run.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
+import 'package:assay_cli/src/commands/baseline_update.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/engine/engine.dart';
@@ -150,9 +151,6 @@ abstract class _BaselineSubcommand extends AssayCommand {
     ]);
     return ExitCodes.pass;
   }
-
-  /// [count] entries, as `1 entry` or `3 entries`.
-  static String entries(int count) => count == 1 ? '1 entry' : '$count entries';
 }
 
 /// `baseline status`: prints the baseline's size, its growth records and
@@ -187,7 +185,7 @@ final class _StatusCommand extends _BaselineSubcommand {
             : style.yellow(style.noticeMark),
         'Baseline',
         [
-          _BaselineSubcommand.entries(baseline.size),
+          entriesText(baseline.size),
           if (stale == 1) '1 no longer matches' else '$stale no longer match',
           if (match.notJudged.isNotEmpty)
             '${match.notJudged.length} not judged',
@@ -254,7 +252,7 @@ final class _UpdateCommand extends _BaselineSubcommand {
     BaselineFile file,
   ) {
     if (baseline == null && !_adds) return concludeWithoutBaseline(result);
-    final _Update update;
+    final BaselineUpdate update;
     try {
       update = _written(file, matchOf);
     } on FileSystemException catch (exception) {
@@ -295,11 +293,11 @@ final class _UpdateCommand extends _BaselineSubcommand {
   ///
   /// Throws a [FileSystemException] when the file cannot be written, and a
   /// [BaselineException] when it cannot be read as a baseline any more.
-  _Update _written(
+  BaselineUpdate _written(
     BaselineFile file,
     BaselineMatch Function(Baseline baseline) matchOf,
   ) {
-    var update = _Update.none;
+    var update = BaselineUpdate.none;
     file.update((held) {
       if (held == null && !_adds) return null;
       update = _updateOf(held, matchOf(held ?? Baseline.empty));
@@ -312,67 +310,17 @@ final class _UpdateCommand extends _BaselineSubcommand {
   /// `null` where it has none, which [match] was matched with as an empty
   /// one: without the entries that no longer match, and with `--add` with
   /// every violation that is not in it.
-  _Update _updateOf(Baseline? baseline, BaselineMatch match) {
+  BaselineUpdate _updateOf(Baseline? baseline, BaselineMatch match) {
     final before = baseline ?? Baseline.empty;
     final shrunk = before.without(match.noLongerMatching);
     final after = _adds
         ? shrunk.adding(match.newViolations, at: environment.now())
         : shrunk;
-    return _Update(
+    return BaselineUpdate(
       after: after,
       removed: before.size - shrunk.size,
       added: after.size - shrunk.size,
       created: baseline == null,
     );
   }
-}
-
-/// What `baseline update` made of a baseline.
-final class _Update {
-  _Update({
-    required this.after,
-    required this.removed,
-    required this.added,
-    required this.created,
-  });
-
-  /// What the command made of a baseline that is there no longer and that
-  /// it does not create: nothing.
-  static final none = _Update(
-    after: Baseline.empty,
-    removed: 0,
-    added: 0,
-    created: false,
-  );
-
-  /// The baseline as the command leaves it.
-  final Baseline after;
-
-  /// How many entries were removed because they no longer match.
-  final int removed;
-
-  /// How many entries were added.
-  final int added;
-
-  /// Whether the project had no baseline before.
-  final bool created;
-
-  /// Whether the baseline file is to be written.
-  bool get changed => created || removed > 0 || added > 0;
-
-  /// What happened to the baseline, in a word.
-  String get outcome {
-    if (created) return 'created';
-    return changed ? 'updated' : 'unchanged';
-  }
-
-  /// The size of the baseline and how it changed, each in a few words.
-  List<String> get parts => [
-    _BaselineSubcommand.entries(after.size),
-    if (removed > 0) '$removed removed',
-    if (added > 0) ...[
-      if (!created) '$added added',
-      'growth record ${after.lastGrowthRecord?.seq}',
-    ],
-  ];
 }
