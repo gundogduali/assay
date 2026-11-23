@@ -6,6 +6,7 @@ import 'package:analyzer/file_system/overlay_file_system.dart';
 import 'package:analyzer/file_system/physical_file_system.dart';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/project/dart_files.dart';
+import 'package:assay_cli/src/project/resolved_libraries.dart';
 import 'package:assay_cli/src/project/unreadable_file.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:path/path.dart' as p;
@@ -72,6 +73,7 @@ final class Project {
 
   /// Counts the texts held over files, so that each has a stamp of its own.
   int _textsHeld = 0;
+  final _libraries = ResolvedLibraries();
 
   /// The options files of the project, read as the analyzer host reads
   /// them. A `package:` address is resolved as the analyzer resolves it for
@@ -294,11 +296,8 @@ final class Project {
   /// The resolved compilation unit of the Dart file at the absolute [path].
   ///
   /// Throws a [StateError] when the analyzer cannot resolve the file.
-  Future<ResolvedUnitResult> resolve(String path) async {
-    final result = await _contextOf(path).currentSession.getResolvedUnit(path);
-    if (result is ResolvedUnitResult) return result;
-    throw StateError('The analyzer did not resolve $path: $result');
-  }
+  Future<ResolvedUnitResult> resolve(String path) =>
+      _libraries.resolve(_contextOf(path).currentSession, path);
 
   /// The analyzer's context for the file at the absolute [path]: the one
   /// whose root is nearest above the file.
@@ -370,6 +369,7 @@ final class Project {
   /// Makes the analyzer read [text] in place of the file at the absolute
   /// [path], or the file itself again when [text] is `null`.
   Future<void> _hold(String path, String? text) async {
+    _libraries.forget();
     if (text == null) {
       _analyzed.removeOverlay(path);
     } else {
