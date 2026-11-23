@@ -9,6 +9,18 @@
 /// validation of the corpus. It prints what each step took and exits with 0
 /// only when every step passed.
 ///
+/// Once the dependencies are resolved, the steps run in two lanes side by
+/// side: the end-to-end tests in one, and every other step in the other,
+/// one after the other. The end-to-end tests spend most of their time
+/// waiting for the programs they start, the other steps keep the cores
+/// busy, and more lanes than two keep so many analyzers in memory that a
+/// machine of 16 gigabytes runs out of it and every step takes longer. The
+/// standard analysis command at the root and the gates of the check of
+/// assay's own source start analysis servers on the one workspace, which
+/// keep the plugin they compile for it in one directory, so those steps
+/// share their lane; the tests judge fixture projects of their own. What a
+/// step writes is held, and printed once the step has ended.
+///
 /// The CI matrix in `.github/workflows/ci.yaml` runs this script once per
 /// SDK. With `--skip-format` the formatting is left unchecked: the formatter
 /// can differ from one SDK to the next, so only the leg of the oldest
@@ -16,6 +28,8 @@
 library;
 
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'own_source.dart';
 
@@ -37,33 +51,55 @@ const _skipFormat = '--skip-format';
 /// The exit code of a call with an argument the script does not know.
 const _wrongUsage = 64;
 
-/// The steps of a leg, in their order; the formatting is among them when
-/// [checksFormat] says so.
-List<_Step> _stepsOf({required bool checksFormat}) => [
-  _Step('resolve the dependencies', ['pub', 'get']),
-  if (checksFormat)
-    _Step('check the formatting', [
-      'format',
-      '--output=none',
-      '--set-exit-if-changed',
-      ..._formatted,
-    ]),
-  _Step('run the standard analysis command', ['analyze', '--fatal-infos']),
-  _Step("judge assay's own source", ['tool/judge_own_source.dart']),
-  for (final package in _tested)
-    _Step('run the tests of $package', [
+/// The files of the end-to-end tests of the hooks, the longest of those
+/// tests, which can run side by side.
+const _filesOfTheHooks = 3;
+
+/// How many test files the end-to-end step runs at the same time: the
+/// files of the tests of the hooks, which wait for the programs they start
+/// far more than they compute, side by side where the machine has a core
+/// for each, and else one for each core.
+final int _endToEndConcurrency = min(
+  _filesOfTheHooks,
+  Platform.numberOfProcessors,
+);
+
+/// The step that every other step needs.
+final _resolve = _Step('resolve the dependencies', ['pub', 'get']);
+
+/// The lanes of a leg, which run side by side once the dependencies are
+/// resolved, each its steps in their order; the formatting is among them
+/// when [checksFormat] says so.
+List<List<_Step>> _lanesOf({required bool checksFormat}) => [
+  [
+    if (checksFormat)
+      _Step('check the formatting', [
+        'format',
+        '--output=none',
+        '--set-exit-if-changed',
+        ..._formatted,
+      ]),
+    _Step('run the standard analysis command', ['analyze', '--fatal-infos']),
+    _Step("judge assay's own source", ['tool/judge_own_source.dart']),
+    for (final package in _tested)
+      _Step('run the tests of $package', [
+        'test',
+        '--exclude-tags',
+        'end_to_end',
+      ], directory: package),
+    _Step('validate the corpus', ['run', 'corpus_harness:corpus', 'validate']),
+  ],
+  [
+    _Step('run the end-to-end tests', [
       'test',
-      '--exclude-tags',
+      '--tags',
       'end_to_end',
-    ], directory: package),
-  _Step('run the end-to-end tests', [
-    'test',
-    '--tags',
-    'end_to_end',
-    '--reporter',
-    'expanded',
-  ], directory: 'packages/assay_cli'),
-  _Step('validate the corpus', ['run', 'corpus_harness:corpus', 'validate']),
+      '--reporter',
+      'expanded',
+      '--concurrency',
+      '$_endToEndConcurrency',
+    ], directory: 'packages/assay_cli'),
+  ],
 ];
 
 Future<void> main(List<String> arguments) async {
@@ -78,16 +114,15 @@ Future<void> main(List<String> arguments) async {
   }
 
   final root = File.fromUri(Platform.script).parent.parent.path;
-  final steps = _stepsOf(checksFormat: !arguments.contains(_skipFormat));
+  final lanes = _lanesOf(checksFormat: !arguments.contains(_skipFormat));
+  final steps = [_resolve, for (final lane in lanes) ...lane];
 
   stdout.writeln('A leg of the SDK matrix on Dart ${Platform.version}');
   final leg = Stopwatch()..start();
-  for (final step in steps) {
-    stdout.writeln('\n=== ${step.name}: ${step.command}');
-    await step.run(root);
-    stdout.writeln(step.outcome);
-    // Without its packages no later step says anything about the source.
-    if (step == steps.first && !step.passed) break;
+  await _resolve.run(root);
+  // Without its packages no later step says anything about the source.
+  if (_resolve.passed) {
+    await Future.wait([for (final lane in lanes) _run(lane, root)]);
   }
 
   stdout.writeln('\n=== The leg on Dart ${Platform.version.split(' ').first}');
@@ -102,7 +137,17 @@ Future<void> main(List<String> arguments) async {
   exitCode = passed ? 0 : 1;
 }
 
-/// One command of the leg, run with the `dart` that runs this script.
+/// Runs the steps of [lane] one after the other.
+Future<void> _run(List<_Step> lane, String root) async {
+  for (final step in lane) {
+    await step.run(root);
+  }
+}
+
+/// One command of the leg, run with the `dart` that runs this script. What
+/// it writes on standard output and on standard error is held, and printed
+/// as a whole once it has ended, with its name before it and its outcome
+/// after it.
 final class _Step {
   _Step(this.name, this.arguments, {this.directory = '.'});
 
@@ -128,15 +173,24 @@ final class _Step {
   };
 
   Future<void> run(String root) async {
+    stdout.writeln('started  $name');
     final watch = Stopwatch()..start();
     final process = await Process.start(
       Platform.resolvedExecutable,
       arguments,
       workingDirectory: '$root${Platform.pathSeparator}$directory',
-      mode: ProcessStartMode.inheritStdio,
     );
+    final written = BytesBuilder(copy: false);
+    await Future.wait([
+      for (final stream in [process.stdout, process.stderr])
+        stream.forEach(written.add),
+    ]);
     _exitCode = await process.exitCode;
     _elapsed = watch.elapsed;
+    stdout
+      ..writeln('\n=== $name: $command')
+      ..add(written.takeBytes())
+      ..writeln(outcome);
   }
 }
 
