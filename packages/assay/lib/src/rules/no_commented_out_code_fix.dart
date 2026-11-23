@@ -1,12 +1,14 @@
 import 'package:analysis_server_plugin/edit/change_builder/change_builder.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/source/source_range.dart';
 import 'package:assay/src/rule_core/rule_fix.dart';
 
 /// The fix of `no_commented_out_code`: it deletes the comment a violation
 /// covers, and nothing else; see [deletedRange]. Where the code on the two
 /// sides of the comment would join into one token, it writes one space in
-/// its place; see [_wouldJoin].
+/// its place; see [_wouldJoin]. Where the comment is all that a pair of
+/// braces holds, it leaves `{}`; see [_emptiedBraces].
 ///
 /// The fix is not available where the comment stands in a block that
 /// holds no statement and that a lint the presets switch on reports once
@@ -44,13 +46,71 @@ bool _leavesReportedEmptyBlock(FixSite site) {
 const _wildcard = '_';
 
 void _delete(FixSite site, DartFileEditBuilder builder) {
-  if (deletedRange(site) case final range?) {
-    if (_wouldJoin(site.unit.content, range)) {
-      builder.addSimpleReplacement(range, ' ');
-    } else {
-      builder.addDeletion(range);
-    }
+  final range = deletedRange(site);
+  if (range == null) return;
+  final text = site.unit.content;
+  if (_emptiedBraces(site.unit.unit, text, range) case final inside?) {
+    builder.addDeletion(inside);
+  } else if (_wouldJoin(text, range)) {
+    builder.addSimpleReplacement(range, ' ');
+  } else {
+    builder.addDeletion(range);
   }
+}
+
+/// The inside of a pair of braces of [text] whose only content, apart from
+/// white space, is what the fix deletes at [range]: a block, a class body,
+/// a collection literal. Deleting all of it leaves `{}`, as the formatter
+/// writes an empty pair, where deleting [range] alone would leave the line
+/// breaks between them. `null` where something else stands between the
+/// braces, or where a brace is no token of [unit], such as one in a string.
+SourceRange? _emptiedBraces(
+  CompilationUnit unit,
+  String text,
+  SourceRange range,
+) {
+  final open = _spaceStartBefore(text, range.offset);
+  final close = _spaceEndAfter(text, range.end);
+  if (open == 0 || close == text.length) return null;
+  final brace = _tokenEndingAt(unit, close);
+  return brace?.type == TokenType.CLOSE_CURLY_BRACKET &&
+          brace?.previous?.type == TokenType.OPEN_CURLY_BRACKET &&
+          brace?.previous?.end == open
+      ? SourceRange(open, close - open)
+      : null;
+}
+
+/// Where the white space of [text] starts that ends at [offset].
+int _spaceStartBefore(String text, int offset) {
+  var start = offset;
+  while (start > 0 && _isSpace(text[start - 1])) {
+    start--;
+  }
+  return start;
+}
+
+/// Where the white space of [text] ends that starts at [offset].
+int _spaceEndAfter(String text, int offset) {
+  var end = offset;
+  while (end < text.length && _isSpace(text[end])) {
+    end++;
+  }
+  return end;
+}
+
+bool _isSpace(String character) => character.trim().isEmpty;
+
+/// The token of [unit] at [offset] that is the last token of a node, or
+/// `null` where there is none.
+Token? _tokenEndingAt(CompilationUnit unit, int offset) {
+  for (
+    var node = unit.nodeCovering(offset: offset, length: 1);
+    node != null;
+    node = node.parent
+  ) {
+    if (node.endToken.offset == offset) return node.endToken;
+  }
+  return null;
 }
 
 /// Whether deleting [range] from [text] would join the characters on its

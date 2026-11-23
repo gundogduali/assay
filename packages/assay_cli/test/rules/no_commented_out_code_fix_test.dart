@@ -240,6 +240,51 @@ void stop() {}
       expect(await fixed('void run() {}\n// run();'), 'void run() {}\n');
     });
 
+    test('writes a pair of braces that holds nothing but the comment as the '
+        'formatter writes an empty pair', () async {
+      expect(
+        await fixed('void save(List<String> names) {\n  // names.sort();\n}\n'),
+        'void save(List<String> names) {}\n',
+      );
+      expect(await fixed('void run() { // run();\n}\n'), 'void run() {}\n');
+      expect(
+        await fixed('class Store {\n  // int count = 0;\n}\n'),
+        'class Store {}\n',
+      );
+      expect(
+        await fixed('''
+void run(bool ready) {
+  if (ready) {
+    /* run(false); */
+  }
+}
+'''),
+        '''
+void run(bool ready) {
+  if (ready) {}
+}
+''',
+      );
+      expect(
+        await fixed('''
+void run() {
+  try {
+    run();
+  } catch (_) {
+    // run();
+  }
+}
+'''),
+        '''
+void run() {
+  try {
+    run();
+  } catch (_) {}
+}
+''',
+      );
+    });
+
     test('writes one space where the comment stood between two characters '
         'that would make one token without it, and nothing where they stay '
         'two tokens', () async {
