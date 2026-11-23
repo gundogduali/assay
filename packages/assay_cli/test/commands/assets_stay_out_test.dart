@@ -26,10 +26,13 @@ const _assetChecks = [
 ];
 
 /// An application in no repository with a blocking violation of a rule of
-/// assay in `lib/violating.dart` and assets that give a result of each
-/// asset check: a JSON file that no Dart source names, an image over the
-/// limit of its resolution, and an image without its 3.0x variant in a
-/// directory that uses resolution variants.
+/// assay in `lib/violating.dart`, which its entry point imports and calls
+/// with a value that may be null, so that the cross-file checks find
+/// nothing, and assets that give a result of each asset check: a JSON file
+/// that no Dart source names, an image over the limit of its resolution,
+/// and an image without its 3.0x variant in a directory that uses
+/// resolution variants. The application is not published, since the asset
+/// checks judge no asset of a package that can be.
 Future<String> _project() => temporaryProject({
   'pubspec.yaml':
       'name: temporary_project\n'
@@ -40,7 +43,10 @@ Future<String> _project() => temporaryProject({
   'analysis_options.yaml': adoptsCore,
   'lib/violating.dart': assertion,
   'lib/main.dart':
-      "void main() => print(['assets/big.png', 'assets/icon.png']);\n",
+      "import 'violating.dart';\n"
+      '\n'
+      "void main() => print(['assets/big.png', 'assets/icon.png', "
+      'lengthOf(null)]);\n',
   'assets/old.json': '{}',
   'assets/big.png': 'x' * 500001,
   'assets/icon.png': 'x',
@@ -102,9 +108,11 @@ void main() {
   test('the gate at turn end carries no asset result, in a turn that added '
       'an image and changed a Dart file', () async {
     File(p.join(root, 'assets', 'added.png')).writeAsStringSync('x' * 600000);
-    File(
-      p.join(root, 'lib', 'main.dart'),
-    ).writeAsStringSync("void main() => print('assets/big.png');\n");
+    File(p.join(root, 'lib', 'main.dart')).writeAsStringSync(
+      "import 'violating.dart';\n"
+      '\n'
+      "void main() => print(['assets/big.png', lengthOf(null)]);\n",
+    );
     recordFileTouch(
       projectRoot: root,
       touch: FileTouch(
