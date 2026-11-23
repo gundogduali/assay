@@ -1,7 +1,8 @@
 /// What the reporters make of a file that assay could not judge for a
 /// reason of its own, under each code assay has for one: a file that is
 /// not valid UTF-8, one that cannot be read, a changed file its engine did
-/// not judge, and a rule that failed while it judged the file.
+/// not judge, a rule that failed while it judged the file, and the pass of
+/// the cross-file checks that failed while it read the file.
 library;
 
 import 'dart:convert';
@@ -54,12 +55,14 @@ void main() {
   };
 
   test('the codes of assay for a file it could not judge are the three of '
-      'a file and the one of a rule that failed', () {
+      'a file, the one of a rule that failed and the one of the cross-file '
+      'pass that failed', () {
     expect(CompileError.codesOfAssay, {
       'file_is_not_utf8',
       'file_cannot_be_read',
       'file_could_not_be_judged',
       'rule_failed',
+      'cross_file_pass_failed',
     });
   });
 

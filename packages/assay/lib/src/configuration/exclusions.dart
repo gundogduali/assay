@@ -3,8 +3,9 @@ import 'package:assay/src/configuration/path_globs.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:path/path.dart' as p;
 
-/// The excluded paths of a configuration: where no rule judges, and where a
-/// single rule is silent.
+/// The excluded paths of a configuration: where no rule judges, where a
+/// single rule is silent, and where a single cross-file check places no
+/// result.
 ///
 /// Both hosts ask it, so that a file is excluded in one exactly when it is
 /// excluded in the other.
@@ -73,6 +74,11 @@ final class Exclusions {
       );
       if (globs != null) _perRule[rule.name] = globs;
     }
+    for (final configured in configuration.crossFileChecks) {
+      final exclude = configured.exclude;
+      final globs = setBy(exclude.file, exclude.value);
+      if (globs != null) _perCheck[configured.check] = globs;
+    }
   }
 
   final p.Context _context;
@@ -89,6 +95,9 @@ final class Exclusions {
   /// The path globs of each rule's own `exclude`.
   final Map<String, _AssayGlobs> _perRule = {};
 
+  /// The path globs of each cross-file check's own `exclude`.
+  final Map<CrossFileCheck, _AssayGlobs> _perCheck = {};
+
   /// The roots of the packages between a directory that path globs are
   /// read from and each directory that was asked about, the nearest first:
   /// by the first of the two directories, then by the second.
@@ -104,6 +113,12 @@ final class Exclusions {
   /// [path]: the rule's own `exclude` covers it.
   bool excludesFileFor(String rule, String path) =>
       _covers(_perRule[rule], path);
+
+  /// Whether [check] places no result in the file at the absolute [path]:
+  /// the check's own `exclude` covers it. Its path globs are read as those
+  /// of a rule's `exclude` are.
+  bool excludesFileForCheck(CrossFileCheck check, String path) =>
+      _covers(_perCheck[check], path);
 
   /// Whether [globs], path globs of assay, cover the file at the absolute
   /// [path]: read from one of the directories they are read from, or from

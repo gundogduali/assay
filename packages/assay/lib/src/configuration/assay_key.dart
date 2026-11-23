@@ -146,7 +146,7 @@ final class AssayKey {
           ConfigurationErrorKind.unknownCrossFileCheck,
           file,
           key,
-          'assay has no cross-file check named `$name`.',
+          noCrossFileCheckNamed(name),
         );
         continue;
       }

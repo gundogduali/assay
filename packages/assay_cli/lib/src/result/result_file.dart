@@ -84,6 +84,10 @@ final class CompileError {
   /// reason for each rule that failed on it.
   static const ruleFailed = 'rule_failed';
 
+  /// The code under which the cross-file checks say that a file is not
+  /// judged because the pass they share threw while it read the file.
+  static const crossFilePassFailed = 'cross_file_pass_failed';
+
   /// The codes of assay's own, under which it says why it could not judge
   /// a file that may well compile. Every other code is the analyzer's name
   /// of a diagnostic.
@@ -92,6 +96,7 @@ final class CompileError {
     fileCannotBeRead,
     fileCouldNotBeJudged,
     ruleFailed,
+    crossFilePassFailed,
   };
 
   /// The path of the file relative to the project root, with forward slashes.

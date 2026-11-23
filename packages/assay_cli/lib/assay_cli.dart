@@ -5,7 +5,8 @@
 /// session was first observed, the changed files from git, the session
 /// ledger with the command that records in it and the changed files it
 /// gives, the new suppressions of a change, and the run that ties them
-/// together; and the fixes that `fix` finds, applies and writes.
+/// together; the fixes that `fix` finds, applies and writes; and the
+/// cross-file checks with the one pass over the project they share.
 library;
 
 export 'src/agent_adapters/agent_adapter.dart';
@@ -30,6 +31,13 @@ export 'src/commands/environment.dart';
 export 'src/commands/exit_codes.dart';
 export 'src/commands/program_output.dart';
 export 'src/commands/version_agreement.dart';
+export 'src/cross_file/cross_file_analysis.dart';
+export 'src/cross_file/cross_file_checks.dart';
+export 'src/cross_file/cross_file_pass.dart';
+export 'src/cross_file/entry_points.dart';
+export 'src/cross_file/file_facts.dart';
+export 'src/cross_file/packages.dart';
+export 'src/cross_file/unused_files.dart';
 export 'src/engine/engine.dart';
 export 'src/failure_text.dart';
 export 'src/fingerprint/fingerprint.dart';
@@ -66,6 +74,7 @@ export 'src/reporters/json_reporter.dart';
 export 'src/reporters/report_target.dart';
 export 'src/reporters/reporter.dart';
 export 'src/reporters/sarif_reporter.dart';
+export 'src/result/cross_file_report.dart';
 export 'src/result/gate_details.dart';
 export 'src/result/metric_report.dart';
 export 'src/result/metric_values.dart';

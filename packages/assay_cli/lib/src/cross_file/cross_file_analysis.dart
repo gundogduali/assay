@@ -1,0 +1,51 @@
+import 'package:assay/assay.dart';
+import 'package:assay_cli/src/cross_file/cross_file_pass.dart';
+import 'package:meta/meta.dart';
+
+/// One result of a cross-file check, as the check finds it in what the
+/// pass collected, before it becomes a violation of the result.
+@immutable
+final class CrossFileFinding {
+  /// Creates the result at [range] of the file at the absolute [path].
+  ///
+  /// [ofTheWholeFile] says that the result has no meaningful line, as an
+  /// unused file has none: its fingerprint is made of the empty text.
+  const CrossFileFinding({
+    required this.path,
+    required this.range,
+    required this.message,
+    required this.howToFix,
+    this.ofTheWholeFile = false,
+  });
+
+  /// The absolute path of the file the result is in.
+  final String path;
+
+  /// Where in the file the result is.
+  final ViolationRange range;
+
+  /// What is wrong.
+  final String message;
+
+  /// One line that says how to fix it.
+  final String howToFix;
+
+  /// Whether the result is of the file as a whole, with no meaningful
+  /// line.
+  final bool ofTheWholeFile;
+}
+
+/// The implementation of one cross-file check: what it finds in the facts
+/// that the shared pass collected of a whole project.
+///
+/// A check reads the facts and adds no pass of its own. Every result is
+/// advisory, and the place of a result in an excluded path, or in a path
+/// that the check's own `exclude` covers, is left out by the run of the
+/// checks and not by the check.
+abstract interface class CrossFileAnalysis {
+  /// The check, by which the configuration names it and switches it.
+  CrossFileCheck get check;
+
+  /// The results of the check in [project], in any order.
+  List<CrossFileFinding> findingsIn(ProjectFacts project);
+}

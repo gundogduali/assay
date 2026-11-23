@@ -333,6 +333,36 @@
         "path": {"type": "string"}
       }
     },
+    "crossFileChecks": {
+      "description": "What the run of the cross-file checks says of itself. Present only in the result of the command `cross-file`, whose results are among `violations` with the source `cross_file`, all advisory: a file that does not compile does not fail it, and nothing but a configuration error does. `files` lists the files that `check` judges; the pass reads the files in excluded paths as well, and `filesRead` counts them.",
+      "type": "object",
+      "required": ["checks", "filesRead", "milliseconds"],
+      "properties": {
+        "checks": {
+          "description": "The checks the run was asked for, in the order of the checks: each by its name, with whether it ran, was switched off by the configuration, or failed while it ran. A check that failed has no result, says what it threw in `failure`, and the other checks ran all the same.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "status"],
+            "properties": {
+              "name": {"type": "string"},
+              "status": {"enum": ["ran", "off", "failed"]},
+              "failure": {"type": "string"}
+            }
+          }
+        },
+        "filesRead": {
+          "description": "How many Dart files the pass read, those in excluded paths among them.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "milliseconds": {
+          "description": "How long the pass and the checks took together, in milliseconds.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "metrics": {
       "description": "The metric values. Present only in the metric report, the result of the command `metrics`, which judges nothing: it holds no violation and no suppression, and nothing but a configuration error fails it. A file that is not measured, because it does not compile or cannot be read, is in `files` as `not_judged`, with why in `compileErrors`. A metric is named by its key, the name of the field that holds its value.",
       "type": "object",

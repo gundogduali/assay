@@ -59,13 +59,30 @@ Future<OpenedFile> openFile(
   String path, {
   required String file,
 }) async {
+  final (:resolved, :whyNot) = await readFile(project, path, file: file);
+  if (resolved == null || whyNot.isNotEmpty) {
+    return (unit: null, whyNot: whyNot);
+  }
+  return (unit: ResolvedUnit.of(resolved), whyNot: const <CompileError>[]);
+}
+
+/// Reads the Dart file of [project] at the absolute [path], which a result
+/// names [file], as [openFile] opens it, and keeps what the analyzer made
+/// of it also where it is not judged: the file as the analyzer resolves
+/// it, with why it is not judged. That is empty for a file that is
+/// judged. What is resolved is `null` only for a file that cannot be read,
+/// or that is not valid UTF-8; for a file that does not compile it is
+/// what the analyzer could make of it, which its compile errors are in.
+Future<({ResolvedUnitResult? resolved, List<CompileError> whyNot})> readFile(
+  Project project,
+  String path, {
+  required String file,
+}) async {
   if (project.whyNotRead(path, file: file) case final why?) {
-    return (unit: null, whyNot: [why]);
+    return (resolved: null, whyNot: [why]);
   }
   final resolved = await _resolved(project, path);
-  final errors = _compileErrorsOf(resolved, file);
-  if (errors.isNotEmpty) return (unit: null, whyNot: errors);
-  return (unit: ResolvedUnit.of(resolved), whyNot: const <CompileError>[]);
+  return (resolved: resolved, whyNot: _compileErrorsOf(resolved, file));
 }
 
 /// The file at [path] as the analyzer resolves it.

@@ -1,3 +1,4 @@
+import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/rule_registry.dart';
 
 /// What is said of [name], which none of [rules] has: with the rule it is
@@ -7,6 +8,20 @@ String noRuleNamed(String name, RuleRegistry rules) {
   return closest == null
       ? 'assay has no rule named `$name`.'
       : 'assay has no rule named `$name`. Did you mean `$closest`?';
+}
+
+/// What is said of [name], which none of the cross-file checks has: with
+/// the check it is closest to when it reads like a slip of the pen for one,
+/// and else with the names of the checks.
+String noCrossFileCheckNamed(String name) {
+  final names = [for (final check in CrossFileCheck.values) check.key];
+  final closest = _closestTo(name, names);
+  final [...others, last] = names;
+  return closest == null
+      ? 'assay has no cross-file check named `$name`. Its checks are '
+            "${others.join(', ')} and $last."
+      : 'assay has no cross-file check named `$name`. Did you mean '
+            '`$closest`?';
 }
 
 /// The one of [candidates] that [name] is closest to, when it is close enough

@@ -1,5 +1,6 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
+import 'package:assay_cli/src/result/cross_file_report.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
@@ -26,6 +27,7 @@ final class AssayResult {
     this.baseline,
     this.gate,
     this.metrics,
+    this.crossFile,
   }) : files = List.unmodifiable(files),
        compileErrors = List.unmodifiable(compileErrors),
        violations = List.unmodifiable(violations),
@@ -40,6 +42,7 @@ final class AssayResult {
     required ResultScope scope,
     required ResultConfiguration configuration,
     MetricReport? metrics,
+    CrossFileReport? crossFile,
   }) : this(
          command: command,
          scope: scope,
@@ -50,6 +53,7 @@ final class AssayResult {
          hiddenViolations: const [],
          suppressions: const [],
          metrics: metrics,
+         crossFile: crossFile,
        );
 
   /// The name of the command that judged, such as `check`.
@@ -93,6 +97,13 @@ final class AssayResult {
   /// metric report. The metric report judges nothing: it holds no
   /// violation, and nothing but a configuration error fails it.
   final MetricReport? metrics;
+
+  /// What the run of the cross-file checks says of itself: the checks it
+  /// ran and how long it took; `null` for any result but the one of
+  /// `cross-file`. The cross-file checks are advisory: a file that does
+  /// not compile does not fail them, and nothing but a configuration error
+  /// does.
+  final CrossFileReport? crossFile;
 
   /// The fingerprints of the violations of the result that the baseline
   /// holds: the `known` ones. The gate says which they are itself.
@@ -157,6 +168,7 @@ final class AssayResult {
     baseline: baseline,
     gate: gate,
     metrics: metrics,
+    crossFile: crossFile,
   );
 
   /// How many files were judged.
@@ -176,10 +188,11 @@ final class AssayResult {
   /// The gate decides them itself: it judges a change, or the project
   /// against a baseline, so not every blocking violation and not every file
   /// that does not compile fails it. The metric report judges nothing, and
-  /// a file it could not measure does not fail it either.
+  /// a file it could not measure does not fail it either; nor does a file
+  /// that does not compile fail the cross-file checks, which are advisory.
   List<FailureReason> get failedBecause {
     if (gate case final gate?) return gate.failedBecause;
-    final judges = metrics == null;
+    final judges = metrics == null && crossFile == null;
     return [
       if (judges &&
           violations.any(

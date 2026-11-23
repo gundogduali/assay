@@ -1749,6 +1749,28 @@ assay:
         expect(configured.enabled.value, isTrue);
       }
     });
+
+    test('names the check that a misspelt name of a check is closest to, '
+        'and none for a name close to no check', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    unused_filez: false
+    dead_code: false
+''', files: preset);
+
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'assay has no cross-file check named `unused_filez`. Did you mean '
+              '`unused_files`?',
+          'assay has no cross-file check named `dead_code`. Its checks are '
+              'unused_code, unused_files, unused_l10n and '
+              'unnecessary_nullable.',
+        ],
+      );
+    });
   });
 }
 

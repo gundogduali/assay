@@ -5,6 +5,7 @@ import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/reporters/json_metrics.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
+import 'package:assay_cli/src/result/cross_file_report.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
@@ -64,12 +65,36 @@ final class JsonReporter implements Reporter {
         _suppression(recorded, result),
     ],
     'configurationChanges': _configurationChanges(result),
+    ..._ofSomeResults(result),
+  };
+
+  /// The fields that only some results have: the baseline where one was
+  /// consulted, the message and the report of the gate, the metrics of the
+  /// metric report and what the run of the cross-file checks says of
+  /// itself.
+  static Map<String, Object?> _ofSomeResults(AssayResult result) => {
     if (result.baseline case final baseline?) 'baseline': _baseline(baseline),
     if (result.gate case final gate?) ...{
       'message': {'text': gate.message.text, 'deliver': gate.message.deliver},
       'report': {'path': gate.reportPath},
     },
     if (result.metrics case final metrics?) 'metrics': metricsJson(metrics),
+    if (result.crossFile case final report?)
+      'crossFileChecks': _crossFile(report),
+  };
+
+  /// What the run of the cross-file checks says of itself.
+  static Map<String, Object?> _crossFile(CrossFileReport report) => {
+    'checks': [
+      for (final check in report.checks)
+        {
+          'name': check.name,
+          'status': check.status.key,
+          'failure': ?check.failure,
+        },
+    ],
+    'filesRead': report.filesRead,
+    'milliseconds': report.took.inMilliseconds,
   };
 
   static List<Map<String, Object?>> _compileErrors(AssayResult result) => [

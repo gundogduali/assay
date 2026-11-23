@@ -1,5 +1,6 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
+import 'package:assay_cli/src/reporters/console_cross_file.dart';
 import 'package:assay_cli/src/reporters/console_gate_blocks.dart';
 import 'package:assay_cli/src/reporters/console_legend.dart';
 import 'package:assay_cli/src/reporters/console_metrics.dart';
@@ -114,22 +115,30 @@ final class ConsoleReporter implements Reporter {
       for (final MapEntry(key: file, value: inFile) in byFile.entries)
         _violationsIn(file, inFile, legend, result),
       ?_knownNotListed(result),
-      ?_rules(legend),
+      ?_rules(legend, result),
       if (result.gate case final gate?) ...[
         ?ofGate.baselineOfTheProject(result),
         ?ofGate.baselineGrowth(gate),
         ?ofGate.newSuppressions(gate),
         ?ofGate.configurationChanges(gate),
       ],
-      [
-        verdict(result),
-        ...?ofGate.next(result),
-        ...?ofGate.removedFromBaseline(result),
-        ...?ofGate.closing(result),
-      ].join('\n'),
+      if (result.crossFile case final report?)
+        ?ConsoleCrossFile(style).failedChecks(report),
+      _closing(result, ofGate),
     ];
     return '${blocks.join('\n\n')}\n';
   }
+
+  /// The last block of the report of [result]: the verdict, and the lines
+  /// below it.
+  String _closing(AssayResult result, ConsoleGateBlocks ofGate) => [
+    verdict(result),
+    ...?ofGate.next(result),
+    ...?ofGate.removedFromBaseline(result),
+    ...?ofGate.closing(result),
+    if (result.crossFile case final report?)
+      ConsoleCrossFile(style).took(report),
+  ].join('\n');
 
   /// The verdict line of [result]: the verdict and the counts, or the
   /// number of configuration errors when nothing was judged. The metric
@@ -174,11 +183,14 @@ final class ConsoleReporter implements Reporter {
   /// The first line of [result], and the rules that are switched off below
   /// it: the command, the adopted preset, the number of rules that are on
   /// and the number of files judged, or at turn end the number of changed
-  /// files, of which the verdict line says how many are not judged.
+  /// files, of which the verdict line says how many are not judged. For
+  /// the result of the cross-file checks it names the checks that ran in
+  /// place of the rules, and the checks that are switched off.
   String head(AssayResult result) {
     final configuration = result.configuration;
     final preset = configuration.preset;
     final files = ConsoleStyle.count(result.filesJudged, 'file');
+    final crossFile = result.crossFile;
     final parts = [
       if (preset == null)
         'no preset'
@@ -186,7 +198,10 @@ final class ConsoleReporter implements Reporter {
         '${ConsoleStyle.shown(preset)} (development variant)'
       else
         ConsoleStyle.shown(preset),
-      ConsoleStyle.count(configuration.rulesOn.length, 'rule'),
+      if (crossFile != null)
+        ConsoleCrossFile.checksRun(crossFile)
+      else
+        ConsoleStyle.count(configuration.rulesOn.length, 'rule'),
       switch (result.scope) {
         ResultScope.project when result.gate != null =>
           '$files in the whole project',
@@ -200,18 +215,28 @@ final class ConsoleReporter implements Reporter {
         ResultScope.paths => '$files in the given paths',
       },
     ];
-    const switchedOff = 'Rules switched off: ';
     return [
       '${style.bold('assay ${result.command}')}'
           '${style.dim('${style.separator}${style.joined(parts)}')}',
-      if (configuration.rulesOff.isNotEmpty)
-        ...style.wrapped(
-          '$switchedOff${configuration.rulesOff.join(', ')}',
-          first: '  ',
-          rest: ' ' * (2 + switchedOff.length),
-          paint: style.dim,
-        ),
+      ..._switchedOff(result),
     ].join('\n');
+  }
+
+  /// The lines below the first line of [result] that name the rules that
+  /// are switched off, or for the result of the cross-file checks the
+  /// checks; none when nothing is.
+  List<String> _switchedOff(AssayResult result) {
+    final crossFile = result.crossFile;
+    final (label, off) = crossFile == null
+        ? ('Rules switched off: ', result.configuration.rulesOff)
+        : ('Checks switched off: ', ConsoleCrossFile.switchedOff(crossFile));
+    if (off.isEmpty) return const [];
+    return style.wrapped(
+      '$label${off.join(', ')}',
+      first: '  ',
+      rest: ' ' * (2 + label.length),
+      paint: style.dim,
+    );
   }
 
   /// The block of [file], which is not judged, with its compile errors.
@@ -318,8 +343,10 @@ final class ConsoleReporter implements Reporter {
     ].join('\n');
   }
 
-  /// The block of the rules that are violated, or `null` when none is.
-  String? _rules(Legend legend) {
+  /// The block of the rules that are violated, or `null` when none is: of
+  /// the checks that found something, for the result of the cross-file
+  /// checks, [result].
+  String? _rules(Legend legend, AssayResult result) {
     if (legend.entries.isEmpty) return null;
     final names = [
       for (final entry in legend.entries) ConsoleStyle.shown(entry.rule),
@@ -328,7 +355,7 @@ final class ConsoleReporter implements Reporter {
         .map((name) => name.length)
         .reduce((widest, width) => width > widest ? width : widest);
     return [
-      style.bold('Rules'),
+      style.bold(result.crossFile == null ? 'Rules' : 'Checks'),
       for (final (index, entry) in legend.entries.indexed) ...[
         '  ${names[index].padRight(widest)}  '
             '${style.chip('${style.times}${entry.count} ${entry.tier.name}')}',

@@ -165,6 +165,41 @@ assay:
       );
     });
 
+    test("hold a cross-file check's own `exclude` for that check only", () {
+      final exclusions = exclusionsOf('''
+$adoptsPreset
+assay:
+  cross_file:
+    unused_files: {exclude: ["lib/scripts/**"]}
+''');
+
+      expect(
+        exclusions.excludesFileForCheck(
+          CrossFileCheck.unusedFiles,
+          '/project/lib/scripts/seed.dart',
+        ),
+        isTrue,
+      );
+      expect(
+        exclusions.excludesFileForCheck(
+          CrossFileCheck.unusedFiles,
+          '/project/lib/a.dart',
+        ),
+        isFalse,
+      );
+      expect(
+        exclusions.excludesFileForCheck(
+          CrossFileCheck.unusedCode,
+          '/project/lib/scripts/seed.dart',
+        ),
+        isFalse,
+      );
+      expect(
+        exclusions.excludesFile('/project/lib/scripts/seed.dart'),
+        isFalse,
+      );
+    });
+
     test('take a path glob that ends in a slash as the directory it '
         'names, under `analyzer.exclude`, under `assay.exclude` and for a '
         'rule alike', () {
