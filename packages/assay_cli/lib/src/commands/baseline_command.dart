@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
@@ -58,7 +59,7 @@ abstract class _BaselineSubcommand extends AssayCommand {
   /// `null` when it has none, and with [result], what the two engines
   /// found: what it prints, and its exit code. [matchOf] says what a
   /// baseline says of [result], and [result] of the baseline.
-  int conclude(
+  FutureOr<int> conclude(
     Baseline? baseline,
     AssayResult result,
     BaselineMatch Function(Baseline baseline) matchOf,
@@ -216,7 +217,10 @@ final class _StatusCommand extends _BaselineSubcommand {
 /// `baseline update`: removes the entries that no longer match. With
 /// `--add` it also adds every violation that is not in the baseline, which
 /// is the one way to grow the baseline and the way to create it; a run that
-/// adds entries leaves one growth record.
+/// adds entries leaves one growth record. Where it wrote the baseline file
+/// and standard output is closed, so that nobody was told, it names the
+/// file on standard error and exits with the code of a program that could
+/// not run.
 final class _UpdateCommand extends _BaselineSubcommand {
   _UpdateCommand(super.environment) {
     argParser.addFlag(
@@ -245,12 +249,12 @@ final class _UpdateCommand extends _BaselineSubcommand {
       _adds ? '${super.commandLine} --$_addFlag' : super.commandLine;
 
   @override
-  int conclude(
+  Future<int> conclude(
     Baseline? baseline,
     AssayResult result,
     BaselineMatch Function(Baseline baseline) matchOf,
     BaselineFile file,
-  ) {
+  ) async {
     if (baseline == null && !_adds) return concludeWithoutBaseline(result);
     final BaselineUpdate update;
     try {
@@ -278,7 +282,26 @@ final class _UpdateCommand extends _BaselineSubcommand {
         next: update.changed ? 'commit `${Baseline.fileName}`.' : null,
       ),
     ]);
-    return ExitCodes.pass;
+    return _exitCodeOf(update);
+  }
+
+  /// The exit code of a run that made [update] of the baseline and has
+  /// printed it.
+  ///
+  /// A baseline file that was written and could not be reported, because
+  /// standard output is closed, is named on standard error, and the run
+  /// ends as one that could not run: it never ends as if all were said.
+  /// What reads the output of a run that wrote nothing may go without a
+  /// word.
+  Future<int> _exitCodeOf(BaselineUpdate update) async {
+    if (!update.changed || await environment.out.delivered()) {
+      return ExitCodes.pass;
+    }
+    environment.err.writeln(
+      'assay $commandLine: `${Baseline.fileName}` was ${update.outcome}, '
+      'and that could not be reported: standard output is closed.',
+    );
+    return ExitCodes.couldNotRun;
   }
 
   /// Writes to [file] what the command makes of the baseline, and gives

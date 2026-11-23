@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:assay_cli/assay_cli.dart';
@@ -560,6 +561,87 @@ assay baseline status * core * 2 rules * 2 files
     });
   });
 
+  group('baseline update, when standard output is closed,', () {
+    /// Runs the program in [project] with a standard output that takes
+    /// nothing, and gives its exit code and what it wrote on standard
+    /// error.
+    Future<({int exitCode, String err})> runClosed(
+      String project,
+      List<String> arguments,
+    ) async {
+      final err = StringBuffer();
+      final exitCode = await runAssay(
+        arguments,
+        CommandEnvironment(
+          workingDirectory: project,
+          out: IOSink(_Closed()),
+          err: err,
+          rules: baselineRules,
+          now: () => theFirstDay,
+          secondEngine: (rules) => SecondEngine(
+            rules: rules,
+            run: RecordedRuns(stdout: reportOf(const [])).run,
+          ),
+        ),
+      );
+      return (exitCode: exitCode, err: '$err');
+    }
+
+    test('does not end as if all were said where it wrote the baseline '
+        'file: it names the file on standard error, with what it did to '
+        'it, and ends with the exit code of a program that could not '
+        'run', () async {
+      final created = await baselineProject();
+      final updated = await baselineProject();
+      await runIn(updated, ['baseline', 'update', '--add']);
+      writeIn(updated, 'lib/old.dart', '$firstAssertion$namedFunction');
+
+      final creating = await runClosed(created, [
+        'baseline',
+        'update',
+        '--add',
+      ]);
+      final updating = await runClosed(updated, ['baseline', 'update']);
+
+      expect(creating.exitCode, 3);
+      expect(
+        creating.err,
+        'assay baseline update --add: `assay_baseline.json` was created, '
+        'and that could not be reported: standard output is closed.\n',
+      );
+      expect(baselineOf(created).entries, entriesOfTheFirstDay());
+      expect(updating.exitCode, 3);
+      expect(
+        updating.err,
+        'assay baseline update: `assay_baseline.json` was updated, and '
+        'that could not be reported: standard output is closed.\n',
+      );
+      expect(baselineOf(updated).size, 2);
+    });
+
+    test('ends with the exit code it has earned, and says nothing, where '
+        'it wrote no file: a baseline that is as it was, a project '
+        'without one, and the status', () async {
+      final project = await baselineProject();
+      final without = await baselineProject();
+      await runIn(project, ['baseline', 'update', '--add']);
+      final before = baselineFileOf(project).readAsStringSync();
+
+      final runs = [
+        await runClosed(project, ['baseline', 'update']),
+        await runClosed(project, ['baseline', 'status']),
+        await runClosed(without, ['baseline', 'update']),
+      ];
+
+      for (final run in runs) {
+        expect(run.exitCode, 0);
+        expect(run.err, isEmpty);
+      }
+      expect(baselineFileOf(project).readAsStringSync(), before);
+      expect(baselineFileOf(without).existsSync(), isFalse);
+    });
+  });
+
   group('baseline', () {
     test('exits with 2 without the name of what to do, and names its two '
         'commands', () async {
@@ -582,4 +664,17 @@ assay baseline status * core * 2 rules * 2 files
       expect(run.out, contains('  baseline '));
     });
   });
+}
+
+/// What takes the writes of a standard output that is closed: each fails,
+/// as a write to a descriptor that is closed does.
+final class _Closed implements StreamConsumer<List<int>> {
+  @override
+  Future<void> addStream(Stream<List<int>> stream) async {
+    await stream.drain<void>();
+    throw const FileSystemException('Bad file descriptor');
+  }
+
+  @override
+  Future<void> close() async {}
 }
