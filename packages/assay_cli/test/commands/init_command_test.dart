@@ -840,6 +840,124 @@ ok 1 file changed.
     });
   });
 
+  group('init writes a file whole:', () {
+    const before = 'analyzer:\n  exclude: []\n';
+    const after = 'include: package:assay_lints/recommended.yaml\n\n$before';
+
+    File fileOf(String root, String file) =>
+        File(p.joinAll([root, ...p.posix.split(file)]));
+
+    /// The permission bits of [file], as `chmod` names them.
+    String modeOf(File file) => (file.statSync().mode & 0xFFF).toRadixString(8);
+
+    List<String> keptBy(String root) {
+      final kept = Directory(p.join(root, '.dart_tool', 'assay'));
+      return [
+        if (kept.existsSync())
+          for (final entity in kept.listSync()) p.basename(entity.path),
+      ];
+    }
+
+    test('the new text takes the place of the old one in one step, so '
+        'the old text is never cut short: another name of the file it '
+        'was in still holds it, and nothing of the write is left beside '
+        'the file or under .dart_tool/assay', () async {
+      final root = await _project({_options: before, _shared: '{}'});
+      for (final file in [_options, _shared]) {
+        final made = Process.runSync('ln', [
+          fileOf(root, file).path,
+          p.join(root, '${p.basename(file)}.kept'),
+        ]);
+        expect(made.exitCode, 0, reason: '${made.stderr}');
+      }
+
+      final run = await _init(root, _withAgent);
+
+      expect(run.exitCode, 0, reason: run.out);
+      expect(_read(root, _options), after);
+      expect(_read(root, 'analysis_options.yaml.kept'), before);
+      expect(_read(root, _shared), _threeHooks.trimLeft());
+      expect(_read(root, 'settings.json.kept'), '{}');
+      expect(keptBy(root), isEmpty);
+      expect(
+        Directory(
+          p.join(root, '.claude'),
+        ).listSync().map((entity) => p.basename(entity.path)),
+        ['settings.json'],
+      );
+    }, testOn: '!windows');
+
+    test('the file keeps the mode it had', () async {
+      final root = await _project({_options: before, _local: '{}'});
+      Process.runSync('chmod', ['600', fileOf(root, _local).path]);
+      Process.runSync('chmod', ['664', fileOf(root, _options).path]);
+
+      final run = await _init(root, [..._withAgent, '--local']);
+
+      expect(run.exitCode, 0, reason: run.out);
+      expect(_read(root, _options), after);
+      expect(modeOf(fileOf(root, _local)), '600');
+      expect(modeOf(fileOf(root, _options)), '664');
+    }, testOn: '!windows');
+
+    test('a file that may not be written is left as it is, with the '
+        'reason, though its directory would let it be replaced', () async {
+      final root = await _project({_options: before});
+      Process.runSync('chmod', ['444', fileOf(root, _options).path]);
+      addTearDown(
+        () => Process.runSync('chmod', ['644', fileOf(root, _options).path]),
+      );
+
+      final run = await _init(root);
+
+      expect(run.exitCode, 2);
+      expect(run.out, contains('  x Left as it is: it cannot be written: '));
+      expect(_read(root, _options), before);
+      expect(modeOf(fileOf(root, _options)), '444');
+      expect(keptBy(root), isEmpty);
+    }, testOn: '!windows');
+
+    test('a link stays a link, and the file it leads to is written; a '
+        'link that leads nowhere has its file created', () async {
+      final root = await _project({'shared/options.yaml': before});
+      Link(
+        fileOf(root, _options).path,
+      ).createSync(p.join('shared', 'options.yaml'));
+      Directory(p.join(root, '.claude')).createSync();
+      Link(
+        fileOf(root, _shared).path,
+      ).createSync(p.join('..', 'shared', 'settings.json'));
+
+      final run = await _init(root, _withAgent);
+
+      expect(run.exitCode, 0, reason: run.out);
+      for (final file in [_options, _shared]) {
+        expect(
+          FileSystemEntity.isLinkSync(fileOf(root, file).path),
+          isTrue,
+          reason: file,
+        );
+      }
+      expect(_read(root, 'shared/options.yaml'), after);
+      expect(_read(root, 'shared/settings.json'), _threeHooks.trimLeft());
+    }, testOn: '!windows');
+
+    test(
+      'where the new text cannot be kept under .dart_tool/assay first, '
+      'the file is written where it is, as well as that can be done',
+      () async {
+        final root = await _project({_options: before});
+        // A file stands where the directory would be.
+        File(p.join(root, '.dart_tool', 'assay')).writeAsStringSync('');
+
+        final run = await _init(root);
+
+        expect(run.exitCode, 0, reason: run.out);
+        expect(_read(root, _options), after);
+      },
+    );
+  });
+
   test('init leaves a file that is not valid UTF-8 as it is, with the '
       'reason, and exits with 2', () async {
     final root = await _project();
