@@ -4,6 +4,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/baseline/baseline_run.dart';
+import 'package:assay_cli/src/engine/engine.dart' as engine;
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/consulted_baseline.dart';
@@ -52,24 +53,10 @@ final class OpenGateRun {
   );
 
   /// Whether [configuration], the configuration of [project], is in error
-  /// because the packages of the project are not fetched: an options file
-  /// it includes cannot be read, or cannot be compared with the preset it
-  /// is the development variant of, and the project has no package
-  /// `assay_lints`, which holds the presets, among its packages. That is
-  /// so where the project has no package configuration, as after `flutter
-  /// clean` and in a fresh checkout, and where the package configuration
-  /// is older than the adoption of the preset.
+  /// because the packages of the project are not fetched (see
+  /// [packagesNotFetched] of the engine).
   bool packagesNotFetched(Configuration configuration) =>
-      configuration.errors.any(
-        (error) => _whereAPackageIsMissing.contains(error.kind),
-      ) &&
-      project.pathOf(Preset.core.address) == null;
-
-  /// The configuration errors a package that cannot be resolved leads to.
-  static const Set<ConfigurationErrorKind> _whereAPackageIsMissing = {
-    ConfigurationErrorKind.invalidInclude,
-    ConfigurationErrorKind.presetNotComparable,
-  };
+      engine.packagesNotFetched(project, configuration);
 
   /// Decides the gate for [input], which holds what [judged] found.
   /// [consulted] is what the run made of the baseline, or `null` when it

@@ -130,10 +130,16 @@ final class ConsoleGateBlocks {
       if (reasons.contains(FailureReason.baselineGrowth))
         'remove the entries added to the baseline',
     ];
-    final what = reasons.contains(FailureReason.configurationError)
-        // Nothing was judged, so there is nothing else to name.
-        ? 'correct the configuration errors'
-        : steps.join(' and ');
+    final what = switch (reasons.contains(FailureReason.configurationError)) {
+      // Nothing was judged, so there is nothing else to name; and nothing in
+      // a file of the project is wrong when its packages were not fetched.
+      true when result.configuration.packagesNotFetched =>
+        'fetch the packages of the project with `flutter pub get` or `dart '
+            'pub get` (the package `${Preset.package}`, which holds the '
+            'presets, cannot be resolved)',
+      true => 'correct the configuration errors',
+      false => steps.join(' and '),
+    };
     final command = [
       'assay ${result.command}',
       if (result.scope == ResultScope.changed) '--scope changed',

@@ -707,6 +707,30 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
     });
   });
 
+  group('check, where the packages of the project are not fetched,', () {
+    test('fails on the configuration error and says to fetch them, as the '
+        'gate says', () async {
+      final root = await temporaryProject({
+        'pubspec.yaml': 'name: temporary_project\n',
+        'analysis_options.yaml': 'include: package:assay_lints/core.yaml\n',
+        'lib/a.dart': 'int a() => 1;\n',
+      });
+      File(p.join(root, '.dart_tool', 'package_config.json')).deleteSync();
+
+      final run = await _run(['check'], workingDirectory: root);
+
+      expect(run.exitCode, 2);
+      expect(
+        run.out.replaceAll(RegExp(r'\s+'), ' '),
+        contains(
+          'Next: fetch the packages of the project with `flutter pub get` or '
+          '`dart pub get` (the package `assay_lints`, which holds the '
+          'presets, cannot be resolved), then run `assay check` again.',
+        ),
+      );
+    });
+  });
+
   group('check, asked for the JSON reporter on a fixture project with '
       'violations,', () {
     late _Run run;

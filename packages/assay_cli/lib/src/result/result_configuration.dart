@@ -36,6 +36,7 @@ final class ResultConfiguration {
     required Iterable<String> rulesOn,
     required Iterable<String> rulesOff,
     required Iterable<ResultConfigurationError> errors,
+    this.packagesNotFetched = false,
   }) : rulesOn = List.unmodifiable(rulesOn),
        rulesOff = List.unmodifiable(rulesOff),
        errors = List.unmodifiable(errors);
@@ -60,4 +61,10 @@ final class ResultConfiguration {
 
   /// Every configuration error. When there is one, nothing is judged.
   final List<ResultConfigurationError> errors;
+
+  /// Whether the configuration is in error because the packages of the
+  /// project are not fetched (see [packagesNotFetched] of the engine), so
+  /// that what is to be done is to fetch them. The result schema does not
+  /// carry it; the console reporter says it.
+  final bool packagesNotFetched;
 }

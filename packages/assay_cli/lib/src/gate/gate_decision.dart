@@ -78,6 +78,7 @@ GateOutcome decideGate(GateInput input) {
         rulesOn: configuration.rulesOn,
         rulesOff: configuration.rulesOff,
         errors: parts.configurationErrors,
+        packagesNotFetched: input.packagesNotFetched,
       ),
       files: judged.files,
       compileErrors: judged.compileErrors,

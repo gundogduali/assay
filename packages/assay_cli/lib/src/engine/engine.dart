@@ -162,6 +162,7 @@ final class Engine {
         ),
       ...otherConfigurationErrors,
     ],
+    packagesNotFetched: packagesNotFetched(project, configuration),
   );
 
   /// The pass of the rules that [configuration], the configuration of
@@ -341,3 +342,23 @@ final class RulePass {
     return (found: found, failed: failed);
   }
 }
+
+/// Whether [configuration], the configuration of [project], is in error
+/// because the packages of the project are not fetched: an options file
+/// it includes cannot be read, or cannot be compared with the preset it is
+/// the development variant of, and the project has no package
+/// `assay_lints`, which holds the presets, among its packages. That is so
+/// where the project has no package configuration, as after `flutter
+/// clean` and in a fresh checkout, and where the package configuration is
+/// older than the adoption of the preset.
+bool packagesNotFetched(Project project, Configuration configuration) =>
+    configuration.errors.any(
+      (error) => _whereAPackageIsMissing.contains(error.kind),
+    ) &&
+    project.pathOf(Preset.core.address) == null;
+
+/// The configuration errors a package that cannot be resolved leads to.
+const Set<ConfigurationErrorKind> _whereAPackageIsMissing = {
+  ConfigurationErrorKind.invalidInclude,
+  ConfigurationErrorKind.presetNotComparable,
+};
