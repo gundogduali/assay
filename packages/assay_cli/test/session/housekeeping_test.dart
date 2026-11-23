@@ -5,6 +5,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/compiled_programs.dart';
 import '../support/fixtures.dart';
 import '../support/throwaway_repository.dart';
 
@@ -98,16 +99,17 @@ Map<String, List<int>> _contents(String root) => {
       },
 };
 
-/// Starts a program of the test support named [program] with [arguments],
-/// and waits until it has created the file [ready]. It is killed when the
-/// test is over, should it still run.
+/// Starts a program of the test support named [program], as [compiled]
+/// compiled it, with [arguments], and waits until it has created the file
+/// [ready]. It is killed when the test is over, should it still run.
 Future<Process> _started(
   String program,
   List<String> arguments, {
   required String ready,
+  required CompiledPrograms compiled,
 }) async {
   final process = await Process.start(Platform.resolvedExecutable, [
-    p.join('test', 'support', program),
+    await compiled.kernelOf('test/support/$program'),
     ...arguments,
   ], workingDirectory: packageRoot());
   addTearDown(process.kill);
@@ -123,6 +125,8 @@ Future<Process> _started(
 }
 
 void main() {
+  final programs = CompiledPrograms();
+
   group('housekeeping, in a project,', () {
     test('keeps a session of whose files the file system does not say '
         'when they were last modified', () {
@@ -311,13 +315,12 @@ void main() {
       final files = _session(root, 'held', written: _old);
       final go = File(p.join(signals, 'go'));
       addTearDown(go.createSync);
-      final holder = await _started('session_lock_holder.dart', [
-        root,
-        'held',
-        'write',
-        p.join(signals, 'ready'),
-        go.path,
-      ], ready: p.join(signals, 'ready'));
+      final holder = await _started(
+        'session_lock_holder.dart',
+        [root, 'held', 'write', p.join(signals, 'ready'), go.path],
+        ready: p.join(signals, 'ready'),
+        compiled: programs,
+      );
       // The command opened the lock, which marked it as modified. Old
       // again, nothing but the lock that is held keeps the session.
       _age(root, files, _old);
@@ -349,21 +352,18 @@ void main() {
       final go = File(signal('go'));
       addTearDown(go.createSync);
       File(signal('at-once')).createSync();
-      final remover = await _started('session_lock_holder.dart', [
-        root,
-        'over',
-        'remove',
-        signal('removing'),
-        go.path,
-      ], ready: signal('removing'));
-      final writer = await _started('session_store_writer.dart', [
-        root,
-        'over',
-        'late',
-        '1',
-        signal('writing'),
-        signal('at-once'),
-      ], ready: signal('writing'));
+      final remover = await _started(
+        'session_lock_holder.dart',
+        [root, 'over', 'remove', signal('removing'), go.path],
+        ready: signal('removing'),
+        compiled: programs,
+      );
+      final writer = await _started(
+        'session_store_writer.dart',
+        [root, 'over', 'late', '1', signal('writing'), signal('at-once')],
+        ready: signal('writing'),
+        compiled: programs,
+      );
       // Time for the writer to open the lock and to wait for it.
       await Future<void>.delayed(const Duration(milliseconds: 500));
 

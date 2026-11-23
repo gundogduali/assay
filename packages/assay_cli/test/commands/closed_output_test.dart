@@ -1,9 +1,9 @@
-/// The real program, started from source, when what reads its standard
-/// output is gone, or standard output is closed: a shell runs it with a
-/// pipe to a program that reads nothing, or reads one line.
+/// The real program, compiled from its source once for the tests of this
+/// file, when what reads its standard output is gone, or standard output
+/// is closed: a shell runs it with a pipe to a program that reads nothing,
+/// or reads one line.
 ///
-/// Each test starts the Dart program once or twice, which compiles the
-/// command-line program from source each time.
+/// Each test starts the Dart program once or twice.
 @TestOn('!windows')
 @Tags(['processes'])
 library;
@@ -13,7 +13,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import '../support/fixtures.dart';
+import '../support/compiled_programs.dart';
 import '../support/gate_runs.dart';
 import '../support/temporary_project.dart';
 
@@ -35,12 +35,16 @@ Future<String> _violatingProject() => temporaryProject({
   ].join('\n'),
 });
 
-/// Runs the program with [arguments] in [root], through a shell that puts
-/// [behind] behind the command: a pipe into another program, or what
-/// closes standard output. Gives the exit code of the program itself, what
+/// The command-line program, compiled for the tests of this file.
+const _program = 'bin/assay.dart';
+
+/// Runs the kernel file [program] of the command-line program with
+/// [arguments] in [root], through a shell that puts [behind] behind the
+/// command: a pipe into another program, or what closes standard output. Gives the exit code of the program itself, what
 /// it wrote on standard error, and what the shell wrote on standard
 /// output: what the other program let through.
 Future<({int exitCode, String err, String out})> _run(
+  String program,
   String root,
   List<String> arguments, {
   required String behind,
@@ -62,7 +66,7 @@ Future<({int exitCode, String err, String out})> _run(
     workingDirectory: root,
     environment: {
       'DART': Platform.resolvedExecutable,
-      'ASSAY': p.join(packageRoot(), 'bin', 'assay.dart'),
+      'ASSAY': program,
       'ERR': err.path,
     },
   );
@@ -74,6 +78,14 @@ Future<({int exitCode, String err, String out})> _run(
 }
 
 void main() {
+  final programs = CompiledPrograms();
+  Future<({int exitCode, String err, String out})> runBehind(
+    String root,
+    List<String> arguments, {
+    required String behind,
+  }) async =>
+      _run(await programs.kernelOf(_program), root, arguments, behind: behind);
+
   group('the program, when what reads its standard output has gone before '
       'it writes,', () {
     test('ends with the exit code of its command and writes nothing on '
@@ -87,11 +99,11 @@ void main() {
       });
 
       final runs = [
-        (await _run(clean, ['--help'], behind: '| true'), 0),
-        (await _run(clean, ['check'], behind: '| true'), 0),
-        (await _run(failing, ['check'], behind: '| true'), 1),
+        (await runBehind(clean, ['--help'], behind: '| true'), 0),
+        (await runBehind(clean, ['check'], behind: '| true'), 0),
+        (await runBehind(failing, ['check'], behind: '| true'), 1),
         (
-          await _run(failing, [
+          await runBehind(failing, [
             'check',
             '--reporter',
             'json',
@@ -110,8 +122,10 @@ void main() {
         'listing, and when standard output is closed', () async {
       final failing = await _violatingProject();
 
-      final oneLine = await _run(failing, ['check'], behind: '| head -n 1');
-      final closed = await _run(failing, ['check'], behind: '>&-');
+      final oneLine = await runBehind(failing, [
+        'check',
+      ], behind: '| head -n 1');
+      final closed = await runBehind(failing, ['check'], behind: '>&-');
 
       expect(oneLine.out, startsWith('assay check * core'));
       expect(oneLine.exitCode, 1, reason: oneLine.err);
@@ -127,7 +141,7 @@ void main() {
         'that could not run', () async {
       final root = await temporaryProject({'pubspec.yaml': _pubspec});
 
-      final run = await _run(root, [
+      final run = await runBehind(root, [
         'init',
         '--agent',
         'claude-code',
@@ -150,7 +164,7 @@ void main() {
         final root = await temporaryProject({'pubspec.yaml': _pubspec});
         await runProgram(root, ['init']);
 
-        final again = await _run(root, ['init'], behind: '| true');
+        final again = await runBehind(root, ['init'], behind: '| true');
 
         expect(again.exitCode, 0, reason: again.err);
         expect(again.err, isEmpty);

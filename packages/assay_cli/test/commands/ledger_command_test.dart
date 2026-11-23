@@ -12,6 +12,7 @@ import 'package:test/test.dart';
 
 import '../support/baseline_project.dart' show ProgramOutcome;
 import '../support/baselines.dart';
+import '../support/compiled_programs.dart';
 import '../support/fixtures.dart';
 import '../support/throwaway_repository.dart';
 
@@ -127,6 +128,8 @@ void _expectSilent(ProgramOutcome run) {
 }
 
 void main() {
+  final programs = CompiledPrograms();
+
   group('ledger record --agent claude-code, in a project in no '
       'repository,', () {
     test('records an edit in the session ledger of the session the hook '
@@ -478,17 +481,15 @@ void main() {
       for (var hook = 0; hook < hooks; hook++) {
         writeFile(root, file(hook), 'int a = $hook;\n');
       }
+      final recorderProgram = await programs.kernelOf(
+        'test/support/ledger_recorder.dart',
+      );
 
       final started = [
         for (var hook = 0; hook < hooks; hook++)
           await Process.start(
             Platform.resolvedExecutable,
-            [
-              p.join('test', 'support', 'ledger_recorder.dart'),
-              root,
-              ready(hook),
-              go,
-            ],
+            [recorderProgram, root, ready(hook), go],
             workingDirectory: packageRoot(),
             environment: hermeticEnvironment,
             includeParentEnvironment: false,

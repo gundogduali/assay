@@ -7,6 +7,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/compiled_programs.dart';
 import '../support/configuration_marks.dart';
 import '../support/fixtures.dart';
 import '../support/throwaway_repository.dart';
@@ -41,6 +42,8 @@ List<String> _filesBelow(String root) => [
 ].where((file) => !file.startsWith('.git/')).toList()..sort();
 
 void main() {
+  final programs = CompiledPrograms();
+
   group('observing a session', () {
     test('records when it was first observed and, in a repository, the '
         'session base: the commit that is checked out', () {
@@ -205,13 +208,16 @@ void main() {
       String ready(int observer) => p.join(signals, 'ready-$observer');
       final go = p.join(signals, 'go');
 
+      final observerProgram = await programs.kernelOf(
+        'test/support/session_observer.dart',
+      );
       var running = observers;
       final runs = Future.wait([
         for (var observer = 0; observer < observers; observer++)
           Process.run(
             Platform.resolvedExecutable,
             [
-              p.join('test', 'support', 'session_observer.dart'),
+              observerProgram,
               repository.root,
               'session-1',
               _first.add(Duration(minutes: observer)).toIso8601String(),

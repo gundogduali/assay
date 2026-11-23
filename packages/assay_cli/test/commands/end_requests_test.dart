@@ -1,4 +1,5 @@
-/// The real program, started from source, when the operating system asks
+/// The real program, compiled from its source once for the tests of this
+/// file, when the operating system asks
 /// it to end before its command has: on an interrupt, which is what
 /// Ctrl-C sends, and on the request to terminate.
 library;
@@ -8,11 +9,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:assay_cli/assay_cli.dart';
-import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/compiled_programs.dart';
 import '../support/fixture_copy.dart';
-import '../support/fixtures.dart';
 import '../support/temporary_project.dart';
 
 /// The two requests, each with the exit code of a program it ended: 128
@@ -65,7 +65,7 @@ Future<String> _projectThatTakesLong() => temporaryProject({
     ].join('\n'),
 });
 
-/// The program, started from source, and what it writes.
+/// The program, started from its kernel file, and what it writes.
 final class _Started {
   _Started._(this._process) {
     _process.stdout.transform(utf8.decoder).listen(_out.write);
@@ -75,14 +75,18 @@ final class _Started {
     });
   }
 
-  /// Starts the program with [arguments] in [root].
-  static Future<_Started> start(String root, List<String> arguments) async =>
-      _Started._(
-        await Process.start(Platform.resolvedExecutable, [
-          p.join(packageRoot(), 'bin', 'assay.dart'),
-          ...arguments,
-        ], workingDirectory: root),
-      );
+  /// Starts the program, the kernel file [program], with [arguments] in
+  /// [root].
+  static Future<_Started> start(
+    String program,
+    String root,
+    List<String> arguments,
+  ) async => _Started._(
+    await Process.start(Platform.resolvedExecutable, [
+      program,
+      ...arguments,
+    ], workingDirectory: root),
+  );
 
   final Process _process;
   final _out = StringBuffer();
@@ -144,6 +148,9 @@ Future<bool> _isGoneSoon(int pid) async {
 }
 
 void main() {
+  final programs = CompiledPrograms();
+  Future<String> compiledProgram() => programs.kernelOf('bin/assay.dart');
+
   group('the program, asked to end while it judges with its own '
       'engine,', () {
     test(
@@ -153,7 +160,7 @@ void main() {
         final root = await _projectThatTakesLong();
 
         for (final (signal, exitCode) in _requests) {
-          final program = await _Started.start(root, [
+          final program = await _Started.start(await compiledProgram(), root, [
             'check',
             '--reporter',
             'json',
@@ -188,7 +195,7 @@ void main() {
         final root = await copyOfFixture('gate_project');
 
         for (final (signal, exitCode) in _requests) {
-          final program = await _Started.start(root, [
+          final program = await _Started.start(await compiledProgram(), root, [
             'gate',
             '--reporter',
             'json',

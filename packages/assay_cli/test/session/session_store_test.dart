@@ -7,6 +7,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/compiled_programs.dart';
 import '../support/fixtures.dart';
 import '../support/json_values.dart';
 
@@ -26,6 +27,8 @@ List<String> _filesBelow(String root) => [
 ]..sort();
 
 void main() {
+  final programs = CompiledPrograms();
+
   group('the per-session store', () {
     test('gives back what was written for a session, to another command '
         'as well', () {
@@ -233,10 +236,13 @@ void main() {
       final go = p.join(signals, 'go');
 
       var running = writers.length;
+      final writerProgram = await programs.kernelOf(
+        'test/support/session_store_writer.dart',
+      );
       final runs = Future.wait([
         for (final writer in writers)
           Process.run(Platform.resolvedExecutable, [
-            p.join('test', 'support', 'session_store_writer.dart'),
+            writerProgram,
             root,
             'session-1',
             writer,
