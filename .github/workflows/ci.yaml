@@ -40,8 +40,9 @@ jobs:
     # tests that start the standard analysis command and the plugin.
     timeout-minutes: 60
     env:
-      # Empty where the repository has no such secret.
-      ASSAY_PROVENANCE_TERMS: ${{ secrets.ASSAY_PROVENANCE_TERMS }}
+      # Whether the repository has the secret, and not the secret itself,
+      # which only the step that needs it is given.
+      HAS_PROVENANCE_TERMS: ${{ secrets.ASSAY_PROVENANCE_TERMS != '' }}
     strategy:
       # A failure on one SDK says nothing about the other: both legs finish.
       fail-fast: false
@@ -68,8 +69,10 @@ jobs:
           sdk: ${{ matrix.sdk }}
       - name: Run the leg
         run: dart tool/leg.dart ${{ matrix.leg-arguments }}
-      # A secret cannot be named in the condition of a step; the variable
-      # that holds it can.
+      # A secret cannot be named in the condition of a step; a variable of
+      # the job can.
       - name: Check the provenance
-        if: ${{ !cancelled() && matrix.sdk == '3.11' && env.ASSAY_PROVENANCE_TERMS != '' }}
+        if: ${{ !cancelled() && matrix.sdk == '3.11' && env.HAS_PROVENANCE_TERMS == 'true' }}
+        env:
+          ASSAY_PROVENANCE_TERMS: ${{ secrets.ASSAY_PROVENANCE_TERMS }}
         run: dart tool/release_checks.dart --provenance-only --history
