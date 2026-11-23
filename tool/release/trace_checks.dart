@@ -3,7 +3,8 @@
 /// and the layout in which the presets were in the package of the plugin
 /// and a project depended on that package.
 ///
-/// The patterns are written so that no line of this file matches them.
+/// The patterns are written so that no line of this file matches them, nor
+/// its string literals joined.
 library;
 
 import 'package:yaml/yaml.dart';
@@ -28,13 +29,47 @@ final oldPresetAddressPattern = RegExp(
 typedef Place = ({String file, int line, int column});
 
 /// Every place in [text], the content of [file], where [pattern] matches.
+/// In a Dart file, string literals that stand next to each other are read
+/// as the one string they make, so that a text split over them is found,
+/// at the place where it starts.
 List<Place> placesOf(RegExp pattern, String file, String text) {
-  final lines = text.split('\n');
+  final (joined, origins) = file.endsWith('.dart')
+      ? _withAdjacentLiteralsJoined(text)
+      : (text, null);
   return [
-    for (final (index, line) in lines.indexed)
-      for (final match in pattern.allMatches(line))
-        (file: file, line: index + 1, column: match.start + 1),
+    for (final match in pattern.allMatches(joined))
+      _placeAt(file, text, origins?[match.start] ?? match.start),
   ];
+}
+
+/// The place of [offset] in [text], the content of [file].
+Place _placeAt(String file, String text, int offset) {
+  final before = text.substring(0, offset);
+  return (
+    file: file,
+    line: '\n'.allMatches(before).length + 1,
+    column: offset - before.lastIndexOf('\n'),
+  );
+}
+
+/// Where a string literal ends and the next begins with the same quote,
+/// with only white space between them.
+final _joint = RegExp(r'''(['"])\s+r?\1''');
+
+/// [text] with each joint of adjacent string literals taken out, and for
+/// each of its characters the offset in [text] it comes from.
+(String, List<int>) _withAdjacentLiteralsJoined(String text) {
+  final joined = StringBuffer();
+  final origins = <int>[];
+  var from = 0;
+  for (final joint in _joint.allMatches(text)) {
+    joined.write(text.substring(from, joint.start));
+    origins.addAll([for (var i = from; i < joint.start; i++) i]);
+    from = joint.end;
+  }
+  joined.write(text.substring(from));
+  origins.addAll([for (var i = from; i < text.length; i++) i]);
+  return ('$joined', origins);
 }
 
 /// What is wrong with the pubspec [pubspec] of a project or an example at
