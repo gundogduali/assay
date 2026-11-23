@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:assay_cli/src/baseline/baseline.dart';
+import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/baseline/baseline_matching.dart';
+import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_file.dart';
@@ -50,4 +54,55 @@ Iterable<String> filesGoneFrom(
   }
 
   return {for (final entry in baseline.entries) entry.file}.where(isGone);
+}
+
+/// What removing the entries that no longer match made of a baseline file:
+/// the baseline the entries were removed from, what is left of it, the
+/// violations of the run that it knows, and what to tell the person when
+/// the file could not be written, in which case all of it is left.
+typedef ShrunkBaseline = ({
+  Baseline held,
+  Baseline left,
+  Set<Fingerprint> known,
+  String? failure,
+});
+
+/// Removes from [file] the entries that no longer match for [run]: the
+/// baseline shrinks by itself as a command judges.
+///
+/// They are removed from the baseline as the file holds it at that moment,
+/// which is read again for it under the lock of the file: what another run
+/// added to the file while this one judged stays, and is matched like the
+/// rest. [baseline] is what the file held when the run began, and what is
+/// taken where the file is there no longer.
+ShrunkBaseline removeNoLongerMatching(
+  BaselineFile file,
+  Baseline baseline,
+  BaselineRun run,
+) {
+  var held = baseline;
+  var match = matchBaseline(baseline, run);
+  String? failure;
+  Baseline? left;
+  try {
+    left = file.update((now) {
+      if (now == null) return null;
+      held = now;
+      match = matchBaseline(now, run);
+      final shrunk = now.without(match.noLongerMatching);
+      return shrunk.size == now.size ? null : shrunk;
+    });
+  } on FileSystemException catch (exception) {
+    failure = baselineNotWritten(exception);
+  } on BaselineException catch (exception) {
+    failure =
+        'assay could not write the baseline to `${Baseline.fileName}`: '
+        '${exception.message}';
+  }
+  return (
+    held: held,
+    left: failure == null ? left ?? held : held,
+    known: match.known,
+    failure: failure,
+  );
 }

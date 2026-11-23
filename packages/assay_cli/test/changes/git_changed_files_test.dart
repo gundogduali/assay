@@ -117,6 +117,28 @@ void main() {
       ]);
     });
 
+    test('do not count as deleted what is new and no file: a link to a '
+        'directory and a repository nested in the project were never '
+        'files, and a file in whose place there is a directory now was '
+        'one', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/untouched.dart', 'int same = 1;\n')
+        ..write('lib/replaced.dart', 'int gone = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('vendor/nested/file.txt', 'In a repository of its own\n')
+        ..git(['init', '--quiet'], directory: 'vendor/nested')
+        ..delete('lib/replaced.dart')
+        ..write('lib/replaced.dart/inside.dart', 'int inside = 1;\n');
+      Link(p.join(repository.root, 'linked')).createSync('lib');
+      Link(p.join(repository.root, 'dangling')).createSync('nowhere');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.changedFiles(), ['lib/replaced.dart/inside.dart']);
+      expect(source.deletedFiles(), ['lib/replaced.dart']);
+    }, testOn: '!windows');
+
     test('do not have a file among them that was written again as it '
         'was, or that only became executable', () {
       final repository = ThrowawayRepository.create()
@@ -162,6 +184,204 @@ void main() {
       final source = _sourceOf(p.join(repository.root, 'app'), base: base);
 
       expect(source.changedFiles(), ['lib/modified.dart', 'lib/new.dart']);
+    });
+  });
+
+  group('the changed files from git, of a session whose ignored files are '
+      'known,', () {
+    /// The source for a session first observed now in [repository], with
+    /// what git ignores at this moment as its ignored files.
+    GitChangedFiles observedNow(
+      ThrowawayRepository repository, {
+      bool Function(String file)? isSource,
+    }) {
+      final base = SessionBase.commit(repository.currentCommit);
+      final then = IgnoredFiles(
+        _sourceOf(
+          repository.root,
+          base: base,
+        ).ignoredDartFiles(isSource: isSource),
+      );
+      final source = GitChangedFiles.of(
+        repository.root,
+        base: base,
+        git: hermeticGit,
+        standing: StandingIgnores(then, isSource: isSource ?? (_) => true),
+      );
+      return source ?? fail('`${repository.root}` is in no repository.');
+    }
+
+    test('have a Dart file among them that an ignore file hides since the '
+        'session was first observed, whichever ignore file it is', () {
+      final repository = ThrowawayRepository.create()
+        ..write('.gitignore', 'build/\n')
+        ..write('lib/untouched.dart', 'int same = 1;\n')
+        ..commit();
+      final source = observedNow(repository);
+      repository
+        ..write('lib/by_the_project.dart', 'int hidden = 1;\n')
+        ..write('lib/by_the_person.dart', 'int hidden = 2;\n')
+        ..write('lib/nested/by_a_directory.dart', 'int hidden = 3;\n')
+        ..write('lib/nested/.gitignore', 'by_a_directory.dart\n')
+        ..write('notes.txt', 'hidden, and no Dart file\n')
+        ..write('.gitignore', 'build/\nlib/by_the_project.dart\nnotes.txt\n')
+        ..write('.git/info/exclude', 'lib/by_the_person.dart\n');
+
+      expect(source.changedFiles(), [
+        '.gitignore',
+        'lib/by_the_person.dart',
+        'lib/by_the_project.dart',
+        'lib/nested/.gitignore',
+        'lib/nested/by_a_directory.dart',
+      ]);
+      expect(
+        source.beforeStateOf('lib/by_the_person.dart'),
+        const NoBeforeState(),
+      );
+    });
+
+    test('do not have a file among them that git ignored already when the '
+        'session was first observed, also when it was written since: the '
+        'ignores of the project keep working', () {
+      final repository = ThrowawayRepository.create()
+        ..write('.gitignore', 'build/\n*.g.dart\n')
+        ..write('lib/model.dart', 'int same = 1;\n')
+        ..write('lib/model.g.dart', 'int generated = 1;\n')
+        ..write('build/output.dart', 'int built = 1;\n')
+        ..commit();
+      final source = observedNow(repository);
+      repository
+        ..write('lib/model.g.dart', 'int generated = 2;\n')
+        ..write('build/output.dart', 'int built = 2;\n');
+
+      expect(source.changedFiles(), isEmpty);
+      expect(source.deletedFiles(), isEmpty);
+    });
+
+    test('have a file among them that was ignored when the session was '
+        'first observed and is tracked or untracked now', () {
+      final repository = ThrowawayRepository.create()
+        ..write('.gitignore', '*.g.dart\n')
+        ..write('lib/model.g.dart', 'int generated = 1;\n')
+        ..write('lib/other.g.dart', 'int generated = 2;\n')
+        ..commit();
+      final source = observedNow(repository);
+      repository
+        ..write('.gitignore', 'lib/other.g.dart\n')
+        ..write('lib/model.g.dart', 'int generated = 3;\n');
+
+      expect(source.changedFiles(), ['.gitignore', 'lib/model.g.dart']);
+    });
+
+    test('keep and look for the files that are source of the project '
+        'only: a file elsewhere that git ignores is none of them', () {
+      final repository = ThrowawayRepository.create()
+        ..write('.gitignore', '.dart_tool/\n*.g.dart\n')
+        ..write('lib/model.g.dart', 'int generated = 1;\n')
+        ..write('.dart_tool/build/entrypoint.dart', 'void main() {}\n')
+        ..commit();
+      bool isSource(String file) =>
+          !file.startsWith('.dart_tool/') && !file.endsWith('.g.dart');
+
+      final source = observedNow(repository, isSource: isSource);
+      repository
+        ..write('.dart_tool/build/other.dart', 'void main() {}\n')
+        ..write('lib/other.g.dart', 'int generated = 2;\n')
+        ..write('lib/hidden.dart', 'int hidden = 1;\n')
+        ..write('.git/info/exclude', 'lib/hidden.dart\n');
+
+      expect(_sourceOf(repository.root).ignoredDartFiles(isSource: isSource), [
+        'lib/hidden.dart',
+      ]);
+      expect(source.changedFiles(), ['lib/hidden.dart']);
+    });
+
+    test('are named from the project root where the project is below the '
+        'root of the repository', () {
+      final repository = ThrowawayRepository.create()
+        ..write('app/lib/untouched.dart', 'int same = 1;\n')
+        ..write('other/lib/elsewhere.dart', 'int same = 2;\n');
+      final base = SessionBase.commit(repository.commit());
+      final root = p.join(repository.root, 'app');
+      GitChangedFiles sourceWith(IgnoredFiles then) =>
+          GitChangedFiles.of(
+            root,
+            base: base,
+            git: hermeticGit,
+            standing: StandingIgnores(then, isSource: (_) => true),
+          ) ??
+          fail('`$root` is in no repository.');
+      repository
+        ..write('app/lib/hidden.dart', 'int hidden = 1;\n')
+        ..write('other/lib/hidden.dart', 'int hidden = 2;\n')
+        ..write('.git/info/exclude', 'hidden.dart\n');
+
+      expect(sourceWith(IgnoredFiles(const [])).changedFiles(), [
+        'lib/hidden.dart',
+      ]);
+      expect(
+        sourceWith(IgnoredFiles(const ['lib/hidden.dart'])).changedFiles(),
+        isEmpty,
+      );
+    });
+
+    test('have a file among them whose entry of the index is marked so '
+        'that git does not look at it, when its content differs from the '
+        'session base, and not when it is as it was', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/assumed.dart', 'int before = 1;\n')
+        ..write('lib/skipped.dart', 'int before = 2;\n')
+        ..write('lib/assumed_and_same.dart', 'int same = 3;\n')
+        ..write('lib/skipped_and_gone.dart', 'int same = 4;\n')
+        ..write('lib/untouched.dart', 'int same = 5;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('lib/assumed.dart', 'int after = 1;\n')
+        ..write('lib/skipped.dart', 'int after = 2;\n')
+        ..write('lib/staged.dart', 'int added = 6;\n')
+        ..git(['add', 'lib/staged.dart'])
+        ..write('lib/staged.dart', 'int added = 7;\n')
+        ..git([
+          'update-index',
+          '--assume-unchanged',
+          'lib/assumed.dart',
+          'lib/assumed_and_same.dart',
+          'lib/staged.dart',
+        ])
+        ..git([
+          'update-index',
+          '--skip-worktree',
+          'lib/skipped.dart',
+          'lib/skipped_and_gone.dart',
+        ])
+        ..delete('lib/skipped_and_gone.dart');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.changedFiles(), [
+        'lib/assumed.dart',
+        'lib/skipped.dart',
+        'lib/staged.dart',
+      ]);
+      // A checkout of a part of the repository marks the files it leaves
+      // out in this way, and none of them was deleted.
+      expect(source.deletedFiles(), isEmpty);
+    });
+
+    test('still do not have a marked file among them that a commit of the '
+        'session changed and that is written back as it was', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/back_again.dart', 'int same = 1;\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('lib/back_again.dart', 'int different = 2;\n')
+        ..commit('A commit of the agent')
+        ..git(['update-index', '--assume-unchanged', 'lib/back_again.dart'])
+        ..write('lib/back_again.dart', 'int same = 1;\n');
+
+      final source = _sourceOf(repository.root, base: base);
+
+      expect(source.changedFiles(), isEmpty);
     });
   });
 
@@ -418,14 +638,65 @@ void main() {
       );
     });
 
-    test('is not known for a file outside the project, such as the preset '
-        'of a package: git holds nothing of it', () {
+    test('is the file at the session base for a file above the project '
+        'that the repository holds, by its path from the project root: a '
+        'project below the root of the repository can read its '
+        'configuration from the options file of the whole repository', () {
       final repository = ThrowawayRepository.create()
-        ..write('analysis_options.yaml', 'include: shared.yaml\n')
-        ..commit();
+        ..write('analysis_options.yaml', 'assay:\n  exclude: []\n')
+        ..write('packages/shared/lib/all.yaml', 'assay:\n  exclude: [a]\n')
+        ..write('packages/app/analysis_options.yaml', 'include: ../../x\n');
+      final base = SessionBase.commit(repository.commit());
+      repository
+        ..write('analysis_options.yaml', 'assay:\n  exclude: [lib/**]\n')
+        ..commit('A commit of the agent')
+        ..delete('packages/shared/lib/all.yaml')
+        ..write('added.yaml', 'assay:\n  exclude: [b]\n');
+      final root = p.join(repository.root, 'packages', 'app');
+      Uri addressOf(String file) => p.toUri(p.normalize(p.join(root, file)));
+      BeforeState before(String file) => _sourceOf(
+        root,
+        base: base,
+      ).optionsFileBefore(addressOf(file), file: file);
 
       expect(
-        _sourceOf(repository.root).optionsFileBefore(
+        before('../../analysis_options.yaml'),
+        const BeforeText('assay:\n  exclude: []\n'),
+      );
+      expect(
+        before('../shared/lib/all.yaml'),
+        const BeforeText('assay:\n  exclude: [a]\n'),
+      );
+      expect(
+        before('analysis_options.yaml'),
+        const BeforeText('include: ../../x\n'),
+      );
+      // What the repository did not hold then is taken as it is now: a
+      // file above the project that git does not track is not the
+      // project's to account for.
+      expect(before('../../added.yaml'), const UnknownBeforeState());
+    });
+
+    test('is not known for a file outside the repository, and for one that '
+        'is no file anywhere, such as the preset of a package the project '
+        'does not have: git holds nothing of either', () {
+      final outer = temporaryDirectory();
+      writeFile(outer, 'shared.yaml', 'assay:\n  exclude: []\n');
+      Directory(p.join(outer, 'repository')).createSync();
+      final repository = ThrowawayRepository.at(p.join(outer, 'repository'))
+        ..write('app/analysis_options.yaml', 'include: ../../shared.yaml\n')
+        ..commit();
+      final source = _sourceOf(p.join(repository.root, 'app'));
+
+      expect(
+        source.optionsFileBefore(
+          p.toUri(p.join(outer, 'shared.yaml')),
+          file: '../../shared.yaml',
+        ),
+        const UnknownBeforeState(),
+      );
+      expect(
+        source.optionsFileBefore(
           Uri.parse('package:assay_lints/core.yaml'),
           file: null,
         ),

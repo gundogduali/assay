@@ -322,5 +322,19 @@ plugins:
       expect(_refused('include: >\n  a.yaml\n'), reason);
       expect(_refused('include:\n  - >-\n    a.yaml\n'), reason);
     });
+
+    test('an include that is an alias of an address written elsewhere in '
+        'the file, before the key or after an anchor of its own', () {
+      const reason =
+          'its `include:` is written in a form that cannot be changed '
+          'without the risk of losing content';
+
+      expect(_refused('base: &x other.yaml\ninclude: *x\n'), reason);
+      expect(_refused('base: &x [a.yaml]\ninclude: *x\n'), reason);
+      expect(
+        _refused('base: &x package:assay_lints/core.yaml\ninclude: *x\n'),
+        reason,
+      );
+    });
   });
 }

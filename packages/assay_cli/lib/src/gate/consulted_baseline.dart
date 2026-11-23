@@ -1,10 +1,8 @@
-import 'dart:io';
-
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/baseline/baseline_matching.dart';
+import 'package:assay_cli/src/baseline/baseline_run.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
-import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
@@ -25,13 +23,16 @@ final class ConsultedBaseline {
     required this.failure,
   });
 
-  /// Consults [baseline], which [file] holds, for the run of the gate that
-  /// [run] describes.
+  /// Consults the baseline that [file] holds for the run of the gate that
+  /// [run] describes. [baseline] is what the file held when the run began.
   ///
   /// The entries that no longer match are removed from the file: the run
   /// speaks for the entry of a file it judged, and a file that is in the
-  /// project no longer is gone. When the file cannot be written, nothing
-  /// was removed, and the run says why.
+  /// project no longer is gone. They are removed from the baseline as the
+  /// file holds it at that moment, which is read again for it: what was
+  /// added to the file while the run judged stays, and is consulted like
+  /// the rest. When the file cannot be written, nothing was removed, and
+  /// the run says why.
   ///
   /// [grownSince] is what the baseline was before, and the commit it was
   /// read at where it was read at one. What the baseline holds now and did
@@ -44,35 +45,25 @@ final class ConsultedBaseline {
     BaselineRun run, {
     required BaselineBefore? grownSince,
   }) {
-    final match = matchBaseline(baseline, run);
-    // The baseline shrinks by itself: what no longer matches goes as the
-    // gate runs.
-    final shrunk = baseline.without(match.noLongerMatching);
-    String? failure;
-    if (shrunk.size != baseline.size) {
-      try {
-        file.write(shrunk);
-      } on FileSystemException catch (exception) {
-        failure =
-            'assay could not write the baseline to `${Baseline.fileName}`: '
-            '${fileErrorText(exception)}.';
-      }
-    }
-    final left = failure == null ? shrunk : baseline;
+    final (:held, :left, :known, :failure) = removeNoLongerMatching(
+      file,
+      baseline,
+      run,
+    );
     final before = switch (grownSince?.before) {
       NoBeforeState() => Baseline.empty,
       BeforeText(:final text) => _baselineIn(text),
       _ => null,
     };
-    final held = before?.fingerprints;
+    final was = before?.fingerprints;
     return ConsultedBaseline._(
       left: left,
-      removed: baseline.size - left.size,
-      known: match.known,
+      removed: held.size - left.size,
+      known: known,
       grown: [
-        if (held != null)
+        if (was != null)
           for (final entry in left.entries)
-            if (!held.contains(entry.fingerprint)) entry,
+            if (!was.contains(entry.fingerprint)) entry,
       ],
       comparedWith: before == null ? null : grownSince?.commit,
       beforeIsKnown: before != null,

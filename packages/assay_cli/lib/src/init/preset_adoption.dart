@@ -256,6 +256,9 @@ final class _Edit {
   String? asListWith(YamlNode key, YamlNode value) {
     if (_spansLines(value)) return null;
     final (keyEnd, valueStart) = (key.span.end.offset, value.span.start.offset);
+    // An alias is read as what its anchor holds, which stands before the
+    // key: there is no address behind the key to make a list of.
+    if (valueStart < keyEnd) return null;
     final between = text.substring(keyEnd, valueStart);
     if (!RegExp(r'^[ \t]*:[ \t]+$').hasMatch(between)) return null;
     final lineStart = _lineStartBefore(key.span.start.offset);

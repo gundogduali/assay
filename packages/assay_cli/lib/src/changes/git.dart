@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/failure_text.dart';
 
-/// Git, run in one directory, whatever repository the environment names.
+/// Git, run in one directory, whatever repository the environment names
+/// and however it says that paths are to be read.
 final class Git {
   /// Creates the git that [program] runs, in the directory [_directory].
   Git(GitProgram program, this._directory)
@@ -12,7 +13,9 @@ final class Git {
       _environment = {
         for (final MapEntry(:key, :value)
             in (program.environment ?? Platform.environment).entries)
-          if (!_namesTheRepository.contains(key.toUpperCase())) key: value,
+          if (!_namesTheRepository.contains(key.toUpperCase()) &&
+              !_changesHowPathsAreRead.contains(key.toUpperCase()))
+            key: value,
       };
 
   Git._(this._executable, this._directory, this._environment);
@@ -33,6 +36,16 @@ final class Git {
     'GIT_ALTERNATE_OBJECT_DIRECTORIES',
     'GIT_COMMON_DIR',
     'GIT_PREFIX',
+  };
+
+  /// The variables of the environment that change how git reads a path it
+  /// is given: as it is, or as a pattern. Each call says itself how its
+  /// paths are meant.
+  static const _changesHowPathsAreRead = {
+    'GIT_LITERAL_PATHSPECS',
+    'GIT_GLOB_PATHSPECS',
+    'GIT_NOGLOB_PATHSPECS',
+    'GIT_ICASE_PATHSPECS',
   };
 
   final String _executable;

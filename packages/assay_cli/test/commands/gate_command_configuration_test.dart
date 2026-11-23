@@ -651,4 +651,39 @@ linter:
       );
     });
   });
+
+  group('gate --scope changed, in a project below the root of its '
+      'repository,', () {
+    test('lists what the change changed in an options file above the '
+        'project that the options file of the project includes: git holds '
+        'what that file was at the session base', () async {
+      final workspace = await temporaryProject({
+        '.gitignore': '.dart_tool/\n',
+        _options: adoptsCore,
+        'app/$_options': 'include: ../$_options\n',
+        'app/lib/clean.dart': 'int one() => 1;\n',
+      });
+      final root = p.join(workspace, 'app');
+      // The project has the packages of the directory above it.
+      writeFile(
+        root,
+        '.dart_tool/package_config.json',
+        fullReportOf(
+          workspace,
+          '.dart_tool/package_config.json',
+        ).replaceAll('"rootUri":"../"', '"rootUri":"../../"'),
+      );
+      final repository = ThrowawayRepository.at(workspace)..commit();
+      observe(root);
+      final before = await _gate(root);
+      repository.write(_options, _dynamicOff);
+
+      final run = await _gate(root);
+
+      expect(before.result?['configurationChanges'], isEmpty);
+      expect(run.err, isEmpty);
+      expect(run.exitCode, 0);
+      expect(run.result?['configurationChanges'], [_switchedOff]);
+    });
+  });
 }

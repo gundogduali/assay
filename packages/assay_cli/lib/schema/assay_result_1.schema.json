@@ -167,7 +167,7 @@
       }
     },
     "compileErrors": {
-      "description": "The compile errors of the files that are not judged. For a file that assay could not judge for another reason, the reason is the one entry of the file, at 1:1, under a code of assay's own that starts with `file_`.",
+      "description": "The compile errors of the files that are not judged. For a file that assay could not judge for another reason, each reason is an entry of the file, at 1:1, under a code of assay's own: `file_is_not_utf8`, `file_cannot_be_read`, `file_could_not_be_judged`, or `rule_failed` for a rule that failed while it judged the file, of which a file has one entry for each such rule.",
       "type": "array",
       "items": {
         "type": "object",

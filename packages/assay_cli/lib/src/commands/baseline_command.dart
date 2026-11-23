@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:args/command_runner.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/baseline/baseline_file.dart';
@@ -98,7 +100,7 @@ abstract class _BaselineSubcommand extends AssayCommand {
     final result = judged.merged();
     if (result.configuration.errors.isNotEmpty) {
       // Nothing was judged, so nothing is known of the baseline.
-      environment.out.write(reporter.report(result));
+      environment.out.writeAsItIs(reporter.report(result));
       return ExitCodes.configurationOrUsageError;
     }
     return conclude(
@@ -252,12 +254,18 @@ final class _UpdateCommand extends _BaselineSubcommand {
     BaselineFile file,
   ) {
     if (baseline == null && !_adds) return concludeWithoutBaseline(result);
-    final update = _updateOf(baseline, matchOf(baseline ?? Baseline.empty));
-    if (update.changed) {
-      if (writeBaseline(file, update.after) case final failure?) {
-        environment.err.writeln(failure);
-        return ExitCodes.couldNotRun;
-      }
+    final _Update update;
+    try {
+      update = _written(file, matchOf);
+    } on FileSystemException catch (exception) {
+      environment.err.writeln(baselineNotWritten(exception));
+      return ExitCodes.couldNotRun;
+    } on BaselineException catch (exception) {
+      environment.err.writeln(
+        'assay could not write the baseline to `${Baseline.fileName}`: '
+        '${exception.message}',
+      );
+      return ExitCodes.couldNotRun;
     }
     printBlocks([
       reporter.head(result),
@@ -273,6 +281,31 @@ final class _UpdateCommand extends _BaselineSubcommand {
       ),
     ]);
     return ExitCodes.pass;
+  }
+
+  /// Writes to [file] what the command makes of the baseline, and gives
+  /// what it made of it. [matchOf] says what a baseline says of what the
+  /// engines found.
+  ///
+  /// The baseline is the one [file] holds at this moment, which is read
+  /// again for it, and no other run of assay writes the file before the
+  /// new one is in place: what was added to the baseline while the engines
+  /// ran stays. A baseline file that is gone since then is not written
+  /// anew unless the command adds.
+  ///
+  /// Throws a [FileSystemException] when the file cannot be written, and a
+  /// [BaselineException] when it cannot be read as a baseline any more.
+  _Update _written(
+    BaselineFile file,
+    BaselineMatch Function(Baseline baseline) matchOf,
+  ) {
+    var update = _Update.none;
+    file.update((held) {
+      if (held == null && !_adds) return null;
+      update = _updateOf(held, matchOf(held ?? Baseline.empty));
+      return update.changed ? update.after : null;
+    });
+    return update;
   }
 
   /// What the command makes of [baseline], the baseline of the project or
@@ -302,6 +335,15 @@ final class _Update {
     required this.added,
     required this.created,
   });
+
+  /// What the command made of a baseline that is there no longer and that
+  /// it does not create: nothing.
+  static final none = _Update(
+    after: Baseline.empty,
+    removed: 0,
+    added: 0,
+    created: false,
+  );
 
   /// The baseline as the command leaves it.
   final Baseline after;

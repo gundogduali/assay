@@ -338,6 +338,128 @@ void main() {
       expect(hooksWiredIn(settings), isEmpty);
     });
 
+    test('takes a hook for wired whose command gives the program an '
+        'option before it names the agent', () {
+      String stop(String command) => jsonEncode({
+        'hooks': {
+          'Stop': [
+            {
+              'hooks': [
+                {'type': 'command', 'command': command},
+              ],
+            },
+          ],
+        },
+      });
+
+      for (final command in [
+        r'cd "$CLAUDE_PROJECT_DIR" && assay gate --color never --agent '
+            'claude-code',
+        'assay gate --scope changed --agent claude-code',
+        'assay gate --scope=changed --agent=claude-code',
+        'assay gate --color never --agent claude-code 2>> /tmp/gate.log',
+      ]) {
+        expect(hooksWiredIn(stop(command)), {
+          ClaudeCodeHook.turnEnd,
+        }, reason: command);
+      }
+      for (final command in [
+        // The agent is named to another command of the same line.
+        'assay gate --scope changed; other --agent claude-code',
+        'assay gate --scope changed && other --agent claude-code',
+        'assay gate --scope changed | other --agent claude-code',
+        'assay gate --color never --agent claude-code-next',
+        'assay gate --color never',
+      ]) {
+        expect(hooksWiredIn(stop(command)), isEmpty, reason: command);
+      }
+    });
+
+    test('takes the hook after each edit for wired only where it runs '
+        'after both tools that write a file, as Claude Code reads the '
+        'matcher of its group', () {
+      Set<ClaudeCodeHook> wiredUnder(List<Object?> matchers) => hooksWiredIn(
+        jsonEncode({
+          'hooks': {
+            'PostToolUse': [
+              for (final matcher in matchers)
+                {
+                  if (matcher != #none) 'matcher': matcher,
+                  'hooks': [
+                    {
+                      'type': 'command',
+                      'command': 'assay ledger record --agent claude-code',
+                    },
+                  ],
+                },
+            ],
+          },
+        }),
+      );
+
+      for (final matchers in [
+        ['Edit|Write'],
+        ['Write|Edit|NotebookEdit'],
+        ['Edit, Write'],
+        ['*'],
+        [''],
+        [#none],
+        // A matcher with any other character is a regular expression that
+        // matches anywhere in the name of the tool.
+        ['.*'],
+        [r'^(Edit|Write)$'],
+        ['Edit|Writ.'],
+        // Each tool in a group of its own.
+        ['Edit', 'Write'],
+      ]) {
+        expect(wiredUnder(matchers), {
+          ClaudeCodeHook.afterEdit,
+        }, reason: '$matchers');
+      }
+      for (final matchers in [
+        ['Bash'],
+        ['Edit'],
+        ['Write', 'Bash'],
+        ['edit|write'],
+        ['EditWrite'],
+        [r'^Edit$'],
+        ['Edit|Write('],
+        [3],
+      ]) {
+        expect(wiredUnder(matchers), isEmpty, reason: '$matchers');
+      }
+    });
+
+    test('adds the hook after each edit beside one that runs after another '
+        'tool only', () {
+      final wired = _wired(
+        jsonEncode({
+          'hooks': {
+            'PostToolUse': [
+              {
+                'matcher': 'Bash',
+                'hooks': [
+                  {
+                    'type': 'command',
+                    'command': 'assay ledger record --agent claude-code',
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+        wiredElsewhere: {ClaudeCodeHook.sessionStart, ClaudeCodeHook.turnEnd},
+      );
+
+      expect(wired.added, [ClaudeCodeHook.afterEdit]);
+      expect(
+        jsonObject(
+          (jsonDecode(wired.text) as Map<String, Object?>)['hooks'],
+        )['PostToolUse'],
+        hasLength(2),
+      );
+    });
+
     test('does not add a hook that the other settings file of the project '
         'wires', () {
       final wired = _wired(

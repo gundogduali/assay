@@ -1,6 +1,7 @@
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -50,6 +51,10 @@ final class JudgingCommand {
 /// Neither is a file judged that cannot be read, or that is not valid
 /// UTF-8: the analyzer would read it as empty, and the engine says why it
 /// is not judged where the compile errors stand.
+///
+/// A rule that throws while it judges a file does not end the run. The
+/// file is not judged, and the reason names the rule and what it threw;
+/// the other files are judged all the same.
 final class Engine {
   /// Creates an engine that judges with [rules].
   ///
@@ -309,20 +314,19 @@ final class _Judgement {
       _notJudged(file, errors);
       return;
     }
-    files.add(ResultFile(path: file, status: FileStatus.judged));
-
     final unit = ResolvedUnit.of(resolved);
+    final (:found, :failed) = _foundIn(unit, path, file);
+    if (failed.isNotEmpty) {
+      _notJudged(file, failed);
+      return;
+    }
+    files.add(ResultFile(path: file, status: FileStatus.judged));
     final inFile = suppressionsOf(unit);
     suppressions.addAll([
       for (final suppression in inFile)
         ResultSuppression(file: file, suppression: suppression),
     ]);
-    final found = [
-      for (final (:rule, :parameters) in _rulesOn)
-        if (!_exclusions.excludesFileFor(rule.name, path))
-          for (final violation in rule.violationsIn(unit, parameters))
-            (rule: rule, violation: violation),
-    ]..sort((a, b) => Engine._compare(a.violation, b.violation));
+    found.sort((a, b) => Engine._compare(a.violation, b.violation));
     // The reported violations and the hidden ones are counted together:
     // an ordinal says which of the violations on identical lines one is,
     // whether or not a suppression hides it. So no two violations of a
@@ -334,6 +338,41 @@ final class _Judgement {
       (_engine._isSilenced(violation, inFile) ? hiddenViolations : violations)
           .add(fingerprinted[index]);
     }
+  }
+
+  /// What the rules that are on find in [unit], the file at the absolute
+  /// path [path] that a result names [file]: the violations, in no order,
+  /// and apart from them why the file is not judged, for each rule that
+  /// threw while it judged the file. Whatever a rule throws is caught, an
+  /// error like a stack that overflowed as well, and the other rules still
+  /// judge the file, so that each rule that fails on it is named. What
+  /// they found is not reported then: the file was not judged.
+  ({List<({Rule rule, Violation violation})> found, List<CompileError> failed})
+  _foundIn(ResolvedUnit unit, String path, String file) {
+    final found = <({Rule rule, Violation violation})>[];
+    final failed = <CompileError>[];
+    for (final (:rule, :parameters) in _rulesOn) {
+      if (_exclusions.excludesFileFor(rule.name, path)) continue;
+      try {
+        for (final violation in rule.violationsIn(unit, parameters)) {
+          found.add((rule: rule, violation: violation));
+        }
+      } on Object catch (error) {
+        final thrown = firstLineOf('$error');
+        failed.add(
+          CompileError.notJudged(
+            file: file,
+            code: CompileError.ruleFailed,
+            message:
+                'assay could not judge this file: the rule `${rule.name}` '
+                'failed while it judged the file, with '
+                '`${thrown.isEmpty ? error.runtimeType : thrown}` That is a '
+                'defect of the rule, not of the file.',
+          ),
+        );
+      }
+    }
+    return (found: found, failed: failed);
   }
 
   /// The file at [path] as the analyzer resolves it.

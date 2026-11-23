@@ -124,6 +124,22 @@ Future<Process> _started(
 
 void main() {
   group('housekeeping, in a project,', () {
+    test('keeps a session of whose files the file system does not say '
+        'when they were last modified', () {
+      final root = temporaryDirectory();
+      final unknown = _session(
+        root,
+        'unknown',
+        written: DateTime.fromMillisecondsSinceEpoch(0),
+      );
+      final over = _session(root, 'over', written: _old);
+
+      keepHouse(projectRoot: root, current: 'the-current-one', now: _now);
+
+      expect(_contents(root).keys, containsAll(unknown));
+      expect(_contents(root).keys.toSet().intersection(over.toSet()), isEmpty);
+    });
+
     test('removes the state, the lock and the full reports of the sessions '
         'that are over, and leaves everything else as it is, byte for '
         'byte', () {
@@ -365,6 +381,25 @@ void main() {
   });
 
   group('the sessions that housekeeping removes', () {
+    test('have no file among theirs of which the file system does not say '
+        'when it was last modified: a time at the start of the epoch is '
+        'no age, and the session of such a file stays', () {
+      final unknown = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+
+      final removed = _toRemove(
+        store: {
+          's-unknown.json': unknown,
+          's-unknown.json.lock': unknown,
+          's-partly.json': _old,
+          's-partly.json.lock': unknown,
+          's-over.json': _old,
+        },
+        reports: {'gate-changed-s-unknown.txt': _old},
+      );
+
+      expect(removed.keys, ['s-over']);
+    });
+
     test('are those whose files were all last modified longer ago than '
         'the retention period: the state, its lock and the full reports of '
         'every scope', () {

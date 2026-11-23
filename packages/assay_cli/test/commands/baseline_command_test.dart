@@ -6,6 +6,7 @@ import 'package:test/test.dart';
 
 import '../support/baseline_project.dart';
 import '../support/console_text.dart';
+import '../support/standard_analysis.dart';
 
 final _theThirdDay = DateTime.utc(2026, 11, 22, 9, 30);
 
@@ -216,6 +217,51 @@ ok Baseline updated  1 entry * 2 removed
         entryFor('avoid_non_null_assertion', firstAssertion),
       ]);
       expect(baselineOf(project).growth.single.added, 3);
+    });
+
+    test('removes from the baseline as its file holds it when the command '
+        'writes: what another run added while the engines ran stays, with '
+        'its growth record', () async {
+      final file = baselineFileOf(project);
+      final before = file.readAsStringSync();
+      writeIn(project, 'lib/new.dart', _thirdAssertion);
+      await runIn(project, ['baseline', 'update', '--add'], now: _theThirdDay);
+      final grown = file.readAsStringSync();
+      file.writeAsStringSync(before);
+      writeIn(project, 'lib/old.dart', firstAssertion);
+      final out = StringBuffer();
+
+      final exitCode = await runAssay(
+        ['baseline', 'update'],
+        CommandEnvironment(
+          workingDirectory: project,
+          out: out,
+          err: StringBuffer(),
+          rules: baselineRules,
+          now: () => _theThirdDay,
+          // The other run writes while the standard analysis command runs.
+          secondEngine: (rules) => SecondEngine(
+            rules: rules,
+            run: (_, _, {required workingDirectory}) async {
+              file.writeAsStringSync(grown);
+              return (exitCode: 0, stdout: reportOf(const []), stderr: '');
+            },
+          ),
+        ),
+      );
+
+      expect(exitCode, 0);
+      expect('$out', contains('ok Baseline updated  2 entries * 2 removed\n'));
+      expect(baselineOf(project).entries, [
+        entryFor(
+          'avoid_non_null_assertion',
+          _thirdAssertion,
+          addedIn: 2,
+          file: 'lib/new.dart',
+        ),
+        entryFor('avoid_non_null_assertion', firstAssertion),
+      ]);
+      expect(baselineOf(project).growth.map((record) => record.seq), [1, 2]);
     });
 
     test('adds nothing: a violation that is not in the baseline stays out '

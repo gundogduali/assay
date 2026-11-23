@@ -57,6 +57,10 @@ final class SessionFiles {
 /// leaves. A file of a session without the others, such as a report whose
 /// state is gone, is a session of its own here and goes when it is old.
 ///
+/// A file of which the file system does not say when it was last modified
+/// has no age, see [saysWhenModified], and its session is not among them:
+/// where no time is kept, no session is known to be over.
+///
 /// The session whose identifier is [current] is never among them, however
 /// old its files are. Neither is any file that is none of assay's own by
 /// its name: it is not removed, and it keeps no session. The report of a
@@ -82,7 +86,7 @@ List<SessionFiles> sessionsToRemove({
   final old = [
     for (final session in sessions.entries)
       if (session.value.lastWritten case final last?
-          when last.isBefore(overSince))
+          when last.isBefore(overSince) && !session.value.ageIsUnknown)
         session,
   ]..sort((a, b) => a.key.compareTo(b.key));
   return [
@@ -95,6 +99,11 @@ List<SessionFiles> sessionsToRemove({
   ];
 }
 
+/// Whether [modified], the time a file system gives for a file, is one: a
+/// file system that keeps no such time gives the start of the epoch, which
+/// would make every file older than any retention.
+bool saysWhenModified(DateTime modified) => modified.millisecondsSinceEpoch > 0;
+
 /// The files of one session as the listings give them, and the time the
 /// youngest of them was last modified at.
 final class _Kept {
@@ -104,7 +113,11 @@ final class _Kept {
 
   DateTime? lastWritten;
 
+  /// Whether one of the files has no time it was last modified at.
+  bool ageIsUnknown = false;
+
   void add(ListedFile file, {required bool isReport}) {
+    if (!saysWhenModified(file.modified)) ageIsUnknown = true;
     final last = lastWritten;
     if (last == null || file.modified.isAfter(last)) {
       lastWritten = file.modified;
@@ -210,7 +223,7 @@ List<ListedFile>? _listing(String directory) {
 bool _isStillOld(String path, DateTime overSince) {
   final stat = FileStat.statSync(path);
   return stat.type == FileSystemEntityType.notFound ||
-      stat.modified.isBefore(overSince);
+      (saysWhenModified(stat.modified) && stat.modified.isBefore(overSince));
 }
 
 /// Does [action], and passes over what the file system refuses of it.

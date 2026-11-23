@@ -102,6 +102,45 @@ Future<ThrowawayRepository> _repository() async {
 
 void main() {
   group('session start --agent claude-code', () {
+    test('keeps, in a repository, the Dart files that git ignores at that '
+        'moment and that are source of the project: none in a directory '
+        'of a tool, and none that the configuration excludes', () async {
+      final root = await temporaryProject({
+        '.gitignore': '.dart_tool/\nbuild/\n*.g.dart\n*.freezed.dart\n',
+        'analysis_options.yaml':
+            '${adoptsCore}assay:\n  exclude:\n    - "**/*.freezed.dart"\n',
+        'lib/clean.dart': 'int one() => 1;\n',
+        'lib/model.g.dart': 'int generated = 1;\n',
+        'lib/model.freezed.dart': 'int generated = 2;\n',
+        'build/output.dart': 'int built = 1;\n',
+        '.dart_tool/build/entrypoint.dart': 'void main() {}\n',
+      });
+      ThrowawayRepository.at(root).commit();
+
+      _expectSilent(await _start(root));
+
+      expect(_observationOf(root)?.ignored?.files, {
+        'build/output.dart',
+        'lib/model.g.dart',
+      });
+      expect(SessionStore(root).read(_session)['ignoredFiles'], [
+        'build/output.dart',
+        'lib/model.g.dart',
+      ]);
+    });
+
+    test('keeps no ignored files for a project in no repository', () async {
+      final root = await temporaryProject({
+        'analysis_options.yaml': adoptsCore,
+        'lib/clean.dart': 'int one() => 1;\n',
+      });
+
+      _expectSilent(await _start(root));
+
+      expect(_observationOf(root)?.firstObserved, _now);
+      expect(_observationOf(root)?.ignored, isNull);
+    });
+
     test('observes the session the hook input names, as the hook at '
         'session start: the time, and in a repository the session base, '
         'the commit that is checked out; it prints nothing and exits with '
@@ -118,6 +157,7 @@ void main() {
           firstObserved: _now,
           firstObservedBy: SessionObserver.sessionStart,
           base: SessionBase.commit(checkedOut),
+          ignored: IgnoredFiles(const []),
         ),
       );
       expect(_observationOf(repository.root)?.fromItsStart, isTrue);
@@ -229,6 +269,7 @@ void main() {
           firstObserved: _now,
           firstObservedBy: SessionObserver.sessionStart,
           base: SessionBase.commit(checkedOut),
+          ignored: IgnoredFiles(const []),
         ),
       );
     });

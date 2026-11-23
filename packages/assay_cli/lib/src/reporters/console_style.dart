@@ -1,3 +1,5 @@
+import 'package:assay_cli/src/printable.dart';
+
 /// The form of the text the program writes for a person to read: the marks
 /// it is drawn with, and whether it carries colour.
 ///
@@ -6,6 +8,11 @@
 /// marks alone. Everything that is not a terminal, such as a pipe, a file, a
 /// CI log or the hook of a coding agent, gets ASCII characters only and no
 /// escape code.
+///
+/// The only escape codes of a text are the ones the style draws its
+/// colours with, see [ownCodes]. What a project holds is shown through
+/// [shown]: the name of a file, a rule, a key or a message never brings an
+/// escape code or a line of its own into the text.
 enum ConsoleStyle {
   /// For a terminal: Unicode marks and colour.
   terminal(unicode: true, colour: true),
@@ -48,6 +55,24 @@ enum ConsoleStyle {
   /// as a path, is never broken: it makes its line longer.
   static const width = 80;
 
+  /// The escape codes the styles draw with, and no other: bold, secondary
+  /// text, the three colours, and the code that ends each of them.
+  static final RegExp ownCodes = RegExp(
+    '\x1B\\[(?:${[_reset, _bold, _dim, _red, _green, _yellow].join('|')})m',
+  );
+
+  static const _reset = '0';
+  static const _bold = '1';
+  static const _dim = '2';
+  static const _red = '31';
+  static const _green = '32';
+  static const _yellow = '33';
+
+  /// [text], which comes from what a project holds, as one line of it is
+  /// shown: every character a terminal would act on in a form that is
+  /// seen, a line feed among them.
+  static String shown(String text) => printable(text);
+
   /// The mark of what makes a judgement fail.
   String get failMark => unicode ? '✗' : 'x';
 
@@ -76,19 +101,19 @@ enum ConsoleStyle {
   String get differs => unicode ? '≠' : '!=';
 
   /// [text] in bold.
-  String bold(String text) => _paint(text, '1');
+  String bold(String text) => _paint(text, _bold);
 
   /// [text] as secondary text.
-  String dim(String text) => _paint(text, '2');
+  String dim(String text) => _paint(text, _dim);
 
   /// [text] in the colour of what makes a judgement fail.
-  String red(String text) => _paint(text, '31');
+  String red(String text) => _paint(text, _red);
 
   /// [text] in the colour of what is in order.
-  String green(String text) => _paint(text, '32');
+  String green(String text) => _paint(text, _green);
 
   /// [text] in the colour of what is reported and makes nothing fail.
-  String yellow(String text) => _paint(text, '33');
+  String yellow(String text) => _paint(text, _yellow);
 
   /// [parts] on one line, with the [separator] between them.
   String joined(Iterable<String> parts) => parts.join(separator);
@@ -97,48 +122,106 @@ enum ConsoleStyle {
   String chip(String text) => dim('[$text]');
 
   /// The line that heads a block: [title], then [chip] in the column where
-  /// the chips of such lines stand, [column]. A title that reaches the
-  /// column pushes its chip to the right; nothing is cut.
+  /// the chips of such lines stand, [column], counted as [columnsOf]
+  /// counts. A title that reaches the column pushes its chip to the right;
+  /// nothing is cut. The title is
+  /// [shown].
   String heading(String title, String chip, {required int column}) {
-    final gap = column - title.length;
-    return '${bold(title)}${' ' * (gap < 2 ? 2 : gap)}$chip';
+    final seen = shown(title);
+    final gap = column - columnsOf(seen);
+    return '${bold(seen)}${' ' * (gap < 2 ? 2 : gap)}$chip';
   }
 
   /// [text] as lines no wider than [width], broken between words. What
   /// stands between two backticks, such as a command, is kept on one line.
+  /// The text is [shown], and so makes no line of its own.
   ///
   /// The first line starts with [first] and every later line with [rest],
   /// which is as many spaces as [first] is wide unless given. [paint] is
   /// applied to the words of each line and not to what the line starts
-  /// with.
+  /// with. A width is counted in columns, see [columnsOf]: what colours
+  /// [first] takes none.
   List<String> wrapped(
     String text, {
     required String first,
     String? rest,
     String Function(String)? paint,
   }) {
-    final later = rest ?? ' ' * first.length;
+    final later = rest ?? ' ' * columnsOf(first);
     final lines = <String>[];
     var start = first;
     var line = StringBuffer();
+    // The columns the line takes so far, with what it starts with.
+    var taken = columnsOf(start);
     void end() {
       final words = '$line';
       lines.add('$start${paint == null ? words : paint(words)}');
       start = later;
       line = StringBuffer();
+      taken = columnsOf(start);
     }
 
-    for (final word in _unbreakable(text)) {
-      if (line.isNotEmpty &&
-          start.length + line.length + 1 + word.length > width) {
-        end();
+    for (final word in _unbreakable(shown(text))) {
+      final columns = columnsOf(word);
+      if (line.isNotEmpty && taken + 1 + columns > width) end();
+      if (line.isNotEmpty) {
+        line.write(' ');
+        taken++;
       }
-      if (line.isNotEmpty) line.write(' ');
       line.write(word);
+      taken += columns;
     }
     if (line.isNotEmpty || lines.isEmpty) end();
     return lines;
   }
+
+  /// How many columns of a terminal [text] takes, a text of one line: two
+  /// for a character that is drawn wide, as the characters of Chinese,
+  /// Japanese and Korean and most emoji are, none for a mark that joins
+  /// the character before it, none for an escape code of the style, and
+  /// one for any other. The length of a string counts something else: the
+  /// units it is stored in.
+  static int columnsOf(String text) => text
+      .replaceAll(ownCodes, '')
+      .runes
+      .fold(0, (columns, rune) => columns + _columnsOf(rune));
+
+  static int _columnsOf(int rune) {
+    bool isIn(List<(int, int)> ranges) =>
+        ranges.any((range) => rune >= range.$1 && rune <= range.$2);
+    if (isIn(_joining)) return 0;
+    return isIn(_wide) ? 2 : 1;
+  }
+
+  /// The ranges of the characters that take no column of their own:
+  /// combining marks, characters of no width and variation selectors.
+  static const List<(int, int)> _joining = [
+    (0x0300, 0x036F),
+    (0x200B, 0x200F),
+    (0x20D0, 0x20FF),
+    (0xFE00, 0xFE0F),
+    (0xFE20, 0xFE2F),
+    (0xE0100, 0xE01EF),
+  ];
+
+  /// The ranges of the characters a terminal draws two columns wide.
+  static const List<(int, int)> _wide = [
+    (0x1100, 0x115F),
+    (0x2E80, 0x303E),
+    (0x3041, 0x33FF),
+    (0x3400, 0x4DBF),
+    (0x4E00, 0x9FFF),
+    (0xA000, 0xA4CF),
+    (0xAC00, 0xD7A3),
+    (0xF900, 0xFAFF),
+    (0xFE30, 0xFE4F),
+    (0xFF00, 0xFF60),
+    (0xFFE0, 0xFFE6),
+    (0x1F300, 0x1F64F),
+    (0x1F680, 0x1F6FF),
+    (0x1F900, 0x1F9FF),
+    (0x20000, 0x3FFFD),
+  ];
 
   /// The block of the configuration errors [errors], or `null` when there
   /// is none: a heading with their number, and each error by its options
@@ -150,7 +233,7 @@ enum ConsoleStyle {
     return [
       '${bold('Configuration errors')}  ${chip('${errors.length}')}',
       for (final error in errors) ...[
-        '  ${red(failMark)} ${[error.file, ?error.key].join(': ')}',
+        '  ${red(failMark)} ${shown([error.file, ?error.key].join(': '))}',
         ...wrapped(error.message, first: '    '),
       ],
     ].join('\n');
@@ -184,7 +267,7 @@ enum ConsoleStyle {
   static const _shortCommit = 12;
 
   String _paint(String text, String code) =>
-      colour ? '\x1B[${code}m$text\x1B[0m' : text;
+      colour ? '\x1B[${code}m$text\x1B[${_reset}m' : text;
 }
 
 /// What a person asked for with the `--color` option.

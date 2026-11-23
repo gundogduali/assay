@@ -77,17 +77,68 @@ enum ClaudeCodeHook {
   };
 
   /// Whether [commandLine], the command of a hook, starts this command of
-  /// assay: as the bare command, through the Dart tool, or from a checkout
-  /// of the source.
+  /// assay for the agent: as the bare command, through the Dart tool, or
+  /// from a checkout of the source, with or without other options between
+  /// the command and the one that names the agent. What follows the end of
+  /// the command in a line of several is not read as its options.
   bool _isStartedBy(String commandLine) => RegExp(
     r'''(?<![\w-])assay(?:\.dart)?["']?\s+'''
     '${command.replaceAll(' ', r'\s+')}'
-    r'\s+--'
+    r'\s+(?:[^|;&]*\s)?--'
     '$agentOption'
     r'(?:=|\s+)'
     '${RegExp.escape(ClaudeCodeAdapter.name)}'
     r'(?![\w-])',
   ).hasMatch(commandLine);
+
+  /// Whether [groups], the groups of the event of this hook in a settings
+  /// file, wire it: a group starts its command, and runs after every tool
+  /// the hook is for. A hook after one of the tools only, or after another
+  /// tool, leaves edits unrecorded and is not the hook.
+  bool _isWiredBy(List<Object?> groups) {
+    final starting = groups.where(_isStartedIn);
+    final tools = matcher?.split('|');
+    if (tools == null) return starting.isNotEmpty;
+    return tools.every(
+      (tool) => starting.any((group) => _runsAfter(tool, group)),
+    );
+  }
+
+  /// Whether a command of [group], one group of hooks, starts this
+  /// command of assay.
+  bool _isStartedIn(Object? group) => switch (group) {
+    {'hooks': final List<Object?> commands} => commands.any(
+      (one) => switch (one) {
+        {'command': final String command} => _isStartedBy(command),
+        _ => false,
+      },
+    ),
+    _ => false,
+  };
+
+  /// Whether the hooks of [group] run after the tool named [tool], as
+  /// Claude Code reads the matcher of a group: none, an empty one and `*`
+  /// are every tool; names, with `|` or a comma between them, are those
+  /// tools exactly; anything else is a regular expression that matches
+  /// anywhere in the name.
+  static bool _runsAfter(String tool, Object? group) {
+    if (group is! Map<String, Object?>) return false;
+    final matcher = group['matcher'];
+    if (matcher == null || matcher == '' || matcher == '*') return true;
+    if (matcher is! String) return false;
+    if (_namesOnly.hasMatch(matcher)) {
+      return matcher.split(_betweenNames).any((name) => name.trim() == tool);
+    }
+    try {
+      return RegExp(matcher).hasMatch(tool);
+    } on FormatException {
+      return false;
+    }
+  }
+
+  static final _namesOnly = RegExp(r'^[\w\- ,|]+$');
+
+  static final _betweenNames = RegExp('[|,]');
 }
 
 /// The settings files of Claude Code in a project, each by its path
@@ -114,7 +165,9 @@ final class UnreadableSettings implements Exception {
 
 /// The hooks of assay that [text], the text of a settings file of Claude
 /// Code, wires already: under the event of each, a command that starts the
-/// command of assay, whichever way the program is named.
+/// command of assay, whichever way the program is named and whatever
+/// other options it is given; for the hook after each edit, in groups
+/// that run after both tools that write a file.
 ///
 /// Throws an [UnreadableSettings] when [text] is no JSON object.
 Set<ClaudeCodeHook> hooksWiredIn(String text) => _wiredIn(_settingsOf(text));
@@ -122,19 +175,10 @@ Set<ClaudeCodeHook> hooksWiredIn(String text) => _wiredIn(_settingsOf(text));
 Set<ClaudeCodeHook> _wiredIn(Map<String, Object?> settings) {
   final hooks = settings['hooks'];
   if (hooks is! Map<String, Object?>) return const {};
-  bool starts(ClaudeCodeHook hook, Object? group) => switch (group) {
-    {'hooks': final List<Object?> commands} => commands.any(
-      (one) => switch (one) {
-        {'command': final String command} => hook._isStartedBy(command),
-        _ => false,
-      },
-    ),
-    _ => false,
-  };
   return {
     for (final hook in ClaudeCodeHook.values)
       if (hooks[hook.event] case final List<Object?> groups)
-        if (groups.any((group) => starts(hook, group))) hook,
+        if (hook._isWiredBy(groups)) hook,
   };
 }
 

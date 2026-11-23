@@ -6,6 +6,7 @@
 library;
 
 import 'package:assay_cli/src/gate/gate_decision.dart';
+import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/session/hook_log.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 
@@ -33,7 +34,7 @@ const _cut = ' ...';
 String couldNotRunNotice(String reason, {String? next}) {
   final rest = [_notJudged, if (next != null) 'Next: $next'].join('\n');
   final room = personNoticeBudget - _couldNotRunHead.length - 1 - rest.length;
-  final oneLine = reason.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final oneLine = printable(reason.trim().replaceAll(RegExp(r'\s+'), ' '));
   final said = oneLine.length <= room
       ? oneLine
       : '${oneLine.substring(0, room - _cut.length).trimRight()}$_cut';

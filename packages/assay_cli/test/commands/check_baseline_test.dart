@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -8,9 +9,46 @@ import 'package:test/test.dart';
 import '../support/baseline_project.dart';
 import '../support/json_schema.dart';
 import '../support/json_values.dart';
+import '../support/test_rules.dart';
 
 /// A line that violates the blocking rule and is in no baseline.
 const _thirdAssertion = 'int third(int? value) => value!;\n';
+
+/// The blocking rule of the baseline project, which does what [meanwhile]
+/// says each time it judges a file: what another program does to the
+/// project while `check` judges.
+final class _JudgesWhile extends Rule {
+  const _JudgesWhile(this.meanwhile);
+
+  /// What happens while the rule judges.
+  final void Function() meanwhile;
+
+  static const _rule = AvoidNonNullAssertion();
+
+  @override
+  String get name => _rule.name;
+
+  @override
+  Tier get tier => _rule.tier;
+
+  @override
+  RuleScope get scope => _rule.scope;
+
+  @override
+  String get message => _rule.message;
+
+  @override
+  String get howToFix => _rule.howToFix;
+
+  @override
+  RuleParameterSchema get parameterSchema => _rule.parameterSchema;
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+    meanwhile();
+    return _rule.violationsIn(unit, parameters);
+  }
+}
 
 /// What `check --reporter json` wrote in [project], decoded, with the exit
 /// code of the run.
@@ -287,6 +325,56 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files * 2 in the baseline
         entryFor('avoid_non_null_assertion', firstAssertion),
         entryFor('avoid_non_null_assertion', secondAssertion),
       });
+    });
+  });
+
+  group('check, against a baseline,', () {
+    test('removes from the baseline as its file holds it when the command '
+        'writes: what another run added while it judged stays, with its '
+        'growth record', () async {
+      final file = baselineFileOf(project);
+      final before = file.readAsStringSync();
+      writeIn(project, 'lib/new.dart', _thirdAssertion);
+      await runIn(project, [
+        'baseline',
+        'update',
+        '--add',
+      ], now: theFirstDay.add(const Duration(days: 2)));
+      final grown = file.readAsStringSync();
+      file.writeAsStringSync(before);
+      // Two of the three entries of the first day no longer match.
+      writeIn(project, 'lib/old.dart', firstAssertion);
+      final out = StringBuffer();
+
+      final exitCode = await runAssay(
+        ['check', '--reporter', 'json'],
+        CommandEnvironment(
+          workingDirectory: project,
+          out: out,
+          err: StringBuffer(),
+          rules: RuleRegistry([
+            // The other run writes while this one judges.
+            _JudgesWhile(() => file.writeAsStringSync(grown)),
+            const ReportNamedFunctions(),
+          ]),
+        ),
+      );
+
+      expect(exitCode, 0, reason: '$out');
+      expect(
+        (jsonDecode('$out') as Map<String, Object?>)['baseline'],
+        allOf(containsPair('removedNow', 2), containsPair('size', 2)),
+      );
+      expect(baselineOf(project).entries, [
+        entryFor(
+          'avoid_non_null_assertion',
+          _thirdAssertion,
+          addedIn: 2,
+          file: 'lib/new.dart',
+        ),
+        entryFor('avoid_non_null_assertion', firstAssertion),
+      ]);
+      expect(baselineOf(project).growth.map((record) => record.seq), [1, 2]);
     });
   });
 

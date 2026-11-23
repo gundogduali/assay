@@ -1,7 +1,6 @@
 import 'package:args/args.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/baseline/baseline_file.dart';
-import 'package:assay_cli/src/baseline/baseline_matching.dart';
 import 'package:assay_cli/src/baseline/baseline_run.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
@@ -18,8 +17,10 @@ import 'package:assay_cli/src/result/result_configuration.dart';
 /// It honours the baseline once the project has a baseline file: a
 /// violation the baseline holds is `known` and does not fail it, and an
 /// entry that no longer matches is removed from the file as it runs, within
-/// the files it judged. With `--no-baseline` it judges as if there were no
-/// baseline, and reads and removes nothing.
+/// the files it judged. It removes from the baseline as the file holds it
+/// at that moment, read again under the lock of the file, so an entry that
+/// another run added while it judged stays. With `--no-baseline` it judges
+/// as if there were no baseline, and reads and removes nothing.
 final class CheckCommand extends AssayCommand {
   /// Creates the command.
   CheckCommand(super.environment) {
@@ -93,7 +94,11 @@ final class CheckCommand extends AssayCommand {
     if (baseline == null || judged.configuration.errors.isNotEmpty) {
       return (result: judged, failure: null);
     }
-    final match = matchBaseline(
+    // The entries that no longer match go as the command runs: the
+    // baseline shrinks by itself. They go from the baseline as its file
+    // holds it then, so what another run added meanwhile stays.
+    final (:held, :left, :known, :failure) = removeNoLongerMatching(
+      file,
       baseline,
       baselineRunOf(
         judged,
@@ -101,33 +106,15 @@ final class CheckCommand extends AssayCommand {
         judgesRule: ownEngineJudges,
       ),
     );
-    final (:state, :failure) = _shrunk(file, baseline, match);
-    return (result: judged.withBaseline(state), failure: failure);
-  }
-
-  /// Removes from [file] the entries of [baseline] that no longer match, as
-  /// [match] names them, and gives the state of the baseline after that.
-  ///
-  /// The baseline shrinks by itself: what no longer matches goes as the
-  /// command runs. When the file cannot be written, nothing was removed,
-  /// and what to tell the person comes with the state.
-  ({ResultBaseline state, String? failure}) _shrunk(
-    BaselineFile file,
-    Baseline baseline,
-    BaselineMatch match,
-  ) {
-    final shrunk = baseline.without(match.noLongerMatching);
-    final failure = shrunk.size == baseline.size
-        ? null
-        : writeBaseline(file, shrunk);
-    final left = failure == null ? shrunk : baseline;
     return (
-      state: ResultBaseline(
-        file: Baseline.fileName,
-        size: left.size,
-        removedNow: baseline.size - left.size,
-        growth: left.growth,
-        known: match.known,
+      result: judged.withBaseline(
+        ResultBaseline(
+          file: Baseline.fileName,
+          size: left.size,
+          removedNow: held.size - left.size,
+          growth: left.growth,
+          known: known,
+        ),
       ),
       failure: failure,
     );

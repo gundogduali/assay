@@ -173,9 +173,9 @@ void main() {
         ..write('lib/changing.dart', assertion)
         ..write('README.md', '# A project\n');
       const note =
-          '2 changed, 1 of them judged: the Dart files that the '
-          'configuration does not exclude. The rest: 1 that is no Dart '
-          'file. ';
+          '1 changed file, 1 judged: the Dart files that the '
+          'configuration does not exclude. The other files of the change: '
+          '1 that is no Dart file. ';
 
       final run = await runGate(repository.root, [
         '--scope',
@@ -329,6 +329,132 @@ void main() {
           'changed. ',
         ),
       );
+    });
+  });
+
+  group('gate --scope changed, where a changed file was hidden from git '
+      'since the session was first observed,', () {
+    for (final (ignoreFile, where) in [
+      ('.gitignore', 'the ignore file of the project'),
+      ('.git/info/exclude', 'the ignore file of the repository itself'),
+    ]) {
+      test('still judges a new file that $where hides: the gate fails as '
+          'it did before the file was hidden', () async {
+        final repository = await _repository();
+        observe(repository.root);
+        repository.write('lib/added.dart', assertion);
+        final before = await runGate(repository.root, _ofSession);
+        repository.write(ignoreFile, 'lib/added.dart\n');
+
+        final run = await runGate(repository.root, _ofSession);
+
+        expect(before.exitCode, 1);
+        expect(run.exitCode, 1);
+        expect(filesOf(run.result), ['lib/added.dart judged changed']);
+        expect(violationsOf(run.result), [
+          'blocking assay avoid_non_null_assertion lib/added.dart:1:35',
+        ]);
+      });
+    }
+
+    test('still judges a tracked file whose entry of the index is marked '
+        'as unchanged', () async {
+      final repository = await _repository();
+      observe(repository.root);
+      repository
+        ..write('lib/changing.dart', assertion)
+        ..git(['update-index', '--assume-unchanged', 'lib/changing.dart']);
+
+      final run = await runGate(repository.root, _ofSession);
+
+      expect(run.exitCode, 1);
+      expect(filesOf(run.result), ['lib/changing.dart judged changed']);
+    });
+
+    test('leaves out what git ignored already when the session was first '
+        'observed, written since or not, and what the configuration '
+        'excludes: the full report counts neither', () async {
+      final repository = await _repository({
+        '.gitignore': '*.g.dart\nlib/generated/\n',
+        'analysis_options.yaml':
+            '${adoptsCore}assay:\n  exclude:\n    - lib/excluded/**\n',
+        'lib/model.g.dart': assertion,
+        'lib/generated/api.dart': assertion,
+      });
+      observe(repository.root);
+      repository
+        ..write('lib/model.g.dart', '$assertion// Generated again.\n')
+        ..write('lib/excluded/hidden.dart', assertion)
+        ..write('.git/info/exclude', 'lib/excluded/hidden.dart\n');
+
+      final run = await runGate(repository.root, _ofSession);
+
+      expect(run.exitCode, 0);
+      expect(filesOf(run.result), isEmpty);
+      expect(
+        unbroken(fullReportOf(repository.root, _report)),
+        isNot(contains('that the configuration excludes')),
+      );
+    });
+  });
+
+  group('gate --scope changed, for a session that was first observed when '
+      'the project was in no repository,', () {
+    test('still takes the changed files from the session ledger once the '
+        'project is a repository and everything is committed: the commit '
+        'that is checked out is never what such a session is compared '
+        'with, and the person is warned', () async {
+      final root = await temporaryProject({
+        'analysis_options.yaml': adoptsCore,
+        'lib/clean.dart': 'int one() => 1;\n',
+      });
+      writeFile(root, 'lib/added.dart', assertion);
+      recordFileTouch(
+        projectRoot: root,
+        touch: FileTouch(
+          session: _session,
+          file: p.join(root, 'lib', 'added.dart'),
+          change: const FileWritten(existedBefore: false),
+        ),
+        means: ObservationMeans(
+          configurationMark: markOf(root),
+          now: () => theDayOfTheGate,
+          git: hermeticGit,
+        ),
+      );
+      final before = await runGate(root, _ofSession);
+      ThrowawayRepository.at(root).commit('Everything, the violation too');
+
+      final run = await runGate(root, _ofSession);
+      final hook = await runGate(root, [
+        '--agent',
+        'claude-code',
+      ], input: claudeCodeTurnEndInput());
+
+      expect(before.exitCode, 1);
+      expect(before.err, isEmpty);
+      expect(run.exitCode, 1);
+      expect(filesOf(run.result), ['lib/added.dart judged changed']);
+      expect(violationsOf(run.result), [
+        'blocking assay avoid_non_null_assertion lib/added.dart:1:35',
+      ]);
+      expect(
+        run.err,
+        'warning: the session `abc123` was first observed when git had '
+        'nothing to say about this project, so its changed files are still '
+        'taken from the session ledger of the session `abc123`, which does '
+        'not see a file that a shell command wrote. A session that starts '
+        'now is compared with git.\n',
+      );
+      expect(
+        unbroken(fullReportOf(root, _report)),
+        contains(
+          'Changed files: from the session ledger of the session `abc123`, '
+          'as git had nothing to say about the project when the session '
+          'was first observed. 1 changed file, 1 judged: ',
+        ),
+      );
+      expect(hook.result, containsPair('decision', 'block'));
     });
   });
 

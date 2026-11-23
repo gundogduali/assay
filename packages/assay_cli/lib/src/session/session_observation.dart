@@ -3,6 +3,7 @@ import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/ledger/baseline_mark.dart';
 import 'package:assay_cli/src/ledger/configuration_mark.dart';
+import 'package:assay_cli/src/session/ignored_files.dart';
 import 'package:assay_cli/src/session/session_base.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 import 'package:meta/meta.dart';
@@ -34,15 +35,18 @@ enum SessionObserver {
 }
 
 /// What the first observation of a session is taken with: how the
-/// configuration mark of the project is taken, the clock, how git is run,
-/// and who is told of a baseline file that cannot be read.
+/// configuration mark of the project is taken, which files are source of
+/// the project, the clock, how git is run, and who is told of a baseline
+/// file that cannot be read.
 @immutable
 final class ObservationMeans {
   /// Creates the means of an observation. Unless given, [now] is the clock
-  /// of the machine, [git] is the git on the path, and nobody is told of a
-  /// baseline file that cannot be read.
+  /// of the machine, [git] is the git on the path, every file counts as
+  /// source of the project, and nobody is told of a baseline file that
+  /// cannot be read.
   const ObservationMeans({
     required this.configurationMark,
+    this.isSource,
     this.now = DateTime.now,
     this.git = const GitProgram(),
     this.onUnreadableBaseline,
@@ -52,6 +56,15 @@ final class ObservationMeans {
   /// as they are now. It is asked only by a call that finds the session not
   /// observed yet, so a later call reads no options file.
   final ConfigurationMark Function() configurationMark;
+
+  /// Gives what says of a file, by its path relative to the project root
+  /// with forward slashes, whether it is source of the project under the
+  /// configuration as it is now: one that assay's engine judges where it
+  /// is a Dart file. Only such a file is kept among the ignored files of
+  /// the session, so that they stay few. It is asked only by a call that
+  /// finds the session not observed yet, in a repository. Without it every
+  /// file counts as source.
+  final bool Function(String file) Function()? isSource;
 
   /// Gives the time.
   final DateTime Function() now;
@@ -73,8 +86,9 @@ final class ObservationMeans {
 ///
 /// The first call for a session writes the time, the hook, the baseline
 /// mark and the configuration mark of the session ledger and, where the
-/// project is in a git repository, the session base: the commit that is
-/// checked out. All of it is recorded once, in one write. A later call
+/// project is in a git repository, the session base, which is the commit
+/// that is checked out, and the Dart files that git ignores at that
+/// moment. All of it is recorded once, in one write. A later call
 /// writes nothing and returns what the first one recorded, whatever has
 /// been committed since and whichever hook calls; and of commands that
 /// observe a session at the same time, one records the moment and the
@@ -87,7 +101,8 @@ final class ObservationMeans {
 /// of it.
 ///
 /// Throws a [SessionStoreException] when the state of the session cannot
-/// be read.
+/// be read, and a [GitFailure] when git knows the project and does not say
+/// which files it ignores.
 SessionObservation observeSession({
   required String projectRoot,
   required String session,
@@ -97,10 +112,14 @@ SessionObservation observeSession({
   final store = SessionStore(projectRoot);
   final seen = SessionObservation.of(store.read(session));
   if (seen != null) return seen;
+  final git = GitChangedFiles.of(projectRoot, git: means.git);
   final observation = SessionObservation(
     firstObserved: means.now().toUtc(),
     firstObservedBy: by,
-    base: GitChangedFiles.of(projectRoot, git: means.git)?.base,
+    base: git?.base,
+    ignored: git == null
+        ? null
+        : IgnoredFiles(git.ignoredDartFiles(isSource: means.isSource?.call())),
   );
   final mark = BaselineMark.taken(
     projectRoot,
@@ -151,16 +170,18 @@ String? mostRecentlyObservedSession(String projectRoot) =>
     knownSessions(projectRoot).firstOrNull;
 
 /// The moment a session was first observed, as the per-session store holds
-/// it: when it was, which hook it was, and what was checked out then.
+/// it: when it was, which hook it was, what was checked out then, and
+/// which Dart files git ignored then.
 @immutable
 final class SessionObservation {
   /// Creates the observation of a session first observed at
   /// [firstObserved] by the hook [firstObservedBy], with [base] as its
-  /// session base.
+  /// session base and [ignored] as its ignored files.
   const SessionObservation({
     required this.firstObserved,
     this.firstObservedBy,
     this.base,
+    this.ignored,
   });
 
   /// The name of the entry of the per-session store that holds the time a
@@ -190,6 +211,7 @@ final class SessionObservation {
       firstObserved: at.toUtc(),
       firstObservedBy: _observerOf(state),
       base: SessionBase.of(state),
+      ignored: IgnoredFiles.of(state),
     );
   }
 
@@ -216,6 +238,11 @@ final class SessionObservation {
   /// outside a repository.
   final SessionBase? base;
 
+  /// The Dart files git ignored when the session was first observed, or
+  /// `null` for a session that was first observed outside a repository,
+  /// or by a version of assay that kept none.
+  final IgnoredFiles? ignored;
+
   /// Whether the session was observed from its start: the hook at session
   /// start saw it first, as a session that opens. Only then is its session
   /// base known to be what was checked out before the session did
@@ -231,7 +258,8 @@ final class SessionObservation {
     final marked = by == null
         ? observed
         : observed.withEntry(observerEntry, by.key);
-    return base?.storedIn(marked) ?? marked;
+    final based = base?.storedIn(marked) ?? marked;
+    return ignored?.storedIn(based) ?? based;
   }
 
   @override
@@ -239,10 +267,12 @@ final class SessionObservation {
       other is SessionObservation &&
       other.firstObserved == firstObserved &&
       other.firstObservedBy == firstObservedBy &&
-      other.base == base;
+      other.base == base &&
+      other.ignored == ignored;
 
   @override
-  int get hashCode => Object.hash(firstObserved, firstObservedBy, base);
+  int get hashCode =>
+      Object.hash(firstObserved, firstObservedBy, base, ignored);
 
   @override
   String toString() =>

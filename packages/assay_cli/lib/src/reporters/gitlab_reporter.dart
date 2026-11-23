@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
@@ -10,9 +11,10 @@ import 'package:crypto/crypto.dart';
 /// The GitLab reporter: a result as a code quality report, which GitLab
 /// shows in a merge request.
 ///
-/// The report is one JSON array. It has one entry for each configuration
-/// error, each compile error and each violation of the result, in this
-/// order, and each entry has the fields GitLab reads:
+/// The report is one JSON array, with every character that a terminal
+/// would act on as an escape of the format. It has one entry for each
+/// configuration error, each compile error and each violation of the
+/// result, in this order, and each entry has the fields GitLab reads:
 ///
 /// - `description`: the message;
 /// - `check_name`: the rule, the code of a compile error, or
@@ -64,7 +66,7 @@ final class GitlabReporter implements Reporter {
           line: violation.range.startLine,
         ).toJson(),
     ];
-    return '${_encoder.convert(entries)}\n';
+    return '${jsonWithEscapes(_encoder.convert(entries))}\n';
   }
 
   /// The entry of the configuration error [error], with a fingerprint that

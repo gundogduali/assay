@@ -12,6 +12,9 @@
 @Tags(['slow'])
 library;
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
@@ -19,6 +22,36 @@ import 'package:test/test.dart';
 import '../support/fixtures.dart';
 import '../support/hosts.dart';
 import '../support/standard_analysis.dart';
+
+/// The one line of the report that the standard analysis command of the
+/// SDK that runs the tests writes for the project at [root], as it is.
+Future<String> _reportOfTheCommand(String root) async {
+  final run = await Process.run(Platform.resolvedExecutable, [
+    'analyze',
+    '--format=json',
+  ], workingDirectory: root);
+  return LineSplitter.split('${run.stdout}').firstWhere(
+    (line) => line.startsWith('{'),
+    orElse: () => fail('The command gave no report:\n${run.stderr}'),
+  );
+}
+
+/// What [report], a report of the standard analysis command, holds under
+/// [field] for the first diagnostic with the code [code]: a text the SDK
+/// words, taken as the command printed it. There has to be one, and it has
+/// to say something.
+String _printed(String report, String code, String field) {
+  final texts = [
+    if (jsonDecode(report) case {'diagnostics': final List<Object?> all})
+      for (final diagnostic in all)
+        if (diagnostic case final Map<String, Object?> one
+            when one['code'] == code)
+          if (one[field] case final String text) text,
+  ];
+  expect(texts, isNotEmpty, reason: 'No `$field` of `$code` in the report.');
+  expect(texts.first, isNotEmpty);
+  return texts.first;
+}
 
 void main() {
   group('the second engine, on a fixture project with the real standard '
@@ -29,12 +62,14 @@ void main() {
     late SecondEngineOutcome outcome;
     late SecondEngineResult result;
     late Duration untilStarted;
+    late String report;
 
     setUpAll(() async {
       await resolveFixture(recordedFixture);
       project = Project(fixtureProject(recordedFixture));
       // What the command itself reports, read without the second engine.
       command = await runAnalysisCommand(recordedFixture);
+      report = await _reportOfTheCommand(project.root);
 
       // Both engines side by side: the second engine is started and not
       // waited for, and assay's own engine judges meanwhile.
@@ -70,13 +105,20 @@ void main() {
       );
     });
 
-    test('returns a syntax error as a compile error, once', () {
+    test('returns a syntax error as a compile error, once, with what the '
+        'command says of it as its message', () {
       expect(
         [
           for (final error in result.compileErrors)
-            '${error.code} ${error.file}:${error.range}: ${error.message}',
+            '${error.code} ${error.file}:${error.range}',
         ],
-        ["expected_token lib/broken.dart:2:10-2:11: Expected to find ';'."],
+        ['expected_token lib/broken.dart:2:10-2:11'],
+      );
+      // The words are the SDK's, and differ from one version of it to the
+      // next: here they are only the ones the command printed.
+      expect(
+        result.compileErrors.single.message,
+        _printed(report, 'expected_token', 'problemMessage'),
       );
     });
 
@@ -109,9 +151,11 @@ void main() {
         (violation) => violation.rule == 'unawaited_futures',
       );
 
+      // The words are the SDK's, and differ from one version of it to the
+      // next: how to fix is whatever the command printed as the correction.
       expect(
         violation.howToFix,
-        "Try adding an 'await' or wrapping the expression with 'unawaited'.",
+        _printed(report, 'unawaited_futures', 'correctionMessage'),
       );
       // Computed outside assay; the line is `  save();`.
       expect(
@@ -121,14 +165,16 @@ void main() {
     });
 
     test("names the compile error as assay's own engine names it: the same "
-        'file, range, code and message', () {
+        'file, range and code. The message of each is the one of its own '
+        'analyzer, and the two can word it differently', () {
       String described(CompileError error) =>
-          '${error.code} ${error.file}:${error.range}: ${error.message}';
+          '${error.code} ${error.file}:${error.range}';
 
       expect(
         result.compileErrors.map(described),
         own.compileErrors.map(described),
       );
+      expect(own.compileErrors.single.message, isNotEmpty);
     });
 
     test('is started without being waited for: the call hands back its '

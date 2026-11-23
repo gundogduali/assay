@@ -610,8 +610,9 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
         again.
 
   Changed files: from the session ledger of the session `abc123`, as the project
-  is in no git repository. 2 changed, 1 of them judged: the Dart files that the
-  configuration does not exclude. The rest: 1 that is no Dart file.
+  is in no git repository. 1 changed file, 1 judged: the Dart files that the
+  configuration does not exclude. The other files of the change: 1 that is no
+  Dart file.
   Full report: $_report
 ''');
       expect(widestLine(run.out), lessThanOrEqualTo(80));
@@ -629,11 +630,52 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
           RegExp(
             r'^assay gate \* core \* 11 rules \* 1 changed file .* '
             'Changed files: from the session ledger of the session `abc123`, '
-            r'as the project is in no git repository\. 1 changed, 1 of them '
+            r'as the project is in no git repository\. 1 changed file, 1 '
             r'judged: the Dart files that the configuration does not exclude\. '
             r"Timings: assay's engine \d+\.\d s \* standard analysis command "
             r'\d+\.\d s \* merge \d+\.\d s \* total \d+\.\d s $',
           ),
+        ),
+      );
+    });
+
+    test('the same counts under the same names in the first line of the '
+        'full report, in what it says of the changed files and in the '
+        'message, where the one changed Dart file does not compile: one '
+        'changed file, none judged, one not judged', () async {
+      final root = await _project({
+        'lib/broken.dart': doesNotCompile,
+        'README.md': '# A project\n',
+      });
+      _touch(root, 'lib/broken.dart');
+      _touch(root, 'README.md');
+
+      final run = await runGate(root, [..._changed, '--session', _session]);
+
+      final report = unbroken(fullReportOf(root, _report));
+      expect(
+        report,
+        startsWith('assay gate * core * 11 rules * 1 changed file '),
+      );
+      expect(
+        report,
+        contains(
+          'x FAIL 0 blocking * 0 advisory * 0 of 0 files * 1 not judged ',
+        ),
+      );
+      expect(
+        report,
+        contains(
+          'is in no git repository. 1 changed file, 0 judged, 1 not judged: '
+          'the Dart files that the configuration does not exclude. The '
+          'other files of the change: 1 that is no Dart file. ',
+        ),
+      );
+      expect(
+        messageOf(run.result).text,
+        startsWith(
+          'assay gate: FAIL - scope: changed files - 0 blocking, 0 advisory, '
+          '1 file not judged, 1 changed file\n',
         ),
       );
     });

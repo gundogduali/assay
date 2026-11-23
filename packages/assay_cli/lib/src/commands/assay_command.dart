@@ -13,6 +13,7 @@ import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
+import 'package:path/path.dart' as p;
 
 /// A command of the command-line program. Its result is its exit code.
 abstract class AssayCommand extends Command<int> {
@@ -54,12 +55,35 @@ abstract class AssayCommand extends Command<int> {
   );
 
   /// The values of the `--reporter` option the command was given. A value
-  /// that names no reporter is a usage error.
-  List<ReportTarget> get reportTargets => [
-    for (final value
-        in argResults?.multiOption(reporterOption) ?? const <String>[])
-      _targetOf(value),
-  ];
+  /// that names no reporter is a usage error, and so are two values that
+  /// name the same file: the second report would take the place of the
+  /// first.
+  List<ReportTarget> get reportTargets {
+    final targets = [
+      for (final value
+          in argResults?.multiOption(reporterOption) ?? const <String>[])
+        _targetOf(value),
+    ];
+    final given = <String, ReportTarget>{};
+    for (final target in targets) {
+      final file = target.file;
+      if (file == null) continue;
+      final first = given.putIfAbsent(_placeOf(file), () => target);
+      if (first == target) continue;
+      usageException(
+        'The reporters `${first.reporter}` and `${target.reporter}` are '
+        'both given the file `$file`, and the second report would take the '
+        'place of the first. Name a file of its own for each.',
+      );
+    }
+    return targets;
+  }
+
+  /// Where [file] is, a report file as a `--reporter` option names it: by
+  /// one path for every way of naming the same place from the directory
+  /// the command runs in.
+  String _placeOf(String file) =>
+      p.canonicalize(p.join(environment.workingDirectory, file));
 
   ReportTarget _targetOf(String value) {
     try {
@@ -112,18 +136,6 @@ abstract class AssayCommand extends Command<int> {
     BaselineFile file,
   ) => file.readOrError();
 
-  /// Writes [baseline] to [file], and returns `null`, or what to tell the
-  /// person when the file cannot be written.
-  String? writeBaseline(BaselineFile file, Baseline baseline) {
-    try {
-      file.write(baseline);
-      return null;
-    } on FileSystemException catch (exception) {
-      return 'assay could not write the baseline to `${Baseline.fileName}`: '
-          '${fileErrorText(exception)}.';
-    }
-  }
-
   /// Writes [result] with each of [targets], the values of a `--reporter`
   /// option, and returns the exit code of the command that judged.
   ///
@@ -145,7 +157,7 @@ abstract class AssayCommand extends Command<int> {
       final report = target.reporterFor(style: style).report(result);
       final file = target.file;
       if (file == null) {
-        environment.out.write(report);
+        environment.out.writeAsItIs(report);
         continue;
       }
       try {

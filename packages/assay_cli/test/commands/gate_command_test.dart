@@ -493,8 +493,8 @@ void main() {
           'wait\n',
         );
       Process.runSync('chmod', ['+x', hangs.path]);
-      // The engine throws once the command and its child run.
-      final rules = RuleRegistry([_ThrowsOnce(File(pidFile('started')))]);
+      // The engine breaks once the command and its child run.
+      final rules = RuleRegistry([_BreaksTheEngine(File(pidFile('started')))]);
       final root = await _project(presetPackageWith(rules));
       final watch = Stopwatch()..start();
 
@@ -510,7 +510,7 @@ void main() {
 
       expect(run.exitCode, 3);
       expect(run.out, isEmpty);
-      expect(run.err, 'assay could not run: Bad state: The rule broke.\n');
+      expect(run.err, 'assay could not run: Bad state: The engine broke.\n');
       expect(watch.elapsed, lessThan(const Duration(seconds: 30)));
       for (final name in ['started', 'child']) {
         final process = File(pidFile(name)).readAsStringSync().trim();
@@ -532,7 +532,7 @@ void main() {
     }, testOn: '!windows');
 
     test('does not wait for a command that never ends', () async {
-      final rules = RuleRegistry([const _ThrowsOnce(null)]);
+      final rules = RuleRegistry([_BreaksTheEngine(null)]);
       final root = await _project(presetPackageWith(rules));
 
       final run = await runGate(
@@ -549,7 +549,7 @@ void main() {
       ).timeout(const Duration(seconds: 30));
 
       expect(run.exitCode, 3);
-      expect(run.err, 'assay could not run: Bad state: The rule broke.\n');
+      expect(run.err, 'assay could not run: Bad state: The engine broke.\n');
     });
   });
 
@@ -785,19 +785,27 @@ final class _WaitsForTheCommand extends Rule {
   }
 }
 
-/// A test rule that throws when it judges: once the file [started] is
-/// there, where it is given one, which says that the standard analysis
-/// command runs.
-final class _ThrowsOnce extends Rule {
-  const _ThrowsOnce(this.started);
+/// A test rule that breaks the engine itself, which nothing catches: it
+/// reports a violation, and once it has, it has no tier to give for it
+/// when the engine asks. What a rule throws while it judges a file does
+/// not end a run, see `engine_failing_rule_test.dart`; this does.
+///
+/// It reports once the file [started] is there, where it is given one,
+/// which says that the standard analysis command runs.
+final class _BreaksTheEngine extends Rule {
+  _BreaksTheEngine(this.started);
 
   final File? started;
 
-  @override
-  String get name => 'throws_when_it_judges';
+  /// The files the rule has judged.
+  final Set<String> _judged = {};
 
   @override
-  Tier get tier => Tier.advisory;
+  String get name => 'breaks_the_engine';
+
+  @override
+  Tier get tier =>
+      _judged.isEmpty ? Tier.advisory : throw StateError('The engine broke.');
 
   @override
   RuleScope get scope => RuleScope.dart;
@@ -815,7 +823,8 @@ final class _ThrowsOnce extends Rule {
       if (started.existsSync() && started.lengthSync() > 0) break;
       sleep(const Duration(milliseconds: 10));
     }
-    throw StateError('The rule broke.');
+    _judged.add(unit.path);
+    return [violationAt(unit, unit.unit)];
   }
 }
 

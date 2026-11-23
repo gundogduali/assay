@@ -79,6 +79,21 @@ final class CompileError {
   /// does not exclude it.
   static const fileCouldNotBeJudged = 'file_could_not_be_judged';
 
+  /// The code under which assay's engine says that a file is not judged
+  /// because a rule threw while it judged the file. A file has one such
+  /// reason for each rule that failed on it.
+  static const ruleFailed = 'rule_failed';
+
+  /// The codes of assay's own, under which it says why it could not judge
+  /// a file that may well compile. Every other code is the analyzer's name
+  /// of a diagnostic.
+  static const Set<String> codesOfAssay = {
+    fileIsNotUtf8,
+    fileCannotBeRead,
+    fileCouldNotBeJudged,
+    ruleFailed,
+  };
+
   /// The path of the file relative to the project root, with forward slashes.
   final String file;
 

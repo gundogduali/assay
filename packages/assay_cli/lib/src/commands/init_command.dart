@@ -9,6 +9,7 @@ import 'package:assay_cli/src/commands/init_report.dart';
 import 'package:assay_cli/src/commands/path_notice.dart';
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/init/claude_code_hooks.dart';
+import 'package:assay_cli/src/init/edited_file.dart';
 import 'package:assay_cli/src/init/preset_adoption.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:path/path.dart' as p;
@@ -30,6 +31,9 @@ import 'package:path/path.dart' as p;
 /// It exits with 0 when everything it was asked for was written or was
 /// there already, and with the code of a configuration or usage error when
 /// it refused something. A second run on the same project changes nothing.
+/// Where it wrote a file and standard output is closed, so that nobody was
+/// told, it names the file on standard error and exits with the code of a
+/// program that could not run.
 final class InitCommand extends AssayCommand {
   /// Creates the command.
   InitCommand(super.environment) {
@@ -109,6 +113,30 @@ final class InitCommand extends AssayCommand {
     );
     final files = [await _adopt(preset), if (withHooks) _wire(local: local)];
     _print(files, withHooks: withHooks);
+    return _exitCodeOf(files);
+  }
+
+  /// The exit code of a run that did with each file what [files] says and
+  /// has printed it.
+  ///
+  /// A file that was written and could not be reported, because standard
+  /// output is closed, is named on standard error, and the run ends as one
+  /// that could not run: it never ends as if all were said. What reads the
+  /// output of any other run may go without a word.
+  Future<int> _exitCodeOf(List<InitFileReport> files) async {
+    final written = [
+      for (final file in files)
+        if (file.outcome == InitOutcome.created ||
+            file.outcome == InitOutcome.changed)
+          '`${file.file}` was ${file.outcome.label}',
+    ];
+    if (written.isNotEmpty && !await environment.out.delivered()) {
+      environment.err.writeln(
+        'assay $name: ${written.join(' and ')}, and that could not be '
+        'reported: standard output is closed.',
+      );
+      return ExitCodes.couldNotRun;
+    }
     return files.any((file) => file.outcome == InitOutcome.refused)
         ? ExitCodes.configurationOrUsageError
         : ExitCodes.pass;
@@ -133,7 +161,7 @@ final class InitCommand extends AssayCommand {
     final file = _fileAt(name);
     final String? text;
     try {
-      text = file.existsSync() ? file.readAsStringSync() : null;
+      text = file.read();
     } on FileSystemException catch (exception) {
       return InitFileReport.refused(
         name,
@@ -149,7 +177,7 @@ final class InitCommand extends AssayCommand {
         InitLine.same('It includes `${preset.address}` already.'),
       ]),
       final PresetAdopted adopted =>
-        _written(file, adopted.text, name) ??
+        _written(file, adopted.text) ??
             _adopted(adopted, preset, created: text == null),
     };
     if (report.outcome == InitOutcome.refused || await _resolvesPresets()) {
@@ -209,9 +237,10 @@ final class InitCommand extends AssayCommand {
   InitFileReport _wire({required bool local}) {
     final name = local ? ClaudeCodeSettings.local : ClaudeCodeSettings.shared;
     final other = local ? ClaudeCodeSettings.shared : ClaudeCodeSettings.local;
+    final file = _fileAt(name);
     final String? text;
     try {
-      text = _settingsText(name);
+      text = file.read();
     } on FileSystemException catch (exception) {
       return InitFileReport.refused(
         name,
@@ -231,7 +260,7 @@ final class InitCommand extends AssayCommand {
       return InitFileReport.refused(name, reason);
     }
     if (wiring case HooksWired(text: final wired)) {
-      final failure = _written(_fileAt(name), wired, name);
+      final failure = _written(file, wired);
       if (failure != null) return failure;
     }
     return InitFileReport(
@@ -278,7 +307,7 @@ final class InitCommand extends AssayCommand {
   Set<ClaudeCodeHook> _wiredIn(String other) {
     const cannotBeTold = 'wires the hooks already cannot be told';
     try {
-      return _hooksIn(_settingsText(other));
+      return _hooksIn(_fileAt(other).read());
     } on FileSystemException catch (exception) {
       throw UnreadableSettings(
         'whether `$other` $cannotBeTold: it cannot be read: '
@@ -296,30 +325,20 @@ final class InitCommand extends AssayCommand {
   static Set<ClaudeCodeHook> _hooksIn(String? text) =>
       text == null || text.trim().isEmpty ? const {} : hooksWiredIn(text);
 
-  /// The text of the settings file at [name], a path relative to the
-  /// project root with forward slashes, or `null` when there is none.
-  String? _settingsText(String name) {
-    final file = _fileAt(name);
-    return file.existsSync() ? file.readAsStringSync() : null;
-  }
-
   /// The file at [name], a path relative to the project root with forward
   /// slashes.
-  File _fileAt(String name) =>
-      File(p.joinAll([environment.workingDirectory, ...p.posix.split(name)]));
+  EditedFile _fileAt(String name) =>
+      EditedFile(environment.workingDirectory, name);
 
-  /// Writes [text] to [file], the file of the project named [name], whose
-  /// directory is created where there is none. Returns `null`, or the
-  /// report of a file that could not be written.
-  InitFileReport? _written(File file, String text, String name) {
+  /// Writes [text] to [file], a file of the project. Returns `null`, or
+  /// the report of a file that could not be written.
+  static InitFileReport? _written(EditedFile file, String text) {
     try {
-      file
-        ..parent.createSync(recursive: true)
-        ..writeAsStringSync(text);
+      file.write(text);
       return null;
     } on FileSystemException catch (exception) {
       return InitFileReport.refused(
-        name,
+        file.name,
         'it cannot be written: ${fileErrorText(exception)}',
       );
     }

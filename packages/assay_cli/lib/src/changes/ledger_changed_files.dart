@@ -80,11 +80,8 @@ final class LedgerChangedFiles implements ChangedFilesSource {
   /// file the configuration was read from. A session that has no mark has
   /// nothing to compare the file with.
   @override
-  BeforeState optionsFileBefore(Uri address, {required String? file}) {
-    if (file != null) pathInsideProject(file);
-    return ledger.configurationMark?.before(address) ??
-        const UnknownBeforeState();
-  }
+  BeforeState optionsFileBefore(Uri address, {required String? file}) =>
+      ledger.configurationMark?.before(address) ?? const UnknownBeforeState();
 
   /// The file at [path] as it is now, as a before-state.
   BeforeState _asItIs(String path) {

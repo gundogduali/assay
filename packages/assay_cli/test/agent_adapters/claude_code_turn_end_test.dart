@@ -279,7 +279,9 @@ void main() {
     });
 
     test('with a message that holds quotes, line breaks and characters '
-        'outside ASCII as one JSON object on one line', () {
+        'outside ASCII as one JSON object on one line, in which the line '
+        'break and the tab of the message of a violation are shown and '
+        'start no line of the message of the gate', () {
       const message = 'Do not write "dynamic" here:\n\tça va — 日本語 \\ done.';
       final result = decideGate(
         InputParts(
@@ -293,7 +295,15 @@ void main() {
 
       final answer = _adapter.answerTo(result);
 
-      expect(_jsonOf(answer)['reason'], contains(message));
+      expect(
+        _jsonOf(answer)['reason'],
+        contains(
+          'lib/a.dart\n'
+          r'  12:9 avoid_dynamic: Do not write "dynamic" here:\n\tça va — 日本語 '
+          r'\ done.'
+          '\n',
+        ),
+      );
     });
   });
 

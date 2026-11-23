@@ -9,6 +9,7 @@ import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/commands/gate_command.dart';
 import 'package:assay_cli/src/commands/init_command.dart';
 import 'package:assay_cli/src/commands/ledger_command.dart';
+import 'package:assay_cli/src/commands/program_output.dart';
 import 'package:assay_cli/src/commands/session_command.dart';
 import 'package:assay_cli/src/gate/gate.dart';
 import 'package:assay_cli/src/gate/person_notice.dart';
@@ -45,7 +46,7 @@ Future<int> runAssay(
 int _usedWrongly(
   UsageException exception,
   List<String> arguments,
-  StringSink out,
+  ProgramOutput out,
   StringSink err,
 ) {
   // `init` names an agent as well, to wire its hooks, and no hook starts
@@ -77,7 +78,7 @@ int _usedWrongly(
           '${Gate.command} --$agentOption ${agentNamedIn(arguments)}`.',
     ),
   );
-  out.write(answer.out);
+  out.writeAsItIs(answer.out);
   err.write(answer.err);
   return answer.exitCode;
 }

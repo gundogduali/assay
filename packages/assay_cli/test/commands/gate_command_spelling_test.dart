@@ -105,7 +105,7 @@ void main() {
       ]);
       expect(
         unbroken(fullReportOf(repository.root, _report)),
-        contains('1 changed, 1 of them judged: '),
+        contains('1 changed file, 1 judged: '),
       );
     }, skip: _areOneName('Probe', 'probe') ? null : _noSuchFileSystem);
 
@@ -205,9 +205,8 @@ void main() {
       expect(
         unbroken(fullReportOf(repository.root, _report)),
         contains(
-          '1 changed, 0 of them judged: the Dart files that the '
-          'configuration does not exclude. The rest: 1 that could not be '
-          'judged. ',
+          '1 changed file, 0 judged, 1 not judged: the Dart files that '
+          'the configuration does not exclude. ',
         ),
       );
     }, testOn: '!windows');
@@ -215,10 +214,10 @@ void main() {
 
   group('gate --scope changed accounts for every changed file in what it '
       'says of them:', () {
-    test('the judged ones, and of the rest those the configuration '
-        'excludes, those that are no Dart files, those in a directory that '
-        'holds no source of the project and those the change '
-        'deleted', () async {
+    test('the changed files it keeps, judged or not, and of the other '
+        'files of the change those the configuration excludes, those that '
+        'are no Dart files, those in a directory that holds no source of '
+        'the project and those the change deleted', () async {
       final repository = await _repository({
         'analysis_options.yaml':
             '${adoptsCore}analyzer:\n  exclude:\n    - lib/generated/**\n',
@@ -246,10 +245,10 @@ void main() {
       expect(
         unbroken(run.out),
         contains(
-          '6 changed, 1 of them judged: the Dart files that the '
-          'configuration does not exclude. The rest: 1 that the '
-          'configuration excludes, 2 that are no Dart files, 1 in a '
-          'directory that holds no source of the project, 1 that the '
+          '1 changed file, 1 judged: the Dart files that the '
+          'configuration does not exclude. The other files of the change: '
+          '1 that the configuration excludes, 2 that are no Dart files, 1 '
+          'in a directory that holds no source of the project, 1 that the '
           'change deleted. ',
         ),
       );

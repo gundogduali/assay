@@ -542,6 +542,43 @@ void main() {
       testOn: '!windows',
     );
 
+    test('and does not wait for a process that the command left behind when '
+        'it ended and that still holds its output open: what the command '
+        'wrote is its report', () async {
+      final root = await temporaryProject({'lib/a.dart': 'int one = 1;\n'});
+      final left = File(p.join(root, 'left'));
+      // A program that reports nothing, and leaves a process behind
+      // that holds on to its standard output for a minute.
+      final leaves = File(p.join(root, 'leaves.sh'))
+        ..writeAsStringSync(
+          '#!/bin/sh\n'
+          'sleep 62 &\n'
+          'echo \$! > "${left.path}"\n'
+          "echo '{\"version\":1,\"diagnostics\":[]}'\n",
+        );
+      Process.runSync('chmod', ['+x', leaves.path]);
+      final project = Project(root);
+      addTearDown(project.dispose);
+      addTearDown(
+        () => Process.runSync('kill', ['-9', left.readAsStringSync().trim()]),
+      );
+      final watch = Stopwatch()..start();
+
+      final outcome = await SecondEngine(
+        rules: ruleRegistry,
+        dartExecutable: leaves.path,
+        timeLimit: const Duration(seconds: 8),
+      ).judge(project);
+
+      expect(
+        outcome,
+        isA<SecondEngineResult>()
+            .having((result) => result.violations, 'violations', isEmpty)
+            .having((result) => result.compileErrors, 'errors', isEmpty),
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 8)));
+    }, testOn: '!windows');
+
     test(
       'and ends every process that program started, when the limit is '
       'reached: the standard analysis command starts an analysis server, '

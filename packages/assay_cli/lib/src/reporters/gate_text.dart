@@ -1,10 +1,12 @@
 /// What the gate says in the same words wherever it says it: in its message
-/// to an agent and in the console report.
+/// to an agent and in the console report. Each text is one line, shown
+/// without a character a terminal would act on.
 library;
 
 import 'dart:convert';
 
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 
@@ -34,8 +36,9 @@ String suppressionText(Suppression suppression) {
     SuppressionScope.file => 'ignore_for_file',
   };
   final justified = suppression.isJustified ? 'justified' : 'no justification';
-  return '${suppression.line} $form: ${suppression.codes.join(', ')} - '
-      '$justified';
+  return printable(
+    '${suppression.line} $form: ${suppression.codes.join(', ')} - $justified',
+  );
 }
 
 /// [change] in one line: its key, and its value before and after with
@@ -43,15 +46,16 @@ String suppressionText(Suppression suppression) {
 String configurationChangeText(
   ConfigurationChange change, {
   String arrow = '->',
-}) =>
-    '${change.key}: ${_valueOf(change.before)} $arrow ${_valueOf(change.after)}';
+}) => printable(
+  '${change.key}: ${_valueOf(change.before)} $arrow ${_valueOf(change.after)}',
+);
 
 String _valueOf(Object? value) =>
     value == null ? '(not set)' : jsonEncode(value);
 
 /// [entry], an entry added to the baseline, in one line.
 String growthEntryText(BaselineGrowthEntry entry) =>
-    '${entry.file}: ${entry.rule}';
+    printable('${entry.file}: ${entry.rule}');
 
 /// The [entries] added to the baseline, each under the line of its growth
 /// record: those of [records] first, then the records an entry names and

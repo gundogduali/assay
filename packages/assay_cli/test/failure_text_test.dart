@@ -4,7 +4,7 @@ library;
 
 import 'dart:io';
 
-import 'package:assay_cli/src/failure_text.dart';
+import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 void main() {

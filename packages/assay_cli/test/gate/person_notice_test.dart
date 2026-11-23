@@ -48,6 +48,16 @@ void main() {
       expect(notice.split('\n'), hasLength(2));
     });
 
+    test('shows a character of the reason that a terminal would act on, '
+        'such as one of the name of a file', () {
+      expect(
+        couldNotRunNotice('lib/a\x1B[2J.dart cannot be read.'),
+        startsWith(
+          r'assay gate: COULD NOT RUN - lib/a\x1B[2J.dart cannot be read.',
+        ),
+      );
+    });
+
     test('is never longer than its budget, which is far below the 10,000 '
         'characters an agent may cut a message for the person at: a reason '
         'that is longer is cut, and says so', () {
