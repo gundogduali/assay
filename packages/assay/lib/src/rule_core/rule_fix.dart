@@ -1,6 +1,7 @@
 import 'package:analysis_server_plugin/edit/change_builder/change_builder.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
+import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:meta/meta.dart';
 
@@ -57,19 +58,26 @@ final class RuleFix {
 }
 
 /// The place one fix is written for: one violation of the fix's rule in a
-/// resolved compilation unit.
+/// resolved compilation unit, with the rule parameters the rule found it
+/// under.
 @immutable
 final class FixSite {
   /// Creates the place of the violation that covers [length] characters of
-  /// [unit] from [offset] on.
+  /// [unit] from [offset] on, which its rule found under [parameters].
   const FixSite({
     required this.unit,
     required this.offset,
     required this.length,
+    required this.parameters,
   });
 
-  /// The place of the violation at [range] in [unit].
-  factory FixSite.at(ResolvedUnit unit, ViolationRange range) {
+  /// The place of the violation at [range] in [unit], which its rule found
+  /// under [parameters].
+  factory FixSite.at(
+    ResolvedUnit unit,
+    ViolationRange range, {
+    required RuleParameters parameters,
+  }) {
     int offsetOf(int line, int column) =>
         unit.lineInfo.getOffsetOfLine(line - 1) + column - 1;
     final offset = offsetOf(range.startLine, range.startColumn);
@@ -77,11 +85,16 @@ final class FixSite {
       unit: unit,
       offset: offset,
       length: offsetOf(range.endLine, range.endColumn) - offset,
+      parameters: parameters,
     );
   }
 
   /// The resolved compilation unit the violation is in.
   final ResolvedUnit unit;
+
+  /// The rule parameters under which the rule found the violation: a fix
+  /// that depends on them reads them here, as the rule does.
+  final RuleParameters parameters;
 
   /// Where the violation starts in the text of [unit].
   final int offset;

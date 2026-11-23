@@ -322,7 +322,11 @@ final class _Judgement {
       if (_exclusions.excludesFileFor(rule.name, path)) continue;
       try {
         for (final violation in rule.violationsIn(unit, parameters)) {
-          final site = FixSite.at(unit, violation.range);
+          final site = FixSite.at(
+            unit,
+            violation.range,
+            parameters: parameters,
+          );
           final fixAvailable = rule.fix?.isAvailableAt(site) ?? false;
           found.add((
             rule: rule,

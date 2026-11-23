@@ -21,26 +21,31 @@ import 'package:assay/src/rule_core/rule_fix.dart';
 /// be applied across files by the analysis server; `assay fix` applies it
 /// across a project.
 final class FixProducer extends ResolvedCorrectionProducer {
-  /// Creates the wrapper of [fix], the fix of [rule], for the diagnostic
-  /// that [context] holds.
+  /// Creates the wrapper of [fix], the fix of the rule that [adapter]
+  /// presents, for the diagnostic that [context] holds.
   ///
-  /// [onFailure] is told when the fix throws; nobody is unless it is given.
+  /// The fix is written under the rule parameters that [adapter] judges the
+  /// file under. [onFailure] is told when the fix throws; nobody is unless
+  /// it is given.
   FixProducer(
-    this.rule,
+    this.adapter,
     this.fix, {
     required super.context,
     void Function(RuleFailure failure) onFailure = _tellNobody,
   }) : _onFailure = onFailure,
        fixKind = FixKind(
-         '$_idPrefix${rule.name}',
+         '$_idPrefix${adapter.rule.name}',
          DartFixKindPriority.standard,
          fix.description,
        );
 
   static const _idPrefix = 'assay.fix.';
 
+  /// The plugin adapter of the rule whose fix this wrapper presents.
+  final RuleAdapter adapter;
+
   /// The rule whose fix this wrapper presents.
-  final Rule rule;
+  Rule get rule => adapter.rule;
 
   /// The fix this wrapper presents.
   final RuleFix fix;
@@ -60,8 +65,8 @@ final class FixProducer extends ResolvedCorrectionProducer {
   ///
   /// The edits are the ones `assay fix` applies: they are written by
   /// [fixEditsAt] as there, and then handed to [builder] as they are. Where
-  /// the fix is not available for the violation, there are none, and the
-  /// editor is offered nothing. Whatever the fix throws ends here, as whatever a rule throws ends in
+  /// the fix is not available for the violation, or the rule does not
+  /// judge the file, there are none, and the editor is offered nothing. Whatever the fix throws ends here, as whatever a rule throws ends in
   /// the plugin adapter: the editor then offers no fix there, nothing of a
   /// fix that failed half-way is offered, nothing reaches the analysis
   /// server, and the failure goes to whoever the wrapper was told to tell.
@@ -69,10 +74,14 @@ final class FixProducer extends ResolvedCorrectionProducer {
   Future<void> compute(ChangeBuilder builder) async {
     final diagnostic = this.diagnostic;
     if (diagnostic == null) return;
+    final unit = ResolvedUnit.of(unitResult);
+    final parameters = adapter.parametersFor(unit);
+    if (parameters == null) return;
     final site = FixSite(
-      unit: ResolvedUnit.of(unitResult),
+      unit: unit,
       offset: diagnostic.offset,
       length: diagnostic.length,
+      parameters: parameters,
     );
     final List<FixEdit> edits;
     try {

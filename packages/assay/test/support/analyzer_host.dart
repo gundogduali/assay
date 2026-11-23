@@ -239,7 +239,10 @@ final class AnalyzerHost extends AnalysisRuleTest {
       fail('The analyzer did not resolve the library of the test: $library');
     }
     final registered = _FixesOf();
-    AssayPlugin(rules: RuleRegistry([_rule])).register(registered);
+    AssayPlugin(
+      rules: RuleRegistry([_rule]),
+      parameters: _parameters,
+    ).register(registered);
     final generator = registered.byCode[_rule.name];
     if (generator == null) return null;
     final producer = generator(

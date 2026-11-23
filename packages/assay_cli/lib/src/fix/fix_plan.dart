@@ -10,6 +10,14 @@ import 'package:meta/meta.dart';
 /// A violation that has a fix which `assay fix` could not apply, and why.
 typedef NotFixed = ({ResultViolation violation, String reason});
 
+/// A violation to fix, with the fix of its rule and the rule parameters the
+/// rule found it under.
+typedef _FixOf = ({
+  ResultViolation violation,
+  RuleFix fix,
+  RuleParameters parameters,
+});
+
 /// What `assay fix` does to one file: the text its fixes were written for,
 /// the text they make of it, which fixes that holds and which it leaves for
 /// the next run, and the violations whose fix gave nothing to apply.
@@ -100,12 +108,23 @@ final class Fixer {
       paths: paths,
       command: const JudgingCommand('fix'),
     );
-    final byFile = <String, List<(ResultViolation, RuleFix)>>{};
+    final parametersOf = {
+      for (final configured in configuration.rulesOn)
+        configured.name: configured.parameters,
+    };
+    final byFile = <String, List<_FixOf>>{};
     for (final violation in judged.violations) {
       final fix = rules.find(violation.rule)?.fix;
-      if (fix == null || !violation.fixAvailable) continue;
+      final parameters = parametersOf[violation.rule];
+      if (fix == null || parameters == null || !violation.fixAvailable) {
+        continue;
+      }
       if (fixedRules != null && !fixedRules.contains(violation.rule)) continue;
-      byFile.putIfAbsent(violation.file, () => []).add((violation, fix));
+      byFile.putIfAbsent(violation.file, () => []).add((
+        violation: violation,
+        fix: fix,
+        parameters: parameters,
+      ));
     }
     return FixPlan(
       judged: judged,
@@ -121,18 +140,18 @@ final class Fixer {
   Future<FileFixes> _fixesIn(
     Project project,
     String file,
-    List<(ResultViolation, RuleFix)> fixes,
+    List<_FixOf> fixes,
   ) async {
     final path = project.absolutePath(file);
     final resolved = await project.resolve(path);
     final unit = ResolvedUnit.of(resolved);
     final proposed = <ProposedFix>[];
     final notFixed = <NotFixed>[];
-    for (final (violation, fix) in fixes) {
+    for (final (:violation, :fix, :parameters) in fixes) {
       final List<FixEdit> edits;
       try {
         edits = await fixEditsAt(
-          FixSite.at(unit, violation.range),
+          FixSite.at(unit, violation.range, parameters: parameters),
           fix,
           resolved.session,
         );

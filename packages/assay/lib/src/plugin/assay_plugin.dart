@@ -40,7 +40,7 @@ final class AssayPlugin extends Plugin {
       if (rule.fix case final fix?) {
         registry.registerFixForRule(
           adapter.diagnosticCode,
-          ({required context}) => FixProducer(rule, fix, context: context),
+          ({required context}) => FixProducer(adapter, fix, context: context),
         );
       }
     }

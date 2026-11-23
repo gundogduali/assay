@@ -102,13 +102,20 @@ final class RuleAdapter extends AnalysisRule {
     registry.addCompilationUnit(this, _UnitVisitor(this, context));
   }
 
+  /// The rule parameters under which [rule] judges [unit], or `null` where
+  /// the provider says that it does not judge it. A provider that hands on
+  /// rule parameters which say the rule is off is honoured as well: only
+  /// `false` has an effect.
+  RuleParameters? parametersFor(ResolvedUnit unit) {
+    final parameters = _parameters.parametersFor(rule, unit);
+    return parameters == null || !parameters.enabled ? null : parameters;
+  }
+
   /// Reports the violations of [rule] in [unit], unless the provider says
   /// that the rule does not judge it.
   void _judge(ResolvedUnit unit) {
-    final parameters = _parameters.parametersFor(rule, unit);
-    // A provider that hands on rule parameters which say the rule is off is
-    // honoured as well: only `false` has an effect.
-    if (parameters == null || !parameters.enabled) return;
+    final parameters = parametersFor(unit);
+    if (parameters == null) return;
     final violations = _violationsIn(unit, parameters);
     // A file is read for its suppressions only where the rule found
     // something they could hide.
