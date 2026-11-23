@@ -27,6 +27,25 @@ List<String> filesAskedFor(
   ];
 }
 
+/// The absolute path of [path], a path a command was given in [project],
+/// as [filesAskedFor] takes it. A path outside the project, and a path at
+/// which there is no file or directory, end the command through
+/// [usageError] with what is wrong.
+String pathAskedFor(
+  Project project,
+  String path, {
+  required Never Function(String message) usageError,
+}) {
+  final absolute = project.absolutePath(path);
+  if (!project.contains(absolute)) {
+    usageError('The path `$path` is outside the project.');
+  }
+  if (!project.exists(absolute)) {
+    usageError('There is no file or directory at `$path`.');
+  }
+  return absolute;
+}
+
 /// Opens the Dart file of [project] at the absolute [path], which a result
 /// names [file]: its resolved compilation unit, or why it is not judged.
 ///

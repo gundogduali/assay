@@ -2,6 +2,7 @@ import 'package:args/args.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/commands/fix_report.dart';
+import 'package:assay_cli/src/engine/opened_file.dart';
 import 'package:assay_cli/src/fix/fix_plan.dart';
 import 'package:assay_cli/src/fix/fix_writing.dart';
 import 'package:assay_cli/src/project/project.dart';
@@ -78,7 +79,10 @@ final class FixCommand extends AssayCommand {
     final fixedRules = _fixedRules(arguments);
     final project = Project(environment.workingDirectory);
     try {
-      final paths = [for (final path in arguments.rest) _pathOf(path, project)];
+      final paths = [
+        for (final path in arguments.rest)
+          pathAskedFor(project, path, usageError: usageException),
+      ];
       versionAgreementWith(project);
       final configuration = project.readConfiguration(environment.rules);
       final plan = await Fixer(
@@ -145,17 +149,5 @@ final class FixCommand extends AssayCommand {
     return written.any((file) => file.outcome == FileOutcome.notWritten)
         ? ExitCodes.couldNotRun
         : ExitCodes.pass;
-  }
-
-  /// The absolute path of [path], a path the command was given.
-  String _pathOf(String path, Project project) {
-    final absolute = project.absolutePath(path);
-    if (!project.contains(absolute)) {
-      usageException('The path `$path` is outside the project.');
-    }
-    if (!project.exists(absolute)) {
-      usageException('There is no file or directory at `$path`.');
-    }
-    return absolute;
   }
 }

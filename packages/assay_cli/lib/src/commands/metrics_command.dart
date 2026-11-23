@@ -1,5 +1,6 @@
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/engine/engine.dart';
+import 'package:assay_cli/src/engine/opened_file.dart';
 import 'package:assay_cli/src/metrics/metric_collection.dart';
 import 'package:assay_cli/src/project/project.dart';
 
@@ -36,7 +37,7 @@ final class MetricsCommand extends AssayCommand {
       versionAgreementWith(project);
       final paths = [
         for (final path in argResults?.rest ?? const <String>[])
-          _pathOf(path, project),
+          pathAskedFor(project, path, usageError: usageException),
       ];
       final result = await MetricCollection(Engine(rules: environment.rules))
           .collect(
@@ -48,17 +49,5 @@ final class MetricsCommand extends AssayCommand {
     } finally {
       await project.dispose();
     }
-  }
-
-  /// The absolute path of [path], a path the command was given.
-  String _pathOf(String path, Project project) {
-    final absolute = project.absolutePath(path);
-    if (!project.contains(absolute)) {
-      usageException('The path `$path` is outside the project.');
-    }
-    if (!project.exists(absolute)) {
-      usageException('There is no file or directory at `$path`.');
-    }
-    return absolute;
   }
 }

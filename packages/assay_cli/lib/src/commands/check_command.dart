@@ -5,6 +5,7 @@ import 'package:assay_cli/src/baseline/baseline_run.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/engine/engine.dart';
+import 'package:assay_cli/src/engine/opened_file.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -77,7 +78,10 @@ final class CheckCommand extends AssayCommand {
     Project project,
     ArgResults arguments,
   ) async {
-    final paths = [for (final path in arguments.rest) _pathOf(path, project)];
+    final paths = [
+      for (final path in arguments.rest)
+        pathAskedFor(project, path, usageError: usageException),
+    ];
     final file = BaselineFile(project.root);
     final (:baseline, :errors) = arguments.flag(_noBaselineFlag)
         ? (baseline: null, errors: const <ResultConfigurationError>[])
@@ -118,17 +122,5 @@ final class CheckCommand extends AssayCommand {
       ),
       failure: failure,
     );
-  }
-
-  /// The absolute path of [path], a path the command was given.
-  String _pathOf(String path, Project project) {
-    final absolute = project.absolutePath(path);
-    if (!project.contains(absolute)) {
-      usageException('The path `$path` is outside the project.');
-    }
-    if (!project.exists(absolute)) {
-      usageException('There is no file or directory at `$path`.');
-    }
-    return absolute;
   }
 }
