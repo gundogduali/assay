@@ -52,7 +52,8 @@ import 'package:assay_cli/src/result/result_violation.dart';
 /// format has an escape for the percent sign and the two characters that
 /// end a line, and for nothing else: any other character that a terminal
 /// or a log would act on is written in a form that is seen, as the console
-/// reporter writes it, since an annotation is read by a person.
+/// reporter writes it, since an annotation is read by a person. A tab in a
+/// path stays a tab, so that the annotation names the file.
 ///
 /// GitHub reads workflow commands from the standard output of a step only.
 /// A report that is written to a file holds the same lines, and annotates
@@ -175,7 +176,7 @@ final class _Annotation {
   String get command {
     final range = this.range;
     final properties = [
-      'file=${_property(file)}',
+      'file=${_path(file)}',
       if (range != null) ...[
         'line=${range.startLine}',
         'col=${range.startColumn}',
@@ -187,14 +188,24 @@ final class _Annotation {
 
   /// [text] as the data of a workflow command: a percent sign and the
   /// line feeds are written as their percent codes, and every other
-  /// character that is not shown as [printable] writes it.
-  static String _data(String text) => printable(
+  /// character that is not shown as [printable] writes it, but for what
+  /// [keeping] matches.
+  static String _data(String text, {Pattern? keeping}) => printable(
     text,
     keepsLines: true,
+    keeping: keeping,
   ).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
 
   /// [text] as the value of a property of a workflow command: escaped as
   /// data is, and besides the colon and the comma, which end a property.
-  static String _property(String text) =>
-      _data(text).replaceAll(':', '%3A').replaceAll(',', '%2C');
+  static String _property(String text, {Pattern? keeping}) => _data(
+    text,
+    keeping: keeping,
+  ).replaceAll(':', '%3A').replaceAll(',', '%2C');
+
+  /// [path] as the file property of a workflow command: escaped as any
+  /// other property, but for a tab, which stays as it is. The format has no
+  /// escape for a tab and leaves it as it is, so a tab written in a form
+  /// that is seen would name a file that does not exist.
+  static String _path(String path) => _property(path, keeping: '\t');
 }

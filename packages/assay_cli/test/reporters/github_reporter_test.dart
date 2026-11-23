@@ -411,6 +411,29 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
       ]);
     });
 
+    test('writes a tab in a path as it is, which the format leaves as it '
+        'is and has no escape for, so that the annotation names the file, '
+        'and every other character a terminal acts on in a form that is '
+        'seen', () {
+      final lines = _lines(
+        ResultParts(
+          files: [judged('lib/tab\tx.dart'), judged('lib/e\x1B[2Jx.dart')],
+          violations: [
+            for (final file in ['lib/tab\tx.dart', 'lib/e\x1B[2Jx.dart'])
+              violationIn(
+                file,
+                of: const Reported(message: 'A message.', howToFix: ''),
+              ),
+          ],
+        ).result,
+      );
+
+      expect(lines.take(2), [
+        startsWith('::error file=lib/tab\tx.dart,line=12,'),
+        startsWith(r'::error file=lib/e\x1B[2Jx.dart,line=12,'),
+      ]);
+    });
+
     test('escapes a path and a title as a property of a workflow command, '
         'so that a comma, a colon, a percent sign and a line break end '
         'no property and no command', () {
