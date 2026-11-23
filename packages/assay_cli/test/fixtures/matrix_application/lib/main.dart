@@ -1,0 +1,46 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/widgets.dart';
+
+import 'errors.dart';
+import 'greetings.dart';
+import 'images.dart';
+import 'limits.dart';
+import 'long_function.dart';
+import 'screens.dart';
+import 'search.dart';
+import 'values.dart';
+
+Future<void> main() async {
+  await EasyLocalization.ensureInitialized();
+  runApp(
+    EasyLocalization(
+      supportedLocales: const [Locale('en')],
+      path: 'assets/translations',
+      child: const App(),
+    ),
+  );
+}
+
+/// The application.
+class App extends StatelessWidget {
+  /// Creates the application.
+  const App({super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Text(greet('world')),
+      Text(farewell('world')),
+      Text('title'.tr()),
+      Text('$logo $icon ${decoded('x')} ${raw('y')} ${lengthOf(null)}'),
+      Text('${timeoutFor(retries)} ${(Named()..name = 'n').name}'),
+      Text('${parsed('1')} ${notYet()} ${status(paid: true)}'),
+      Text('${total([retries])} ${labelOf('code', retries)}'),
+      Text('${address('a', 'b', 'c', 'd', 'e', 'f', 'g')} ${sumOf([])}'),
+      Text('${isEarly('a')} ${song()}'),
+      const Search(),
+      const Deep(),
+      const Rows(),
+    ],
+  );
+}

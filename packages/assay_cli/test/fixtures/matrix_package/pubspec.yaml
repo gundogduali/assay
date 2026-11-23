@@ -1,0 +1,17 @@
+name: matrix_package
+description: >-
+  A fixture project of the end-to-end matrix of the program: a package that
+  does not use Flutter and can be published, so its library is its public
+  API. It has violations of rules for any Dart code, classes named like
+  Flutter's that are not Flutter's and do what the rules for Flutter code
+  report, and one result of each cross-file check that judges code. It
+  reaches assay as a user's project does: assay_lints is its one
+  development dependency.
+version: 1.0.0
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

@@ -91,11 +91,11 @@ String inOneLine(String text) => text.replaceAll(RegExp(r'\s+'), ' ');
 /// program activated once into a throwaway pub cache, and one state
 /// directory for every analysis server that a gate of those tests starts.
 final class GateHookRuns {
-  /// Creates the runs of the tests declared after it. It is created where
-  /// the tests of a file are declared, in `main`: it activates the program
-  /// before the first of those tests, and deletes what it made when they
-  /// are over.
-  GateHookRuns() {
+  /// Creates the runs of the tests declared after it, in copies of the
+  /// fixture project named [fixture]. It is created where the tests of a
+  /// file are declared, in `main`: it activates the program before the
+  /// first of those tests, and deletes what it made when they are over.
+  GateHookRuns({this.fixture = hookedFixture}) {
     setUpAll(() async {
       _program = await activateProgram();
       final state = Directory.systemTemp.createTempSync('assay_state_');
@@ -104,6 +104,9 @@ final class GateHookRuns {
     });
     tearDownAll(_printTimes);
   }
+
+  /// The fixture project the tests set up copies of.
+  final String fixture;
 
   ActivatedProgram? _program;
 
@@ -116,14 +119,17 @@ final class GateHookRuns {
   ActivatedProgram get program =>
       _program ?? fail('The program is activated before the first test.');
 
+  /// The state directory of every analysis server that the tests start.
+  String get analyzerState =>
+      _analyzerState ??
+      fail('The state directory is made before the first test.');
+
   /// A copy of the fixture with the three hooks wired, for one test.
   Future<HookedProject> setUpProject({bool inRepository = false}) async {
     final project = await HookedProject.setUp(
       program: program,
-      fixture: hookedFixture,
-      analyzerState:
-          _analyzerState ??
-          fail('The state directory is made before the first test.'),
+      fixture: fixture,
+      analyzerState: analyzerState,
       inRepository: inRepository,
     );
     addTearDown(() => _times.addAll(project.turnEndTimes));
@@ -150,6 +156,12 @@ final class GateHookRuns {
 /// Declares the tests that [tests] declares in the group of the sessions
 /// played in a project in a throwaway repository when [inRepository], and
 /// else in a project in no repository.
+///
+/// The sessions are not played on Windows. The hooks that `assay init`
+/// wires are command lines of a POSIX shell, `cd "$CLAUDE_PROJECT_DIR" &&
+/// assay …`, which the shell of Windows does not read so; which shell
+/// Claude Code runs a hook in there, and so which command line a hook needs
+/// there, is not known yet.
 void sessionsGroup({
   required bool inRepository,
   required void Function() tests,
@@ -160,8 +172,13 @@ void sessionsGroup({
     'settings wire them, with the real program and both engines, in a '
     'project $where:',
     tests,
+    testOn: posixShell,
   );
 }
+
+/// The platforms on which the tests that run the hooks run: those whose
+/// shell reads the command line of a hook, which is POSIX shell.
+const posixShell = '!windows';
 
 /// Declares the sessions that are played alike in no repository and, with
 /// [inRepository], in a throwaway repository, each in a project of [runs].

@@ -1,0 +1,586 @@
+/// The end-to-end matrix of the program on an application that uses
+/// Flutter and is not published: every command of the program, both hosts
+/// under each preset, the fixes, the cross-file checks in the gate at turn
+/// end and the asset checks, which stay out of it. See
+/// `../support/matrix_runs.dart` for what the matrix is and how its files
+/// share the program and the analysis servers.
+///
+/// The fixture has one violation of each of the 24 rules of assay, one
+/// result of each of the four cross-file checks and one of each of the three
+/// asset checks: every rule and check that the program has. The places of
+/// the violations are read off the fixture's source by hand.
+///
+/// It is slow, and needs the network: the activation and the analysis
+/// server fetch the packages the program and the plugin depend on.
+@Tags(['slow', 'end_to_end'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:assay/assay.dart';
+import 'package:assay_cli/assay_cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
+
+import '../support/fixtures.dart';
+import '../support/gate_hook_sessions.dart';
+import '../support/json_schema.dart';
+import '../support/markup.dart';
+import '../support/matrix_runs.dart';
+import '../support/played_session.dart';
+import '../support/sarif_structure.dart';
+
+const _fixture = 'matrix_application';
+
+/// The violations of the blocking rules, one of each, which every preset
+/// reports.
+const _ofBlockingRules = [
+  'avoid_swallowed_errors lib/errors.dart:5:5',
+  'no_placeholder_implementation lib/errors.dart:11:17',
+  'no_equal_branches lib/errors.dart:15:3',
+  'suppression_requires_justification lib/errors.dart:22:1',
+  'dispose_owned_resources lib/search.dart:13:9',
+  'setstate_after_await lib/search.dart:18:5',
+  'no_side_effects_in_build lib/search.dart:27:18',
+  'avoid_dynamic lib/values.dart:2:1',
+  'avoid_non_null_assertion lib/values.dart:5:35',
+  'test_requires_assertion test/app_tests.dart:5:3',
+  'no_trivial_assertion test/app_tests.dart:11:5',
+];
+
+/// The violations of every rule, one of each, in the order of the files and
+/// of the places in each, which the recommended and the strict preset
+/// report. The limits of the fixture's own options file and the limits of
+/// both presets put the same functions over them.
+const _ofEveryRule = [
+  'avoid_swallowed_errors lib/errors.dart:5:5',
+  'no_placeholder_implementation lib/errors.dart:11:17',
+  'no_equal_branches lib/errors.dart:15:3',
+  'suppression_requires_justification lib/errors.dart:22:1',
+  'no_commented_out_code lib/errors.dart:28:3',
+  'avoid_unused_parameters lib/errors.dart:36:33',
+  'max_parameters lib/limits.dart:2:8',
+  'max_nesting_depth lib/limits.dart:13:5',
+  'max_cyclomatic_complexity lib/limits.dart:30:6',
+  'max_file_length lib/long_function.dart:1:1',
+  'max_function_length lib/long_function.dart:2:8',
+  'max_widget_nesting lib/screens.dart:9:47',
+  'avoid_shrink_wrap_in_scrollables lib/screens.dart:37:18',
+  'dispose_owned_resources lib/search.dart:13:9',
+  'setstate_after_await lib/search.dart:18:5',
+  'avoid_widget_returning_methods lib/search.dart:23:10',
+  'no_side_effects_in_build lib/search.dart:27:18',
+  'avoid_dynamic lib/values.dart:2:1',
+  'avoid_non_null_assertion lib/values.dart:5:35',
+  'no_magic_number lib/values.dart:8:65',
+  'avoid_global_mutable_state lib/values.dart:11:5',
+  'avoid_late lib/values.dart:16:15',
+  'test_requires_assertion test/app_tests.dart:5:3',
+  'no_trivial_assertion test/app_tests.dart:11:5',
+];
+
+/// The violations of the three rules that have a fix.
+const _fixable = [
+  'no_commented_out_code lib/errors.dart:28:3',
+  'dispose_owned_resources lib/search.dart:13:9',
+  'setstate_after_await lib/search.dart:18:5',
+];
+
+/// The result of each cross-file check, in the order of the files.
+const _ofEveryCrossFileCheck = [
+  'unused_l10n assets/translations/en.json:3:3',
+  'unnecessary_nullable lib/greetings.dart:2:22',
+  'unused_code lib/greetings.dart:8:8',
+  'unused_files lib/leftover.dart:1:1',
+];
+
+/// The result of each asset check, which has no line, in the order of the
+/// files.
+const _ofEveryAssetCheck = [
+  'missing_asset_variants assets/images/icon.png',
+  'oversized_assets assets/images/logo.png',
+  'unused_assets assets/images/unused.png',
+];
+
+/// How many entries the baseline of the fixture has: one for each violation
+/// of a rule and one for each cross-file result. The recommended preset
+/// reports no SDK lint in the fixture.
+const _entriesOfTheFixture = 28;
+
+/// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
+/// added at 5:1, in a function that the application uses.
+String _withDynamic(String greetings) =>
+    greetings.replaceFirst('String farewell(', 'dynamic farewell(');
+
+/// The rules of [violations], each as `<rule> <file>:<line>:<column>`.
+Set<String> _rulesOf(Iterable<String> violations) => {
+  for (final violation in violations) violation.split(' ').first,
+};
+
+void main() {
+  final runs = MatrixRuns(_fixture);
+
+  group('the fixture application', () {
+    test('uses Flutter, is not published, has assay_lints, by path, as its '
+        'one development dependency, names neither the rules and the '
+        'plugin nor the program, adopts the development variant of the '
+        'recommended preset and declares its assets', () {
+      final root = fixtureProject(_fixture);
+      final pubspec =
+          loadYaml(File(p.join(root, 'pubspec.yaml')).readAsStringSync())
+              as YamlMap;
+      final options =
+          loadYaml(File(p.join(root, optionsFile)).readAsStringSync())
+              as YamlMap;
+
+      expect(pubspec['publish_to'], 'none');
+      expect(pubspec['dev_dependencies'], {
+        'assay_lints': {'path': '../../../../assay_lints'},
+      });
+      expect(
+        (pubspec['dependencies'] as YamlMap).keys,
+        allOf(contains('flutter'), isNot(contains('assay'))),
+      );
+      expect(pubspec.keys, isNot(contains('dependency_overrides')));
+      expect(pubspec['flutter'], {
+        'assets': ['assets/images/', 'assets/translations/'],
+      });
+      expect(
+        options['include'],
+        '../../../../../development_variants/recommended.yaml',
+      );
+    });
+
+    test('holds one violation of each rule of assay, one result of each '
+        'cross-file check and one of each asset check', () {
+      expect(_rulesOf(_ofEveryRule), {
+        for (final rule in ruleRegistry.rules) rule.name,
+      });
+      expect(_ofEveryRule, hasLength(ruleRegistry.rules.length));
+      expect(_rulesOf(_ofEveryCrossFileCheck), {
+        for (final check in CrossFileCheck.values) check.key,
+      });
+      expect(_rulesOf(_ofEveryAssetCheck), {
+        for (final check in AssetCheck.values) check.key,
+      });
+      expect(_ofBlockingRules, [
+        for (final violation in _ofEveryRule)
+          if (ruleRegistry.find(violation.split(' ').first)?.tier ==
+              Tier.blocking)
+            violation,
+      ]);
+    });
+  });
+
+  group('the application, with the real program and the real standard '
+      'analysis command:', () {
+    test('under each of the three presets, both hosts report the same '
+        'violations of the rules of assay, by rule, file, line and '
+        'column: under core one of each blocking rule, under recommended '
+        'and strict one of each rule; neither host warns of the options '
+        'file or the pubspec, and both fail', () async {
+      final project = await runs.setUpProject();
+      final options = project.read(optionsFile);
+      final expected = {
+        'core': _ofBlockingRules,
+        'recommended': _ofEveryRule,
+        'strict': _ofEveryRule,
+      };
+
+      for (final MapEntry(key: preset, value: violations) in expected.entries) {
+        project.write(optionsFile, adopting(options, preset));
+        final analyzed = await runs.analyze(project, preset);
+        final checked = await runs.assay(project, [
+          'check',
+          '--reporter',
+          'json',
+        ]);
+
+        expect(ofAssay(analyzed), violations.toSet(), reason: preset);
+        expect(violationsOf(checked), violations, reason: preset);
+        expect(
+          resultOf(checked)['config'],
+          containsPair('preset', preset),
+          reason: preset,
+        );
+        expect(
+          analyzed.diagnostics,
+          everyElement(
+            isNot(anyOf(contains(optionsFile), contains('pubspec.yaml'))),
+          ),
+          reason: preset,
+        );
+        expect(analyzed.exitCode, isNot(0), reason: preset);
+        expect(checked.exitCode, 1, reason: '$preset: ${checked.err}');
+      }
+    });
+
+    test('check fails on the standing violations and `baseline update '
+        '--add` records them with the cross-file results; check then '
+        'passes, and fails with --no-baseline; config prints the preset, '
+        'the versions, the rules and the asset checks; and once a later '
+        'violation is recorded, `gate --scope project` passes against the '
+        'baseline and prints its size and its two growth records', () async {
+      final project = await runs.setUpProject();
+
+      final before = await runs.assay(project, ['check']);
+      final adopting = await runs.assay(project, [
+        'baseline',
+        'update',
+        '--add',
+      ]);
+      final adopted = Baseline.parse(project.read(Baseline.fileName));
+      final known = await runs.assay(project, ['check']);
+      final everything = await runs.assay(project, ['check', '--no-baseline']);
+      final config = await runs.assay(project, ['config']);
+      project.write(
+        'lib/greetings.dart',
+        _withDynamic(project.read('lib/greetings.dart')),
+      );
+      final growing = await runs.assay(project, [
+        'baseline',
+        'update',
+        '--add',
+      ]);
+      final judged = await runs.assay(project, ['gate', '--scope', 'project']);
+
+      expect(before.exitCode, 1, reason: before.err);
+      expect(before.out, contains('\nx FAIL  11 blocking * 13 advisory * '));
+      expect(adopting.exitCode, 0, reason: adopting.err);
+      expect(adopted.entries, hasLength(_entriesOfTheFixture));
+      expect(known.exitCode, 0, reason: known.err);
+      expect(known.out, contains('\nok PASS  0 blocking * 0 advisory * '));
+      expect(everything.exitCode, 1, reason: everything.err);
+      expect(everything.out, contains('\nx FAIL  11 blocking * 13 advisory'));
+      expect(config.exitCode, 0, reason: config.err);
+      expect(
+        config.out,
+        allOf(
+          startsWith(
+            'assay config\n'
+            '\n'
+            '  Preset    recommended (development variant)\n'
+            '  Options   analysis_options.yaml\n'
+            '  Versions  assay_cli $assayVersion = assay_lints '
+            '$assayVersion  ok\n',
+          ),
+          contains('Rules  [24 on * 0 off]\n'),
+          contains(
+            '  + max_file_length                     advisory\n'
+            '      exclude: ["test/**","integration_test/**",'
+            '"test_driver/**"]\n'
+            '      max: 64\n',
+          ),
+          contains(
+            'Asset checks  [3 on * 0 off]\n'
+            '  + unused_assets\n'
+            '      exclude: ["assets/translations/**"]\n'
+            '  + oversized_assets\n'
+            '      max_kb: {"1.0x":1,"2.0x":1000,"3.0x":1500}\n'
+            '  + missing_asset_variants\n',
+          ),
+          endsWith('ok No configuration errors\n'),
+        ),
+      );
+      expect(growing.exitCode, 0, reason: growing.err);
+      expect(judged.exitCode, 0, reason: judged.err);
+      expect(
+        judged.out,
+        matches(
+          RegExp(
+            '\nBaseline  \\[${_entriesOfTheFixture + 1} entries\\]\n'
+            '  removed in this run: none\n'
+            '  growth records:\n'
+            r'    1  \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ  '
+            '$_entriesOfTheFixture added\n'
+            r'    2  \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ  1 added\n',
+          ),
+        ),
+      );
+      expect(judged.out, contains('\nok PASS  0 blocking * 0 advisory * '));
+    });
+
+    test('in a throwaway repository, as CI judges it, one run of `gate '
+        '--scope project` writes the SARIF, GitHub and GitLab reports to '
+        'files, with the new violation as failing and the known ones as '
+        'known, prints how much the baseline grew since the previous '
+        'commit, and fails', () async {
+      final project = await runs.setUpProject(inRepository: true);
+      final repository =
+          project.repository ?? fail('The project is in no repository.');
+      final adopting = await runs.assay(project, [
+        'baseline',
+        'update',
+        '--add',
+      ]);
+      final before = repository.currentCommit;
+      repository.commit('Adopt assay with a baseline');
+      project.write(
+        'lib/greetings.dart',
+        _withDynamic(project.read('lib/greetings.dart')),
+      );
+      final judged = await runs.assay(project, [
+        'gate',
+        '--scope',
+        'project',
+        '--reporter',
+        'console',
+        '--reporter',
+        'sarif:reports/assay.sarif',
+        '--reporter',
+        'github:reports/github.txt',
+        '--reporter',
+        'gitlab:reports/gitlab.json',
+      ]);
+
+      expect(adopting.exitCode, 0, reason: adopting.err);
+      expect(judged.exitCode, 1, reason: judged.err);
+      expect(
+        judged.out,
+        allOf(
+          contains(
+            '\nBaseline  [$_entriesOfTheFixture entries]\n'
+            '  removed in this run: none\n'
+            '  added since the previous commit ${before.substring(0, 12)}: '
+            '$_entriesOfTheFixture entries\n',
+          ),
+          contains('lib/greetings.dart'),
+          contains('\nx FAIL  1 blocking * 0 advisory * '),
+        ),
+      );
+      final sarif = jsonDecode(project.read('reports/assay.sarif'));
+      expect(sarifMismatches(sarif), isEmpty);
+      final results = [
+        if (sarif case {'runs': [{'results': final List<Object?> results}]})
+          for (final result in results)
+            if (result case {
+              'ruleId': final String rule,
+              'baselineState': final String state,
+            })
+              '$state $rule',
+      ];
+      expect(results, hasLength(_entriesOfTheFixture + 1));
+      expect(results.where((result) => result.startsWith('new ')), [
+        'new avoid_dynamic',
+      ]);
+      final github = LineSplitter.split(project.read('reports/github.txt'));
+      expect(github.where((line) => line.startsWith('::error ')), [
+        startsWith('::error file=lib/greetings.dart,line=5,'),
+      ]);
+      expect(
+        github.where((line) => line.startsWith('::notice ')),
+        hasLength(_entriesOfTheFixture),
+      );
+      final gitlab = jsonDecode(project.read('reports/gitlab.json'));
+      expect(gitlab, isA<List<Object?>>());
+      expect(
+        [
+          for (final entry in gitlab as List<Object?>)
+            if (entry case {
+              'check_name': final String rule,
+              'location': {'path': final String path},
+            })
+              '$rule $path',
+        ],
+        allOf(
+          hasLength(_entriesOfTheFixture + 1),
+          contains('avoid_dynamic lib/greetings.dart'),
+        ),
+      );
+    });
+
+    test('`metrics` prints the metric report on the console and writes it '
+        'as JSON and as HTML in one run, and exits with 0', () async {
+      final project = await runs.setUpProject();
+
+      final measured = await runs.assay(project, [
+        'metrics',
+        '--reporter',
+        'console',
+        '--reporter',
+        'json:reports/metrics.json',
+        '--reporter',
+        'html:reports/metrics.html',
+      ]);
+
+      expect(measured.exitCode, 0, reason: measured.err);
+      expect(
+        measured.out,
+        allOf(
+          startsWith(
+            'assay metrics * recommended (development variant) * 11 files\n',
+          ),
+          contains('  ! 16  lib/limits.dart:30:6  isEarly\n'),
+          contains('  ! 64  lib/long_function.dart:2:8  song\n'),
+        ),
+      );
+      final report = jsonDecode(project.read('reports/metrics.json'));
+      expect(mismatches(report, readResultSchema()), isEmpty);
+      expect(report, containsPair('command', 'metrics'));
+      final page = project.read('reports/metrics.html');
+      expect(page, startsWith('<!DOCTYPE html>'));
+      expect(markupProblems(page), isEmpty);
+      expect(
+        textOf(page),
+        allOf(contains('lib/limits.dart'), contains('isEarly')),
+      );
+    });
+
+    test('`fix --dry-run` prints the edits of the three fixes and writes '
+        'nothing; `fix` repairs the one violation of each of the three '
+        'rules that have a fix, and both hosts then report every other '
+        'violation and nothing that does not compile', () async {
+      final project = await runs.setUpProject();
+      final before = {
+        for (final file in ['lib/errors.dart', 'lib/search.dart'])
+          file: project.read(file),
+      };
+
+      final dryRun = await runs.assay(project, ['fix', '--dry-run']);
+      final unchanged = {
+        for (final file in before.keys) file: project.read(file),
+      };
+      final fixed = await runs.assay(project, ['fix']);
+      final checked = await runs.assay(project, [
+        'check',
+        '--reporter',
+        'json',
+      ]);
+      final analyzed = await runs.analyze(project, 'recommended');
+
+      expect(dryRun.exitCode, 0, reason: dryRun.err);
+      expect(
+        dryRun.out,
+        allOf(
+          contains('  + 28:3  no_commented_out_code: '),
+          contains('  + 13:9  dispose_owned_resources: '),
+          contains('  + 18:5  setstate_after_await: '),
+          contains('Would fix 3 violations in 2 files. Nothing was written.'),
+        ),
+      );
+      expect(unchanged, before);
+      expect(fixed.exitCode, 0, reason: fixed.err);
+      expect(fixed.out, contains('Fixed 3 violations in 2 files.'));
+      expect(project.read('lib/errors.dart'), isNot(contains('// sum =')));
+      expect(
+        project.read('lib/search.dart'),
+        allOf(
+          contains('    if (!mounted) return;\n    setState(() {'),
+          contains('    _query.dispose();\n    super.dispose();'),
+        ),
+      );
+      final remaining = [
+        for (final violation in _ofEveryRule)
+          if (!_fixable.contains(violation)) violation,
+      ];
+      // The fixes add lines to lib/search.dart, so its later violations
+      // move down: the rule and the file are compared.
+      String withoutPlace(String violation) => violation.substring(
+        0,
+        violation.lastIndexOf(':', violation.lastIndexOf(':') - 1),
+      );
+      expect(
+        violationsOf(checked).map(withoutPlace),
+        remaining.map(withoutPlace),
+      );
+      expect(
+        ofAssay(analyzed).map(withoutPlace).toSet(),
+        remaining.map(withoutPlace).toSet(),
+      );
+      expect(analyzed.diagnostics, everyElement(isNot(startsWith('ERROR '))));
+    });
+
+    test('`cross-file` runs the four cross-file checks and reports one '
+        'result of each, and exits with 0; `assets` runs the three asset '
+        'checks and reports one result of each, and exits with 0', () async {
+      final project = await runs.setUpProject();
+
+      final crossFile = await runs.assay(project, [
+        'cross-file',
+        '--reporter',
+        'json',
+      ]);
+      final assets = await runs.assay(project, [
+        'assets',
+        '--reporter',
+        'json',
+      ]);
+
+      expect(crossFile.exitCode, 0, reason: crossFile.err);
+      expect(violationsOf(crossFile), _ofEveryCrossFileCheck);
+      expect(
+        resultOf(crossFile)['crossFileChecks'],
+        containsPair('checks', [
+          for (final check in CrossFileCheck.values)
+            {'name': check.key, 'status': 'ran'},
+        ]),
+      );
+      expect(assets.exitCode, 0, reason: assets.err);
+      expect(rulesAndFilesOf(assets), _ofEveryAssetCheck);
+      expect(
+        resultOf(assets)['assetChecks'],
+        containsPair('checks', [
+          for (final check in AssetCheck.values)
+            {'name': check.key, 'status': 'ran'},
+        ]),
+      );
+    });
+  });
+
+  for (final inRepository in [false, true]) {
+    test('a session of Claude Code played through the three hooks, '
+        '${inRepository ? 'in a throwaway repository' : 'in no repository'}, '
+        'in the application with its standing violations in the baseline: '
+        'a change that removes the last call of a function of a file it '
+        'does not touch is handed over, once, with the cross-file result in '
+        'that file, and the agent then stops without a word; the results of '
+        'the asset checks are not in the message, for they never enter the '
+        'gate', () async {
+      final project = await runs.setUpProject(inRepository: inRepository);
+      final adopting = await runs.assay(project, [
+        'baseline',
+        'update',
+        '--add',
+      ]);
+      project.checkIn();
+      final session = project.session('orphaning');
+
+      await session.start();
+      await session.edit(
+        'lib/main.dart',
+        replace: "      Text(farewell('world')),\n",
+        by: '',
+      );
+      final handed = await session.turnEnd();
+      final again = await session.turnEnd();
+
+      expect(adopting.exitCode, 0, reason: adopting.err);
+      expect(
+        handed,
+        handsOver(
+          allOf(
+            startsWith(
+              gateHead(
+                'PASS',
+                '0 blocking, 0 advisory, 1 whole-project result, 1 changed file',
+              ),
+            ),
+            contains('lib/greetings.dart'),
+            contains('unused_code'),
+            contains('`farewell`'),
+            isNot(contains('oldGreeting')),
+            isNot(
+              anyOf([
+                for (final check in AssetCheck.values) contains(check.key),
+              ]),
+            ),
+            isNot(contains('assets/images')),
+          ),
+        ),
+      );
+      expect(again, letsTheAgentStopWithoutAWord);
+    }, testOn: posixShell);
+  }
+}

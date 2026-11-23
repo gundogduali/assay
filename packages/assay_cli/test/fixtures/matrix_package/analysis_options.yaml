@@ -1,0 +1,4 @@
+# This fixture adopts the recommended preset through its development variant,
+# which loads assay's plugin by path; the tests judge copies of it under each
+# preset, which differ in the one word after the last slash.
+include: ../../../../../development_variants/recommended.yaml

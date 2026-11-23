@@ -1,0 +1,20 @@
+# This fixture adopts the recommended preset through its development variant,
+# which loads assay's plugin by path; the tests judge copies of it under each
+# preset, which differ in the one word after the last slash. Two limits of
+# its own keep the files small: a file is long at 64 lines, and an image of
+# 1.0x is large at one kilobyte. The translation files are loaded by the
+# directory that easy_localization is given, and a directory names no asset,
+# so the exclude of unused_assets exempts them.
+include: ../../../../../development_variants/recommended.yaml
+
+assay:
+  rules:
+    max_file_length:
+      max: 64
+  assets:
+    unused_assets:
+      exclude:
+        - assets/translations/**
+    oversized_assets:
+      max_kb:
+        1.0x: 1

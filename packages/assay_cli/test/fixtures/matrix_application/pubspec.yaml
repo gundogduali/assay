@@ -1,0 +1,33 @@
+name: matrix_application
+description: >-
+  A fixture project of the end-to-end matrix of the program: an application
+  that uses Flutter, through its stand-in package, and is not published. It
+  has one violation of each rule of assay, three of them rules that have a
+  fix, one result of each cross-file check and one of each asset check, and
+  it localizes with easy_localization. It reaches assay as a user's project
+  does: assay_lints is its one development dependency, and it names neither
+  the rules and the plugin nor the command-line program. The test framework
+  its tests use is a dependency, so that it stays so. Its test file is named
+  so that the test runner of assay does not take it for one of assay's own
+  tests.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  easy_localization:
+    path: ../stand_in_packages/easy_localization
+  flutter:
+    path: ../stand_in_packages/flutter
+  test_api:
+    path: ../stand_in_packages/test_api
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints
+
+flutter:
+  assets:
+    - assets/images/
+    - assets/translations/
