@@ -100,7 +100,7 @@ final class CrossFileChecks {
     final facts = await pass.read(project, configuration);
     final ran = _Ran(project, configuration, facts);
     asked.forEach(ran.run);
-    return ran.resultOf(resultConfiguration, took: watch.elapsed);
+    return ran.resultOf(resultConfiguration, watch);
   }
 }
 
@@ -120,15 +120,14 @@ final class _Ran {
   final _outcomes = <CrossFileCheckOutcome>[];
   final _found = <(CrossFileCheck, CrossFileFinding)>[];
 
-  /// The result of the run, made under [configuration], which took [took].
-  AssayResult resultOf(
-    ResultConfiguration configuration, {
-    required Duration took,
-  }) {
+  /// The result of the run, made under [configuration], with the time
+  /// [watch] has run when the result is made as the time of the run.
+  AssayResult resultOf(ResultConfiguration configuration, Stopwatch watch) {
     final files = [
       for (final file in _facts.files)
         if (!file.isExcluded) file,
     ];
+    final violations = _violations();
     return AssayResult(
       command: CrossFileChecks.command,
       scope: ResultScope.project,
@@ -141,13 +140,13 @@ final class _Ran {
           ),
       ],
       compileErrors: [for (final file in files) ...file.whyNotJudged],
-      violations: _violations(),
+      violations: violations,
       hiddenViolations: const [],
       suppressions: const [],
       crossFile: CrossFileReport(
         checks: _outcomes,
         filesRead: _facts.files.length,
-        took: took,
+        took: watch.elapsed,
         notChecked: [
           for (final file in _facts.files)
             if (file.isExcluded && !file.isJudged) file.file,
@@ -234,12 +233,17 @@ final class _Ran {
   /// of: the empty text for a result of the whole file.
   String _lineOf(CrossFileFinding finding) {
     if (finding.ofTheWholeFile) return '';
-    final content = _project.textOf(finding.path);
-    return lineAt(
-      content,
-      LineInfo.fromContent(content),
-      finding.range.startLine,
-    );
+    final (:content, :lines) = _texts[finding.path] ??= _textOf(finding.path);
+    return lineAt(content, lines, finding.range.startLine);
+  }
+
+  /// The text of each file a result is placed in, with its lines, read
+  /// once for all the results in it.
+  final _texts = <String, ({String content, LineInfo lines})>{};
+
+  ({String content, LineInfo lines}) _textOf(String path) {
+    final content = _project.textOf(path);
+    return (content: content, lines: LineInfo.fromContent(content));
   }
 
   int _inOrder(
