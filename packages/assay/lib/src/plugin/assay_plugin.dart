@@ -1,6 +1,7 @@
 import 'package:analysis_server_plugin/plugin.dart';
 import 'package:analysis_server_plugin/registry.dart';
 import 'package:assay/src/plugin/configured_rule_parameters.dart';
+import 'package:assay/src/plugin/fix_producer.dart';
 import 'package:assay/src/plugin/rule_adapter.dart';
 import 'package:assay/src/plugin/rule_parameter_provider.dart';
 import 'package:assay/src/rule_registry.dart';
@@ -10,8 +11,10 @@ import 'package:assay/src/rule_registry.dart';
 ///
 /// A rule is registered so that it is on only where an options file switches
 /// it on, which a preset's rule map does. What the project tunes under the
-/// `assay:` key reaches each plugin adapter through one provider. A rule
-/// added to the registry needs no change here.
+/// `assay:` key reaches each plugin adapter through one provider. The fix
+/// of a rule that has one is registered for the rule's diagnostic, through
+/// the one wrapper for fixes. A rule added to the registry, or a fix added
+/// to a rule, needs no change here.
 final class AssayPlugin extends Plugin {
   /// Creates the plugin for [rules].
   ///
@@ -32,7 +35,14 @@ final class AssayPlugin extends Plugin {
   @override
   void register(PluginRegistry registry) {
     for (final rule in _rules.rules) {
-      registry.registerLintRule(RuleAdapter(rule, parameters: _parameters));
+      final adapter = RuleAdapter(rule, parameters: _parameters);
+      registry.registerLintRule(adapter);
+      if (rule.fix case final fix?) {
+        registry.registerFixForRule(
+          adapter.diagnosticCode,
+          ({required context}) => FixProducer(rule, fix, context: context),
+        );
+      }
     }
   }
 }

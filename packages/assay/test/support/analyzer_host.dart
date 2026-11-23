@@ -2,14 +2,22 @@
 /// rule-testing package.
 ///
 /// That package sees only the plugin adapter, so every test here judges the
-/// rule and the adapter together.
+/// rule and the adapter together. A fix is computed as the analysis server
+/// computes it at a violation in the editor: by the wrapper the plugin
+/// registers for the rule's diagnostic.
 library;
 
+import 'package:analysis_server_plugin/edit/change_builder/change_builder.dart';
+import 'package:analysis_server_plugin/edit/dart/correction_producer.dart';
+import 'package:analysis_server_plugin/registry.dart';
+import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
+import 'package:analyzer/error/error.dart';
 import 'package:analyzer/source/line_info.dart';
 import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
 import 'package:analyzer_testing/utilities/utilities.dart';
 import 'package:assay/assay.dart';
+import 'package:assay/src/plugin/assay_plugin.dart';
 import 'package:assay/src/plugin/rule_adapter.dart';
 import 'package:assay/src/plugin/rule_parameter_provider.dart';
 import 'package:test/test.dart';
@@ -207,6 +215,89 @@ final class AnalyzerHost extends AnalysisRuleTest {
     for (final diagnostic in diagnostics)
       if (diagnostic.diagnosticCode == _adapter.diagnosticCode) diagnostic,
   ];
+
+  /// The fix the editor is offered for the violation of the rule under
+  /// test in [source] that is [at] in source order: what it is offered as,
+  /// the identity of its kind, and the text it leaves; or `null` when the
+  /// editor is offered no fix there.
+  ///
+  /// The fix is computed as the analysis server computes the fixes of a
+  /// plugin at a diagnostic: by what the plugin registers for the code of
+  /// the rule's diagnostic, given the resolved library and the diagnostic.
+  /// Its edits are applied one after another, in the order the change
+  /// holds them, as the editor applies them.
+  Future<({String message, String id, String text})?> fixAt(
+    String source, {
+    int at = 0,
+  }) async {
+    final violations = violationsAmong(await diagnosticsOf(source))
+      ..sort((a, b) => a.offset.compareTo(b.offset));
+    final diagnostic = violations[at];
+    final unit = result;
+    final library = await unit.session.getResolvedLibrary(unit.path);
+    if (library is! ResolvedLibraryResult) {
+      fail('The analyzer did not resolve the library of the test: $library');
+    }
+    final registered = _FixesOf();
+    AssayPlugin(rules: RuleRegistry([_rule])).register(registered);
+    final generator = registered.byCode[_rule.name];
+    if (generator == null) return null;
+    final producer = generator(
+      context: CorrectionProducerContext.createResolved(
+        libraryResult: library,
+        unitResult: unit,
+        diagnostic: diagnostic,
+        selectionOffset: diagnostic.offset,
+        selectionLength: diagnostic.length,
+      ),
+    );
+    final builder = ChangeBuilder(session: unit.session);
+    await producer.compute(builder);
+    final change = builder.sourceChange;
+    final kind = producer.fixKind;
+    if (change.edits.isEmpty || kind == null) return null;
+    expect(change.edits.map((edit) => edit.file), [unit.path]);
+    var text = source;
+    for (final edit in change.edits.single.edits) {
+      text = text.replaceRange(
+        edit.offset,
+        edit.offset + edit.length,
+        edit.replacement,
+      );
+    }
+    return (message: kind.message, id: kind.id, text: text);
+  }
+
+  /// [source] as the fix the editor is offered at the violation of the rule
+  /// under test that is [at] in source order leaves it, or `null` when the
+  /// editor is offered no fix there; see [fixAt].
+  Future<String?> fixedAt(String source, {int at = 0}) async =>
+      (await fixAt(source, at: at))?.text;
+}
+
+/// Records the fixes a plugin registers, by the name of the code of the
+/// diagnostic each is registered for. Every other call is accepted and
+/// does nothing.
+final class _FixesOf implements PluginRegistry {
+  final Map<
+    String,
+    CorrectionProducer<ParsedUnitResult> Function({
+      required CorrectionProducerContext context,
+    })
+  >
+  byCode = {};
+
+  @override
+  void registerFixForRule(
+    DiagnosticCode code,
+    CorrectionProducer<ParsedUnitResult> Function({
+      required CorrectionProducerContext context,
+    })
+    generator,
+  ) => byCode[code.lowerCaseName] = generator;
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => null;
 }
 
 /// A provider that a test sets: the rule parameters every rule gets, and the

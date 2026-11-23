@@ -1,10 +1,15 @@
 /// The rule core of assay: the interface a rule is written against, the
-/// violations it returns, and the registry that lists assay's rules. With it,
+/// violations it returns, the fix a rule can have with the edits it writes,
+/// and the registry that lists assay's rules. With it,
 /// what both hosts share: the configuration reader and the configuration it
 /// returns, the options files a project is read from, the excluded paths of a
 /// configuration, and the suppression scanner.
 library;
 
+// A fix writes its edits through the analyzer's edit builder for a Dart
+// file: the one type of it that a fix is given.
+export 'package:analysis_server_plugin/edit/change_builder/change_builder.dart'
+    show DartFileEditBuilder;
 export 'src/configuration/configuration.dart';
 export 'src/configuration/configuration_error.dart';
 export 'src/configuration/configuration_reader.dart';
@@ -19,8 +24,10 @@ export 'src/metrics/function_syntax.dart';
 export 'src/metrics/nesting_depth.dart';
 export 'src/metrics/parameter_count.dart';
 export 'src/rule_core/documentation.dart';
+export 'src/rule_core/fix_edits.dart';
 export 'src/rule_core/resolved_unit.dart';
 export 'src/rule_core/rule.dart';
+export 'src/rule_core/rule_fix.dart';
 export 'src/rule_core/rule_parameters.dart';
 export 'src/rule_core/tier.dart';
 export 'src/rule_core/violation.dart';

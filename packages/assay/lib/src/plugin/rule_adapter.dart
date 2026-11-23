@@ -14,8 +14,9 @@ import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/suppression/suppression.dart';
 import 'package:assay/src/suppression/suppression_scanner.dart';
 
-/// A rule that threw while it judged one file in the analyzer host: the
-/// rule, the path of the file, and what it threw.
+/// A rule that threw while it judged one file in the analyzer host, or
+/// whose fix threw while it was written there: the rule, the path of the
+/// file, and what was thrown.
 typedef RuleFailure = ({
   Rule rule,
   String path,

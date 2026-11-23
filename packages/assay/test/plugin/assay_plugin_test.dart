@@ -1,5 +1,6 @@
 import 'package:analysis_server_plugin/registry.dart';
 import 'package:analyzer/analysis_rule/analysis_rule.dart';
+import 'package:analyzer/error/error.dart';
 import 'package:assay/assay.dart';
 import 'package:assay/main.dart' as entry_point;
 import 'package:assay/src/plugin/assay_plugin.dart';
@@ -33,6 +34,19 @@ void main() {
 
       expect(registered.alwaysOn, isEmpty);
     });
+
+    test('registers the fix of no_commented_out_code for its diagnostic, and '
+        'a fix for no rule that has none', () {
+      final registered = _RecordingRegistry();
+
+      entry_point.plugin.register(registered);
+
+      expect(registered.fixesFor, ['no_commented_out_code']);
+      final adapter = registered.switchedOnByOptions
+          .whereType<RuleAdapter>()
+          .singleWhere((rule) => rule.name == 'no_commented_out_code');
+      expect(registered.fixCodes.single, same(adapter.diagnosticCode));
+    });
   });
 
   group('the plugin', () {
@@ -51,11 +65,24 @@ void main() {
         'first',
       ]);
     });
+
+    test('registers the fix of whatever rule of its registry has one, with '
+        'no code of the rule for it', () {
+      final registered = _RecordingRegistry();
+      AssayPlugin(
+        rules: RuleRegistry(const [
+          _Named('without_fix', Tier.blocking),
+          _WithFix(),
+        ]),
+      ).register(registered);
+
+      expect(registered.fixesFor, ['with_fix']);
+    });
   });
 }
 
 /// Records what a plugin registers. Only the two calls that register a rule
-/// are answered.
+/// and the one that registers a fix are answered.
 final class _RecordingRegistry implements PluginRegistry {
   /// The rules registered to be on only where an options file switches them
   /// on.
@@ -70,6 +97,19 @@ final class _RecordingRegistry implements PluginRegistry {
 
   @override
   void registerWarningRule(AbstractAnalysisRule rule) => alwaysOn.add(rule);
+
+  /// The codes of the diagnostics a fix is registered for, in the order of
+  /// the registrations.
+  final List<DiagnosticCode> fixCodes = [];
+
+  /// The names of those codes.
+  List<String> get fixesFor => [
+    for (final code in fixCodes) code.lowerCaseName,
+  ];
+
+  @override
+  void registerFixForRule(DiagnosticCode code, Object? generator) =>
+      fixCodes.add(code);
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -96,4 +136,15 @@ final class _Named extends Rule {
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
       const [];
+}
+
+/// A rule with a fix, which writes nothing.
+final class _WithFix extends _Named {
+  const _WithFix() : super('with_fix', Tier.advisory);
+
+  @override
+  RuleFix get fix =>
+      const RuleFix(description: 'Do nothing', write: _writeNothing);
+
+  static void _writeNothing(FixSite site, DartFileEditBuilder builder) {}
 }

@@ -3,10 +3,12 @@ import 'package:assay/src/rule_core/comment_tokens.dart';
 import 'package:assay/src/rule_core/line_edges.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
+import 'package:assay/src/rule_core/rule_fix.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/code_text.dart';
+import 'package:assay/src/rules/no_commented_out_code_fix.dart';
 import 'package:assay/src/suppression/suppression_scanner.dart';
 
 /// Reports each comment that is code which was commented out.
@@ -41,6 +43,9 @@ import 'package:assay/src/suppression/suppression_scanner.dart';
 ///
 /// Each violation covers the whole comment: from the start of its first
 /// line to the end of its last.
+///
+/// Its fix deletes the comment and nothing else, see
+/// [noCommentedOutCodeFix].
 final class NoCommentedOutCode extends Rule {
   /// Creates the rule.
   const NoCommentedOutCode();
@@ -62,6 +67,9 @@ final class NoCommentedOutCode extends Rule {
   @override
   String get howToFix =>
       'Delete the comment; version control keeps the code that stood here.';
+
+  @override
+  RuleFix get fix => noCommentedOutCodeFix;
 
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {

@@ -1,6 +1,7 @@
 import 'package:analyzer/dart/ast/syntactic_entity.dart';
 import 'package:assay/src/rule_core/documentation.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
+import 'package:assay/src/rule_core/rule_fix.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
@@ -13,8 +14,8 @@ import 'package:meta/meta.dart';
 /// violations; it walks the syntax tree itself.
 ///
 /// A rule extends this class and never implements it, so that an optional
-/// member (a rule's fix) can be added here later without touching the rules
-/// that have none.
+/// member, such as its [fix], is added here without touching the rules that
+/// have none.
 abstract base class Rule {
   /// Creates a rule. A rule holds no state and takes no arguments: everything
   /// it declares, its [tier] included, is fixed in the rule.
@@ -48,6 +49,14 @@ abstract base class Rule {
   ///
   /// The two common rule parameters are applied by the hosts, not here.
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters);
+
+  /// The fix of the rule, or `null` for a rule that has none.
+  ///
+  /// A rule that has a fix overrides this, and that is all it does for it:
+  /// the editor offers the fix at each violation of the rule through the
+  /// plugin's one wrapper for fixes, `assay fix` applies it, and a violation
+  /// of the rule says in a result that a fix is available.
+  RuleFix? get fix => null;
 
   /// A violation of this rule that covers [entity], a node or a token of
   /// [unit].
