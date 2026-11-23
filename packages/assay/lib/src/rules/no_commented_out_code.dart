@@ -1,13 +1,11 @@
-import 'package:analyzer/dart/analysis/utilities.dart';
-import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
-import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:assay/src/rule_core/comment_tokens.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
+import 'package:assay/src/rules/code_text.dart';
 import 'package:assay/src/suppression/suppression_scanner.dart';
 
 /// Reports each comment that is code which was commented out.
@@ -21,8 +19,15 @@ import 'package:assay/src/suppression/suppression_scanner.dart';
 ///
 /// Commented-out code often has blank lines in it that were left as they
 /// were. A run that is no code by itself and leaves a bracket open is
-/// therefore read together with the runs that follow it across blank lines;
-/// together they are one violation when together they are code.
+/// therefore read together with the runs that follow it across blank lines,
+/// up to the run that closes the last of its brackets; together they are one
+/// violation when together they are code.
+///
+/// What that costs is bounded. The brackets are counted run by run, and the
+/// runs are parsed together once, when the count is back at none open. And
+/// the runs that one file has joined that way are, taken together, never
+/// longer than a fixed multiple of the file: past that, a run is judged
+/// alone.
 ///
 /// Never reported: a documentation comment, with the end-of-line comments
 /// that go on directly below it; a suppression, and the comment directly
@@ -60,10 +65,11 @@ final class NoCommentedOutCode extends Rule {
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final comments = _commentsOf(unit);
+    final pieces = _CodePieces(comments, joinable: unit.content.length);
     final violations = <Violation>[];
     var start = 0;
     while (start < comments.length) {
-      final end = _endOfCodeFrom(start, comments, unit.content);
+      final end = pieces.endOfCodeFrom(start);
       if (end == null) {
         start++;
       } else {
@@ -82,14 +88,18 @@ final class NoCommentedOutCode extends Rule {
     final comments = <_Comment>[];
     for (final comment in _judgedCommentsOf(unit)) {
       final previous = comments.lastOrNull;
-      if (comment.isRun &&
-          previous != null &&
-          previous.isRun &&
-          previous.endLine == comment.endLine - 1) {
-        previous.extendBy(comment.first, comment.text);
-      } else {
-        comments.add(comment);
+      final followsRun = comment.isRun && previous != null && previous.isRun;
+      if (followsRun && previous.endLine == comment.endLine - 1) {
+        previous.extendBy(comment);
+        continue;
       }
+      comment.goesOnAcrossBlankLines =
+          followsRun &&
+          unit.content
+              .substring(previous.last.end, comment.first.offset)
+              .trim()
+              .isEmpty;
+      comments.add(comment);
     }
     return comments;
   }
@@ -153,60 +163,80 @@ final class NoCommentedOutCode extends Rule {
 
   static const _blockStart = '/*';
   static const _blockEnd = '*/';
+}
+
+/// Finds the pieces of code among the comments of one file: a comment that
+/// is code, or runs that are code together across the blank lines between
+/// them.
+final class _CodePieces {
+  /// Creates the finder for [_comments], the comments of a file whose text
+  /// is [joinable] characters long.
+  _CodePieces(this._comments, {required int joinable})
+    : _joinable = joinable * _joinedPerCharacter;
+
+  final List<_Comment> _comments;
+
+  /// How many characters of further runs the starts of the file may still
+  /// join. A join costs the length of the run it adds, and no run is added
+  /// once this is spent, so the joining of a whole file reads a multiple of
+  /// the file and no more, however its comments are made.
+  int _joinable;
+
+  /// How many characters the starts of a file may join for each character of
+  /// the file. Code with blank lines in it is joined once, at its own
+  /// length; only runs that open brackets inside one another without ever
+  /// being code come near this.
+  static const _joinedPerCharacter = 8;
 
   /// The index of the comment that ends the piece of code which starts with
-  /// the comment at [start] of [comments], or `null` when no code starts
-  /// there.
+  /// the comment at [start], or `null` when no code starts there.
   ///
   /// That piece is the comment at [start] alone when it is code. When it is
-  /// a run that leaves a bracket open, it goes on over the runs that follow
-  /// it in [content] with only blank lines between, up to the first with
-  /// which the whole is code.
-  static int? _endOfCodeFrom(
-    int start,
-    List<_Comment> comments,
-    String content,
-  ) {
-    final text = StringBuffer(comments[start].text);
+  /// a run that leaves a bracket open, the piece goes on over the runs that
+  /// follow it with only blank lines between, up to the one that closes the
+  /// last bracket, if the whole is code then.
+  int? endOfCodeFrom(int start) {
+    if (DartReading.of(_comments[start].text).isCode) return start;
+    final end = _closingRunAfter(start);
+    if (end == null) return null;
+    final joined = [
+      for (var index = start; index <= end; index++) _comments[index].text,
+    ].join(_blankLine);
+    return DartReading.of(joined).isCode ? end : null;
+  }
+
+  /// The index of the first run after the one at [start] with which no
+  /// bracket that the runs from [start] on open is left open, or `null`
+  /// when the run at [start] leaves none open, when the runs that go on
+  /// from it across blank lines end before the brackets are closed, or when
+  /// the file has no more to join.
+  int? _closingRunAfter(int start) {
+    var open = _comments[start].openBrackets;
     var end = start;
-    while (!_isCode('$text')) {
+    while (open > 0) {
       final next = end + 1;
-      if (next == comments.length ||
-          !comments[end].isRun ||
-          !comments[next].isRun ||
-          !_leavesBracketOpen('$text') ||
-          content
-              .substring(comments[end].last.end, comments[next].first.offset)
-              .trim()
-              .isNotEmpty) {
+      if (next == _comments.length || !_comments[next].goesOnAcrossBlankLines) {
         return null;
       }
-      text.write('\n\n${comments[next].text}');
+      _joinable -= _comments[next].length + _blankLine.length;
+      if (_joinable < 0) return null;
+      open += _comments[next].openBrackets;
       end = next;
     }
-    return end;
+    return end == start ? null : end;
   }
 
-  /// Whether [text] opens more brackets than it closes.
-  static bool _leavesBracketOpen(String text) {
-    var open = 0;
-    for (var index = 0; index < text.length; index++) {
-      if (_opening.contains(text[index])) open++;
-      if (_closing.contains(text[index])) open--;
-    }
-    return open > 0;
-  }
-
-  static const _opening = '{([';
-  static const _closing = '})]';
+  static const _blankLine = '\n\n';
 }
 
 /// One comment as the rule judges it: a block comment, an end-of-line
 /// comment after code, or a run of end-of-line comments on consecutive
 /// lines.
 final class _Comment {
-  _Comment(this.first, this.text, this.endLine, {required this.isRun})
-    : last = first;
+  _Comment(this.first, String text, this.endLine, {required this.isRun})
+    : last = first,
+      _text = StringBuffer(text),
+      openBrackets = _openBracketsIn(text);
 
   /// The first comment token, and the only one unless this is a run of
   /// several lines.
@@ -215,9 +245,18 @@ final class _Comment {
   /// The last comment token.
   Token last;
 
+  final StringBuffer _text;
+
   /// What the comment says: its text without the characters that make it a
   /// comment, the lines of a run joined.
-  String text;
+  String get text => '$_text';
+
+  /// The number of characters of [text].
+  int get length => _text.length;
+
+  /// How many more brackets [text] opens than it closes; below zero when it
+  /// closes more. A bracket in a string of one line does not count.
+  int openBrackets;
 
   /// The one-based line the comment ends on.
   int endLine;
@@ -226,158 +265,44 @@ final class _Comment {
   /// lines. Only a run takes further lines.
   final bool isRun;
 
-  /// Makes [token], the end-of-line comment on the next line, which says
-  /// [text], the last line of this run.
-  void extendBy(Token token, String text) {
-    last = token;
-    this.text = '${this.text}\n$text';
-    endLine++;
+  /// Whether this is a run that follows another run with only blank lines
+  /// between the two, so that the code of that run can go on in this one.
+  bool goesOnAcrossBlankLines = false;
+
+  /// Makes [line], the end-of-line comment on the next line, the last line
+  /// of this run.
+  void extendBy(_Comment line) {
+    last = line.last;
+    _text
+      ..write('\n')
+      ..write(line._text);
+    openBrackets += line.openBrackets;
+    endLine = line.endLine;
   }
-}
 
-/// Whether [text], what a comment says, is Dart code and nothing else.
-bool _isCode(String text) =>
-    _codeEnd.hasMatch(text) &&
-    !_proseMark.hasMatch(text) &&
-    (_isStatements(text) || _isDeclarations(text) || _isMembers(text));
-
-/// Every statement, declaration, directive and class member ends with one
-/// of these, so a text without them is not parsed at all.
-final _codeEnd = RegExp('[;}]');
-
-/// What only prose holds: a line that starts with a word in capitals which
-/// a colon, a bracket or another word follows, as a marker comment does; or
-/// an abbreviation of single letters with dots, such as `e.g.`.
-final _proseMark = RegExp(
-  r'^[ \t]*[A-Z][A-Z0-9_]+(?:[:(]|[ \t]+[A-Za-z])'
-  r'|(?<![\w.])[A-Za-z]\.[A-Za-z]\.(?=[\s,:;)]|$)',
-  multiLine: true,
-);
-
-/// Whether [text] is statements: what stands in the body of a function.
-///
-/// The body it is tried in is asynchronous and is that of a loop, so that
-/// `await`, `yield`, `break` and `continue` are in place. A text with a
-/// statement that says nothing is not counted: `note: check();` is prose.
-bool _isStatements(String text) {
-  final parsed = parseString(
-    content: 'void f() async { for (;;) {\n$text\n}}',
-    throwIfDiagnostics: false,
-  );
-  if (parsed.errors.isNotEmpty) return false;
-  // The text may close the brackets it was put in and open others. It is
-  // statements only when the one loop is still all the function holds.
-  if (parsed.unit.declarations case [
-    FunctionDeclaration(
-      functionExpression: FunctionExpression(
-        body: BlockFunctionBody(
-          block: Block(
-            statements: [ForStatement(body: Block(:final statements))],
-          ),
-        ),
-      ),
-    ),
-  ]) {
-    return statements.isNotEmpty &&
-        !statements.any(_saysNothing) &&
-        !_namesProseAsType(parsed.unit);
-  }
-  return false;
-}
-
-/// Whether [statement] is one that code does not hold and prose can read
-/// as: a statement with a label, an empty statement, or an expression that
-/// only reads or computes a value, as `count == 0;` does.
-bool _saysNothing(Statement statement) {
-  if (statement is LabeledStatement || statement is EmptyStatement) {
-    return true;
-  }
-  if (statement is! ExpressionStatement) return false;
-  final expression = statement.expression.unParenthesized;
-  return expression is Identifier ||
-      expression is PropertyAccess ||
-      expression is IndexExpression ||
-      expression is Literal ||
-      expression is BinaryExpression ||
-      expression is AsExpression ||
-      expression is IsExpression;
-}
-
-/// Whether [text] is what stands at the top of a file: directives and
-/// declarations.
-bool _isDeclarations(String text) {
-  final parsed = parseString(content: text, throwIfDiagnostics: false);
-  final unit = parsed.unit;
-  return parsed.errors.isEmpty &&
-      (unit.directives.isNotEmpty || unit.declarations.isNotEmpty) &&
-      !_namesProseAsType(unit);
-}
-
-/// Whether [text] is members of a class. A method without a body is not
-/// counted: `Call dispose();` is prose, and reads as one.
-///
-/// A constructor parses only in a class of its own name, so the class the
-/// text is tried in is named after the first constructor it seems to hold.
-bool _isMembers(String text) {
-  final className = _constructorStart.firstMatch(text)?.group(1) ?? 'C';
-  final parsed = parseString(
-    content: 'class $className {\n$text\n}',
-    throwIfDiagnostics: false,
-  );
-  if (parsed.errors.isNotEmpty) return false;
-  // The text is members only when the one class is still all there is.
-  if (parsed.unit.declarations case [ClassDeclaration(:final body)]) {
-    return body.members.isNotEmpty &&
-        !body.members.any(
-          (member) =>
-              member is MethodDeclaration && member.body is EmptyFunctionBody,
-        ) &&
-        !_namesProseAsType(parsed.unit);
-  }
-  return false;
-}
-
-/// How a constructor starts a line: with the name of its class, which a
-/// bracket follows, or a dot, a name and a bracket.
-final _constructorStart = RegExp(
-  r'^[ \t]*(?:(?:const|factory|external)[ \t]+)*([A-Za-z_$][\w$]*)'
-  r'(?:\.[\w$]+)?[ \t]*\(',
-  multiLine: true,
-);
-
-/// Whether the code in [unit] names a type as only prose does: `was x = 5;`
-/// reads as a variable of the type `was`.
-bool _namesProseAsType(CompilationUnit unit) {
-  final finder = _ProseTypeFinder();
-  unit.accept(finder);
-  return finder.found;
-}
-
-/// Finds a type whose name starts in lower case and is none of Dart's own.
-final class _ProseTypeFinder extends RecursiveAstVisitor<void> {
-  /// Whether such a type was found.
-  bool found = false;
-
-  @override
-  void visitNamedType(NamedType node) {
-    final name = node.name.lexeme;
-    if (node.importPrefix == null &&
-        _lowerCaseStart.hasMatch(name) &&
-        !_lowerCaseTypes.contains(name)) {
-      found = true;
+  /// How many more brackets [text] opens than it closes. A bracket between
+  /// two quotes of one line stands in a string and is left out.
+  static int _openBracketsIn(String text) {
+    var open = 0;
+    String? quote;
+    for (var index = 0; index < text.length; index++) {
+      final character = text[index];
+      if (quote == null) {
+        quote = _quotes.contains(character) ? character : null;
+        open += _brackets[character] ?? 0;
+      } else if (character == _escape) {
+        index++;
+      } else if (character == quote || character == _lineEnd) {
+        quote = null;
+      }
     }
-    super.visitNamedType(node);
+    return open;
   }
 
-  static final _lowerCaseStart = RegExp('^[a-z]');
+  static const _quotes = {"'", '"'};
+  static const _escape = r'\';
+  static const _lineEnd = '\n';
 
-  /// The types of Dart whose names start in lower case.
-  static const _lowerCaseTypes = {
-    'bool',
-    'double',
-    'dynamic',
-    'int',
-    'num',
-    'void',
-  };
+  /// What each bracket adds to the number of open brackets.
+  static const _brackets = {'{': 1, '(': 1, '[': 1, '}': -1, ')': -1, ']': -1};
 }

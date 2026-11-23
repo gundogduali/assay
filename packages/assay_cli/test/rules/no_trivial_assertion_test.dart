@@ -205,6 +205,40 @@ class Size {
         reportedAt(10, 5, 'assert(1 == 1)'),
       ]);
     });
+
+    test('a value compared with itself also where its class declares an == '
+        'of its own, which such an assertion would test', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('equality is reflexive', () {
+    const money = Money(5);
+    expect(money == money, isTrue);
+    expect(money, equals(money));
+    expect(money, money);
+    expect(money.hashCode, money.hashCode);
+  });
+}
+
+class Money {
+  const Money(this.cents);
+
+  final int cents;
+
+  @override
+  bool operator ==(Object other) => other is Money && other.cents == cents;
+
+  @override
+  int get hashCode => cents;
+}
+''');
+
+      expect(violations, [
+        reportedAt(4, 5, 'expect(money == money, isTrue)'),
+        reportedAt(5, 5, 'expect(money, equals(money))'),
+        reportedAt(6, 5, 'expect(money, money)'),
+        reportedAt(7, 5, 'expect(money.hashCode, money.hashCode)'),
+      ]);
+    });
   });
 
   group('no_trivial_assertion does not report', () {

@@ -232,6 +232,29 @@ enum Level {
         ],
       );
     });
+
+    test('a parameter of a function or a method that is only ever called, also '
+        'where it is called through its call method', () async {
+      await expectViolations(
+        '''
+void onCalled(int unused) {}
+
+class Probe {
+  void onEvent(int unused) {}
+
+  static void onStart(int unused) {}
+
+  void run() {
+    onCalled.call(1);
+    onEvent.call(2);
+    this.onEvent.call(3);
+    Probe.onStart.call(4);
+  }
+}
+''',
+        [at(1, 19, 'unused'), at(4, 20, 'unused'), at(6, 27, 'unused')],
+      );
+    });
   });
 
   group('avoid_unused_parameters does not report in the analyzer host', () {

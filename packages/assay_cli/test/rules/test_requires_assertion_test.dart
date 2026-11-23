@@ -43,6 +43,75 @@ Never fail(String message) => throw message;
     ),
   );
 
+  /// The files beside the test file of a project of several files: helpers
+  /// in the test directory, the code under test, libraries outside the test
+  /// directories that can see the test framework, directly and through an
+  /// export, and a file of generated mocks.
+  const beside = {
+    'test/support/helpers.dart': '''
+import 'package:test_api/test_api.dart';
+
+void shouldBeOne(int value) => expect(value, 1);
+
+void prepare() {}
+
+final class Harness {
+  void run() {}
+
+  void call() {}
+}
+
+extension Evenness on int {
+  void shouldBeEven() {}
+}
+''',
+    'lib/counter.dart': '''
+int increment(int value) => value + 1;
+
+class Counter {
+  int value = 0;
+
+  void add() => value++;
+}
+''',
+    'tool/settling.dart': '''
+import 'package:test_api/test_api.dart';
+
+void settles(int value) {}
+''',
+    'tool/framework.dart': '''
+export 'package:test_api/test_api.dart';
+''',
+    'tool/driving.dart': '''
+import 'framework.dart';
+
+void drives(int value) {}
+''',
+    'test/source_test.mocks.dart': '''
+import 'package:memory_project/counter.dart';
+
+class MockCounter implements Counter {
+  @override
+  int value = 0;
+
+  @override
+  void add() {}
+}
+''',
+  };
+
+  /// The violations of the rule in [source], the test file of a project
+  /// that has [beside] it and resolves against a stand-in for a test
+  /// framework.
+  Future<List<ResultViolation>> violationsBeside(
+    String source, {
+    String path = 'test/source_test.dart',
+  }) => violationsOf(
+    rule,
+    source,
+    placed: Placed(path: path, usesFlutter: true, beside: beside),
+  );
+
   group('test_requires_assertion declares', () {
     test('that it is a blocking Dart rule', () {
       expect(rule.name, 'test_requires_assertion');
@@ -62,11 +131,17 @@ Never fail(String message) => throw message;
       expect(testFunctions?.defaultValue, ['test', 'testWidgets']);
     });
 
-    test('the rule parameter assertion_patterns, expect*, verify*, assert* '
-        'and fail by default', () {
+    test('the rule parameter assertion_patterns, expect*, verify*, assert*, '
+        'check* and fail by default', () {
       final patterns = rule.parameterSchema.find('assertion_patterns');
       expect(patterns, isA<StringListRuleParameter>());
-      expect(patterns?.defaultValue, ['expect*', 'verify*', 'assert*', 'fail']);
+      expect(patterns?.defaultValue, [
+        'expect*',
+        'verify*',
+        'assert*',
+        'check*',
+        'fail',
+      ]);
     });
 
     test('a message and a how-to-fix text of one line each', () {
@@ -203,6 +278,45 @@ class Loader {
       ]);
     });
 
+    test('a test that only calls functions the file can read, none of which '
+        'asserts: one it hands to a helper that calls it, a variable that '
+        'holds one, a getter that returns one', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('by a helper that calls what it is given', () {
+    run(() {
+      print('ran');
+    });
+  });
+  test('by a variable that holds a function', () {
+    final step = () {
+      print('ran');
+    };
+    step();
+  });
+  test('by a variable that is never assigned again', () {
+    var step = () {};
+    step();
+    run(step);
+  });
+  test('by a getter of the file', () {
+    quiet();
+  });
+}
+
+void run(void Function() action) => action();
+
+void Function() get quiet => () {};
+''');
+
+      expect(violations, [
+        reportedAt(2, 3, 'test'),
+        reportedAt(7, 3, 'test'),
+        reportedAt(13, 3, 'test'),
+        reportedAt(18, 3, 'test'),
+      ]);
+    });
+
     test('a test whose helpers call each other in a circle and none of them '
         'asserts', () async {
       final violations = await violationsIn('''
@@ -228,22 +342,22 @@ void pong(int count) {
         'same name in another scope does', () async {
       final violations = await violationsIn('''
 void main() {
-  void check(int value) {
+  void weigh(int value) {
     print(value);
   }
 
   test('by a local function', () {
-    check(1);
+    weigh(1);
   });
   test('by a static method', () {
-    Probe.check(1);
+    Probe.weigh(1);
   });
   test('by a method', () {
     Probe().confirm(1);
   });
 }
 
-void check(int value) {
+void weigh(int value) {
   expect(value, 1);
 }
 
@@ -252,7 +366,7 @@ void confirm(int value) {
 }
 
 class Probe {
-  static void check(int value) => print(value);
+  static void weigh(int value) => print(value);
 
   void confirm(int value) => print(value);
 }
@@ -292,14 +406,14 @@ void failFast() {}
 void main() {
   test('holds the words', () {
     _unexpected();
-    check_expect();
+    note_expect();
     _re_verify();
   });
 }
 
 void _unexpected() {}
 
-void check_expect() {}
+void note_expect() {}
 
 void _re_verify() {}
 ''');
@@ -339,6 +453,34 @@ final void Function(String, void Function()) property = scenario;
         reportedAt(2, 3, 'scenario'),
         reportedAt(5, 3, 'property'),
       ]);
+    });
+
+    test('a test without an assertion that is declared through a wrapper '
+        'which the rule parameter test_functions names, and not the test '
+        'inside the wrapper', () async {
+      final violations = await violationsIn(
+        '''
+void appTest(String description, void Function() body) {
+  test(description, () {
+    body();
+  });
+}
+
+void main() {
+  appTest('adds', () {
+    print(1 + 1);
+  });
+  appTest('subtracts', () {
+    expect(2 - 1, 1);
+  });
+}
+''',
+        parameters: {
+          'test_functions': ['test', 'appTest'],
+        },
+      );
+
+      expect(violations, [reportedAt(8, 3, 'appTest')]);
     });
 
     test('a test that asserts only by a name the rule parameter '
@@ -443,6 +585,30 @@ void main() {
 }
 
 Future<void> pump(Object tester) async {}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a test that asserts with check, on what it returns, or with a '
+        'helper whose name starts with it', () async {
+      final violations = await violationsIn('''
+void main() {
+  test('adds', () {
+    check(1 + 1).equals(2);
+  });
+  test('totals', () {
+    checkTotals([1, 2]);
+  });
+}
+
+class Subject<T> {
+  void equals(T other) {}
+}
+
+Subject<T> check<T>(T value) => Subject<T>();
+
+void checkTotals(List<int> values) {}
 ''');
 
       expect(violations, isEmpty);
@@ -568,7 +734,7 @@ void main() {
   }
 
   test('by a function', () {
-    checkIsThree(3);
+    isThree(3);
   });
   test('by a local function of main', () {
     isOne(1);
@@ -587,7 +753,7 @@ void main() {
   });
 }
 
-void checkIsThree(int value) {
+void isThree(int value) {
   expect(value, 3);
 }
 
@@ -676,21 +842,21 @@ class Probe {
 void main() {
   test('by the type above it', () {
     final Base probe = Sub();
-    probe.check(1);
+    probe.settle(1);
   });
   test('by no type', () {
     final dynamic probe = Sub();
-    probe.check(1);
+    probe.settle(1);
   });
 }
 
 class Base {
-  void check(int value) {}
+  void settle(int value) {}
 }
 
 class Sub extends Base {
   @override
-  void check(int value) => expect(value, 1);
+  void settle(int value) => expect(value, 1);
 }
 ''');
 
@@ -755,6 +921,281 @@ void main() {
       );
 
       expect(violations, isEmpty);
+    });
+
+    test('a test in a function that is given the body of the test and calls '
+        'it, as the wrapper of a project does', () async {
+      final violations = await violationsIn('''
+void appTest(String description, Future<void> Function(Object tester) body) {
+  testWidgets(description, (tester) async {
+    await prepare();
+    await body(tester);
+  });
+}
+
+void runs(String description, void Function() body) {
+  test(description, () => body.call());
+}
+
+void main() {
+  appTest('adds', (tester) async {
+    expect(tester, tester);
+  });
+}
+
+Future<void> prepare() async {}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a test that calls a function out of a table of cases: of an entry, '
+        'of a callback, of a loop, by an index and by a copy', () async {
+      final violations = await violationsIn('''
+void declare(Map<String, void Function()> cases, List<void Function()> steps) {
+  for (final entry in cases.entries) {
+    test(entry.key, () {
+      entry.value();
+    });
+  }
+  cases.forEach((name, body) {
+    test(name, () => body());
+  });
+  for (final step in steps) {
+    test('a step', () {
+      step();
+    });
+  }
+  test('the first step', () {
+    steps[0]();
+  });
+  test('a copy of the last step', () {
+    final last = steps.last;
+    last();
+  });
+}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a test that calls a variable whose function the file does not say: '
+        'a late variable, a variable that is assigned again, a field that a '
+        'constructor sets, and a name without a type', () async {
+      final violations = await violationsIn('''
+late void Function() shared;
+
+void main() {
+  late void Function() probe;
+  var later = () {};
+  setUp(() {
+    probe = () {
+      expect(1, 1);
+    };
+    later = () {
+      expect(2, 2);
+    };
+  });
+  test('by a late variable', () {
+    probe();
+  });
+  test('by a variable that is assigned again', () {
+    later();
+  });
+  test('by a variable of the file', () {
+    shared();
+  });
+  for (final each in [Case((value) => expect(value, 1))]) {
+    test('by a field', () {
+      each.body(1);
+    });
+  }
+}
+
+void declare(dynamic body) {
+  test('by a name without a type', () {
+    body();
+  });
+}
+
+void setUp(void Function() body) {}
+
+class Case {
+  Case(this.body);
+
+  final void Function(int value) body;
+}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a test that hands on a function it was given from outside, without '
+        'calling it', () async {
+      final violations = await violationsIn('''
+void declare(void Function() body) {
+  test('handed on', () {
+    run(body);
+  });
+}
+
+void run(void Function() action) => action();
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a call of something that is only named like a test function: a '
+        'method of the class the call stands in, a parameter and a local '
+        'function', () async {
+      final violations = await violationsIn('''
+class Rules {
+  bool test(String name, bool Function() predicate) => predicate();
+
+  bool all() => test('first', () => true) && test('second', () => false);
+}
+
+void declare(void Function(String name, void Function() body) test) {
+  test('by a parameter', () {});
+}
+
+void main() {
+  void test(String name, void Function() body) {}
+
+  test('by a local function', () {});
+}
+''');
+
+      expect(violations, isEmpty);
+    });
+  });
+
+  group('test_requires_assertion, in a project of several files,', () {
+    group('does not report', () {
+      test('a test that calls a helper which another file of the test '
+          'directory declares, whatever it is called and whatever it does: a '
+          'function, a method, an object that is called, an extension, and a '
+          'function that is handed on', () async {
+        final violations = await violationsBeside('''
+import 'package:test_api/test_api.dart';
+
+import 'support/helpers.dart';
+
+void main() {
+  test('by a function', () {
+    shouldBeOne(1);
+  });
+  test('by a function that asserts nothing', () {
+    prepare();
+  });
+  test('by a method', () {
+    Harness().run();
+  });
+  test('by an object that is called', () {
+    final harness = Harness();
+    harness();
+  });
+  test('by an extension', () {
+    2.shouldBeEven();
+  });
+  test('handed on', () {
+    [1].forEach(shouldBeOne);
+  });
+}
+''');
+
+        expect(violations, isEmpty);
+      });
+
+      test('a test that calls a helper of a library outside the test '
+          'directories which can see a test framework, by an import of its '
+          'own or through an export', () async {
+        final violations = await violationsBeside('''
+import 'package:test_api/test_api.dart';
+
+import '../tool/driving.dart';
+import '../tool/settling.dart';
+
+void main() {
+  test('by its own import', () {
+    settles(1);
+  });
+  test('through an export', () {
+    drives(1);
+  });
+}
+''');
+
+        expect(violations, isEmpty);
+      });
+
+      test('a call of a function named like a test function that neither a '
+          'test framework nor a file of the test side declares', () async {
+        final violations = await violationsOf(rule, '''
+bool test(String name, bool Function() predicate) => predicate();
+
+bool all() => test('first', () => true) && test('second', () => false);
+''');
+
+        expect(violations, isEmpty);
+      });
+    });
+
+    group('reports', () {
+      test('a test that only calls what no file of the test side declares: '
+          'the code under test, the SDK, a package that is no test framework, '
+          'a function of the framework that no pattern matches, and a '
+          'generated mock', () async {
+        final violations = await violationsBeside('''
+import 'package:memory_project/counter.dart';
+import 'package:flutter/widgets.dart';
+import 'package:test_api/test_api.dart';
+
+import 'source_test.mocks.dart';
+
+void main() {
+  test('by the code under test', () {
+    increment(1);
+    Counter().add();
+  });
+  test('by the SDK', () {
+    print([3, 1].first);
+  });
+  test('by a package', () {
+    TextEditingController().clear();
+  });
+  test('by the framework', () async {
+    await pumpEventQueue();
+  });
+  test('by a generated mock', () {
+    MockCounter().add();
+  });
+}
+''');
+
+        expect(violations, [
+          reportedAt(8, 3, 'test'),
+          reportedAt(12, 3, 'test'),
+          reportedAt(15, 3, 'test'),
+          reportedAt(18, 3, 'test'),
+          reportedAt(21, 3, 'test'),
+        ]);
+      });
+
+      test('a test without an assertion in a file outside the test '
+          "directories, declared with a test framework's function", () async {
+        final violations = await violationsBeside('''
+import 'package:test_api/test_api.dart';
+
+void main() {
+  test('starts', () async {
+    await pumpEventQueue();
+  });
+}
+''', path: 'tool/smoke.dart');
+
+        expect(violations, [reportedAt(4, 3, 'test')]);
+      });
     });
   });
 
