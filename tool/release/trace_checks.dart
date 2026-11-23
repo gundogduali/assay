@@ -89,21 +89,30 @@ List<String> projectDependencyProblems(
 ];
 
 /// The pubspecs written as examples in the Markdown text [markdown]: the
-/// content of every fenced block marked `yaml` that is a map with a
-/// section of dependencies.
+/// content of every fenced block marked `yaml` or `yml` that is a map with
+/// a section of dependencies. A fence is three backticks or three tildes
+/// and may be indented, as in a list; the content is read without the
+/// indentation of its fence.
 List<Object?> examplePubspecsIn(String markdown) {
   final blocks = RegExp(
-    r'^```ya?ml[^\n]*\n(.*?)^```',
+    r'^([ \t]*)(```|~~~)[ \t]*ya?ml\b[^\n]*\n(.*?)^[ \t]*\2[ \t]*$',
     multiLine: true,
     dotAll: true,
   );
   return [
     for (final block in blocks.allMatches(markdown))
-      if (_yamlOf(block.group(1) ?? '') case final Map<Object?, Object?> map
+      if (_yamlOf(_dedented(block.group(3) ?? '', block.group(1) ?? ''))
+          case final Map<Object?, Object?> map
           when map.keys.any(dependencySections.contains))
         map,
   ];
 }
+
+/// [text] with [indent] taken from the start of each line that has it.
+String _dedented(String text, String indent) => [
+  for (final line in text.split('\n'))
+    line.startsWith(indent) ? line.substring(indent.length) : line,
+].join('\n');
 
 Object? _yamlOf(String text) {
   try {

@@ -110,5 +110,22 @@ void main() {
         },
       ]);
     });
+
+    test('is looked for in indented blocks and in blocks fenced with '
+        'tildes', () {
+      const markdown =
+          '1. Add it:\n\n'
+          '   ```yaml\n   dev_dependencies:\n     assay: ^1.0.0\n   ```\n\n'
+          '~~~yml\ndependencies:\n  assay_cli: ^1.0.0\n~~~\n';
+
+      expect(examplePubspecsIn(markdown), [
+        {
+          'dev_dependencies': {'assay': '^1.0.0'},
+        },
+        {
+          'dependencies': {'assay_cli': '^1.0.0'},
+        },
+      ]);
+    });
   });
 }
