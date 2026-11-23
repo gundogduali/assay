@@ -3,6 +3,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/source/line_info.dart';
 import 'package:assay/src/rule_core/comment_tokens.dart';
+import 'package:assay/src/rule_core/line_edges.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/suppression/suppression.dart';
 
@@ -67,9 +68,11 @@ List<Suppression> _suppressionsIn(
   LineInfo lineInfo,
   String content,
 ) {
+  // A line is read once for all its comments, see [LineEdges].
+  final edges = LineEdges(lineInfo, content);
   final comments = [
     for (final token in commentTokensOf(unit))
-      _Comment.of(token, lineInfo, content),
+      _Comment.of(token, lineInfo, edges),
   ];
   // The comment that has each line to itself, if there is one: only such a
   // comment can be a justification. A block comment of several lines has
@@ -120,20 +123,15 @@ final class _Comment {
     required this.isPlain,
   });
 
-  factory _Comment.of(Token token, LineInfo lineInfo, String content) {
+  factory _Comment.of(Token token, LineInfo lineInfo, LineEdges edges) {
     final location = lineInfo.getLocation(token.offset);
-    final lineStart = lineInfo.getOffsetOfLine(location.lineNumber - 1);
-    final endLine = lineInfo.getLocation(token.end).lineNumber;
-    final nextLineStart = endLine < lineInfo.lineCount
-        ? lineInfo.getOffsetOfLine(endLine)
-        : content.length;
     final named = _NamedCodes.of(token.lexeme);
     return _Comment._(
       line: location.lineNumber,
       column: location.columnNumber,
-      endLine: endLine,
-      startsItsLine: content.substring(lineStart, token.offset).trim().isEmpty,
-      endsItsLine: content.substring(token.end, nextLineStart).trim().isEmpty,
+      endLine: lineInfo.getLocation(token.end).lineNumber,
+      startsItsLine: edges.nothingBefore(token.offset),
+      endsItsLine: edges.nothingFrom(token.end),
       named: named,
       isPlain:
           named == null &&

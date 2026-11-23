@@ -1,5 +1,6 @@
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:assay/src/rule_core/comment_tokens.dart';
+import 'package:assay/src/rule_core/line_edges.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
@@ -111,6 +112,8 @@ final class NoCommentedOutCode extends Rule {
   static Iterable<_Comment> _judgedCommentsOf(ResolvedUnit unit) sync* {
     final (:suppressionLines, :justificationLines) = _suppressionLinesOf(unit);
     final lines = unit.lineInfo;
+    // A line is read once for all its comments.
+    final edges = LineEdges(lines, unit.content);
     // The line the last documentation comment ends on, with the end-of-line
     // comments that go on directly below it.
     int? documentationEnd;
@@ -119,10 +122,7 @@ final class NoCommentedOutCode extends Rule {
       final isBlock = token.lexeme.startsWith(_blockStart);
       final line = lines.getLocation(token.offset).lineNumber;
       final endLine = lines.getLocation(token.end).lineNumber;
-      final startsItsLine = unit.content
-          .substring(lines.getOffsetOfLine(line - 1), token.offset)
-          .trim()
-          .isEmpty;
+      final startsItsLine = edges.nothingBefore(token.offset);
       final isOfRun = !isBlock && startsItsLine;
       if (text == null || (isOfRun && line - 1 == documentationEnd)) {
         documentationEnd = endLine;
