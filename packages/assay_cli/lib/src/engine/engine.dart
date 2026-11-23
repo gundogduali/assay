@@ -161,7 +161,8 @@ final class Engine {
   );
 
   /// The violations of [found] as a result carries them: each with the tier
-  /// of its rule, with [file] and with its fingerprint.
+  /// of its rule, with [file], with its fingerprint, and with whether its
+  /// rule has a fix.
   ///
   /// [found] holds every violation in the resolved compilation unit [unit],
   /// in source order: the ordinal of a fingerprint counts among them all.
@@ -191,6 +192,7 @@ final class Engine {
           message: violation.message,
           howToFix: violation.howToFix,
           fingerprint: fingerprints[index],
+          fixAvailable: rule.fix != null,
         ),
     ];
   }

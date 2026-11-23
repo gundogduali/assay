@@ -386,6 +386,10 @@ final class Project {
     }
   }
 
+  /// Makes the analyzer read the files at the absolute [paths] again.
+  Future<void> reread(Iterable<String> paths) =>
+      Future.forEach(paths, (path) => _hold(path, null));
+
   /// Releases what the analyzer holds for the project.
   Future<void> dispose() async {
     await _created?.dispose();

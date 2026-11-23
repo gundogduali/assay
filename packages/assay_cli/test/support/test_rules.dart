@@ -2,6 +2,8 @@
 library;
 
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/token.dart';
+import 'package:analyzer/source/source_range.dart';
 import 'package:assay/assay.dart';
 
 /// An advisory test rule that reports every top-level function whose name is
@@ -120,3 +122,91 @@ final class ReportEveryFile extends Rule {
         ),
       ];
 }
+
+/// An advisory test rule with a fix: it reports the name of every top-level
+/// variable declared with `var` whose inferred type is `int`, and its fix
+/// declares the variable list with `num` in the place of `var`.
+///
+/// The fixes of two variables of one list replace the same keyword, so they
+/// overlap: once one of them is applied, neither variable is an `int` any
+/// more.
+final class DeclareIntsAsNum extends Rule {
+  /// Creates the rule, whose fix is the one [write] writes, or the one
+  /// described above unless given.
+  const DeclareIntsAsNum({FixWriter write = _declareAsNum}) : _write = write;
+
+  final FixWriter _write;
+
+  @override
+  String get name => 'declare_ints_as_num';
+
+  @override
+  Tier get tier => Tier.advisory;
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  String get message => 'A variable is an int.';
+
+  @override
+  String get howToFix => 'Declare it as a num.';
+
+  @override
+  RuleFix get fix =>
+      RuleFix(description: 'Declare the variables as num', write: _write);
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+    final typeProvider = unit.typeProvider;
+    return [
+      for (final declaration
+          in unit.unit.declarations.whereType<TopLevelVariableDeclaration>())
+        if (declaration.variables.keyword?.lexeme == 'var')
+          for (final variable in declaration.variables.variables)
+            if (variable.declaredFragment?.element.type == typeProvider.intType)
+              violationAt(unit, variable.name),
+    ];
+  }
+
+  static void _declareAsNum(FixSite site, DartFileEditBuilder builder) {
+    if (keywordAt(site) case final keyword?) {
+      builder.addSimpleReplacement(
+        SourceRange(keyword.offset, keyword.length),
+        'num',
+      );
+    }
+  }
+
+  /// The keyword `var` of the variable list that the violation at [site]
+  /// is a name of, or `null` where there is none.
+  static Token? keywordAt(FixSite site) {
+    for (final declaration
+        in site.unit.unit.declarations
+            .whereType<TopLevelVariableDeclaration>()) {
+      final variables = declaration.variables;
+      if (variables.offset <= site.offset && site.end <= variables.end) {
+        return variables.keyword;
+      }
+    }
+    return null;
+  }
+}
+
+/// A fix of [DeclareIntsAsNum] that breaks the file: it writes `nmu`, a
+/// type that does not exist, in the place of `var`.
+void declareAsMisspeltType(FixSite site, DartFileEditBuilder builder) {
+  if (DeclareIntsAsNum.keywordAt(site) case final keyword?) {
+    builder.addSimpleReplacement(
+      SourceRange(keyword.offset, keyword.length),
+      'nmu',
+    );
+  }
+}
+
+/// A fix of [DeclareIntsAsNum] that writes nothing.
+void writeNothing(FixSite _, DartFileEditBuilder _) {}
+
+/// A fix of [DeclareIntsAsNum] that throws.
+void throwInstead(FixSite _, DartFileEditBuilder _) =>
+    throw StateError('A defect of the fix.');

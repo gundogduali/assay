@@ -3,8 +3,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-/// A text file of a project that `init` edits: the root options file, or a
-/// settings file of an agent.
+/// A text file of a project that a command edits: the root options file or
+/// a settings file of an agent, which `init` edits, or a Dart file, which
+/// `fix` edits.
 ///
 /// The file is read as UTF-8. A byte order mark at its start is no part of
 /// the text that is edited, and is no part of what the edit may change:

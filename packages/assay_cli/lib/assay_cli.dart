@@ -5,7 +5,7 @@
 /// session was first observed, the changed files from git, the session
 /// ledger with the command that records in it and the changed files it
 /// gives, the new suppressions of a change, and the run that ties them
-/// together.
+/// together; and the fixes that `fix` finds, applies and writes.
 library;
 
 export 'src/agent_adapters/agent_adapter.dart';
@@ -33,6 +33,10 @@ export 'src/commands/version_agreement.dart';
 export 'src/engine/engine.dart';
 export 'src/failure_text.dart';
 export 'src/fingerprint/fingerprint.dart';
+export 'src/fix/fix_hunks.dart';
+export 'src/fix/fix_plan.dart';
+export 'src/fix/fix_writing.dart';
+export 'src/fix/fixed_text.dart';
 export 'src/gate/blocked_state.dart';
 export 'src/gate/both_engines.dart';
 export 'src/gate/delivered_record.dart';

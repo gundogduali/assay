@@ -1,0 +1,8 @@
+# This fixture adopts the recommended preset, which holds the advisory rule
+# no_commented_out_code, through its development variant, which loads
+# assay's plugin by path.
+include: ../../../../../development_variants/recommended.yaml
+
+assay:
+  exclude:
+    - lib/legacy/**

@@ -1,0 +1,13 @@
+name: fix_project
+description: >-
+  A fixture project with commented-out code in several files, fixed by the
+  fix command, beside commented-out code that a suppression hides or that
+  an excluded path holds, and comments that are prose.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

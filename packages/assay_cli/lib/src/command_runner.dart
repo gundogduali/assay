@@ -6,6 +6,7 @@ import 'package:assay_cli/src/commands/check_command.dart';
 import 'package:assay_cli/src/commands/config_command.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/commands/fix_command.dart';
 import 'package:assay_cli/src/commands/gate_command.dart';
 import 'package:assay_cli/src/commands/init_command.dart';
 import 'package:assay_cli/src/commands/ledger_command.dart';
@@ -97,6 +98,7 @@ final class _Runner extends CommandRunner<int> {
     addCommand(InitCommand(_environment));
     addCommand(LedgerCommand(_environment));
     addCommand(SessionCommand(_environment));
+    addCommand(FixCommand(_environment));
   }
 
   final CommandEnvironment _environment;

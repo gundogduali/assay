@@ -1,5 +1,6 @@
 /// assay's own rule-test harness: source text and rule parameters in,
-/// violations out, through assay's engine.
+/// violations out, through assay's engine; and for a rule with a fix,
+/// source text in and fixed source text out, as `assay fix` fixes it.
 ///
 /// The source lives in memory only. It is resolved for real by the analyzer
 /// library, against the Dart SDK that runs the test, and judged by the engine
@@ -61,41 +62,96 @@ Future<List<ResultViolation>> violationsOf(
   Placed placed = const Placed(),
 }) async {
   final rules = RuleRegistry([rule]);
-  // JSON is YAML, so the rule parameters are written as they are.
-  final project = memoryProject(
-    {
-      'analysis_options.yaml':
-          '''
+  final project = _projectOf(rule, source, parameters, placed);
+  try {
+    final configuration = _configurationOf(project, rules, parameters);
+    final result = await Engine(rules: rules).judge(project, configuration);
+    _refuseCompileErrors(result);
+    return result.violations;
+  } finally {
+    await project.dispose();
+  }
+}
+
+/// The in-memory project of a test of [rule] on [source], placed as
+/// [placed] says, under the rule parameters [parameters].
+Project _projectOf(
+  Rule rule,
+  String source,
+  Map<String, Object?> parameters,
+  Placed placed,
+) => memoryProject(
+  {
+    // JSON is YAML, so the rule parameters are written as they are.
+    'analysis_options.yaml':
+        '''
 $adoptsPreset
 assay:
   exclude: []
   rules:
     ${rule.name}: ${jsonEncode(parameters)}
 ''',
-      ...placed.beside,
-      placed.path: source,
-    },
-    rulesOn: [rule.name],
-    usesFlutter: placed.usesFlutter ?? rule.scope == RuleScope.flutter,
-  );
+    ...placed.beside,
+    placed.path: source,
+  },
+  rulesOn: [rule.name],
+  usesFlutter: placed.usesFlutter ?? rule.scope == RuleScope.flutter,
+);
+
+/// The configuration of [project], checked against [rules]. Throws an
+/// [ArgumentError] when it is in error, which is when [parameters] are
+/// wrong for the rule.
+Configuration _configurationOf(
+  Project project,
+  RuleRegistry rules,
+  Map<String, Object?> parameters,
+) {
+  final configuration = project.readConfiguration(rules);
+  if (configuration.hasErrors) {
+    throw ArgumentError.value(
+      parameters,
+      'parameters',
+      configuration.errors.map((error) => error.message).join(' '),
+    );
+  }
+  return configuration;
+}
+
+/// Throws [SourceDoesNotCompile] when [result] holds a compile error.
+void _refuseCompileErrors(AssayResult result) {
+  if (result.compileErrors.isEmpty) return;
+  throw SourceDoesNotCompile([
+    for (final error in result.compileErrors)
+      '${error.file}:${error.range.startLine}:'
+          '${error.range.startColumn}: ${error.message}',
+  ]);
+}
+
+/// [source] as `assay fix` leaves it with the fix of [rule] applied at
+/// every violation of the rule, in one pass, as assay's engine judges it.
+///
+/// [parameters] and [placed] are as for [violationsOf]. A fix that is left
+/// for the next run because it overlaps another one is not applied, as in
+/// one run of `assay fix`. Throws [SourceDoesNotCompile] when [source] has a
+/// compile error, because a file that does not compile is not judged and
+/// not fixed.
+Future<String> fixedSource(
+  Rule rule,
+  String source, {
+  Map<String, Object?> parameters = const {},
+  Placed placed = const Placed(),
+}) async {
+  final rules = RuleRegistry([rule]);
+  final project = _projectOf(rule, source, parameters, placed);
   try {
-    final configuration = project.readConfiguration(rules);
-    if (configuration.hasErrors) {
-      throw ArgumentError.value(
-        parameters,
-        'parameters',
-        configuration.errors.map((error) => error.message).join(' '),
-      );
+    final configuration = _configurationOf(project, rules, parameters);
+    final plan = await Fixer(rules: rules).plan(project, configuration);
+    _refuseCompileErrors(plan.judged);
+    final path = project.absolutePath(placed.path);
+    for (final file in plan.files) {
+      if (file.path == path) return file.after;
     }
-    final result = await Engine(rules: rules).judge(project, configuration);
-    if (result.compileErrors.isNotEmpty) {
-      throw SourceDoesNotCompile([
-        for (final error in result.compileErrors)
-          '${error.file}:${error.range.startLine}:'
-              '${error.range.startColumn}: ${error.message}',
-      ]);
-    }
-    return result.violations;
+    return source;
   } finally {
     await project.dispose();
   }
