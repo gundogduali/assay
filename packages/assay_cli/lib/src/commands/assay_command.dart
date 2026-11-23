@@ -136,18 +136,6 @@ abstract class AssayCommand extends Command<int> {
     BaselineFile file,
   ) => file.readOrError();
 
-  /// Writes [baseline] to [file], and returns `null`, or what to tell the
-  /// person when the file cannot be written.
-  String? writeBaseline(BaselineFile file, Baseline baseline) {
-    try {
-      file.write(baseline);
-      return null;
-    } on FileSystemException catch (exception) {
-      return 'assay could not write the baseline to `${Baseline.fileName}`: '
-          '${fileErrorText(exception)}.';
-    }
-  }
-
   /// Writes [result] with each of [targets], the values of a `--reporter`
   /// option, and returns the exit code of the command that judged.
   ///

@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/baseline/baseline_matching.dart';
+import 'package:assay_cli/src/baseline/baseline_run.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/gate_input.dart';
@@ -46,7 +45,11 @@ final class ConsultedBaseline {
     BaselineRun run, {
     required BaselineBefore? grownSince,
   }) {
-    final (:held, :left, :known, :failure) = _shrunk(file, baseline, run);
+    final (:held, :left, :known, :failure) = removeNoLongerMatching(
+      file,
+      baseline,
+      run,
+    );
     final before = switch (grownSince?.before) {
       NoBeforeState() => Baseline.empty,
       BeforeText(:final text) => _baselineIn(text),
@@ -64,48 +67,6 @@ final class ConsultedBaseline {
       ],
       comparedWith: before == null ? null : grownSince?.commit,
       beforeIsKnown: before != null,
-      failure: failure,
-    );
-  }
-
-  /// Removes from [file] the entries that no longer match for [run]: the
-  /// baseline shrinks by itself as the gate runs. [baseline] is what the
-  /// file held when the run began, and what is taken where the file is
-  /// there no longer.
-  ///
-  /// Gives the baseline the entries were removed from, what is left of it,
-  /// the violations of the run that it knows, and what to tell the person
-  /// when the file could not be written: all of it is then left.
-  static ({
-    Baseline held,
-    Baseline left,
-    Set<Fingerprint> known,
-    String? failure,
-  })
-  _shrunk(BaselineFile file, Baseline baseline, BaselineRun run) {
-    var held = baseline;
-    var match = matchBaseline(baseline, run);
-    String? failure;
-    Baseline? left;
-    try {
-      left = file.update((now) {
-        if (now == null) return null;
-        held = now;
-        match = matchBaseline(now, run);
-        final shrunk = now.without(match.noLongerMatching);
-        return shrunk.size == now.size ? null : shrunk;
-      });
-    } on FileSystemException catch (exception) {
-      failure = baselineNotWritten(exception);
-    } on BaselineException catch (exception) {
-      failure =
-          'assay could not write the baseline to `${Baseline.fileName}`: '
-          '${exception.message}';
-    }
-    return (
-      held: held,
-      left: failure == null ? left ?? held : held,
-      known: match.known,
       failure: failure,
     );
   }
