@@ -8,9 +8,9 @@ int atTheEndOfTheLine(String? text) {
   return text!.length; // ignore: assay/avoid_non_null_assertion
 }
 
-int unprefixed(String? text) {
-  // The unprefixed form does not silence a rule of assay.
-  // ignore: avoid_non_null_assertion
+int ofAnotherPlugin(String? text) {
+  // The prefix of another plugin does not name a rule of assay.
+  // ignore: other_plugin/avoid_non_null_assertion
   return text!.length;
 }
 

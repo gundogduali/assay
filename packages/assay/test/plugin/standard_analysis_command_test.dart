@@ -66,20 +66,27 @@ void main() {
     });
   });
 
-  // What a blanket form silences, as the analysis server answers it.
-  // assay's engine follows this answer; `engine_blanket_form_test.dart` and
-  // `engine_test.dart` in the `assay_cli` package state its half.
+  // What a blanket form silences, as the analysis server answers it, and
+  // what the name of a rule silences with the plugin's name and without it:
+  // the analysis server applies only the prefixed form to a plugin's
+  // diagnostic, and the plugin adapter applies the name alone itself.
+  // assay's engine gives the same answer; `engine_blanket_form_test.dart`
+  // and `engine_bare_name_test.dart` in the `assay_cli` package state its
+  // half.
   group('the standard analysis command, on a fixture project that suppresses '
       'a rule of assay in every form,', () {
-    test('is silenced by the prefixed form and by the blanket form '
-        '`type=lint`, and by nothing else: not the unprefixed form, not '
-        '`type=warning`, not `type=hint`', () async {
+    test('is silenced by the prefixed form, by the name alone, for one '
+        'location and for a file, in any case and among other codes, and by '
+        'the blanket form `type=lint`; and by nothing else: not '
+        '`type=warning`, not `type=hint`, not the name with the prefix of '
+        'another plugin, not on a line the suppression does not apply '
+        'to', () async {
       final run = await _analyze('suppressed_project');
 
       expect(run.diagnostics.map((diagnostic) => diagnostic.place), [
         'avoid_non_null_assertion lib/for_file_by_other_forms.dart:4:35',
-        'avoid_non_null_assertion lib/for_one_location.dart:7:37',
         'avoid_non_null_assertion lib/for_one_location.dart:15:43',
+        'avoid_non_null_assertion lib/for_one_location.dart:25:35',
       ]);
     });
   });
@@ -88,16 +95,17 @@ void main() {
   // not "fix" this test: the analyzer applies suppressions itself, before
   // assay sees them, so a suppression that names
   // `suppression_requires_justification` silences the rule in the editor and
-  // in the standard analysis command. assay's engine ignores such a
-  // suppression and always judges the rule;
+  // in the standard analysis command; the plugin adapter applies the name
+  // alone as the analyzer applies the prefixed form. assay's engine ignores
+  // such a suppression in either form and always judges the rule;
   // `check_unsuppressible_rule_test.dart` in the `assay_cli` package states
   // that half on the same three forms.
   group('the standard analysis command, on a fixture project that tries to '
       'silence suppression_requires_justification (the documented '
       "divergence from assay's engine),", () {
     test('honours a suppression of the rule for the whole file, one for one '
-        'location and a blanket form, and reports only the file that has '
-        'none', () async {
+        'location with the prefix and one without it, and a blanket form, '
+        'and reports only the file that has none', () async {
       final run = await _analyze('justification_project');
 
       expect(run.diagnostics, [

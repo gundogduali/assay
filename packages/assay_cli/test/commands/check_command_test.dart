@@ -867,7 +867,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
         for (final (line, code, justified) in [
           (3, 'assay/avoid_non_null_assertion', true),
           (8, 'assay/avoid_non_null_assertion', false),
-          (13, 'avoid_non_null_assertion', true),
+          (13, 'other_plugin/avoid_non_null_assertion', true),
           (18, 'assay/avoid_non_null_assertion', false),
         ])
           {

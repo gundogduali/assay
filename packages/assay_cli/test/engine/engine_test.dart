@@ -61,8 +61,8 @@ void main() {
       ]);
     });
 
-    test('is silenced by the prefixed form only: the unprefixed form hides '
-        'nothing', () {
+    test('is not silenced by the name of the rule with the prefix of another '
+        'plugin', () {
       expect(
         result.violations.map(_place),
         contains('lib/suppressed.dart 14:14'),
@@ -114,7 +114,7 @@ void main() {
             'lib/suppressed.dart',
             13,
             SuppressionScope.line,
-            'avoid_non_null_assertion',
+            'other_plugin/avoid_non_null_assertion',
             true,
           ),
           (

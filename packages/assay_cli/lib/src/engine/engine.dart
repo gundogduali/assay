@@ -65,10 +65,6 @@ final class Engine {
     this.neverSilenced = rulesNoSuppressionSilences,
   });
 
-  /// The prefix a suppression names a rule of assay with: the name of
-  /// assay's analyzer plugin. The unprefixed form silences no rule of assay.
-  static const pluginPrefix = 'assay';
-
   /// The blanket form that silences every rule of assay where it applies.
   ///
   /// The engine follows the analyzer host. There a rule of assay is a lint
@@ -209,16 +205,16 @@ final class Engine {
   /// Whether one of [suppressions], the suppressions of the file [violation]
   /// is in, hides it.
   ///
-  /// The prefixed form of the rule's name silences a rule of assay, and so
-  /// does [blanketForm]; the unprefixed form does not. Nothing silences a
-  /// rule of [neverSilenced].
+  /// The rule's name silences a rule of assay, with the prefix of assay's
+  /// plugin or without it, as the analyzer host decides it as well; so does
+  /// [blanketForm]. Nothing silences a rule of [neverSilenced], in either
+  /// form.
   bool _isSilenced(Violation violation, List<Suppression> suppressions) {
     if (neverSilenced.contains(violation.rule)) return false;
-    final code = '$pluginPrefix/${violation.rule}';
     final line = violation.range.startLine;
     return suppressions.any(
       (suppression) =>
-          suppression.silences(code, line: line) ||
+          suppression.silencesRule(violation.rule, line: line) ||
           suppression.silences(blanketForm, line: line),
     );
   }

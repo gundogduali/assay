@@ -11,6 +11,8 @@ import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
+import 'package:assay/src/suppression/suppression.dart';
+import 'package:assay/src/suppression/suppression_scanner.dart';
 
 /// A rule that threw while it judged one file in the analyzer host: the
 /// rule, the path of the file, and what it threw.
@@ -33,6 +35,15 @@ typedef RuleFailure = ({
 /// reporting call. A blocking rule reports at warning severity and an advisory
 /// rule at info severity; the how-to-fix text of a violation is the correction
 /// text of its diagnostic.
+///
+/// The analysis server applies a suppression to a plugin's diagnostic only
+/// where it names the rule with the plugin's name, as
+/// `assay/avoid_dynamic`, or is a blanket form. A suppression that names the
+/// rule by its name alone, the way a suppression names an SDK lint, is
+/// applied by the adapter itself: it does not report a violation that a
+/// suppression names in either form, by the line rules of the analyzer. A
+/// suppression of `suppression_requires_justification` silences it here in
+/// both forms, as the analysis server lets the prefixed one.
 ///
 /// The adapter cannot see the other diagnostics of a compilation unit, so it
 /// also reports in a file that does not compile. assay's engine does not judge
@@ -97,7 +108,14 @@ final class RuleAdapter extends AnalysisRule {
     // A provider that hands on rule parameters which say the rule is off is
     // honoured as well: only `false` has an effect.
     if (parameters == null || !parameters.enabled) return;
-    for (final violation in _violationsIn(unit, parameters)) {
+    final violations = _violationsIn(unit, parameters);
+    // A file is read for its suppressions only where the rule found
+    // something they could hide.
+    final suppressions = violations.isEmpty
+        ? const <Suppression>[]
+        : suppressionsOf(unit);
+    for (final violation in violations) {
+      if (_isSilenced(violation, suppressions)) continue;
       final start = _offsetOf(
         unit.lineInfo,
         violation.range.startLine,
@@ -115,6 +133,17 @@ final class RuleAdapter extends AnalysisRule {
       );
     }
   }
+
+  /// Whether one of [suppressions], the suppressions of the file [violation]
+  /// is in, names [rule] in either form and covers the line [violation]
+  /// starts on.
+  bool _isSilenced(Violation violation, List<Suppression> suppressions) =>
+      suppressions.any(
+        (suppression) => suppression.silencesRule(
+          rule.name,
+          line: violation.range.startLine,
+        ),
+      );
 
   /// The violations of [rule] in [unit] under [parameters], or none when
   /// the rule throws: an exception, or an error such as a stack overflow on

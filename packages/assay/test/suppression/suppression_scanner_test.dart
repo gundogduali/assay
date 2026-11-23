@@ -414,6 +414,66 @@ var second = 2; // ignore: assay/avoid_global_mutable_state, unused_import
     });
   });
 
+  group('a suppression silences a rule of assay', () {
+    test('that it names with the prefix or by the name alone, among other '
+        'codes, on the line it applies to', () {
+      final suppressions = scanSuppressions('''
+var first = 1; // ignore: assay/avoid_global_mutable_state
+var second = 2; // ignore: unused_import, avoid_global_mutable_state
+// ignore: avoid_dynamic, Avoid_Global_Mutable_State
+var third = 3;
+''');
+
+      expect(
+        [
+          for (final suppression in suppressions)
+            suppression.silencesRule(
+              'avoid_global_mutable_state',
+              line: suppression.appliesToLine ?? 0,
+            ),
+        ],
+        [isTrue, isTrue, isTrue],
+      );
+      expect(suppressions[2].appliesToLine, 4);
+    });
+
+    test('on no other line, and no rule it does not name', () {
+      final suppression = scanSuppressions('''
+// ignore: avoid_global_mutable_state
+var first = 1;
+''').single;
+
+      expect(
+        suppression.silencesRule('avoid_global_mutable_state', line: 1),
+        isFalse,
+      );
+      expect(suppression.silencesRule('avoid_dynamic', line: 2), isFalse);
+    });
+
+    test('on every line when it is for the whole file, in either '
+        'form', () {
+      final suppressions = scanSuppressions('''
+// ignore_for_file: avoid_dynamic
+// ignore_for_file: unused_import, assay/avoid_late
+''');
+
+      expect(suppressions[0].silencesRule('avoid_dynamic', line: 40), isTrue);
+      expect(suppressions[1].silencesRule('avoid_late', line: 40), isTrue);
+      expect(suppressions[1].silencesRule('avoid_dynamic', line: 40), isFalse);
+    });
+
+    test('not by a blanket form, nor by the name with the prefix of another '
+        'plugin', () {
+      final suppressions = scanSuppressions('''
+var first = 1; // ignore: type=lint
+var second = 2; // ignore: other_plugin/avoid_dynamic
+''');
+
+      expect(suppressions[0].silencesRule('avoid_dynamic', line: 1), isFalse);
+      expect(suppressions[1].silencesRule('avoid_dynamic', line: 2), isFalse);
+    });
+  });
+
   group('the text of a file without its suppressions', () {
     test('has every suppression comment turned into a plain comment, for '
         'one location and for a file', () {

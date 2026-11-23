@@ -159,6 +159,36 @@ void main() {
       );
     });
 
+    test('lists a suppression that names the rule by its name alone as new, '
+        'and it hides the violation as the prefixed form does', () async {
+      final root = await _project();
+      _agentEdits(
+        root,
+        'lib/suppressed.dart',
+        before: _first,
+        after: '$_justification// ignore: avoid_non_null_assertion\n$_first',
+      );
+
+      final run = await runGate(root, _ofSession);
+
+      expect(run.err, isEmpty);
+      expect(run.exitCode, 0);
+      expect(violationsOf(run.result), isEmpty);
+      expect(_suppressionsOf(run.result), [
+        'lib/suppressed.dart:2 assay/avoid_non_null_assertion justified',
+        'lib/suppressed.dart:5 avoid_non_null_assertion justified new',
+      ]);
+      expect(_countOf(run.result), 1);
+      expect(
+        messageOf(run.result).text,
+        contains(
+          'New suppressions (1 new)\n'
+          'lib/suppressed.dart\n'
+          '  5 ignore: avoid_non_null_assertion - justified\n',
+        ),
+      );
+    });
+
     test('hands a new suppression over once in a session when it passes, '
         'at turn end, and lists it in every result', () async {
       final root = await _project();

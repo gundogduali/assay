@@ -636,6 +636,20 @@ assay:
       expect(sdkLints.intersection(allRules.toSet()), isEmpty);
     });
 
+    // A suppression names a rule of assay by its name alone as well, the way
+    // it names an SDK lint, and both hosts take that name for the rule of
+    // assay. So no such name may be one the SDK knows. The SDK that runs
+    // the test answers: the standard analysis command, in a project that
+    // loads no plugin, names each code under `analyzer.errors` that is
+    // neither an SDK lint nor an analyzer diagnostic.
+    test('never mean two things: no rule of assay has the name of an SDK '
+        'lint or of an analyzer diagnostic that this SDK knows', () async {
+      const known = ['avoid_print', 'unused_import'];
+      final unknown = await _codesTheSdkDoesNotKnow([...known, ...allRules]);
+
+      expect(unknown, allRules.toSet());
+    });
+
     test('keep the spelling the Dart SDK gives them: three of them have a '
         'capital letter', () {
       expect(
@@ -786,6 +800,42 @@ Set<String> _switchedOn(Map<String, Object?> options) => {
   for (final MapEntry(key: lint, value: isOn) in _sdkLintsOf(options).entries)
     if (isOn == true) lint,
 };
+
+/// The members of [codes] that the standard analysis command of the SDK
+/// that runs the test does not know as an SDK lint or an analyzer
+/// diagnostic, asked in a project of its own in a temporary directory that
+/// loads no plugin.
+Future<Set<String>> _codesTheSdkDoesNotKnow(List<String> codes) async {
+  final project = await Directory.systemTemp.createTemp('assay_names_');
+  try {
+    File(
+      p.join(project.path, 'pubspec.yaml'),
+    ).writeAsStringSync('name: names\nenvironment:\n  sdk: ^3.11.0\n');
+    File(p.join(project.path, 'analysis_options.yaml')).writeAsStringSync(
+      'analyzer:\n  errors:\n${[for (final code in codes) '    $code: ignore\n'].join()}',
+    );
+    final run = await Process.run(Platform.resolvedExecutable, [
+      'analyze',
+      '--format=json',
+    ], workingDirectory: project.path);
+    final report = LineSplitter.split(
+      '${run.stdout}',
+    ).firstWhere((line) => line.startsWith('{'), orElse: () => '');
+    if (report.isEmpty) fail('No report:\n${run.stdout}\n${run.stderr}');
+    final unknown = RegExp("^'(.*)' isn't a recognized diagnostic code");
+    return {
+      if (jsonDecode(report) case {'diagnostics': final List<Object?> found})
+        for (final diagnostic in found)
+          if (diagnostic case {
+            'code': 'unrecognized_error_code',
+            'problemMessage': final String message,
+          })
+            ?unknown.firstMatch(message)?.group(1),
+    };
+  } finally {
+    await project.delete(recursive: true);
+  }
+}
 
 /// Reads [text] as the root options file of a project, in memory. [files]
 /// holds the text of every file an `include:` can reach, by address.
