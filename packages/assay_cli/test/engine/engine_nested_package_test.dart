@@ -69,4 +69,45 @@ assay:
       );
     });
   });
+
+  group('the engine, on a project that includes an options file above its '
+      'root, as a package of a pub workspace includes the one of the '
+      'workspace,', () {
+    const number = 'int seconds() => 5400;\n';
+    final rules = RuleRegistry(const [NoMagicNumber()]);
+
+    test('reads a path glob of assay that the file above sets from the '
+        'directory of that file as well: one that names the project from '
+        'there covers what it names, as it does for a host that reads '
+        'the file above as its own', () async {
+      final project = memoryProject(
+        {
+          'analysis_options.yaml': 'include: ../analysis_options.yaml\n',
+          '../analysis_options.yaml':
+              '''
+$adoptsPreset
+assay:
+  exclude: ["assay_memory_project/lib/x/**"]
+  rules:
+    no_magic_number: {exclude: ["assay_memory_project/lib/y/**"]}
+''',
+          'pubspec.yaml': 'name: member\n',
+          'lib/a.dart': number,
+          'lib/x/gen.dart': number,
+          'lib/y/z.dart': number,
+        },
+        rulesOn: ['no_magic_number'],
+      );
+      addTearDown(project.dispose);
+      final result = await Engine(
+        rules: rules,
+      ).judge(project, project.readConfiguration(rules));
+
+      expect(result.configuration.errors, isEmpty);
+      expect(
+        [for (final violation in result.violations) violation.file],
+        ['lib/a.dart'],
+      );
+    });
+  });
 }

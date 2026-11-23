@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:assay_cli/assay_cli.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/console_text.dart';
@@ -788,6 +790,25 @@ Rules  [0 on * 0 off * 24 not in the rule map]
         (await _config(project, ['--verbose'])).out,
         contains('\n  Rule map  none\n'),
       );
+    });
+
+    test('exits with 2 on a root options file that cannot be read, not '
+        'text in UTF-8 or a directory of that name, and says so where it '
+        'would say of an empty file that no preset is adopted', () async {
+      final notText = await temporaryProject({});
+      File(
+        p.join(notText, 'analysis_options.yaml'),
+      ).writeAsBytesSync(const [0xff, 0xfe, 0x00, 0x80, 0xc3, 0x28]);
+      final directory = await temporaryProject({});
+      Directory(p.join(directory, 'analysis_options.yaml')).createSync();
+
+      for (final project in [notText, directory]) {
+        final run = await _config(project);
+
+        expect(run.exitCode, 2);
+        expect(unbroken(run.out), contains('The file cannot be read'));
+        expect(unbroken(run.out), isNot(contains('No preset is adopted')));
+      }
     });
 
     test('exits with 2 when it is given an argument', () async {

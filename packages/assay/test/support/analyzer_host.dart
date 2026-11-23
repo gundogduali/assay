@@ -70,16 +70,27 @@ Future<void> inAnalyzerHost(
 /// them `testFile` and `result`.
 final class AnalyzerHost extends AnalysisRuleTest {
   AnalyzerHost._(
-    Rule rule,
+    this._rule,
     RuleParameterProvider parameters,
     this._coreDeclarations, {
     required bool usesFlutter,
   }) : _usesFlutter = usesFlutter,
-       _adapter = RuleAdapter(rule, parameters: parameters) {
-    this.rule = _adapter;
+       _parameters = parameters {
+    rule = _adapter;
   }
 
-  final RuleAdapter _adapter;
+  final Rule _rule;
+  final RuleParameterProvider _parameters;
+
+  late final RuleAdapter _adapter = RuleAdapter(
+    _rule,
+    parameters: _parameters,
+    onFailure: failures.add,
+  );
+
+  /// What the plugin adapter told of the rule under test: every file in
+  /// which the rule threw, in the order it was judged.
+  final List<RuleFailure> failures = [];
 
   /// Dart source to add to the `dart:core` of the mock SDK.
   final String _coreDeclarations;

@@ -42,14 +42,24 @@ final class OptionsFiles {
   ///
   /// The reader is given the root options file and every file its `include:`
   /// chain reaches. A project with no root options file is read as one with
-  /// an empty file.
+  /// an empty file. A root options file that is there and cannot be read,
+  /// because it is not text in UTF-8 or because a directory has its name,
+  /// is a configuration error, and not a project that adopts no preset.
   Configuration readConfiguration(RuleRegistry rules) =>
       reader.readConfiguration(
         optionsFile: rootOptionsAddress,
-        text: textOf(rootOptionsAddress) ?? '',
+        text: _rootOptionsText,
         readIncluded: textOf,
         rules: rules,
       );
+
+  /// The text of the root options file: the empty text where there is no
+  /// such file, and `null` where what is at its path cannot be read.
+  String? get _rootOptionsText {
+    final text = _read(rootOptionsFile);
+    if (text != null) return text;
+    return _provider.getResource(rootOptionsFile).exists ? null : '';
+  }
 
   /// The address of the project's root options file: the one the reader
   /// knows it by.

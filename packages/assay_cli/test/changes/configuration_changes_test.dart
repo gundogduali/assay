@@ -111,6 +111,38 @@ assay:
       ]);
     });
 
+    test('name no switch of a rule that the adopted preset does not hold, '
+        'which switches nothing, and name it where the preset that is '
+        'adopted with it holds the rule', () {
+      const offOutsideThePreset =
+          'assay:\n  rules:\n    no_placeholder_implementation: false\n';
+      const recommended = 'include: package:assay_lints/recommended.yaml\n';
+
+      expect(
+        _changes(
+          before: _adoptsCore,
+          after: '$_adoptsCore$offOutsideThePreset',
+        ),
+        isEmpty,
+      );
+      expect(
+        _changes(
+          before: '$_adoptsCore$offOutsideThePreset',
+          after: _adoptsCore,
+        ),
+        isEmpty,
+      );
+      expect(
+        _changes(
+          before: _adoptsCore,
+          after: '$recommended$offOutsideThePreset',
+        ),
+        contains(
+          'assay.rules.no_placeholder_implementation.enabled: true -> false',
+        ),
+      );
+    });
+
     test('are the same for the short form of a switch as for the map', () {
       const short =
           '''
@@ -253,6 +285,51 @@ analyzer:
       expect(_changes(before: _adoptsCore, after: excluding), [
         'analyzer.exclude: [] -> [lib/generated/**]',
       ]);
+    });
+
+    test('name a path glob of `analyzer.exclude` that moved to a file in '
+        'another directory, from where it is read now: behind the way '
+        'from the project root to that directory', () {
+      const pattern = 'analyzer:\n  exclude: ["gen/**"]\n';
+
+      expect(
+        _changes(
+          before: '$_adoptsCore$pattern',
+          after:
+              'include:\n  - package:assay_lints/core.yaml\n'
+              '  - ../wide.yaml\n',
+          filesBefore: {'file:///wide.yaml': pattern},
+        ),
+        ['analyzer.exclude: [gen/**] -> [../gen/**]'],
+      );
+      expect(
+        _changes(
+          before: '$_adoptsCore$pattern',
+          after:
+              'include:\n  - package:assay_lints/core.yaml\n'
+              '  - tool/options.yaml\n  - package:shared/all.yaml\n',
+          filesBefore: {
+            _inProject('tool/options.yaml'): pattern,
+            'package:shared/all.yaml': pattern,
+          },
+        ),
+        ['analyzer.exclude: [gen/**] -> [tool/gen/**, package:shared/gen/**]'],
+      );
+    });
+
+    test('and none for one that moved to a file in the same directory', () {
+      const pattern = 'analyzer:\n  exclude: ["gen/**"]\n';
+
+      expect(
+        _changes(
+          before: '$_adoptsCore$pattern',
+          after:
+              'include:\n  - package:assay_lints/core.yaml\n'
+              '  - shared.yaml\n',
+          filesBefore: {_inProject('shared.yaml'): pattern},
+        ),
+        isEmpty,
+      );
     });
 
     test('name a cross-file check that was switched off or on, and a '
@@ -548,11 +625,39 @@ linter:
     });
 
     test('and none where only the case of a code or of a severity '
-        'differs, which the analyzer reads alike', () {
+        'differs, which the analyzer reads alike, nor between `ignore` '
+        'and `false`, which it reads as `ignore`', () {
       expect(
         _changes(
           before: withErrors('    unused_import: ignore\n'),
           after: withErrors('    UNUSED_IMPORT: Ignore\n'),
+        ),
+        isEmpty,
+      );
+      expect(
+        _changes(
+          before: withErrors('    unused_import: ignore\n'),
+          after: withErrors('    unused_import: false\n'),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('and none for a code in upper case over the same code in lower '
+        'case of an included file, which the analyzer keeps', () {
+      const sharedOptions =
+          'include:\n  - package:assay_lints/core.yaml\n  - shared.yaml\n';
+
+      expect(
+        _changes(
+          before: sharedOptions,
+          after:
+              '${sharedOptions}analyzer:\n  errors:\n'
+              '    UNUSED_IMPORT: ignore\n',
+          filesBefore: {
+            _inProject('shared.yaml'):
+                'analyzer:\n  errors:\n    unused_import: error\n',
+          },
         ),
         isEmpty,
       );
@@ -596,6 +701,120 @@ linter:
           filesBefore: shared,
         ),
         ['analyzer.errors.unused_import: error -> null'],
+      );
+    });
+  });
+
+  group('the changes between two configurations name a strict language '
+      'mode', () {
+    const strict =
+        '${_adoptsCore}analyzer:\n  language:\n'
+        '    strict-casts: true\n    strict-inference: true\n';
+
+    test('that was switched off, one that was switched on, and one that '
+        'is no longer named, which is off, by its key under '
+        '`analyzer.language`', () {
+      expect(
+        _changes(
+          before: strict,
+          after:
+              '${_adoptsCore}analyzer:\n  language:\n'
+              '    strict-casts: false\n    strict-raw-types: true\n',
+        ),
+        [
+          'analyzer.language.strict-casts: true -> false',
+          'analyzer.language.strict-inference: true -> false',
+          'analyzer.language.strict-raw-types: false -> true',
+        ],
+      );
+    });
+
+    test('that a file the project includes switches on and the project '
+        'switches off over it', () {
+      const sharedOptions =
+          'include:\n  - package:assay_lints/core.yaml\n  - shared.yaml\n';
+
+      expect(
+        _changes(
+          before: sharedOptions,
+          after:
+              '${sharedOptions}analyzer:\n  language:\n'
+              '    strict-casts: false\n',
+          filesBefore: {
+            _inProject('shared.yaml'):
+                'analyzer:\n  language:\n    strict-casts: true\n',
+          },
+        ),
+        ['analyzer.language.strict-casts: true -> false'],
+      );
+    });
+
+    test('and none where a mode that no file named is now written as '
+        'off', () {
+      expect(
+        _changes(before: strict, after: '$strict    strict-raw-types: false\n'),
+        isEmpty,
+      );
+    });
+  });
+
+  group('the changes between two configurations name a rule whose entry '
+      'in the rule map of the adopted preset changed, where the preset is '
+      'the same by its name,', () {
+    const core = 'package:assay_lints/core.yaml';
+    String ruleMapOf(String entries) =>
+        'plugins:\n  assay:\n    version: 0.1.0\n    diagnostics:\n$entries';
+    const both =
+        '      avoid_dynamic: true\n'
+        '      avoid_non_null_assertion: true\n';
+
+    List<String> changesTo(String entries) => _changes(
+      before: _adoptsCore,
+      after: _adoptsCore,
+      filesBefore: {core: ruleMapOf(both)},
+      filesAfter: {core: ruleMapOf(entries)},
+    );
+
+    test('by its key in the rule map: a rule that the rule map no longer '
+        'names, and one that it switches off', () {
+      expect(changesTo('      avoid_non_null_assertion: true\n'), [
+        'plugins.assay.diagnostics.avoid_dynamic: true -> false',
+      ]);
+      expect(
+        changesTo(
+          '      avoid_dynamic: false\n'
+          '      avoid_non_null_assertion: true\n',
+        ),
+        ['plugins.assay.diagnostics.avoid_dynamic: true -> false'],
+      );
+    });
+
+    test('and a rule that the rule map now switches on', () {
+      expect(changesTo('$both      no_placeholder_implementation: true\n'), [
+        'plugins.assay.diagnostics.no_placeholder_implementation: '
+            'false -> true',
+      ]);
+    });
+
+    test('and none where the rule map only names the same rules in another '
+        'form', () {
+      expect(
+        changesTo('      - avoid_non_null_assertion\n      - avoid_dynamic\n'),
+        isEmpty,
+      );
+    });
+
+    test('and not one by one where another preset was adopted: that is '
+        'what the change of the preset says', () {
+      expect(
+        _changes(
+          before: _adoptsCore,
+          after: 'include: package:assay_lints/recommended.yaml\n',
+        ),
+        [
+          'preset: core -> recommended',
+          'assay.rules.avoid_dynamic.allow_json_maps: true -> false',
+        ],
       );
     });
   });

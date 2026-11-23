@@ -10,12 +10,14 @@ import 'package:yaml/yaml.dart';
 /// file.
 ///
 /// [optionsFile] is the address of the root options file and [text] its
-/// content. [readIncluded] gives the text of a file that an `include:`
-/// names, or `null` when there is no such file. It is asked with the address
-/// the `include:` resolves to: a `package:` address as written, any other
-/// address relative to the file that includes it. [rules] holds the known
-/// rules, whose names, tiers and rule parameter schemas the configuration is
-/// checked against.
+/// content: the empty text for a project that has no such file, and `null`
+/// where something is at its place that cannot be read as text, which is a
+/// configuration error. [readIncluded] gives the text of a file that an
+/// `include:` names, or `null` when there is no such file. It is asked with
+/// the address the `include:` resolves to: a `package:` address as written,
+/// any other address relative to the file that includes it. [rules] holds
+/// the known rules, whose names, tiers and rule parameter schemas the
+/// configuration is checked against.
 ///
 /// The reader touches no file system and reads no options file other than
 /// the root one, the files its `include:` chain reaches, and the preset that
@@ -25,7 +27,7 @@ import 'package:yaml/yaml.dart';
 /// project ships.
 Configuration readConfiguration({
   required Uri optionsFile,
-  required String text,
+  required String? text,
   required String? Function(Uri address) readIncluded,
   required RuleRegistry rules,
 }) {
@@ -36,7 +38,10 @@ Configuration readConfiguration({
 /// The state of one read: what the files applied so far produce.
 ///
 /// Files are applied as the analyzer applies them: the files a file includes
-/// first, in the order written, then the file itself over them.
+/// first, in the order written, then the file itself over them. A file that
+/// the `include:` chain reaches more than once is applied where it is
+/// reached first and not again, as the analyzer applies it: what a file
+/// after it set over it stays.
 final class _Reading {
   _Reading(
     Uri root,
@@ -67,7 +72,17 @@ final class _Reading {
   /// The files that each file of the `include:` chain includes itself.
   final Map<Uri, Set<Uri>> _included = {};
 
-  void readRoot(String text) {
+  /// The included files that were applied.
+  final Set<Uri> _applied = {};
+
+  void readRoot(String? text) {
+    if (text == null) {
+      _errors.unreadable(
+        _root,
+        'The file cannot be read: it is not a file of text in UTF-8.',
+      );
+      return;
+    }
     final options = _optionsOf(_root, text);
     if (options == null) return;
     _applyIncludes(_root, options, {_root});
@@ -91,6 +106,7 @@ final class _Reading {
       errors: _errors.found,
       sdkLints: _analyzer.sdkLints,
       analyzerErrors: _analyzer.errors,
+      languageModes: _analyzer.languageModes,
       presetFiles: Set.unmodifiable(_filesOf(entry?.file)),
     );
   }
@@ -147,6 +163,10 @@ final class _Reading {
         _errors.invalidInclude(file, 'The file `$address` includes itself.');
         continue;
       }
+      if (_applied.contains(address)) {
+        (_included[file] ??= {}).add(address);
+        continue;
+      }
       final text = _readIncluded(address);
       if (text == null) {
         _errors.invalidInclude(file, 'The file `$address` cannot be read.');
@@ -155,8 +175,11 @@ final class _Reading {
       final included = _optionsOf(address, text);
       if (included == null) continue;
       (_included[file] ??= {}).add(address);
+      _applied.add(address);
+      _analyzer.open();
       _applyIncludes(address, included, {...chain, address});
       _apply(address, included);
+      _analyzer.close();
     }
   }
 

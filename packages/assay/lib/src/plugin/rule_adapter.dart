@@ -8,8 +8,18 @@ import 'package:analyzer/source/line_info.dart';
 import 'package:assay/src/plugin/rule_parameter_provider.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
+import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
+
+/// A rule that threw while it judged one file in the analyzer host: the
+/// rule, the path of the file, and what it threw.
+typedef RuleFailure = ({
+  Rule rule,
+  String path,
+  Object error,
+  StackTrace stackTrace,
+});
 
 /// The plugin adapter: presents one rule as the analyzer's native rule type,
 /// so that the analyzer host runs it.
@@ -27,15 +37,25 @@ import 'package:assay/src/rule_core/violation.dart';
 /// The adapter cannot see the other diagnostics of a compilation unit, so it
 /// also reports in a file that does not compile. assay's engine does not judge
 /// such a file; here the two hosts differ.
+///
+/// They differ on a rule that fails as well. Whatever a rule throws for one
+/// file ends here: the rule reports nothing in that file, every other rule
+/// reports there as usual, and nothing reaches the analysis server, which
+/// would drop every diagnostic of the file with it. assay's engine reports
+/// such a file as not judged; the analyzer host has no way to say so, and
+/// the failure goes to whoever the adapter was told to tell.
 final class RuleAdapter extends AnalysisRule {
   /// Creates the adapter of [rule].
   ///
   /// [parameters] is where the adapter learns whether [rule] judges a file
-  /// and under which rule parameters.
+  /// and under which rule parameters. [onFailure] is told of every file in
+  /// which [rule] threw; nobody is unless it is given.
   RuleAdapter(
     this.rule, {
     RuleParameterProvider parameters = const DefaultRuleParameters(),
+    void Function(RuleFailure failure) onFailure = _tellNobody,
   }) : _parameters = parameters,
+       _onFailure = onFailure,
        diagnosticCode = LintCode(
          rule.name,
          _messagePlaceholder,
@@ -57,6 +77,8 @@ final class RuleAdapter extends AnalysisRule {
 
   final RuleParameterProvider _parameters;
 
+  final void Function(RuleFailure failure) _onFailure;
+
   @override
   final LintCode diagnosticCode;
 
@@ -75,7 +97,7 @@ final class RuleAdapter extends AnalysisRule {
     // A provider that hands on rule parameters which say the rule is off is
     // honoured as well: only `false` has an effect.
     if (parameters == null || !parameters.enabled) return;
-    for (final violation in rule.violationsIn(unit, parameters)) {
+    for (final violation in _violationsIn(unit, parameters)) {
       final start = _offsetOf(
         unit.lineInfo,
         violation.range.startLine,
@@ -93,6 +115,25 @@ final class RuleAdapter extends AnalysisRule {
       );
     }
   }
+
+  /// The violations of [rule] in [unit] under [parameters], or none when
+  /// the rule throws: an exception, or an error such as a stack overflow on
+  /// source it was not written for.
+  List<Violation> _violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+    try {
+      return rule.violationsIn(unit, parameters);
+    } on Object catch (error, stackTrace) {
+      _onFailure((
+        rule: rule,
+        path: unit.path,
+        error: error,
+        stackTrace: stackTrace,
+      ));
+      return const [];
+    }
+  }
+
+  static void _tellNobody(RuleFailure failure) {}
 
   /// The offset of the one-based [line] and [column] of a [ViolationRange].
   static int _offsetOf(LineInfo lineInfo, int line, int column) =>

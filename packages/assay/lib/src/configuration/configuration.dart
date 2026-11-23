@@ -17,6 +17,15 @@ const List<String> defaultExcludePatterns = [
   '**/app_localizations_*.dart',
 ];
 
+/// The strict language modes of the analyzer, by the keys they have under
+/// `analyzer.language`: each makes the standard analysis report what it
+/// otherwise lets pass, and the strict preset switches on all three.
+const List<String> strictLanguageModes = [
+  'strict-casts',
+  'strict-inference',
+  'strict-raw-types',
+];
+
 /// One of assay's three presets. Each contains the one before it.
 enum Preset {
   /// The blocking rules only.
@@ -211,6 +220,7 @@ final class Configuration {
     required this.errors,
     this.sdkLints = const {},
     this.analyzerErrors = const {},
+    this.languageModes = const {},
     this.presetFiles = const {},
   });
 
@@ -230,7 +240,8 @@ final class Configuration {
   final ConfiguredValue<List<String>> exclude;
 
   /// The path globs of `analyzer.exclude`, from every file of the `include:`
-  /// chain.
+  /// chain, as far as no file above them drops the list for the analyzer
+  /// by writing something else in its place.
   final List<AnalyzerExcludePattern> analyzerExclude;
 
   /// The configuration of every known rule, in the order of the known rules.
@@ -246,25 +257,41 @@ final class Configuration {
   /// by its name in lower case: whether it is switched on, and the file
   /// that says so. A lint is named by a list, which switches each of its
   /// names on, or by a map, which switches a name on or off. The files are
-  /// applied as the analyzer applies them, name by name, a file over the
-  /// files it includes. A lint that no file names is not here, and is off.
+  /// merged as the analyzer merges them, a file over the files it includes,
+  /// and the lints are those of the merged whole: a `linter.rules` that is
+  /// written as a word or a number drops every lint of the files below it,
+  /// and a lint whose value the analyzer does not take is off. A lint that
+  /// no file names is not here, and is off.
   ///
   /// assay judges with none of it: the standard analysis reads the lints
   /// itself. It is here so that two configurations can be compared.
   final Map<String, ConfiguredValue<bool>> sdkLints;
 
   /// The severities that the options files give under `analyzer.errors`,
-  /// each by the code of its diagnostic in lower case: the severity as
-  /// written, in lower case, such as `error`, `warning`, `info` or
-  /// `ignore`, and the file that gives it. The files are applied as the
-  /// analyzer applies them, code by code, a file over the files it
-  /// includes. Whether the analyzer knows the code and takes the severity
-  /// is the analyzer's to say.
+  /// each by the code of its diagnostic in lower case: the severity as the
+  /// analyzer takes it, `error`, `warning`, `info` or `ignore`, and the
+  /// file that gives it. The files are merged as the analyzer merges them,
+  /// a file over the files it includes, and the severities are those of
+  /// the merged whole: an `analyzer.errors` that is written and is no map
+  /// drops every severity of the files below it, and a value that is no
+  /// severity leaves its code with none. Whether the analyzer knows the
+  /// code is the analyzer's to say.
   ///
   /// assay judges with none of it: the standard analysis reads the
   /// severities itself. It is here so that two configurations can be
   /// compared.
   final Map<String, ConfiguredValue<String>> analyzerErrors;
+
+  /// The [strictLanguageModes] that the options files name under
+  /// `analyzer.language`, each by its key: whether it is on, and the file
+  /// that says so. The files are merged as the analyzer merges them, a
+  /// file over the files it includes: a mode is on with `true`, and off
+  /// with `false` or any other value written for it. A mode that no file
+  /// names is not here, and is off.
+  ///
+  /// assay judges with none of it: the standard analysis reads the modes
+  /// itself. It is here so that two configurations can be compared.
+  final Map<String, ConfiguredValue<bool>> languageModes;
 
   /// The addresses of the files the adopted preset is made of: its own
   /// file, and every file that file includes, directly or through another.
