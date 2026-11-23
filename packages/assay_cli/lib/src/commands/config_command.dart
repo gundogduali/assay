@@ -132,13 +132,13 @@ final class _Printed {
       if (preset == null)
         '${_labelled('Preset')}none'
       else if (preset.isDevelopmentVariant)
-        '${_labelled('Preset')}${preset.name} (development variant)'
+        '${_labelled('Preset')}${ConsoleStyle.shown(preset.name)} '
+            '(development variant)'
       else
-        '${_labelled('Preset')}${preset.name}',
-      '${_labelled('Options')}${_project.nameOf(_configuration.optionsFile)}',
+        '${_labelled('Preset')}${ConsoleStyle.shown(preset.name)}',
+      '${_labelled('Options')}${_nameOf(_configuration.optionsFile)}',
       if (verbose)
-        '${_labelled('Rule map')}'
-            '${ruleMap == null ? 'none' : _project.nameOf(ruleMap)}',
+        '${_labelled('Rule map')}${ruleMap == null ? 'none' : _nameOf(ruleMap)}',
       ..._versionLines(),
     ].join('\n');
   }
@@ -233,9 +233,11 @@ final class _Printed {
 
   /// The [value] of a rule parameter as it is printed: as an options file
   /// writes it, and a limit that is none in words, since there is nothing
-  /// an options file writes for it.
-  static String _written(Object value) =>
-      value == const Limit.none() ? '$value' : jsonEncode(value);
+  /// an options file writes for it. A character of it that a terminal
+  /// would act on is shown.
+  static String _written(Object value) => ConsoleStyle.shown(
+    value == const Limit.none() ? '$value' : jsonEncode(value),
+  );
 
   /// Whether [value] is the value [parameter] has when no project chooses
   /// one. Where the rule parameter is not known, it is whether no options
@@ -269,26 +271,27 @@ final class _Printed {
         ..._patterns('assay', assay.value, _origin(assay)),
         if (byFile.isEmpty) '${_labelled('analyzer')}none',
         for (final MapEntry(key: file, value: patterns) in byFile.entries)
-          ..._patterns('analyzer', patterns, '(${_project.nameOf(file)})'),
+          ..._patterns('analyzer', patterns, '(${_nameOf(file)})'),
       ],
     ].join('\n');
   }
 
-  /// The first two of [patterns], and how many more there are.
+  /// The first two of [patterns], each on the line of the list whatever
+  /// it holds, and how many more there are.
   static String _shortened(List<String> patterns) => patterns.isEmpty
       ? 'none'
       : [
-          ...patterns.take(2),
+          ...patterns.take(2).map(ConsoleStyle.shown),
           if (patterns.length > 2) '+${patterns.length - 2}',
         ].join('  ');
 
-  /// Every one of [patterns] on a line of its own, under [label] and the
-  /// [origin] of the list.
+  /// Every one of [patterns] on a line of its own, and on one line
+  /// whatever it holds, under [label] and the [origin] of the list.
   List<String> _patterns(String label, List<String> patterns, String origin) =>
       [
         '${_labelled(label)}${patterns.isEmpty ? 'none  ' : ''}'
             '${_style.dim(origin)}',
-        for (final pattern in patterns) '    $pattern',
+        for (final pattern in patterns) '    ${ConsoleStyle.shown(pattern)}',
       ];
 
   String _errors() =>
@@ -309,6 +312,10 @@ final class _Printed {
   /// The options file that sets [value], which is not a default.
   String _fileOf(ConfiguredValue<Object> value) {
     final file = value.file;
-    return file == null ? 'no options file' : _project.nameOf(file);
+    return file == null ? 'no options file' : _nameOf(file);
   }
+
+  /// The name of the file at [address] as it is printed: a name is text
+  /// that a project holds, and is shown as such.
+  String _nameOf(Uri address) => ConsoleStyle.shown(_project.nameOf(address));
 }

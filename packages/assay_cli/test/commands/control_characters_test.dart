@@ -92,6 +92,83 @@ void main() {
     });
   });
 
+  group('a path glob of the options file that carries a line feed and a '
+      'colour code of the style', () {
+    // As YAML writes them: a second line that reads like a line of the
+    // summary, in a colour. The bracket of the colour code opens a set of
+    // characters for a glob, which the next bracket closes.
+    const assayGlob = r'"lib/a\nPreset    strict\e[32m]/**"';
+    const analyzerGlob = r'"gen/b\n\e[31m]Rules/**"';
+    const assaySeen = r'lib/a\nPreset    strict\x1B[32m]/**';
+    const analyzerSeen = r'gen/b\n\x1B[31m]Rules/**';
+
+    Future<String> project() => temporaryProject({
+      'pubspec.yaml': _pubspec,
+      'analysis_options.yaml':
+          '${adoptsCore}analyzer:\n  exclude:\n    - $analyzerGlob\n'
+          'assay:\n  exclude:\n    - $assayGlob\n',
+      'lib/a.dart': 'int a = 1;\n',
+    });
+
+    for (final arguments in [
+      ['config'],
+      ['config', '--verbose'],
+    ]) {
+      test('is shown by `${arguments.join(' ')}` on the line of its list: '
+          'it starts no line and colours nothing', () async {
+        final run = await runProgram(await project(), [
+          ...arguments,
+          '--color',
+          'always',
+        ]);
+
+        expect(run.out, contains(assaySeen));
+        expect(run.out, contains(analyzerSeen));
+        expect(run.out, isNot(contains('\nPreset    strict')));
+        expect(run.out, isNot(contains('\x1B[32m]')));
+        expect(run.out, isNot(contains('\x1B[31m]')));
+      });
+    }
+  });
+
+  test('the name of an options file that carries a line feed and a colour '
+      'code of the style is shown by config wherever it names the '
+      'file', () async {
+    const name = 'more\n\x1B[31mRules.yaml';
+    const seen = r'more\n\x1B[31mRules.yaml';
+    final root = await temporaryProject({
+      'pubspec.yaml': _pubspec,
+      'analysis_options.yaml': 'include: "more\\n\\e[31mRules.yaml"\n',
+    });
+    File(p.join(root, name)).writeAsStringSync(
+      '${adoptsCore}analyzer:\n  exclude:\n    - gen/**\n'
+      'assay:\n  exclude:\n    - old/**\n'
+      '  rules:\n    avoid_dynamic: false\n',
+    );
+
+    final run = await runProgram(root, [
+      'config',
+      '--verbose',
+      '--color',
+      'always',
+    ]);
+
+    expect(run.exitCode, 0);
+    expect(
+      run.out,
+      stringContainsInOrder([
+        'avoid_dynamic',
+        'off in $seen',
+        '($seen)',
+        'old/**',
+        '($seen)',
+        'gen/**',
+      ]),
+    );
+    expect(run.out, isNot(contains('\x1B[31mRules')));
+    expect(run.out, isNot(contains('\nRules.yaml')));
+  }, testOn: '!windows');
+
   test('a file name that carries an escape sequence is shown in the '
       'heading of its violations, and in what standard error says of a '
       'path that is not there', () async {
