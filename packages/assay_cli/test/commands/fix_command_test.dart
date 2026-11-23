@@ -30,16 +30,15 @@ assay fix * recommended (development variant) * 24 rules * 4 files
 
 lib/names.dart                           [3 to fix]
   + 3:3   no_commented_out_code: Delete the commented-out code
-      - 3 |   /* names.clear(); */ names.sort();
-      + 3 |   names.sort();
-  + 4:17  no_commented_out_code: Delete the commented-out code
-      - 4 |   store(names); // print(names);
-      + 4 |   store(names);
-  + 10:1  no_commented_out_code: Delete the commented-out code
-      -  9 |
-      - 10 | // void load() {
-      - 11 | //   store([]);
-      - 12 | // }
+      - 3 |   /* names.clear(); */
+  + 5:17  no_commented_out_code: Delete the commented-out code
+      - 5 |   store(names); // print(names);
+      + 5 |   store(names);
+  + 11:1  no_commented_out_code: Delete the commented-out code
+      - 10 |
+      - 11 | // void load() {
+      - 12 | //   store([]);
+      - 13 | // }
 
 lib/prices.dart                          [1 to fix]
   + 7:3  no_commented_out_code: Delete the commented-out code
@@ -67,8 +66,8 @@ assay fix * recommended (development variant) * 24 rules * 4 files
 
 lib/names.dart                           [3 fixed]
   + 3:3   no_commented_out_code: Delete the commented-out code
-  + 4:17  no_commented_out_code: Delete the commented-out code
-  + 10:1  no_commented_out_code: Delete the commented-out code
+  + 5:17  no_commented_out_code: Delete the commented-out code
+  + 11:1  no_commented_out_code: Delete the commented-out code
 
 lib/prices.dart                          [1 fixed]
   + 7:3  no_commented_out_code: Delete the commented-out code
