@@ -55,7 +55,8 @@ abstract base class Rule {
   /// A rule that has a fix overrides this, and that is all it does for it:
   /// the editor offers the fix at each violation of the rule through the
   /// plugin's one wrapper for fixes, `assay fix` applies it, and a violation
-  /// of the rule says in a result that a fix is available.
+  /// of the rule says in a result that a fix is available, unless the fix
+  /// says it is not available for that violation.
   RuleFix? get fix => null;
 
   /// A violation of this rule that covers [entity], a node or a token of

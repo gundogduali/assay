@@ -25,8 +25,12 @@ final class ProposedFix {
   final List<FixEdit> edits;
 
   /// Whether an edit of this fix and one of [other] cannot both be applied.
-  bool overlaps(ProposedFix other) =>
-      edits.any((edit) => other.edits.any(edit.overlaps));
+  /// An edit that both fixes have is applied once, for both: it is no
+  /// overlap.
+  bool overlaps(ProposedFix other) => edits.any(
+    (edit) =>
+        other.edits.any((theirs) => theirs != edit && edit.overlaps(theirs)),
+  );
 }
 
 /// A text with fixes applied to it, in one pass: the text, the fixes that
@@ -59,8 +63,10 @@ final class FixedText {
 /// violations in the file. A fix is applied whole or not at all: a fix of
 /// which an edit overlaps an edit of a fix taken before it is left over,
 /// for the next run, which judges the text again. Two fixes that only touch
-/// are applied both. A fix with no edit changes nothing and is not among
-/// the applied ones.
+/// are applied both. An edit that two fixes share is applied once, and both
+/// fixes are applied: the fixes of two violations that need the same
+/// insertion at one place make it once. A fix with no edit changes nothing
+/// and is not among the applied ones.
 ///
 /// Every edit is placed by the text as it was given, so no edit moves
 /// another one.
@@ -75,8 +81,8 @@ FixedText applyFixes(String text, List<ProposedFix> fixes) {
     text: _withEdits(text, [
       // The edits of one fix come with the last place first; reversed, an
       // insertion that the fix put before another at the same place stays
-      // before it.
-      for (final fix in applied) ...fix.edits.reversed,
+      // before it. An edit that fixes share is put in once.
+      ...{for (final fix in applied) ...fix.edits.reversed},
     ]),
     applied: applied,
     leftOver: leftOver,

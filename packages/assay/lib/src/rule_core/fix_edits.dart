@@ -59,7 +59,8 @@ final class FixEdit {
 /// the analysis session in which the unit of [site] was resolved: the
 /// builder of the analyzer host is the same one. A fix that writes an edit
 /// into another file than that of [site] has none: a fix stays within one
-/// file.
+/// file. A fix that is not available at [site] has none either, see
+/// [RuleFix.isAvailableAt].
 ///
 /// Whatever [fix] throws reaches the caller.
 Future<List<FixEdit>> fixEditsAt(
@@ -67,6 +68,7 @@ Future<List<FixEdit>> fixEditsAt(
   RuleFix fix,
   AnalysisSession session,
 ) async {
+  if (!fix.isAvailableAt(site)) return const [];
   final builder = ChangeBuilder(session: session);
   final path = site.unit.path;
   await builder.addDartFileEdit(path, (file) => fix.write(site, file));

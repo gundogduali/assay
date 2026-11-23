@@ -127,15 +127,22 @@ final class ReportEveryFile extends Rule {
 /// variable declared with `var` whose inferred type is `int`, and its fix
 /// declares the variable list with `num` in the place of `var`.
 ///
-/// The fixes of two variables of one list replace the same keyword, so they
-/// overlap: once one of them is applied, neither variable is an `int` any
-/// more.
+/// The fixes of two variables of one list write the same edit: they replace
+/// the same keyword with the same type, which is applied once.
 final class DeclareIntsAsNum extends Rule {
   /// Creates the rule, whose fix is the one [write] writes, or the one
-  /// described above unless given.
-  const DeclareIntsAsNum({FixWriter write = _declareAsNum}) : _write = write;
+  /// described above unless given, and is available where [isAvailableAt]
+  /// says, or for every violation unless given.
+  const DeclareIntsAsNum({
+    FixWriter write = _declareAsNum,
+    FixAvailability isAvailableAt = _everywhere,
+  }) : _write = write,
+       _isAvailableAt = isAvailableAt;
 
   final FixWriter _write;
+  final FixAvailability _isAvailableAt;
+
+  static bool _everywhere(FixSite _) => true;
 
   @override
   String get name => 'declare_ints_as_num';
@@ -153,8 +160,11 @@ final class DeclareIntsAsNum extends Rule {
   String get howToFix => 'Declare it as a num.';
 
   @override
-  RuleFix get fix =>
-      RuleFix(description: 'Declare the variables as num', write: _write);
+  RuleFix get fix => RuleFix(
+    description: 'Declare the variables as num',
+    write: _write,
+    isAvailableAt: _isAvailableAt,
+  );
 
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
@@ -204,9 +214,34 @@ void declareAsMisspeltType(FixSite site, DartFileEditBuilder builder) {
   }
 }
 
+/// A fix of [DeclareIntsAsNum] that declares the list with `num` for its
+/// first variable and with `Object` for any other, so that the fixes of two
+/// variables of one list overlap: they replace the same keyword with
+/// different types. Once one of them is applied, neither variable is an
+/// `int` any more.
+void declareAsNumOrObject(FixSite site, DartFileEditBuilder builder) {
+  if (DeclareIntsAsNum.keywordAt(site) case final keyword?) {
+    final isFirst = keyword.next?.offset == site.offset;
+    builder.addSimpleReplacement(
+      SourceRange(keyword.offset, keyword.length),
+      isFirst ? 'num' : 'Object',
+    );
+  }
+}
+
 /// A fix of [DeclareIntsAsNum] that writes nothing.
 void writeNothing(FixSite _, DartFileEditBuilder _) {}
 
 /// A fix of [DeclareIntsAsNum] that throws.
 void throwInstead(FixSite _, DartFileEditBuilder _) =>
+    throw StateError('A defect of the fix.');
+
+/// Where the fix of [DeclareIntsAsNum] is available: for a variable of a
+/// list whose first variable is not named `kept`.
+bool exceptForKept(FixSite site) =>
+    DeclareIntsAsNum.keywordAt(site)?.next?.lexeme != 'kept';
+
+/// Where the fix of [DeclareIntsAsNum] is available: it throws instead of
+/// saying.
+bool throwInsteadOfSaying(FixSite _) =>
     throw StateError('A defect of the fix.');

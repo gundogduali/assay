@@ -85,6 +85,43 @@ num other = 2;
       );
     });
 
+    test('leave a violation for which the fix is not available alone, and '
+        'mark it as having no fix, as the result marks a violation of a rule '
+        'without one', () async {
+      final plan = await planOf(
+        {'lib/a.dart': 'var kept = 1;\nvar fixed = 2;\n'},
+        rules: const [DeclareIntsAsNum(isAvailableAt: exceptForKept)],
+      );
+
+      expect(
+        {
+          for (final violation in plan.judged.violations)
+            violation.range.startLine: violation.fixAvailable,
+        },
+        {1: false, 2: true},
+      );
+      final file = fileOf(plan, 'lib/a.dart');
+      expect(file.after, 'var kept = 1;\nnum fixed = 2;\n');
+      expect(file.notFixed, isEmpty);
+    });
+
+    test('leave a file alone, as not judged, where the fix throws while it '
+        'says whether it is available', () async {
+      final plan = await planOf(
+        {'lib/a.dart': 'var count = 1;\n// count++;\n'},
+        rules: const [
+          NoCommentedOutCode(),
+          DeclareIntsAsNum(isAvailableAt: throwInsteadOfSaying),
+        ],
+      );
+
+      expect(plan.files, isEmpty);
+      expect(
+        plan.judged.compileErrors.single.message,
+        contains('the rule `declare_ints_as_num` failed'),
+      );
+    });
+
     test('leave a violation that a suppression hides alone', () async {
       final plan = await planOf({
         'lib/a.dart': '''
@@ -121,9 +158,25 @@ num fixed = 2;
       ]);
     });
 
+    test('apply the fixes of two violations that write the same edit both, '
+        'and the edit once', () async {
+      final plan = await planOf({'lib/a.dart': 'var first = 1, second = 2;\n'});
+
+      final file = fileOf(plan, 'lib/a.dart');
+      expect(file.after, 'num first = 1, second = 2;\n');
+      expect(file.fixed.applied.map((fix) => fix.violation.range.startColumn), [
+        5,
+        16,
+      ]);
+      expect(file.fixed.leftOver, isEmpty);
+    });
+
     test('leave a fix that overlaps another fix for the next run, which '
         'finds nothing more to fix', () async {
-      final plan = await planOf({'lib/a.dart': 'var first = 1, second = 2;\n'});
+      final plan = await planOf(
+        {'lib/a.dart': 'var first = 1, second = 2;\n'},
+        rules: const [DeclareIntsAsNum(write: declareAsNumOrObject)],
+      );
 
       final file = fileOf(plan, 'lib/a.dart');
       expect(file.after, 'num first = 1, second = 2;\n');

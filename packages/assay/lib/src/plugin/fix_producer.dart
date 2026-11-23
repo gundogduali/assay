@@ -59,8 +59,9 @@ final class FixProducer extends ResolvedCorrectionProducer {
   /// Writes the edits of [fix] for the violation the diagnostic stands for.
   ///
   /// The edits are the ones `assay fix` applies: they are written by
-  /// [fixEditsAt] as there, and then handed to [builder] as they are.
-  /// Whatever the fix throws ends here, as whatever a rule throws ends in
+  /// [fixEditsAt] as there, and then handed to [builder] as they are. Where
+  /// the fix is not available for the violation, there are none, and the
+  /// editor is offered nothing. Whatever the fix throws ends here, as whatever a rule throws ends in
   /// the plugin adapter: the editor then offers no fix there, nothing of a
   /// fix that failed half-way is offered, nothing reaches the analysis
   /// server, and the failure goes to whoever the wrapper was told to tell.

@@ -11,6 +11,13 @@ import 'package:meta/meta.dart';
 /// safely; the violation then stays as it is.
 typedef FixWriter = void Function(FixSite site, DartFileEditBuilder builder);
 
+/// Whether a fix can remove the violation at [site] at all.
+///
+/// Where it cannot, the fix is not offered for that violation: the editor
+/// offers nothing there, `assay fix` leaves the violation alone, and a
+/// result says of the violation that no fix is available.
+typedef FixAvailability = bool Function(FixSite site);
+
 /// The fix of a rule: a mechanical source edit that removes one violation of
 /// the rule.
 ///
@@ -21,10 +28,18 @@ typedef FixWriter = void Function(FixSite site, DartFileEditBuilder builder);
 ///
 /// A fix stays within the file of its violation, and never removes
 /// behaviour: a false positive of its rule must not cost code that runs.
+/// A fix that cannot remove some violations of its rule mechanically says
+/// so with [isAvailableAt].
 @immutable
 final class RuleFix {
-  /// Creates the fix that [write] writes, offered under [description].
-  const RuleFix({required this.description, required this.write});
+  /// Creates the fix that [write] writes, offered under [description], for
+  /// each violation of its rule where [isAvailableAt] says yes: for every
+  /// one unless it is given.
+  const RuleFix({
+    required this.description,
+    required this.write,
+    this.isAvailableAt = _everywhere,
+  });
 
   /// What the fix does, as one short line in the imperative, such as
   /// "Delete the commented-out code": the text an editor offers it under.
@@ -32,6 +47,13 @@ final class RuleFix {
 
   /// Writes the edits of the fix for one violation.
   final FixWriter write;
+
+  /// Whether the fix is available for one violation. It is asked before
+  /// [write] is: [write] is never asked for the edits of a violation for
+  /// which the fix is not available.
+  final FixAvailability isAvailableAt;
+
+  static bool _everywhere(FixSite _) => true;
 }
 
 /// The place one fix is written for: one violation of the fix's rule in a

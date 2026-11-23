@@ -71,7 +71,8 @@ final class FixPlan {
 /// are for the violations `check` reports: none is for a violation that a
 /// suppression hides, in a file that is excluded, or in a file that does
 /// not compile, because the engine reports no such violation. It then
-/// writes, for each violation whose rule has a fix, the edits of that fix
+/// writes, for each violation for which a fix is available, the edits of
+/// that fix
 /// through the analyzer's edit builder, and applies the edits of each file
 /// to its text in memory, in one pass. Nothing is written.
 final class Fixer {
@@ -102,7 +103,7 @@ final class Fixer {
     final byFile = <String, List<(ResultViolation, RuleFix)>>{};
     for (final violation in judged.violations) {
       final fix = rules.find(violation.rule)?.fix;
-      if (fix == null) continue;
+      if (fix == null || !violation.fixAvailable) continue;
       if (fixedRules != null && !fixedRules.contains(violation.rule)) continue;
       byFile.putIfAbsent(violation.file, () => []).add((violation, fix));
     }

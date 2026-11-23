@@ -1,8 +1,8 @@
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/engine/result_violations.dart';
 import 'package:assay_cli/src/failure_text.dart';
-import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
@@ -160,43 +160,6 @@ final class Engine {
     ],
   );
 
-  /// The violations of [found] as a result carries them: each with the tier
-  /// of its rule, with [file], with its fingerprint, and with whether its
-  /// rule has a fix.
-  ///
-  /// [found] holds every violation in the resolved compilation unit [unit],
-  /// in source order: the ordinal of a fingerprint counts among them all.
-  static List<ResultViolation> _fingerprinted(
-    List<({Rule rule, Violation violation})> found,
-    ResolvedUnit unit,
-    String file,
-  ) {
-    final fingerprints = fingerprintsOf([
-      for (final (rule: _, :violation) in found)
-        (
-          rule: violation.rule,
-          file: file,
-          line: violation.isOfWholeFile
-              ? ''
-              : lineAt(unit.content, unit.lineInfo, violation.range.startLine),
-        ),
-    ]);
-    return [
-      for (final (index, (:rule, :violation)) in found.indexed)
-        ResultViolation(
-          rule: violation.rule,
-          source: ViolationSource.assay,
-          tier: rule.tier,
-          file: file,
-          range: violation.range,
-          message: violation.message,
-          howToFix: violation.howToFix,
-          fingerprint: fingerprints[index],
-          fixAvailable: rule.fix != null,
-        ),
-    ];
-  }
-
   Rule _ruleNamed(String name) =>
       rules.find(name) ??
       (throw StateError(
@@ -331,8 +294,9 @@ final class _Judgement {
     // file share a fingerprint, and a violation keeps its fingerprint when
     // another one on an identical line becomes suppressed or is
     // suppressed no longer.
-    final fingerprinted = Engine._fingerprinted(found, unit, file);
-    for (final (index, (rule: _, :violation)) in found.indexed) {
+    final fingerprinted = resultViolationsOf(found, unit, file);
+    for (final (index, (rule: _, :violation, fixAvailable: _))
+        in found.indexed) {
       (_engine._isSilenced(violation, inFile) ? hiddenViolations : violations)
           .add(fingerprinted[index]);
     }
@@ -341,19 +305,30 @@ final class _Judgement {
   /// What the rules that are on find in [unit], the file at the absolute
   /// path [path] that a result names [file]: the violations, in no order,
   /// and apart from them why the file is not judged, for each rule that
-  /// threw while it judged the file. Whatever a rule throws is caught, an
+  /// threw while it judged the file, or whose fix threw while it said
+  /// whether it is available for a violation; with each violation, whether
+  /// a fix is available for it. Whatever a rule throws is caught, an
   /// error like a stack that overflowed as well, and the other rules still
   /// judge the file, so that each rule that fails on it is named. What
   /// they found is not reported then: the file was not judged.
-  ({List<({Rule rule, Violation violation})> found, List<CompileError> failed})
-  _foundIn(ResolvedUnit unit, String path, String file) {
-    final found = <({Rule rule, Violation violation})>[];
+  ({List<FoundViolation> found, List<CompileError> failed}) _foundIn(
+    ResolvedUnit unit,
+    String path,
+    String file,
+  ) {
+    final found = <FoundViolation>[];
     final failed = <CompileError>[];
     for (final (:rule, :parameters) in _rulesOn) {
       if (_exclusions.excludesFileFor(rule.name, path)) continue;
       try {
         for (final violation in rule.violationsIn(unit, parameters)) {
-          found.add((rule: rule, violation: violation));
+          final site = FixSite.at(unit, violation.range);
+          final fixAvailable = rule.fix?.isAvailableAt(site) ?? false;
+          found.add((
+            rule: rule,
+            violation: violation,
+            fixAvailable: fixAvailable,
+          ));
         }
       } on Object catch (error) {
         final thrown = firstLineOf('$error');

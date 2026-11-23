@@ -31,6 +31,16 @@ void renamed() {}
       });
     });
 
+    test('offers nothing where the fix is not available for the violation, '
+        'and does not ask it for edits there', () async {
+      await inAnalyzerHost(
+        const _RenamesTarget(_throwHalfWay, isAvailableAt: _nowhere),
+        (host) async {
+          expect(await host.fixAt('void target() {}\n'), isNull);
+        },
+      );
+    });
+
     test('offers nothing, and nothing written before, where the fix '
         'throws', () async {
       await inAnalyzerHost(const _RenamesTarget(_throwHalfWay), (host) async {
@@ -44,6 +54,10 @@ void _rename(FixSite site, DartFileEditBuilder builder) =>
     builder.addSimpleReplacement(_nameAt(site), 'renamed');
 
 void _writeNothing(FixSite site, DartFileEditBuilder builder) {}
+
+bool _everywhere(FixSite site) => true;
+
+bool _nowhere(FixSite site) => false;
 
 void _throwHalfWay(FixSite site, DartFileEditBuilder builder) {
   _rename(site, builder);
@@ -59,11 +73,16 @@ SourceRange _nameAt(FixSite site) {
 }
 
 /// An advisory test rule that reports every top-level function named
-/// `target`, with the fix that [_write] writes.
+/// `target`, with the fix that [_write] writes, available where
+/// [_isAvailableAt] says.
 final class _RenamesTarget extends Rule {
-  const _RenamesTarget(this._write);
+  const _RenamesTarget(
+    this._write, {
+    FixAvailability isAvailableAt = _everywhere,
+  }) : _isAvailableAt = isAvailableAt;
 
   final FixWriter _write;
+  final FixAvailability _isAvailableAt;
 
   @override
   String get name => 'renames_target';
@@ -81,7 +100,11 @@ final class _RenamesTarget extends Rule {
   String get howToFix => 'Rename the function.';
 
   @override
-  RuleFix get fix => RuleFix(description: 'Rename the function', write: _write);
+  RuleFix get fix => RuleFix(
+    description: 'Rename the function',
+    write: _write,
+    isAvailableAt: _isAvailableAt,
+  );
 
   @override
   List<Violation> violationsIn(

@@ -61,6 +61,20 @@ void main() {
       expect(fixed.leftOver, [second]);
     });
 
+    test('applies an edit that two fixes share once, and both fixes, as '
+        'where the fixes of two violations add the same line at one '
+        'place', () {
+      final first = fixOf(1, [(3, 0, '!')]);
+      final second = fixOf(2, [(3, 0, '!')]);
+      final more = fixOf(3, [(6, 0, '?'), (3, 0, '!')]);
+
+      final fixed = applyFixes('aaabbb', [first, second, more]);
+
+      expect(fixed.text, 'aaa!bbb?');
+      expect(fixed.applied, [first, second, more]);
+      expect(fixed.leftOver, isEmpty);
+    });
+
     test('takes an insertion inside what another fix replaces for an '
         'overlap', () {
       final replacing = fixOf(1, [(1, 4, 'X')]);
