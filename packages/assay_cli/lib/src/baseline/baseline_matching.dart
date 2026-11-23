@@ -16,14 +16,22 @@ final class BaselineRun {
   /// to the project root, with forward slashes. [judgesRule] says whether an
   /// engine of the run is responsible for the rule of that name, whether or
   /// not the rule is switched on.
+  ///
+  /// [checkedEverywhere] names the cross-file checks that ran on the whole
+  /// project in the run, which speaks for their entries in every file but
+  /// those of [notChecked]: the files the pass could not judge.
   BaselineRun({
     required Iterable<Fingerprint> violations,
     required Iterable<String> judgedFiles,
     required this.judgesRule,
     Iterable<String> goneFiles = const [],
+    Iterable<String> checkedEverywhere = const [],
+    Iterable<String> notChecked = const [],
   }) : violations = Set.unmodifiable(violations),
        judgedFiles = Set.unmodifiable(judgedFiles),
-       goneFiles = Set.unmodifiable(goneFiles);
+       goneFiles = Set.unmodifiable(goneFiles),
+       checkedEverywhere = Set.unmodifiable(checkedEverywhere),
+       notChecked = Set.unmodifiable(notChecked);
 
   /// The fingerprints of the violations the run reports.
   final Set<Fingerprint> violations;
@@ -38,12 +46,23 @@ final class BaselineRun {
   /// Whether an engine of the run is responsible for the rule named so.
   final bool Function(String rule) judgesRule;
 
+  /// The cross-file checks that ran on the whole project.
+  final Set<String> checkedEverywhere;
+
+  /// The files in which the checks of [checkedEverywhere] did not judge,
+  /// because the pass they share could not judge them.
+  final Set<String> notChecked;
+
   /// Whether the run says that the violation of [entry] is gone when it
   /// reports none with that fingerprint: it judged the file of the entry
-  /// with the engine responsible for its rule, or the file is gone.
+  /// with the engine responsible for its rule, the cross-file check of the
+  /// entry ran on the whole project and judged its file, or the file is
+  /// gone.
   bool speaksFor(BaselineEntry entry) =>
       goneFiles.contains(entry.file) ||
-      (judgedFiles.contains(entry.file) && judgesRule(entry.rule));
+      (judgedFiles.contains(entry.file) && judgesRule(entry.rule)) ||
+      (checkedEverywhere.contains(entry.rule) &&
+          !notChecked.contains(entry.file));
 }
 
 /// What the baseline says of a run, and the run of the baseline.

@@ -26,6 +26,7 @@ const _projectReport = '.dart_tool/assay/reports/gate-project.txt';
 /// in place of those.
 Future<String> _project([Map<String, String> files = const {}]) =>
     temporaryProject({
+      ...publishablePackage,
       'analysis_options.yaml': adoptsCore,
       'lib/violating.dart': assertion,
       'lib/clean.dart': 'int one() => 1;\n',
@@ -628,8 +629,8 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
   group('the full report of the gate', () {
     test('is the console form of the result in the plain form, whatever '
         'standard output gets, and closes with the timings of the run: '
-        "assay's own engine, the standard analysis command, the merge and "
-        'the total', () async {
+        "assay's own engine, the cross-file pass, the standard analysis "
+        'command, the merge and the total', () async {
       final root = await _project();
 
       final run = await runGate(root, [
@@ -650,7 +651,8 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
         report,
         matches(
           RegExp(
-            r"\nTimings: assay's engine \d+\.\d s \* standard analysis "
+            r"\nTimings: assay's engine \d+\.\d s \* cross-file pass \d+\.\d s "
+            r'\* standard analysis '
             r'command \d+\.\d s \* merge \d+\.\d s \* total \d+\.\d s\n$',
           ),
         ),

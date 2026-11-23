@@ -3,8 +3,9 @@ description: >-
   A fixture project for the gate with both engines for real. It is clean
   apart from one blocking violation of a rule of assay in a file that no
   test changes. The tests copy it to a temporary directory, change files
-  there and judge the change.
-publish_to: none
+  there and judge the change. It is a package that can be published, so
+  that its files in lib/ are its API and the cross-file checks find
+  nothing in it.
 
 environment:
   sdk: ^3.11.0

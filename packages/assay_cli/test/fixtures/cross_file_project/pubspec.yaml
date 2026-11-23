@@ -1,0 +1,16 @@
+name: cross_file_project
+description: >-
+  A fixture project for the cross-file checks in the gate, with both engines
+  for real. An application: lib/main.dart is its entry point, and it is not
+  published, so every declaration that nothing uses is dead code. It holds
+  one such declaration, which the tests record in a baseline before a
+  session; a session then removes the last call of a function in a file it
+  does not touch.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

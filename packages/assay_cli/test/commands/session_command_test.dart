@@ -93,6 +93,7 @@ void _expectSilent(ProgramOutcome run) {
 /// does.
 Future<ThrowawayRepository> _repository() async {
   final root = await temporaryProject({
+    ...publishablePackage,
     '.gitignore': '.dart_tool/\n',
     'analysis_options.yaml': adoptsCore,
     'lib/clean.dart': 'int one() => 1;\n',
@@ -106,6 +107,7 @@ void main() {
         'moment and that are source of the project: none in a directory '
         'of a tool, and none that the configuration excludes', () async {
       final root = await temporaryProject({
+        ...publishablePackage,
         '.gitignore': '.dart_tool/\nbuild/\n*.g.dart\n*.freezed.dart\n',
         'analysis_options.yaml':
             '${adoptsCore}assay:\n  exclude:\n    - "**/*.freezed.dart"\n',
@@ -131,6 +133,7 @@ void main() {
 
     test('keeps no ignored files for a project in no repository', () async {
       final root = await temporaryProject({
+        ...publishablePackage,
         'analysis_options.yaml': adoptsCore,
         'lib/clean.dart': 'int one() => 1;\n',
       });
@@ -190,6 +193,7 @@ void main() {
       const switchedOff =
           '${adoptsCore}assay:\n  rules:\n    avoid_dynamic: false\n';
       final root = await temporaryProject({
+        ...publishablePackage,
         'analysis_options.yaml': adoptsCore,
         'lib/clean.dart': 'int one() => 1;\n',
       });
@@ -225,6 +229,7 @@ void main() {
         'session is observed all the same, and its configuration mark says '
         'that the file could not be read', () async {
       final root = await temporaryProject({
+        ...publishablePackage,
         'analysis_options.yaml': adoptsCore,
       });
       final options = p.join(root, 'analysis_options.yaml');
@@ -539,6 +544,7 @@ void main() {
     test('and no other hook does: after an edit and at turn end the files '
         'of a session that is over stay', () async {
       final root = await temporaryProject({
+        ...publishablePackage,
         'analysis_options.yaml': adoptsCore,
         'lib/clean.dart': 'int one() => 1;\n',
       });

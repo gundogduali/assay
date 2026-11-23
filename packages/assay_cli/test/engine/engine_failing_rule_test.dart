@@ -142,6 +142,7 @@ void main() {
         'a changed file never passes unjudged, and the run does not end '
         'as one that could not run', () async {
       final root = await temporaryProject({
+        ...publishablePackage,
         ...presetPackageWith(_rules),
         ..._files,
       });

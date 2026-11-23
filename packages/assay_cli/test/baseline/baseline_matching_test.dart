@@ -151,6 +151,53 @@ void main() {
     });
   });
 
+  group('the entries of the cross-file checks', () {
+    final orphaned = entryOf(file: 'lib/strings.dart', rule: 'unused_code');
+    final stillUnused = entryOf(
+      file: 'lib/strings.dart',
+      rule: 'unused_code',
+      digest: 'd2',
+    );
+    final inBrokenFile = entryOf(file: 'lib/broken.dart', rule: 'unused_code');
+    final ofOtherCheck = entryOf(file: 'lib/old.dart', rule: 'unused_files');
+    final baseline = Baseline(
+      entries: [orphaned, stillUnused, inBrokenFile, ofOtherCheck],
+    );
+
+    test('are spoken for in every file by a run in which their check ran '
+        'on the whole project, but in a file the pass could not judge, and '
+        'are left alone for a check that did not run', () {
+      final match = matchBaseline(
+        baseline,
+        BaselineRun(
+          violations: [stillUnused.fingerprint],
+          judgedFiles: const ['lib/main.dart'],
+          judgesRule: (rule) => rule != 'unused_code' && rule != 'unused_files',
+          checkedEverywhere: const ['unused_code'],
+          notChecked: const ['lib/broken.dart'],
+        ),
+      );
+
+      expect(match.known, {stillUnused.fingerprint});
+      expect(match.noLongerMatching, [orphaned]);
+      expect(match.notJudged, [inBrokenFile, ofOtherCheck]);
+    });
+
+    test('are left alone by a run of the engines alone, whatever files it '
+        'judged', () {
+      final match = matchBaseline(
+        baseline,
+        BaselineRun(
+          violations: const [],
+          judgedFiles: const ['lib/strings.dart', 'lib/old.dart'],
+          judgesRule: (rule) => rule != 'unused_code' && rule != 'unused_files',
+        ),
+      );
+
+      expect(match.noLongerMatching, isEmpty);
+    });
+  });
+
   group('a baseline that shrank', () {
     test('does not know a violation that returns: an entry once removed is '
         'gone', () {

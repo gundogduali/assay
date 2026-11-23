@@ -3,6 +3,7 @@ import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/new_suppressions.dart';
 import 'package:assay_cli/src/changes/paths_on_disk.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
+import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/changed_files_origin.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
@@ -35,6 +36,7 @@ final class ChangeUnderJudgement {
     required this.notDart,
     required this.withoutSource,
     required this.separateRepositories,
+    required this.holdsWhatTheCrossFileChecksRead,
   }) : _namedAs = namedAs;
 
   /// The changed files of the change under judgement in [project] that
@@ -70,8 +72,21 @@ final class ChangeUnderJudgement {
           // nothing the gate would judge.
           if (!project.isInDirectoryWithoutSource('$path/file')) path,
       ],
+      holdsWhatTheCrossFileChecksRead: [...changed, ...deleted].any(
+        (path) =>
+            _readByTheCrossFileChecks.contains(p.posix.extension(path)) &&
+            !project.isInDirectoryWithoutSource(path),
+      ),
     );
   }
+
+  /// The extensions of the files the cross-file checks read, or whose
+  /// change can change what they find: Dart files, those in excluded paths
+  /// among them; the pubspecs, which say whether a package is published,
+  /// the options files and the options of Flutter's localization
+  /// generator; the translation files of easy_localization; and the
+  /// template files the generated localization classes are made of.
+  static const _readByTheCrossFileChecks = {'.dart', '.yaml', '.json', '.arb'};
 
   /// Where the changed files came from, which also answers what a file and
   /// the baseline were before the change.
@@ -124,6 +139,18 @@ final class ChangeUnderJudgement {
   /// hold a change, each by the path of its directory. Nothing in them is
   /// judged, and they change no verdict.
   final List<String> separateRepositories;
+
+  /// Whether the change holds a file that the cross-file checks read: a
+  /// Dart file wherever it is, also one the configuration excludes, or a
+  /// YAML, JSON or ARB file, changed or deleted. Where it holds none, what
+  /// the checks find in the whole project is what they found before the
+  /// change, and nothing of it is the change's.
+  final bool holdsWhatTheCrossFileChecksRead;
+
+  /// The files the engines judge of the change: the changed files the gate
+  /// judges, and those it could not judge, which are not judged with their
+  /// reason.
+  FilesToJudge get toJudge => FilesToJudge(judged, notJudged: notJudged);
 
   /// Why each of [couldNotBeJudged] is not judged.
   List<CompileError> get notJudged => [

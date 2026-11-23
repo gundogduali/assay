@@ -44,10 +44,9 @@ final class OpenGateRun {
   }) => ConsultedBaseline.of(
     baselineFile,
     baseline,
-    baselineRunOf(
+    judged.forTheBaseline(
       analysis,
       goneFiles: filesGoneFrom(project, baseline),
-      judgesRule: judged.judgesRule,
     ),
     grownSince: grownSince,
   );
@@ -92,6 +91,7 @@ final class OpenGateRun {
       outcome: outcome,
       timings: GateTimings(
         ownEngine: judged.ownEngine,
+        crossFilePass: judged.wholeProject?.took,
         secondEngine: judged.second?.duration ?? Duration.zero,
         merge: watch.elapsed,
         total: _total.elapsed,

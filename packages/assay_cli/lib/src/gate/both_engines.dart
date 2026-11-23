@@ -1,5 +1,7 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/baseline/baseline_matching.dart';
 import 'package:assay_cli/src/engine/engine.dart';
+import 'package:assay_cli/src/gate/whole_project_pass.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
@@ -29,10 +31,12 @@ final class FilesToJudge {
 
 /// The two engines of the gate, run side by side on a project:
 /// assay's own engine for assay's rules, and the standard analysis command
-/// for the SDK lints and the compile errors.
+/// for the SDK lints and the compile errors; and where a command asks for
+/// them, the cross-file checks on the whole project, in assay's engine.
 ///
 /// The gate judges with them, and so do the commands that maintain the
-/// baseline, which holds the violations of both.
+/// baseline, which holds the violations of both and the results of the
+/// cross-file checks.
 ///
 /// A run that fails while the standard analysis command runs stops that
 /// command, with every process it started, before it ends.
@@ -50,11 +54,21 @@ final class BothEngines {
   final SecondEngine Function(RuleRegistry rules) _secondEngine;
 
   /// Runs both engines on [project] under [configuration], for [command]:
-  /// on the whole project, or on the files of [only].
+  /// on the whole project, or on the files of [only]. Where [command] runs
+  /// the cross-file checks, they run on the whole project as well, unless
+  /// the configuration switches every one of them off.
   ///
   /// No engine is run under a configuration in error, where nothing can be
-  /// judged reliably, and none where [only] holds no file: both engines
-  /// take no file to mean the whole project.
+  /// judged reliably, and neither engine where [only] holds no file: both
+  /// take no file to mean the whole project. The cross-file checks still
+  /// run then: a change that deleted a file is a change to the whole
+  /// project.
+  ///
+  /// The cross-file checks run in assay's own engine, once it has judged,
+  /// and on the analysis it made: the libraries it resolved, and every
+  /// library they depend on, are not read anew. So the three run side by
+  /// side as two: the standard analysis command in its own process, and
+  /// assay's engine with the cross-file checks after it in this one.
   ///
   /// Throws the [SecondEngineFailure] of a standard analysis command that
   /// could not be run or did not end within its time limit: nothing is
@@ -65,16 +79,25 @@ final class BothEngines {
     required JudgingCommand command,
     FilesToJudge? only,
   }) async {
-    final engine = Engine(rules: rules);
+    final judging = _Judging(Engine(rules: rules), project, configuration);
     final files = only?.files;
-    final resultConfiguration = engine.configurationOf(
+    final resultConfiguration = judging.engine.configurationOf(
       project,
       configuration,
       otherConfigurationErrors: command.otherConfigurationErrors,
     );
-    if (resultConfiguration.errors.isNotEmpty ||
-        (files != null && files.isEmpty)) {
+    final acrossTheProject =
+        command.crossFile && WholeProjectPass.runsUnder(configuration);
+    if (resultConfiguration.errors.isNotEmpty) {
       return BothEnginesRun._notRun(command, resultConfiguration, only);
+    }
+    if (files != null && files.isEmpty) {
+      return BothEnginesRun._notRun(
+        command,
+        resultConfiguration,
+        only,
+        wholeProject: acrossTheProject ? await judging.wholeProject() : null,
+      );
     }
 
     // Side by side: the standard analysis command runs in a process of its
@@ -88,46 +111,87 @@ final class BothEngines {
     // the command would start when the engine has ended, and the wait
     // would be the sum of the two.
     await Future<void>.delayed(Duration.zero);
-    final (:own, :took) = await _judgedOrStopped(
+    final own = await _judgedOrStopped(
       started,
-      () => engine.judge(
-        project,
-        configuration,
-        paths: [
-          for (final file in files ?? const <String>[])
-            project.absolutePath(file),
-        ],
-        command: command,
+      () => judging.ownEngine(
+        command,
+        files: files,
+        acrossTheProject: acrossTheProject,
       ),
     );
     return BothEnginesRun._ofBoth(
       own,
       await started.outcome,
-      ownEngine: took,
       notJudged: only?.notJudged ?? const [],
     );
   }
 
-  /// What [judging], the judgement of assay's own engine, gives, and how
-  /// long it took, while the standard analysis command [started] runs.
+  /// What [judging], the judgement of assay's own engine, gives, while the
+  /// standard analysis command [started] runs.
   ///
   /// When the judgement fails, nobody will read what the command reports.
   /// It is not left to run on to its time limit: it is ended, with every
   /// process it started, and what the engine threw is what the run ends
   /// with.
-  static Future<({AssayResult own, Duration took})> _judgedOrStopped(
+  static Future<_OwnEngineRun> _judgedOrStopped(
     SecondEngineRun started,
-    Future<AssayResult> Function() judging,
+    Future<_OwnEngineRun> Function() judging,
   ) async {
-    final watch = Stopwatch()..start();
     try {
-      final own = await judging();
-      return (own: own, took: watch.elapsed);
+      return await judging();
     } on Object {
       await started.stop();
       rethrow;
     }
   }
+}
+
+/// What assay's own engine found, how long that took, and what the
+/// cross-file checks found after it, where they ran.
+typedef _OwnEngineRun = ({
+  AssayResult own,
+  Duration took,
+  WholeProjectRun? wholeProject,
+});
+
+/// A judgement of [project] under [configuration] by assay's own
+/// [engine], with the cross-file checks after it where they are asked for.
+final class _Judging {
+  _Judging(this.engine, this.project, this.configuration);
+
+  final Engine engine;
+  final Project project;
+  final Configuration configuration;
+
+  /// What the engine finds for [command] in [files], or in the whole
+  /// project where there are none, and how long that took; and with
+  /// [acrossTheProject] then what the cross-file checks find.
+  Future<_OwnEngineRun> ownEngine(
+    JudgingCommand command, {
+    required List<String>? files,
+    required bool acrossTheProject,
+  }) async {
+    final watch = Stopwatch()..start();
+    final own = await engine.judge(
+      project,
+      configuration,
+      paths: [
+        for (final file in files ?? const <String>[])
+          project.absolutePath(file),
+      ],
+      command: command,
+    );
+    final took = watch.elapsed;
+    return (
+      own: own,
+      took: took,
+      wholeProject: acrossTheProject ? await wholeProject() : null,
+    );
+  }
+
+  /// What the cross-file checks find on the whole project.
+  Future<WholeProjectRun> wholeProject() =>
+      WholeProjectPass.run(engine, project, configuration);
 }
 
 /// What the two engines found in one run.
@@ -137,42 +201,46 @@ final class BothEnginesRun {
     this.second,
     this.ownEngine = Duration.zero,
     this.notJudged = const [],
+    this.wholeProject,
   });
 
-  /// What a run found in which no engine was run, for [command] under
-  /// [configuration]: the result of a judgement of no file, and why each
-  /// file of [only] that no engine could be run on is not judged.
+  /// What a run found in which neither engine was run, for [command] under
+  /// [configuration]: the result of a judgement of no file, why each file
+  /// of [only] that no engine could be run on is not judged, and what the
+  /// cross-file checks found where they ran all the same, [wholeProject].
   BothEnginesRun._notRun(
     JudgingCommand command,
     ResultConfiguration configuration,
-    FilesToJudge? only,
-  ) : this._(
-        notJudged: only?.notJudged ?? const [],
-        own: AssayResult.ofNoFile(
-          command: command.name,
-          scope: ResultScope.project,
-          configuration: configuration,
-        ),
-      );
+    FilesToJudge? only, {
+    WholeProjectRun? wholeProject,
+  }) : this._(
+         notJudged: only?.notJudged ?? const [],
+         own: AssayResult.ofNoFile(
+           command: command.name,
+           scope: ResultScope.project,
+           configuration: configuration,
+         ),
+         wholeProject: wholeProject,
+       );
 
-  /// What the two engines found: [own] is what assay's own engine found in
-  /// the time [ownEngine], and [second] what the standard analysis command
-  /// gave.
+  /// What the two engines found: [judged] is what assay's own engine
+  /// found, how long that took and what the cross-file checks found after
+  /// it, and [second] what the standard analysis command gave.
   ///
   /// Throws [second] when it is the failure of the command: nothing is
   /// known then of the files the command was run on.
   factory BothEnginesRun._ofBoth(
-    AssayResult own,
+    _OwnEngineRun judged,
     SecondEngineOutcome second, {
-    required Duration ownEngine,
     required List<CompileError> notJudged,
   }) => switch (second) {
     SecondEngineFailure() => throw second,
     SecondEngineResult() => BothEnginesRun._(
-      own: own,
+      own: judged.own,
       second: second,
-      ownEngine: ownEngine,
+      ownEngine: judged.took,
       notJudged: notJudged,
+      wholeProject: judged.wholeProject,
     ),
   };
 
@@ -190,17 +258,50 @@ final class BothEnginesRun {
   /// Why each changed file that no engine could be run on is not judged.
   final List<CompileError> notJudged;
 
+  /// What the cross-file checks found on the whole project, or `null`
+  /// where they did not run: they were not asked for, or the configuration
+  /// switches every one of them off.
+  final WholeProjectRun? wholeProject;
+
   /// Whether the engines were run. They were not under a configuration in
   /// error, nor on no file.
   bool get ran => second != null;
 
   /// Whether an engine of the run is responsible for a rule, switched on
   /// or not: what a run tells the baseline of each rule by its name. Where
-  /// the engines [ran] one of them is, whatever the name: assay's own
-  /// engine for the rules of assay, and the standard analysis command for
-  /// every other name, which is an SDK lint or a warning of the analyzer's
-  /// own.
-  bool judgesRule(String _) => ran;
+  /// the engines [ran] one of them is, whatever the name but that of a
+  /// cross-file check: assay's own engine for the rules of assay, and the
+  /// standard analysis command for every other name, which is an SDK lint
+  /// or a warning of the analyzer's own. A cross-file check judges the
+  /// whole project or nothing, which [forTheBaseline] says.
+  bool judgesRule(String rule) =>
+      ran && !WholeProjectPass.checkNames.contains(rule);
+
+  /// The run as far as a baseline is concerned, for [analysis], the
+  /// merged result of the run, in a project in which [goneFiles] are the
+  /// files the baseline names that are gone: the violations of both
+  /// engines and the results of the cross-file checks, the files the
+  /// engines judged, and the checks that ran on the whole project.
+  BaselineRun forTheBaseline(
+    AssayResult analysis, {
+    required Iterable<String> goneFiles,
+  }) => BaselineRun(
+    violations: [
+      for (final violation in [
+        ...analysis.violations,
+        ...?wholeProject?.result?.violations,
+      ])
+        violation.fingerprint,
+    ],
+    judgedFiles: [
+      for (final file in analysis.files)
+        if (file.status == FileStatus.judged) file.path,
+    ],
+    goneFiles: goneFiles,
+    judgesRule: judgesRule,
+    checkedEverywhere: wholeProject?.checksThatRan ?? const {},
+    notChecked: wholeProject?.notChecked ?? const {},
+  );
 
   /// The merged analysis result. The violations of assay's rules are those
   /// of assay's own engine, and what the second engine returns is added:

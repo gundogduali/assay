@@ -37,6 +37,7 @@ Future<ThrowawayRepository> _repository([
   Map<String, String> files = const {},
 ]) async {
   final root = await temporaryProject({
+    ...publishablePackage,
     'analysis_options.yaml': adoptsCore,
     'lib/changing.dart': assertionFixed,
     'lib/untouched.dart': assertion,
@@ -329,6 +330,7 @@ void main() {
     test('judges every file of the project, since nothing existed before, '
         'and says so', () async {
       final root = await temporaryProject({
+        ...publishablePackage,
         'analysis_options.yaml': adoptsCore,
         'lib/untouched.dart': assertion,
         'lib/clean.dart': 'int one() => 1;\n',
@@ -440,6 +442,7 @@ void main() {
         'that is checked out is never what such a session is compared '
         'with, and the person is warned', () async {
       final root = await temporaryProject({
+        ...publishablePackage,
         'analysis_options.yaml': adoptsCore,
         'lib/clean.dart': 'int one() => 1;\n',
       });

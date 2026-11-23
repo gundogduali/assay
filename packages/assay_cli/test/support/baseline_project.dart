@@ -42,9 +42,12 @@ const namedFunction = 'void target() {}\n';
 /// when the test is over.
 ///
 /// The project adopts the `core` preset of an `assay_lints` package of its
-/// own, which switches on the [baselineRules].
+/// own, which switches on the [baselineRules]. It is a package that can be
+/// published, so that the cross-file checks find nothing in it: its files
+/// in `lib/` are its API.
 Future<String> baselineProject([Map<String, String> files = const {}]) =>
     temporaryProject({
+      'pubspec.yaml': 'name: baseline_project\n',
       '.dart_tool/package_config.json': jsonEncode({
         'configVersion': 2,
         'packages': [

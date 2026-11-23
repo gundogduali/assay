@@ -1,0 +1,4 @@
+# This fixture adopts the core preset through its development variant, which
+# loads assay's plugin by path. It sets nothing else: the cross-file checks
+# are on under every preset.
+include: ../../../../../development_variants/core.yaml

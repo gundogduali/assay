@@ -56,6 +56,7 @@ const Map<String, Object> _switchedOff = {
 /// of its files, and its root directory.
 Future<String> _project([Map<String, String> files = const {}]) =>
     temporaryProject({
+      ...publishablePackage,
       _options: adoptsCore,
       'lib/clean.dart': 'int one() => 1;\n',
       ...files,
@@ -746,6 +747,7 @@ linter:
         'project that the options file of the project includes: git holds '
         'what that file was at the session base', () async {
       final workspace = await temporaryProject({
+        ...publishablePackage,
         '.gitignore': '.dart_tool/\n',
         _options: adoptsCore,
         'app/$_options': 'include: ../$_options\n',

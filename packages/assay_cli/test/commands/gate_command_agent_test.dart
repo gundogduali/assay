@@ -36,6 +36,7 @@ const _asHook = ['--agent', 'claude-code'];
 /// was observed in it.
 Future<String> _unobservedProject([Map<String, String> files = const {}]) =>
     temporaryProject({
+      ...publishablePackage,
       'analysis_options.yaml': adoptsCore,
       'lib/violating.dart': assertion,
       'lib/untouched.dart': assertion,

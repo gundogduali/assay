@@ -43,6 +43,7 @@ const _suppressedOnce = '$_justification$_suppression$assertion$_first';
 /// added or in place of it.
 Future<String> _project([Map<String, String> files = const {}]) =>
     temporaryProject({
+      ...publishablePackage,
       'analysis_options.yaml': adoptsCore,
       'lib/suppressed.dart': _suppressedOnce,
       ...files,

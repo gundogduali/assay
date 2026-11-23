@@ -36,9 +36,9 @@ final class GateBaseline {
   final List<BaselineGrowthRecord> growthRecords;
 }
 
-/// The whole-project results of a judgement at turn end: what a pass over
-/// the whole project found, also in files the change did not touch.
-/// They are reported and never fail the gate.
+/// The whole-project results of a judgement: what the pass over the whole
+/// project found, at turn end also in files the change did not touch. They
+/// are reported and never fail the gate.
 @immutable
 final class WholeProjectResults {
   /// Creates the whole-project results. Its lists are kept in the order
@@ -52,8 +52,8 @@ final class WholeProjectResults {
   /// No whole-project result.
   static final WholeProjectResults none = WholeProjectResults();
 
-  /// The results of the cross-file checks, without those the baseline
-  /// knows.
+  /// The results of the cross-file checks, those the baseline knows among
+  /// them: the baseline takes those out of the message.
   final List<ResultViolation> violations;
 
   /// The compile errors in files the change did not touch.

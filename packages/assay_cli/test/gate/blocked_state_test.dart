@@ -201,6 +201,24 @@ void main() {
       expect(_state(result: withAdvisory), _state());
     });
 
+    test('is the same whatever the whole-project pass found, which fails '
+        'nothing: a result of a cross-file check, and a file the change did '
+        'not touch that does not compile', () {
+      final withWholeProject = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: const ['lib/a.dart'],
+          violations: [violationIn('lib/a.dart')],
+          wholeProject: WholeProjectResults(
+            violations: [crossFileIn('lib/untouched.dart')],
+            compileErrors: [compileErrorIn('lib/broken.dart')],
+          ),
+        ).input,
+      ).result;
+
+      expect(_state(result: withWholeProject), _state());
+    });
+
     test('is not made of a result that is not one of the gate', () {
       final analysis = InputParts(files: [judged('lib/a.dart')]).input.analysis;
 

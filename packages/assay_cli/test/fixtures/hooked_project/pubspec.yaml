@@ -6,8 +6,9 @@ description: >-
   it names neither the rules and the plugin nor the command-line program.
   It is clean apart from two blocking violations in a file that no session
   changes, one of a rule of assay and one of an SDK lint. The tests copy it
-  to a temporary directory and play sessions of an agent in the copy.
-publish_to: none
+  to a temporary directory and play sessions of an agent in the copy. It is
+  a package that can be published, so that its files in lib/ are its API
+  and the cross-file checks find nothing in it.
 
 environment:
   sdk: ^3.11.0

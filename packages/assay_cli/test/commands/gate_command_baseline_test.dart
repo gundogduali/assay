@@ -65,6 +65,7 @@ final _theDayOfTheBaseline = DateTime.utc(2026, 11, 20, 12);
 /// `lib/saving.dart`, and none in `lib/clean.dart`, with [files] added or
 /// in place of those.
 Map<String, String> _files([Map<String, String> files = const {}]) => {
+  ...publishablePackage,
   'analysis_options.yaml': adoptsCore,
   'lib/old.dart': assertion,
   'lib/saving.dart': _unawaited,

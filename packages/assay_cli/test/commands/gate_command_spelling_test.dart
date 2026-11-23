@@ -35,6 +35,7 @@ const List<String> _ofSession = [
 /// session first observed at that commit.
 Future<ThrowawayRepository> _repository(Map<String, String> files) async {
   final root = await temporaryProject({
+    ...publishablePackage,
     'analysis_options.yaml': adoptsCore,
     '.gitignore': '.dart_tool/\n',
     ...files,

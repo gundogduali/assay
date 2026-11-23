@@ -28,8 +28,13 @@ const Set<String> rulesNoSuppressionSilences = {
 @immutable
 final class JudgingCommand {
   /// Creates the command named [name], which found
-  /// [otherConfigurationErrors] itself.
-  const JudgingCommand(this.name, {this.otherConfigurationErrors = const []});
+  /// [otherConfigurationErrors] itself; with [crossFile] it runs the
+  /// cross-file checks on the whole project beside the two engines.
+  const JudgingCommand(
+    this.name, {
+    this.otherConfigurationErrors = const [],
+    this.crossFile = false,
+  });
 
   /// The name of the command, as a result carries it.
   final String name;
@@ -37,6 +42,11 @@ final class JudgingCommand {
   /// The configuration errors that something else than the configuration
   /// reader found, such as a baseline file that cannot be read.
   final List<ResultConfigurationError> otherConfigurationErrors;
+
+  /// Whether the command runs the cross-file checks on the whole project
+  /// beside the two engines, as the gate and the baseline commands do.
+  /// assay's engine alone runs no cross-file check, whatever this says.
+  final bool crossFile;
 }
 
 /// assay's own engine: the command-line host's way of judging a project.

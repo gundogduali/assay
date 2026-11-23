@@ -28,6 +28,7 @@ const _changed = ['--scope', 'changed', '--reporter', 'json'];
 /// `lib/clean.dart`, with [files] added or in place of those.
 Future<String> _project([Map<String, String> files = const {}]) =>
     temporaryProject({
+      ...publishablePackage,
       'analysis_options.yaml': adoptsCore,
       'lib/violating.dart': assertion,
       'lib/untouched.dart': assertion,
@@ -632,7 +633,8 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
             'Changed files: from the session ledger of the session `abc123`, '
             r'as the project is in no git repository\. 1 changed file, 1 '
             r'judged: the Dart files that the configuration does not exclude\. '
-            r"Timings: assay's engine \d+\.\d s \* standard analysis command "
+            r"Timings: assay's engine \d+\.\d s \* cross-file pass \d+\.\d s "
+            r'\* standard analysis command '
             r'\d+\.\d s \* merge \d+\.\d s \* total \d+\.\d s $',
           ),
         ),

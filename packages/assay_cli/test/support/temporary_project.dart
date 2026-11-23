@@ -10,6 +10,21 @@ import 'package:test/test.dart';
 
 import 'fixtures.dart';
 
+/// The pubspec of a temporary project that is a package which can be
+/// published, as a package is unless its pubspec says otherwise.
+///
+/// The cross-file checks take the public libraries of such a package, its
+/// files in `lib/` outside `lib/src/`, for its API, which code outside the
+/// project uses: they report neither such a file nor what it declares. So
+/// a project of a few files in `lib/` with this pubspec holds no result of
+/// them. A test of the gate or of the baseline that is not about the
+/// cross-file checks gives its project this pubspec; without one, a file
+/// is in no package, and every file that no entry point reaches is
+/// reported.
+const Map<String, String> publishablePackage = {
+  'pubspec.yaml': 'name: temporary_project\n',
+};
+
 /// Creates a project made of [files], the text of each file by its path
 /// relative to the project root, with forward slashes, and returns its root
 /// directory. The directory is deleted when the test is over.

@@ -157,10 +157,15 @@ final class GateTimings {
     required this.secondEngine,
     required this.merge,
     required this.total,
+    this.crossFilePass,
   });
 
   /// How long assay's own engine took.
   final Duration ownEngine;
+
+  /// How long the cross-file checks took on the whole project, in assay's
+  /// own engine after it judged, or `null` where they did not run.
+  final Duration? crossFilePass;
 
   /// How long the second engine took: the standard analysis command, from
   /// the call that starts it to the moment its report is read. The report
@@ -172,15 +177,22 @@ final class GateTimings {
   final Duration merge;
 
   /// How long the run took as a whole, up to the writing of the full
-  /// report. The two engines run side by side, so it is about the longer
-  /// of the two and not their sum.
+  /// report. The standard analysis command runs beside assay's engine and
+  /// the cross-file checks, so it is about the longer of the two and not
+  /// their sum.
   final Duration total;
 
   /// The timings in one line.
-  String get text =>
-      "Timings: assay's engine ${_seconds(ownEngine)} * standard analysis "
-      'command ${_seconds(secondEngine)} * merge ${_seconds(merge)} * '
-      'total ${_seconds(total)}';
+  String get text => [
+    "Timings: assay's engine ${_seconds(ownEngine)}",
+    switch (crossFilePass) {
+      final took? => 'cross-file pass ${_seconds(took)}',
+      null => 'cross-file pass not run',
+    },
+    'standard analysis command ${_seconds(secondEngine)}',
+    'merge ${_seconds(merge)}',
+    'total ${_seconds(total)}',
+  ].join(' * ');
 
   static String _seconds(Duration time) =>
       '${(time.inMilliseconds / Duration.millisecondsPerSecond).toStringAsFixed(1)} s';

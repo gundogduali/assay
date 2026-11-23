@@ -16,6 +16,7 @@ import '../support/temporary_project.dart';
 /// A project with one violation of the blocking rule
 /// `avoid_non_null_assertion`, at `lib/violating.dart:1:35`.
 Future<String> _project() => temporaryProject({
+  ...publishablePackage,
   'analysis_options.yaml': adoptsCore,
   'lib/violating.dart': assertion,
   'lib/clean.dart': 'int one() => 1;\n',

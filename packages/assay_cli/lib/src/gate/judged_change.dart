@@ -67,19 +67,33 @@ final class JudgedChange {
   /// What a person is told of the run besides [result], what the gate
   /// decided for it: where the changed files came from and how many of
   /// them are judged, that it is not known what the change added to the
-  /// baseline, where it is not, and that it is not known what the change
-  /// did to the configuration, where the root options file could not be
-  /// read before it.
+  /// baseline, where it is not, that it is not known what the change did to
+  /// the configuration, where the root options file could not be read
+  /// before it, and what kept the cross-file checks from running, where
+  /// the change holds a file, or from running whole.
   List<String> notesOf(AssayResult result) {
     final consulted = this.consulted;
+    final changes = this.changes;
     return [
       ?changes?.noteOf(result),
       if (consulted != null && !consulted.beforeIsKnown)
         _baselineBeforeNotKnown,
       if (changes != null && configurationBefore == null)
         _configurationBeforeNotRead,
+      if (changes != null &&
+          !changes.holdsWhatTheCrossFileChecksRead &&
+          [...changes.changed, ...changes.deleted].isNotEmpty)
+        _nothingForTheCrossFileChecks,
+      ...?engines.wholeProject?.notes,
     ];
   }
+
+  /// What a run at turn end says when the change holds no file that the
+  /// cross-file checks read, so that they did not run.
+  static const _nothingForTheCrossFileChecks =
+      'Cross-file checks: not run, as the change holds no file they read: '
+      'no Dart file, and no YAML, JSON or ARB file. What they would find is '
+      'what they found before the change.';
 
   /// What a run at turn end says when it cannot tell what the change added
   /// to the baseline.

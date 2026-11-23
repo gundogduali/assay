@@ -35,6 +35,7 @@ const _anotherAssertion = 'int sizeOf(List<int>? all) => all!.length;\n';
 /// hook at session start has observed the session [_session].
 Future<String> _project([Map<String, String> files = const {}]) async {
   final root = await temporaryProject({
+    ...publishablePackage,
     'analysis_options.yaml': adoptsCore,
     'lib/violating.dart': assertion,
     'lib/untouched.dart': assertion,
@@ -516,6 +517,7 @@ void main() {
     /// [_session] was observed at that commit.
     Future<ThrowawayRepository> observedRepository() async {
       final root = await temporaryProject({
+        ...publishablePackage,
         'analysis_options.yaml': adoptsCore,
         'lib/changing.dart': assertionFixed,
         'lib/clean.dart': 'int one() => 1;\n',

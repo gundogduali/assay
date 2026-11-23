@@ -3,13 +3,37 @@ import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/baseline/baseline_matching.dart';
 import 'package:assay_cli/src/baseline/baseline_run.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
+import 'package:assay_cli/src/changes/git_changed_files.dart';
+import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/gate_input.dart';
+import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 
 /// What the baseline of a project was before, and the name of the commit it
 /// was read at, or `null` where it was read at none.
 typedef BaselineBefore = ({BeforeState before, String? commit});
+
+/// What the baseline of [project] was at the commit before the one that
+/// is checked out, with the name of that commit, as [git] reads it, or
+/// `null` where there is none to read: the project is in no repository, the
+/// commit that is checked out is the first one, a clone holds no earlier
+/// one, or git does not answer. The growth of the baseline is printed, and
+/// fails nothing in the project judgement, so neither does a git that
+/// fails.
+BaselineBefore? baselineAtThePreviousCommit(
+  Project project, {
+  required GitProgram git,
+}) {
+  try {
+    final previous = GitChangedFiles.ofPreviousCommit(project.root, git: git);
+    return previous == null
+        ? null
+        : (before: previous.baselineBefore(), commit: previous.base.commit);
+  } on GitFailure {
+    return null;
+  }
+}
 
 /// What one run of the gate made of the baseline of the project.
 final class ConsultedBaseline {

@@ -1,5 +1,4 @@
 import 'package:assay/assay.dart';
-import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
@@ -16,6 +15,7 @@ import 'package:assay_cli/src/gate/open_gate_run.dart';
 import 'package:assay_cli/src/gate/turn_end_answer.dart';
 import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
@@ -26,15 +26,19 @@ import 'package:assay_cli/src/session/session_store.dart';
 ///
 /// A run judges with both engines side by side: assay's own
 /// engine for assay's rules, and the standard analysis command for the
-/// SDK lints and the compile errors. It merges what the two
-/// found, decides, and writes the full report under `.dart_tool/assay/`,
-/// where the state of a session is kept as well. It edits no source file
-/// and applies no fix.
+/// SDK lints and the compile errors. It runs the cross-file checks on the
+/// whole project as well, in assay's engine after it has judged: their
+/// results are whole-project results, which never fail the gate. It merges
+/// what the engines found, decides, and writes the full report under
+/// `.dart_tool/assay/`, where the state of a session is kept as well. It
+/// edits no source file and applies no fix.
 ///
 /// A run consults the baseline of a project that has a baseline file.
 /// It removes the entries that no longer match as it runs: an
 /// entry whose file it judged, with the engine responsible for the rule of
-/// the entry, and found no violation for, and an entry whose file is gone.
+/// the entry, and found no violation for; an entry of a cross-file check
+/// that ran on the whole project and did not find it, unless its file
+/// does not compile; and an entry whose file is gone.
 /// The baseline file is the only file of the project the gate writes, and
 /// it only removes from it. A baseline file that cannot be read is a
 /// configuration error: nothing is judged, and the gate fails.
@@ -79,6 +83,8 @@ final class Gate {
   /// A violation whose fingerprint is in the baseline is known and does
   /// not fail the gate; a blocking violation that is not in it does, and
   /// so does a file that does not compile, which is never in a baseline.
+  /// The results of the cross-file checks are known or new as well, and
+  /// fail nothing.
   ///
   /// The result says how the baseline grew, which fails nothing here. In a
   /// repository it is the entries that are in the baseline now and were
@@ -93,7 +99,11 @@ final class Gate {
     final judged = await _engines.judge(
       project,
       configuration,
-      command: JudgingCommand(command, otherConfigurationErrors: errors),
+      command: JudgingCommand(
+        command,
+        otherConfigurationErrors: errors,
+        crossFile: true,
+      ),
     );
     final analysis = judged.merged();
     final consulted = baseline == null || !judged.ran
@@ -102,7 +112,7 @@ final class Gate {
             baseline,
             judged,
             analysis,
-            grownSince: _sinceThePreviousCommit(project),
+            grownSince: baselineAtThePreviousCommit(project, git: git),
           );
     final input = GateInput(
       scope: ResultScope.project,
@@ -110,25 +120,12 @@ final class Gate {
       reportPath: GateReports.pathOf(scope: ResultScope.project),
       packagesNotFetched: run.packagesNotFetched(configuration),
       baseline: consulted?.forTheDecision,
+      wholeProject: judged.wholeProject?.resultsOfTheProject,
     );
-    return run.reported(run.decided(judged, input, consulted: consulted));
-  }
-
-  /// What the baseline of [project] was at the commit before the one that
-  /// is checked out, with the name of that commit, or `null` where there
-  /// is none to read: the project is in no repository, the commit that is
-  /// checked out is the first one, a clone holds no earlier one, or git
-  /// does not answer. The growth of the baseline is printed, and fails
-  /// nothing in the project judgement, so neither does a git that fails.
-  BaselineBefore? _sinceThePreviousCommit(Project project) {
-    try {
-      final previous = GitChangedFiles.ofPreviousCommit(project.root, git: git);
-      return previous == null
-          ? null
-          : (before: previous.baselineBefore(), commit: previous.base.commit);
-    } on GitFailure {
-      return null;
-    }
+    return run.reported(
+      run.decided(judged, input, consulted: consulted),
+      notes: [...?judged.wholeProject?.notes],
+    );
   }
 
   /// The judgement at turn end: judges the changed files of [session] in
@@ -142,9 +139,14 @@ final class Gate {
   /// A changed Dart file that should be among them and is not is never
   /// left out: it is not judged, and fails the gate with the reason.
   /// The new suppressions are found, by comparing the changed files with
-  /// their before-state. The baseline is checked for growth. Then the gate
-  /// decides and writes the full report. With no changed file to judge no
-  /// engine is run, and the gate passes unless the baseline grew.
+  /// their before-state. The baseline is checked for growth. The
+  /// cross-file checks run on the whole project where the change holds a
+  /// file they read (see [ChangeUnderJudgement]), and their results pass
+  /// through the baseline: they and the files the change did not touch that
+  /// do not compile are whole-project results, which fail nothing. Then the
+  /// gate decides and writes the full report. With no changed file to
+  /// judge neither engine is run, and the gate passes unless the baseline
+  /// grew.
   ///
   /// The baseline does not apply to a changed file: a blocking
   /// violation in one fails the gate also when the baseline knows it, and
@@ -287,8 +289,9 @@ final class Gate {
     final engines = await _engines.judge(
       project,
       configuration,
-      command: JudgingCommand(command, otherConfigurationErrors: errors),
-      only: _toJudge(changes),
+      command: _commandFor(changes, errors),
+      // None under a configuration in error, where there are no changes.
+      only: changes?.toJudge ?? const FilesToJudge([]),
     );
     final analysis = engines.merged();
     return JudgedChange(
@@ -312,13 +315,16 @@ final class Gate {
     );
   }
 
-  /// The files the engines judge of [changes]: the changed files the gate
-  /// judges, and those it could not judge, which are not judged with their
-  /// reason. None under a configuration in error, where [changes] is
-  /// `null`.
-  static FilesToJudge _toJudge(ChangeUnderJudgement? changes) => FilesToJudge(
-    changes?.judged ?? const [],
-    notJudged: changes?.notJudged ?? const [],
+  /// The command the engines judge [changes] for, which found [errors]
+  /// itself: the gate, with the cross-file checks where they read a file of
+  /// the change.
+  static JudgingCommand _commandFor(
+    ChangeUnderJudgement? changes,
+    List<ResultConfigurationError> errors,
+  ) => JudgingCommand(
+    command,
+    otherConfigurationErrors: errors,
+    crossFile: changes?.holdsWhatTheCrossFileChecksRead ?? false,
   );
 
   /// Decides the gate for [judged], the change of [session] as the run
@@ -330,6 +336,7 @@ final class Gate {
   ) {
     final project = run.project;
     final changes = judged.changes;
+    final changedFiles = {...?changes?.judged, ...?changes?.couldNotBeJudged};
     final input = GateInput(
       scope: ResultScope.changed,
       analysis: judged.analysis,
@@ -337,11 +344,12 @@ final class Gate {
         scope: ResultScope.changed,
         session: session?.id,
       ),
-      changedFiles: [...?changes?.judged, ...?changes?.couldNotBeJudged],
+      changedFiles: changedFiles,
       newSuppressions: judged.newSuppressions,
       packagesNotFetched: run.packagesNotFetched(judged.configuration),
       configurationChanges: judged.configurationChanges,
       baseline: judged.consulted?.forTheDecision,
+      wholeProject: judged.engines.wholeProject?.resultsBeside(changedFiles),
       delivered: session == null
           ? null
           : DeliveredRecord.of(SessionStore(project.root).read(session.id)),

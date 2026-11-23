@@ -36,6 +36,7 @@ final List<int> _latin = [
 /// clean file.
 Future<String> _project() async {
   final root = await temporaryProject({
+    ...publishablePackage,
     'analysis_options.yaml': adoptsCore,
     'lib/clean.dart': 'int one() => 1;\n',
   });
@@ -171,6 +172,7 @@ void main() {
     test("is not judged by assay's engine, which says why, and fails the "
         'judgement', () async {
       final root = await temporaryProject({
+        ...publishablePackage,
         'analysis_options.yaml': adoptsCore,
         'lib/locked.dart': assertion,
       });

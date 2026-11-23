@@ -41,11 +41,12 @@ final class BaselineCommand extends Command<int> {
 }
 
 /// A command on the baseline. It judges the whole project with both
-/// engines, as the gate does, so that it speaks for every
-/// violation the baseline holds: those of assay's rules, and the SDK lints
-/// and the analyzer's own warnings that the standard analysis command
-/// reports. It matches what they found with the baseline, and prints one
-/// summary for a person.
+/// engines and runs the cross-file checks on it, as the gate does, so that
+/// it speaks for every violation the baseline holds: those of assay's
+/// rules, the SDK lints and the analyzer's own warnings that the standard
+/// analysis command reports, and the results of the cross-file checks. It
+/// matches what they found with the baseline, and prints one summary for a
+/// person.
 ///
 /// It could not run, and changes nothing, when the standard analysis
 /// command could not be run or did not end within its time limit.
@@ -97,6 +98,7 @@ abstract class _BaselineSubcommand extends AssayCommand {
           command: JudgingCommand(
             commandLine,
             otherConfigurationErrors: errors,
+            crossFile: true,
           ),
         );
     final result = judged.merged();
@@ -110,10 +112,9 @@ abstract class _BaselineSubcommand extends AssayCommand {
       result,
       (baseline) => matchBaseline(
         baseline,
-        baselineRunOf(
+        judged.forTheBaseline(
           result,
           goneFiles: filesGoneFrom(project, baseline),
-          judgesRule: judged.judgesRule,
         ),
       ),
       file,
