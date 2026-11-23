@@ -54,6 +54,30 @@ String placeOf(ViolationRange range, int width) =>
 /// place is [width] wide.
 String belowTheName(int width) => ' ' * (width + _besideThePlace);
 
+/// How wide the widest place of [violations] is, as a row writes it,
+/// among those that have a place: a violation of its file as a whole has
+/// none.
+int widthOfPlacesOf(Iterable<ResultViolation> violations) => widthOfPlaces([
+  for (final violation in violations)
+    if (!violation.isOfWholeFile) violation.range,
+]);
+
+/// What the row of [violation] writes between its mark and its name: its
+/// place, [width] wide, and the two spaces after it; nothing for a
+/// violation of its file as a whole, a file that is not Dart source and
+/// has no line.
+String placeInRowOf(ResultViolation violation, int width) =>
+    violation.isOfWholeFile ? '' : '${placeOf(violation.range, width)}  ';
+
+/// What a line starts with that stands below the name in the row of
+/// [violation], whose place is [width] wide where it has one.
+String belowTheNameOf(ResultViolation violation, int width) =>
+    violation.isOfWholeFile ? _beforeTheName : belowTheName(width);
+
+/// What a row without a place writes before its name: two spaces, the
+/// mark and a space.
+const _beforeTheName = '    ';
+
 /// The characters of a row before its name that are not its place: two
 /// spaces, the mark and a space before the place, and two spaces after
 /// it.

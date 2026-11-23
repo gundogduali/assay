@@ -26,6 +26,11 @@ import 'package:assay_cli/src/version.dart';
 ///   have the level `error`, a violation of an advisory rule the level
 ///   `note`. The text of a violation is its message and, on a line below,
 ///   its how-to-fix text, where it has one.
+/// - A result of an asset check is of its file as a whole, an image or
+///   another file that is not Dart source and has no line: its location
+///   has no region, which the format reads as the whole artifact. A region
+///   of lines and columns would be one of text, which such a file does not
+///   hold.
 /// - The fingerprint of a violation is one of its partial fingerprints,
 ///   under [fingerprintKey].
 /// - What the baseline says of a violation is its baseline state, in the
@@ -134,7 +139,12 @@ final class SarifReporter implements Reporter {
         'ruleIndex': placeOf[violation.rule],
         'level': _levelOf(violation.tier),
         'message': {'text': violation.messageWithHowToFix},
-        'locations': [_location(violation.file, violation.range)],
+        'locations': [
+          _location(
+            violation.file,
+            violation.isOfWholeFile ? null : violation.range,
+          ),
+        ],
         'partialFingerprints': {
           fingerprintKey: violation.fingerprint.published,
         },
@@ -191,8 +201,9 @@ final class SarifReporter implements Reporter {
     };
   }
 
-  /// The place of [range] in [file], a path as a result names it.
-  static Map<String, Object?> _location(String file, ViolationRange range) => {
+  /// The place of [range] in [file], a path as a result names it, or the
+  /// whole of [file] without a range.
+  static Map<String, Object?> _location(String file, ViolationRange? range) => {
     'physicalLocation': {
       'artifactLocation': {
         // Segment by segment: taken as one path, a backslash would be read
@@ -200,12 +211,13 @@ final class SarifReporter implements Reporter {
         'uri': '${Uri(pathSegments: file.split('/'))}',
         'uriBaseId': sourceRoot,
       },
-      'region': {
-        'startLine': range.startLine,
-        'startColumn': range.startColumn,
-        'endLine': range.endLine,
-        'endColumn': range.endColumn,
-      },
+      if (range != null)
+        'region': {
+          'startLine': range.startLine,
+          'startColumn': range.startColumn,
+          'endLine': range.endLine,
+          'endColumn': range.endColumn,
+        },
     },
   };
 }

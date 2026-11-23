@@ -29,7 +29,10 @@ import 'package:crypto/crypto.dart';
 /// A compile error and a configuration error have no fingerprint of their
 /// own, and the format asks for one in every entry: theirs is a digest of
 /// what they say and of their position among those that say the same. A
-/// configuration error stands on the first line of its options file.
+/// configuration error stands on the first line of its options file, and
+/// so does a result of an asset check on its file: it is of the file as a
+/// whole, an image or another file that is not Dart source, and the format
+/// asks every entry for a line.
 ///
 /// The format has no place for what the baseline says of a violation, so
 /// the report holds the violations the baseline knows like every other.

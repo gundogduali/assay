@@ -23,7 +23,8 @@ import 'package:assay_cli/src/result/verdict.dart';
 ///   that are switched off, when there are any;
 /// - the configuration errors, each with its file and its key;
 /// - the files that are not judged, each with its compile errors;
-/// - the files with violations, each violation by its place and its rule;
+/// - the files with violations, each violation by its place and its rule,
+///   a result of an asset check, of a file that has no line, by its rule;
 /// - one line with the number of the violations that the baseline knows
 ///   and the report does not list, and with where they are listed;
 /// - the rules that are violated, each once, with how often and in which
@@ -331,17 +332,20 @@ final class ConsoleReporter implements Reporter {
     Legend legend,
     AssayResult result,
   ) {
-    final width = widthOfPlaces(inFile.map((violation) => violation.range));
+    final width = widthOfPlacesOf(inFile);
     return [
       style.heading(file, style.chip('${inFile.length}'), column: _chipColumn),
       for (final violation in inFile) ...[
-        '  ${_markOf(violation.tier)} ${placeOf(violation.range, width)}  '
+        '  ${_markOf(violation.tier)} ${placeInRowOf(violation, width)}'
             '${ConsoleStyle.shown(violation.rule)}'
             '${[for (final mark in _marksOf(violation, result)) '  ${style.chip(mark)}'].join()}',
         if (legend.of(violation.rule).message == null)
-          ...style.wrapped(violation.message, first: belowTheName(width)),
+          ...style.wrapped(
+            violation.message,
+            first: belowTheNameOf(violation, width),
+          ),
         if (legend.of(violation.rule).howToFix == null)
-          ..._fix(violation.howToFix, belowTheName(width)),
+          ..._fix(violation.howToFix, belowTheNameOf(violation, width)),
       ],
     ].join('\n');
   }

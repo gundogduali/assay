@@ -25,6 +25,8 @@ import 'json_values.dart';
 /// - a result: its rule, its level, the text of its message, and one
 ///   physical location with the address of the file and a region counted
 ///   from one; where the result has one, a baseline state the format has;
+/// - a result of an asset check: a location without a region, which the
+///   format reads as the whole file;
 /// - a result of a rule: the place of a descriptor of that same rule, and
 ///   the fingerprint among its partial fingerprints;
 /// - the invocation: whether the run succeeded, and one notification for
@@ -35,15 +37,13 @@ List<String> sarifMismatches(Object? document) {
 
   final run = jsonObject(jsonList(jsonObject(document)['runs']).single);
   final driver = jsonObject(jsonObject(run['tool'])['driver']);
-  final rules = [
-    for (final rule in jsonList(driver['rules'])) jsonObject(rule)['id'],
-  ];
+  final descriptors = jsonObjects(driver['rules']);
+  final rules = [for (final rule in descriptors) rule['id']];
+  final results = jsonList(run['results']).cast<Map<String, Object?>>();
   return [
     ..._descriptorsOfOneRule(rules),
-    ..._resultsWithoutTheirRule(
-      jsonList(run['results']).cast<Map<String, Object?>>(),
-      rules,
-    ),
+    ..._resultsWithoutTheirRule(results, rules),
+    ..._regionMismatches(results, descriptors),
     ..._invocationMismatches(jsonObject(jsonList(run['invocations']).single)),
   ];
 }
@@ -85,6 +85,43 @@ List<String> _resultsWithoutTheirRule(
     }
   }
   return found;
+}
+
+/// The lines on each of [results], the results of a run whose rule
+/// descriptors are [descriptors], whose location has a region where it
+/// may have none, or none where it must have one: a result of an asset
+/// check is of its file as a whole and has none, and every other result
+/// has one.
+List<String> _regionMismatches(
+  List<Map<String, Object?>> results,
+  List<Map<String, Object?>> descriptors,
+) {
+  final found = <String>[];
+  for (final (place, result) in results.indexed) {
+    final ofAsset = _isOfAnAssetCheck(result, descriptors);
+    for (final (at, location) in jsonObjects(result['locations']).indexed) {
+      final physical = jsonObject(location['physicalLocation']);
+      if (physical.containsKey('region') != ofAsset) continue;
+      found.add(
+        '\$.runs[0].results[$place].locations[$at].physicalLocation: '
+        '${ofAsset ? 'has a `region`, and a result of an asset check is of '
+                  'the whole file' : 'has no `region`'}',
+      );
+    }
+  }
+  return found;
+}
+
+/// Whether [result] is one of a rule whose descriptor among [descriptors]
+/// says that it is an asset check.
+bool _isOfAnAssetCheck(
+  Map<String, Object?> result,
+  List<Map<String, Object?>> descriptors,
+) {
+  final ruleIndex = result['ruleIndex'] as int?;
+  if (ruleIndex == null || ruleIndex >= descriptors.length) return false;
+  final properties = descriptors[ruleIndex]['properties'];
+  return properties is Map && properties['source'] == 'assets';
 }
 
 /// One line when [invocation], the invocation of a run, succeeded and has
@@ -224,7 +261,7 @@ const _structure = <String, Object?>{
       'properties': {
         'physicalLocation': {
           'type': 'object',
-          'required': ['artifactLocation', 'region'],
+          'required': ['artifactLocation'],
           'additionalProperties': false,
           'properties': {
             'artifactLocation': {

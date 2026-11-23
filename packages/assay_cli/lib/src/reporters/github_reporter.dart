@@ -24,7 +24,11 @@ import 'package:assay_cli/src/result/result_violation.dart';
 /// - A violation is at its file, line and column, with its rule as the
 ///   title: an `error` for a blocking rule and a `notice` for an advisory
 ///   one. Its text is its message and, on a line below, its how-to-fix
-///   text, where it has one.
+///   text, where it has one. A result of an asset check is of its file as
+///   a whole, an image or another file that is not Dart source: it has no
+///   line and no column, and GitHub shows it on the file, as it shows a
+///   configuration error. A line would be shown as a place in the file
+///   that does not exist in it.
 /// - A violation that the baseline knows fails no judgement, so it is a
 ///   `notice` whatever its tier, and its title says that it is in the
 ///   baseline. At turn end the baseline does not apply to a violation of a
@@ -127,7 +131,7 @@ final class GithubReporter implements Reporter {
         _Annotation(
           _commandOf(tier, known: known),
           file: violation.file,
-          range: violation.range,
+          range: violation.isOfWholeFile ? null : violation.range,
           title: known ? '${violation.rule} ($inBaseline)' : violation.rule,
           text: violation.messageWithHowToFix,
         ).command,

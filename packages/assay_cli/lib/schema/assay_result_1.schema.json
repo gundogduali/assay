@@ -206,7 +206,7 @@
             "type": "string"
           },
           "source": {
-            "description": "`assay` for a rule of assay, `sdk` for what the standard analysis command reports, `cross_file` for a cross-file check, `assets` for an asset check.",
+            "description": "`assay` for a rule of assay, `sdk` for what the standard analysis command reports, `cross_file` for a cross-file check, `assets` for an asset check. A result of an asset check is of its file as a whole, an image or another file that is not Dart source and has no line: its range is the empty one at line 1, column 1.",
             "enum": ["assay", "sdk", "cross_file", "assets"]
           },
           "tier": {"enum": ["blocking", "advisory"]},

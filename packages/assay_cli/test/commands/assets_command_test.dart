@@ -30,19 +30,19 @@ void main() {
           'assay assets * strict (development variant) * 3 checks * 3 files\n'
           '\n'
           'assets/2.0x/only_variant.png             [1]\n'
-          '  ! 1:1  missing_asset_variants\n'
-          '         The base file `assets/only_variant.png` of the 2.0x variant '
-          'does not\n'
-          '         exist, and the image has no 3.0x variant.\n'
+          '  ! missing_asset_variants\n'
+          '    The base file `assets/only_variant.png` of the 2.0x variant does '
+          'not exist,\n'
+          '    and the image has no 3.0x variant.\n'
           '\n'
           'assets/logo.png                          [1]\n'
-          '  ! 1:1  missing_asset_variants\n'
-          '         The image has no 2.0x and no 3.0x variant.\n'
+          '  ! missing_asset_variants\n'
+          '    The image has no 2.0x and no 3.0x variant.\n'
           '\n'
           'assets/old.png                           [2]\n'
-          '  ! 1:1  missing_asset_variants\n'
-          '         The image has no 3.0x variant.\n'
-          '  ! 1:1  unused_assets\n'
+          '  ! missing_asset_variants\n'
+          '    The image has no 3.0x variant.\n'
+          '  ! unused_assets\n'
           '\n'
           'Checks\n'
           '  missing_asset_variants  [x3 advisory]\n'
@@ -198,7 +198,7 @@ void main() {
       expect(github.exitCode, 0);
       expect(
         github.out,
-        contains('::notice file=assets/old.png,line=1,col=1,'),
+        contains('::notice file=assets/old.png,title=unused_assets::'),
       );
       expect(sarif.exitCode, 0);
       expect(sarif.out, contains('"source": "assets"'));
