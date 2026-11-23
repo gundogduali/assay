@@ -36,13 +36,18 @@ void main() {
     });
 
     test('registers the fix of each rule that has one for its diagnostic: '
-        'no_commented_out_code and setstate_after_await, and a fix for no '
-        'rule that has none', () {
+        'no_commented_out_code, setstate_after_await and '
+        'dispose_owned_resources, in the order of the registry, and a fix '
+        'for no rule that has none', () {
       final registered = _RecordingRegistry();
 
       entry_point.plugin.register(registered);
 
-      const withFix = ['no_commented_out_code', 'setstate_after_await'];
+      const withFix = [
+        'no_commented_out_code',
+        'setstate_after_await',
+        'dispose_owned_resources',
+      ];
       expect(registered.fixesFor, withFix);
       final adapters = registered.switchedOnByOptions.whereType<RuleAdapter>();
       expect(registered.fixCodes, [

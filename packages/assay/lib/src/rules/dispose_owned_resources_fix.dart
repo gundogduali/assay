@@ -1,0 +1,126 @@
+import 'package:analysis_server_plugin/edit/change_builder/change_builder.dart';
+import 'package:analyzer/dart/ast/ast.dart';
+import 'package:assay/src/rule_core/rule_fix.dart';
+import 'package:assay/src/rules/dispose_owned_resources.dart';
+import 'package:assay/src/rules/dispose_place.dart';
+import 'package:assay/src/rules/owned_resources.dart';
+import 'package:assay/src/rules/resource_release.dart';
+import 'package:assay/src/rules/resource_types.dart';
+import 'package:assay/src/suppression/suppression.dart';
+import 'package:assay/src/suppression/suppression_scanner.dart';
+
+/// The fix of `dispose_owned_resources`: it adds the release call of each
+/// resource that the `State` creates and never releases to its `dispose`,
+/// and adds a `dispose` that releases them and then calls `super.dispose()`
+/// where the `State` has none. The fix adds code only.
+///
+/// The calls are those of every resource of the `State` that the rule
+/// reports and no suppression hides, in the order their fields are
+/// declared, and the fix of each violation in the `State` writes them all,
+/// in one edit: so the fixes of several violations make one `dispose`, and
+/// `assay fix` releases them all in one pass. A call that returns a future
+/// is handed to `unawaited`, with `dart:async` imported where it is not.
+///
+/// The fix is not available where the release cannot be added
+/// mechanically: where the release call of the resource cannot be decided,
+/// see [releaseOf], and where there is no place for it, see
+/// [disposePlaceIn], also where a name that the existing `dispose` declares
+/// hides the field, or that `dispose` assigns the field.
+const disposeOwnedResourcesFix = RuleFix(
+  description: "Release the State's resources in 'dispose'",
+  write: _write,
+  isAvailableAt: _isAvailableAt,
+);
+
+bool _isAvailableAt(FixSite site) => _releasesFor(site) != null;
+
+void _write(FixSite site, DartFileEditBuilder builder) {
+  final planned = _releasesFor(site);
+  if (planned == null) return;
+  final (place, releases) = planned;
+  final unawaited = releases.any((release) => release.returnsFuture)
+      ? _unawaitedIn(builder)
+      : null;
+  builder.addSimpleInsertion(
+    place.offset,
+    place.textFor([
+      for (final release in releases)
+        release.returnsFuture && unawaited != null
+            ? '$unawaited(${release.call});'
+            : '${release.call};',
+    ]),
+  );
+}
+
+/// The name under which `unawaited` of `dart:async` can be called in the
+/// file that [builder] edits, which imports it there where it is not.
+String _unawaitedIn(DartFileEditBuilder builder) {
+  final prefix = builder
+      .importLibraryElement(_dartAsync, showName: _unawaited)
+      .prefix;
+  return prefix == null ? _unawaited : '$prefix.$_unawaited';
+}
+
+final Uri _dartAsync = Uri.parse('dart:async');
+const _unawaited = 'unawaited';
+
+/// The place of the release calls in the `State` of the violation at
+/// [site], and the calls, in the order their fields are declared; `null`
+/// where the fix is not available for the violation.
+(DisposePlace, List<ResourceRelease>)? _releasesFor(FixSite site) {
+  final declaration = _fieldAt(site);
+  final node = declaration?.thisOrAncestorOfType<ClassDeclaration>();
+  if (declaration == null || node == null) return null;
+  final types = ResourceTypes(
+    site.parameters.valueOf(DisposeOwnedResources.extraDisposables),
+  );
+  final unreleased = unreleasedResourcesOf(node, types);
+  final place = disposePlaceIn(node, site.unit.content);
+  if (place == null ||
+      !unreleased.any((resource) => resource.declaration == declaration)) {
+    return null;
+  }
+  final suppressions = suppressionsOf(site.unit);
+  final releases = [
+    for (final resource in unreleased)
+      if (!place.hides(resource) && !_isSilenced(resource, site, suppressions))
+        ?releaseOf(resource, node, site.unit.libraryElement),
+  ];
+  return releases.any((release) => release.resource.declaration == declaration)
+      ? (place, releases)
+      : null;
+}
+
+/// The declaration of the field whose name is the text at [site], or
+/// `null` where the text there is no longer one.
+VariableDeclaration? _fieldAt(FixSite site) {
+  final node = site.unit.unit.nodeCovering(
+    offset: site.offset,
+    length: site.length,
+  );
+  return node is VariableDeclaration &&
+          node.name.offset == site.offset &&
+          node.name.length == site.length
+      ? node
+      : null;
+}
+
+/// Whether one of [suppressions] hides the violation at the field of
+/// [resource]: it names the rule, in either form, or is the blanket form.
+bool _isSilenced(
+  OwnedResource resource,
+  FixSite site,
+  List<Suppression> suppressions,
+) {
+  final line = site.unit.lineInfo
+      .getLocation(resource.declaration.name.offset)
+      .lineNumber;
+  return suppressions.any(
+    (suppression) =>
+        suppression.silencesRule(_rule, line: line) ||
+        suppression.silences(_blanketForm, line: line),
+  );
+}
+
+const _rule = 'dispose_owned_resources';
+const _blanketForm = 'type=lint';

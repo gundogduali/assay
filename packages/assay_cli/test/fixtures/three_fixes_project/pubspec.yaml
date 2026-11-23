@@ -1,0 +1,17 @@
+name: three_fixes_project
+description: >-
+  A fixture project that uses Flutter, through its stand-in package, with one
+  violation of each of the three rules that have a fix, which one run of the
+  fix command repairs.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    path: ../stand_in_packages/flutter
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

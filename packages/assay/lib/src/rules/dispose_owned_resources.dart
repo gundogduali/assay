@@ -1,13 +1,13 @@
 import 'package:analyzer/dart/ast/ast.dart';
-import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
-import 'package:analyzer/dart/element/element.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
+import 'package:assay/src/rule_core/rule_fix.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
-import 'package:assay/src/rules/flutter_types.dart';
+import 'package:assay/src/rules/dispose_owned_resources_fix.dart';
+import 'package:assay/src/rules/owned_resources.dart';
 import 'package:assay/src/rules/resource_types.dart';
 
 /// Reports each resource that a Flutter `State` creates and never releases.
@@ -33,6 +33,9 @@ import 'package:assay/src/rules/resource_types.dart';
 /// call on the `sink` of the field counts as well.
 ///
 /// Each violation covers the name of the field where it is declared.
+///
+/// Its fix adds the release calls to `dispose`, or adds a `dispose` that
+/// makes them, where they can be decided, see [disposeOwnedResourcesFix].
 final class DisposeOwnedResources extends Rule {
   /// Creates the rule.
   const DisposeOwnedResources();
@@ -68,6 +71,9 @@ final class DisposeOwnedResources extends Rule {
       "call its 'dispose', 'cancel' or 'close'.";
 
   @override
+  RuleFix get fix => disposeOwnedResourcesFix;
+
+  @override
   RuleParameterSchema get parameterSchema =>
       const RuleParameterSchema([extraDisposables]);
 
@@ -94,297 +100,9 @@ final class _StateClassVisitor extends RecursiveAstVisitor<void> {
 
   @override
   void visitClassDeclaration(ClassDeclaration node) {
-    final element = node.declaredFragment?.element;
-    if (element == null || !isOrExtendsFlutterClass(element, _stateClass)) {
-      return;
-    }
-    final resources = _resourcesOf(node);
-    if (resources.isEmpty) return;
-
-    node.accept(_CreationFinder(resources));
-    final releases = _ReleaseFinder(resources);
-    for (final method in _reachableFromDispose(node)) {
-      method.body.accept(releases);
-    }
     _unreleased.addAll([
-      for (final resource in resources.values)
-        if (resource.isCreated && !resource.isReleased) resource.declaration,
+      for (final resource in unreleasedResourcesOf(node, _types))
+        resource.declaration,
     ]);
   }
-
-  /// The fields of the class [node] that are resources: the fields of an
-  /// instance whose type has to be released.
-  Map<FieldElement, _Resource> _resourcesOf(ClassDeclaration node) {
-    final resources = <FieldElement, _Resource>{};
-    for (final member in node.body.members) {
-      if (member is! FieldDeclaration || member.isStatic) continue;
-      for (final variable in member.fields.variables) {
-        final field = variable.declaredFragment?.element;
-        if (field is! FieldElement) continue;
-        final releaseMethods = _types.releaseMethodsOf(field.type);
-        if (releaseMethods.isEmpty) continue;
-        resources[field] = _Resource(variable, releaseMethods);
-      }
-    }
-    return resources;
-  }
-
-  /// The `dispose` method of the class [node], with every method of the
-  /// class that it calls on the state itself, directly or through another
-  /// one of them. Empty when the class declares no `dispose`.
-  static List<MethodDeclaration> _reachableFromDispose(ClassDeclaration node) {
-    final methods = <Element, MethodDeclaration>{
-      for (final member in node.body.members)
-        if (member is MethodDeclaration && !member.isStatic)
-          ?member.declaredFragment?.element: member,
-    };
-    final reached = <MethodDeclaration>{
-      for (final method in methods.values)
-        if (_isDispose(method)) method,
-    };
-    final pending = reached.toList();
-    while (pending.isNotEmpty) {
-      final calls = _OwnCallCollector(methods);
-      pending.removeLast().body.accept(calls);
-      for (final called in calls.called) {
-        if (reached.add(called)) pending.add(called);
-      }
-    }
-    return reached.toList();
-  }
-
-  /// Whether [method] is the method named `dispose`, and no getter or
-  /// setter of that name.
-  static bool _isDispose(MethodDeclaration method) =>
-      method.name.lexeme == _dispose && !method.isGetter && !method.isSetter;
-
-  static const _stateClass = 'State';
-  static const _dispose = 'dispose';
-}
-
-/// One field that is a resource.
-final class _Resource {
-  _Resource(this.declaration, this.releaseMethods);
-
-  /// Where the field is declared.
-  final VariableDeclaration declaration;
-
-  /// The names of the methods that release it by its type.
-  final Set<String> releaseMethods;
-
-  /// Whether a call of a method named [name] on the field releases it: the
-  /// method is one that releases its type, or its name says release. Which
-  /// method the name stands for is not looked at; it may be one of a
-  /// subtype or of an extension.
-  bool isReleasedBy(String name) =>
-      releaseMethods.contains(name) || ResourceTypes.saysRelease(name);
-
-  /// Whether the class assigns a resource it creates to the field.
-  bool isCreated = false;
-
-  /// Whether the class releases the field, or hands it on, where it is
-  /// disposed.
-  bool isReleased = false;
-}
-
-/// The field that [expression] reads or names: a bare name, or a name on
-/// `this`, with or without parentheses and a null assertion. `null` when
-/// the expression is anything else.
-FieldElement? _fieldOf(Expression? expression) {
-  final Element? element;
-  switch (expression?.unParenthesized) {
-    case SimpleIdentifier(element: final named):
-      element = named;
-    case PropertyAccess(:final target?, :final propertyName)
-        when target.unParenthesized is ThisExpression:
-      element = propertyName.element;
-    case PostfixExpression(:final operand, :final operator)
-        when operator.type == TokenType.BANG:
-      return _fieldOf(operand);
-    default:
-      return null;
-  }
-  return switch (element?.baseElement) {
-    final FieldElement field => field,
-    PropertyAccessorElement(:final FieldElement variable) => variable,
-    _ => null,
-  };
-}
-
-/// Marks each resource that the class creates: a constructor call, or the
-/// `listen` call that gives a subscription, is assigned to its field, in the
-/// declaration of the field, in an initializer of a constructor or in an
-/// assignment anywhere in the class.
-final class _CreationFinder extends RecursiveAstVisitor<void> {
-  _CreationFinder(this._resources);
-
-  final Map<FieldElement, _Resource> _resources;
-
-  @override
-  void visitVariableDeclaration(VariableDeclaration node) {
-    final field = node.declaredFragment?.element;
-    _assigned(field is FieldElement ? field : null, node.initializer);
-    super.visitVariableDeclaration(node);
-  }
-
-  @override
-  void visitConstructorFieldInitializer(ConstructorFieldInitializer node) {
-    final field = node.fieldName.element;
-    _assigned(field is FieldElement ? field : null, node.expression);
-    super.visitConstructorFieldInitializer(node);
-  }
-
-  @override
-  void visitAssignmentExpression(AssignmentExpression node) {
-    final written = node.writeElement?.baseElement;
-    _assigned(switch (written) {
-      final FieldElement field => field,
-      PropertyAccessorElement(:final FieldElement variable) => variable,
-      _ => null,
-    }, node.rightHandSide);
-    super.visitAssignmentExpression(node);
-  }
-
-  void _assigned(FieldElement? field, Expression? value) {
-    final resource = _resources[field];
-    if (resource != null && value != null && _creates(value)) {
-      resource.isCreated = true;
-    }
-  }
-
-  /// Whether [value] is, or can be, a resource that is created right there:
-  /// a constructor call, also one written as a dot shorthand, the `listen`
-  /// call that gives a subscription, a cascade on one of them, or a `??` or
-  /// a conditional expression with one of them among its operands.
-  static bool _creates(Expression value) => switch (value.unParenthesized) {
-    InstanceCreationExpression() || DotShorthandConstructorInvocation() => true,
-    MethodInvocation(:final methodName, :final staticType) =>
-      methodName.name == _listen && ResourceTypes.isSubscription(staticType),
-    CascadeExpression(:final target) => _creates(target),
-    AsExpression(:final expression) => _creates(expression),
-    ConditionalExpression(:final thenExpression, :final elseExpression) =>
-      _creates(thenExpression) || _creates(elseExpression),
-    BinaryExpression(:final leftOperand, :final operator, :final rightOperand)
-        when operator.type == TokenType.QUESTION_QUESTION =>
-      _creates(leftOperand) || _creates(rightOperand),
-    _ => false,
-  };
-
-  static const _listen = 'listen';
-}
-
-/// Collects the methods of a class that a body calls on the state itself:
-/// with no target, or on `this`.
-final class _OwnCallCollector extends RecursiveAstVisitor<void> {
-  _OwnCallCollector(this._methods);
-
-  /// The methods the class declares, by their elements.
-  final Map<Element, MethodDeclaration> _methods;
-
-  /// The methods that are called.
-  final Set<MethodDeclaration> called = {};
-
-  @override
-  void visitMethodInvocation(MethodInvocation node) {
-    super.visitMethodInvocation(node);
-    final target = node.realTarget?.unParenthesized;
-    if (target != null && target is! ThisExpression) return;
-    final method = _methods[node.methodName.element?.baseElement];
-    if (method != null) called.add(method);
-  }
-}
-
-/// Marks each resource that a body releases or hands on.
-///
-/// The body releases a resource when it calls a method that releases it on
-/// the field, also with `?.`, with `!` or in a cascade, or tears that
-/// method off: the release method of its type, or any method whose name
-/// says release. The same call on the `sink` of the field releases it too.
-/// It hands a resource on when the field is an argument of a
-/// call, an element of a list or a set, the value a local variable starts
-/// with, or the value an if-case matches: what happens to the resource then
-/// is not followed, and the resource counts as released.
-final class _ReleaseFinder extends RecursiveAstVisitor<void> {
-  _ReleaseFinder(this._resources);
-
-  final Map<FieldElement, _Resource> _resources;
-
-  @override
-  void visitMethodInvocation(MethodInvocation node) {
-    _releasedBy(node.realTarget, node.methodName);
-    super.visitMethodInvocation(node);
-  }
-
-  @override
-  void visitPrefixedIdentifier(PrefixedIdentifier node) {
-    _releasedBy(node.prefix, node.identifier);
-    super.visitPrefixedIdentifier(node);
-  }
-
-  @override
-  void visitPropertyAccess(PropertyAccess node) {
-    _releasedBy(node.realTarget, node.propertyName);
-    super.visitPropertyAccess(node);
-  }
-
-  @override
-  void visitArgumentList(ArgumentList node) {
-    for (final argument in node.arguments) {
-      _handedOn(argument.argumentExpression);
-    }
-    super.visitArgumentList(node);
-  }
-
-  @override
-  void visitListLiteral(ListLiteral node) {
-    node.elements.whereType<Expression>().forEach(_handedOn);
-    super.visitListLiteral(node);
-  }
-
-  @override
-  void visitSetOrMapLiteral(SetOrMapLiteral node) {
-    node.elements.whereType<Expression>().forEach(_handedOn);
-    super.visitSetOrMapLiteral(node);
-  }
-
-  @override
-  void visitVariableDeclaration(VariableDeclaration node) {
-    _handedOn(node.initializer);
-    super.visitVariableDeclaration(node);
-  }
-
-  @override
-  void visitIfStatement(IfStatement node) {
-    if (node.caseClause != null) _handedOn(node.expression);
-    super.visitIfStatement(node);
-  }
-
-  /// Notes that the member named [member] is called on, or torn off from,
-  /// [target]: a resource, or the sink of one.
-  void _releasedBy(Expression? target, SimpleIdentifier member) {
-    final resource =
-        _resources[_fieldOf(target)] ?? _resources[_fieldOf(_ofSink(target))];
-    if (resource != null && resource.isReleasedBy(member.name)) {
-      resource.isReleased = true;
-    }
-  }
-
-  /// What [target] reads the `sink` of, as in `changes.sink`: a stream
-  /// controller is closed by closing its sink. `null` when [target] reads
-  /// no `sink`.
-  static Expression? _ofSink(Expression? target) =>
-      switch (target?.unParenthesized) {
-        PrefixedIdentifier(:final prefix, :final identifier)
-            when identifier.name == _sink =>
-          prefix,
-        PropertyAccess(:final realTarget, :final propertyName)
-            when propertyName.name == _sink =>
-          realTarget,
-        _ => null,
-      };
-
-  static const _sink = 'sink';
-
-  void _handedOn(Expression? value) =>
-      _resources[_fieldOf(value)]?.isReleased = true;
 }

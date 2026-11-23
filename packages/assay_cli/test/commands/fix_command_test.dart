@@ -220,6 +220,69 @@ Dry run  Would fix 1 violation in 1 file. Nothing was written.
     });
   });
 
+  group('fix, on a fixture project with one violation of each of the three '
+      'rules that have a fix,', () {
+    late String root;
+
+    setUp(() async {
+      root = await copyOfFixture('three_fixes_project');
+    });
+
+    test('repairs all three in one run, changes nothing else, and check '
+        'reports nothing afterwards', () async {
+      final run = await _run(['fix'], root);
+
+      expect(run.exitCode, 0);
+      expect(run.out, endsWith('Done  Fixed 3 violations in 1 file.\n'));
+      expect(run.err, isEmpty);
+      expect(_filesOf(root)['lib/search.dart'], _searchFixed);
+
+      final check = await _run(['check', '--reporter', 'json'], root);
+      final result = jsonDecode(check.out) as Map<String, Object?>;
+      expect(result['compileErrors'], isEmpty);
+      expect(result['violations'], isEmpty);
+      expect(check.exitCode, 0);
+
+      final again = await _run(['fix'], root);
+      expect(again.out, endsWith('Done  Nothing was fixed.\n'));
+    });
+
+    test('with --rule dispose_owned_resources --dry-run prints the dispose '
+        'it would add and writes nothing', () async {
+      final before = _filesOf(root);
+
+      final run = await _run([
+        'fix',
+        '--rule',
+        'dispose_owned_resources',
+        '--dry-run',
+      ], root);
+
+      expect(run.exitCode, 0);
+      expect(
+        run.out,
+        endsWith('''
+
+lib/search.dart                          [1 to fix]
+  + 13:9  dispose_owned_resources: Release the State's resources in 'dispose'
+      - 14 |   int _searches = 0;
+      + 14 |   int _searches = 0;
+      + 15 |
+      + 16 |   @override
+      + 17 |   void dispose() {
+      + 18 |     _query.dispose();
+      + 19 |     super.dispose();
+      + 20 |   }
+
+Dry run  Would fix 1 violation in 1 file. Nothing was written.
+'''),
+      );
+      expect(run.err, isEmpty);
+      expect(widestLine(run.out), lessThanOrEqualTo(80));
+      expect(_filesOf(root), before);
+    });
+  });
+
   group('fix', () {
     test('ends with a usage error on a rule that has no fix, and on a name '
         'of no rule, and names the rules that have one', () async {
@@ -238,7 +301,7 @@ Dry run  Would fix 1 violation in 1 file. Nothing was written.
           run.err,
           startsWith(
             '$says The rules with a fix are: no_commented_out_code, '
-            'setstate_after_await.\n',
+            'setstate_after_await, dispose_owned_resources.\n',
           ),
         );
         expect(run.out, isEmpty);
@@ -288,3 +351,50 @@ Future<_Run> _run(List<String> arguments, String workingDirectory) async {
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
 }
+
+/// The source of the fixture `three_fixes_project` once `assay fix` has
+/// repaired it.
+const _searchFixed = r'''
+import 'package:flutter/widgets.dart';
+
+/// A field to search in, and how often it was searched.
+class Search extends StatefulWidget {
+  /// Creates the search field.
+  const Search({super.key});
+
+  @override
+  State<Search> createState() => _SearchState();
+}
+
+class _SearchState extends State<Search> {
+  final _query = TextEditingController();
+  int _searches = 0;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    setState(() {
+      _searches += 1;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      GestureDetector(onTap: _search, child: Text('$_searches ${_query.text}'));
+}
+
+/// How many searches [counts] add up to.
+int total(List<int> counts) {
+  var sum = 0;
+  for (final count in counts) {
+    sum += count;
+  }
+  return sum;
+}
+''';

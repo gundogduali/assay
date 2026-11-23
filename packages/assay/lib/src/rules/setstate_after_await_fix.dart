@@ -1,8 +1,8 @@
 import 'package:analysis_server_plugin/edit/change_builder/change_builder.dart';
 import 'package:analyzer/dart/ast/ast.dart';
-import 'package:analyzer/dart/ast/token.dart';
 import 'package:assay/src/rule_core/rule_fix.dart';
 import 'package:assay/src/rules/mounted_check_place.dart';
+import 'package:assay/src/rules/source_lines.dart';
 
 /// The fix of `setstate_after_await`: it adds `if (!mounted) return;`
 /// directly before the statement that holds the `setState` call, so that
@@ -41,33 +41,12 @@ const _check = 'if (!mounted) return;';
 /// suppression among them, stays with it. A statement that follows other
 /// code on its line gets the check on that line, directly before it.
 (int, String) _insertion(Statement statement, String text) {
-  final lineStart = _lineStartAt(text, statement.offset);
+  final lineStart = lineStartAt(text, statement.offset);
   final indentation = text.substring(lineStart, statement.offset);
   if (indentation.trim().isNotEmpty) return (statement.offset, '$_check ');
   final lineBreak = lineStart > 1 && text[lineStart - 2] == '\r'
       ? '\r\n'
       : '\n';
-  final at = _commentsStartOf(statement, text) ?? statement.offset;
-  return (_lineStartAt(text, at), '$indentation$_check$lineBreak');
+  final at = ownLineCommentsStartOf(statement, text) ?? statement.offset;
+  return (lineStartAt(text, at), '$indentation$_check$lineBreak');
 }
-
-/// Where the first of the comments before [statement] in [text] starts
-/// that begins its line, or `null` where none does. A comment at the end
-/// of the line of the code before the statement is that code's.
-int? _commentsStartOf(Statement statement, String text) {
-  for (
-    Token? comment = statement.beginToken.precedingComments;
-    comment != null && comment.offset < statement.offset;
-    comment = comment.next
-  ) {
-    final lineStart = _lineStartAt(text, comment.offset);
-    if (text.substring(lineStart, comment.offset).trim().isEmpty) {
-      return comment.offset;
-    }
-  }
-  return null;
-}
-
-/// Where the line of [text] starts that [offset] is on.
-int _lineStartAt(String text, int offset) =>
-    offset == 0 ? 0 : text.lastIndexOf('\n', offset - 1) + 1;

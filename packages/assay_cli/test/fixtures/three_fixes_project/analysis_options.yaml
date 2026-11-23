@@ -1,0 +1,4 @@
+# This fixture adopts the recommended preset, which holds the three rules
+# that have a fix, through its development variant, which loads assay's
+# plugin by path.
+include: ../../../../../development_variants/recommended.yaml
