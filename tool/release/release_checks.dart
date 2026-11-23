@@ -47,6 +47,13 @@ final class Repository {
   /// The text of [file], or null where it is not text.
   String? textAt(String file) => _texts[file];
 
+  /// The content of [file]: its text, or where it is not text its bytes,
+  /// each read as one character.
+  Content contentAt(String file) => switch (_texts[file]) {
+    final text? => (text: text, isText: true),
+    null => (text: bytesOf(root, file), isText: false),
+  };
+
   Map<Object?, Object?> pubspec(String package) =>
       pubspecOf(root, 'packages/$package');
 }
@@ -228,7 +235,11 @@ Outcome provenance(Repository repository, String? terms) {
     name,
     [
       for (final file in repository.files)
-        for (final naming in namingsIn(file, repository.textAt(file), patterns))
+        for (final naming in namingsIn(
+          file,
+          repository.contentAt(file),
+          patterns,
+        ))
           describeNaming(naming),
     ],
     note:

@@ -43,6 +43,28 @@ void main() {
       expect(patternOfTerm('qzx').hasMatch('a qzx_lints b'), isTrue);
       expect(patternOfTerm('qzx').hasMatch('aqzxb'), isFalse);
     });
+
+    test('are found in camelCase, before and after a digit and before a '
+        'word in capitals, and not within a word written in one case', () {
+      final pattern = patternOfTerm('Frobnicate Widgets');
+      final short = patternOfTerm('qzx');
+
+      for (final text in [
+        'class FrobnicateWidgetsRule {}',
+        'final frobnicateWidgetsConfig = 1;',
+        'myFrobnicateWidgets',
+        'frobnicate_widgets2',
+        'FROBNICATEWIDGETSConfig',
+      ]) {
+        expect(pattern.hasMatch(text), isTrue, reason: text);
+      }
+      for (final text in ['qzxConfig', 'QzxRule', 'qzx2', '2qzx', 'aQzx']) {
+        expect(short.hasMatch(text), isTrue, reason: text);
+      }
+      for (final text in ['qzxa', 'QZXA', 'Aqzx', 'aqzx', 'QZXa']) {
+        expect(short.hasMatch(text), isFalse, reason: text);
+      }
+    });
   });
 
   group('the provenance check, in a repository', () {
@@ -76,6 +98,7 @@ void main() {
         'lib/ported.dart': '// A port\n// of frobnicate_widgets.\n',
         'notes/qzx.md': 'nothing\n',
         'lib/src/frobnicate_widgets_rules.dart': '\n',
+        'assets/image.png': '\x89PNG\x00\x00 QZX \x00',
         '.gitignore': 'ignored/\n',
         'ignored/qzx.txt': 'qzx\n',
       });
@@ -84,6 +107,7 @@ void main() {
 
       expect(outcome.verdict, Verdict.failed);
       expect(outcome.lines, [
+        'the bytes of assets/image.png hold name 2',
         'lib/ported.dart:2 holds name 1',
         'the path `lib/src/…_rules.dart` holds name 1',
         'the path `notes/….md` holds name 2',
