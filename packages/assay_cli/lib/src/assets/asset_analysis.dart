@@ -47,9 +47,10 @@ final class AssetFacts {
   Future<AssetReferences> references() => _references ??= _read();
 
   /// How many Dart files were read for [references]: none when no check
-  /// asked for them.
-  Future<int> filesRead() async =>
-      _references == null ? 0 : (await references()).filesRead;
+  /// asked for them, and none when the reading failed, which the check
+  /// that asked for them reports as failed.
+  int get filesRead => _filesRead;
+  int _filesRead = 0;
 
   /// How long the reading of the Dart files took.
   Duration get readingTook => _reading.elapsed;
@@ -57,7 +58,9 @@ final class AssetFacts {
   Future<AssetReferences> _read() async {
     _reading.start();
     try {
-      return await AssetReferences.read(_project, inventory);
+      final references = await AssetReferences.read(_project, inventory);
+      _filesRead = references.filesRead;
+      return references;
     } finally {
       _reading.stop();
     }

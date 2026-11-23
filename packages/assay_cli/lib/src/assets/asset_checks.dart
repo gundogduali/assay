@@ -119,10 +119,7 @@ final class _Ran {
 
   /// The result of the run, made under [configuration], with the time
   /// [watch] has run when the result is made as the time of the run.
-  Future<AssayResult> resultOf(
-    ResultConfiguration configuration,
-    Stopwatch watch,
-  ) async {
+  AssayResult resultOf(ResultConfiguration configuration, Stopwatch watch) {
     final assets = _facts.inventory.assets;
     final placesOfResults = {for (final (_, finding) in _found) finding.path};
     final files = [
@@ -132,7 +129,6 @@ final class _Ran {
             ResultFile(path: path, status: FileStatus.judged),
     ];
     final violations = _violations();
-    final filesRead = await _facts.filesRead();
     return AssayResult(
       command: AssetChecks.command,
       scope: ResultScope.project,
@@ -145,7 +141,7 @@ final class _Ran {
       assets: AssetReport(
         checks: _outcomes,
         assetsDeclared: assets.length,
-        filesRead: filesRead,
+        filesRead: _facts.filesRead,
         passTook: _facts.readingTook,
         took: watch.elapsed,
       ),
