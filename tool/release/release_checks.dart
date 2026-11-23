@@ -178,7 +178,7 @@ Outcome variantsUnpublished(Repository repository) =>
         ...variantProblems(
           package,
           files,
-          (file) => file.endsWith('.yaml')
+          (file) => isYamlFile(file)
               ? yamlOf(repository.root, 'packages/$package/$file')
               : null,
         ),

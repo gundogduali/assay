@@ -125,19 +125,25 @@ List<String> lintsPackageProblems({
 
 /// What [package] would publish of [files] that it must not: anything
 /// but [filesOfEveryPackage] and the files below its own directories of
-/// code, each named with what it is where that is known. That the files
-/// every package carries are among them is [carriedFilesProblems]'s
+/// code, and anywhere a test, a fixture, a development variant or a part
+/// of the corpus, each named with what it is where that is known. That the
+/// files every package carries are among them is [carriedFilesProblems]'s
 /// part.
 List<String> leakProblems(String package, List<String> files) {
   final directories = _publishedDirectories[package] ?? const [];
   return [
     for (final file in files)
-      if (!filesOfEveryPackage.contains(file) &&
-          !directories.any((directory) => file.startsWith('$directory/')) &&
-          !(package == 'assay_lints' && _isPresetFile(file)))
+      if (_kindOf(file).isNotEmpty ||
+          (!filesOfEveryPackage.contains(file) &&
+              !directories.any((directory) => file.startsWith('$directory/')) &&
+              !(package == 'assay_lints' && _isPresetFile(file))))
         '$package would publish `$file`${_kindOf(file)}.',
   ];
 }
+
+/// Whether [file] is a YAML file, which an options file is, by its
+/// extension: `.yaml` or `.yml`.
+bool isYamlFile(String file) => file.endsWith('.yaml') || file.endsWith('.yml');
 
 bool _isPresetFile(String file) =>
     presetNames.any((name) => file == 'lib/$name.yaml');
@@ -147,7 +153,9 @@ bool _isPresetFile(String file) =>
 String _kindOf(String file) {
   final segments = file.split('/');
   if (segments.contains('fixtures')) return ', a fixture';
-  if (segments.first == 'test') return ', a test';
+  if (segments.first == 'test' || segments.last.endsWith('_test.dart')) {
+    return ', a test';
+  }
   if (segments.contains('development_variants')) {
     return ', a development variant';
   }
