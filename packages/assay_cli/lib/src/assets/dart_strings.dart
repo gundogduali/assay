@@ -3,7 +3,9 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:assay_cli/src/cross_file/localization_notes.dart';
 import 'package:meta/meta.dart';
+import 'package:path/path.dart' as p;
 
 /// A text that Dart source builds and that can name an asset: its constant
 /// parts, with a part that is not constant between each two of them. A
@@ -232,6 +234,17 @@ final class _Collector extends RecursiveAstVisitor<void> {
       _add(textShapeOf(node));
     }
     super.visitBinaryExpression(node);
+  }
+
+  /// A widget `EasyLocalization` whose `path` is a constant names every
+  /// file in that directory: easy_localization loads its translation
+  /// files from there by the name of each locale.
+  @override
+  void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    if (easyLocalizationPathOf(node) case final path?) {
+      _add(['${p.posix.normalize(path)}/', '']);
+    }
+    super.visitInstanceCreationExpression(node);
   }
 
   @override

@@ -276,7 +276,6 @@ void main() {
           contains(
             'Asset checks  [3 on * 0 off]\n'
             '  + unused_assets\n'
-            '      exclude: ["assets/translations/**"]\n'
             '  + oversized_assets\n'
             '      max_kb: {"1.0x":1,"2.0x":1000,"3.0x":1500}\n'
             '  + missing_asset_variants\n',

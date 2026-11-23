@@ -5,6 +5,7 @@ library;
 import 'dart:convert';
 
 import 'package:assay_cli/assay_cli.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/fixtures.dart';
@@ -159,6 +160,37 @@ void main() {
       }
     });
 
+    test('counts the translation files of easy_localization as named by '
+        'the constant path its widget is given, and not those of another '
+        'directory', () async {
+      final result = await _assets({
+        'pubspec.yaml':
+            'name: temporary_project\npublish_to: none\nflutter:\n'
+            '  assets:\n    - assets/translations/\n    - assets/other/\n',
+        '.dart_tool/package_config.json': _packageConfigWith([
+          'easy_localization',
+          'flutter',
+        ]),
+        'assets/translations/en.json': '{}',
+        'assets/translations/de.json': '{}',
+        'assets/other/old.json': '{}',
+        'lib/main.dart': '''
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/widgets.dart';
+
+void main() => runApp(
+  EasyLocalization(
+    supportedLocales: const [Locale('en'), Locale('de')],
+    path: 'assets/translations/',
+    child: const Text('home'),
+  ),
+);
+''',
+      });
+
+      expect(_unusedIn(result), {'assets/other/old.json'});
+    });
+
     test('reports nothing, with no error, in a package that declares no '
         'asset', () async {
       final result = await _assets({
@@ -311,6 +343,40 @@ Future<Map<String, Object?>> _assets(Map<String, String> files) async {
   expect(exitCode, 0, reason: '$err');
   return jsonObject(jsonDecode('$out'));
 }
+
+/// The package configuration of a temporary project with the stand-in
+/// packages named [standIns] and `assay_lints` among its packages.
+String _packageConfigWith(List<String> standIns) => jsonEncode({
+  'configVersion': 2,
+  'packages': [
+    for (final (name, root) in [
+      ('assay_lints', presetPackageRoot()),
+      for (final standIn in standIns)
+        (
+          standIn,
+          p.join(
+            packageRoot(),
+            'test',
+            'fixtures',
+            'stand_in_packages',
+            standIn,
+          ),
+        ),
+    ])
+      {
+        'name': name,
+        'rootUri': '${p.toUri(root)}',
+        'packageUri': 'lib/',
+        'languageVersion': '3.11',
+      },
+    {
+      'name': 'temporary_project',
+      'rootUri': '../',
+      'packageUri': 'lib/',
+      'languageVersion': '3.11',
+    },
+  ],
+});
 
 /// The files that `unused_assets` reports in [result].
 Set<String> _unusedIn(Map<String, Object?> result) => {

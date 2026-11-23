@@ -279,6 +279,13 @@ bool _isOfEasyLocalization(Element? element) =>
     element?.library?.uri.toString().startsWith('package:easy_localization/') ??
     false;
 
+/// The directory of the translation files that [node] gives
+/// easy_localization, relative to the root of the package, where it
+/// creates a widget `EasyLocalization` whose `path` is a constant; `null`
+/// for any other. The asset checks take the files in it as named.
+String? easyLocalizationPathOf(InstanceCreationExpression node) =>
+    _setupOf(node)?.path;
+
 /// The setup of easy_localization that [node] creates, or `null` where it
 /// creates no widget `EasyLocalization`.
 TranslationSetupFact? _setupOf(InstanceCreationExpression node) {
