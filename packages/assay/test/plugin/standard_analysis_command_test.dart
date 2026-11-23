@@ -15,12 +15,36 @@ import 'package:test/test.dart';
 
 import '../support/workspace.dart';
 
+/// The fixture projects of the tests, each of which the standard analysis
+/// command judges once.
+const _fixtures = [
+  'blocking_project',
+  'advisory_project',
+  'suppressed_project',
+  'justification_project',
+];
+
 void main() {
+  // The analysis server compiles the plugin anew for each project it sees
+  // first, and again once the plugin changed, which takes ten seconds and
+  // more. The fixtures are judged side by side once the tests of this file
+  // begin, so that those compiles do not wait for one another, and each
+  // test reads what the command gave in its fixture.
+  final analyses = <String, Future<_Run>>{};
+  setUpAll(() {
+    for (final fixture in _fixtures) {
+      // A run that fails fails the test that reads it, and only that one.
+      analyses[fixture] = _analyze(fixture)..ignore();
+    }
+  });
+  Future<_Run> analyzed(String fixture) =>
+      analyses[fixture] ?? fail('$fixture is not among the fixtures.');
+
   group('the standard analysis command, on a fixture project that adopts the '
       'core preset through its development variant,', () {
     test('shows a violation of a blocking rule under the rule name at '
         'warning severity, and fails', () async {
-      final run = await _analyze('blocking_project');
+      final run = await analyzed('blocking_project');
 
       expect(run.diagnostics, [
         const _Diagnostic(
@@ -49,7 +73,7 @@ void main() {
       'fixture plugin and its rule in its own options file,', () {
     test('shows a violation of an advisory rule at info severity, and '
         'passes', () async {
-      final run = await _analyze('advisory_project');
+      final run = await analyzed('advisory_project');
 
       expect(run.diagnostics, [
         const _Diagnostic(
@@ -81,7 +105,7 @@ void main() {
         '`type=warning`, not `type=hint`, not the name with the prefix of '
         'another plugin, not on a line the suppression does not apply '
         'to', () async {
-      final run = await _analyze('suppressed_project');
+      final run = await analyzed('suppressed_project');
 
       expect(run.diagnostics.map((diagnostic) => diagnostic.place), [
         'avoid_non_null_assertion lib/for_file_by_other_forms.dart:4:35',
@@ -106,7 +130,7 @@ void main() {
     test('honours a suppression of the rule for the whole file, one for one '
         'location with the prefix and one without it, and a blanket form, '
         'and reports only the file that has none', () async {
-      final run = await _analyze('justification_project');
+      final run = await analyzed('justification_project');
 
       expect(run.diagnostics, [
         const _Diagnostic(
