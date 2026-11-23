@@ -1,4 +1,5 @@
 import 'package:analysis_server_plugin/edit/change_builder/change_builder.dart';
+import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/source/source_range.dart';
 import 'package:assay/src/rule_core/rule_fix.dart';
 
@@ -6,10 +7,41 @@ import 'package:assay/src/rule_core/rule_fix.dart';
 /// covers, and nothing else; see [deletedRange]. Where the code on the two
 /// sides of the comment would join into one token, it writes one space in
 /// its place; see [_wouldJoin].
+///
+/// The fix is not available where the comment stands in a block that
+/// holds no statement and that a lint the presets switch on reports once
+/// it is empty, see [_leavesReportedEmptyBlock]: deleting a comment must
+/// not make a violation of another rule.
 const noCommentedOutCodeFix = RuleFix(
   description: 'Delete the commented-out code',
   write: _delete,
+  isAvailableAt: _isAvailableAt,
 );
+
+bool _isAvailableAt(FixSite site) => !_leavesReportedEmptyBlock(site);
+
+/// Whether the comment at [site] stands in a block that holds no statement
+/// and that an SDK lint the presets switch on reports where it holds no
+/// comment either: the body of a catch clause, which `empty_catches`
+/// reports unless its exception parameter is `_`, and the body of a
+/// constructor, which `empty_constructor_bodies` reports. Whether another
+/// comment would stay in the block is not looked at: the fixes of every
+/// violation in it are applied in one pass.
+bool _leavesReportedEmptyBlock(FixSite site) {
+  final block = site.unit.unit.nodeCovering(
+    offset: site.offset,
+    length: site.length,
+  );
+  if (block is! Block || block.statements.isNotEmpty) return false;
+  return switch (block.parent) {
+    CatchClause(:final body, :final exceptionParameter) =>
+      body == block && exceptionParameter?.name.lexeme != _wildcard,
+    BlockFunctionBody(parent: ConstructorDeclaration()) => true,
+    _ => false,
+  };
+}
+
+const _wildcard = '_';
 
 void _delete(FixSite site, DartFileEditBuilder builder) {
   if (deletedRange(site) case final range?) {

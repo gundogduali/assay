@@ -266,4 +266,53 @@ void stop() {}
       );
     });
   });
+
+  group('the fix of no_commented_out_code is not offered in the analyzer '
+      'host', () {
+    test('for a comment in a catch clause that holds no statement, which '
+        'empty_catches would report once the comment is gone', () async {
+      expect(await fixed(_emptiedCatch), isNull);
+      expect(await fixed(_emptiedCatchOfAType), isNull);
+    });
+
+    test('for a comment in a constructor body that holds no statement, '
+        'which empty_constructor_bodies would report once the comment is '
+        'gone', () async {
+      expect(await fixed(_emptiedConstructor), isNull);
+    });
+  });
 }
+
+/// A catch clause whose only content is commented-out code.
+const _emptiedCatch = '''
+void run() {
+  try {
+    run();
+  } catch (e) {
+    // print(e);
+  }
+}
+''';
+
+/// A catch clause of a type, with no exception parameter, whose only
+/// content is commented-out code.
+const _emptiedCatchOfAType = '''
+void run() {
+  try {
+    run();
+  } on Exception {
+    /* run(); */
+  }
+}
+''';
+
+/// A constructor whose body holds only commented-out code.
+const _emptiedConstructor = '''
+class Store {
+  Store() {
+    // load();
+  }
+
+  void load() {}
+}
+''';

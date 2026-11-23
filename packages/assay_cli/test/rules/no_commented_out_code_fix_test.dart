@@ -14,6 +14,19 @@ void main() {
   /// [source] as `assay fix` leaves it.
   Future<String> fixed(String source) => fixedSource(rule, source);
 
+  /// Asserts that the fix is available for none of the violations in
+  /// [source], of which there is at least one, and that `assay fix` leaves
+  /// it as it is.
+  Future<void> expectNoFix(String source) async {
+    final violations = await violationsOf(rule, source);
+    expect(violations, isNotEmpty);
+    expect(
+      violations.map((violation) => violation.fixAvailable),
+      everyElement(isFalse),
+    );
+    expect(await fixed(source), source);
+  }
+
   group("the fix of no_commented_out_code in assay's engine", () {
     test('deletes a run of comment lines with their line breaks, and leaves '
         'no blank line where they stood', () async {
@@ -253,4 +266,52 @@ void stop() {}
       );
     });
   });
+
+  group('the fix of no_commented_out_code is not available', () {
+    test('for a comment in a catch clause that holds no statement, which '
+        'empty_catches would report once the comment is gone', () async {
+      await expectNoFix(_emptiedCatch);
+      await expectNoFix(_emptiedCatchOfAType);
+    });
+
+    test('for a comment in a constructor body that holds no statement, '
+        'which empty_constructor_bodies would report once the comment is '
+        'gone', () async {
+      await expectNoFix(_emptiedConstructor);
+    });
+  });
 }
+
+/// A catch clause whose only content is commented-out code.
+const _emptiedCatch = '''
+void run() {
+  try {
+    run();
+  } catch (e) {
+    // print(e);
+  }
+}
+''';
+
+/// A catch clause of a type, with no exception parameter, whose only
+/// content is commented-out code.
+const _emptiedCatchOfAType = '''
+void run() {
+  try {
+    run();
+  } on Exception {
+    /* run(); */
+  }
+}
+''';
+
+/// A constructor whose body holds only commented-out code.
+const _emptiedConstructor = '''
+class Store {
+  Store() {
+    // load();
+  }
+
+  void load() {}
+}
+''';
