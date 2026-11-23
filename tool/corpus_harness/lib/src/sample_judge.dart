@@ -56,6 +56,10 @@ Configuration measurementConfiguration(
         ),
       ),
   ],
+  assetChecks: [
+    for (final check in AssetCheck.values)
+      AssetCheckConfiguration.byDefault(check),
+  ],
   errors: const [],
 );
 

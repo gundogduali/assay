@@ -10,6 +10,7 @@ library;
 // file: the one type of it that a fix is given.
 export 'package:analysis_server_plugin/edit/change_builder/change_builder.dart'
     show DartFileEditBuilder;
+export 'src/configuration/asset_check.dart';
 export 'src/configuration/configuration.dart';
 export 'src/configuration/configuration_error.dart';
 export 'src/configuration/configuration_reader.dart';
@@ -27,6 +28,7 @@ export 'src/metrics/nesting_depth.dart';
 export 'src/metrics/parameter_count.dart';
 export 'src/rule_core/documentation.dart';
 export 'src/rule_core/fix_edits.dart';
+export 'src/rule_core/resolution_limits.dart';
 export 'src/rule_core/resolved_unit.dart';
 export 'src/rule_core/rule.dart';
 export 'src/rule_core/rule_fix.dart';

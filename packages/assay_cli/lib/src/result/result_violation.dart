@@ -12,7 +12,11 @@ enum ViolationSource {
   sdk('sdk'),
 
   /// A cross-file check.
-  crossFile('cross_file');
+  crossFile('cross_file'),
+
+  /// An asset check, which reports and never judges: its results enter
+  /// neither the gate nor the baseline.
+  assets('assets');
 
   const ViolationSource(this.key);
 
@@ -80,6 +84,14 @@ final class ResultViolation {
 
   /// Whether a fix removes the violation.
   final bool fixAvailable;
+
+  /// Whether the violation is of its file as a whole, a file that is not
+  /// Dart source and has no line: a result of an asset check, at an image
+  /// or another declared asset. Its [range] is then the empty one at the
+  /// start of the file, which stands for the file as a whole, and a
+  /// reporter shows no line of it where its format has a place without
+  /// one.
+  bool get isOfWholeFile => source == ViolationSource.assets;
 
   /// The [message] and, on a line below it, the [howToFix] text, where the
   /// violation has one: what a reporter writes of the violation where its

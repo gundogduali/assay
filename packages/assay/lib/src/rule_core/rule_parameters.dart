@@ -1,4 +1,8 @@
+import 'package:assay/src/rule_core/limit.dart';
+import 'package:assay/src/rule_core/resolution_limits.dart';
 import 'package:meta/meta.dart';
+
+export 'package:assay/src/rule_core/limit.dart';
 
 /// One rule parameter in a rule's schema: its name, the kind of value it
 /// takes and the value it has when a project does not choose one.
@@ -26,6 +30,19 @@ sealed class RuleParameter<T extends Object> {
   /// The typed value of [raw], or `null` when [raw] is not a value this rule
   /// parameter takes.
   T? parse(Object? raw);
+
+  /// The value in effect when an options file writes [written] over the
+  /// first argument, the value in effect before it: the default, or what
+  /// the files before it set. A written value takes the place of the earlier
+  /// one as a whole, unless the kind lays it over the earlier one part by
+  /// part.
+  T over(T _, T written) => written;
+
+  /// The parts of the value given by their names, each as an options file
+  /// writes it, where the kind lays a written value over the earlier one part by
+  /// part; `null` where a written value takes the place of the earlier one
+  /// as a whole.
+  Map<String, Object>? partsOf(T _) => null;
 }
 
 /// A rule parameter that is either `true` or `false`.
@@ -69,6 +86,37 @@ final class StringMapRuleParameter extends RuleParameter<Map<String, String>> {
   }
 }
 
+/// A rule parameter that is a whole number above zero for each of some
+/// resolutions, such as the largest size of an image by the resolution it
+/// is made for.
+///
+/// A written map is laid over the one in effect before it, resolution by
+/// resolution: the resolutions it names take its numbers, and the others
+/// keep theirs, so `{3.0x: 2000}` over the default changes only 3.0x.
+final class ResolutionLimitsRuleParameter
+    extends RuleParameter<ResolutionLimits> {
+  /// Creates a rule parameter of a whole number for each resolution.
+  const ResolutionLimitsRuleParameter({
+    required super.name,
+    required super.defaultValue,
+    required super.description,
+  });
+
+  @override
+  String get valueKind =>
+      'a map from a resolution, such as 2.0x, to a whole number above zero';
+
+  @override
+  ResolutionLimits? parse(Object? raw) => ResolutionLimits.parse(raw);
+
+  @override
+  ResolutionLimits over(ResolutionLimits earlier, ResolutionLimits written) =>
+      earlier.overriddenBy(written);
+
+  @override
+  Map<String, Object> partsOf(ResolutionLimits value) => value.toJson();
+}
+
 /// A rule parameter that is a list of strings, such as a list of path globs.
 final class StringListRuleParameter extends RuleParameter<List<String>> {
   /// Creates a string-list rule parameter.
@@ -86,6 +134,81 @@ final class StringListRuleParameter extends RuleParameter<List<String>> {
     if (raw is! List<Object?>) return null;
     final strings = raw.whereType<String>().toList(growable: false);
     return strings.length == raw.length ? List.unmodifiable(strings) : null;
+  }
+}
+
+/// A rule parameter that is a list of file extensions, each written
+/// without the dot, such as the extensions of the files that are images.
+/// An extension is compared without regard to case.
+final class FileExtensionListRuleParameter extends RuleParameter<List<String>> {
+  /// Creates a rule parameter of a list of file extensions.
+  const FileExtensionListRuleParameter({
+    required super.name,
+    required super.defaultValue,
+    required super.description,
+  });
+
+  /// What an extension is: letters, digits, `_`, `+` and `-`, and no dot.
+  static final _extension = RegExp(r'^[A-Za-z0-9_+-]+$');
+
+  @override
+  String get valueKind =>
+      'a list of file extensions without the dot, such as png';
+
+  @override
+  List<String>? parse(Object? raw) {
+    if (raw is! List<Object?>) return null;
+    final extensions = [
+      for (final entry in raw)
+        if (entry is String && _extension.hasMatch(entry)) entry,
+    ];
+    return extensions.length == raw.length
+        ? List.unmodifiable(extensions)
+        : null;
+  }
+
+  /// Whether the name of the file at [path] ends with a dot and one of
+  /// [extensions], compared without regard to case. A name that starts
+  /// with its only dot has no extension.
+  static bool hasOneOf(String path, List<String> extensions) {
+    final name = path.substring(path.lastIndexOf('/') + 1);
+    final dot = name.lastIndexOf('.');
+    if (dot <= 0) return false;
+    final extension = name.substring(dot + 1).toLowerCase();
+    return extensions.any((one) => one.toLowerCase() == extension);
+  }
+}
+
+/// A rule parameter that is a list of resolutions, such as the resolution
+/// variants an image is asked to have. A resolution is written as Flutter
+/// names a resolution directory, such as `2x`, `2.0x` or `1.5x`, and is
+/// held as `2.0x`, the lowest first.
+final class ResolutionListRuleParameter extends RuleParameter<List<String>> {
+  /// Creates a rule parameter of a list of resolutions.
+  const ResolutionListRuleParameter({
+    required super.name,
+    required super.defaultValue,
+    required super.description,
+  });
+
+  @override
+  String get valueKind => 'a list of resolutions, such as [2.0x, 3.0x]';
+
+  /// The list that [raw] is, each resolution as `2.0x`, the lowest first;
+  /// `null` for an entry that is no resolution above zero, a resolution
+  /// named twice, such as `2x` and `2.0x`, or anything that is no list.
+  @override
+  List<String>? parse(Object? raw) {
+    if (raw is! List<Object?>) return null;
+    final resolutions = {
+      for (final entry in raw)
+        if (entry is String) ?ResolutionLimits.resolutionNamed(entry),
+    };
+    if (resolutions.length != raw.length) return null;
+    return List.unmodifiable([
+      for (final resolution in [...resolutions]..sort())
+        ResolutionLimits.nameOf(resolution),
+    ]);
   }
 }
 
@@ -132,40 +255,6 @@ final class LimitRuleParameter extends RuleParameter<Limit> {
     int() when raw >= 0 => Limit(raw),
     _ => null,
   };
-}
-
-/// A limit on a measured value: the largest whole number the value may
-/// have, or no limit at all.
-@immutable
-final class Limit {
-  /// Creates the limit [max]: a value may reach it and not pass it.
-  const Limit(int this.max);
-
-  /// Creates the limit that is none: no value is over it.
-  const Limit.none() : max = null;
-
-  /// The largest value that is not over the limit, or `null` when there is
-  /// no limit.
-  final int? max;
-
-  /// Whether [value] is over the limit. A value equal to [max] is not.
-  bool isPassedBy(int value) {
-    final max = this.max;
-    return max != null && value > max;
-  }
-
-  /// The limit as a configuration writes it: its number, or `null` when
-  /// there is no limit.
-  Object? toJson() => max;
-
-  @override
-  bool operator ==(Object other) => other is Limit && other.max == max;
-
-  @override
-  int get hashCode => max.hashCode;
-
-  @override
-  String toString() => max?.toString() ?? 'no limit';
 }
 
 /// The rule parameters a rule has: the two common ones, which every rule has,

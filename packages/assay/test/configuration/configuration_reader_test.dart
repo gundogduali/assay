@@ -1772,6 +1772,369 @@ assay:
       );
     });
   });
+
+  group('assay.assets', () {
+    const preset = {'package:assay_lints/core.yaml': _core};
+
+    test('has the three asset checks, each on and excluding nothing unless '
+        'a file says otherwise', () {
+      final configuration = _read(
+        'include: package:assay_lints/core.yaml',
+        files: preset,
+      );
+
+      expect(
+        configuration.assetChecks.map((configured) => configured.check.key),
+        ['unused_assets', 'oversized_assets', 'missing_asset_variants'],
+      );
+      for (final configured in configuration.assetChecks) {
+        expect(configured.enabled.value, isTrue);
+        expect(configured.enabled.file, isNull);
+        expect(configured.exclude.value, isEmpty);
+        expect(configured.exclude.file, isNull);
+      }
+    });
+
+    test('takes enabled, exclude and the short form false for a check, '
+        'merged key by key along the chain', () {
+      final configuration = _read(
+        '''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    unused_assets: {enabled: false}
+    missing_asset_variants: false
+''',
+        files: {
+          'package:assay_lints/core.yaml':
+              '''
+$_core
+assay:
+  assets:
+    unused_assets: {exclude: ["assets/flags/**"]}
+''',
+        },
+      );
+
+      expect(configuration.errors, isEmpty);
+      final unusedAssets = configuration.assetCheck(AssetCheck.unusedAssets);
+      expect(unusedAssets.enabled.value, isFalse);
+      expect(unusedAssets.enabled.file, _root);
+      expect(unusedAssets.exclude.value, ['assets/flags/**']);
+      expect(
+        unusedAssets.exclude.file,
+        Uri.parse('package:assay_lints/core.yaml'),
+      );
+      expect(
+        configuration.assetCheck(AssetCheck.missingAssetVariants).enabled.value,
+        isFalse,
+      );
+      expect(
+        configuration.assetCheck(AssetCheck.oversizedAssets).enabled.value,
+        isTrue,
+      );
+    });
+
+    test('is apart from assay.cross_file: an asset check named there is an '
+        'unknown cross-file check, and switches nothing', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    unused_assets: false
+''', files: preset);
+
+      expect(
+        [for (final error in configuration.errors) error.kind],
+        [ConfigurationErrorKind.unknownCrossFileCheck],
+      );
+      expect(
+        configuration.assetCheck(AssetCheck.unusedAssets).enabled.value,
+        isTrue,
+      );
+    });
+
+    test('reports an unknown check, an unknown key and a value of the '
+        'wrong type, each with its key, and switches no check off for '
+        'it', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    unused_asset: {enabled: false}
+    unused_assets: {max_kb: 3, enabled: off}
+    oversized_assets: 3
+''', files: preset);
+
+      expect(
+        [
+          for (final error in configuration.errors)
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        [
+          'analysis_options.yaml assay.assets.unused_asset unknownAssetCheck',
+          'analysis_options.yaml assay.assets.unused_assets.max_kb '
+              'unknownKey',
+          'analysis_options.yaml assay.assets.unused_assets.enabled '
+              'wrongType',
+          'analysis_options.yaml assay.assets.oversized_assets wrongType',
+        ],
+      );
+      expect(
+        configuration.errors[1].message,
+        'The asset check `unused_assets` has no key `max_kb`. Its keys are '
+        '`enabled` and `exclude`.',
+      );
+      for (final configured in configuration.assetChecks) {
+        expect(configured.enabled.value, isTrue);
+      }
+    });
+
+    test('takes the limits and the image extensions of oversized_assets, '
+        'each with the file it came from, and their defaults where no file '
+        'sets them; the limits of the resolutions a file names in place of '
+        'those of the default, and the others at their default', () {
+      final byDefault = _read(
+        'include: package:assay_lints/core.yaml',
+        files: preset,
+      ).assetCheck(AssetCheck.oversizedAssets);
+      final chosen = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: {1x: 300, 2.0x: 600}
+      image_extensions: [png, svg]
+''', files: preset);
+
+      expect(byDefault.parameters.valueOf(AssetCheck.maxKb).toJson(), {
+        '1.0x': 500,
+        '2.0x': 1000,
+        '3.0x': 1500,
+      });
+      expect(byDefault.parameters.valueOf(AssetCheck.imageExtensions), [
+        'png',
+        'jpg',
+        'jpeg',
+        'gif',
+        'webp',
+        'bmp',
+        'wbmp',
+      ]);
+      expect(chosen.errors, isEmpty);
+      final configured = chosen.assetCheck(AssetCheck.oversizedAssets);
+      expect(configured.parameters.valueOf(AssetCheck.maxKb).toJson(), {
+        '1.0x': 300,
+        '2.0x': 600,
+        '3.0x': 1500,
+      });
+      expect(configured.parameterValues['max_kb']?.file, _root);
+      expect(configured.parameters.valueOf(AssetCheck.imageExtensions), [
+        'png',
+        'svg',
+      ]);
+      expect(configured.parameterValues['image_extensions']?.file, _root);
+    });
+
+    test('lays the limits of oversized_assets that each file writes over '
+        'those before it, resolution by resolution, with the file each '
+        'resolution came from, and replaces the image extensions as a '
+        'whole', () {
+      final configured = _read(
+        '''
+include: base.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: {3x: 2000}
+      image_extensions: [png]
+''',
+        files: {
+          ...preset,
+          'base.yaml': '''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: {2.0x: 800, 4x: 2500, 3.0x: 1800}
+      image_extensions: [jpg, gif]
+''',
+        },
+      ).assetCheck(AssetCheck.oversizedAssets);
+
+      expect(configured.parameters.valueOf(AssetCheck.maxKb).toJson(), {
+        '1.0x': 500,
+        '2.0x': 800,
+        '3.0x': 2000,
+        '4.0x': 2500,
+      });
+      final maxKb = configured.parameterValues['max_kb'];
+      expect(maxKb?.file, _root);
+      expect(maxKb?.fileOfPart, {
+        '2.0x': Uri.parse('base.yaml'),
+        '3.0x': _root,
+        '4.0x': Uri.parse('base.yaml'),
+      });
+      expect(configured.parameters.valueOf(AssetCheck.imageExtensions), [
+        'png',
+      ]);
+      expect(
+        configured.parameterValues['image_extensions']?.fileOfPart,
+        isEmpty,
+      );
+    });
+
+    test('reports a limit that is not a whole number above zero for each '
+        'resolution, and image extensions that are not a list of names, '
+        'each with its file and its key, and keeps the default for '
+        'them', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: 500
+      image_extensions: png
+    unused_assets: {image_extensions: [png]}
+''', files: preset);
+      final inMap = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: {1.0x: 0, 2.0: 1000}
+      image_extensions: [".png"]
+''', files: preset);
+
+      expect(
+        [
+          for (final error in [...configuration.errors, ...inMap.errors])
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        [
+          'analysis_options.yaml assay.assets.oversized_assets.max_kb '
+              'wrongType',
+          'analysis_options.yaml '
+              'assay.assets.oversized_assets.image_extensions wrongType',
+          'analysis_options.yaml assay.assets.unused_assets.image_extensions '
+              'unknownKey',
+          'analysis_options.yaml assay.assets.oversized_assets.max_kb '
+              'wrongType',
+          'analysis_options.yaml '
+              'assay.assets.oversized_assets.image_extensions wrongType',
+        ],
+      );
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'The value has the wrong type: expected a map from a resolution, '
+              'such as 2.0x, to a whole number above zero.',
+          'The value has the wrong type: expected a list of file extensions '
+              'without the dot, such as png.',
+          'The asset check `unused_assets` has no key `image_extensions`. '
+              'Its keys are `enabled` and `exclude`.',
+        ],
+      );
+      final configured = inMap.assetCheck(AssetCheck.oversizedAssets);
+      expect(
+        configured.parameters.valueOf(AssetCheck.maxKb),
+        AssetCheck.maxKb.defaultValue,
+      );
+      expect(configured.parameterValues['max_kb']?.file, isNull);
+    });
+
+    test('takes the variants and the image extensions of '
+        'missing_asset_variants, each resolution as 2.0x, apart from the '
+        'image extensions of oversized_assets', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    missing_asset_variants:
+      variants: [4x, 1.5x]
+      image_extensions: [png]
+''', files: preset);
+
+      expect(configuration.errors, isEmpty);
+      final configured = configuration.assetCheck(
+        AssetCheck.missingAssetVariants,
+      );
+      expect(configured.parameters.valueOf(AssetCheck.variants), [
+        '1.5x',
+        '4.0x',
+      ]);
+      expect(configured.parameterValues['variants']?.file, _root);
+      expect(configured.parameters.valueOf(AssetCheck.imageExtensions), [
+        'png',
+      ]);
+      expect(
+        configuration
+            .assetCheck(AssetCheck.oversizedAssets)
+            .parameters
+            .valueOf(AssetCheck.imageExtensions),
+        AssetCheck.imageExtensions.defaultValue,
+      );
+      expect(
+        _read('include: package:assay_lints/core.yaml', files: preset)
+            .assetCheck(AssetCheck.missingAssetVariants)
+            .parameters
+            .valueOf(AssetCheck.variants),
+        ['2.0x', '3.0x'],
+      );
+    });
+
+    test('reports variants that are not a list of resolutions, each with '
+        'its file and its key, and keeps the default for them', () {
+      final errors = [
+        for (final written in ['2x', '[2.0, 3x]', '[2x, 2.0x]', '[x2]'])
+          ..._read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    missing_asset_variants:
+      variants: $written
+''', files: preset).errors,
+      ];
+
+      expect(
+        [
+          for (final error in errors)
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        List.filled(
+          4,
+          'analysis_options.yaml assay.assets.missing_asset_variants.variants '
+          'wrongType',
+        ),
+      );
+      expect(
+        errors.first.message,
+        'The value has the wrong type: expected a list of resolutions, such '
+        'as [2.0x, 3.0x].',
+      );
+    });
+
+    test('names the check that a misspelt name of a check is closest to, '
+        'and none for a name close to no check', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    unused_asset: false
+    big_images: false
+''', files: preset);
+
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'assay has no asset check named `unused_asset`. Did you mean '
+              '`unused_assets`?',
+          'assay has no asset check named `big_images`. Its checks are '
+              'unused_assets, oversized_assets and missing_asset_variants.',
+        ],
+      );
+    });
+  });
 }
 
 /// The text of a preset file that switches the three blocking rules on.

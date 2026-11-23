@@ -5,6 +5,8 @@ import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/reporters/json_metrics.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
+import 'package:assay_cli/src/result/asset_report.dart';
+import 'package:assay_cli/src/result/checks_run.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -70,8 +72,8 @@ final class JsonReporter implements Reporter {
 
   /// The fields that only some results have: the baseline where one was
   /// consulted, the message and the report of the gate, the metrics of the
-  /// metric report and what the run of the cross-file checks says of
-  /// itself.
+  /// metric report and what the run of the cross-file checks or of the
+  /// asset checks says of itself.
   static Map<String, Object?> _ofSomeResults(AssayResult result) => {
     if (result.baseline case final baseline?) 'baseline': _baseline(baseline),
     if (result.gate case final gate?) ...{
@@ -81,21 +83,34 @@ final class JsonReporter implements Reporter {
     if (result.metrics case final metrics?) 'metrics': metricsJson(metrics),
     if (result.crossFile case final report?)
       'crossFileChecks': _crossFile(report),
+    if (result.assets case final report?) 'assetChecks': _assets(report),
   };
 
   /// What the run of the cross-file checks says of itself.
   static Map<String, Object?> _crossFile(CrossFileReport report) => {
-    'checks': [
-      for (final check in report.checks)
-        {
-          'name': check.name,
-          'status': check.status.key,
-          'failure': ?check.failure,
-        },
-    ],
+    'checks': _checksOf(report),
     'filesRead': report.filesRead,
     'milliseconds': report.took.inMilliseconds,
   };
+
+  /// What the run of the asset checks says of itself.
+  static Map<String, Object?> _assets(AssetReport report) => {
+    'checks': _checksOf(report),
+    'assetsDeclared': report.assetsDeclared,
+    'filesRead': report.filesRead,
+    'readingMilliseconds': report.passTook.inMilliseconds,
+    'milliseconds': report.took.inMilliseconds,
+  };
+
+  /// The checks of [report], each with what became of it.
+  static List<Map<String, Object?>> _checksOf(ChecksRun report) => [
+    for (final check in report.checks)
+      {
+        'name': check.name,
+        'status': check.status.key,
+        'failure': ?check.failure,
+      },
+  ];
 
   static List<Map<String, Object?>> _compileErrors(AssayResult result) => [
     for (final error in result.compileErrors)

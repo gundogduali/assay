@@ -1,6 +1,7 @@
 import 'package:args/command_runner.dart';
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/agents.dart';
+import 'package:assay_cli/src/commands/assets_command.dart';
 import 'package:assay_cli/src/commands/baseline_command.dart';
 import 'package:assay_cli/src/commands/check_command.dart';
 import 'package:assay_cli/src/commands/config_command.dart';
@@ -103,6 +104,7 @@ final class _Runner extends CommandRunner<int> {
     addCommand(FixCommand(_environment));
     addCommand(MetricsCommand(_environment));
     addCommand(CrossFileCommand(_environment));
+    addCommand(AssetsCommand(_environment));
   }
 
   final CommandEnvironment _environment;

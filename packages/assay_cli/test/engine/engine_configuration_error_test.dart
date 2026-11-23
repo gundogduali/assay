@@ -45,7 +45,7 @@ void main() {
       expect(
         result.configuration.errors.first.message,
         'The `assay:` key has no key `excluded`. Its keys are `exclude`, '
-        '`rules` and `cross_file`.',
+        '`rules`, `cross_file` and `assets`.',
       );
     });
 

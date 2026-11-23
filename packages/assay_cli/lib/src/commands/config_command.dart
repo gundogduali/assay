@@ -10,14 +10,19 @@ import 'package:assay_cli/src/reporters/console_style.dart';
 /// `config`: prints the configuration in effect, which is the one both hosts
 /// use, as a summary: the preset, the root options file, the version of the
 /// program beside the version of `assay_lints` the project resolves, the
-/// rules with their tier, the excluded paths, and every configuration error.
+/// rules with their tier, the asset checks, the excluded paths, and every
+/// configuration error.
 ///
 /// The summary says what a project chose and leaves out what it left alone:
-/// a rule parameter is printed only where its value is not the default, and
-/// a list of excluded paths is cut short. With `--verbose` nothing is left
-/// out: every rule parameter is printed with the options file its value
-/// came from, every pattern of the excluded paths with the file that
-/// declares it, and the file of the rule map.
+/// a rule parameter or a key of an asset check is printed only where its
+/// value is not the default, the asset checks only where the project
+/// changed one of them, and a list of excluded paths is cut short. With
+/// `--verbose` nothing is left out: every rule parameter and every key of
+/// an asset check is printed with the options file its value came from,
+/// a value laid over its default part by part, such as the limits of
+/// `oversized_assets`, with each part and the file it came from,
+/// every pattern of the excluded paths with the file that declares it, and
+/// the file of the rule map.
 ///
 /// It is the authoritative view of what assay judges with. The analyzer
 /// still lists a rule as enabled that the project switched off under the
@@ -119,6 +124,7 @@ final class _Printed {
       _style.bold(command),
       _head(),
       _rulesBlock(),
+      ?_assetChecksBlock(),
       _excludedPaths(),
       _errors(),
     ];
@@ -198,7 +204,10 @@ final class _Printed {
       '${_style.bold('Rules')}  ${_style.chip(counts)}',
       for (final rule in on) ...[
         row(_style.green(_style.onMark), rule),
-        ..._parametersOf(rule),
+        ..._parametersOf(
+          rule.parameterValues,
+          _rules.find(rule.name)?.parameterSchema,
+        ),
       ],
       for (final rule in off)
         row(
@@ -213,22 +222,82 @@ final class _Printed {
 
   static const _notInRuleMap = 'not in the rule map';
 
-  /// The lines of the rule parameters of [rule], a rule that is on: every
-  /// one with the file its value came from when nothing is left out, and
-  /// else those whose value is not the default.
-  List<String> _parametersOf(RuleConfiguration rule) {
-    final schema = _rules.find(rule.name)?.parameterSchema;
+  /// The block of the asset checks, each with its keys, or `null` in the
+  /// summary when the project left every key of every check at its
+  /// default.
+  String? _assetChecksBlock() {
+    final checks = _configuration.assetChecks;
+    final lines = [
+      for (final configured in checks)
+        if (!configured.enabled.value)
+          '  ${_style.yellow(_style.offMark)} ${configured.check.key}  '
+              'off in ${_fileOf(configured.enabled)}'
+        else ...[
+          '  ${_style.green(_style.onMark)} ${configured.check.key}',
+          ..._parametersOf(
+            configured.parameterValues,
+            configured.check.parameterSchema,
+          ),
+        ],
+    ];
+    final off = checks.where((configured) => !configured.enabled.value);
+    if (!verbose && off.isEmpty && lines.length == checks.length) return null;
+    final counts = _style.joined([
+      '${checks.length - off.length} on',
+      '${off.length} off',
+    ]);
     return [
-      for (final MapEntry(key: parameter, :value)
-          in rule.parameterValues.entries)
+      '${_style.bold('Asset checks')}  ${_style.chip(counts)}',
+      ...lines,
+    ].join('\n');
+  }
+
+  /// The lines of the rule parameters [values] of a rule or an asset check
+  /// that is on, whose schema is [schema]: every one with the file its
+  /// value came from when nothing is left out, and else those whose value
+  /// is not the default.
+  List<String> _parametersOf(
+    Map<String, ConfiguredValue<Object>> values,
+    RuleParameterSchema? schema,
+  ) {
+    return [
+      for (final MapEntry(key: parameter, :value) in values.entries)
         // Whether the rule is on is what its mark says.
         if (parameter != RuleParameterSchema.enabled.name)
           if (verbose)
-            '      $parameter: ${_written(value.value)}  '
-                '${_style.dim(_origin(value))}'
+            ..._verboseLinesOf(parameter, value, schema?.find(parameter))
           else if (!_isDefault(value, schema?.find(parameter)))
             '      $parameter: ${_written(value.value)}',
     ];
+  }
+
+  /// The lines of the rule parameter named [name], whose kind is [kind],
+  /// when nothing is left out: its [value] with the file it came from, or,
+  /// of a value laid over its default part by part, each part on a line of
+  /// its own with the file it came from.
+  List<String> _verboseLinesOf(
+    String name,
+    ConfiguredValue<Object> value,
+    RuleParameter<Object>? kind,
+  ) {
+    final parts = kind?.partsOf(value.value);
+    if (parts == null) {
+      return [
+        '      $name: ${_written(value.value)}  ${_style.dim(_origin(value))}',
+      ];
+    }
+    return [
+      '      $name:',
+      for (final MapEntry(key: part, value: written) in parts.entries)
+        '        ${ConsoleStyle.shown(part)}: ${_written(written)}  '
+            '${_style.dim(_originOfPart(value, part))}',
+    ];
+  }
+
+  /// Where the part named [part] of [value] came from, in brackets.
+  String _originOfPart(ConfiguredValue<Object> value, String part) {
+    final file = value.fileOfPart[part];
+    return file == null ? '(default)' : '(${_nameOf(file)})';
   }
 
   /// The [value] of a rule parameter as it is printed: as an options file

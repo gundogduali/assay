@@ -1,9 +1,12 @@
 import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/result/asset_report.dart';
+import 'package:assay_cli/src/result/checks_run.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
 
-/// The parts of the console report that only the result of `cross-file`
-/// has: the checks in place of the rules in the first line, the checks
-/// that failed, and below the verdict how long the run took.
+/// The parts of the console report that only the results of `cross-file`
+/// and `assets` have: the checks in place of the rules in the first line,
+/// the checks that failed, and below the verdict what the run read and
+/// how long it took.
 final class ConsoleCrossFile {
   /// Creates the parts, drawn in [style].
   const ConsoleCrossFile(this.style);
@@ -12,18 +15,18 @@ final class ConsoleCrossFile {
   final ConsoleStyle style;
 
   /// The number of checks that ran, as the first line names it.
-  static String checksRun(CrossFileReport report) => ConsoleStyle.count(
+  static String checksRun(ChecksRun report) => ConsoleStyle.count(
     report.namesWith(CrossFileCheckStatus.ran).length,
     'check',
   );
 
   /// The names of the checks that the configuration switches off.
-  static List<String> switchedOff(CrossFileReport report) =>
+  static List<String> switchedOff(ChecksRun report) =>
       report.namesWith(CrossFileCheckStatus.off);
 
   /// The block of the checks that failed while they ran, or `null` when
   /// none did: each by its name, with what it threw.
-  String? failedChecks(CrossFileReport report) {
+  String? failedChecks(ChecksRun report) {
     final failed = [
       for (final check in report.checks)
         if (check.status == CrossFileCheckStatus.failed) check,
@@ -48,4 +51,22 @@ final class ConsoleCrossFile {
       '${seconds.toStringAsFixed(1)} s.',
     );
   }
+
+  /// The lines below the verdict of the asset checks: how many assets the
+  /// inventory holds and how long the run took, then how many Dart files
+  /// were read for what they name, and how long that took.
+  String tookForAssets(AssetReport report) => [
+    'The asset inventory holds '
+        '${ConsoleStyle.count(report.assetsDeclared, 'asset')}, and the run '
+        'took ${_seconds(report.took)}.',
+    if (report.filesRead == 0)
+      'No Dart file was read for what it names.'
+    else
+      'Reading ${ConsoleStyle.count(report.filesRead, 'Dart file')} for what '
+          '${report.filesRead == 1 ? 'it names' : 'they name'} took '
+          '${_seconds(report.passTook)}.',
+  ].map(style.dim).join('\n');
+
+  static String _seconds(Duration took) =>
+      '${(took.inMilliseconds / Duration.millisecondsPerSecond).toStringAsFixed(1)} s';
 }

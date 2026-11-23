@@ -5,16 +5,18 @@
 /// It resolves the dependencies of the workspace, checks the formatting,
 /// runs the standard analysis command, judges assay's own source with
 /// assay's own strict preset (`tool/judge_own_source.dart`), and runs the
-/// tests of every package that has tests, the end-to-end tests, and the
-/// validation of the corpus. It prints what each step took and exits with 0
-/// only when every step passed.
+/// tests of every package that has tests, the end-to-end tests, the
+/// validation of the corpus, and the release checks
+/// (`tool/release_checks.dart`) but for the provenance check. It prints
+/// what each step took and exits with 0 only when every step passed.
 ///
 /// Once the dependencies are resolved, the steps run in two lanes side by
-/// side: the end-to-end tests in one, and every other step in the other,
-/// one after the other. The end-to-end tests spend most of their time
-/// waiting for the programs they start, the other steps keep the cores
-/// busy, and more lanes than two keep so many analyzers in memory that a
-/// machine of 16 gigabytes runs out of it and every step takes longer. The
+/// side: the release checks and then the end-to-end tests in one, and
+/// every other step in the other, one after the other. The end-to-end
+/// tests spend most of their time waiting for the programs they start, the
+/// release checks take seconds, the other steps keep the cores busy, and
+/// more lanes than two keep so many analyzers in memory that a machine of
+/// 16 gigabytes runs out of it and every step takes longer. The
 /// standard analysis command at the root and the gates of the check of
 /// assay's own source start analysis servers on the one workspace, which
 /// keep the plugin they compile for it in one directory, so those steps
@@ -90,6 +92,15 @@ List<List<_Step>> _lanesOf({required bool checksFormat}) => [
     _Step('validate the corpus', ['run', 'corpus_harness:corpus', 'validate']),
   ],
   [
+    // The release checks run in this lane, which waits for the programs of
+    // the end-to-end tests more than it computes. They leave the
+    // provenance check to a step of CI of its own, which has the names it
+    // looks for, and the two checks that start an analysis server to the
+    // steps of the other lane.
+    _Step('run the release checks', [
+      'tool/release_checks.dart',
+      '--skip-provenance',
+    ]),
     _Step('run the end-to-end tests', [
       'test',
       '--tags',

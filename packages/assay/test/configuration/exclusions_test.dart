@@ -165,6 +165,45 @@ assay:
       );
     });
 
+    test("hold an asset check's own `exclude` for that check only", () {
+      final exclusions = exclusionsOf('''
+$adoptsPreset
+assay:
+  assets:
+    unused_assets: {exclude: ["assets/flags/**"]}
+''');
+
+      expect(
+        exclusions.excludesFileForAssetCheck(
+          AssetCheck.unusedAssets,
+          '/project/assets/flags/de.png',
+        ),
+        isTrue,
+      );
+      expect(
+        exclusions.excludesFileForAssetCheck(
+          AssetCheck.unusedAssets,
+          '/project/assets/logo.png',
+        ),
+        isFalse,
+      );
+      expect(
+        exclusions.excludesFileForAssetCheck(
+          AssetCheck.oversizedAssets,
+          '/project/assets/flags/de.png',
+        ),
+        isFalse,
+      );
+      expect(
+        exclusions.excludesFileForCheck(
+          CrossFileCheck.unusedFiles,
+          '/project/assets/flags/de.png',
+        ),
+        isFalse,
+      );
+      expect(exclusions.excludesFile('/project/assets/flags/de.png'), isFalse);
+    });
+
     test("hold a cross-file check's own `exclude` for that check only", () {
       final exclusions = exclusionsOf('''
 $adoptsPreset

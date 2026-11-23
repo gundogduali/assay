@@ -6,3 +6,9 @@
 tags:
   slow:
     timeout: 5m
+  # The tests tagged `analysis_server` start the standard analysis command
+  # without a plugin. The release checks run the tests that hold their
+  # earlier checks without them:
+  #
+  #   dart test --exclude-tags analysis_server
+  analysis_server:

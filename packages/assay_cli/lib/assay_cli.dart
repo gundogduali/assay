@@ -5,13 +5,24 @@
 /// session was first observed, the changed files from git, the session
 /// ledger with the command that records in it and the changed files it
 /// gives, the new suppressions of a change, and the run that ties them
-/// together; the fixes that `fix` finds, applies and writes; and the
-/// cross-file checks with the one pass over the project they share.
+/// together; the fixes that `fix` finds, applies and writes; the
+/// cross-file checks with the one pass over the project they share; and
+/// the asset checks with the asset inventory they share.
 library;
 
 export 'src/agent_adapters/agent_adapter.dart';
 export 'src/agent_adapters/agents.dart';
 export 'src/agent_adapters/claude_code_adapter.dart';
+export 'src/assets/asset_analysis.dart';
+export 'src/assets/asset_checks.dart';
+export 'src/assets/asset_inventory.dart';
+export 'src/assets/asset_references.dart';
+export 'src/assets/dart_strings.dart';
+export 'src/assets/declared_asset.dart';
+export 'src/assets/missing_asset_variants.dart';
+export 'src/assets/oversized_assets.dart';
+export 'src/assets/package_files.dart';
+export 'src/assets/unused_assets.dart';
 export 'src/baseline/baseline.dart';
 export 'src/baseline/baseline_file.dart';
 export 'src/baseline/baseline_matching.dart';
@@ -74,6 +85,8 @@ export 'src/reporters/json_reporter.dart';
 export 'src/reporters/report_target.dart';
 export 'src/reporters/reporter.dart';
 export 'src/reporters/sarif_reporter.dart';
+export 'src/result/asset_report.dart';
+export 'src/result/checks_run.dart';
 export 'src/result/cross_file_report.dart';
 export 'src/result/gate_details.dart';
 export 'src/result/metric_report.dart';

@@ -62,6 +62,16 @@ final class Reported {
        source = ViolationSource.crossFile,
        fixAvailable = false;
 
+  /// What a result of the asset check `unused_assets` reports, with the
+  /// parts given in place of its own.
+  const Reported.asset({
+    this.rule = 'unused_assets',
+    this.message = 'No Dart source of the project names the asset.',
+    this.howToFix = 'Delete the file.',
+  }) : tier = Tier.advisory,
+       source = ViolationSource.assets,
+       fixAvailable = false;
+
   /// The name of the rule.
   final String rule;
 
@@ -119,3 +129,25 @@ ResultViolation crossFileIn(
   int line = 5,
   Reported of = const Reported.crossFile(),
 }) => violationIn(file, line: line, column: 1, of: of);
+
+/// A result of an asset check at [file], a file that is not Dart source,
+/// placed as the asset checks place one: at the empty range at the start
+/// of the file, which stands for the file as a whole.
+ResultViolation assetResultAt(
+  String file, {
+  Reported of = const Reported.asset(),
+}) => ResultViolation(
+  rule: of.rule,
+  source: of.source,
+  tier: of.tier,
+  file: file,
+  range: rangeAt(1, 1, 1),
+  message: of.message,
+  howToFix: of.howToFix,
+  fingerprint: Fingerprint(
+    rule: of.rule,
+    file: file,
+    lineDigest: 'no line',
+    ordinal: 0,
+  ),
+);
