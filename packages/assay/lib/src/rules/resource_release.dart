@@ -95,9 +95,13 @@ ResourceRelease? releaseOf(
 /// controller when there is one, as in `widget.controller ??
 /// TextEditingController()`.
 ///
-/// A `late` field with no initializer is owned for certain only where the
-/// `initState` of the class assigns it unconditionally: anywhere else,
-/// `dispose` may read it before it is assigned, which throws.
+/// A `late` field with an initializer is not owned for certain: the
+/// resource is created where the field is first read, so a release in
+/// `dispose` would create it there, and run what creates it, where nothing
+/// read the field before. A `late` field with no initializer is owned for
+/// certain only where the `initState` of the class assigns it
+/// unconditionally: anywhere else, `dispose` may read it before it is
+/// assigned, which throws.
 bool _isOwnedForCertain(OwnedResource resource, ClassDeclaration node) {
   final assigned = [
     for (final each in resource.assignments)
@@ -112,8 +116,8 @@ bool _isOwnedForCertain(OwnedResource resource, ClassDeclaration node) {
       _ => false,
     };
     return !isLate ||
-        declaration.initializer != null ||
-        fieldsAssignedInInitState(node).contains(resource.field);
+        declaration.initializer == null &&
+            fieldsAssignedInInitState(node).contains(resource.field);
   }
   return false;
 }

@@ -451,6 +451,16 @@ void main() {
 ''');
     });
 
+    test('for a late field with an initializer, which a release in dispose '
+        'would create there where nothing read it before', () async {
+      await expectNoFix('''
+  late final StreamSubscription<int> _events = widget.events.listen((_) {});
+''');
+      await expectNoFix('''
+  late final _controller = TextEditingController();
+''');
+    });
+
     test('for a late field that is assigned outside initState, which '
         'dispose may read before it is assigned', () async {
       await expectNoFix('''
