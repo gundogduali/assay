@@ -142,7 +142,7 @@ final class FixCommand extends AssayCommand {
       );
       return ExitCodes.couldNotRun;
     }
-    return written.any((file) => file.outcome == FileOutcome.notWritten)
+    return written.any((file) => file.outcome.failsTheRun)
         ? ExitCodes.couldNotRun
         : ExitCodes.pass;
   }

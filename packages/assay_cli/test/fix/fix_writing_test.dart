@@ -56,6 +56,15 @@ void main() {
 
   final rules = RuleRegistry(const [DeclareIntsAsNum()]);
 
+  test('a file that could not be written, and a file left not compiling '
+      'that could not be put back, make the run fail; every other outcome '
+      'does not', () {
+    expect([
+      for (final outcome in FileOutcome.values)
+        if (outcome.failsTheRun) outcome,
+    ], unorderedEquals([FileOutcome.brokenByFix, FileOutcome.notWritten]));
+  });
+
   group('writing the fixes of a project', () {
     test('writes each file with its fixes, and keeps its mode, its byte '
         'order mark and its line breaks', () async {

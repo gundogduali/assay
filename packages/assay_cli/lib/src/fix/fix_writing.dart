@@ -32,7 +32,12 @@ enum FileOutcome {
   brokenByFix,
 
   /// The file could not be read or written.
-  notWritten,
+  notWritten;
+
+  /// Whether `assay fix` fails for a file with this outcome, as a run that
+  /// could not do what it was asked: the file could not be written, or it
+  /// was left not compiling.
+  bool get failsTheRun => this == notWritten || this == brokenByFix;
 }
 
 /// What became of one file of a fix plan, with what says why where it was
