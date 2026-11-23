@@ -74,6 +74,10 @@ abstract interface class AssetAnalysis {
   /// The check, by which the configuration names it and switches it.
   AssetCheck get check;
 
-  /// The results of the check in [facts], in any order.
-  Future<List<AssetFinding>> findingsIn(AssetFacts facts);
+  /// The results of the check in [facts], under the values of its keys in
+  /// effect, [parameters], in any order.
+  Future<List<AssetFinding>> findingsIn(
+    AssetFacts facts,
+    RuleParameters parameters,
+  );
 }

@@ -19,6 +19,7 @@ export 'src/assets/asset_inventory.dart';
 export 'src/assets/asset_references.dart';
 export 'src/assets/dart_strings.dart';
 export 'src/assets/declared_asset.dart';
+export 'src/assets/oversized_assets.dart';
 export 'src/assets/package_files.dart';
 export 'src/assets/unused_assets.dart';
 export 'src/baseline/baseline.dart';

@@ -27,7 +27,7 @@ void main() {
       expect(
         run.out,
         startsWith(
-          'assay assets * strict (development variant) * 1 check * 3 files\n'
+          'assay assets * strict (development variant) * 2 checks * 3 files\n'
           '\n'
           'assets/old.png                           [1]\n'
           '  ! 1:1  unused_assets\n'
@@ -76,6 +76,7 @@ void main() {
       final report = jsonObject(result['assetChecks']);
       expect(report['checks'], [
         {'name': 'unused_assets', 'status': 'ran'},
+        {'name': 'oversized_assets', 'status': 'ran'},
       ]);
       expect(report['assetsDeclared'], 3);
       expect(report['filesRead'], 2);
@@ -102,6 +103,41 @@ void main() {
       );
     });
 
+    test('runs oversized_assets with the other checks, and alone by its '
+        'name', () async {
+      final withLarge = await temporaryProject({
+        ..._project,
+        'assets/2.0x/logo.png': 'x' * 1000001,
+      });
+
+      final all = await _run(['assets', '--reporter', 'json'], withLarge);
+      final alone = await _run([
+        'assets',
+        'oversized_assets',
+        '--reporter',
+        'json',
+      ], withLarge);
+
+      String rulesAndFiles(String out) => [
+        for (final violation in jsonObjects(
+          jsonObject(jsonDecode(out))['violations'],
+        ))
+          '${violation['rule']} ${violation['file']}',
+      ].join(', ');
+      expect(
+        rulesAndFiles(all.out),
+        'oversized_assets assets/2.0x/logo.png, unused_assets assets/old.png',
+      );
+      expect(rulesAndFiles(alone.out), 'oversized_assets assets/2.0x/logo.png');
+      final report = jsonObject(
+        jsonObject(jsonDecode(alone.out))['assetChecks'],
+      );
+      expect(report['checks'], [
+        {'name': 'oversized_assets', 'status': 'ran'},
+      ]);
+      expect(report['filesRead'], 0);
+    });
+
     test('ends with a usage error on a name that is not one of the '
         'checks', () async {
       final run = await _run(['assets', 'unused_asset'], project);
@@ -112,7 +148,7 @@ void main() {
         run.err,
         startsWith(
           'assay has no asset check named `unused_asset`. The checks are: '
-          'unused_assets.\n',
+          'unused_assets, oversized_assets.\n',
         ),
       );
     });
@@ -187,7 +223,7 @@ void main() {
       expect(
         console.out,
         startsWith(
-          'assay assets * strict (development variant) * 0 checks * '
+          'assay assets * strict (development variant) * 1 check * '
           '3 files\n'
           '  Checks switched off: unused_assets\n',
         ),
@@ -276,8 +312,10 @@ final class _Throws implements AssetAnalysis {
   AssetCheck get check => AssetCheck.oversizedAssets;
 
   @override
-  Future<List<AssetFinding>> findingsIn(AssetFacts facts) async =>
-      throw StateError('The check broke.');
+  Future<List<AssetFinding>> findingsIn(
+    AssetFacts facts,
+    RuleParameters parameters,
+  ) async => throw StateError('The check broke.');
 }
 
 typedef _Run = ({int exitCode, String out, String err});

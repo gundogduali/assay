@@ -198,8 +198,14 @@ Map<String, Object?> _ofTheStandardAnalysis(
 };
 
 /// The [value] of a rule parameter as JSON holds it: a limit is its number,
-/// and nothing where there is no limit. Every other value is held as it is.
-Object? _asJsonHolds(Object value) => value is Limit ? value.toJson() : value;
+/// and nothing where there is no limit; limits by resolution are a map from
+/// each resolution, written as `2.0x`, to its number. Every other value is
+/// held as it is.
+Object? _asJsonHolds(Object value) => switch (value) {
+  Limit() => value.toJson(),
+  ResolutionLimits() => value.toJson(),
+  _ => value,
+};
 
 /// The names that [one] or [other] holds, in their order.
 List<String> _namedIn(Map<String, Object> one, Map<String, Object> other) =>

@@ -28,7 +28,10 @@ final class UnusedAssets implements AssetAnalysis {
   AssetCheck get check => AssetCheck.unusedAssets;
 
   @override
-  Future<List<AssetFinding>> findingsIn(AssetFacts facts) async {
+  Future<List<AssetFinding>> findingsIn(
+    AssetFacts facts,
+    RuleParameters parameters,
+  ) async {
     final inventory = facts.inventory;
     if (inventory.isPublishable || inventory.assets.isEmpty) return const [];
     final references = await facts.references();

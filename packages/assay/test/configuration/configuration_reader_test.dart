@@ -1750,6 +1750,109 @@ assay:
       }
     });
 
+    test('takes the limits and the image extensions of oversized_assets, '
+        'each with the file it came from, and their defaults where no file '
+        'sets them', () {
+      final byDefault = _read(
+        'include: package:assay_lints/core.yaml',
+        files: preset,
+      ).assetCheck(AssetCheck.oversizedAssets);
+      final chosen = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: {1x: 300, 2.0x: 600}
+      image_extensions: [png, svg]
+''', files: preset);
+
+      expect(byDefault.parameters.valueOf(AssetCheck.maxKb).toJson(), {
+        '1.0x': 500,
+        '2.0x': 1000,
+        '3.0x': 1500,
+      });
+      expect(byDefault.parameters.valueOf(AssetCheck.imageExtensions), [
+        'png',
+        'jpg',
+        'jpeg',
+        'gif',
+        'webp',
+        'bmp',
+        'wbmp',
+      ]);
+      expect(chosen.errors, isEmpty);
+      final configured = chosen.assetCheck(AssetCheck.oversizedAssets);
+      expect(configured.parameters.valueOf(AssetCheck.maxKb).toJson(), {
+        '1.0x': 300,
+        '2.0x': 600,
+      });
+      expect(configured.parameterValues['max_kb']?.file, _root);
+      expect(configured.parameters.valueOf(AssetCheck.imageExtensions), [
+        'png',
+        'svg',
+      ]);
+      expect(configured.parameterValues['image_extensions']?.file, _root);
+    });
+
+    test('reports a limit that is not a whole number above zero for each '
+        'resolution, and image extensions that are not a list of names, '
+        'each with its file and its key, and keeps the default for '
+        'them', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: 500
+      image_extensions: png
+    unused_assets: {image_extensions: [png]}
+''', files: preset);
+      final inMap = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: {1.0x: 0, 2.0: 1000}
+      image_extensions: [".png"]
+''', files: preset);
+
+      expect(
+        [
+          for (final error in [...configuration.errors, ...inMap.errors])
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        [
+          'analysis_options.yaml assay.assets.oversized_assets.max_kb '
+              'wrongType',
+          'analysis_options.yaml '
+              'assay.assets.oversized_assets.image_extensions wrongType',
+          'analysis_options.yaml assay.assets.unused_assets.image_extensions '
+              'unknownKey',
+          'analysis_options.yaml assay.assets.oversized_assets.max_kb '
+              'wrongType',
+          'analysis_options.yaml '
+              'assay.assets.oversized_assets.image_extensions wrongType',
+        ],
+      );
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'The value has the wrong type: expected a map from a resolution, '
+              'such as 2.0x, to a whole number above zero.',
+          'The value has the wrong type: expected a list of file extensions '
+              'without the dot, such as png.',
+          'The asset check `unused_assets` has no key `image_extensions`. '
+              'Its keys are `enabled` and `exclude`.',
+        ],
+      );
+      final configured = inMap.assetCheck(AssetCheck.oversizedAssets);
+      expect(
+        configured.parameters.valueOf(AssetCheck.maxKb),
+        AssetCheck.maxKb.defaultValue,
+      );
+      expect(configured.parameterValues['max_kb']?.file, isNull);
+    });
+
     test('names the check that a misspelt name of a check is closest to, '
         'and none for a name close to no check', () {
       final configuration = _read('''
@@ -1888,6 +1991,109 @@ assay:
       for (final configured in configuration.assetChecks) {
         expect(configured.enabled.value, isTrue);
       }
+    });
+
+    test('takes the limits and the image extensions of oversized_assets, '
+        'each with the file it came from, and their defaults where no file '
+        'sets them', () {
+      final byDefault = _read(
+        'include: package:assay_lints/core.yaml',
+        files: preset,
+      ).assetCheck(AssetCheck.oversizedAssets);
+      final chosen = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: {1x: 300, 2.0x: 600}
+      image_extensions: [png, svg]
+''', files: preset);
+
+      expect(byDefault.parameters.valueOf(AssetCheck.maxKb).toJson(), {
+        '1.0x': 500,
+        '2.0x': 1000,
+        '3.0x': 1500,
+      });
+      expect(byDefault.parameters.valueOf(AssetCheck.imageExtensions), [
+        'png',
+        'jpg',
+        'jpeg',
+        'gif',
+        'webp',
+        'bmp',
+        'wbmp',
+      ]);
+      expect(chosen.errors, isEmpty);
+      final configured = chosen.assetCheck(AssetCheck.oversizedAssets);
+      expect(configured.parameters.valueOf(AssetCheck.maxKb).toJson(), {
+        '1.0x': 300,
+        '2.0x': 600,
+      });
+      expect(configured.parameterValues['max_kb']?.file, _root);
+      expect(configured.parameters.valueOf(AssetCheck.imageExtensions), [
+        'png',
+        'svg',
+      ]);
+      expect(configured.parameterValues['image_extensions']?.file, _root);
+    });
+
+    test('reports a limit that is not a whole number above zero for each '
+        'resolution, and image extensions that are not a list of names, '
+        'each with its file and its key, and keeps the default for '
+        'them', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: 500
+      image_extensions: png
+    unused_assets: {image_extensions: [png]}
+''', files: preset);
+      final inMap = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    oversized_assets:
+      max_kb: {1.0x: 0, 2.0: 1000}
+      image_extensions: [".png"]
+''', files: preset);
+
+      expect(
+        [
+          for (final error in [...configuration.errors, ...inMap.errors])
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        [
+          'analysis_options.yaml assay.assets.oversized_assets.max_kb '
+              'wrongType',
+          'analysis_options.yaml '
+              'assay.assets.oversized_assets.image_extensions wrongType',
+          'analysis_options.yaml assay.assets.unused_assets.image_extensions '
+              'unknownKey',
+          'analysis_options.yaml assay.assets.oversized_assets.max_kb '
+              'wrongType',
+          'analysis_options.yaml '
+              'assay.assets.oversized_assets.image_extensions wrongType',
+        ],
+      );
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'The value has the wrong type: expected a map from a resolution, '
+              'such as 2.0x, to a whole number above zero.',
+          'The value has the wrong type: expected a list of file extensions '
+              'without the dot, such as png.',
+          'The asset check `unused_assets` has no key `image_extensions`. '
+              'Its keys are `enabled` and `exclude`.',
+        ],
+      );
+      final configured = inMap.assetCheck(AssetCheck.oversizedAssets);
+      expect(
+        configured.parameters.valueOf(AssetCheck.maxKb),
+        AssetCheck.maxKb.defaultValue,
+      );
+      expect(configured.parameterValues['max_kb']?.file, isNull);
     });
 
     test('names the check that a misspelt name of a check is closest to, '

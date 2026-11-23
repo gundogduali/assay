@@ -374,6 +374,36 @@ assay:
       ]);
     });
 
+    test('name a change of the limits and the image extensions of '
+        'oversized_assets, each as an options file writes it', () {
+      const tuned =
+          '''
+$_adoptsCore
+assay:
+  assets:
+    oversized_assets:
+      max_kb: {1x: 500, 2x: 1200, 3x: 1500}
+      image_extensions: [png, svg]
+''';
+      const same =
+          '''
+$_adoptsCore
+assay:
+  assets:
+    oversized_assets:
+      max_kb: {1.0x: 500, 2.0x: 1000, 3.0x: 1500}
+''';
+
+      expect(_changes(before: _adoptsCore, after: tuned), [
+        'assay.assets.oversized_assets.max_kb: '
+            '{1.0x: 500, 2.0x: 1000, 3.0x: 1500} -> '
+            '{1.0x: 500, 2.0x: 1200, 3.0x: 1500}',
+        'assay.assets.oversized_assets.image_extensions: '
+            '[png, jpg, jpeg, gif, webp, bmp, wbmp] -> [png, svg]',
+      ]);
+      expect(_changes(before: _adoptsCore, after: same), isEmpty);
+    });
+
     test('name another preset that was adopted, first, and with it the '
         'values it gives the rule parameters; not the rules it holds', () {
       const recommended = 'include: package:assay_lints/recommended.yaml\n';

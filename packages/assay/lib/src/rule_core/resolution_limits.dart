@@ -62,13 +62,17 @@ final class ResolutionLimits {
   /// else the one of the nearest lower resolution the map holds, and the
   /// one of the lowest resolution it holds for a resolution below all of
   /// them.
-  int maxFor(double resolution) {
-    var max = entries.first.max;
+  int maxFor(double resolution) => entryFor(resolution).max;
+
+  /// The entry whose number an image of [resolution] takes, as [maxFor]
+  /// chooses it.
+  ResolutionLimit entryFor(double resolution) {
+    var chosen = entries.first;
     for (final entry in entries) {
       if (entry.resolution > resolution) break;
-      max = entry.max;
+      chosen = entry;
     }
-    return max;
+    return chosen;
   }
 
   /// The map as a configuration writes it, each resolution as `2.0x`.

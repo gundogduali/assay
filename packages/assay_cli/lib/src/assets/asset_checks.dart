@@ -1,6 +1,8 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/assets/asset_analysis.dart';
 import 'package:assay_cli/src/assets/asset_inventory.dart';
+import 'package:assay_cli/src/assets/declared_asset.dart';
+import 'package:assay_cli/src/assets/oversized_assets.dart';
 import 'package:assay_cli/src/assets/unused_assets.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/failure_text.dart';
@@ -15,7 +17,7 @@ import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 
 /// The asset checks that exist, in the order of the checks.
-const List<AssetAnalysis> assetAnalyses = [UnusedAssets()];
+const List<AssetAnalysis> assetAnalyses = [UnusedAssets(), OversizedAssets()];
 
 /// A run of the asset checks on the package at the project root: the
 /// asset inventory, read once, then each check that is on.
@@ -122,8 +124,9 @@ final class _Ran {
       configuration: configuration,
       files: [
         for (final asset in assets)
-          if (!_exclusions.excludesFile(_absolute(asset.place)))
-            ResultFile(path: asset.place, status: FileStatus.judged),
+          for (final path in _filesOf(asset))
+            if (!_exclusions.excludesFile(_absolute(path)))
+              ResultFile(path: path, status: FileStatus.judged),
       ],
       compileErrors: const [],
       violations: _violations(),
@@ -139,17 +142,31 @@ final class _Ran {
     );
   }
 
+  /// The files of [asset] that the result lists: the one its results on
+  /// the asset as a whole are placed at, then each other file of it that a
+  /// result is placed at, such as a variant that is too large.
+  List<String> _filesOf(DeclaredAsset asset) {
+    final place = asset.place;
+    final placesOfResults = {for (final (_, finding) in _found) finding.path};
+    return [
+      place,
+      for (final path in asset.paths)
+        if (path != place && placesOfResults.contains(path)) path,
+    ];
+  }
+
   /// Runs [analysis] unless the configuration switches it off, and keeps
   /// what it found, or that it failed.
   Future<void> run(AssetAnalysis analysis) async {
     final check = analysis.check;
-    if (!_configuration.assetCheck(check).enabled.value) {
+    final configured = _configuration.assetCheck(check);
+    if (!configured.enabled.value) {
       _outcomes.add(CrossFileCheckOutcome(check.key, CrossFileCheckStatus.off));
       return;
     }
     final List<AssetFinding> findings;
     try {
-      findings = await analysis.findingsIn(_facts);
+      findings = await analysis.findingsIn(_facts, configured.parameters);
     } on Object catch (error) {
       _outcomes.add(_failed(check, error));
       return;

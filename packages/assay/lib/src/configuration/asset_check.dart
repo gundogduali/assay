@@ -1,4 +1,5 @@
 import 'package:assay/src/configuration/configuration.dart';
+import 'package:assay/src/rule_core/resolution_limits.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:meta/meta.dart';
 
@@ -25,13 +26,36 @@ enum AssetCheck {
   /// The name of the asset check under `assay.assets`.
   final String key;
 
+  /// The largest size of an image, in kilobytes of 1,000 bytes, by the
+  /// resolution the image is made for; the base file is 1.0x. A
+  /// resolution the map does not name takes the limit of the nearest
+  /// lower one it names.
+  static const maxKb = ResolutionLimitsRuleParameter(
+    name: 'max_kb',
+    defaultValue: ResolutionLimits.of([
+      (resolution: 1, max: 500),
+      (resolution: 2, max: 1000),
+      (resolution: 3, max: 1500),
+    ]),
+    description:
+        'The largest size of an image in kilobytes of 1,000 bytes, by its '
+        'resolution.',
+  );
+
+  /// The extensions of the files that are images, compared without regard
+  /// to case.
+  static const imageExtensions = FileExtensionListRuleParameter(
+    name: 'image_extensions',
+    defaultValue: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'wbmp'],
+    description: 'The extensions of the files that are images.',
+  );
+
   /// The keys the check takes under `assay.assets.<check>`: `enabled` and
   /// `exclude`, which every asset check has, and its own after them. They
   /// are read and compared as the rule parameters of a rule are.
   RuleParameterSchema get parameterSchema => switch (this) {
-    unusedAssets ||
-    oversizedAssets ||
-    missingAssetVariants => const RuleParameterSchema(),
+    oversizedAssets => const RuleParameterSchema([maxKb, imageExtensions]),
+    unusedAssets || missingAssetVariants => const RuleParameterSchema(),
   };
 
   /// The asset check whose name is [key], or `null` when none has it.
