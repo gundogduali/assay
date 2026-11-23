@@ -136,6 +136,48 @@ void main() {
       );
     });
 
+    test('adds the dispose with no blank line after it before comments that '
+        'stand apart from what follows them, and with one before comments '
+        'that belong to the member after them', () async {
+      expect(
+        await fixed('''
+  final _controller = TextEditingController();
+  // final retries = 3;
+
+'''),
+        stateWith('''
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+  // final retries = 3;
+
+'''),
+      );
+      expect(
+        await fixed('''
+  final _controller = TextEditingController();
+  // Shows the text that was typed last.
+  void _show() {}
+'''),
+        stateWith('''
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  // Shows the text that was typed last.
+  void _show() {}
+'''),
+      );
+    });
+
     test('adds the dispose after initState, where the State has one, with a '
         'blank line on either side', () async {
       expect(

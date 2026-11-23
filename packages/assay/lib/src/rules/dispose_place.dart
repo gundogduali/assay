@@ -61,7 +61,9 @@ final class DisposePlace {
 /// `initState`, `didChangeDependencies`, `didUpdateWidget`, `reassemble`,
 /// `activate` and `deactivate`, where the class declares one of them, and
 /// after its last field or constructor otherwise; with the indentation of
-/// the members of the class, and a blank line around it.
+/// the members of the class, and a blank line around it, apart from
+/// comments that stand apart from what follows them, see
+/// [_blankLineBefore].
 DisposePlace? disposePlaceIn(ClassDeclaration node, String text) {
   final named = [
     for (final member in node.body.members)
@@ -170,11 +172,7 @@ DisposePlace? _newDisposeIn(ClassDeclaration node, String text) {
   final step = _indentationStep(node, indentation, text);
   final lineBreak = lineBreakOf(text);
   final lineEnd = lineEndAt(text, anchor.end);
-  final nextLineStart = lineEnd + lineBreak.length;
-  final nextLine = nextLineStart >= text.length
-      ? ''
-      : text.substring(nextLineStart, lineEndAt(text, nextLineStart)).trim();
-  final blankAfter = nextLine.isEmpty || nextLine.startsWith('}')
+  final blankAfter = _blankLineBefore(text, lineEnd + lineBreak.length)
       ? ''
       : lineBreak;
   return DisposePlace._(lineEnd, (statements) {
@@ -187,6 +185,31 @@ DisposePlace? _newDisposeIn(ClassDeclaration node, String text) {
       '$indentation}$blankAfter',
     ].join();
   });
+}
+
+/// Whether what follows the new `dispose`, from [start] on in [text], is
+/// apart from it already: a blank line, the end of the class or the end of
+/// the text comes first, also behind end-of-line comments on lines of their
+/// own. Such comments stand apart from what follows them, so the `dispose`
+/// gets no blank line before them: where the same run of `assay fix`
+/// deletes them as commented-out code, the blank line after them is the
+/// one that stays, as it is when the editor applies the two fixes one after
+/// the other.
+bool _blankLineBefore(String text, int start) {
+  for (var at = start; at < text.length;) {
+    final end = lineEndAt(text, at);
+    final line = text.substring(at, end).trim();
+    if (!line.startsWith('//')) return line.isEmpty || line.startsWith('}');
+    at = _nextLineStart(text, end);
+  }
+  return true;
+}
+
+/// Where the line after the line that ends at [lineEnd] of [text] starts,
+/// or the end of [text] where that line is its last.
+int _nextLineStart(String text, int lineEnd) {
+  final lineFeed = text.indexOf('\n', lineEnd);
+  return lineFeed < 0 ? text.length : lineFeed + 1;
 }
 
 /// The indentation that a statement of a method of [node] has beyond the
