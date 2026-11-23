@@ -81,6 +81,41 @@ void main() {
       );
     });
 
+    test('git is asked once what differs from the session base, for the '
+        'changed files and for the files the change took away alike', () async {
+      final repository = await _repository({'lib/going.dart': 'int g = 0;\n'});
+      observe(repository.root);
+      repository
+        ..write('lib/changing.dart', assertion)
+        ..write('lib/added.dart', 'int added = 0;\n')
+        ..delete('lib/going.dart');
+      final log = p.join(temporaryDirectory(), 'git.log');
+
+      final run = await runGate(
+        repository.root,
+        _ofSession,
+        setup: RunSetup(git: loggedGit(log)),
+      );
+
+      expect(filesOf(run.result), [
+        'lib/added.dart judged changed',
+        'lib/changing.dart judged changed',
+      ]);
+      final calls = File(log).readAsLinesSync();
+      int asked(String question) =>
+          calls.where((call) => call.contains(question)).length;
+      // What differs from the session base, the files git does not look
+      // at, and the untracked files: each asked once in one run.
+      expect(asked('diff'), 1, reason: calls.join('\n'));
+      expect(asked('ls-files -z -v'), 1, reason: calls.join('\n'));
+      expect(asked('--others --exclude-standard'), 1, reason: calls.join('\n'));
+      // The whole of what one run asks: where the project is in its
+      // repository, the three above with the content of the one file that
+      // differs and the ignored Dart files, the submodules, and what the
+      // options files were at the session base.
+      expect(calls, hasLength(10), reason: calls.join('\n'));
+    }, testOn: '!windows');
+
     test('the same file passes once it is fixed', () async {
       final repository = await _repository();
       observe(repository.root);

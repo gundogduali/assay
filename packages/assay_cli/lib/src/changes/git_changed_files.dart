@@ -34,6 +34,12 @@ import 'package:path/path.dart' as p;
 /// The source only reads. It never writes to the index, the working tree
 /// or a reference of the repository, nor to those of a separate repository
 /// below the project.
+///
+/// A source is the source of one judgement. It asks git once what differs
+/// from the session base, the first time it is asked for the changed files
+/// or for those the change took away, and gives both from that answer;
+/// what changes in the working tree afterwards is for the source of the
+/// next judgement to find.
 final class GitChangedFiles implements ChangedFilesSource {
   GitChangedFiles._(this._git, this._projectRoot, this.base, [this._standing]);
 
@@ -137,7 +143,7 @@ final class GitChangedFiles implements ChangedFilesSource {
 
   @override
   List<String> changedFiles() =>
-      _changedPaths().present.where(_isFile).toList()..sort();
+      _changed.present.where(_isFile).toList()..sort();
 
   /// The files the change took away. A path that git names as there, as
   /// one that differs or is untracked, is among them only when nothing is
@@ -146,7 +152,7 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// are no changed files either, since there is no file to judge.
   @override
   List<String> deletedFiles() {
-    final (:present, :gone) = _changedPaths();
+    final (:present, :gone) = _changed;
     return {
       ...present.where(_isNothing),
       // A file that git no longer tracks and that is still there was not
@@ -187,12 +193,7 @@ final class GitChangedFiles implements ChangedFilesSource {
         found.add(path);
       }
     }
-    for (final entry in _git.records([
-      'ls-files',
-      '-z',
-      '--others',
-      '--exclude-standard',
-    ])) {
+    for (final entry in _untracked) {
       // Git names a nested repository as a directory, and nothing in it.
       if (!entry.endsWith('/')) continue;
       final path = entry.substring(0, entry.length - 1);
@@ -262,13 +263,12 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// hides since the session was first observed, and those git names as
   /// gone.
   ({Set<String> present, Set<String> gone}) _changedPaths() {
-    const untracked = ['--others', '--exclude-standard'];
     final commit = base.commit;
     if (commit == null) {
       // Nothing existed before: every file git tracks is a changed file.
       return (
         present: {
-          ..._git.records(['ls-files', '-z', '--cached', ...untracked]),
+          ..._git.records(['ls-files', '-z', '--cached', ..._untrackedFiles]),
           ...?_standing?.hiddenNow(_git),
         },
         gone: const {},
@@ -276,14 +276,27 @@ final class GitChangedFiles implements ChangedFilesSource {
     }
     final (:differing, :gone) = GitDifferences(_git, _projectRoot).from(commit);
     return (
-      present: {
-        ...differing,
-        ..._git.records(['ls-files', '-z', ...untracked]),
-        ...?_standing?.hiddenNow(_git),
-      },
+      present: {...differing, ..._untracked, ...?_standing?.hiddenNow(_git)},
       gone: gone.toSet(),
     );
   }
+
+  /// What [_changedPaths] gave the first time it was asked for: git is
+  /// asked once for the changed files and for the deleted ones.
+  late final ({Set<String> present, Set<String> gone}) _changed =
+      _changedPaths();
+
+  /// What git names as untracked and does not ignore, a nested repository
+  /// as its directory with a slash behind it: asked once, for the changed
+  /// files and for the separate repositories.
+  late final List<String> _untracked = _git.records([
+    'ls-files',
+    '-z',
+    ..._untrackedFiles,
+  ]);
+
+  /// How git is asked for the untracked files it does not ignore.
+  static const _untrackedFiles = ['--others', '--exclude-standard'];
 
   /// The Dart files of the project that git ignores now, of which
   /// [isSource] says that they are source of the project, and without it

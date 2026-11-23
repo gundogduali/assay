@@ -94,19 +94,6 @@ void _agentWrites(String root, String file, String content) {
   _record(root, file, FileWritten(existedBefore: existedBefore));
 }
 
-/// A git that writes the arguments of each call as a line to the file
-/// [log] and then does what git does.
-GitProgram _loggedGit(String log) {
-  final script = p.join(temporaryDirectory(), 'git');
-  File(script).writeAsStringSync(
-    '#!/bin/sh\n'
-    'echo "\$*" >> "$log"\n'
-    'exec git "\$@"\n',
-  );
-  Process.runSync('chmod', ['+x', script]);
-  return GitProgram(executable: script, environment: hermeticEnvironment);
-}
-
 /// The suppressions of [result], a result as the JSON reporter writes it,
 /// each as `<file>:<line> <codes> <justified or not>` and, for a new
 /// suppression, ` new`.
@@ -422,7 +409,7 @@ void main() {
       final run = await runGate(
         repository.root,
         _ofSession,
-        setup: RunSetup(git: _loggedGit(log)),
+        setup: RunSetup(git: loggedGit(log)),
       );
 
       expect(filesOf(run.result), [

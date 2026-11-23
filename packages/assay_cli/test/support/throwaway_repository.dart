@@ -25,6 +25,20 @@ final Map<String, String> hermeticEnvironment = {
 /// How assay runs git in these tests.
 final GitProgram hermeticGit = GitProgram(environment: hermeticEnvironment);
 
+/// A git that writes the arguments of each call as a line to the file
+/// [log] and then does what git does: for a test that counts what git is
+/// asked.
+GitProgram loggedGit(String log) {
+  final script = p.join(temporaryDirectory(), 'git');
+  File(script).writeAsStringSync(
+    '#!/bin/sh\n'
+    'echo "\$*" >> "$log"\n'
+    'exec git "\$@"\n',
+  );
+  Process.runSync('chmod', ['+x', script]);
+  return GitProgram(executable: script, environment: hermeticEnvironment);
+}
+
 /// A new temporary directory, by the path behind every link that leads to
 /// it. It is deleted when the test is over.
 String temporaryDirectory() {
