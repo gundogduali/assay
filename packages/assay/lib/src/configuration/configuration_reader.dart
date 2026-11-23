@@ -10,12 +10,14 @@ import 'package:yaml/yaml.dart';
 /// file.
 ///
 /// [optionsFile] is the address of the root options file and [text] its
-/// content. [readIncluded] gives the text of a file that an `include:`
-/// names, or `null` when there is no such file. It is asked with the address
-/// the `include:` resolves to: a `package:` address as written, any other
-/// address relative to the file that includes it. [rules] holds the known
-/// rules, whose names, tiers and rule parameter schemas the configuration is
-/// checked against.
+/// content: the empty text for a project that has no such file, and `null`
+/// where something is at its place that cannot be read as text, which is a
+/// configuration error. [readIncluded] gives the text of a file that an
+/// `include:` names, or `null` when there is no such file. It is asked with
+/// the address the `include:` resolves to: a `package:` address as written,
+/// any other address relative to the file that includes it. [rules] holds
+/// the known rules, whose names, tiers and rule parameter schemas the
+/// configuration is checked against.
 ///
 /// The reader touches no file system and reads no options file other than
 /// the root one, the files its `include:` chain reaches, and the preset that
@@ -25,7 +27,7 @@ import 'package:yaml/yaml.dart';
 /// project ships.
 Configuration readConfiguration({
   required Uri optionsFile,
-  required String text,
+  required String? text,
   required String? Function(Uri address) readIncluded,
   required RuleRegistry rules,
 }) {
@@ -73,7 +75,14 @@ final class _Reading {
   /// The included files that were applied.
   final Set<Uri> _applied = {};
 
-  void readRoot(String text) {
+  void readRoot(String? text) {
+    if (text == null) {
+      _errors.unreadable(
+        _root,
+        'The file cannot be read: it is not a file of text in UTF-8.',
+      );
+      return;
+    }
     final options = _optionsOf(_root, text);
     if (options == null) return;
     _applyIncludes(_root, options, {_root});

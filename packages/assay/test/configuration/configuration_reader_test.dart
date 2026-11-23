@@ -1455,6 +1455,25 @@ plugins:
       expect(configuration.rulesOn, hasLength(3));
     });
 
+    test('as the root options file, where something is at its place that '
+        'is no text, is the one configuration error, and not a project '
+        'that adopts no preset', () {
+      final configuration = readConfiguration(
+        optionsFile: _root,
+        text: null,
+        readIncluded: (_) => null,
+        rules: _rules,
+      );
+
+      final error = configuration.errors.single;
+      expect(error.kind, ConfigurationErrorKind.invalidOptionsFile);
+      expect(error.file, _root);
+      expect(error.key, isNull);
+      expect(error.message, contains('cannot be read'));
+      expect(configuration.preset, isNull);
+      expect(configuration.rulesOn, isEmpty);
+    });
+
     test('because it is not YAML is a configuration error with no key', () {
       final configuration = _read('assay: [unclosed');
 
