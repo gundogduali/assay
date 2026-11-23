@@ -56,7 +56,7 @@ final class ResolutionLimits {
   /// The entry that [key] and [value] are, as a configuration writes them,
   /// or `null` when they are none.
   static ResolutionLimit? _entryOf(Object? key, Object? value) {
-    final resolution = key is String ? _resolutionOf(key) : null;
+    final resolution = key is String ? resolutionNamed(key) : null;
     if (resolution == null || value is! int || value <= 0) return null;
     return (resolution: resolution, max: value);
   }
@@ -99,7 +99,10 @@ final class ResolutionLimits {
   /// `1.5x`.
   static String nameOf(double resolution) => '${resolution}x';
 
-  static double? _resolutionOf(String key) {
+  /// The resolution that [key] names, as a key of the map writes it, or
+  /// `null` when it names no resolution above zero: `2x` and `2.0x` name
+  /// 2.0, `3.x` names 3.0.
+  static double? resolutionNamed(String key) {
     final number = _key.firstMatch(key)?.group(1);
     if (number == null) return null;
     final resolution = double.parse(

@@ -32,8 +32,10 @@ final class AssetInventory {
     required this.isPublishable,
     required Iterable<DeclaredAsset> assets,
     required Set<String> namedInPubspec,
+    Map<String, List<String>> resolutionFiles = const {},
   }) : assets = List.unmodifiable(assets),
-       namedInPubspec = Set.unmodifiable(namedInPubspec);
+       namedInPubspec = Set.unmodifiable(namedInPubspec),
+       resolutionFiles = Map.unmodifiable(resolutionFiles);
 
   /// Reads the inventory of the package at the root of [project], whose
   /// files are read through [provider], the file system on disk unless
@@ -56,6 +58,7 @@ final class AssetInventory {
           ProjectPackages(project).packageOf(pubspec)?.isPublishable ?? true,
       assets: reading.assets(),
       namedInPubspec: {..._namedOutsideAssets(document)},
+      resolutionFiles: reading.resolutionFiles(),
     );
   }
 
@@ -74,6 +77,13 @@ final class AssetInventory {
   /// Every text that the pubspec holds outside `flutter: assets:`, such as
   /// the path to an image that a tool configured there reads.
   final Set<String> namedInPubspec;
+
+  /// The files lying in the resolution directories of each directory that
+  /// holds the base file of an asset, by the path of that directory: for
+  /// `assets/`, the files of `assets/2.0x/` and `assets/icons_3x/`, whether
+  /// they are variants of a declared asset or not. A directory without a
+  /// resolution directory holds none.
+  final Map<String, List<String>> resolutionFiles;
 
   static YamlNode? _yamlOf(String text) {
     try {
@@ -175,6 +185,16 @@ final class _Reading {
   List<DeclaredAsset> assets() => [
     for (final base in [..._bases]..sort()) ?_assetAt(base),
   ];
+
+  /// The files in the resolution directories of each directory that holds
+  /// a base of the entries read, by the path of that directory.
+  Map<String, List<String>> resolutionFiles() => {
+    for (final directory in {for (final base in _bases) p.posix.dirname(base)})
+      directory: [
+        for (final resolution in _files.resolutionsIn(directory))
+          ..._files.filesIn(resolution.path),
+      ],
+  };
 
   /// Adds the bases of the variants in the resolution directories of
   /// [directory], a declared directory, whose base files it does not hold.

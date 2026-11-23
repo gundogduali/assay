@@ -45,11 +45,22 @@ enum AssetCheck {
   );
 
   /// The extensions of the files that are images, compared without regard
-  /// to case.
+  /// to case. `oversized_assets` and `missing_asset_variants` each have
+  /// their own value of it.
   static const imageExtensions = FileExtensionListRuleParameter(
     name: 'image_extensions',
     defaultValue: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'wbmp'],
     description: 'The extensions of the files that are images.',
+  );
+
+  /// The resolution variants that an image is asked to have, beside its
+  /// base file, which is 1.0x.
+  static const variants = ResolutionListRuleParameter(
+    name: 'variants',
+    defaultValue: ['2.0x', '3.0x'],
+    description:
+        'The resolution variants an image is asked to have beside its base '
+        'file.',
   );
 
   /// The keys the check takes under `assay.assets.<check>`: `enabled` and
@@ -57,7 +68,11 @@ enum AssetCheck {
   /// are read and compared as the rule parameters of a rule are.
   RuleParameterSchema get parameterSchema => switch (this) {
     oversizedAssets => const RuleParameterSchema([maxKb, imageExtensions]),
-    unusedAssets || missingAssetVariants => const RuleParameterSchema(),
+    missingAssetVariants => const RuleParameterSchema([
+      variants,
+      imageExtensions,
+    ]),
+    unusedAssets => const RuleParameterSchema(),
   };
 
   /// The asset check whose name is [key], or `null` when none has it.

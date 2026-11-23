@@ -133,6 +133,8 @@ Asset checks  [3 on * 0 off]
       image_extensions: ["png","jpg","jpeg","gif","webp","bmp","wbmp"]  (default)
   + missing_asset_variants
       exclude: []  (default)
+      variants: ["2.0x","3.0x"]  (default)
+      image_extensions: ["png","jpg","jpeg","gif","webp","bmp","wbmp"]  (default)
 
 Excluded paths  [6 patterns]
   assay     (default)

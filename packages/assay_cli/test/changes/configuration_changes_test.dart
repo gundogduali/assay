@@ -411,6 +411,32 @@ assay:
       );
     });
 
+    test('name a change of the variants of missing_asset_variants, each '
+        'resolution as 2.0x, and none for the same variants written '
+        'otherwise', () {
+      const tuned =
+          '''
+$_adoptsCore
+assay:
+  assets:
+    missing_asset_variants:
+      variants: [3x]
+''';
+      const same =
+          '''
+$_adoptsCore
+assay:
+  assets:
+    missing_asset_variants:
+      variants: [3.0x, 2x]
+''';
+
+      expect(_changes(before: _adoptsCore, after: tuned), [
+        'assay.assets.missing_asset_variants.variants: [2.0x, 3.0x] -> [3.0x]',
+      ]);
+      expect(_changes(before: _adoptsCore, after: same), isEmpty);
+    });
+
     test('name another preset that was adopted, first, and with it the '
         'values it gives the rule parameters; not the rules it holds', () {
       const recommended = 'include: package:assay_lints/recommended.yaml\n';

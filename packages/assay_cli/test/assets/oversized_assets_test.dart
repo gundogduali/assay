@@ -192,6 +192,7 @@ void main() {
       expect(jsonObject(result['assetChecks'])['checks'], [
         {'name': 'unused_assets', 'status': 'ran'},
         {'name': 'oversized_assets', 'status': 'off'},
+        {'name': 'missing_asset_variants', 'status': 'ran'},
       ]);
     });
 

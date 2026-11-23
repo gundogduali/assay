@@ -1,5 +1,8 @@
+import 'package:assay/src/rule_core/limit.dart';
 import 'package:assay/src/rule_core/resolution_limits.dart';
 import 'package:meta/meta.dart';
+
+export 'package:assay/src/rule_core/limit.dart';
 
 /// One rule parameter in a rule's schema: its name, the kind of value it
 /// takes and the value it has when a project does not choose one.
@@ -176,6 +179,39 @@ final class FileExtensionListRuleParameter extends RuleParameter<List<String>> {
   }
 }
 
+/// A rule parameter that is a list of resolutions, such as the resolution
+/// variants an image is asked to have. A resolution is written as Flutter
+/// names a resolution directory, such as `2x`, `2.0x` or `1.5x`, and is
+/// held as `2.0x`, the lowest first.
+final class ResolutionListRuleParameter extends RuleParameter<List<String>> {
+  /// Creates a rule parameter of a list of resolutions.
+  const ResolutionListRuleParameter({
+    required super.name,
+    required super.defaultValue,
+    required super.description,
+  });
+
+  @override
+  String get valueKind => 'a list of resolutions, such as [2.0x, 3.0x]';
+
+  /// The list that [raw] is, each resolution as `2.0x`, the lowest first;
+  /// `null` for an entry that is no resolution above zero, a resolution
+  /// named twice, such as `2x` and `2.0x`, or anything that is no list.
+  @override
+  List<String>? parse(Object? raw) {
+    if (raw is! List<Object?>) return null;
+    final resolutions = {
+      for (final entry in raw)
+        if (entry is String) ?ResolutionLimits.resolutionNamed(entry),
+    };
+    if (resolutions.length != raw.length) return null;
+    return List.unmodifiable([
+      for (final resolution in [...resolutions]..sort())
+        ResolutionLimits.nameOf(resolution),
+    ]);
+  }
+}
+
 /// A rule parameter that is a list of numbers, whole or not, such as the
 /// numbers a rule allows.
 final class NumberListRuleParameter extends RuleParameter<List<num>> {
@@ -219,40 +255,6 @@ final class LimitRuleParameter extends RuleParameter<Limit> {
     int() when raw >= 0 => Limit(raw),
     _ => null,
   };
-}
-
-/// A limit on a measured value: the largest whole number the value may
-/// have, or no limit at all.
-@immutable
-final class Limit {
-  /// Creates the limit [max]: a value may reach it and not pass it.
-  const Limit(int this.max);
-
-  /// Creates the limit that is none: no value is over it.
-  const Limit.none() : max = null;
-
-  /// The largest value that is not over the limit, or `null` when there is
-  /// no limit.
-  final int? max;
-
-  /// Whether [value] is over the limit. A value equal to [max] is not.
-  bool isPassedBy(int value) {
-    final max = this.max;
-    return max != null && value > max;
-  }
-
-  /// The limit as a configuration writes it: its number, or `null` when
-  /// there is no limit.
-  Object? toJson() => max;
-
-  @override
-  bool operator ==(Object other) => other is Limit && other.max == max;
-
-  @override
-  int get hashCode => max.hashCode;
-
-  @override
-  String toString() => max?.toString() ?? 'no limit';
 }
 
 /// The rule parameters a rule has: the two common ones, which every rule has,

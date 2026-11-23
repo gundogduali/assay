@@ -2043,6 +2043,77 @@ assay:
       expect(configured.parameterValues['max_kb']?.file, isNull);
     });
 
+    test('takes the variants and the image extensions of '
+        'missing_asset_variants, each resolution as 2.0x, apart from the '
+        'image extensions of oversized_assets', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    missing_asset_variants:
+      variants: [4x, 1.5x]
+      image_extensions: [png]
+''', files: preset);
+
+      expect(configuration.errors, isEmpty);
+      final configured = configuration.assetCheck(
+        AssetCheck.missingAssetVariants,
+      );
+      expect(configured.parameters.valueOf(AssetCheck.variants), [
+        '1.5x',
+        '4.0x',
+      ]);
+      expect(configured.parameterValues['variants']?.file, _root);
+      expect(configured.parameters.valueOf(AssetCheck.imageExtensions), [
+        'png',
+      ]);
+      expect(
+        configuration
+            .assetCheck(AssetCheck.oversizedAssets)
+            .parameters
+            .valueOf(AssetCheck.imageExtensions),
+        AssetCheck.imageExtensions.defaultValue,
+      );
+      expect(
+        _read('include: package:assay_lints/core.yaml', files: preset)
+            .assetCheck(AssetCheck.missingAssetVariants)
+            .parameters
+            .valueOf(AssetCheck.variants),
+        ['2.0x', '3.0x'],
+      );
+    });
+
+    test('reports variants that are not a list of resolutions, each with '
+        'its file and its key, and keeps the default for them', () {
+      final errors = [
+        for (final written in ['2x', '[2.0, 3x]', '[2x, 2.0x]', '[x2]'])
+          ..._read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    missing_asset_variants:
+      variants: $written
+''', files: preset).errors,
+      ];
+
+      expect(
+        [
+          for (final error in errors)
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        List.filled(
+          4,
+          'analysis_options.yaml assay.assets.missing_asset_variants.variants '
+          'wrongType',
+        ),
+      );
+      expect(
+        errors.first.message,
+        'The value has the wrong type: expected a list of resolutions, such '
+        'as [2.0x, 3.0x].',
+      );
+    });
+
     test('names the check that a misspelt name of a check is closest to, '
         'and none for a name close to no check', () {
       final configuration = _read('''

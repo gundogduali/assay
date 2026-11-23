@@ -27,13 +27,33 @@ void main() {
       expect(
         run.out,
         startsWith(
-          'assay assets * strict (development variant) * 2 checks * 3 files\n'
+          'assay assets * strict (development variant) * 3 checks * 3 files\n'
           '\n'
-          'assets/old.png                           [1]\n'
+          'assets/2.0x/only_variant.png             [1]\n'
+          '  ! 1:1  missing_asset_variants\n'
+          '         The base file `assets/only_variant.png` of the 2.0x variant '
+          'does not\n'
+          '         exist, and the image has no 3.0x variant.\n'
+          '\n'
+          'assets/logo.png                          [1]\n'
+          '  ! 1:1  missing_asset_variants\n'
+          '         The image has no 2.0x and no 3.0x variant.\n'
+          '\n'
+          'assets/old.png                           [2]\n'
+          '  ! 1:1  missing_asset_variants\n'
+          '         The image has no 3.0x variant.\n'
           '  ! 1:1  unused_assets\n'
           '\n'
           'Checks\n'
-          '  unused_assets  [x1 advisory]\n'
+          '  missing_asset_variants  [x3 advisory]\n'
+          '    -> Add the files the image lacks: each missing variant in its '
+          'resolution\n'
+          '       directory, and the base file, the 1.0x image by whose path '
+          'the image is\n'
+          "       loaded; or add the image's path to the check's exclude if it "
+          'is meant for\n'
+          '       fewer resolutions.\n'
+          '  unused_assets           [x1 advisory]\n'
           '    No Dart source of the project names the asset '
           '`assets/old.png`, nor its\n'
           '    variant.\n'
@@ -47,7 +67,7 @@ void main() {
         run.out,
         matches(
           RegExp(
-            r'\nok PASS  0 blocking \* 1 advisory \* 1 of 3 files\n'
+            r'\nok PASS  0 blocking \* 4 advisory \* 3 of 3 files\n'
             r'The asset inventory holds 3 assets, and the run took \d+\.\d '
             r's\.\nReading 2 Dart files for what they name took \d+\.\d s\.\n$',
           ),
@@ -77,6 +97,7 @@ void main() {
       expect(report['checks'], [
         {'name': 'unused_assets', 'status': 'ran'},
         {'name': 'oversized_assets', 'status': 'ran'},
+        {'name': 'missing_asset_variants', 'status': 'ran'},
       ]);
       expect(report['assetsDeclared'], 3);
       expect(report['filesRead'], 2);
@@ -103,8 +124,8 @@ void main() {
       );
     });
 
-    test('runs oversized_assets with the other checks, and alone by its '
-        'name', () async {
+    test('runs oversized_assets and missing_asset_variants with the other '
+        'checks, and each alone by its name', () async {
       final withLarge = await temporaryProject({
         ..._project,
         'assets/2.0x/logo.png': 'x' * 1000001,
@@ -124,9 +145,25 @@ void main() {
         ))
           '${violation['rule']} ${violation['file']}',
       ].join(', ');
+      final variants = await _run([
+        'assets',
+        'missing_asset_variants',
+        '--reporter',
+        'json',
+      ], withLarge);
       expect(
         rulesAndFiles(all.out),
-        'oversized_assets assets/2.0x/logo.png, unused_assets assets/old.png',
+        'oversized_assets assets/2.0x/logo.png, '
+        'missing_asset_variants assets/2.0x/only_variant.png, '
+        'missing_asset_variants assets/logo.png, '
+        'unused_assets assets/old.png, '
+        'missing_asset_variants assets/old.png',
+      );
+      expect(
+        rulesAndFiles(variants.out),
+        'missing_asset_variants assets/2.0x/only_variant.png, '
+        'missing_asset_variants assets/logo.png, '
+        'missing_asset_variants assets/old.png',
       );
       expect(rulesAndFiles(alone.out), 'oversized_assets assets/2.0x/logo.png');
       final report = jsonObject(
@@ -148,7 +185,7 @@ void main() {
         run.err,
         startsWith(
           'assay has no asset check named `unused_asset`. The checks are: '
-          'unused_assets, oversized_assets.\n',
+          'unused_assets, oversized_assets, missing_asset_variants.\n',
         ),
       );
     });
@@ -223,7 +260,7 @@ void main() {
       expect(
         console.out,
         startsWith(
-          'assay assets * strict (development variant) * 1 check * '
+          'assay assets * strict (development variant) * 2 checks * '
           '3 files\n'
           '  Checks switched off: unused_assets\n',
         ),

@@ -2,6 +2,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/assets/asset_analysis.dart';
 import 'package:assay_cli/src/assets/asset_inventory.dart';
 import 'package:assay_cli/src/assets/declared_asset.dart';
+import 'package:assay_cli/src/assets/missing_asset_variants.dart';
 import 'package:assay_cli/src/assets/oversized_assets.dart';
 import 'package:assay_cli/src/assets/unused_assets.dart';
 import 'package:assay_cli/src/engine/engine.dart';
@@ -17,7 +18,11 @@ import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 
 /// The asset checks that exist, in the order of the checks.
-const List<AssetAnalysis> assetAnalyses = [UnusedAssets(), OversizedAssets()];
+const List<AssetAnalysis> assetAnalyses = [
+  UnusedAssets(),
+  OversizedAssets(),
+  MissingAssetVariants(),
+];
 
 /// A run of the asset checks on the package at the project root: the
 /// asset inventory, read once, then each check that is on.
