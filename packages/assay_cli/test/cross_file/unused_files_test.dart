@@ -183,6 +183,24 @@ void main() {
 
       expect(unused, {'packages/inner/lib/src/dead.dart'});
     });
+
+    test('follows a package: address of a nested package of the project '
+        'whose packages were not fetched, by the name its pubspec gives, to '
+        'its lib/ directory', () async {
+      final result = await _crossFile({
+        'pubspec.yaml': 'name: temporary_project\n',
+        'lib/temporary_project.dart': 'void main() {}\n',
+        'example/pubspec.yaml': 'name: ex\npublish_to: none\n',
+        'example/lib/main.dart':
+            "import 'package:ex/src/helper.dart';\n"
+            '\n'
+            'void main() => helper();\n',
+        'example/lib/src/helper.dart': 'void helper() {}\n',
+        'example/lib/src/dead.dart': 'void dead() {}\n',
+      });
+
+      expect(_unusedIn(result), {'example/lib/src/dead.dart'});
+    });
   });
 }
 

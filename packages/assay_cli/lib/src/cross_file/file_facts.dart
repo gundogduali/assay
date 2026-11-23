@@ -1,7 +1,7 @@
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:assay_cli/src/cross_file/code_facts.dart';
-import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/cross_file/packages.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:meta/meta.dart';
 
@@ -27,16 +27,18 @@ final class FileFacts {
     this.code = const CodeFacts(),
   });
 
-  /// Collects the facts of [resolved], a file of [project], as the
-  /// analyzer resolved it. [whyNotJudged] says why the file is not judged,
-  /// and is empty when it is.
+  /// Collects the facts of [resolved], a file of the project whose
+  /// packages are [packages], as the analyzer resolved it. [whyNotJudged]
+  /// says why the file is not judged, and is empty when it is.
   factory FileFacts.of(
     ResolvedUnitResult resolved,
-    Project project, {
+    ProjectPackages packages, {
     required bool isExcluded,
     List<CompileError> whyNotJudged = const [],
   }) {
     final unit = resolved.unit;
+    final project = packages.project;
+    String? pathOf(String address) => _pathOf(address, resolved, packages);
     return FileFacts(
       path: resolved.path,
       file: project.relativePath(resolved.path),
@@ -44,15 +46,14 @@ final class FileFacts {
       whyNotJudged: whyNotJudged,
       reaches: {
         for (final directive in unit.directives)
-          for (final address in _addressesOf(directive))
-            ?_pathOf(address, resolved),
+          for (final address in _addressesOf(directive)) ?pathOf(address),
       },
       branches: {
         for (final directive in unit.directives)
           if (directive is NamespaceDirective)
             for (final configuration in directive.configurations)
               if (configuration.uri.stringValue case final address?)
-                ?_pathOf(address, resolved),
+                ?pathOf(address),
       },
       declaresMain: unit.declarations.any(_isMain),
       code: CodeFacts.of(resolved, isOfTheProject: project.contains),
@@ -115,9 +116,15 @@ List<String> _addressesOf(Directive directive) => switch (directive) {
 };
 
 /// The absolute path of the file at [address], written in the file that
-/// [resolved] is, as the analyzer finds it for that file; `null` for a
-/// `dart:` library, and for an address that is not one or names no file.
-String? _pathOf(String address, ResolvedUnitResult resolved) {
+/// [resolved] is, as the analyzer finds it for that file, or else as
+/// [packages] find a `package:` address of a package of the project;
+/// `null` for a `dart:` library, and for an address that is not one or
+/// names no file.
+String? _pathOf(
+  String address,
+  ResolvedUnitResult resolved,
+  ProjectPackages packages,
+) {
   final Uri uri;
   try {
     uri = resolved.uri.resolve(address);
@@ -126,7 +133,8 @@ String? _pathOf(String address, ResolvedUnitResult resolved) {
     return null;
   }
   if (uri.isScheme('dart')) return null;
-  return resolved.session.uriConverter.uriToPath(uri);
+  return resolved.session.uriConverter.uriToPath(uri) ??
+      packages.pathOfPackageAddress(uri);
 }
 
 bool _isMain(CompilationUnitMember declaration) =>

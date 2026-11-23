@@ -61,21 +61,27 @@ final class CrossFilePass {
     Configuration configuration,
   ) async {
     final exclusions = project.exclusionsOf(configuration);
+    final packages = ProjectPackages(project);
     return ProjectFacts(
       files: [
         for (final path in project.dartFiles())
-          await _read(project, path, isExcluded: exclusions.excludesFile(path)),
+          await _read(
+            packages,
+            path,
+            isExcluded: exclusions.excludesFile(path),
+          ),
       ],
-      packages: ProjectPackages(project),
+      packages: packages,
       localizationSources: LocalizationSources(project),
     );
   }
 
   static Future<FileFacts> _read(
-    Project project,
+    ProjectPackages packages,
     String path, {
     required bool isExcluded,
   }) async {
+    final project = packages.project;
     final file = project.relativePath(path);
     final (:resolved, :whyNot) = await readFile(project, path, file: file);
     if (resolved == null) {
@@ -89,7 +95,7 @@ final class CrossFilePass {
     try {
       return FileFacts.of(
         resolved,
-        project,
+        packages,
         isExcluded: isExcluded,
         whyNotJudged: whyNot,
       );
