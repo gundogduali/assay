@@ -28,7 +28,7 @@ void main() {
       expect(
         run.out,
         startsWith(
-          'assay cross-file * strict (development variant) * 1 check * '
+          'assay cross-file * strict (development variant) * 2 checks * '
           '3 files\n'
           '\n'
           'lib/broken.dart                          '
@@ -79,6 +79,7 @@ void main() {
         expect(jsonObject(result['summary'])['crossFile'], 1);
         final report = jsonObject(result['crossFileChecks']);
         expect(report['checks'], [
+          {'name': 'unused_code', 'status': 'ran'},
           {'name': 'unused_files', 'status': 'ran'},
         ]);
         expect(report['filesRead'], 4);
@@ -115,7 +116,7 @@ void main() {
         run.err,
         startsWith(
           'assay has no cross-file check named `unused_filez`. The checks '
-          'are: unused_files.\n',
+          'are: unused_code, unused_files.\n',
         ),
       );
     });
@@ -169,10 +170,83 @@ void main() {
       expect(
         console.out,
         startsWith(
-          'assay cross-file * strict (development variant) * 0 checks * '
+          'assay cross-file * strict (development variant) * 1 check * '
           '3 files\n'
           '  Checks switched off: unused_files\n',
         ),
+      );
+    });
+
+    test('runs unused_code alone when it is named', () async {
+      final project = await temporaryProject(_projectWithUnusedCode);
+
+      final run = await _run([
+        'cross-file',
+        'unused_code',
+        '--reporter',
+        'json',
+      ], project);
+
+      final result = jsonObject(jsonDecode(run.out));
+      expect(run.exitCode, 0);
+      expect(jsonObject(result['crossFileChecks'])['checks'], [
+        {'name': 'unused_code', 'status': 'ran'},
+      ]);
+      expect(
+        [
+          for (final violation in jsonObjects(result['violations']))
+            (violation['rule'], violation['file'], violation['message']),
+        ],
+        [
+          (
+            'unused_code',
+            'lib/used.dart',
+            'Nothing in the project refers to the function `unusedToo`.',
+          ),
+        ],
+      );
+    });
+
+    test('runs no unused_code when the configuration switches it off, and '
+        "places no result of it in a path that the check's own exclude "
+        'covers', () async {
+      Future<Map<String, Object?>> checksOf(String options) async {
+        final project = await temporaryProject({
+          ..._projectWithUnusedCode,
+          'analysis_options.yaml':
+              'include: ${developmentVariantAddress('strict')}\n'
+              '\n'
+              'assay:\n'
+              '  cross_file:\n'
+              '$options',
+        });
+        final run = await _run(['cross-file', '--reporter', 'json'], project);
+        final result = jsonObject(jsonDecode(run.out));
+        return {
+          'checks': jsonObject(result['crossFileChecks'])['checks'],
+          'rules': {
+            for (final violation in jsonObjects(result['violations']))
+              violation['rule'],
+          },
+        };
+      }
+
+      expect(await checksOf('    unused_code: false\n'), {
+        'checks': [
+          {'name': 'unused_code', 'status': 'off'},
+          {'name': 'unused_files', 'status': 'ran'},
+        ],
+        'rules': {'unused_files'},
+      });
+      expect(
+        await checksOf('    unused_code:\n      exclude: ["lib/used.dart"]\n'),
+        {
+          'checks': [
+            {'name': 'unused_code', 'status': 'ran'},
+            {'name': 'unused_files', 'status': 'ran'},
+          ],
+          'rules': {'unused_files'},
+        },
       );
     });
 
@@ -246,6 +320,13 @@ final Map<String, String> _project = {
   'lib/used.dart': 'void used() {}\n',
   'lib/unused.dart': 'void unused() {}\n',
   'lib/broken.dart': "int broken() => 'not a number';\n",
+};
+
+/// [_project] with a function in a file the program reaches that nothing
+/// refers to.
+final Map<String, String> _projectWithUnusedCode = {
+  ..._project,
+  'lib/used.dart': 'void used() {}\n\nvoid unusedToo() {}\n',
 };
 
 /// A check that throws whatever the project holds.

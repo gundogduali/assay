@@ -18,8 +18,10 @@ import 'package:assay_cli/src/cross_file/file_facts.dart';
 ///   loads by itself for the tests beside and below it;
 /// - a declaration of it carries `@pragma('vm:entry-point')`, which keeps
 ///   it for the Dart VM to call from outside Dart;
-/// - it is a public library of a publishable package (see
-///   `ProjectPackages`): every Dart file in `lib/` outside `lib/src/`;
+/// - it is a public library of a package with a public API (see
+///   `ProjectPackages`): every Dart file in `lib/` outside `lib/src/` of a
+///   publishable package, or of a project that is one member of a pub
+///   workspace whose root is above it;
 /// - it is not judged: it does not compile, or could not be read. What it
 ///   imports is still followed as far as the analyzer could read it, and a
 ///   file that only such a file reaches is not reported because of a

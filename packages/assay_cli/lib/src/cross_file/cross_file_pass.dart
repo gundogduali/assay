@@ -77,7 +77,7 @@ final class CrossFilePass {
     try {
       return FileFacts.of(
         resolved,
-        file: file,
+        project,
         isExcluded: isExcluded,
         whyNotJudged: whyNot,
       );

@@ -159,6 +159,16 @@ void main() {
       expect(elsewhere, {'lib/src/dead.dart'});
     });
 
+    test('takes the public libraries of a project that is one member of a '
+        'pub workspace whose root is above it for entry points, for the '
+        'other members use them', () async {
+      final unused = _unusedIn(
+        await _crossFile(_package('publish_to: none\nresolution: workspace\n')),
+      );
+
+      expect(unused, {'lib/src/dead.dart'});
+    });
+
     test('takes the public libraries of a nested package by its own '
         'pubspec', () async {
       final unused = _unusedIn(

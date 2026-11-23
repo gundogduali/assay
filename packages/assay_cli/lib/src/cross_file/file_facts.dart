@@ -1,6 +1,7 @@
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
-import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:assay_cli/src/cross_file/code_facts.dart';
+import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:meta/meta.dart';
 
@@ -21,25 +22,24 @@ final class FileFacts {
     required this.isExcluded,
     this.whyNotJudged = const [],
     this.reaches = const {},
+    this.branches = const {},
     this.declaresMain = false,
-    this.holdsEntryPointAnnotation = false,
+    this.code = const CodeFacts(),
   });
 
-  /// Collects the facts of [resolved], the file a result names [file], as
-  /// the analyzer resolved it. [whyNotJudged] says why the file is not
-  /// judged, and is empty when it is.
+  /// Collects the facts of [resolved], a file of [project], as the
+  /// analyzer resolved it. [whyNotJudged] says why the file is not judged,
+  /// and is empty when it is.
   factory FileFacts.of(
-    ResolvedUnitResult resolved, {
-    required String file,
+    ResolvedUnitResult resolved,
+    Project project, {
     required bool isExcluded,
     List<CompileError> whyNotJudged = const [],
   }) {
     final unit = resolved.unit;
-    final annotations = _EntryPointAnnotations();
-    unit.accept(annotations);
     return FileFacts(
       path: resolved.path,
-      file: file,
+      file: project.relativePath(resolved.path),
       isExcluded: isExcluded,
       whyNotJudged: whyNotJudged,
       reaches: {
@@ -47,8 +47,15 @@ final class FileFacts {
           for (final address in _addressesOf(directive))
             ?_pathOf(address, resolved),
       },
+      branches: {
+        for (final directive in unit.directives)
+          if (directive is NamespaceDirective)
+            for (final configuration in directive.configurations)
+              if (configuration.uri.stringValue case final address?)
+                ?_pathOf(address, resolved),
+      },
       declaresMain: unit.declarations.any(_isMain),
-      holdsEntryPointAnnotation: annotations.found,
+      code: CodeFacts.of(resolved, isOfTheProject: project.contains),
     );
   }
 
@@ -74,12 +81,22 @@ final class FileFacts {
   /// `dart:` library is not among them, nor an address that names no file.
   final Set<String> reaches;
 
+  /// The absolute paths of the Dart files that a condition of the file's
+  /// imports and exports names, as `'web.dart'` in
+  /// `import 'io.dart' if (dart.library.js_interop) 'web.dart';`: the
+  /// branches that the analyzer does not resolve the file against, so
+  /// that no reference of the file goes to what they declare.
+  final Set<String> branches;
+
   /// Whether the file declares a top-level function named `main`.
   final bool declaresMain;
 
+  /// What the file declares and what it refers to.
+  final CodeFacts code;
+
   /// Whether a declaration of the file carries the annotation that keeps it
   /// for the Dart VM, `@pragma('vm:entry-point')`.
-  final bool holdsEntryPointAnnotation;
+  bool get holdsEntryPointAnnotation => code.holdsEntryPointAnnotation;
 
   /// Whether the file is judged.
   bool get isJudged => whyNotJudged.isEmpty;
@@ -117,26 +134,3 @@ bool _isMain(CompilationUnitMember declaration) =>
     declaration.name.lexeme == 'main' &&
     !declaration.isGetter &&
     !declaration.isSetter;
-
-/// Finds whether a declaration carries `@pragma('vm:entry-point')`, with
-/// or without a second argument.
-final class _EntryPointAnnotations extends RecursiveAstVisitor<void> {
-  static final _entryPoint = RegExp(r'''^@pragma\(\s*(['"])vm:entry-point\1''');
-
-  bool found = false;
-
-  @override
-  void visitAnnotation(Annotation node) {
-    if (_entryPoint.hasMatch(node.toSource())) found = true;
-  }
-
-  @override
-  void visitBlockFunctionBody(BlockFunctionBody node) {
-    // No declaration in a body is kept for the Dart VM.
-  }
-
-  @override
-  void visitExpressionFunctionBody(ExpressionFunctionBody node) {
-    // No declaration in a body is kept for the Dart VM.
-  }
-}

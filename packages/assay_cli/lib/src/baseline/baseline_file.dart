@@ -68,14 +68,6 @@ final class BaselineFile {
     }
   }
 
-  /// Writes [baseline] to the file, in place of what it held, whatever
-  /// that was: see [update] for a write that builds on it.
-  ///
-  /// The text is whole before it takes the place of the old one, so a
-  /// reader never finds a part of it. Throws a [FileSystemException] when
-  /// the file cannot be written; what it held is then as it was.
-  void write(Baseline baseline) => update((_) => baseline);
-
   /// Replaces the baseline the file holds with what [change] makes of it,
   /// and returns the baseline the file holds then.
   ///
