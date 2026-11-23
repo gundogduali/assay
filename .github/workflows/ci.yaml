@@ -18,8 +18,10 @@
 # The release checks are a step of the leg as well, all but one: the
 # provenance check looks for names the repository must never hold, so it
 # takes them from the secret ASSAY_PROVENANCE_TERMS (one name per line) and
-# runs in a step of its own, on one leg, where the secret is set. A run
-# without the secret, as from a fork, leaves that step out.
+# runs in a step of its own, on one leg, where the secret is set. There it
+# reads the whole history too, every commit message, ref and path, so that
+# leg fetches all of it. A run without the secret, as from a fork, leaves
+# that step out.
 name: ci
 
 on:
@@ -50,12 +52,17 @@ jobs:
           # a later 3.20 would be 3.2.
           - sdk: "3.11"
             leg-arguments: ""
+            # The whole history, which the provenance check reads.
+            fetch-depth: 0
           # The newest stable SDK. The formatter can differ from one SDK to
           # the next, so the formatting is checked on the oldest leg only.
           - sdk: stable
             leg-arguments: --skip-format
+            fetch-depth: 1
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: ${{ matrix.fetch-depth }}
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: ${{ matrix.sdk }}
@@ -65,4 +72,4 @@ jobs:
       # that holds it can.
       - name: Check the provenance
         if: ${{ !cancelled() && matrix.sdk == '3.11' && env.ASSAY_PROVENANCE_TERMS != '' }}
-        run: dart tool/release_checks.dart --provenance-only
+        run: dart tool/release_checks.dart --provenance-only --history

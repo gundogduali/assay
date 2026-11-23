@@ -74,7 +74,7 @@ typedef Content = ({String text, bool isText});
 List<Naming> namingsIn(String file, Content content, List<RegExp> patterns) => [
   for (final (index, pattern) in patterns.indexed) ...[
     if (pattern.hasMatch(file))
-      (file: _blanked(file, patterns), line: 0, term: index + 1),
+      (file: blanked(file, patterns), line: 0, term: index + 1),
     if (!content.isText && pattern.hasMatch(content.text))
       (file: file, line: inTheBytes, term: index + 1),
     if (content.isText)
@@ -84,9 +84,9 @@ List<Naming> namingsIn(String file, Content content, List<RegExp> patterns) => [
   ],
 ];
 
-/// The text [file] with every match of [patterns] replaced by `…`.
-String _blanked(String file, List<RegExp> patterns) =>
-    patterns.fold(file, (blanked, pattern) => blanked.replaceAll(pattern, '…'));
+/// The text [text] with every match of [patterns] replaced by `…`.
+String blanked(String text, List<RegExp> patterns) =>
+    patterns.fold(text, (blanked, pattern) => blanked.replaceAll(pattern, '…'));
 
 /// [naming] as one line for a person, which names the place and the
 /// number of the name and not the name.
