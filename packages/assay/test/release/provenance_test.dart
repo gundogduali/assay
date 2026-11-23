@@ -71,10 +71,11 @@ void main() {
     });
 
     test('fails on a file that holds a supplied name, at its line, and on '
-        'a path, and does not print the name', () {
+        'a path, and does not print the name, in the path neither', () {
       _write(repository.path, {
         'lib/ported.dart': '// A port\n// of frobnicate_widgets.\n',
         'notes/qzx.md': 'nothing\n',
+        'lib/src/frobnicate_widgets_rules.dart': '\n',
         '.gitignore': 'ignored/\n',
         'ignored/qzx.txt': 'qzx\n',
       });
@@ -84,7 +85,8 @@ void main() {
       expect(outcome.verdict, Verdict.failed);
       expect(outcome.lines, [
         'lib/ported.dart:2 holds name 1',
-        'the path `notes/qzx.md` holds name 2',
+        'the path `lib/src/…_rules.dart` holds name 1',
+        'the path `notes/….md` holds name 2',
       ]);
       expect(outcome.text.toLowerCase(), isNot(contains('frobnicate')));
     });
