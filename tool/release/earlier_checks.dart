@@ -174,7 +174,9 @@ TestOutcome outcomeOfTests(HeldByTests check, List<RanTest> tests, String err) {
   final ran = held.where((test) => !test.hidden).length;
   final failed = [
     for (final test in held)
-      if (!test.passed)
+      if (test.skipped)
+        'skipped: ${test.name}'
+      else if (!test.passed)
         '${test.hidden ? 'could not load' : 'failed'}: '
             '${test.name}',
   ];
@@ -193,9 +195,16 @@ bool _holds(HeldByTests check, RanTest test) =>
 String _after(String err) => err.isEmpty ? '' : ': $err';
 
 /// One test that a run of the test runner reported: its file, its full
-/// name, whether it passed, and whether it was hidden, as the loading of a
-/// file is.
-typedef RanTest = ({String file, String name, bool passed, bool hidden});
+/// name, whether it passed, whether it was skipped, which the runner
+/// reports as a success and which proves nothing, and whether it was
+/// hidden, as the loading of a file is.
+typedef RanTest = ({
+  String file,
+  String name,
+  bool passed,
+  bool skipped,
+  bool hidden,
+});
 
 /// The tests in [report], what the test runner writes with
 /// `--reporter json`: one event in JSON on each line.
@@ -204,7 +213,8 @@ List<RanTest> testsOfJsonReport(String report) {
   final started = <int, ({int suite, String name})>{};
   final tests = <RanTest>[];
   for (final line in LineSplitter.split(report)) {
-    switch (_eventOf(line)) {
+    final event = _eventOf(line);
+    switch (event) {
       case {
         'type': 'suite',
         'suite': {'id': final int id, 'path': final String path},
@@ -230,6 +240,7 @@ List<RanTest> testsOfJsonReport(String report) {
             file: suites[suite] ?? '',
             name: name,
             passed: result == 'success',
+            skipped: event['skipped'] == true,
             hidden: hidden,
           ));
         }
