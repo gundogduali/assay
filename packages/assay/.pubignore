@@ -1,0 +1,9 @@
+# What the package keeps for its own development and does not publish: its
+# tests with their fixture projects, the options of the test runner, and the
+# options file that includes the one at the root of the workspace, which a
+# published package does not carry. In a directory with a .pubignore, pub
+# reads it in the place of that directory's .gitignore; the .gitignore of
+# the repository root still applies.
+/test/
+/dart_test.yaml
+/analysis_options.yaml
