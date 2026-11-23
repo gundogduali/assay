@@ -19,14 +19,16 @@ plugins:
 
   /// The excluded paths of a project whose root options file holds [text].
   /// [included] holds the text of every other options file, by address, and
-  /// [packageRoots] the directories that hold a pubspec.
+  /// [packageRoots] the directories that hold a pubspec. The root options
+  /// file is at [at], which is the one of `/project` unless given.
   Exclusions exclusionsOf(
     String text, {
     Map<String, String> included = const {},
     Set<String> packageRoots = const {},
+    Uri? at,
   }) {
     final configuration = readConfiguration(
-      optionsFile: optionsFile,
+      optionsFile: at ?? optionsFile,
       text: text,
       readIncluded: (address) => {...presetFiles, ...included}['$address'],
       rules: rules,
@@ -83,8 +85,8 @@ assay:
       expect(exclusions.excludesFile('/project/lib/model.g.dart'), isFalse);
     });
 
-    test('read `assay.exclude` of an included file relative to the project '
-        'root as well', () {
+    test('read `assay.exclude` of an included file from the project root, '
+        'and from the directory of that file as well', () {
       final exclusions = exclusionsOf(
         'include: package:shared/options.yaml\n',
         included: {
@@ -98,10 +100,9 @@ assay:
       );
 
       expect(exclusions.excludesFile('/project/test/a_test.dart'), isTrue);
-      expect(
-        exclusions.excludesFile('/cache/shared/test/a_test.dart'),
-        isFalse,
-      );
+      expect(exclusions.excludesFile('/project/lib/a.dart'), isFalse);
+      expect(exclusions.excludesFile('/cache/shared/test/a_test.dart'), isTrue);
+      expect(exclusions.excludesFile('/cache/other/test/a_test.dart'), isFalse);
     });
 
     test('hold the paths of `analyzer.exclude`', () {
@@ -365,6 +366,112 @@ analyzer:
         exclusions.excludesFile('/project/packages/a/build/out.dart'),
         isFalse,
       );
+    });
+  });
+
+  group('the excluded paths of a configuration, for a project that is a '
+      'package of a pub workspace and includes the options file of the '
+      'workspace,', () {
+    // The analyzer host reads the options file at the workspace root; the
+    // command line, run inside the package, reads the one of the package.
+    const packageRoots = {'/ws', '/ws/packages/a', '/ws/packages/a/example'};
+    final atTheWorkspace = Uri.parse('file:///ws/analysis_options.yaml');
+    final atThePackage = Uri.parse(
+      'file:///ws/packages/a/analysis_options.yaml',
+    );
+    const ofTheWorkspace =
+        '''
+$adoptsPreset
+assay:
+  exclude: ["packages/a/lib/x/**", "example/gen/**", "generated/**"]
+  rules:
+    avoid_non_null_assertion:
+      exclude: ["packages/a/lib/y/**", "test/**"]
+''';
+
+    Exclusions inTheWorkspace() => exclusionsOf(
+      ofTheWorkspace,
+      packageRoots: packageRoots,
+      at: atTheWorkspace,
+    );
+    Exclusions inThePackage() => exclusionsOf(
+      'include: ../../analysis_options.yaml\n',
+      included: {'$atTheWorkspace': ofTheWorkspace},
+      packageRoots: packageRoots,
+      at: atThePackage,
+    );
+
+    test('read a path glob that the options file of the workspace sets '
+        'from the directory of that file as well: one that names the '
+        'package from the workspace root covers the same files as it '
+        'does at the workspace root', () {
+      final exclusions = inThePackage();
+
+      expect(exclusions.excludesFile('/ws/packages/a/lib/x/gen.dart'), isTrue);
+      expect(exclusions.excludesFile('/ws/packages/a/lib/a.dart'), isFalse);
+      expect(
+        exclusions.excludesFileFor(
+          'avoid_non_null_assertion',
+          '/ws/packages/a/lib/y/z.dart',
+        ),
+        isTrue,
+      );
+      expect(
+        exclusions.excludesFileFor(
+          'avoid_non_null_assertion',
+          '/ws/packages/a/lib/a.dart',
+        ),
+        isFalse,
+      );
+    });
+
+    test('read it from the root of every package between that directory '
+        'and a file as well, a package above the project root among '
+        'them', () {
+      expect(
+        inThePackage().excludesFile('/ws/packages/a/example/gen/api.dart'),
+        isTrue,
+      );
+      expect(
+        exclusionsOf(
+          'include: ../../../analysis_options.yaml\n',
+          included: {'$atTheWorkspace': ofTheWorkspace},
+          packageRoots: packageRoots,
+          at: Uri.parse('file:///ws/packages/a/example/analysis_options.yaml'),
+        ).excludesFile('/ws/packages/a/example/gen/api.dart'),
+        isTrue,
+      );
+    });
+
+    test('exclude a file of the package exactly where the project at the '
+        'workspace root excludes it', () {
+      final atRoot = inTheWorkspace();
+      final inPackage = inThePackage();
+
+      for (final path in [
+        '/ws/packages/a/lib/x/gen.dart',
+        '/ws/packages/a/lib/y/z.dart',
+        '/ws/packages/a/lib/a.dart',
+        '/ws/packages/a/lib/a.g.dart',
+        '/ws/packages/a/generated/api.dart',
+        '/ws/packages/a/lib/generated/api.dart',
+        '/ws/packages/a/test/a_test.dart',
+        '/ws/packages/a/example/gen/api.dart',
+        '/ws/packages/a/example/test/b_test.dart',
+        '/ws/packages/a/example/lib/main.dart',
+        '/ws/packages/a/packages/a/lib/x/gen.dart',
+      ]) {
+        expect(
+          inPackage.excludesFile(path),
+          atRoot.excludesFile(path),
+          reason: path,
+        );
+        expect(
+          inPackage.excludesFileFor('avoid_non_null_assertion', path),
+          atRoot.excludesFileFor('avoid_non_null_assertion', path),
+          reason: path,
+        );
+      }
     });
   });
 }
