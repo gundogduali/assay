@@ -59,13 +59,11 @@ void main() {
   );
 
   /// Asserts that the editor is offered no fix at any of the violations in
-  /// a State with the members [members], of which there is at least one.
-  Future<void> expectNoFix(
-    String members, {
-    String declarations = '',
+  /// [source], of which there is at least one.
+  Future<void> expectNoFixIn(
+    String source, {
     Map<String, Object?> parameters = const {},
   }) async {
-    final source = stateWith(members, declarations: declarations);
     await inAnalyzerHost(rule, (host) async {
       final count = host
           .violationsAmong(await host.diagnosticsOf(source))
@@ -76,6 +74,17 @@ void main() {
       }
     }, parameters: SetRuleParameters(values: parameters));
   }
+
+  /// Asserts that the editor is offered no fix at any of the violations in
+  /// a State with the members [members], of which there is at least one.
+  Future<void> expectNoFix(
+    String members, {
+    String declarations = '',
+    Map<String, Object?> parameters = const {},
+  }) => expectNoFixIn(
+    stateWith(members, declarations: declarations),
+    parameters: parameters,
+  );
 
   group('the fix of dispose_owned_resources in the analyzer host', () {
     test('is offered as releasing the resources, under a kind of its own, '
@@ -549,6 +558,92 @@ void main() {
 ''', declarations: _tearDown);
       });
 
+      test('for a resource of a State that a mixin of the project gives a '
+          'dispose, which may release it', () async {
+        await expectNoFixIn(_withMixinThatDisposes);
+      });
+
+      test('for a resource of a State whose superclass of the project declares '
+          'a dispose, which may release it', () async {
+        await expectNoFixIn(_withSuperclassThatDisposes);
+      });
+
+      test('for a resource of a State that a class of the same file extends, '
+          'whose dispose may release it', () async {
+        await expectNoFixIn(_withSubclassThatDisposes);
+      });
+
+      test('for a field that the State releases where dispose does not reach: '
+          'in deactivate, in a callback, in a method that dispose hands on by '
+          'its name', () async {
+        await expectNoFix('''
+    final _controller = TextEditingController();
+
+    @override
+    void deactivate() {
+      _controller.dispose();
+      super.deactivate();
+    }
+  ''');
+        await expectNoFix('''
+    final _controller = TextEditingController();
+
+    @override
+    void initState() {
+      super.initState();
+      unawaited(Future<void>.delayed(Duration.zero, _controller.dispose));
+    }
+  ''');
+        await expectNoFix('''
+    final _controller = TextEditingController();
+
+    @override
+    void dispose() {
+      scheduleMicrotask(_release);
+      super.dispose();
+    }
+
+    void _release() {
+      _controller.dispose();
+    }
+  ''');
+      });
+
+      test('for a field that the State reads under another name: through a '
+          'getter, in another field, in a record', () async {
+        await expectNoFix('''
+    final _controller = TextEditingController();
+
+    TextEditingController get _current => _controller;
+
+    @override
+    void dispose() {
+      _current.dispose();
+      super.dispose();
+    }
+  ''');
+        await expectNoFix('''
+    final _controller = TextEditingController();
+    late final TextEditingController _alias = _controller;
+
+    @override
+    void dispose() {
+      _alias.dispose();
+      super.dispose();
+    }
+  ''');
+        await expectNoFix('''
+    final _controller = TextEditingController();
+
+    @override
+    void dispose() {
+      final (taken,) = (_controller,);
+      taken.dispose();
+      super.dispose();
+    }
+  ''');
+      });
+
       test('for a type of the project whose release method extra_disposables '
           'names and the type does not have', () async {
         await expectNoFix(
@@ -597,5 +692,95 @@ class _FeedState extends State<Feed> {
 
   @override
   Widget build(BuildContext context) => const SizedBox();
+}
+''';
+
+/// A State whose mixin, of the project, releases the controller that the
+/// State creates, through the getter that the field overrides.
+const _withMixinThatDisposes = '''
+import 'package:flutter/material.dart';
+
+mixin ControllerHolder<T extends StatefulWidget> on State<T> {
+  TextEditingController get controller;
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+}
+
+class Page extends StatefulWidget {
+  const Page({super.key});
+
+  @override
+  State<Page> createState() => PageState();
+}
+
+class PageState extends State<Page> with ControllerHolder<Page> {
+  @override
+  final controller = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+''';
+
+/// A State whose superclass, of the project, releases the controller that
+/// the State creates, through the getter that the field overrides.
+const _withSuperclassThatDisposes = '''
+import 'package:flutter/material.dart';
+
+abstract class OwningState<T extends StatefulWidget> extends State<T> {
+  ChangeNotifier get owned;
+
+  @override
+  void dispose() {
+    owned.dispose();
+    super.dispose();
+  }
+}
+
+class Page extends StatefulWidget {
+  const Page({super.key});
+
+  @override
+  State<Page> createState() => PageState();
+}
+
+class PageState extends OwningState<Page> {
+  @override
+  final TextEditingController owned = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+''';
+
+/// A State that creates a controller, and a subclass of it whose dispose
+/// releases the controller.
+const _withSubclassThatDisposes = '''
+import 'package:flutter/material.dart';
+
+class Page extends StatefulWidget {
+  const Page({super.key});
+
+  @override
+  State<Page> createState() => LastingPageState();
+}
+
+class PageState extends State<Page> {
+  final controller = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
+class LastingPageState extends PageState {
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
 }
 ''';

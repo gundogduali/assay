@@ -32,7 +32,7 @@ List<OwnedResource> unreleasedResourcesOf(
 
   node.accept(_CreationFinder(resources));
   final releases = _ReleaseFinder(resources);
-  for (final method in _reachableFromDispose(node)) {
+  for (final method in reachableFromDispose(node)) {
     method.body.accept(releases);
   }
   return [
@@ -64,7 +64,7 @@ Map<FieldElement, OwnedResource> _resourcesOf(
 /// The `dispose` method of the class [node], with every method of the
 /// class that it calls on the state itself, directly or through another
 /// one of them. Empty when the class declares no `dispose`.
-List<MethodDeclaration> _reachableFromDispose(ClassDeclaration node) {
+List<MethodDeclaration> reachableFromDispose(ClassDeclaration node) {
   final methods = <Element, MethodDeclaration>{
     for (final member in node.body.members)
       if (member is MethodDeclaration && !member.isStatic)
@@ -188,7 +188,7 @@ const _listen = 'listen';
 /// The field that [expression] reads or names: a bare name, or a name on
 /// `this`, with or without parentheses and a null assertion. `null` when
 /// the expression is anything else.
-FieldElement? _fieldOf(Expression? expression) {
+FieldElement? fieldOf(Expression? expression) {
   final Element? element;
   switch (expression?.unParenthesized) {
     case SimpleIdentifier(element: final named):
@@ -198,7 +198,7 @@ FieldElement? _fieldOf(Expression? expression) {
       element = propertyName.element;
     case PostfixExpression(:final operand, :final operator)
         when operator.type == TokenType.BANG:
-      return _fieldOf(operand);
+      return fieldOf(operand);
     default:
       return null;
   }
@@ -347,7 +347,7 @@ final class _ReleaseFinder extends RecursiveAstVisitor<void> {
   /// [target]: a resource, or the sink of one.
   void _releasedBy(Expression? target, SimpleIdentifier member) {
     final resource =
-        _resources[_fieldOf(target)] ?? _resources[_fieldOf(_ofSink(target))];
+        _resources[fieldOf(target)] ?? _resources[fieldOf(_ofSink(target))];
     if (resource == null) return;
     if (resource.isReleasedBy(member.name)) resource._isReleased = true;
     if (member.element?.enclosingElement is ExtensionElement) {
@@ -357,7 +357,7 @@ final class _ReleaseFinder extends RecursiveAstVisitor<void> {
 
   @override
   void visitAsExpression(AsExpression node) {
-    _resources[_fieldOf(node.expression)]?._mayBeReleasedUnseen = true;
+    _resources[fieldOf(node.expression)]?._mayBeReleasedUnseen = true;
     super.visitAsExpression(node);
   }
 
@@ -378,5 +378,5 @@ final class _ReleaseFinder extends RecursiveAstVisitor<void> {
   static const _sink = 'sink';
 
   void _handedOn(Expression? value) =>
-      _resources[_fieldOf(value)]?._isReleased = true;
+      _resources[fieldOf(value)]?._isReleased = true;
 }

@@ -4,6 +4,7 @@ import 'package:assay/src/rule_core/rule_fix.dart';
 import 'package:assay/src/rules/dispose_owned_resources.dart';
 import 'package:assay/src/rules/dispose_place.dart';
 import 'package:assay/src/rules/owned_resources.dart';
+import 'package:assay/src/rules/released_out_of_sight.dart';
 import 'package:assay/src/rules/resource_release.dart';
 import 'package:assay/src/rules/resource_types.dart';
 import 'package:assay/src/suppression/suppression.dart';
@@ -25,7 +26,12 @@ import 'package:assay/src/suppression/suppression_scanner.dart';
 /// mechanically: where the release call of the resource cannot be decided,
 /// see [releaseOf], and where there is no place for it, see
 /// [disposePlaceIn], also where a name that the existing `dispose` declares
-/// hides the field, or that `dispose` assigns the field.
+/// hides the field, or that `dispose` assigns the field. Nor is it
+/// available where the resource may be released where the rule does not
+/// look, so that the release the fix adds could be a second one, which
+/// throws for a change notifier: by another class, see
+/// [mayBeReleasedByAnotherClass], or by the class outside what `dispose`
+/// reaches or under another name, see [releasedOutOfSight].
 const disposeOwnedResourcesFix = RuleFix(
   description: "Release the State's resources in 'dispose'",
   write: _write,
@@ -75,21 +81,31 @@ const _unawaited = 'unawaited';
     site.parameters.valueOf(DisposeOwnedResources.extraDisposables),
   );
   final unreleased = unreleasedResourcesOf(node, types);
-  final place = disposePlaceIn(node, site.unit.content);
+  final place = _placeIn(node, site.unit.content);
   if (place == null ||
       !unreleased.any((resource) => resource.declaration == declaration)) {
     return null;
   }
   final suppressions = suppressionsOf(site.unit);
+  final outOfSight = releasedOutOfSight(node, unreleased);
   final releases = [
     for (final resource in unreleased)
-      if (!place.hides(resource) && !_isSilenced(resource, site, suppressions))
+      if (!place.hides(resource) &&
+          !outOfSight.contains(resource) &&
+          !_isSilenced(resource, site, suppressions))
         ?releaseOf(resource, node, site.unit.libraryElement),
   ];
   return releases.any((release) => release.resource.declaration == declaration)
       ? (place, releases)
       : null;
 }
+
+/// The place of the release calls in the `State` [node], whose file has
+/// the text [text]: `null` where there is none, see [disposePlaceIn], and
+/// where another class may release its resources, see
+/// [mayBeReleasedByAnotherClass].
+DisposePlace? _placeIn(ClassDeclaration node, String text) =>
+    mayBeReleasedByAnotherClass(node) ? null : disposePlaceIn(node, text);
 
 /// The declaration of the field whose name is the text at [site], or
 /// `null` where the text there is no longer one.
