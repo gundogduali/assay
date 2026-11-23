@@ -22,8 +22,9 @@ import 'package:assay/src/suppression/suppression_scanner.dart';
 /// in one edit: so the fixes of several violations make one `dispose`, and
 /// `assay fix` releases them all in one pass. A call that returns a future
 /// is handed to `unawaited`, with `dart:async` imported where it is not;
-/// where that import would go into another file, as from a part, the
-/// resource is not released by the fix.
+/// where that import would go into another file, as from a part, or would
+/// change an import that is there, or where `unawaited` is not the one of
+/// `dart:async`, the resource is not released by the fix.
 ///
 /// The fix is not available where the release cannot be added
 /// mechanically: where the release call of the resource cannot be decided,
@@ -125,15 +126,34 @@ Iterable<ResourceRelease> _releasable(
 }
 
 /// Whether the fix can call `unawaited` of `dart:async` in [unit] with an
-/// edit of [unit] alone: `unawaited` is visible there already, or [unit] is
-/// the file of its library, where an import of `dart:async` can be added
-/// or extended. In a part, the import would have to go into another file,
-/// which a fix does not edit.
+/// edit of [unit] that adds and changes nothing else: `unawaited` is the one
+/// of `dart:async` there already, or nothing of that name is visible and
+/// [unit] is the file of its library, which imports `dart:async` without
+/// hiding it, or not at all, so that an import can be added or a `show`
+/// extended. In a part, the import would have to go into another file,
+/// which a fix does not edit; an import that hides `unawaited` would have
+/// to change; and where the file declares an `unawaited` of its own, or
+/// another library gives one, the call would be to that one.
 bool _canCallUnawaited(ResolvedUnit unit) {
   final visible = unit.unit.declaredFragment?.scope.lookup(_unawaited).getter;
-  return visible != null ||
-      unit.unit.directives.whereType<PartOfDirective>().isEmpty;
+  if (visible != null) return visible.library?.uri == _dartAsync;
+  return unit.unit.directives.every(_leavesUnawaitedToImport);
 }
+
+/// Whether [directive] leaves `unawaited` of `dart:async` to be imported
+/// by the fix in the file it stands in: it is no `part of`, and no import
+/// of `dart:async` that hides `unawaited`.
+bool _leavesUnawaitedToImport(Directive directive) => switch (directive) {
+  PartOfDirective() => false,
+  ImportDirective(:final uri, :final combinators)
+      when uri.stringValue == '$_dartAsync' =>
+    !combinators.any(
+      (combinator) =>
+          combinator is HideCombinator &&
+          combinator.hiddenNames.any((name) => name.name == _unawaited),
+    ),
+  _ => true,
+};
 
 /// The place of the release calls in the `State` [node], whose file has
 /// the text [text]: `null` where there is none, see [disposePlaceIn], and

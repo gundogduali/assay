@@ -737,6 +737,13 @@ void main() {
         });
       });
 
+      test('for a release that returns a future, where the file hides the '
+          'unawaited of dart:async or declares an unawaited of its '
+          'own', () async {
+        await expectNoFixIn(_hidesUnawaited);
+        await expectNoFixIn(_declaresUnawaited);
+      });
+
       test('for a type of the project whose release method extra_disposables '
           'names and the type does not have', () async {
         await expectNoFix(
@@ -916,4 +923,49 @@ class _FeedState extends State<Feed> {
   @override
   Widget build(BuildContext context) => const SizedBox();
 }
+''';
+
+/// A State in a file that imports `dart:async` hiding `unawaited`.
+const _hidesUnawaited = '''
+import 'dart:async' hide unawaited;
+
+import 'package:flutter/widgets.dart';
+
+class Feed extends StatefulWidget {
+  const Feed({super.key});
+
+  @override
+  State<Feed> createState() => _FeedState();
+}
+
+class _FeedState extends State<Feed> {
+  final _changes = StreamController<int>();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+''';
+
+/// A State in a file that declares an `unawaited` of its own.
+const _declaresUnawaited = '''
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+class Feed extends StatefulWidget {
+  const Feed({super.key});
+
+  @override
+  State<Feed> createState() => _FeedState();
+}
+
+class _FeedState extends State<Feed> {
+  final _changes = StreamController<int>();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
+/// Records a future that nobody waits for.
+void unawaited(Future<void>? future) {}
 ''';
