@@ -91,7 +91,7 @@ final class AssetChecks {
         await ran.run(analysis);
       }
     }
-    return ran.resultOf(resultConfiguration, took: watch.elapsed);
+    return ran.resultOf(resultConfiguration, watch);
   }
 }
 
@@ -117,42 +117,50 @@ final class _Ran {
     endColumn: 1,
   );
 
-  /// The result of the run, made under [configuration], which took [took].
+  /// The result of the run, made under [configuration], with the time
+  /// [watch] has run when the result is made as the time of the run.
   Future<AssayResult> resultOf(
-    ResultConfiguration configuration, {
-    required Duration took,
-  }) async {
+    ResultConfiguration configuration,
+    Stopwatch watch,
+  ) async {
     final assets = _facts.inventory.assets;
+    final placesOfResults = {for (final (_, finding) in _found) finding.path};
+    final files = [
+      for (final asset in assets)
+        for (final path in _filesOf(asset, placesOfResults))
+          if (!_exclusions.excludesFile(_absolute(path)))
+            ResultFile(path: path, status: FileStatus.judged),
+    ];
+    final violations = _violations();
+    final filesRead = await _facts.filesRead();
     return AssayResult(
       command: AssetChecks.command,
       scope: ResultScope.project,
       configuration: configuration,
-      files: [
-        for (final asset in assets)
-          for (final path in _filesOf(asset))
-            if (!_exclusions.excludesFile(_absolute(path)))
-              ResultFile(path: path, status: FileStatus.judged),
-      ],
+      files: files,
       compileErrors: const [],
-      violations: _violations(),
+      violations: violations,
       hiddenViolations: const [],
       suppressions: const [],
       assets: AssetReport(
         checks: _outcomes,
         assetsDeclared: assets.length,
-        filesRead: await _facts.filesRead(),
+        filesRead: filesRead,
         passTook: _facts.readingTook,
-        took: took,
+        took: watch.elapsed,
       ),
     );
   }
 
   /// The files of [asset] that the result lists: the one its results on
   /// the asset as a whole are placed at, then each other file of it that a
-  /// result is placed at, such as a variant that is too large.
-  List<String> _filesOf(DeclaredAsset asset) {
+  /// result is placed at, such as a variant that is too large, by
+  /// [placesOfResults], the files that results are placed at.
+  static List<String> _filesOf(
+    DeclaredAsset asset,
+    Set<String> placesOfResults,
+  ) {
     final place = asset.place;
-    final placesOfResults = {for (final (_, finding) in _found) finding.path};
     return [
       place,
       for (final path in asset.paths)
