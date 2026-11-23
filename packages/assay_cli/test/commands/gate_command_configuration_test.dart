@@ -197,6 +197,44 @@ void main() {
       );
     });
 
+    test('lists what one line takes away of the strict preset for the '
+        'analyzer: the six severities under an `analyzer.errors` that is '
+        'a word, and every SDK lint under a `linter.rules` that is '
+        'one', () async {
+      const strict = 'include: package:assay_lints/strict.yaml\n';
+      final root = await _project({_options: strict});
+      observe(root);
+      _agentWrites(root, _options, '${strict}analyzer:\n  errors: none\n');
+
+      final severitiesLost = await _gate(root);
+      _agentWrites(root, _options, '${strict}linter:\n  rules: none\n');
+      final lintsLost = await _gate(root);
+
+      expect(severitiesLost.result?['configurationChanges'], [
+        for (final code in const [
+          'avoid_dynamic_calls',
+          'cancel_subscriptions',
+          'discarded_futures',
+          'empty_catches',
+          'unawaited_futures',
+          'use_build_context_synchronously',
+        ])
+          {'key': 'analyzer.errors.$code', 'before': 'warning', 'after': null},
+      ]);
+      final lints = jsonList(lintsLost.result?['configurationChanges']);
+      expect(lints, hasLength(198));
+      expect(
+        lints,
+        contains(
+          equals({
+            'key': 'linter.rules.unawaited_futures',
+            'before': true,
+            'after': false,
+          }),
+        ),
+      );
+    });
+
     test('writes a limit that is gone with the preset as not set, where '
         'the change moved from the recommended preset down to core', () async {
       final root = await _project({
