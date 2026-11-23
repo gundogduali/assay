@@ -3,7 +3,10 @@
 /// resolution variants.
 library;
 
+import 'dart:io';
+
 import 'package:assay_cli/assay_cli.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/temporary_project.dart';
@@ -134,6 +137,28 @@ flutter:
 
       expect(_described(inventory), ['assets/logo.png 1']);
     });
+
+    test('holds a file that is a link, as the tool of Flutter bundles the '
+        'file it leads to, a base file and a variant alike', () async {
+      final root = await temporaryProject({
+        'pubspec.yaml': _declaring(['assets/']),
+        'elsewhere/out.png': '12345',
+        'elsewhere/out@2.png': '1234567',
+      });
+      Directory(p.join(root, 'assets', '2.0x')).createSync(recursive: true);
+      Link(
+        p.join(root, 'assets', 'linked.png'),
+      ).createSync(p.join('..', 'elsewhere', 'out.png'));
+      Link(
+        p.join(root, 'assets', '2.0x', 'linked.png'),
+      ).createSync(p.join(root, 'elsewhere', 'out@2.png'));
+      final project = Project(root);
+      addTearDown(project.dispose);
+
+      expect(_described(AssetInventory.read(project)), [
+        'assets/linked.png 5 (2.0x 7)',
+      ]);
+    }, testOn: '!windows');
 
     test('holds no font that flutter: fonts: declares', () async {
       final inventory = await _inventoryOf({
