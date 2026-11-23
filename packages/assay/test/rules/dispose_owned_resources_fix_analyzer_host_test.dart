@@ -413,6 +413,34 @@ void main() {
       );
     });
 
+    test('hands a future to unawaited in a part, where its library makes '
+        'unawaited visible', () async {
+      await inAnalyzerHost(rule, (host) async {
+        host.newFile(
+          '${host.testPackageLibPath}/library.dart',
+          _libraryImportingAsync,
+        );
+
+        expect(
+          await host.fixedAt(_feedPart),
+          _feedPart.replaceFirst(
+            '''
+  final _changes = StreamController<int>();
+''',
+            '''
+  final _changes = StreamController<int>();
+
+  @override
+  void dispose() {
+    unawaited(_changes.close());
+    super.dispose();
+  }
+''',
+          ),
+        );
+      });
+    });
+
     test('keeps the line breaks of a file written with CRLF', () async {
       final source = stateWith(
         '  final _controller = TextEditingController();\n',
@@ -654,6 +682,19 @@ void main() {
   ''');
       });
 
+      test('for a release that returns a future in a part, where its '
+          'library does not make unawaited visible and the import would go '
+          'into the library', () async {
+        await inAnalyzerHost(rule, (host) async {
+          host.newFile(
+            '${host.testPackageLibPath}/library.dart',
+            _libraryShowingTheController,
+          );
+
+          expect(await host.fixAt(_feedPart), isNull);
+        });
+      });
+
       test('for a type of the project whose release method extra_disposables '
           'names and the type does not have', () async {
         await expectNoFix(
@@ -792,5 +833,45 @@ class LastingPageState extends PageState {
     controller.dispose();
     super.dispose();
   }
+}
+''';
+
+/// A library that shows only `StreamController` of `dart:async`, and whose
+/// part is [_feedPart].
+const _libraryShowingTheController = '''
+import 'dart:async' show StreamController;
+
+import 'package:flutter/widgets.dart';
+
+part 'test.dart';
+''';
+
+/// A library that imports `dart:async` whole, and whose part is
+/// [_feedPart].
+const _libraryImportingAsync = '''
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+part 'test.dart';
+''';
+
+/// A part, of a library named `library.dart`, as the test file, that holds a State whose
+/// stream controller is released by a call that returns a future.
+const _feedPart = '''
+part of 'library.dart';
+
+class Feed extends StatefulWidget {
+  const Feed({super.key});
+
+  @override
+  State<Feed> createState() => _FeedState();
+}
+
+class _FeedState extends State<Feed> {
+  final _changes = StreamController<int>();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
 }
 ''';

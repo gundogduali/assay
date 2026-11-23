@@ -1,5 +1,6 @@
 import 'package:analysis_server_plugin/edit/change_builder/change_builder.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule_fix.dart';
 import 'package:assay/src/rules/dispose_owned_resources.dart';
 import 'package:assay/src/rules/dispose_place.dart';
@@ -20,7 +21,9 @@ import 'package:assay/src/suppression/suppression_scanner.dart';
 /// declared, and the fix of each violation in the `State` writes them all,
 /// in one edit: so the fixes of several violations make one `dispose`, and
 /// `assay fix` releases them all in one pass. A call that returns a future
-/// is handed to `unawaited`, with `dart:async` imported where it is not.
+/// is handed to `unawaited`, with `dart:async` imported where it is not;
+/// where that import would go into another file, as from a part, the
+/// resource is not released by the fix.
 ///
 /// The fix is not available where the release cannot be added
 /// mechanically: where the release call of the resource cannot be decided,
@@ -86,18 +89,50 @@ const _unawaited = 'unawaited';
       !unreleased.any((resource) => resource.declaration == declaration)) {
     return null;
   }
-  final suppressions = suppressionsOf(site.unit);
-  final outOfSight = releasedOutOfSight(node, unreleased);
-  final releases = [
-    for (final resource in unreleased)
-      if (!place.hides(resource) &&
-          !outOfSight.contains(resource) &&
-          !_isSilenced(resource, site, suppressions))
-        ?releaseOf(resource, node, site.unit.libraryElement),
-  ];
+  final releases = _releasable(node, unreleased, place, site).toList();
   return releases.any((release) => release.resource.declaration == declaration)
       ? (place, releases)
       : null;
+}
+
+/// The releases of the members of [unreleased], the resources of the
+/// `State` [node] that the rule reports, that the fix writes at [place] for
+/// the violation at [site]: of each resource that no suppression hides, no
+/// name at [place] hides and nothing out of the sight of `dispose` may
+/// release, whose release can be decided, see [releaseOf], and whose
+/// future, where its release returns one, can be handed to `unawaited`,
+/// see [_canCallUnawaited].
+Iterable<ResourceRelease> _releasable(
+  ClassDeclaration node,
+  List<OwnedResource> unreleased,
+  DisposePlace place,
+  FixSite site,
+) sync* {
+  final suppressions = suppressionsOf(site.unit);
+  final outOfSight = releasedOutOfSight(node, unreleased);
+  final canCallUnawaited = _canCallUnawaited(site.unit);
+  for (final resource in unreleased) {
+    if (place.hides(resource) ||
+        outOfSight.contains(resource) ||
+        _isSilenced(resource, site, suppressions)) {
+      continue;
+    }
+    final release = releaseOf(resource, node, site.unit.libraryElement);
+    if (release != null && (canCallUnawaited || !release.returnsFuture)) {
+      yield release;
+    }
+  }
+}
+
+/// Whether the fix can call `unawaited` of `dart:async` in [unit] with an
+/// edit of [unit] alone: `unawaited` is visible there already, or [unit] is
+/// the file of its library, where an import of `dart:async` can be added
+/// or extended. In a part, the import would have to go into another file,
+/// which a fix does not edit.
+bool _canCallUnawaited(ResolvedUnit unit) {
+  final visible = unit.unit.declaredFragment?.scope.lookup(_unawaited).getter;
+  return visible != null ||
+      unit.unit.directives.whereType<PartOfDirective>().isEmpty;
 }
 
 /// The place of the release calls in the `State` [node], whose file has

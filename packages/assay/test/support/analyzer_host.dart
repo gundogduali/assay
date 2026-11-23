@@ -234,7 +234,7 @@ final class AnalyzerHost extends AnalysisRuleTest {
       ..sort((a, b) => a.offset.compareTo(b.offset));
     final diagnostic = violations[at];
     final unit = result;
-    final library = await unit.session.getResolvedLibrary(unit.path);
+    final library = await unit.session.getResolvedLibraryContaining(unit.path);
     if (library is! ResolvedLibraryResult) {
       fail('The analyzer did not resolve the library of the test: $library');
     }
