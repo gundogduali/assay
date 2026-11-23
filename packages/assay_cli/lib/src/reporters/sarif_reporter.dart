@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
@@ -46,6 +47,9 @@ import 'package:assay_cli/src/version.dart';
 /// code. A violation that a suppression hides is left out, and so is what
 /// only the gate finds besides: the format has no place for a new
 /// suppression, a configuration change or the growth of the baseline.
+///
+/// The document is JSON, and every character of a text that a terminal
+/// would act on is an escape of that format in it.
 final class SarifReporter implements Reporter {
   /// Creates the reporter.
   const SarifReporter();
@@ -106,7 +110,7 @@ final class SarifReporter implements Reporter {
         },
       ],
     };
-    return '${_encoder.convert(document)}\n';
+    return '${jsonWithEscapes(_encoder.convert(document))}\n';
   }
 
   /// The results of the run that made [result]: its compile errors, and its

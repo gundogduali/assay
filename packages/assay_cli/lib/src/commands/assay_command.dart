@@ -169,7 +169,7 @@ abstract class AssayCommand extends Command<int> {
       final report = target.reporterFor(style: style).report(result);
       final file = target.file;
       if (file == null) {
-        environment.out.write(report);
+        environment.out.writeAsItIs(report);
         continue;
       }
       try {

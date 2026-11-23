@@ -315,7 +315,7 @@ final class GateCommand extends AssayCommand {
 
   /// Writes [answer] and returns its exit code.
   int _write(HookAnswer answer) {
-    environment.out.write(answer.out);
+    environment.out.writeAsItIs(answer.out);
     environment.err.write(answer.err);
     return answer.exitCode;
   }

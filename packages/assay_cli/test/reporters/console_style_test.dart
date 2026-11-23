@@ -97,6 +97,66 @@ void main() {
     });
   });
 
+  group('a text that comes from what a project holds', () {
+    const hostile = 'a\x1B[2Jb\nc\x1B[31md';
+    const seen = r'a\x1B[2Jb\nc\x1B[31md';
+
+    test('is shown in the title of a heading, which is as wide as what is '
+        'seen of it', () {
+      expect(
+        style.heading('lib/$hostile.dart', '[1]', column: 41),
+        '${'lib/$seen.dart'.padRight(41)}[1]',
+      );
+      expect(
+        ConsoleStyle.terminal.heading(hostile, '[1]', column: 4),
+        '\x1B[1m$seen\x1B[0m  [1]',
+      );
+    });
+
+    test('is shown in running text, and starts no line of its own', () {
+      expect(style.wrapped('The file $hostile is new.', first: '  '), [
+        '  The file $seen is new.',
+      ]);
+    });
+
+    test('is shown in the file and the key of a configuration error, and '
+        'in its message', () {
+      expect(
+        style.configurationErrors([
+          (file: 'o$hostile.yaml', key: 'assay.$hostile', message: hostile),
+        ]),
+        'Configuration errors  [1]\n'
+        '  x o$seen.yaml: assay.$seen\n'
+        '    $seen',
+      );
+    });
+
+    test('never passes for an escape code of a style: those are the '
+        'codes each form for a terminal draws with, and no other', () {
+      const terminal = ConsoleStyle.terminal;
+      final drawn = [
+        terminal.bold('x'),
+        terminal.dim('x'),
+        terminal.red('x'),
+        terminal.green('x'),
+        terminal.yellow('x'),
+        terminal.chip('x'),
+      ].join();
+
+      expect(drawn.replaceAll(ConsoleStyle.ownCodes, ''), 'xxxxx[x]');
+      for (final other in [
+        '\x1B[2J',
+        '\x1B[5m',
+        '\x1B[8m',
+        '\x1B[31;5m',
+        '\x1B]0;t\x07',
+        '\x1B[m',
+      ]) {
+        expect(ConsoleStyle.ownCodes.hasMatch(other), isFalse, reason: other);
+      }
+    });
+  });
+
   group('the marks', () {
     test('are ASCII characters in the plain form', () {
       expect(

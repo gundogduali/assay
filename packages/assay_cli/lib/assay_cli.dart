@@ -46,6 +46,7 @@ export 'src/ledger/configuration_mark.dart';
 export 'src/ledger/file_touch.dart';
 export 'src/ledger/ledger_record.dart';
 export 'src/ledger/session_ledger.dart';
+export 'src/printable.dart';
 export 'src/project/project.dart';
 export 'src/reporters/console_reporter.dart';
 export 'src/reporters/console_style.dart';

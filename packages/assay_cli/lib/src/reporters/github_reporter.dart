@@ -1,4 +1,5 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
@@ -43,7 +44,11 @@ import 'package:assay_cli/src/result/result_violation.dart';
 ///
 /// A path is the one of the result: relative to the project root, with
 /// forward slashes. Every text is escaped as a workflow command requires,
-/// so no message, path or rule ends a command or starts another.
+/// so no message, path or rule ends a command or starts another. The
+/// format has an escape for the percent sign and the two characters that
+/// end a line, and for nothing else: any other character that a terminal
+/// or a log would act on is written in a form that is seen, as the console
+/// reporter writes it, since an annotation is read by a person.
 ///
 /// GitHub reads workflow commands from the standard output of a step only.
 /// A report that is written to a file holds the same lines, and annotates
@@ -177,11 +182,12 @@ final class _Annotation {
   }
 
   /// [text] as the data of a workflow command: a percent sign and the
-  /// characters that end a line are written as their percent codes.
-  static String _data(String text) => text
-      .replaceAll('%', '%25')
-      .replaceAll('\r', '%0D')
-      .replaceAll('\n', '%0A');
+  /// line feeds are written as their percent codes, and every other
+  /// character that is not shown as [printable] writes it.
+  static String _data(String text) => printable(
+    text,
+    keepsLines: true,
+  ).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
 
   /// [text] as the value of a property of a workflow command: escaped as
   /// data is, and besides the colon and the comma, which end a property.

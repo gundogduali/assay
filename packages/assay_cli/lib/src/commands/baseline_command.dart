@@ -100,7 +100,7 @@ abstract class _BaselineSubcommand extends AssayCommand {
     final result = judged.merged();
     if (result.configuration.errors.isNotEmpty) {
       // Nothing was judged, so nothing is known of the baseline.
-      environment.out.write(reporter.report(result));
+      environment.out.writeAsItIs(reporter.report(result));
       return ExitCodes.configurationOrUsageError;
     }
     return conclude(

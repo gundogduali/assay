@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
+import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -14,7 +15,9 @@ import 'package:assay_cli/src/version.dart';
 /// The JSON reporter: a result in assay's own result schema, for a tool to
 /// read.
 ///
-/// It writes the result unchanged, as indented JSON. The schema is described
+/// It writes the result unchanged, as indented JSON, with every character
+/// that a terminal would act on as an escape of the format: whatever reads
+/// the text as JSON reads the same result. The schema is described
 /// in `lib/schema/assay_result_1.schema.json`, and a test checks what this
 /// reporter writes against that description. A field may be added within a
 /// schema version; removing one, or changing what one means, takes a new
@@ -32,7 +35,8 @@ final class JsonReporter implements Reporter {
   static const _encoder = JsonEncoder.withIndent('  ');
 
   @override
-  String report(AssayResult result) => '${_encoder.convert(_result(result))}\n';
+  String report(AssayResult result) =>
+      '${jsonWithEscapes(_encoder.convert(_result(result)))}\n';
 
   static Map<String, Object?> _result(AssayResult result) => {
     'schema': schema,

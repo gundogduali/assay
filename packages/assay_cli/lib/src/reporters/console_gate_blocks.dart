@@ -40,7 +40,8 @@ final class ConsoleGateBlocks {
         final removed => '$removed entries that no longer match',
       }}',
       if (since != null)
-        '  added since the previous commit ${ConsoleStyle.shortCommit(since.commit)}: '
+        '  added since the previous commit '
+            '${ConsoleStyle.shown(ConsoleStyle.shortCommit(since.commit))}: '
             '${since.added == 0 ? 'none' : _entries(since.added)}'
       else if (baseline.growth.isEmpty)
         '  growth records: none'
@@ -91,7 +92,7 @@ final class ConsoleGateBlocks {
     return [
       _titled('New suppressions', gate.newSuppressions.length),
       for (final MapEntry(key: file, value: inFile) in byFile.entries) ...[
-        '  $file',
+        '  ${ConsoleStyle.shown(file)}',
         for (final suppression
             in inFile..sort((a, b) => a.line.compareTo(b.line)))
           '    ${suppressionText(suppression)}',

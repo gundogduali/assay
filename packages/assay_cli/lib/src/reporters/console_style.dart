@@ -1,3 +1,5 @@
+import 'package:assay_cli/src/printable.dart';
+
 /// The form of the text the program writes for a person to read: the marks
 /// it is drawn with, and whether it carries colour.
 ///
@@ -6,6 +8,11 @@
 /// marks alone. Everything that is not a terminal, such as a pipe, a file, a
 /// CI log or the hook of a coding agent, gets ASCII characters only and no
 /// escape code.
+///
+/// The only escape codes of a text are the ones the style draws its
+/// colours with, see [ownCodes]. What a project holds is shown through
+/// [shown]: the name of a file, a rule, a key or a message never brings an
+/// escape code or a line of its own into the text.
 enum ConsoleStyle {
   /// For a terminal: Unicode marks and colour.
   terminal(unicode: true, colour: true),
@@ -48,6 +55,24 @@ enum ConsoleStyle {
   /// as a path, is never broken: it makes its line longer.
   static const width = 80;
 
+  /// The escape codes the styles draw with, and no other: bold, secondary
+  /// text, the three colours, and the code that ends each of them.
+  static final RegExp ownCodes = RegExp(
+    '\x1B\\[(?:${[_reset, _bold, _dim, _red, _green, _yellow].join('|')})m',
+  );
+
+  static const _reset = '0';
+  static const _bold = '1';
+  static const _dim = '2';
+  static const _red = '31';
+  static const _green = '32';
+  static const _yellow = '33';
+
+  /// [text], which comes from what a project holds, as one line of it is
+  /// shown: every character a terminal would act on in a form that is
+  /// seen, a line feed among them.
+  static String shown(String text) => printable(text);
+
   /// The mark of what makes a judgement fail.
   String get failMark => unicode ? '✗' : 'x';
 
@@ -76,19 +101,19 @@ enum ConsoleStyle {
   String get differs => unicode ? '≠' : '!=';
 
   /// [text] in bold.
-  String bold(String text) => _paint(text, '1');
+  String bold(String text) => _paint(text, _bold);
 
   /// [text] as secondary text.
-  String dim(String text) => _paint(text, '2');
+  String dim(String text) => _paint(text, _dim);
 
   /// [text] in the colour of what makes a judgement fail.
-  String red(String text) => _paint(text, '31');
+  String red(String text) => _paint(text, _red);
 
   /// [text] in the colour of what is in order.
-  String green(String text) => _paint(text, '32');
+  String green(String text) => _paint(text, _green);
 
   /// [text] in the colour of what is reported and makes nothing fail.
-  String yellow(String text) => _paint(text, '33');
+  String yellow(String text) => _paint(text, _yellow);
 
   /// [parts] on one line, with the [separator] between them.
   String joined(Iterable<String> parts) => parts.join(separator);
@@ -98,14 +123,17 @@ enum ConsoleStyle {
 
   /// The line that heads a block: [title], then [chip] in the column where
   /// the chips of such lines stand, [column]. A title that reaches the
-  /// column pushes its chip to the right; nothing is cut.
+  /// column pushes its chip to the right; nothing is cut. The title is
+  /// [shown].
   String heading(String title, String chip, {required int column}) {
-    final gap = column - title.length;
-    return '${bold(title)}${' ' * (gap < 2 ? 2 : gap)}$chip';
+    final seen = shown(title);
+    final gap = column - seen.length;
+    return '${bold(seen)}${' ' * (gap < 2 ? 2 : gap)}$chip';
   }
 
   /// [text] as lines no wider than [width], broken between words. What
   /// stands between two backticks, such as a command, is kept on one line.
+  /// The text is [shown], and so makes no line of its own.
   ///
   /// The first line starts with [first] and every later line with [rest],
   /// which is as many spaces as [first] is wide unless given. [paint] is
@@ -128,7 +156,7 @@ enum ConsoleStyle {
       line = StringBuffer();
     }
 
-    for (final word in _unbreakable(text)) {
+    for (final word in _unbreakable(shown(text))) {
       if (line.isNotEmpty &&
           start.length + line.length + 1 + word.length > width) {
         end();
@@ -150,7 +178,7 @@ enum ConsoleStyle {
     return [
       '${bold('Configuration errors')}  ${chip('${errors.length}')}',
       for (final error in errors) ...[
-        '  ${red(failMark)} ${[error.file, ?error.key].join(': ')}',
+        '  ${red(failMark)} ${shown([error.file, ?error.key].join(': '))}',
         ...wrapped(error.message, first: '    '),
       ],
     ].join('\n');
@@ -184,7 +212,7 @@ enum ConsoleStyle {
   static const _shortCommit = 12;
 
   String _paint(String text, String code) =>
-      colour ? '\x1B[${code}m$text\x1B[0m' : text;
+      colour ? '\x1B[${code}m$text\x1B[${_reset}m' : text;
 }
 
 /// What a person asked for with the `--color` option.

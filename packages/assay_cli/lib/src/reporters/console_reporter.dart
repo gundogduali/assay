@@ -61,7 +61,10 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// violations of one rule differ in either text, each of them carries its
 /// own instead. A how-to-fix text that is empty is not printed at all.
 ///
-/// The text is drawn in the [style] it is created with.
+/// The text is drawn in the [style] it is created with. Whatever comes
+/// from what the project holds, a path, a rule, a key or a message, is
+/// shown without a character a terminal would act on, and makes no line of
+/// its own.
 final class ConsoleReporter implements Reporter {
   /// Creates the reporter. It writes in [style], which is the plain form
   /// unless given.
@@ -172,9 +175,9 @@ final class ConsoleReporter implements Reporter {
       if (preset == null)
         'no preset'
       else if (configuration.presetIsDevelopmentVariant)
-        '$preset (development variant)'
+        '${ConsoleStyle.shown(preset)} (development variant)'
       else
-        preset,
+        ConsoleStyle.shown(preset),
       ConsoleStyle.count(configuration.rulesOn.length, 'rule'),
       switch (result.scope) {
         ResultScope.project when result.gate != null =>
@@ -224,7 +227,8 @@ final class ConsoleReporter implements Reporter {
     return [
       style.heading(file, paint('[$chip]'), column: _chipColumn),
       for (final error in errors) ...[
-        '  ${paint(mark)} ${placeOf(error.range, width)}  ${error.code}',
+        '  ${paint(mark)} ${placeOf(error.range, width)}  '
+            '${ConsoleStyle.shown(error.code)}',
         ...style.wrapped(error.message, first: belowTheName(width)),
       ],
     ].join('\n');
@@ -260,10 +264,10 @@ final class ConsoleReporter implements Reporter {
     final known = _knownWhereTheBaselineApplies(result).length;
     if (_listsKnown || known == 0) return null;
     final count = ConsoleStyle.count(known, 'known violation');
-    final listed = switch (result.gate) {
+    final listed = ConsoleStyle.shown(switch (result.gate) {
       final gate? => 'listed in ${gate.reportPath}',
       null => 'listed by `assay ${result.command} --no-baseline`',
-    };
+    });
     return '${style.yellow('${style.noticeMark} $count')}  '
         '${style.joined([inBaseline, listed])}';
   }
@@ -293,7 +297,7 @@ final class ConsoleReporter implements Reporter {
       style.heading(file, style.chip('${inFile.length}'), column: _chipColumn),
       for (final violation in inFile) ...[
         '  ${_markOf(violation.tier)} ${placeOf(violation.range, width)}  '
-            '${violation.rule}'
+            '${ConsoleStyle.shown(violation.rule)}'
             '${[for (final mark in _marksOf(violation, result)) '  ${style.chip(mark)}'].join()}',
         if (legend.of(violation.rule).message == null)
           ...style.wrapped(violation.message, first: belowTheName(width)),
@@ -306,13 +310,16 @@ final class ConsoleReporter implements Reporter {
   /// The block of the rules that are violated, or `null` when none is.
   String? _rules(Legend legend) {
     if (legend.entries.isEmpty) return null;
-    final widest = legend.entries
-        .map((entry) => entry.rule.length)
+    final names = [
+      for (final entry in legend.entries) ConsoleStyle.shown(entry.rule),
+    ];
+    final widest = names
+        .map((name) => name.length)
         .reduce((widest, width) => width > widest ? width : widest);
     return [
       style.bold('Rules'),
-      for (final entry in legend.entries) ...[
-        '  ${entry.rule.padRight(widest)}  '
+      for (final (index, entry) in legend.entries.indexed) ...[
+        '  ${names[index].padRight(widest)}  '
             '${style.chip('${style.times}${entry.count} ${entry.tier.name}')}',
         if (entry.message case final message?)
           ...style.wrapped(message, first: '    '),

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:assay_cli/src/printable.dart';
+
 /// Standard output or standard error of the program, as the commands write
 /// to it.
 ///
@@ -12,10 +14,21 @@ import 'dart:io';
 /// end, and the program ends with the exit code its command gives.
 /// [delivered] says whether what was written has arrived, for a command
 /// that has to know.
+///
+/// What a command writes is text for a person to read, and a text that
+/// comes from what a project holds can carry characters a terminal acts
+/// on. Every write passes through [printable], which shows them, so no
+/// command can print one by leaving a text unchecked; the ends of the
+/// lines stay. A text in a format of its own, which has its own way of
+/// writing such a character, is written with [writeAsItIs].
 final class ProgramOutput implements StringSink {
   /// Creates the output that writes to [sink]: a standard stream of the
-  /// process, or what a test collects the text in.
-  ProgramOutput(StringSink sink) : _sink = sink {
+  /// process, or what a test collects the text in. What [keeping] matches
+  /// is written as it is: the escape codes the program draws its own
+  /// colours with.
+  ProgramOutput(StringSink sink, {Pattern? keeping})
+    : _sink = sink,
+      _keeping = keeping {
     if (sink is IOSink) {
       // A write that fails is reported here when nobody waits for the
       // stream to be flushed; unheard, it would end the program with a
@@ -25,6 +38,8 @@ final class ProgramOutput implements StringSink {
   }
 
   final StringSink _sink;
+
+  final Pattern? _keeping;
 
   /// What the first write that failed did fail with, or `null` while none
   /// has.
@@ -47,16 +62,22 @@ final class ProgramOutput implements StringSink {
     return _failure == null;
   }
 
-  @override
-  void write(Object? object) => _sink.write(object);
+  /// Writes [text] as it is: a report in the format of its reporter, or
+  /// the answer of an agent adapter in the protocol of its agent. What
+  /// made it is responsible for every character of it.
+  void writeAsItIs(String text) => _sink.write(text);
 
   @override
-  void writeln([Object? object = '']) => _sink.writeln(object);
+  void write(Object? object) =>
+      _sink.write(printable('$object', keepsLines: true, keeping: _keeping));
+
+  @override
+  void writeln([Object? object = '']) => write('$object\n');
 
   @override
   void writeAll(Iterable<Object?> objects, [String separator = '']) =>
-      _sink.writeAll(objects, separator);
+      write(objects.join(separator));
 
   @override
-  void writeCharCode(int charCode) => _sink.writeCharCode(charCode);
+  void writeCharCode(int charCode) => write(String.fromCharCode(charCode));
 }

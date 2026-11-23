@@ -1,4 +1,5 @@
 import 'package:assay_cli/src/gate/delivered_record.dart';
+import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 
@@ -71,7 +72,8 @@ final class MessageSection {
     for (final item in items) {
       final (lines: itemLines, :saying) = item.render(said);
       final heading = item.group == group ? null : item.group;
-      final added = [?heading, ...itemLines];
+      // Each is one line, whatever the file or the message it names holds.
+      final added = [?heading, ...itemLines].map(printable).toList();
       final length = added.fold(0, (sum, line) => sum + 1 + line.length);
       final left = items.length - fitted - 1;
       final forTheRest = left == 0 ? 0 : 1 + _leftOut(left).length;
