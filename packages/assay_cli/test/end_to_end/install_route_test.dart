@@ -19,8 +19,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/activated_program.dart';
-import '../support/fixtures.dart';
-import '../support/hosts.dart';
+import '../support/fixture_copy.dart';
 
 const _fixture = 'clean_project';
 
@@ -29,18 +28,23 @@ void main() {
       'throwaway pub cache,', () {
     late ActivatedProgram program;
 
+    /// The copy of the fixture the program runs in. Other tests read the
+    /// fixture itself, and can run beside these: the packages are resolved
+    /// in the copy, and the fixture is left as it is.
+    late String root;
+
     /// What `config` prints for the fixture, run inside the test's own
     /// process.
     late String config;
 
     setUpAll(() async {
       program = await activateProgram();
-      await resolveFixture(_fixture);
+      root = await copyOfFixture(_fixture);
       final out = StringBuffer();
       await runAssay(
         ['config'],
         CommandEnvironment(
-          workingDirectory: fixtureProject(_fixture),
+          workingDirectory: root,
           out: out,
           err: StringBuffer(),
         ),
@@ -74,9 +78,7 @@ void main() {
 
     test('runs `assay config` on a fixture project as the bare command, '
         'found on the PATH', () async {
-      final run = await program.run([
-        'config',
-      ], workingDirectory: fixtureProject(_fixture));
+      final run = await program.run(['config'], workingDirectory: root);
 
       expect(run.exitCode, 0, reason: run.err);
       expect(config, startsWith('assay config\n\n  Preset    core '));
@@ -87,7 +89,7 @@ void main() {
         'config`', () async {
       final run = await program.runThroughPub([
         'config',
-      ], workingDirectory: fixtureProject(_fixture));
+      ], workingDirectory: root);
 
       expect(run.exitCode, 0, reason: run.err);
       expect(run.out, config);

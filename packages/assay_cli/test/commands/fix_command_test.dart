@@ -155,7 +155,9 @@ Done  Nothing was fixed.
     late String root;
 
     setUp(() async {
-      root = await copyOfFixture('ladder_project');
+      // The tests of the presets copy the same fixture, and can run beside
+      // these: the copy here has a path of its own.
+      root = await copyOfFixture('ladder_project', name: 'ladder_project_fix');
     });
 
     test('with --dry-run prints the check it would add and writes '
