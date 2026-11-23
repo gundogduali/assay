@@ -11,10 +11,13 @@ import 'package:meta/meta.dart';
 /// settings of a project wire it.
 enum ClaudeCodeHook {
   /// The hook at session start, which notes the commit that is checked out.
+  /// It runs for every way a session starts: a session that is resumed or
+  /// whose conversation was compacted is observed by it like a new one.
   sessionStart(
     event: 'SessionStart',
     command: 'session start',
     moment: 'at session start',
+    runsFor: ['startup', 'resume', 'clear', 'compact', 'fork'],
   ),
 
   /// The hook after each edit, which records the file in the session
@@ -24,6 +27,7 @@ enum ClaudeCodeHook {
     matcher: 'Edit|Write',
     command: 'ledger record',
     moment: 'after each edit',
+    runsFor: ['Edit', 'Write'],
   ),
 
   /// The hook at turn end, which runs the gate.
@@ -34,14 +38,24 @@ enum ClaudeCodeHook {
     required this.command,
     required this.moment,
     this.matcher,
+    this.runsFor = const [],
   });
 
   /// The event of Claude Code the hook runs at.
   final String event;
 
-  /// The tools the hook runs after, as Claude Code matches them, or `null`
-  /// for an event that takes no matcher.
+  /// The matcher assay writes for the hook: the tools it runs after, as
+  /// Claude Code matches them, or `null` where the hook runs at every
+  /// occurrence of its event.
   final String? matcher;
+
+  /// What the matcher of the event is compared with, each value the hook
+  /// has to run for: the two tools that write a file, and the ways a
+  /// session starts as the hooks reference of Claude Code names them, a
+  /// new one, a resumed one, the one after the conversation was cleared,
+  /// the one after it was compacted, and one forked from another. Empty
+  /// for an event that takes no matcher, where Claude Code reads none.
+  final List<String> runsFor;
 
   /// The command of assay the hook starts, after the name of the program.
   final String command;
@@ -92,16 +106,17 @@ enum ClaudeCodeHook {
   ).hasMatch(commandLine);
 
   /// Whether [groups], the groups of the event of this hook in a settings
-  /// file, wire it: a group starts its command, and runs after every tool
-  /// the hook is for. A hook after one of the tools only, or after another
-  /// tool, leaves edits unrecorded and is not the hook.
+  /// file, wire it: a group starts its command, and for every value of
+  /// [runsFor] one of those groups runs. A hook after one of the tools
+  /// only, or after another tool, leaves edits unrecorded, and a hook at
+  /// session start that runs for a new session only leaves a session that
+  /// is resumed, cleared or compacted unobserved: neither is the hook.
   bool _isWiredBy(List<Object?> groups) {
     final starting = groups.where(_isStartedIn);
-    final tools = matcher?.split('|');
-    if (tools == null) return starting.isNotEmpty;
-    return tools.every(
-      (tool) => starting.any((group) => _runsAfter(tool, group)),
-    );
+    return starting.isNotEmpty &&
+        runsFor.every(
+          (value) => starting.any((group) => _runsFor(value, group)),
+        );
   }
 
   /// Whether a command of [group], one group of hooks, starts this
@@ -116,21 +131,21 @@ enum ClaudeCodeHook {
     _ => false,
   };
 
-  /// Whether the hooks of [group] run after the tool named [tool], as
-  /// Claude Code reads the matcher of a group: none, an empty one and `*`
-  /// are every tool; names, with `|` or a comma between them, are those
-  /// tools exactly; anything else is a regular expression that matches
-  /// anywhere in the name.
-  static bool _runsAfter(String tool, Object? group) {
+  /// Whether the hooks of [group] run for [value], the name of a tool or
+  /// of a way a session starts, as Claude Code reads the matcher of a
+  /// group: none, an empty one and `*` are every value; names, with `|` or
+  /// a comma between them, are those values exactly; anything else is a
+  /// regular expression that matches anywhere in the value.
+  static bool _runsFor(String value, Object? group) {
     if (group is! Map<String, Object?>) return false;
     final matcher = group['matcher'];
     if (matcher == null || matcher == '' || matcher == '*') return true;
     if (matcher is! String) return false;
     if (_namesOnly.hasMatch(matcher)) {
-      return matcher.split(_betweenNames).any((name) => name.trim() == tool);
+      return matcher.split(_betweenNames).any((name) => name.trim() == value);
     }
     try {
-      return RegExp(matcher).hasMatch(tool);
+      return RegExp(matcher).hasMatch(value);
     } on FormatException {
       return false;
     }
@@ -167,7 +182,8 @@ final class UnreadableSettings implements Exception {
 /// Code, wires already: under the event of each, a command that starts the
 /// command of assay, whichever way the program is named and whatever
 /// other options it is given; for the hook after each edit, in groups
-/// that run after both tools that write a file.
+/// that run after both tools that write a file, and for the hook at
+/// session start, in groups that run for every way a session starts.
 ///
 /// Throws an [UnreadableSettings] when [text] is no JSON object.
 Set<ClaudeCodeHook> hooksWiredIn(String text) => _wiredIn(_settingsOf(text));

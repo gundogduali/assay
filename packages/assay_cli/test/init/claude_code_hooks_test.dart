@@ -460,6 +460,113 @@ void main() {
       );
     });
 
+    test('takes the hook at session start for wired only where it runs '
+        'for every way a session starts, as Claude Code reads the matcher '
+        'of its group', () {
+      Set<ClaudeCodeHook> wiredUnder(List<Object?> matchers) => hooksWiredIn(
+        jsonEncode({
+          'hooks': {
+            'SessionStart': [
+              for (final matcher in matchers)
+                {
+                  if (matcher != #none) 'matcher': matcher,
+                  'hooks': [
+                    {
+                      'type': 'command',
+                      'command': 'assay session start --agent claude-code',
+                    },
+                  ],
+                },
+            ],
+          },
+        }),
+      );
+
+      for (final matchers in [
+        [#none],
+        [''],
+        ['*'],
+        ['startup|resume|clear|compact|fork'],
+        ['fork, compact, clear, resume, startup'],
+        // A matcher with any other character is a regular expression that
+        // matches anywhere in the name of the way.
+        ['.*'],
+        [r'^(startup|resume|clear|compact|fork)$'],
+        // The ways in groups of their own.
+        ['startup|clear|fork', 'resume|compact'],
+        ['startup', #none],
+      ]) {
+        expect(wiredUnder(matchers), {
+          ClaudeCodeHook.sessionStart,
+        }, reason: '$matchers');
+      }
+      for (final matchers in [
+        ['startup'],
+        ['startup|resume'],
+        ['startup|resume|clear|compact'],
+        ['startup|clear|fork', 'resume'],
+        ['Startup|Resume|Clear|Compact|Fork'],
+        [r'^startup$'],
+        ['startup|resume|clear|compact|fork('],
+        [3],
+      ]) {
+        expect(wiredUnder(matchers), isEmpty, reason: '$matchers');
+      }
+    });
+
+    test('adds the hook at session start beside one that runs only when a '
+        'new session starts, and not when one is resumed, cleared or '
+        'compacted', () {
+      final wired = _wired(
+        jsonEncode({
+          'hooks': {
+            'SessionStart': [
+              {
+                'matcher': 'startup',
+                'hooks': [
+                  {
+                    'type': 'command',
+                    'command': 'assay session start --agent claude-code',
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+        wiredElsewhere: {ClaudeCodeHook.afterEdit, ClaudeCodeHook.turnEnd},
+      );
+
+      expect(wired.added, [ClaudeCodeHook.sessionStart]);
+      final groups = jsonObject(
+        (jsonDecode(wired.text) as Map<String, Object?>)['hooks'],
+      )['SessionStart'];
+      expect(groups, [anything, isNot(contains('matcher'))]);
+    });
+
+    test('takes the hook at turn end for wired under any matcher: its '
+        'event takes none, and Claude Code does not read one there', () {
+      expect(
+        hooksWiredIn(
+          jsonEncode({
+            'hooks': {
+              'Stop': [
+                {
+                  'matcher': 'Bash',
+                  'hooks': [
+                    {
+                      'type': 'command',
+                      'command': 'assay gate --agent claude-code',
+                    },
+                  ],
+                },
+              ],
+            },
+          }),
+        ),
+        {ClaudeCodeHook.turnEnd},
+      );
+    });
+
     test('does not add a hook that the other settings file of the project '
         'wires', () {
       final wired = _wired(

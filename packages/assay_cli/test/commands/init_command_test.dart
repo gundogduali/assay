@@ -539,6 +539,36 @@ ok 2 files changed.
       );
     });
 
+    test('adds its hook at session start, and says so, beside one that '
+        'runs under the matcher `startup` only: that one does not run when '
+        'a session is resumed, cleared or compacted', () async {
+      final settings = jsonDecode(_threeHooks) as Map<String, Object?>;
+      final groups = jsonList(jsonObject(settings['hooks'])['SessionStart']);
+      jsonObject(groups.single)['matcher'] = 'startup';
+      final root = await _project({_shared: jsonEncode(settings)});
+
+      final run = await _init(root, _withAgent);
+
+      expect(run.exitCode, 0);
+      expect(hooksWiredIn(_read(root, _shared)), ClaudeCodeHook.values.toSet());
+      expect(
+        jsonObject(
+          (jsonDecode(_read(root, _shared)) as Map<String, Object?>)['hooks'],
+        )['SessionStart'],
+        hasLength(2),
+      );
+      expect(
+        run.out,
+        contains(r'''
+.claude/settings.json  [changed]
+  + The hook at session start:
+      cd "$CLAUDE_PROJECT_DIR" && assay session start --agent claude-code
+  = The hook after each edit is there already.
+  = The hook at turn end is there already.
+'''),
+      );
+    });
+
     test('changes nothing in settings that cannot be read as JSON, says '
         'why, and exits with 2; the options file is written all the '
         'same', () async {
