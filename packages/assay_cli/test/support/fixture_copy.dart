@@ -21,17 +21,20 @@ import 'hosts.dart';
 /// relative to itself: the packages its pubspec takes by path, and the
 /// file its root options file includes.
 ///
-/// Every copy of one fixture is at the same path. The analysis server
-/// compiles assay's plugin once for each project root it sees, which takes
-/// ten seconds and more, and keeps what it compiled: at a path of its own
-/// each copy would pay that again. The path is one for this checkout of
-/// assay, so that the tests of two checkouts can run at the same time.
-Future<String> copyOfFixture(String fixture) async {
+/// Every copy of one fixture is at the same path, unless [name] names the
+/// copy: then every copy of that name is. The analysis server compiles
+/// assay's plugin once for each project root it sees, which takes ten
+/// seconds and more, and keeps what it compiled: at a path of its own each
+/// copy would pay that again. Tests that run side by side, in files of
+/// their own, name their copies of one fixture apart. The path is one for
+/// this checkout of assay, so that the tests of two checkouts can run at
+/// the same time.
+Future<String> copyOfFixture(String fixture, {String? name}) async {
   final checkout = sha256.convert(utf8.encode(packageRoot())).toString();
   final copy = Directory(
     p.join(
       Directory.systemTemp.resolveSymbolicLinksSync(),
-      'assay_${fixture}_${checkout.substring(0, 12)}',
+      'assay_${name ?? fixture}_${checkout.substring(0, 12)}',
     ),
   );
   if (copy.existsSync()) copy.deleteSync(recursive: true);

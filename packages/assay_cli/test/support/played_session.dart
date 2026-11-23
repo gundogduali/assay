@@ -73,15 +73,20 @@ final class HookedProject {
   /// [analyzerState], a temporary directory.
   ///
   /// The directory is deleted when the test that asked for it is over.
-  /// Every copy of one fixture is at the same path, so that the analysis
-  /// server compiles the plugin for it once.
+  /// Every copy of one fixture for one [analyzerState] is at the same path,
+  /// so that the analysis server compiles the plugin for it once; the
+  /// tests of another state, which can run beside them, copy the fixture
+  /// to a path of their own.
   static Future<HookedProject> setUp({
     required ActivatedProgram program,
     required String fixture,
     required String analyzerState,
     bool inRepository = false,
   }) async {
-    final root = await copyOfFixture(fixture);
+    final root = await copyOfFixture(
+      fixture,
+      name: '${fixture}_${p.basename(analyzerState)}',
+    );
     final options = File(p.join(root, optionsFile));
     final ofTheFixture = options.readAsStringSync();
     options.deleteSync();
