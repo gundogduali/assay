@@ -26,7 +26,10 @@ Future<int> runUntilAskedToEnd(
   Future<int> Function() command,
 ) async {
   final requests = _EndRequests(environment);
-  final heard = [for (final signal in _heard) ?requests.listenFor(signal)];
+  final heard = [
+    for (final signal in signalsToEndOn(isWindows: Platform.isWindows))
+      ?requests.listenFor(signal),
+  ];
   try {
     return await command();
   } finally {
@@ -36,11 +39,30 @@ Future<int> runUntilAskedToEnd(
   }
 }
 
-/// The signals the program ends on.
-const List<ProcessSignal> _heard = [
+/// The signals the program ends on, on Windows or on another system as
+/// [isWindows] says: the interrupt, and the request to terminate where
+/// there is one. Windows lets a program hear the interrupt alone, and
+/// listening for another signal there fails.
+List<ProcessSignal> signalsToEndOn({required bool isWindows}) => [
   ProcessSignal.sigint,
-  ProcessSignal.sigterm,
+  if (!isWindows) ProcessSignal.sigterm,
 ];
+
+/// Listens to [requests], the requests of one signal to end, with
+/// [onRequest]. An error the stream gives, as the stream of a signal that
+/// the operating system does not let a program hear may give one, ends
+/// the listening and nothing else: the program runs on without hearing
+/// that signal.
+StreamSubscription<ProcessSignal> listenToEndRequests(
+  Stream<ProcessSignal> requests,
+  void Function(ProcessSignal signal) onRequest,
+) => requests.listen(
+  onRequest,
+  onError: (Object _) {
+    // The signal cannot be heard; the program runs on all the same.
+  },
+  cancelOnError: true,
+);
 
 /// What is added to the number of a signal to make the exit code of a
 /// program that the signal ended.
@@ -57,7 +79,7 @@ final class _EndRequests {
   /// does not let a program hear it.
   StreamSubscription<ProcessSignal>? listenFor(ProcessSignal signal) {
     try {
-      return signal.watch().listen(_end);
+      return listenToEndRequests(signal.watch(), _end);
     } on SignalException {
       return null;
     }
