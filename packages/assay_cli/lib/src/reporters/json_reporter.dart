@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/printable.dart';
+import 'package:assay_cli/src/reporters/json_metrics.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -68,6 +69,7 @@ final class JsonReporter implements Reporter {
       'message': {'text': gate.message.text, 'deliver': gate.message.deliver},
       'report': {'path': gate.reportPath},
     },
+    if (result.metrics case final metrics?) 'metrics': metricsJson(metrics),
   };
 
   static List<Map<String, Object?>> _compileErrors(AssayResult result) => [

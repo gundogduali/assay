@@ -6,6 +6,7 @@ import 'package:test/test.dart';
 import '../support/gate_inputs.dart';
 import '../support/json_schema.dart';
 import '../support/json_values.dart';
+import '../support/metric_reports.dart';
 import '../support/results.dart';
 import '../support/violations.dart';
 
@@ -17,7 +18,7 @@ import '../support/violations.dart';
 /// schema, and then to this table. No entry of this table is removed or
 /// changed: that takes a new schema version, with a description and a table
 /// of its own.
-const _fieldsOfVersion1 = {
+const Map<String, String> _fieldsOfVersion1 = {
   'schema': '="assay.result/1"',
   'tool': 'object',
   'tool.name': '="assay"',
@@ -100,7 +101,75 @@ const _fieldsOfVersion1 = {
   'report': 'optional object',
   'report.path': 'string',
   'metrics': 'optional object',
+  'metrics.limits': 'array',
+  'metrics.limits[].metric': _metric,
+  'metrics.limits[].unit': 'function | class | file',
+  'metrics.limits[].rule': 'string | null',
+  'metrics.limits[].max': 'integer | null >= 0',
+  'metrics.limits[].exclude': 'array',
+  'metrics.limits[].exclude[]': 'string',
+  'metrics.summaries': 'array',
+  'metrics.summaries[].metric': _metric,
+  'metrics.summaries[].measured': 'integer >= 0',
+  'metrics.summaries[].highest': 'object | null',
+  'metrics.summaries[].highest.file': 'string',
+  'metrics.summaries[].highest.name': 'string | null',
+  'metrics.summaries[].highest.line': 'integer >= 1',
+  'metrics.summaries[].highest.column': 'integer >= 1',
+  'metrics.summaries[].highest.value': 'integer >= 0',
+  'metrics.summaries[].overLimit': 'integer >= 0',
+  'metrics.summaries[].suppressed': 'integer >= 0',
+  'metrics.files': 'array',
+  'metrics.files[].path': 'string',
+  'metrics.files[].limitsExcluded': 'array',
+  'metrics.files[].limitsExcluded[]': _metric,
+  'metrics.files[].fileLength': 'object',
+  'metrics.files[].fileLength.value': 'integer >= 0',
+  'metrics.files[].fileLength.limit': 'integer | null >= 0',
+  'metrics.files[].fileLength.overLimit': 'boolean',
+  'metrics.files[].fileLength.suppressed': 'boolean',
+  'metrics.files[].classes': 'array',
+  'metrics.files[].classes[].name': 'string',
+  'metrics.files[].classes[].kind':
+      'class | mixin | extension | enum | extension_type',
+  'metrics.files[].classes[].line': 'integer >= 1',
+  'metrics.files[].classes[].column': 'integer >= 1',
+  'metrics.files[].classes[].methodsPerClass': 'object',
+  'metrics.files[].classes[].methodsPerClass.value': 'integer >= 0',
+  'metrics.files[].classes[].methodsPerClass.limit': 'integer | null >= 0',
+  'metrics.files[].classes[].methodsPerClass.overLimit': 'boolean',
+  'metrics.files[].classes[].methodsPerClass.suppressed': 'boolean',
+  'metrics.files[].functions': 'array',
+  'metrics.files[].functions[].name': 'string',
+  'metrics.files[].functions[].line': 'integer >= 1',
+  'metrics.files[].functions[].column': 'integer >= 1',
+  'metrics.files[].functions[].cyclomaticComplexity': 'object',
+  'metrics.files[].functions[].cyclomaticComplexity.value': 'integer >= 0',
+  'metrics.files[].functions[].cyclomaticComplexity.limit':
+      'integer | null >= 0',
+  'metrics.files[].functions[].cyclomaticComplexity.overLimit': 'boolean',
+  'metrics.files[].functions[].cyclomaticComplexity.suppressed': 'boolean',
+  'metrics.files[].functions[].functionLength': 'object',
+  'metrics.files[].functions[].functionLength.value': 'integer >= 0',
+  'metrics.files[].functions[].functionLength.limit': 'integer | null >= 0',
+  'metrics.files[].functions[].functionLength.overLimit': 'boolean',
+  'metrics.files[].functions[].functionLength.suppressed': 'boolean',
+  'metrics.files[].functions[].nestingDepth': 'object',
+  'metrics.files[].functions[].nestingDepth.value': 'integer >= 0',
+  'metrics.files[].functions[].nestingDepth.limit': 'integer | null >= 0',
+  'metrics.files[].functions[].nestingDepth.overLimit': 'boolean',
+  'metrics.files[].functions[].nestingDepth.suppressed': 'boolean',
+  'metrics.files[].functions[].parameterCount': 'object',
+  'metrics.files[].functions[].parameterCount.value': 'integer >= 0',
+  'metrics.files[].functions[].parameterCount.limit': 'integer | null >= 0',
+  'metrics.files[].functions[].parameterCount.overLimit': 'boolean',
+  'metrics.files[].functions[].parameterCount.suppressed': 'boolean',
 };
+
+/// What the result schema says of a field that names a metric.
+const _metric =
+    'cyclomaticComplexity | functionLength | nestingDepth | parameterCount | '
+    'methodsPerClass | fileLength';
 
 void main() {
   final schema = readResultSchema();
@@ -201,6 +270,7 @@ void main() {
           files: [judged('lib/a.dart')],
         ).input,
       ).result,
+      'a result of the metric report': metricReportResult(),
       'a result of a project that passes': const ResultParts(
         preset: 'strict',
         files: [ResultFile(path: 'lib/a.dart', status: FileStatus.judged)],
@@ -216,7 +286,11 @@ void main() {
     test('holds no field that the description does not have', () {
       final described = describedFields(schema).keys.toSet();
 
-      for (final result in [resultWithEverything(), resultAgainstBaseline()]) {
+      for (final result in [
+        resultWithEverything(),
+        resultAgainstBaseline(),
+        metricReportResult(),
+      ]) {
         expect(
           _placesIn(_written(result)).toSet().difference(described),
           isEmpty,
@@ -233,6 +307,18 @@ void main() {
       };
 
       expect(owed, isNotEmpty);
+      expect(owed.difference(written), isEmpty);
+    });
+
+    test('holds every field of the metric report of schema version 1 in a '
+        'result of the metric report', () {
+      final written = _placesIn(_written(metricReportResult())).toSet();
+      final owed = {
+        for (final field in _fieldsOfVersion1.keys)
+          if (field.startsWith('metrics.') && !field.endsWith('[]')) field,
+      };
+
+      expect(owed, contains('metrics.files[].functions[].nestingDepth.limit'));
       expect(owed.difference(written), isEmpty);
     });
 
@@ -266,12 +352,16 @@ void main() {
   group('the schema test', () {
     final written = _written(resultWithEverything());
     final againstBaseline = _written(resultAgainstBaseline());
+    final ofMetrics = _written(metricReportResult());
     // Every field of a result that has everything, and every field of the
-    // baseline, which a document may leave out as a whole.
+    // baseline and of the metric report, which a document may leave out
+    // as a whole.
     final fields = [
       for (final place in _placesIn(written)) (written, place),
       for (final place in _placesIn(againstBaseline))
         if (place.startsWith('baseline.')) (againstBaseline, place),
+      for (final place in _placesIn(ofMetrics))
+        if (place.startsWith('metrics.')) (ofMetrics, place),
     ];
 
     test('checks the fields of the baseline as well', () {

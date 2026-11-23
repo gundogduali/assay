@@ -1,0 +1,12 @@
+name: metrics_project
+description: >-
+  A fixture project whose metric values are known, measured by the metrics
+  command and judged by the check command.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

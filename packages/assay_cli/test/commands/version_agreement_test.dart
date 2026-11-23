@@ -110,6 +110,15 @@ void main() {
       expect(run.out, isNot(contains('warning')));
     });
 
+    test('metrics warns in the same line, and still measures and exits with '
+        '0', () async {
+      final run = await _run(['metrics'], project);
+
+      expect(run.exitCode, 0);
+      expect(run.err, warning);
+      expect(run.out, startsWith('assay metrics * '));
+    });
+
     test('config prints both versions and the same fact, warns on standard '
         'error as well, and exits with 0', () async {
       final run = await _run(['config'], project);

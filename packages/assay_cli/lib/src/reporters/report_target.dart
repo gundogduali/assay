@@ -2,6 +2,7 @@ import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/github_reporter.dart';
 import 'package:assay_cli/src/reporters/gitlab_reporter.dart';
+import 'package:assay_cli/src/reporters/html_reporter.dart';
 import 'package:assay_cli/src/reporters/json_reporter.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/reporters/sarif_reporter.dart';
@@ -17,6 +18,18 @@ final Map<String, Reporter Function(ConsoleStyle style)> reporters = {
   'sarif': (style) => const SarifReporter(),
   'gitlab': (style) => const GitlabReporter(),
   'github': (style) => const GithubReporter(),
+  'html': (style) => HtmlReporter(),
+};
+
+/// The reporters that write the metric report only. A command that judges
+/// does not take them.
+const Set<String> metricReportReporters = {'html'};
+
+/// The reporters a command that judges takes: all of them but those of
+/// [metricReportReporters].
+Set<String> get judgementReporters => {
+  for (final name in reporters.keys)
+    if (!metricReportReporters.contains(name)) name,
 };
 
 /// The reporter a command writes with when it is asked for none.
@@ -26,7 +39,7 @@ const defaultReporter = 'console';
 /// a report takes all it is given for that one document, so a stream holds
 /// one of them at most. The other reporters write lines, for a person or
 /// for the log of a workflow, and lines stand beside other lines.
-const Set<String> documentReporters = {'json', 'sarif', 'gitlab'};
+const Set<String> documentReporters = {'json', 'sarif', 'gitlab', 'html'};
 
 /// One value of the `--reporter` option: a reporter, and the file its report
 /// goes to.
@@ -36,15 +49,16 @@ final class ReportTarget {
   /// The target that [value] names, in the form `<name>[:<file>]`.
   ///
   /// Throws a [FormatException] when no reporter has the name, or when the
-  /// file is named with an empty text.
-  factory ReportTarget.parse(String value) {
+  /// file is named with an empty text. The exception names the reporters
+  /// [offered], all of them unless given.
+  factory ReportTarget.parse(String value, {Iterable<String>? offered}) {
     final separator = value.indexOf(':');
     final name = separator < 0 ? value : value.substring(0, separator);
     final file = separator < 0 ? null : value.substring(separator + 1);
     if (!reporters.containsKey(name)) {
       throw FormatException(
         'No reporter is named `$name`. The reporters are: '
-        '${reporters.keys.join(', ')}.',
+        '${(offered ?? reporters.keys).join(', ')}.',
       );
     }
     if (file != null && file.isEmpty) {

@@ -1,6 +1,7 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
+import 'package:assay_cli/src/result/metric_report.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/result_file.dart';
@@ -24,6 +25,7 @@ final class AssayResult {
     required Iterable<ResultSuppression> suppressions,
     this.baseline,
     this.gate,
+    this.metrics,
   }) : files = List.unmodifiable(files),
        compileErrors = List.unmodifiable(compileErrors),
        violations = List.unmodifiable(violations),
@@ -37,6 +39,7 @@ final class AssayResult {
     required String command,
     required ResultScope scope,
     required ResultConfiguration configuration,
+    MetricReport? metrics,
   }) : this(
          command: command,
          scope: scope,
@@ -46,6 +49,7 @@ final class AssayResult {
          violations: const [],
          hiddenViolations: const [],
          suppressions: const [],
+         metrics: metrics,
        );
 
   /// The name of the command that judged, such as `check`.
@@ -84,6 +88,11 @@ final class AssayResult {
   /// What only the gate knows of the result; `null` for the result of any
   /// other command.
   final GateDetails? gate;
+
+  /// The metric values of the project; `null` for any result but the
+  /// metric report. The metric report judges nothing: it holds no
+  /// violation, and nothing but a configuration error fails it.
+  final MetricReport? metrics;
 
   /// The fingerprints of the violations of the result that the baseline
   /// holds: the `known` ones. The gate says which they are itself.
@@ -147,6 +156,7 @@ final class AssayResult {
     suppressions: suppressions,
     baseline: baseline,
     gate: gate,
+    metrics: metrics,
   );
 
   /// How many files were judged.
@@ -165,19 +175,23 @@ final class AssayResult {
   ///
   /// The gate decides them itself: it judges a change, or the project
   /// against a baseline, so not every blocking violation and not every file
-  /// that does not compile fails it.
-  List<FailureReason> get failedBecause =>
-      gate?.failedBecause ??
-      [
-        if (violations.any(
-          (violation) =>
-              violation.tier == Tier.blocking &&
-              !inBaseline.contains(violation.fingerprint),
-        ))
-          FailureReason.blockingViolation,
-        if (filesNotJudged > 0) FailureReason.compileError,
-        if (configuration.errors.isNotEmpty) FailureReason.configurationError,
-      ];
+  /// that does not compile fails it. The metric report judges nothing, and
+  /// a file it could not measure does not fail it either.
+  List<FailureReason> get failedBecause {
+    if (gate case final gate?) return gate.failedBecause;
+    final judges = metrics == null;
+    return [
+      if (judges &&
+          violations.any(
+            (violation) =>
+                violation.tier == Tier.blocking &&
+                !inBaseline.contains(violation.fingerprint),
+          ))
+        FailureReason.blockingViolation,
+      if (judges && filesNotJudged > 0) FailureReason.compileError,
+      if (configuration.errors.isNotEmpty) FailureReason.configurationError,
+    ];
+  }
 
   /// Whether the judgement passes. Outside the gate it fails on a blocking
   /// violation that the baseline does not hold, on a file that does not

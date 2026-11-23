@@ -1,6 +1,5 @@
-import 'package:analyzer/dart/analysis/results.dart';
-import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/engine/opened_file.dart';
 import 'package:assay_cli/src/engine/result_violations.dart';
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/project/project.dart';
@@ -114,13 +113,8 @@ final class Engine {
     }
 
     final judgement = _Judgement(this, project, configuration);
-    final context = project.pathContext;
-    bool isAsked(String file) =>
-        paths.isEmpty ||
-        paths.any((path) => path == file || context.isWithin(path, file));
-
-    for (final path in project.judgedFiles(configuration)) {
-      if (isAsked(path)) await judgement.judge(path);
+    for (final path in filesAskedFor(project, configuration, paths: paths)) {
+      await judgement.judge(path);
     }
     return AssayResult(
       command: command.name,
@@ -167,61 +161,23 @@ final class Engine {
         'the rules of the engine.',
       ));
 
-  /// Whether one of [suppressions], the suppressions of the file [violation]
-  /// is in, hides it.
+  /// Whether one of [suppressions], the suppressions of a file, hides a
+  /// violation of the rule named [rule] that starts on [line] of the file.
   ///
   /// The rule's name silences a rule of assay, with the prefix of assay's
   /// plugin or without it, as the analyzer host decides it as well; so does
   /// [blanketForm]. Nothing silences a rule of [neverSilenced], in either
   /// form.
-  bool _isSilenced(Violation violation, List<Suppression> suppressions) {
-    if (neverSilenced.contains(violation.rule)) return false;
-    final line = violation.range.startLine;
+  bool isSilenced(
+    String rule, {
+    required int line,
+    required List<Suppression> suppressions,
+  }) {
+    if (neverSilenced.contains(rule)) return false;
     return suppressions.any(
       (suppression) =>
-          suppression.silencesRule(violation.rule, line: line) ||
+          suppression.silencesRule(rule, line: line) ||
           suppression.silences(blanketForm, line: line),
-    );
-  }
-
-  static bool _hasCompileError(ResolvedUnitResult resolved) => resolved
-      .diagnostics
-      .any((diagnostic) => diagnostic.severity == Severity.error);
-
-  /// The error-severity diagnostics of [resolved], the file a result names
-  /// [file], in source order.
-  static List<CompileError> _compileErrorsOf(
-    ResolvedUnitResult resolved,
-    String file,
-  ) {
-    final errors =
-        resolved.diagnostics
-            .where((diagnostic) => diagnostic.severity == Severity.error)
-            .toList()
-          ..sort((a, b) => a.offset.compareTo(b.offset));
-    return [
-      for (final error in errors)
-        CompileError(
-          file: file,
-          range: _rangeOf(resolved, error.offset, error.length),
-          code: error.diagnosticCode.lowerCaseName,
-          message: error.message,
-        ),
-    ];
-  }
-
-  static ViolationRange _rangeOf(
-    ResolvedUnitResult resolved,
-    int offset,
-    int length,
-  ) {
-    final start = resolved.lineInfo.getLocation(offset);
-    final end = resolved.lineInfo.getLocation(offset + length);
-    return ViolationRange(
-      startLine: start.lineNumber,
-      startColumn: start.columnNumber,
-      endLine: end.lineNumber,
-      endColumn: end.columnNumber,
     );
   }
 
@@ -261,21 +217,11 @@ final class _Judgement {
   /// Judges the file at the absolute path [path] and adds what was found.
   Future<void> judge(String path) async {
     final file = _project.relativePath(path);
-    // The analyzer reads a file it cannot read as text as an empty one,
-    // and finds nothing in it. Such a file is not judged with nothing
-    // found: it is not judged, and why stands where its compile errors
-    // would.
-    if (_project.whyNotRead(path, file: file) case final why?) {
-      _notJudged(file, [why]);
+    final (:unit, :whyNot) = await openFile(_project, path, file: file);
+    if (unit == null) {
+      _notJudged(file, whyNot);
       return;
     }
-    final resolved = await _resolved(path);
-    final errors = Engine._compileErrorsOf(resolved, file);
-    if (errors.isNotEmpty) {
-      _notJudged(file, errors);
-      return;
-    }
-    final unit = ResolvedUnit.of(resolved);
     final (:found, :failed) = _foundIn(unit, path, file);
     if (failed.isNotEmpty) {
       _notJudged(file, failed);
@@ -297,8 +243,12 @@ final class _Judgement {
     final fingerprinted = resultViolationsOf(found, unit, file);
     for (final (index, (rule: _, :violation, fixAvailable: _))
         in found.indexed) {
-      (_engine._isSilenced(violation, inFile) ? hiddenViolations : violations)
-          .add(fingerprinted[index]);
+      final silenced = _engine.isSilenced(
+        violation.rule,
+        line: violation.range.startLine,
+        suppressions: inFile,
+      );
+      (silenced ? hiddenViolations : violations).add(fingerprinted[index]);
     }
   }
 
@@ -350,19 +300,6 @@ final class _Judgement {
       }
     }
     return (found: found, failed: failed);
-  }
-
-  /// The file at [path] as the analyzer resolves it.
-  ///
-  /// The analyzer hands out no compile error that a suppression of the
-  /// file names. A file with a suppression is therefore asked for its
-  /// compile errors without its suppressions first; that answer holds
-  /// them all.
-  Future<ResolvedUnitResult> _resolved(String path) async {
-    final unsuppressed = await _project.resolveWithoutSuppressions(path);
-    return unsuppressed == null || !Engine._hasCompileError(unsuppressed)
-        ? await _project.resolve(path)
-        : unsuppressed;
   }
 
   /// Notes that [file] is not judged, because of [errors].

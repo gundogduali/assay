@@ -1,0 +1,207 @@
+import 'package:assay_cli/src/reporters/html_cells.dart';
+import 'package:assay_cli/src/reporters/html_text.dart';
+import 'package:assay_cli/src/result/metric_report.dart';
+import 'package:assay_cli/src/result/metric_values.dart';
+import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_file.dart';
+import 'package:assay_cli/src/result/verdict.dart';
+import 'package:assay_cli/src/version.dart';
+
+/// The head of the HTML metric report of [result], which carries
+/// [metrics], written at [writtenAt]: the title, the package, assay's
+/// version, the time, the preset and the number of files.
+String headSection(
+  AssayResult result,
+  MetricReport metrics,
+  DateTime writtenAt,
+) {
+  final facts = [
+    if (metrics.package case final package?)
+      'package <b>${escaped(package)}</b>',
+    'assay <b>${escaped(assayVersion)}</b>',
+    'written <time datetime="${writtenAt.toIso8601String()}">'
+        '<b>${writtenText(writtenAt)}</b></time>',
+    'preset <b>${_presetText(result)}</b>',
+    '<b>${grouped(result.filesJudged)}</b> '
+        '${result.filesJudged == 1 ? 'file' : 'files'} measured'
+        '${result.scope == ResultScope.paths ? ' in the given paths' : ''}',
+    if (result.filesNotJudged > 0)
+      '<b>${grouped(result.filesNotJudged)}</b> not measured',
+  ];
+  return [
+    '<header>',
+    '<h1>assay metric report</h1>',
+    '<ul class="meta">${facts.map((fact) => '<li>$fact</li>').join()}</ul>',
+    '</header>',
+  ].join('\n');
+}
+
+String _presetText(AssayResult result) {
+  final configuration = result.configuration;
+  final preset = configuration.preset;
+  if (preset == null) return 'none';
+  return configuration.presetIsDevelopmentVariant
+      ? '${escaped(preset)} (development variant)'
+      : escaped(preset);
+}
+
+/// [at] as the head of the report writes it, to the minute with its offset
+/// from UTC, as `2026-11-23 14:05 UTC+03:00`.
+String writtenText(DateTime at) {
+  String two(int number) => '$number'.padLeft(2, '0');
+  final offset = at.timeZoneOffset;
+  final minutes = offset.inMinutes.abs();
+  final zone = minutes == 0
+      ? 'UTC'
+      : 'UTC${offset.isNegative ? '-' : '+'}'
+            '${two(minutes ~/ Duration.minutesPerHour)}:'
+            '${two(minutes % Duration.minutesPerHour)}';
+  return '${at.year}-${two(at.month)}-${two(at.day)} '
+      '${two(at.hour)}:${two(at.minute)} $zone';
+}
+
+/// The block of the configuration errors of [result], under which nothing
+/// was measured.
+String configurationErrorsSection(AssayResult result) => [
+  '<section class="errors" role="alert">',
+  '<h2>Nothing was measured: the configuration is in error</h2>',
+  '<ul>',
+  for (final error in result.configuration.errors)
+    '<li><code>${escaped(error.file)}</code>'
+        '${error.key == null ? '' : ' <code>${escaped(error.key ?? '')}</code>'}'
+        ': ${escaped(error.message)}</li>',
+  '</ul>',
+  '</section>',
+].join('\n');
+
+/// The summary of [metrics]: a block for each metric with its limit, the
+/// paths where the limit is not in effect, the highest value with its
+/// place, how many were measured, and how many values are over the limit.
+String summarySection(MetricReport metrics) => [
+  '<section class="cards" aria-label="Summary">',
+  for (final summary in metrics.summaries)
+    _card(summary, metrics.limitOf(summary.metric)),
+  '</section>',
+].join('\n');
+
+String _card(MetricSummary summary, MetricLimit limit) {
+  final highest = summary.highest;
+  final unit = summary.metric.unit;
+  return [
+    '<article class="card">',
+    '<div class="title"><h3>${headingOf(summary.metric)}</h3>'
+        '<span class="limit-of">${limitWords(limit)}</span></div>',
+    '<div class="top"><span class="value">'
+        '${highest == null ? '&#8211;' : grouped(highest.value.value)}</span>'
+        '<span class="label">'
+        '${highest == null ? 'nothing measured' : 'highest'}</span></div>',
+    if (highest != null) '<p class="where">${_placeOf(highest)}</p>',
+    '<dl>',
+    '<div><dt>Measured</dt><dd>${grouped(summary.measured)} '
+        '${summary.measured == 1 ? unit.noun : unit.plural}</dd></div>',
+    '<div><dt>Over the limit</dt><dd>${_overText(summary, limit)}</dd></div>',
+    '</dl>',
+    ?_excluded(limit),
+    '</article>',
+  ].join('\n');
+}
+
+/// The line on the paths where [limit] is not in effect, or none.
+String? _excluded(MetricLimit limit) {
+  if (limit.max.max == null || limit.exclude.isEmpty) return null;
+  final paths = [
+    for (final path in limit.exclude) '<code>${escaped(path)}</code>',
+  ];
+  return '<p class="excluded">No limit in ${paths.join(', ')}</p>';
+}
+
+String _placeOf(MeasuredItem item) => switch (item.name) {
+  final name? =>
+    '${escaped(name)}<span class="path">${breakable(item.file)}:'
+        '${item.line}</span>',
+  null => '<span class="path">${breakable(item.file)}</span>',
+};
+
+/// How many values of [summary] are over [limit], with how many of them a
+/// suppression silences; a dash where the metric has no limit.
+String _overText(MetricSummary summary, MetricLimit limit) {
+  if (limit.max.max == null) return '&#8211;';
+  if (summary.overLimit == 0) return '0';
+  final silenced = summary.suppressed == 0
+      ? ''
+      : ' ($quietMark${grouped(summary.suppressed)} suppressed)';
+  return '$overMark${grouped(summary.overLimit)}$silenced';
+}
+
+/// The list of the files of [result] that were not measured, each with
+/// its compile errors; `null` when every file was measured.
+String? notMeasuredSection(AssayResult result) {
+  final files = [
+    for (final file in result.files)
+      if (file.status == FileStatus.notJudged) file.path,
+  ]..sort();
+  if (files.isEmpty) return null;
+  return [
+    '<section class="table" id="not-measured">',
+    '<h2>Not measured</h2>',
+    '<ul class="unmeasured">',
+    for (final file in files)
+      '<li><code>${escaped(file)}</code>'
+          '${_errorsOf(file, result.compileErrors)}</li>',
+    '</ul>',
+    '</section>',
+  ].join('\n');
+}
+
+String _errorsOf(String file, List<CompileError> errors) {
+  final own = [
+    for (final error in errors)
+      if (error.file == file)
+        '<li>${error.range.startLine}:${error.range.startColumn} '
+            '<code>${escaped(error.code)}</code> '
+            '${escaped(error.message)}</li>',
+  ];
+  return own.isEmpty ? '' : '<ul>${own.join()}</ul>';
+}
+
+/// The foot of the report: how each metric is counted, with the rule that
+/// limits it, and what a value over its limit is.
+String footSection() => [
+  '<footer>',
+  '<h2>How each metric is counted</h2>',
+  '<dl>',
+  for (final metric in Metric.values)
+    '<div><dt>${headingOf(metric)}'
+        '${switch (metric.limitRule) {
+          final rule? => ' <code>$rule</code>',
+          null => ' (no limit rule)',
+        }}</dt><dd>${_counted[metric]}</dd></div>',
+  '</dl>',
+  '<p>A value over its limit is a violation of the limit rule, which '
+      '<code>assay check</code> and <code>assay gate</code> report, unless a '
+      'suppression silences it. This report judges nothing.</p>',
+  '</footer>',
+].join('\n');
+
+const Map<Metric, String> _counted = {
+  Metric.cyclomaticComplexity:
+      'Per function: 1, and one more for each branch point of its body: an '
+      'if, a loop, a case, a catch clause, a conditional expression, and '
+      'each <code>&amp;&amp;</code>, <code>||</code> and <code>??</code>. '
+      'A function declared inside it counts its own.',
+  Metric.functionLength:
+      'Per function: the lines of its body that carry code. Blank lines and '
+      'lines that hold only a comment are not counted.',
+  Metric.nestingDepth:
+      'Per function: the most control-flow statements of its body that '
+      'stand one inside the other (if, for, while, do, switch, try).',
+  Metric.parameterCount:
+      'Per function: its parameters, positional and named, required and '
+      'optional.',
+  Metric.methodsPerClass:
+      'Per class, mixin, extension, enum or extension type: the methods and '
+      'operators it declares, instance and static. Constructors, getters, '
+      'setters and fields are not counted.',
+  Metric.fileLength:
+      'Per file: its lines, blank lines and comments among them.',
+};
