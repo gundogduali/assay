@@ -37,7 +37,7 @@
     },
     "command": {
       "description": "The command that judged.",
-      "enum": ["check", "gate", "cross-file", "metrics"]
+      "enum": ["check", "gate", "cross-file", "metrics", "assets"]
     },
     "scope": {
       "description": "What the judgement covers: the whole project, the changed files, or the paths the command was given.",
@@ -206,8 +206,8 @@
             "type": "string"
           },
           "source": {
-            "description": "`assay` for a rule of assay, `sdk` for what the standard analysis command reports, `cross_file` for a cross-file check.",
-            "enum": ["assay", "sdk", "cross_file"]
+            "description": "`assay` for a rule of assay, `sdk` for what the standard analysis command reports, `cross_file` for a cross-file check, `assets` for an asset check.",
+            "enum": ["assay", "sdk", "cross_file", "assets"]
           },
           "tier": {"enum": ["blocking", "advisory"]},
           "file": {
@@ -358,6 +358,46 @@
         },
         "milliseconds": {
           "description": "How long the pass and the checks took together, in milliseconds.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "assetChecks": {
+      "description": "What the run of the asset checks says of itself. Present only in the result of the command `assets`, whose results are among `violations` with the source `assets`, all advisory: the asset checks report and never judge, enter neither the gate nor the baseline, and nothing but a configuration error fails them. `files` lists the declared assets, each by the file its results are placed at.",
+      "type": "object",
+      "required": ["checks", "assetsDeclared", "filesRead", "readingMilliseconds", "milliseconds"],
+      "properties": {
+        "checks": {
+          "description": "The checks the run was asked for, in the order of the checks: each by its name, with whether it ran, was switched off by the configuration, or failed while it ran. A check that failed has no result, says what it threw in `failure`, and the other checks ran all the same.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "status"],
+            "properties": {
+              "name": {"type": "string"},
+              "status": {"enum": ["ran", "off", "failed"]},
+              "failure": {"type": "string"}
+            }
+          }
+        },
+        "assetsDeclared": {
+          "description": "How many assets the package declares under `flutter: assets:`, each counted once with its resolution variants.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "filesRead": {
+          "description": "How many Dart files were read for what they name: 0 when no check that ran needed them.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "readingMilliseconds": {
+          "description": "How long the reading of the Dart files took, in milliseconds.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "milliseconds": {
+          "description": "How long the inventory, the reading of the Dart files and the checks took together, in milliseconds.",
           "type": "integer",
           "minimum": 0
         }

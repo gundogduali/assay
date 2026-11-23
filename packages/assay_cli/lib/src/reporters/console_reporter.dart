@@ -122,7 +122,7 @@ final class ConsoleReporter implements Reporter {
         ?ofGate.newSuppressions(gate),
         ?ofGate.configurationChanges(gate),
       ],
-      if (result.crossFile case final report?)
+      if (result.checksRun case final report?)
         ?ConsoleCrossFile(style).failedChecks(report),
       _closing(result, ofGate),
     ];
@@ -138,6 +138,8 @@ final class ConsoleReporter implements Reporter {
     ...?ofGate.closing(result),
     if (result.crossFile case final report?)
       ConsoleCrossFile(style).took(report),
+    if (result.assets case final report?)
+      ConsoleCrossFile(style).tookForAssets(report),
   ].join('\n');
 
   /// The verdict line of [result]: the verdict and the counts, or the
@@ -184,13 +186,14 @@ final class ConsoleReporter implements Reporter {
   /// it: the command, the adopted preset, the number of rules that are on
   /// and the number of files judged, or at turn end the number of changed
   /// files, of which the verdict line says how many are not judged. For
-  /// the result of the cross-file checks it names the checks that ran in
-  /// place of the rules, and the checks that are switched off.
+  /// the result of the cross-file checks or of the asset checks it names
+  /// the checks that ran in place of the rules, and the checks that are
+  /// switched off.
   String head(AssayResult result) {
     final configuration = result.configuration;
     final preset = configuration.preset;
     final files = ConsoleStyle.count(result.filesJudged, 'file');
-    final crossFile = result.crossFile;
+    final checksRun = result.checksRun;
     final parts = [
       if (preset == null)
         'no preset'
@@ -198,8 +201,8 @@ final class ConsoleReporter implements Reporter {
         '${ConsoleStyle.shown(preset)} (development variant)'
       else
         ConsoleStyle.shown(preset),
-      if (crossFile != null)
-        ConsoleCrossFile.checksRun(crossFile)
+      if (checksRun != null)
+        ConsoleCrossFile.checksRun(checksRun)
       else
         ConsoleStyle.count(configuration.rulesOn.length, 'rule'),
       switch (result.scope) {
@@ -223,13 +226,13 @@ final class ConsoleReporter implements Reporter {
   }
 
   /// The lines below the first line of [result] that name the rules that
-  /// are switched off, or for the result of the cross-file checks the
-  /// checks; none when nothing is.
+  /// are switched off, or for the result of the cross-file checks or of
+  /// the asset checks the checks; none when nothing is.
   List<String> _switchedOff(AssayResult result) {
-    final crossFile = result.crossFile;
-    final (label, off) = crossFile == null
+    final checksRun = result.checksRun;
+    final (label, off) = checksRun == null
         ? ('Rules switched off: ', result.configuration.rulesOff)
-        : ('Checks switched off: ', ConsoleCrossFile.switchedOff(crossFile));
+        : ('Checks switched off: ', ConsoleCrossFile.switchedOff(checksRun));
     if (off.isEmpty) return const [];
     return style.wrapped(
       '$label${off.join(', ')}',
@@ -345,7 +348,7 @@ final class ConsoleReporter implements Reporter {
 
   /// The block of the rules that are violated, or `null` when none is: of
   /// the checks that found something, for the result of the cross-file
-  /// checks, [result].
+  /// checks or of the asset checks, [result].
   String? _rules(Legend legend, AssayResult result) {
     if (legend.entries.isEmpty) return null;
     final names = [
@@ -355,7 +358,7 @@ final class ConsoleReporter implements Reporter {
         .map((name) => name.length)
         .reduce((widest, width) => width > widest ? width : widest);
     return [
-      style.bold(result.crossFile == null ? 'Rules' : 'Checks'),
+      style.bold(result.checksRun == null ? 'Rules' : 'Checks'),
       for (final (index, entry) in legend.entries.indexed) ...[
         '  ${names[index].padRight(widest)}  '
             '${style.chip('${style.times}${entry.count} ${entry.tier.name}')}',

@@ -12,7 +12,11 @@ enum ViolationSource {
   sdk('sdk'),
 
   /// A cross-file check.
-  crossFile('cross_file');
+  crossFile('cross_file'),
+
+  /// An asset check, which reports and never judges: its results enter
+  /// neither the gate nor the baseline.
+  assets('assets');
 
   const ViolationSource(this.key);
 

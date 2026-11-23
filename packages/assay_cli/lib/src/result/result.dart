@@ -1,5 +1,7 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
+import 'package:assay_cli/src/result/asset_report.dart';
+import 'package:assay_cli/src/result/checks_run.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
@@ -28,6 +30,7 @@ final class AssayResult {
     this.gate,
     this.metrics,
     this.crossFile,
+    this.assets,
   }) : files = List.unmodifiable(files),
        compileErrors = List.unmodifiable(compileErrors),
        violations = List.unmodifiable(violations),
@@ -43,6 +46,7 @@ final class AssayResult {
     required ResultConfiguration configuration,
     MetricReport? metrics,
     CrossFileReport? crossFile,
+    AssetReport? assets,
   }) : this(
          command: command,
          scope: scope,
@@ -54,6 +58,7 @@ final class AssayResult {
          suppressions: const [],
          metrics: metrics,
          crossFile: crossFile,
+         assets: assets,
        );
 
   /// The name of the command that judged, such as `check`.
@@ -104,6 +109,16 @@ final class AssayResult {
   /// not compile does not fail them, and nothing but a configuration error
   /// does.
   final CrossFileReport? crossFile;
+
+  /// What the run of the asset checks says of itself: the checks it ran,
+  /// what it read and how long it took; `null` for any result but the one
+  /// of `assets`. The asset checks report and never judge: nothing but a
+  /// configuration error fails them.
+  final AssetReport? assets;
+
+  /// What the run of whole-project checks says of itself, for the result
+  /// of `cross-file` or of `assets`; `null` for any other.
+  ChecksRun? get checksRun => crossFile ?? assets;
 
   /// The fingerprints of the violations of the result that the baseline
   /// holds: the `known` ones. The gate says which they are itself.
@@ -169,6 +184,7 @@ final class AssayResult {
     gate: gate,
     metrics: metrics,
     crossFile: crossFile,
+    assets: assets,
   );
 
   /// How many files were judged.
@@ -189,10 +205,11 @@ final class AssayResult {
   /// against a baseline, so not every blocking violation and not every file
   /// that does not compile fails it. The metric report judges nothing, and
   /// a file it could not measure does not fail it either; nor does a file
-  /// that does not compile fail the cross-file checks, which are advisory.
+  /// that does not compile fail the cross-file checks, which are advisory,
+  /// and the asset checks judge nothing.
   List<FailureReason> get failedBecause {
     if (gate case final gate?) return gate.failedBecause;
-    final judges = metrics == null && crossFile == null;
+    final judges = metrics == null && checksRun == null;
     return [
       if (judges &&
           violations.any(

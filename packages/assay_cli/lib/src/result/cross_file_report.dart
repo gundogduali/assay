@@ -1,6 +1,8 @@
+import 'package:assay_cli/src/result/checks_run.dart';
 import 'package:meta/meta.dart';
 
-/// What became of one cross-file check in a run of the checks.
+/// What became of one check in a run of the cross-file checks or of the
+/// asset checks.
 enum CrossFileCheckStatus {
   /// The check ran, and its results are among the violations.
   ran('ran'),
@@ -18,7 +20,8 @@ enum CrossFileCheckStatus {
   final String key;
 }
 
-/// One cross-file check of a run, by its name, with what became of it.
+/// One check of a run of the cross-file checks or of the asset checks, by
+/// its name, with what became of it.
 @immutable
 final class CrossFileCheckOutcome {
   /// Creates the outcome of the check named [name].
@@ -39,7 +42,7 @@ final class CrossFileCheckOutcome {
 /// which checks it ran, and how long it took. Only the result of
 /// `cross-file` holds one.
 @immutable
-final class CrossFileReport {
+final class CrossFileReport implements ChecksRun {
   /// Creates the report of a run that read [filesRead] files and took
   /// [took].
   CrossFileReport({
@@ -48,7 +51,7 @@ final class CrossFileReport {
     required this.took,
   }) : checks = List.unmodifiable(checks);
 
-  /// The checks the run was asked for, in the order of the checks.
+  @override
   final List<CrossFileCheckOutcome> checks;
 
   /// How many Dart files the pass read: every Dart file of the project,
@@ -56,9 +59,10 @@ final class CrossFileReport {
   final int filesRead;
 
   /// How long the pass and the checks took together.
+  @override
   final Duration took;
 
-  /// The names of the checks with [status].
+  @override
   List<String> namesWith(CrossFileCheckStatus status) => [
     for (final check in checks)
       if (check.status == status) check.name,
