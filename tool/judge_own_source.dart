@@ -28,8 +28,16 @@
 /// does a rule that the options switch off and any preset but `strict`. A
 /// run that judged no file fails it as well: such a run passes with
 /// nothing found and says nothing about the source.
+///
+/// The runs are side by side but for the first. The gate of each package
+/// starts the standard analysis command, whose analysis server takes the
+/// workspace as its root and keeps the plugin it compiles for it in one
+/// directory: the first run, alone, compiles the plugin where it has
+/// changed, and the others find it compiled. What each run writes is held
+/// and printed once it has ended, in the order of the packages.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'own_source.dart';
@@ -45,10 +53,19 @@ Future<void> main() async {
   final scratch = Directory.systemTemp.createTempSync('assay_own_source_');
   final failures = <String>[];
   try {
-    for (final package in packagesWithSource) {
-      stdout.writeln('\n=== $package');
-      final found = await _judge(root, package, scratch);
-      stdout.writeln(found.isEmpty ? 'passed   $package' : 'FAILED   $package');
+    final [first, ...others] = packagesWithSource;
+    final judged = [
+      await _judge(root, first, scratch),
+      ...await Future.wait([
+        for (final package in others) _judge(root, package, scratch),
+      ]),
+    ];
+    for (final (index, (:written, :found)) in judged.indexed) {
+      final package = packagesWithSource[index];
+      stdout
+        ..writeln('\n=== $package')
+        ..write(written)
+        ..writeln(found.isEmpty ? 'passed   $package' : 'FAILED   $package');
       failures.addAll([for (final one in found) '$package: $one']);
     }
   } finally {
@@ -66,9 +83,10 @@ Future<void> main() async {
   exitCode = failures.isEmpty ? 0 : 1;
 }
 
-/// Runs the gate on the whole project in [package] and returns what fails
-/// the check there, in words; nothing when the package is clean.
-Future<List<String>> _judge(
+/// Runs the gate on the whole project in [package] and returns what the run
+/// wrote, and what fails the check there, in words: nothing when the
+/// package is clean.
+Future<({String written, List<String> found})> _judge(
   String root,
   String package,
   Directory scratch,
@@ -78,24 +96,24 @@ Future<List<String>> _judge(
   final report = File(
     '${scratch.path}$separator${package.replaceAll('/', '_')}.json',
   );
-  final process = await Process.start(
-    Platform.resolvedExecutable,
-    [
-      '$root$separator${_program.replaceAll('/', separator)}',
-      'gate',
-      '--scope',
-      'project',
-      '--reporter',
-      'console',
-      '--reporter',
-      'json:${report.path}',
-    ],
-    workingDirectory: directory,
-    mode: ProcessStartMode.inheritStdio,
-  );
+  final process = await Process.start(Platform.resolvedExecutable, [
+    '$root$separator${_program.replaceAll('/', separator)}',
+    'gate',
+    '--scope',
+    'project',
+    '--reporter',
+    'console',
+    '--reporter',
+    'json:${report.path}',
+  ], workingDirectory: directory);
+  final written = StringBuffer();
+  await Future.wait([
+    for (final stream in [process.stdout, process.stderr])
+      stream.transform(utf8.decoder).forEach(written.write),
+  ]);
   final code = await process.exitCode;
 
-  return [
+  final found = [
     if (code != 0) 'the gate failed, exit code $code',
     if (File('$directory$separator$_baselineFile').existsSync())
       'there is a baseline file, $_baselineFile',
@@ -104,4 +122,5 @@ Future<List<String>> _judge(
     else
       'the gate wrote no result',
   ];
+  return (written: '$written', found: found);
 }
