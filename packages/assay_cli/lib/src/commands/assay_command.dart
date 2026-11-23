@@ -49,7 +49,8 @@ abstract class AssayCommand extends Command<int> {
     help:
         'The reporter to write the result with, and the file to write it '
         'to instead of standard output. Repeatable. The reporters are: '
-        "${reporters.keys.join(', ')}.",
+        "${reporters.keys.join(', ')}. Standard output takes one at most of "
+        "${documentReporters.join(', ')}, which each write one document.",
     defaultsTo: [defaultReporter],
     splitCommas: false,
   );
@@ -57,13 +58,15 @@ abstract class AssayCommand extends Command<int> {
   /// The values of the `--reporter` option the command was given. A value
   /// that names no reporter is a usage error, and so are two values that
   /// name the same file: the second report would take the place of the
-  /// first.
+  /// first. So are two reports that are each one document and both go to
+  /// standard output, see [_refuseTwoDocumentsOnStandardOutput].
   List<ReportTarget> get reportTargets {
     final targets = [
       for (final value
           in argResults?.multiOption(reporterOption) ?? const <String>[])
         _targetOf(value),
     ];
+    _refuseTwoDocumentsOnStandardOutput(targets);
     final given = <String, ReportTarget>{};
     for (final target in targets) {
       final file = target.file;
@@ -77,6 +80,26 @@ abstract class AssayCommand extends Command<int> {
       );
     }
     return targets;
+  }
+
+  /// Ends the command with a usage error when two of [targets] are each
+  /// one document and both go to standard output: the stream would hold
+  /// two documents, and what reads it as one could read neither. A report
+  /// that is lines, the console report or the one for GitHub, stands
+  /// beside a document and beside other lines, as it always did.
+  void _refuseTwoDocumentsOnStandardOutput(List<ReportTarget> targets) {
+    final documents = [
+      for (final target in targets)
+        if (target.file == null && target.isOneDocument) target.reporter,
+    ];
+    if (documents case [final first, final second, ...]) {
+      usageException(
+        'The reporters `$first` and `$second` both write to standard '
+        'output, each a document of its own, and what reads standard '
+        'output could read neither. Name a file for one of them, such as '
+        '`$second:<file>`.',
+      );
+    }
   }
 
   /// Where [file] is, a report file as a `--reporter` option names it: by

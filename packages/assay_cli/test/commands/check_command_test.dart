@@ -461,6 +461,110 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
       expect(File(file).existsSync(), isFalse);
     });
 
+    test('exits with 2 when two reports that are each one document are '
+        'to go to standard output, which would hold two and be none, and '
+        'writes neither', () async {
+      final file = p.join(reports.path, 'report.json');
+
+      final run = await _check(
+        'clean_project',
+        arguments: ['--reporter', 'json', '--reporter', 'sarif'],
+      );
+      final theSameTwice = await _check(
+        'clean_project',
+        arguments: ['--reporter=gitlab', '--reporter=gitlab'],
+      );
+      final besideOthers = await _check(
+        'clean_project',
+        arguments: [
+          '--reporter=console',
+          '--reporter=sarif',
+          '--reporter=json:$file',
+          '--reporter=gitlab',
+        ],
+      );
+
+      expect(run.exitCode, 2);
+      expect(run.out, isEmpty);
+      expect(
+        run.err,
+        startsWith(
+          'The reporters `json` and `sarif` both write to standard output, '
+          'each a document of its own, and what reads standard output '
+          'could read neither. Name a file for one of them, such as '
+          '`sarif:<file>`.\n',
+        ),
+      );
+      expect(theSameTwice.exitCode, 2);
+      expect(theSameTwice.out, isEmpty);
+      expect(besideOthers.exitCode, 2);
+      expect(besideOthers.out, isEmpty);
+      expect(
+        besideOthers.err,
+        startsWith('The reporters `sarif` and `gitlab` both write to '),
+      );
+      expect(File(file).existsSync(), isFalse);
+    });
+
+    test('writes one document to standard output beside any number in '
+        'files, and beside the reports that are lines, in the order they '
+        'are asked for: the console report, and the GitHub reporter, whose '
+        'lines a workflow reads out of a log', () async {
+      final file = p.join(reports.path, 'report.sarif');
+
+      final documents = await _check(
+        'violating_project',
+        arguments: [
+          '--reporter=json',
+          '--reporter=sarif:$file',
+          '--reporter=gitlab:${p.join(reports.path, 'gitlab.json')}',
+        ],
+      );
+      final lines = await _check(
+        'violating_project',
+        arguments: ['--reporter=github', '--reporter=console'],
+      );
+      final besideADocument = await _check(
+        'violating_project',
+        arguments: ['--reporter=console', '--reporter=json'],
+      );
+
+      expect(documents.exitCode, 1);
+      expect(jsonDecode(documents.out), isA<Map<String, Object?>>());
+      expect(jsonDecode(File(file).readAsStringSync()), isNotNull);
+      expect(lines.exitCode, 1);
+      expect(lines.out, startsWith('::error '));
+      expect(lines.out, contains('\nassay check * core'));
+      expect(besideADocument.exitCode, 1);
+      expect(
+        besideADocument.out,
+        '${(await _check('violating_project')).out}${documents.out}',
+      );
+    });
+
+    test('knows of every reporter whether its report is one document: one '
+        'that writes a JSON value is one, and so is refused beside '
+        'another on standard output', () async {
+      for (final name in reporters.keys) {
+        final report = (await _check(
+          'clean_project',
+          arguments: ['--reporter=$name'],
+        )).out;
+        Object? decoded;
+        try {
+          decoded = jsonDecode(report);
+        } on FormatException {
+          decoded = null;
+        }
+
+        expect(
+          ReportTarget.parse(name).isOneDocument,
+          decoded != null,
+          reason: name,
+        );
+      }
+    });
+
     test('exits with 2 on a reporter that does not exist', () async {
       final run = await _check(
         'clean_project',

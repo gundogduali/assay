@@ -22,6 +22,12 @@ final Map<String, Reporter Function(ConsoleStyle style)> reporters = {
 /// The reporter a command writes with when it is asked for none.
 const defaultReporter = 'console';
 
+/// The reporters whose report is one document of a format. What reads such
+/// a report takes all it is given for that one document, so a stream holds
+/// one of them at most. The other reporters write lines, for a person or
+/// for the log of a workflow, and lines stand beside other lines.
+const Set<String> documentReporters = {'json', 'sarif', 'gitlab'};
+
 /// One value of the `--reporter` option: a reporter, and the file its report
 /// goes to.
 final class ReportTarget {
@@ -52,6 +58,10 @@ final class ReportTarget {
 
   /// The file the report goes to, or `null` for standard output.
   final String? file;
+
+  /// Whether the report is one document of a format, such as a JSON value,
+  /// and not lines that can stand beside others in one stream.
+  bool get isOneDocument => documentReporters.contains(reporter);
 
   /// The reporter of this target. [style] is the style of standard output;
   /// a report that goes to a file is always in the plain form.
