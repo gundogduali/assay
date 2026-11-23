@@ -141,6 +141,28 @@ void main() {
       );
     });
 
+    test('says where the fixes broke a file it puts back at the line and '
+        'column of the file as it is on disk again, also where another fix '
+        'took lines away above it', () async {
+      final breaking = RuleRegistry(const [
+        NoCommentedOutCode(),
+        DeclareIntsAsNum(write: declareAsMisspeltType),
+      ]);
+      const source = '''
+// void start() {
+//   run();
+// }
+var count = 1;
+''';
+      final root = await projectOf({'lib/a.dart': source}, breaking);
+
+      final written = await fixed(root, breaking);
+
+      expect(written.single.outcome, FileOutcome.putBack);
+      expect(written.single.reason, startsWith('4:1: '));
+      expect(File(p.join(root, 'lib', 'a.dart')).readAsStringSync(), source);
+    });
+
     test('says why a file could not be written, and writes the other '
         'files', () async {
       final root = await projectOf({

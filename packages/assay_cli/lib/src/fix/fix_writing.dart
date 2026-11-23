@@ -159,9 +159,12 @@ Future<List<WrittenFile>> _judgedAgain(
 /// fixes left with [error], as long as the file still holds what the fixes
 /// made of it.
 WrittenFile _putBack(EditedFile edited, FileFixes fixes, CompileError error) {
-  final reason =
-      '${error.range.startLine}:${error.range.startColumn}: '
-      '${firstLineOf(error.message)}';
+  final (line, column) = _placeBefore(
+    fixes,
+    error.range.startLine,
+    error.range.startColumn,
+  );
+  final reason = '$line:$column: ${firstLineOf(error.message)}';
   try {
     if (edited.read() != fixes.after) {
       return WrittenFile(fixes, FileOutcome.brokenByFix, reason: reason);
@@ -171,4 +174,47 @@ WrittenFile _putBack(EditedFile edited, FileFixes fixes, CompileError error) {
   } on FileSystemException {
     return WrittenFile(fixes, FileOutcome.brokenByFix, reason: reason);
   }
+}
+
+/// The line and column of the text of [fixes] from before the fixes that
+/// [line] and [column], one-based, of the text after them come from: the
+/// place that a file put back holds the code there at. A place inside the
+/// text that an edit wrote is the place of that edit.
+(int, int) _placeBefore(FileFixes fixes, int line, int column) {
+  final offset = _offsetAt(fixes.after, line, column);
+  final edits = [
+    ...{for (final fix in fixes.fixed.applied) ...fix.edits},
+  ]..sort((a, b) => a.offset.compareTo(b.offset));
+  var shift = 0;
+  var before = offset;
+  for (final edit in edits) {
+    final start = edit.offset + shift;
+    if (offset < start) break;
+    if (offset < start + edit.replacement.length) {
+      before = edit.offset;
+      shift = 0;
+      break;
+    }
+    shift += edit.replacement.length - edit.length;
+    before = offset - shift;
+  }
+  return _lineAndColumnAt(fixes.before, before);
+}
+
+/// The offset in [text] of the one-based [line] and [column].
+int _offsetAt(String text, int line, int column) {
+  var start = 0;
+  for (var at = 1; at < line && start < text.length; at++) {
+    final lineFeed = text.indexOf('\n', start);
+    if (lineFeed < 0) break;
+    start = lineFeed + 1;
+  }
+  return (start + column - 1).clamp(0, text.length);
+}
+
+/// The one-based line and column of [offset] in [text].
+(int, int) _lineAndColumnAt(String text, int offset) {
+  final before = text.substring(0, offset.clamp(0, text.length));
+  final lineStart = before.lastIndexOf('\n') + 1;
+  return ('\n'.allMatches(before).length + 1, offset - lineStart + 1);
 }
