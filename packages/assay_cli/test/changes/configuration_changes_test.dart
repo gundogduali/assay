@@ -353,6 +353,27 @@ assay:
       ]);
     });
 
+    test('name an asset check that was switched off or on, in either '
+        'form, and a change of its `exclude`', () {
+      const off =
+          '''
+$_adoptsCore
+assay:
+  assets:
+    unused_assets: {exclude: ["assets/flags/**"]}
+    missing_asset_variants: false
+''';
+
+      expect(_changes(before: _adoptsCore, after: off), [
+        'assay.assets.unused_assets.exclude: [] -> [assets/flags/**]',
+        'assay.assets.missing_asset_variants.enabled: true -> false',
+      ]);
+      expect(_changes(before: off, after: _adoptsCore), [
+        'assay.assets.unused_assets.exclude: [assets/flags/**] -> []',
+        'assay.assets.missing_asset_variants.enabled: false -> true',
+      ]);
+    });
+
     test('name another preset that was adopted, first, and with it the '
         'values it gives the rule parameters; not the rules it holds', () {
       const recommended = 'include: package:assay_lints/recommended.yaml\n';

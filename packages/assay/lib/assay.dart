@@ -10,6 +10,7 @@ library;
 // file: the one type of it that a fix is given.
 export 'package:analysis_server_plugin/edit/change_builder/change_builder.dart'
     show DartFileEditBuilder;
+export 'src/configuration/asset_check.dart';
 export 'src/configuration/configuration.dart';
 export 'src/configuration/configuration_error.dart';
 export 'src/configuration/configuration_reader.dart';

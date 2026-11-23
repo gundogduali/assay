@@ -1772,6 +1772,145 @@ assay:
       );
     });
   });
+
+  group('assay.assets', () {
+    const preset = {'package:assay_lints/core.yaml': _core};
+
+    test('has the three asset checks, each on and excluding nothing unless '
+        'a file says otherwise', () {
+      final configuration = _read(
+        'include: package:assay_lints/core.yaml',
+        files: preset,
+      );
+
+      expect(
+        configuration.assetChecks.map((configured) => configured.check.key),
+        ['unused_assets', 'oversized_assets', 'missing_asset_variants'],
+      );
+      for (final configured in configuration.assetChecks) {
+        expect(configured.enabled.value, isTrue);
+        expect(configured.enabled.file, isNull);
+        expect(configured.exclude.value, isEmpty);
+        expect(configured.exclude.file, isNull);
+      }
+    });
+
+    test('takes enabled, exclude and the short form false for a check, '
+        'merged key by key along the chain', () {
+      final configuration = _read(
+        '''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    unused_assets: {enabled: false}
+    missing_asset_variants: false
+''',
+        files: {
+          'package:assay_lints/core.yaml':
+              '''
+$_core
+assay:
+  assets:
+    unused_assets: {exclude: ["assets/flags/**"]}
+''',
+        },
+      );
+
+      expect(configuration.errors, isEmpty);
+      final unusedAssets = configuration.assetCheck(AssetCheck.unusedAssets);
+      expect(unusedAssets.enabled.value, isFalse);
+      expect(unusedAssets.enabled.file, _root);
+      expect(unusedAssets.exclude.value, ['assets/flags/**']);
+      expect(
+        unusedAssets.exclude.file,
+        Uri.parse('package:assay_lints/core.yaml'),
+      );
+      expect(
+        configuration.assetCheck(AssetCheck.missingAssetVariants).enabled.value,
+        isFalse,
+      );
+      expect(
+        configuration.assetCheck(AssetCheck.oversizedAssets).enabled.value,
+        isTrue,
+      );
+    });
+
+    test('is apart from assay.cross_file: an asset check named there is an '
+        'unknown cross-file check, and switches nothing', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    unused_assets: false
+''', files: preset);
+
+      expect(
+        [for (final error in configuration.errors) error.kind],
+        [ConfigurationErrorKind.unknownCrossFileCheck],
+      );
+      expect(
+        configuration.assetCheck(AssetCheck.unusedAssets).enabled.value,
+        isTrue,
+      );
+    });
+
+    test('reports an unknown check, an unknown key and a value of the '
+        'wrong type, each with its key, and switches no check off for '
+        'it', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    unused_asset: {enabled: false}
+    unused_assets: {max_kb: 3, enabled: off}
+    oversized_assets: 3
+''', files: preset);
+
+      expect(
+        [
+          for (final error in configuration.errors)
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        [
+          'analysis_options.yaml assay.assets.unused_asset unknownAssetCheck',
+          'analysis_options.yaml assay.assets.unused_assets.max_kb '
+              'unknownKey',
+          'analysis_options.yaml assay.assets.unused_assets.enabled '
+              'wrongType',
+          'analysis_options.yaml assay.assets.oversized_assets wrongType',
+        ],
+      );
+      expect(
+        configuration.errors[1].message,
+        'The asset check `unused_assets` has no key `max_kb`. Its keys are '
+        '`enabled` and `exclude`.',
+      );
+      for (final configured in configuration.assetChecks) {
+        expect(configured.enabled.value, isTrue);
+      }
+    });
+
+    test('names the check that a misspelt name of a check is closest to, '
+        'and none for a name close to no check', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  assets:
+    unused_asset: false
+    big_images: false
+''', files: preset);
+
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'assay has no asset check named `unused_asset`. Did you mean '
+              '`unused_assets`?',
+          'assay has no asset check named `big_images`. Its checks are '
+              'unused_assets, oversized_assets and missing_asset_variants.',
+        ],
+      );
+    });
+  });
 }
 
 /// The text of a preset file that switches the three blocking rules on.

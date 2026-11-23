@@ -103,6 +103,7 @@ final class _Reading {
       analyzerExclude: _analyzer.exclude,
       rules: rules,
       crossFileChecks: _assay.crossFileChecks,
+      assetChecks: _assay.assetChecks,
       errors: _errors.found,
       sdkLints: _analyzer.sdkLints,
       analyzerErrors: _analyzer.errors,

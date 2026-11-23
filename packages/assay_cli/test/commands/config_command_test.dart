@@ -472,8 +472,8 @@ plugins:
 
 Configuration errors  [2]
   x analysis_options.yaml: assay.excluded
-    The `assay:` key has no key `excluded`. Its keys are `exclude`, `rules` and
-    `cross_file`.
+    The `assay:` key has no key `excluded`. Its keys are `exclude`, `rules`,
+    `cross_file` and `assets`.
   x analysis_options.yaml: assay.rules.avoid_non_null_assertion.max
     The rule `avoid_non_null_assertion` has no rule parameter named `max`.
 '''),

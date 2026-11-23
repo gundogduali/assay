@@ -32,6 +32,9 @@ enum ConfigurationErrorKind {
   /// A name that none of the four cross-file checks has.
   unknownCrossFileCheck,
 
+  /// A name that none of the three asset checks has.
+  unknownAssetCheck,
+
   /// A name that no rule parameter of the rule has.
   unknownRuleParameter,
 

@@ -37,6 +37,8 @@ import 'package:path/path.dart' as p;
 ///   the adopted preset does not hold switches nothing and is not listed.
 /// - `assay.cross_file.<check>.enabled` and `.exclude` for every cross-file
 ///   check.
+/// - `assay.assets.<check>.<key>` for every key of every asset check:
+///   `enabled`, `exclude` and the check's own.
 ///
 /// A value is the one in effect, whichever options file sets it and in
 /// whichever form: the default where none does, and for an entry in error
@@ -151,6 +153,12 @@ Map<String, Object?> _settingsOf(
     'assay.cross_file.${configured.check.key}.exclude':
         configured.exclude.value,
   },
+  for (final configured in configuration.assetChecks)
+    for (final MapEntry(key: parameter, value: set)
+        in configured.parameterValues.entries)
+      'assay.assets.${configured.check.key}.$parameter': _asJsonHolds(
+        set.value,
+      ),
 };
 
 /// Whether the rule map of the preset that [configuration] adopts switches

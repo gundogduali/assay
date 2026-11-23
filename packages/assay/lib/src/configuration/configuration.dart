@@ -1,3 +1,4 @@
+import 'package:assay/src/configuration/asset_check.dart';
 import 'package:assay/src/configuration/configuration_error.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
@@ -217,6 +218,7 @@ final class Configuration {
     required this.analyzerExclude,
     required this.rules,
     required this.crossFileChecks,
+    required this.assetChecks,
     required this.errors,
     this.sdkLints = const {},
     this.analyzerErrors = const {},
@@ -249,6 +251,10 @@ final class Configuration {
 
   /// The configuration of the four cross-file checks.
   final List<CrossFileCheckConfiguration> crossFileChecks;
+
+  /// The configuration of the three asset checks, in the order of the
+  /// checks.
+  final List<AssetCheckConfiguration> assetChecks;
 
   /// Every configuration error, in the order the files were read.
   final List<ConfigurationError> errors;
@@ -320,4 +326,8 @@ final class Configuration {
   /// The configuration of [check].
   CrossFileCheckConfiguration crossFileCheck(CrossFileCheck check) =>
       crossFileChecks.firstWhere((configured) => configured.check == check);
+
+  /// The configuration of [check].
+  AssetCheckConfiguration assetCheck(AssetCheck check) =>
+      assetChecks.firstWhere((configured) => configured.check == check);
 }

@@ -1,3 +1,4 @@
+import 'package:assay/src/configuration/asset_check.dart';
 import 'package:assay/src/configuration/closest_name.dart';
 import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/configuration/configuration_error.dart';
@@ -16,8 +17,8 @@ const BoolRuleParameter _enabled = RuleParameterSchema.enabled;
 const StringListRuleParameter _excludeList = RuleParameterSchema.exclude;
 
 /// What the files of one read set under the top-level `assay:` key: the
-/// excluded paths, the rule parameters of each rule, and the cross-file
-/// checks.
+/// excluded paths, the rule parameters of each rule, the cross-file checks
+/// and the asset checks.
 ///
 /// Each file is applied key by key over what the files before it set. An
 /// entry in error is reported and not applied.
@@ -42,6 +43,10 @@ final class AssayKey {
   final Map<CrossFileCheck, ConfiguredValue<bool>> _checkEnabled = {};
   final Map<CrossFileCheck, ConfiguredValue<List<String>>> _checkExclude = {};
 
+  /// What the files set for the asset checks, by check and then by the
+  /// name of the key. An entry in error is never among them.
+  final Map<AssetCheck, Map<String, ConfiguredValue<Object>>> _assetValues = {};
+
   /// The excluded paths of `assay.exclude`, or the default ones when no
   /// file sets them.
   ConfiguredValue<List<String>> get exclude => _exclude;
@@ -61,6 +66,21 @@ final class AssayKey {
       ),
   ]);
 
+  /// The configuration of every asset check, in the order of the checks:
+  /// each key of a check as a file sets it, or its default.
+  List<AssetCheckConfiguration> get assetChecks => List.unmodifiable([
+    for (final check in AssetCheck.values)
+      AssetCheckConfiguration(
+        check: check,
+        parameterValues: {
+          for (final parameter in check.parameterSchema.parameters)
+            parameter.name:
+                _assetValues[check]?[parameter.name] ??
+                ConfiguredValue(parameter.defaultValue, null),
+        },
+      ),
+  ]);
+
   /// Applies the `assay:` key of [file] key by key over what the files
   /// before it set. An entry in error is reported and not applied.
   void apply(Uri file, YamlNode? assay) {
@@ -75,13 +95,15 @@ final class AssayKey {
           _applyRules(file, value);
         case 'cross_file':
           _applyCrossFile(file, value);
+        case 'assets':
+          _applyAssets(file, value);
         default:
           _errors.report(
             ConfigurationErrorKind.unknownKey,
             file,
             'assay.$key',
             'The `assay:` key has no key `$key`. Its keys are `exclude`, '
-                '`rules` and `cross_file`.',
+                '`rules`, `cross_file` and `assets`.',
           );
       }
     }
@@ -186,6 +208,62 @@ final class AssayKey {
     }
   }
 
+  void _applyAssets(Uri file, YamlNode checks) {
+    final section = _sectionAt(file, 'assay.assets', checks);
+    if (section == null) return;
+    for (final (name, value) in entriesOf(section)) {
+      final key = 'assay.assets.$name';
+      final check = AssetCheck.named(name);
+      if (check == null) {
+        _errors.report(
+          ConfigurationErrorKind.unknownAssetCheck,
+          file,
+          key,
+          noAssetCheckNamed(name),
+        );
+        continue;
+      }
+      if (value case YamlScalar(value: final bool enabled)) {
+        (_assetValues[check] ??= {})[_enabled.name] = ConfiguredValue(
+          enabled,
+          file,
+        );
+        continue;
+      }
+      final entries = _entryAt(file, key, value);
+      if (entries == null) continue;
+      for (final (entry, raw) in entriesOf(entries)) {
+        _applyAssetEntry(file, check, entry, raw);
+      }
+    }
+  }
+
+  void _applyAssetEntry(
+    Uri file,
+    AssetCheck check,
+    String entry,
+    YamlNode raw,
+  ) {
+    final key = 'assay.assets.${check.key}.$entry';
+    final schema = check.parameterSchema;
+    final parameter = schema.find(entry);
+    if (parameter == null) {
+      final [...others, last] = [
+        for (final known in schema.parameters) '`${known.name}`',
+      ];
+      _errors.report(
+        ConfigurationErrorKind.unknownKey,
+        file,
+        key,
+        'The asset check `${check.key}` has no key `$entry`. Its keys are '
+        '${others.join(', ')} and $last.',
+      );
+      return;
+    }
+    final value = _valueAt(file, key, raw, parameter);
+    if (value != null) (_assetValues[check] ??= {})[entry] = value;
+  }
+
   /// The value written at [key] of [file] as [kind] takes it, or `null`
   /// when it is of the wrong type, which is an error.
   ConfiguredValue<T>? _valueAt<T extends Object>(
@@ -209,9 +287,10 @@ final class AssayKey {
     return null;
   }
 
-  /// The map written for one rule or one cross-file check at [key] of
-  /// [file]. Such an entry is a map, or the short form `true` or `false`,
-  /// which the caller has already taken; anything else is an error.
+  /// The map written for one rule, one cross-file check or one asset check
+  /// at [key] of [file]. Such an entry is a map, or the short form `true`
+  /// or `false`, which the caller has already taken; anything else is an
+  /// error.
   YamlMap? _entryAt(Uri file, String key, YamlNode? node) {
     if (node == null || node.value == null) return null;
     if (node is YamlMap) return node;
