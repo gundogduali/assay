@@ -57,6 +57,7 @@ export 'src/reporters/console_reporter.dart';
 export 'src/reporters/console_style.dart';
 export 'src/reporters/github_reporter.dart';
 export 'src/reporters/gitlab_reporter.dart';
+export 'src/reporters/html_reporter.dart';
 export 'src/reporters/json_reporter.dart';
 export 'src/reporters/report_target.dart';
 export 'src/reporters/reporter.dart';

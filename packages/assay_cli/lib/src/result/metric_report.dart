@@ -49,12 +49,17 @@ final class MetricSummary {
 @immutable
 final class MetricReport {
   /// Creates the report of [files] under [limits], one limit for each
-  /// metric.
+  /// metric, measured in [package].
   MetricReport({
     required Iterable<MetricLimit> limits,
     required Iterable<FileMetrics> files,
+    this.package,
   }) : limits = List.unmodifiable(limits),
        files = List.unmodifiable(files);
+
+  /// The name of the package that was measured, as its pubspec states it;
+  /// `null` when it has no pubspec that states a name.
+  final String? package;
 
   /// The limit of each metric, in the order of the metrics.
   final List<MetricLimit> limits;

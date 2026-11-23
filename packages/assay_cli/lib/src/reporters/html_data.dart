@@ -1,0 +1,80 @@
+import 'package:assay_cli/src/reporters/json_metrics.dart';
+import 'package:assay_cli/src/result/metric_report.dart';
+import 'package:assay_cli/src/result/metric_values.dart';
+
+/// The data of the HTML metric report: what the page's script sorts and
+/// filters the tables by, apart from the markup that shows them.
+///
+/// It holds the paths of the files once, in the order of the report, and
+/// for each table its columns and its rows, a row for each function, class
+/// or file in the order of the report: of the files, and within a file of
+/// the source. A row of the markup carries its index among these rows. A
+/// file is named in a row by its index among the paths, so that the order
+/// of the paths, and within a file the order of the rows, is also the order
+/// of the places.
+///
+/// The kind of a class is the key the result schema gives it, such as
+/// `extension_type`. A file's `over` is the number of its values over their
+/// limit, suppressed or not.
+Map<String, Object?> htmlData(MetricReport report) => {
+  'paths': [for (final file in report.files) file.path],
+  'functions': _functions(report),
+  'classes': _classes(report),
+  'files': {
+    'columns': ['file', Metric.fileLength.name, 'functions', 'over'],
+    'rows': [
+      for (final (index, file) in report.files.indexed)
+        [index, file.fileLength.value, file.functions.length, overIn(file)],
+    ],
+  },
+};
+
+Map<String, Object?> _functions(MetricReport report) => {
+  'columns': [
+    'file',
+    'name',
+    for (final metric in _functionMetrics) metric.name,
+  ],
+  'rows': [
+    for (final (index, file) in report.files.indexed)
+      for (final function in file.functions)
+        [
+          index,
+          function.name,
+          for (final metric in _functionMetrics) function.values[metric]?.value,
+        ],
+  ],
+};
+
+Map<String, Object?> _classes(MetricReport report) => {
+  'columns': ['file', 'name', 'kind', Metric.methodsPerClass.name],
+  'rows': [
+    for (final (index, file) in report.files.indexed)
+      for (final declaration in file.classes)
+        [
+          index,
+          declaration.name,
+          classKindKeys[declaration.kind],
+          declaration.values[Metric.methodsPerClass]?.value,
+        ],
+  ],
+};
+
+final List<Metric> _functionMetrics = Metric.of(MetricUnit.function);
+
+/// How many values of [file] are over their limit, suppressed or not.
+int overIn(FileMetrics file) => valuesOf(file).where(_isOver).length;
+
+/// How many values of [file] are over their limit and silenced by a
+/// suppression.
+int suppressedIn(FileMetrics file) =>
+    valuesOf(file).where((value) => _isOver(value) && value.suppressed).length;
+
+bool _isOver(MeasuredValue value) => value.isOverLimit;
+
+/// Every value of [file]: of the file, of its classes and of its functions.
+Iterable<MeasuredValue> valuesOf(FileMetrics file) => [
+  file.fileLength,
+  for (final declaration in [...file.classes, ...file.functions])
+    ...declaration.values.values,
+];

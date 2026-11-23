@@ -105,6 +105,51 @@ Function length                          [limit 40 * 1 over * 15 functions]
       expect(written['command'], 'metrics');
     });
 
+    test('writes the HTML report to a file that the reporter names: one '
+        'page of the package with every value and the marks', () async {
+      final reports = await Directory.systemTemp.createTemp('assay_metrics_');
+      addTearDown(() => reports.delete(recursive: true));
+      final file = p.join(reports.path, 'report', 'metrics.html');
+
+      final run = await _metrics(
+        'metrics_project',
+        arguments: ['--reporter', 'html:$file', '--reporter', 'console'],
+      );
+
+      expect(run.exitCode, 0);
+      expect(run.out, startsWith('assay metrics * strict'));
+      final page = File(file).readAsStringSync();
+      expect(page, startsWith('<!DOCTYPE html>'));
+      expect(page, contains('<title>assay metric report: metrics_project'));
+      expect(page, contains('longList'));
+      expect(page, contains('class="n over"'));
+      expect(page, contains('class="n quiet"'));
+      expect(page, contains('id="not-measured"'));
+    });
+
+    test('is the one command that writes the HTML report: check and gate '
+        'refuse it as a usage error', () async {
+      for (final command in ['check', 'gate']) {
+        final run = await _run([
+          command,
+          '--reporter',
+          'html:report.html',
+        ], workingDirectory: fixtureProject('metrics_project'));
+
+        expect(run.exitCode, 2, reason: command);
+        expect(
+          run.err,
+          contains(
+            '`$command` does not write with the reporter `html`. Its '
+            'reporters are: console, json, sarif, gitlab, github. The '
+            'reporter `html` writes the metric report only: `assay metrics '
+            '--reporter html:<file>`.',
+          ),
+        );
+        expect(run.out, isEmpty);
+      }
+    });
+
     test('exits with 3 when a report file cannot be written, and shows its '
         'last line on standard error in the place of a verdict', () async {
       final run = await _metrics(
@@ -151,7 +196,7 @@ Function length                          [limit 40 * 1 over * 15 functions]
         run.err,
         startsWith(
           '`metrics` does not write with the reporter `sarif`. Its reporters '
-          'are: console, json.',
+          'are: console, json, html.',
         ),
       );
       expect(run.out, isEmpty);

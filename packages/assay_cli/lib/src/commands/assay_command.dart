@@ -43,9 +43,10 @@ abstract class AssayCommand extends Command<int> {
 
   /// Gives the command the `--reporter` option: the reporters its result
   /// is written with, see [reportTargets] and [writeReports]. [only] names
-  /// the reporters the command takes, when it takes not all of them.
+  /// the reporters the command takes; without it, the command takes those
+  /// of a command that judges.
   void addReporterOption({Set<String>? only}) {
-    final taken = only ?? reporters.keys.toSet();
+    final taken = only ?? judgementReporters;
     _reportersTaken = taken;
     argParser.addMultiOption(
       reporterOption,
@@ -120,14 +121,19 @@ abstract class AssayCommand extends Command<int> {
   ReportTarget _targetOf(String value) {
     final ReportTarget target;
     try {
-      target = ReportTarget.parse(value);
+      target = ReportTarget.parse(value, offered: _reportersTaken);
     } on FormatException catch (exception) {
       usageException(exception.message);
     }
-    if (!_reportersTaken.contains(target.reporter)) {
+    final reporter = target.reporter;
+    if (!_reportersTaken.contains(reporter)) {
+      final onlyMetrics = metricReportReporters.contains(reporter)
+          ? ' The reporter `$reporter` writes the metric report only: '
+                '`assay metrics --reporter $reporter:<file>`.'
+          : '';
       usageException(
-        '`$name` does not write with the reporter `${target.reporter}`. '
-        "Its reporters are: ${_reportersTaken.join(', ')}.",
+        '`$name` does not write with the reporter `$reporter`. '
+        "Its reporters are: ${_reportersTaken.join(', ')}.$onlyMetrics",
       );
     }
     return target;

@@ -6,8 +6,10 @@ import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
 import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/verdict.dart';
+import 'package:yaml/yaml.dart';
 
 /// The collection of the metric report: every metric value of a project,
 /// or of the given paths in it, measured through assay's engine.
@@ -53,12 +55,17 @@ final class MetricCollection {
     final scope = paths.isEmpty ? ResultScope.project : ResultScope.paths;
     final resultConfiguration = engine.configurationOf(project, configuration);
     final limits = limitsOf(configuration, engine.rules);
+    final package = packageOf(project);
     if (resultConfiguration.errors.isNotEmpty) {
       return AssayResult.ofNoFile(
         command: command,
         scope: scope,
         configuration: resultConfiguration,
-        metrics: MetricReport(limits: limits, files: const []),
+        metrics: MetricReport(
+          limits: limits,
+          files: const [],
+          package: package,
+        ),
       );
     }
     final collected = _Collected(
@@ -70,17 +77,27 @@ final class MetricCollection {
     for (final path in filesAskedFor(project, configuration, paths: paths)) {
       await collected.measure(path);
     }
-    return AssayResult(
-      command: command,
+    return collected.resultOf(
       scope: scope,
       configuration: resultConfiguration,
-      files: collected.files,
-      compileErrors: collected.compileErrors,
-      violations: const [],
-      hiddenViolations: const [],
-      suppressions: const [],
-      metrics: MetricReport(limits: limits, files: collected.measured),
+      package: package,
     );
+  }
+
+  /// The name of [project]'s package, as the pubspec at its root states
+  /// it; `null` when there is no such pubspec, when it cannot be read, and
+  /// when it states no name.
+  static String? packageOf(Project project) {
+    final text = project.textOf(project.absolutePath('pubspec.yaml'));
+    try {
+      return switch (loadYaml(text)) {
+        YamlMap(value: {'name': final String name}) => name,
+        _ => null,
+      };
+    } on YamlException {
+      // A pubspec that is not YAML states no name.
+      return null;
+    }
   }
 
   /// The limit of each metric under [configuration], in the order of the
@@ -127,6 +144,7 @@ final class _Collected {
     required Exclusions exclusions,
     required List<MetricLimit> limits,
   }) : _exclusions = exclusions,
+       _limits = limits,
        _withNumber = [
          for (final limit in limits)
            if (limit.max.max != null) limit,
@@ -136,12 +154,33 @@ final class _Collected {
   final Project _project;
   final Exclusions _exclusions;
 
+  /// The limit of each metric.
+  final List<MetricLimit> _limits;
+
   /// The limits that have a number.
   final List<MetricLimit> _withNumber;
 
   final files = <ResultFile>[];
   final compileErrors = <CompileError>[];
   final measured = <FileMetrics>[];
+
+  /// The result of the collection so far, the metric report of [package]
+  /// measured in [scope] under [configuration].
+  AssayResult resultOf({
+    required ResultScope scope,
+    required ResultConfiguration configuration,
+    required String? package,
+  }) => AssayResult(
+    command: MetricCollection.command,
+    scope: scope,
+    configuration: configuration,
+    files: files,
+    compileErrors: compileErrors,
+    violations: const [],
+    hiddenViolations: const [],
+    suppressions: const [],
+    metrics: MetricReport(limits: _limits, files: measured, package: package),
+  );
 
   /// Measures the file at the absolute path [path], or notes why it is not
   /// measured.

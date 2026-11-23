@@ -15,7 +15,7 @@ import 'package:assay_cli/src/project/project.dart';
 final class MetricsCommand extends AssayCommand {
   /// Creates the command.
   MetricsCommand(super.environment) {
-    addReporterOption(only: const {'console', 'json'});
+    addReporterOption(only: const {'console', 'json', 'html'});
   }
 
   @override

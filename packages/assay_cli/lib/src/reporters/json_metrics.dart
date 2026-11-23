@@ -42,7 +42,8 @@ const Map<MetricUnit, String> _unitKeys = {
   MetricUnit.file: 'file',
 };
 
-const Map<ClassKind, String> _kindKeys = {
+/// The key the result schema gives each kind of class.
+const Map<ClassKind, String> classKindKeys = {
   ClassKind.classDeclaration: 'class',
   ClassKind.mixinDeclaration: 'mixin',
   ClassKind.extensionDeclaration: 'extension',
@@ -61,7 +62,7 @@ Map<String, Object?> _file(FileMetrics file) => {
     for (final declaration in file.classes)
       {
         'name': declaration.name,
-        'kind': _kindKeys[declaration.kind],
+        'kind': classKindKeys[declaration.kind],
         'line': declaration.line,
         'column': declaration.column,
         ..._values(declaration),
