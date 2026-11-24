@@ -13,7 +13,10 @@ import 'package:assay_cli/src/assets/declared_asset.dart';
 ///
 /// Only a package marked `publish_to: none` is judged. The packages that
 /// depend on a publishable package can address its assets, and they are
-/// not part of the project, so nothing is reported there.
+/// not part of the project, so nothing is reported there. Nor is anything
+/// reported where it is not known whether the package can be published,
+/// as where its pubspec is for a moment not valid YAML or names no
+/// package; the run says so.
 final class UnusedAssets implements AssetAnalysis {
   /// Creates the check.
   const UnusedAssets();
@@ -33,7 +36,11 @@ final class UnusedAssets implements AssetAnalysis {
     RuleParameters parameters,
   ) async {
     final inventory = facts.inventory;
-    if (inventory.isPublishable || inventory.assets.isEmpty) return const [];
+    if (inventory.isPublishable ||
+        inventory.whyTypeIsNotKnown != null ||
+        inventory.assets.isEmpty) {
+      return const [];
+    }
     final references = await facts.references();
     return [
       for (final asset in inventory.assets)

@@ -5,8 +5,8 @@ import 'package:assay_cli/src/result/cross_file_report.dart';
 
 /// The parts of the console report that only the results of `cross-file`
 /// and `assets` have: the checks in place of the rules in the first line,
-/// the checks that failed, and below the verdict what the run read and
-/// how long it took.
+/// the checks that failed and what they did not judge, and below the
+/// verdict what the run read and how long it took.
 final class ConsoleCrossFile {
   /// Creates the parts, drawn in [style].
   const ConsoleCrossFile(this.style);
@@ -23,6 +23,25 @@ final class ConsoleCrossFile {
   /// The names of the checks that the configuration switches off.
   static List<String> switchedOff(ChecksRun report) =>
       report.namesWith(CrossFileCheckStatus.off);
+
+  /// The blocks above the verdict: the checks that failed, then why the
+  /// checks did not judge some part of the project, each where there is
+  /// any.
+  List<String> blocksOf(ChecksRun report) => [
+    ?failedChecks(report),
+    ?notChecked(report),
+  ];
+
+  /// The block of why the checks did not judge some part of the project,
+  /// one item for each part, or `null` where they judged everywhere.
+  String? notChecked(ChecksRun report) {
+    final why = report.whyNotChecked;
+    if (why.isEmpty) return null;
+    return [
+      '${style.bold('Not checked')}  ${style.chip('${why.length}')}',
+      for (final each in why) ...style.wrapped(each, first: '  '),
+    ].join('\n');
+  }
 
   /// The block of the checks that failed while they ran, or `null` when
   /// none did: each by its name, with what it threw.

@@ -9,6 +9,10 @@ abstract interface class ChecksRun {
   /// How long the run took.
   Duration get took;
 
+  /// Why the checks that ran judged nothing in some part of the project,
+  /// one sentence for each such part; none where they judged everywhere.
+  List<String> get whyNotChecked;
+
   /// The names of the checks with [status].
   List<String> namesWith(CrossFileCheckStatus status);
 }

@@ -15,7 +15,9 @@ final class AssetReport implements ChecksRun {
     required this.filesRead,
     required this.passTook,
     required this.took,
-  }) : checks = List.unmodifiable(checks);
+    Iterable<String> whyNotChecked = const [],
+  }) : checks = List.unmodifiable(checks),
+       whyNotChecked = List.unmodifiable(whyNotChecked);
 
   @override
   final List<CrossFileCheckOutcome> checks;
@@ -35,6 +37,9 @@ final class AssetReport implements ChecksRun {
   /// took together.
   @override
   final Duration took;
+
+  @override
+  final List<String> whyNotChecked;
 
   @override
   List<String> namesWith(CrossFileCheckStatus status) => [

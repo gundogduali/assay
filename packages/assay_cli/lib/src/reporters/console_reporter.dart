@@ -124,7 +124,7 @@ final class ConsoleReporter implements Reporter {
         ?ofGate.configurationChanges(gate),
       ],
       if (result.checksRun case final report?)
-        ?ConsoleCrossFile(style).failedChecks(report),
+        ...ConsoleCrossFile(style).blocksOf(report),
       _closing(result, ofGate),
     ];
     return '${blocks.join('\n\n')}\n';

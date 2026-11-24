@@ -144,9 +144,30 @@ final class _Ran {
         filesRead: _facts.filesRead,
         passTook: _facts.readingTook,
         took: watch.elapsed,
+        whyNotChecked: [?_whyUnusedAssetsNotChecked()],
       ),
     );
   }
+
+  /// Why `unused_assets` judged no asset where it ran in a package whose
+  /// type is not known: whether the package can be published decides
+  /// whether it reports anything.
+  String? _whyUnusedAssetsNotChecked() {
+    final why = _facts.inventory.whyTypeIsNotKnown;
+    final ran = _outcomes.any(
+      (outcome) =>
+          outcome.name == AssetCheck.unusedAssets.key &&
+          outcome.status == CrossFileCheckStatus.ran,
+    );
+    if (why == null || !ran) return null;
+    return whyUnusedAssetsNotChecked(why);
+  }
+
+  /// Why `unused_assets` judged no asset, where [why] says what is wrong
+  /// with the pubspec.
+  static String whyUnusedAssetsNotChecked(String why) =>
+      '`pubspec.yaml` $why, so it is not known whether the package is '
+      'published: `unused_assets` judges no asset.';
 
   /// The files of [asset] that the result lists: the one its results on
   /// the asset as a whole are placed at, then each other file of it that a

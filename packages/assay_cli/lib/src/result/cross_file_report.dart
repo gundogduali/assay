@@ -47,14 +47,17 @@ final class CrossFileReport implements ChecksRun {
   /// [took].
   ///
   /// [notChecked] are the files beside the files of the result in which the
-  /// checks could not judge.
+  /// checks could not judge, and [whyNotChecked] says why, where a person
+  /// is told.
   CrossFileReport({
     required Iterable<CrossFileCheckOutcome> checks,
     required this.filesRead,
     required this.took,
     Iterable<String> notChecked = const [],
+    Iterable<String> whyNotChecked = const [],
   }) : checks = List.unmodifiable(checks),
-       notChecked = Set.unmodifiable(notChecked);
+       notChecked = Set.unmodifiable(notChecked),
+       whyNotChecked = List.unmodifiable(whyNotChecked);
 
   @override
   final List<CrossFileCheckOutcome> checks;
@@ -67,14 +70,18 @@ final class CrossFileReport implements ChecksRun {
   @override
   final Duration took;
 
-  /// The files that are not among the files of the result and in which
-  /// the checks could not judge, each by its path relative to the project
-  /// root, with forward slashes: a Dart file in an excluded path that does
-  /// not compile, in which `unused_l10n` may place its results all the
-  /// same, and the translation files of a directory that holds one that
-  /// cannot be read. A run speaks for no result in them that it does not
-  /// find. The result schema does not carry them.
+  /// The files in which the checks could not judge beside the files of
+  /// the result that are not judged, each by its path relative to the
+  /// project root, with forward slashes: a Dart file in an excluded path
+  /// that does not compile, in which `unused_l10n` may place its results
+  /// all the same, the translation files of a directory that holds one
+  /// that cannot be read, and every Dart file of a package whose type is
+  /// not known. A run speaks for no result in them that it does not find.
+  /// The result schema does not carry them.
   final Set<String> notChecked;
+
+  @override
+  final List<String> whyNotChecked;
 
   @override
   List<String> namesWith(CrossFileCheckStatus status) => [

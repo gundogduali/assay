@@ -32,6 +32,7 @@ final class AssetInventory {
     required this.isPublishable,
     required Iterable<DeclaredAsset> assets,
     required Set<String> namedInPubspec,
+    this.whyTypeIsNotKnown,
     Map<String, List<String>> resolutionFiles = const {},
   }) : assets = List.unmodifiable(assets),
        namedInPubspec = Set.unmodifiable(namedInPubspec),
@@ -52,10 +53,11 @@ final class AssetInventory {
       project.root,
     );
     final reading = _Reading(files)..readEntries(_assetEntriesOf(document));
+    final package = ProjectPackages(project).packageOf(pubspec);
     return AssetInventory(
       packageName: _nameOf(document),
-      isPublishable:
-          ProjectPackages(project).packageOf(pubspec)?.isPublishable ?? true,
+      isPublishable: package?.isPublishable ?? true,
+      whyTypeIsNotKnown: package?.whyTypeIsNotKnown,
       assets: reading.assets(),
       namedInPubspec: {..._namedOutsideAssets(document)},
       resolutionFiles: reading.resolutionFiles(),
@@ -70,6 +72,12 @@ final class AssetInventory {
   /// one can. The packages that depend on a publishable package can address
   /// its assets.
   final bool isPublishable;
+
+  /// What makes it not known whether the package can be published, by the
+  /// policy the cross-file checks follow: what is wrong with its pubspec,
+  /// such as that it is not valid YAML. `null` where it is known, and where
+  /// there is no pubspec.
+  final String? whyTypeIsNotKnown;
 
   /// The declared assets, in the order of the paths of their base files.
   final List<DeclaredAsset> assets;

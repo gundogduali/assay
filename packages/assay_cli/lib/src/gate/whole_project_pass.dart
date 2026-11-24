@@ -107,8 +107,9 @@ final class WholeProjectRun {
   ];
 
   /// The files in which the checks could not judge: those that do not
-  /// compile, in an excluded path as well, and the translation files that
-  /// `unused_l10n` could not judge.
+  /// compile, in an excluded path as well, the translation files that
+  /// `unused_l10n` could not judge, and the Dart files of a package whose
+  /// type is not known.
   Set<String> get notChecked => {
     for (final file in result?.files ?? const <ResultFile>[])
       if (file.status == FileStatus.notJudged) file.path,
@@ -136,8 +137,9 @@ final class WholeProjectRun {
       WholeProjectResults(violations: result?.violations ?? const []);
 
   /// What a person is told of the run besides its results: a check that
-  /// failed, or the pass that failed, and that it is a defect of assay.
-  /// Nothing for a run in which every check that is on ran.
+  /// failed, or the pass that failed, and that it is a defect of assay,
+  /// and why the checks did not judge some part of the project. Nothing
+  /// for a run in which every check that is on ran and judged everywhere.
   List<String> get notes => [
     if (failure case final thrown?)
       'Cross-file checks: the pass failed with `$thrown`, so no result of '
@@ -145,5 +147,7 @@ final class WholeProjectRun {
           'of the project.',
     for (final check in failedChecks)
       'Cross-file checks: `${check.name}`: ${check.failure}',
+    for (final why in result?.crossFile?.whyNotChecked ?? const <String>[])
+      'Cross-file checks: $why',
   ];
 }

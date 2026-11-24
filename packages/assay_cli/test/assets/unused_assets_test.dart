@@ -160,6 +160,30 @@ void main() {
       }
     });
 
+    test('reports nothing where the pubspec names no package, so it is not '
+        'known whether the package is published, and says so', () async {
+      final files = {
+        'pubspec.yaml':
+            'publish_to: none\nflutter:\n  assets:\n    - assets/\n',
+        'assets/unused.png': 'x',
+      };
+
+      final result = await _assets(files);
+      final console = await _assetsOnTheConsole(files);
+
+      expect(_unusedIn(result), isEmpty);
+      expect(
+        console.replaceAll(RegExp(r'\s+'), ' '),
+        allOf(
+          contains('Not checked'),
+          contains(
+            '`pubspec.yaml` names no package, so it is not known whether the '
+            'package is published: `unused_assets` judges no asset.',
+          ),
+        ),
+      );
+    });
+
     test('counts the translation files of easy_localization as named by '
         'the constant path its widget is given, and not those of another '
         'directory', () async {
@@ -427,6 +451,23 @@ Future<Map<String, Object?>> _assets(Map<String, String> files) async {
   ], CommandEnvironment(workingDirectory: project, out: out, err: err));
   expect(exitCode, 0, reason: '$err');
   return jsonObject(jsonDecode('$out'));
+}
+
+/// The console report of `assets` in a project made of [files], with the
+/// development variant of `strict` as its options.
+Future<String> _assetsOnTheConsole(Map<String, String> files) async {
+  final project = await temporaryProject({
+    'analysis_options.yaml':
+        'include: ${developmentVariantAddress('strict')}\n',
+    ...files,
+  });
+  final out = StringBuffer();
+  final err = StringBuffer();
+  final exitCode = await runAssay([
+    'assets',
+  ], CommandEnvironment(workingDirectory: project, out: out, err: err));
+  expect(exitCode, 0, reason: '$err');
+  return '$out';
 }
 
 /// What `assets` finds in a temporary project with easy_localization whose

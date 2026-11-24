@@ -218,6 +218,34 @@ void main() {
         'function `unexported`',
       });
     });
+
+    test('reports nothing in a package whose pubspec is not valid YAML, as '
+        'one being edited may be for a moment, nor in one whose pubspec '
+        'names no package, and judges the packages beside it', () async {
+      final broken = _unusedIn(
+        await _crossFile(_package('publish_to: none\ndev_dependencies: [\n')),
+      );
+      Future<Set<String>> withTool(String pubspec) async => _unusedIn(
+        await _crossFile({
+          ..._package('publish_to: none\n'),
+          'tool/pubspec.yaml': pubspec,
+          'tool/bin/tool.dart': 'void main() {}\n\nint unusedTool() => 1;\n',
+        }),
+      );
+
+      expect(broken, isEmpty);
+      expect(
+        await withTool('name: tool\npublish_to: none\n'),
+        contains('function `unusedTool`'),
+      );
+      expect(await withTool('publish_to: none\n'), {
+        'class `NotShared`',
+        'class `Exported`',
+        'method `Hidden.publicMember`',
+        'function `exportedFunction`',
+        'function `unexported`',
+      });
+    });
   });
 }
 

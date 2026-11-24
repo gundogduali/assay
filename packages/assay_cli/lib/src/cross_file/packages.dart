@@ -3,6 +3,15 @@ import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+/// What the pubspec of a package says of it, as the cross-file checks read
+/// it (see [ProjectPackages.readPubspec]).
+typedef PubspecReading = ({
+  bool notPublished,
+  bool inWorkspace,
+  String? name,
+  String? whyNotKnown,
+});
+
 /// One package of a project, as the cross-file checks see it: its root,
 /// and whether it has a public API to protect.
 @immutable
@@ -13,6 +22,7 @@ final class DartPackage {
     required this.isPublishable,
     this.isMemberOfAnOuterWorkspace = false,
     this.name,
+    this.whyTypeIsNotKnown,
   });
 
   /// The absolute path of the directory that holds the package's pubspec.
@@ -25,8 +35,19 @@ final class DartPackage {
   /// Whether the package can be published, and so has a public API that
   /// others use and the project cannot see: a package whose pubspec says
   /// `publish_to: none` cannot, and every other one can, one with no
-  /// `publish_to` line among them, and one whose pubspec cannot be read.
+  /// `publish_to` line among them. Of a package whose type is not known
+  /// (see [whyTypeIsNotKnown]) it says that it can.
   final bool isPublishable;
+
+  /// Why it is not known whether the package can be published, or `null`
+  /// where it is known: its pubspec cannot be read as a YAML map that
+  /// names the package, as a pubspec being edited may for a moment be. No
+  /// cross-file check judges the Dart files of such a package, since what
+  /// is its public API decides what they report.
+  final String? whyTypeIsNotKnown;
+
+  /// Whether it is known whether the package can be published.
+  bool get isTypeKnown => whyTypeIsNotKnown == null;
 
   /// Whether the package is the project itself and a member of a pub
   /// workspace whose root is above the project (its pubspec says
@@ -50,7 +71,9 @@ final class DartPackage {
 /// so dead code in an unmarked internal package can be missed. A project
 /// that is one member of a pub workspace whose root is above it has a
 /// public API too, as a publishable package has: the other members use it
-/// from outside the project.
+/// from outside the project. A package whose pubspec cannot be read as a
+/// YAML map that names it is of no known type, and no cross-file check
+/// judges its Dart files: what they report would depend on the type.
 final class ProjectPackages {
   /// Creates the packages of the project at hand.
   ProjectPackages(this.project);
@@ -106,9 +129,26 @@ final class ProjectPackages {
   /// The root of each package of the project that its pubspec names, by
   /// that name; found when first asked for.
   late final Map<String, String> _rootsByName = {
-    for (final path in project.dartFiles())
-      if (packageOf(path) case DartPackage(:final name?, :final root))
-        name: root,
+    for (final package in _packagesOfDartFiles)
+      if (package case DartPackage(:final name?, :final root)) name: root,
+  };
+
+  /// Whether the file at the absolute [path] is in a package whose type is
+  /// not known (see [DartPackage.whyTypeIsNotKnown]).
+  bool isInPackageOfUnknownType(String path) =>
+      packageOf(path)?.isTypeKnown == false;
+
+  /// The packages that hold a Dart file of the project and whose type is
+  /// not known, in the order of their roots.
+  List<DartPackage> get ofUnknownType => [
+    for (final package in _packagesOfDartFiles)
+      if (!package.isTypeKnown) package,
+  ]..sort((a, b) => a.root.compareTo(b.root));
+
+  /// The packages that hold a Dart file of the project; found when first
+  /// asked for.
+  late final Set<DartPackage> _packagesOfDartFiles = {
+    for (final path in project.dartFiles()) ?packageOf(path),
   };
 
   DartPackage? _packageOfDirectory(String directory) {
@@ -117,7 +157,7 @@ final class ProjectPackages {
     final pubspec = context.join(directory, 'pubspec.yaml');
     final DartPackage? package;
     if (project.exists(pubspec)) {
-      final (:notPublished, :inWorkspace, :name) = _read(
+      final (:notPublished, :inWorkspace, :name, :whyNotKnown) = readPubspec(
         project.textOf(pubspec),
       );
       package = DartPackage(
@@ -125,6 +165,7 @@ final class ProjectPackages {
         isPublishable: !notPublished,
         isMemberOfAnOuterWorkspace: inWorkspace && directory == project.root,
         name: name,
+        whyTypeIsNotKnown: whyNotKnown,
       );
     } else if (directory == project.root || !project.contains(directory)) {
       package = null;
@@ -135,24 +176,30 @@ final class ProjectPackages {
   }
 
   /// Whether [pubspec], the text of a pubspec, says `publish_to: none`,
-  /// whether it says `resolution: workspace`, and the name it gives. One
-  /// that cannot be read as YAML says neither and gives none.
-  static ({bool notPublished, bool inWorkspace, String? name}) _read(
-    String pubspec,
-  ) {
+  /// whether it says `resolution: workspace`, the name it gives, and why
+  /// the type of its package is not known, `null` where it is. One that is
+  /// not a YAML map that names the package says neither, and the type of
+  /// its package is not known: one that cannot be read, which is read as
+  /// empty, among them.
+  @visibleForTesting
+  static PubspecReading readPubspec(String pubspec) {
+    final Object? yaml;
     try {
-      final yaml = loadYaml(pubspec);
-      return (
-        notPublished: yaml is YamlMap && yaml['publish_to'] == 'none',
-        inWorkspace: yaml is YamlMap && yaml['resolution'] == 'workspace',
-        name: switch (yaml) {
-          {'name': final String name} => name,
-          _ => null,
-        },
-      );
+      yaml = loadYaml(pubspec);
     } on YamlException {
-      // A pubspec that is not YAML says nothing.
-      return (notPublished: false, inWorkspace: false, name: null);
+      return _unknown('is not valid YAML');
     }
+    if (yaml is! YamlMap) return _unknown('holds no YAML map');
+    final name = yaml['name'];
+    if (name is! String) return _unknown('names no package');
+    return (
+      notPublished: yaml['publish_to'] == 'none',
+      inWorkspace: yaml['resolution'] == 'workspace',
+      name: name,
+      whyNotKnown: null,
+    );
   }
+
+  static PubspecReading _unknown(String why) =>
+      (notPublished: false, inWorkspace: false, name: null, whyNotKnown: why);
 }

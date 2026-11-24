@@ -143,18 +143,41 @@ final class _Ran {
       violations: violations,
       hiddenViolations: const [],
       suppressions: const [],
-      crossFile: CrossFileReport(
-        checks: _outcomes,
-        filesRead: _facts.files.length,
-        took: watch.elapsed,
-        notChecked: [
-          for (final file in _facts.files)
-            if (file.isExcluded && !file.isJudged) file.file,
-          ..._facts.localizationSources.notChecked,
-        ],
-      ),
+      crossFile: _report(watch),
     );
   }
+
+  /// What the run says of itself, with the time [watch] has run as the
+  /// time of the run.
+  CrossFileReport _report(Stopwatch watch) => CrossFileReport(
+    checks: _outcomes,
+    filesRead: _facts.files.length,
+    took: watch.elapsed,
+    notChecked: [
+      for (final file in _facts.files)
+        if ((file.isExcluded && !file.isJudged) ||
+            _facts.packages.isInPackageOfUnknownType(file.path))
+          file.file,
+      ..._facts.localizationSources.notChecked,
+    ],
+    whyNotChecked: [
+      for (final package in _facts.packages.ofUnknownType)
+        whyNotCheckedIn(
+          _project.relativePath(
+            _project.pathContext.join(package.root, 'pubspec.yaml'),
+          ),
+          package.whyTypeIsNotKnown ?? '',
+        ),
+    ],
+  );
+
+  /// Why no cross-file check judged a Dart file of the package whose
+  /// pubspec is [pubspec], a path relative to the project root, which
+  /// [why] says of the pubspec.
+  static String whyNotCheckedIn(String pubspec, String why) =>
+      '`$pubspec` $why, so it is not known whether its package is '
+      'published: no cross-file check judges a Dart file of the package, '
+      'and the baseline keeps their entries in them.';
 
   /// Runs [analysis] unless the configuration switches it off, and keeps
   /// what it found, or that it failed.
@@ -191,13 +214,15 @@ final class _Ran {
   /// Whether [finding], a result of [check], may be placed where it is: in
   /// no path that the check's own `exclude` covers, and in a Dart file of
   /// the project in no excluded path, or one in an excluded path that the
-  /// finding is placed in all the same; or in another file of the project,
-  /// in no excluded path and in no directory that holds no source.
+  /// finding is placed in all the same, in a package of a known type; or
+  /// in another file of the project, in no excluded path and in no
+  /// directory that holds no source.
   bool _isPlaceOfAResult(CrossFileCheck check, CrossFileFinding finding) {
     final path = finding.path;
     if (_exclusions.excludesFileForCheck(check, path)) return false;
     if (_facts.byPath[path] case final file?) {
-      return !file.isExcluded || finding.evenWhereExcluded;
+      return (!file.isExcluded || finding.evenWhereExcluded) &&
+          !_facts.packages.isInPackageOfUnknownType(path);
     }
     return _project.contains(path) && _isSource(_project.relativePath(path));
   }
