@@ -10,7 +10,9 @@ import '../support/metric_reports.dart';
 import '../support/results.dart';
 import '../support/violations.dart';
 
-/// The fields of result schema version 1, as the spec gives them: each by
+/// The fields of result schema version 2: those of version 1, as the spec
+/// gave them, and those added for a caller that composes what to say of a
+/// result of the gate by itself. Each is given by
 /// its place, with its type or its allowed values. See [describedFields] for
 /// the notation.
 ///
@@ -18,8 +20,8 @@ import '../support/violations.dart';
 /// schema, and then to this table. No entry of this table is removed or
 /// changed: that takes a new schema version, with a description and a table
 /// of its own.
-const Map<String, String> _fieldsOfVersion1 = {
-  'schema': '="assay.result/1"',
+const Map<String, String> _fieldsOfVersion2 = {
+  'schema': '="assay.result/2"',
   'tool': 'object',
   'tool.name': '="assay"',
   'tool.version': 'string',
@@ -33,6 +35,7 @@ const Map<String, String> _fieldsOfVersion1 = {
   'config': 'object',
   'config.optionsFile': 'string',
   'config.preset': 'core | recommended | strict | null',
+  'config.packagesNotFetched': 'boolean',
   'config.rulesOff': 'array',
   'config.rulesOff[]': 'string',
   'config.errors': 'array',
@@ -51,6 +54,8 @@ const Map<String, String> _fieldsOfVersion1 = {
   'files[].path': 'string',
   'files[].changed': 'boolean',
   'files[].status': 'judged | not_judged',
+  'files[].notJudgedBecause': 'array',
+  'files[].notJudgedBecause[]': 'string',
   'compileErrors': 'array',
   'compileErrors[].file': 'string',
   'compileErrors[].range': 'object',
@@ -74,6 +79,8 @@ const Map<String, String> _fieldsOfVersion1 = {
   'violations[].howToFix': 'string',
   'violations[].fingerprint': r'string ~ ^[0-9a-f]{64}$',
   'violations[].baseline': 'new | known | null',
+  'violations[].inBaseline': 'boolean',
+  'violations[].inMark': 'optional boolean',
   'violations[].fixAvailable': 'boolean',
   'suppressions': 'array',
   'suppressions[].file': 'string',
@@ -100,6 +107,7 @@ const Map<String, String> _fieldsOfVersion1 = {
   'message.deliver': 'boolean',
   'report': 'optional object',
   'report.path': 'string',
+  ..._gateFields,
   'metrics': 'optional object',
   'metrics.limits': 'array',
   'metrics.limits[].metric': _metric,
@@ -166,6 +174,44 @@ const Map<String, String> _fieldsOfVersion1 = {
   'metrics.files[].functions[].parameterCount.suppressed': 'boolean',
 };
 
+/// The fields of version 2 that only a result of the gate has, beside the
+/// message and the report.
+const Map<String, String> _gateFields = {
+  'change': 'optional object | null',
+  'change.from': 'string',
+  'change.files': 'array',
+  'change.files[].path': 'string',
+  'change.files[].sha256': r'string | null ~ ^[0-9a-f]{64}$',
+  'change.deleted': 'array',
+  'change.deleted[]': 'string',
+  'change.separateRepositories': 'array',
+  'change.separateRepositories[]': 'string',
+  'newSuppressions': 'optional array',
+  'newSuppressions[].file': 'string',
+  'newSuppressions[].line': 'integer >= 1',
+  'newSuppressions[].column': 'integer >= 1',
+  'newSuppressions[].scope': 'line | file',
+  'newSuppressions[].codes': 'array',
+  'newSuppressions[].codes[]': 'string',
+  'newSuppressions[].justified': 'boolean',
+  'newSuppressions[].identity': 'string',
+  'baselineGrowth': 'optional object',
+  'baselineGrowth.entries': 'array',
+  'baselineGrowth.entries[].fingerprint': r'string ~ ^[0-9a-f]{64}$',
+  'baselineGrowth.entries[].rule': 'string',
+  'baselineGrowth.entries[].file': 'string',
+  'baselineGrowth.entries[].addedIn': 'integer | null >= 1',
+  'baselineGrowth.records': 'array',
+  'baselineGrowth.records[].seq': 'integer >= 1',
+  'baselineGrowth.records[].at': 'string',
+  'baselineGrowth.records[].added': 'integer >= 0',
+  'crossFilePass': 'optional ran | not_run | failed',
+  'notes': 'optional array',
+  'notes[]': 'string',
+  'warnings': 'optional array',
+  'warnings[]': 'string',
+};
+
 /// What the result schema says of a field that names a metric.
 const _metric =
     'cyclomaticComplexity | functionLength | nestingDepth | parameterCount | '
@@ -176,16 +222,16 @@ void main() {
 
   group('the description of the result schema', () {
     test('is of the version the JSON reporter writes', () {
-      expect(JsonReporter.schema, 'assay.result/1');
+      expect(JsonReporter.schema, 'assay.result/2');
       expect(schema['title'], JsonReporter.schema);
     });
 
-    test('has every field of schema version 1, each with the type or the '
+    test('has every field of schema version 2, each with the type or the '
         'values it had when the version was fixed', () {
       final described = describedFields(schema);
 
       for (final MapEntry(key: field, value: said)
-          in _fieldsOfVersion1.entries) {
+          in _fieldsOfVersion2.entries) {
         expect(
           described[field],
           said,
@@ -198,7 +244,7 @@ void main() {
     });
   });
 
-  group('the comparison with the fields of schema version 1', () {
+  group('the comparison with the fields of schema version 2', () {
     Map<String, Object?> copyOfSchema() =>
         jsonDecode(jsonEncode(schema)) as Map<String, Object?>;
 
@@ -240,7 +286,7 @@ void main() {
 
       expect(
         describedFields(changed)['violations[].tier'],
-        isNot(_fieldsOfVersion1['violations[].tier']),
+        isNot(_fieldsOfVersion2['violations[].tier']),
       );
     });
   });
@@ -264,6 +310,7 @@ void main() {
           ),
         ).input,
       ).result,
+      'a result of the gate with what its run says of itself': _gateWithRun(),
       'a result of the project judgement of the gate': decideGate(
         InputParts(
           scope: ResultScope.project,
@@ -298,11 +345,11 @@ void main() {
       }
     });
 
-    test('holds every field of the baseline of schema version 1 when a '
+    test('holds every field of the baseline of schema version 2 when a '
         'baseline was consulted', () {
       final written = _placesIn(_written(resultAgainstBaseline())).toSet();
       final owed = {
-        for (final field in _fieldsOfVersion1.keys)
+        for (final field in _fieldsOfVersion2.keys)
           if (field.startsWith('baseline.')) field,
       };
 
@@ -310,11 +357,11 @@ void main() {
       expect(owed.difference(written), isEmpty);
     });
 
-    test('holds every field of the metric report of schema version 1 in a '
+    test('holds every field of the metric report of schema version 2 in a '
         'result of the metric report', () {
       final written = _placesIn(_written(metricReportResult())).toSet();
       final owed = {
-        for (final field in _fieldsOfVersion1.keys)
+        for (final field in _fieldsOfVersion2.keys)
           if (field.startsWith('metrics.') && !field.endsWith('[]')) field,
       };
 
@@ -322,7 +369,18 @@ void main() {
       expect(owed.difference(written), isEmpty);
     });
 
-    test('holds every field of schema version 1 that a document may not '
+    test('holds every field that only a result of the gate has, in one '
+        'whose run says everything of itself', () {
+      final written = _placesIn(_written(_gateWithRun())).toSet();
+      final owed = {
+        for (final field in _gateFields.keys)
+          if (!field.endsWith('[]')) field,
+      };
+
+      expect(owed.difference(written), isEmpty);
+    });
+
+    test('holds every field of schema version 2 that a document may not '
         'leave out, the fields of a configuration change in a result of the '
         'gate, which alone finds one', () {
       final written = {
@@ -337,7 +395,7 @@ void main() {
       };
       final owed = {
         for (final MapEntry(key: field, value: said)
-            in _fieldsOfVersion1.entries)
+            in _fieldsOfVersion2.entries)
           if (!said.startsWith('optional ') &&
               !_isUnderOptional(field) &&
               !field.endsWith('[]'))
@@ -407,7 +465,7 @@ void main() {
       Map<String, Object?> violationIn(Map<String, Object?> result) =>
           jsonObject(jsonList(result['violations']).first);
       final changes = <void Function(Map<String, Object?> result)>[
-        (result) => result['schema'] = 'assay.result/2',
+        (result) => result['schema'] = 'assay.result/3',
         (result) => result['verdict'] = 'passed',
         (result) => result['scope'] = 'everything',
         (result) => result['command'] = 'inspect',
@@ -450,6 +508,40 @@ void main() {
   });
 }
 
+/// A result of the gate that fails, with a new suppression, an entry added
+/// to the baseline and a result of a cross-file check, whose run says of
+/// itself what a run can: the change, the pass, a note and a warning.
+AssayResult _gateWithRun() {
+  final decided = decideGate(
+    InputParts(
+      files: [judged('lib/a.dart')],
+      changedFiles: ['lib/a.dart'],
+      violations: [violationIn('lib/a.dart')],
+      baseline: baselineWith(added: 1),
+      newSuppressions: [newSuppressionIn('lib/a.dart')],
+      wholeProject: WholeProjectResults(
+        violations: [crossFileIn('lib/untouched.dart')],
+      ),
+    ).input,
+  ).result;
+  final gate = decided.gate ?? (throw StateError('No result of the gate.'));
+  return decided.withGate(
+    gate.withRun(
+      GateRunFacts(
+        change: ChangeRecord(
+          from: 'from git, compared with the commit 0123456789ab',
+          files: {'lib/a.dart': 'a' * 64, 'lib/gone_soon.dart': null},
+          deleted: const ['lib/b.dart'],
+          separateRepositories: const ['packages/vendored'],
+        ),
+        crossFilePass: CrossFilePassStatus.ran,
+        notes: const ['Changed files: from git. 1 changed file, 1 judged.'],
+        warnings: const ['The changed files do not come from git.'],
+      ),
+    ),
+  );
+}
+
 /// What the JSON reporter writes for [result], decoded.
 Map<String, Object?> _written(AssayResult result) =>
     jsonDecode(const JsonReporter().report(result)) as Map<String, Object?>;
@@ -472,7 +564,7 @@ Iterable<String> _placesIn(Object? document, [String place = '']) sync* {
 }
 
 /// Whether [field] is inside a field that a document may leave out.
-bool _isUnderOptional(String field) => _fieldsOfVersion1.entries.any(
+bool _isUnderOptional(String field) => _fieldsOfVersion2.entries.any(
   (entry) =>
       entry.value.startsWith('optional ') &&
       field.startsWith(entry.key) &&

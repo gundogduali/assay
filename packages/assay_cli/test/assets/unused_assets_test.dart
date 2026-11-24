@@ -138,6 +138,7 @@ void main() {
             'check cannot see.',
         'fingerprint': fingerprint.published,
         'baseline': null,
+        'inBaseline': false,
         'fixAvailable': false,
       });
     });

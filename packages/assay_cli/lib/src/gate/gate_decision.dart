@@ -94,6 +94,7 @@ GateOutcome decideGate(GateInput input) {
         configurationChanges: input.configurationChanges,
         message: message,
         reportPath: input.reportPath,
+        standing: input.scope == ResultScope.changed ? input.standing : null,
       ),
     ),
     delivered: delivered,

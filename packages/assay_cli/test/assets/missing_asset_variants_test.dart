@@ -155,6 +155,7 @@ void main() {
             'exclude if it is meant for fewer resolutions.',
         'fingerprint': fingerprint.published,
         'baseline': null,
+        'inBaseline': false,
         'fixAvailable': false,
       });
       expect(

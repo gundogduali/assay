@@ -26,6 +26,7 @@ void main() {
       expect(run.result['config'], {
         'optionsFile': 'analysis_options.yaml',
         'preset': 'core',
+        'packagesNotFetched': false,
         'rulesOff': ['avoid_dynamic'],
         'errors': <Object?>[],
       });

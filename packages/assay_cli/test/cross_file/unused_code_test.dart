@@ -165,6 +165,7 @@ void main() {
         'howToFix': 'Delete the declaration if nothing needs it.',
         'fingerprint': fingerprint.published,
         'baseline': null,
+        'inBaseline': false,
         'fixAvailable': false,
       });
     });

@@ -43,6 +43,10 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// be written, and a baseline file from which the entries that no longer
 /// match could not be removed.
 ///
+/// With `--full-report <path>` the full report, the console form of the
+/// result with nothing cut, is written there in place of the gate's own
+/// path under `.dart_tool/assay/reports/`, and the result names it.
+///
 /// With `--agent` it is the turn-end hook of that agent. It reads the hook
 /// input from standard input, judges the changed files of the session the
 /// input names, and answers in the protocol of the agent's hooks, through
@@ -89,9 +93,20 @@ final class GateCommand extends AssayCommand {
       );
     ChangeSinceOptions.addTo(argParser);
     addReporterOption();
+    _addFullReportOption(argParser);
   }
 
   static const _scopeOption = 'scope';
+
+  static const _fullReportOption = 'full-report';
+
+  static void _addFullReportOption(ArgParser parser) => parser.addOption(
+    _fullReportOption,
+    valueHelp: 'path',
+    help:
+        'Where the full report is written, by a path absolute or relative to '
+        'the project root. Under `.dart_tool/assay/reports/` unless given.',
+  );
 
   static const _sessionOption = 'session';
 
@@ -185,6 +200,7 @@ final class GateCommand extends AssayCommand {
           secondEngine: environment.secondEngine,
           now: environment.now,
           git: environment.git,
+          fullReport: argResults?.option(_fullReportOption),
         ),
       );
     } finally {

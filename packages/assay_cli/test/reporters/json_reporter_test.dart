@@ -11,7 +11,7 @@ import '../support/results.dart';
 
 void main() {
   group('the JSON reporter', () {
-    test('writes a result as indented JSON in schema version 1, every field '
+    test('writes a result as indented JSON in schema version 2, every field '
         'in the order of the schema', () {
       final text = const JsonReporter().report(
         const ResultParts(
@@ -21,7 +21,7 @@ void main() {
 
       expect(text, '''
 {
-  "schema": "assay.result/1",
+  "schema": "assay.result/2",
   "tool": {
     "name": "assay",
     "version": "${_versionInPubspec()}"
@@ -33,6 +33,7 @@ void main() {
   "config": {
     "optionsFile": "analysis_options.yaml",
     "preset": null,
+    "packagesNotFetched": false,
     "rulesOff": [],
     "errors": []
   },
@@ -49,7 +50,8 @@ void main() {
     {
       "path": "lib/a.dart",
       "changed": false,
-      "status": "judged"
+      "status": "judged",
+      "notJudgedBecause": []
     }
   ],
   "compileErrors": [],
@@ -81,6 +83,7 @@ void main() {
           'fingerprint':
               'a867da1320d743da7afb3119a7bb6b31d4b040c8c79b2ddbb79d25cd9f781e26',
           'baseline': null,
+          'inBaseline': false,
           'fixAvailable': false,
         },
         {
@@ -99,6 +102,7 @@ void main() {
           'fingerprint':
               '79f79a7181d615b7f83df0fa9dd37b01354e6b2bd0379cf84fbaf319348cf435',
           'baseline': null,
+          'inBaseline': false,
           'fixAvailable': false,
         },
       ]);
@@ -129,6 +133,7 @@ void main() {
       expect(everything['config'], {
         'optionsFile': 'analysis_options.yaml',
         'preset': 'core',
+        'packagesNotFetched': false,
         'rulesOff': ['avoid_late'],
         'errors': [
           {
@@ -158,10 +163,21 @@ void main() {
       });
     });
 
-    test('writes the files with their status', () {
+    test('writes the files with their status, and why one is not '
+        'judged', () {
       expect(everything['files'], [
-        {'path': 'lib/a.dart', 'changed': false, 'status': 'judged'},
-        {'path': 'lib/broken.dart', 'changed': false, 'status': 'not_judged'},
+        {
+          'path': 'lib/a.dart',
+          'changed': false,
+          'status': 'judged',
+          'notJudgedBecause': <String>[],
+        },
+        {
+          'path': 'lib/broken.dart',
+          'changed': false,
+          'status': 'not_judged',
+          'notJudgedBecause': ['compile_error'],
+        },
       ]);
     });
 

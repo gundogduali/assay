@@ -187,6 +187,23 @@ final class AssayResult {
     assets: assets,
   );
 
+  /// This result with [gate] as what only the gate knows of it.
+  AssayResult withGate(GateDetails gate) => AssayResult(
+    command: command,
+    scope: scope,
+    configuration: configuration,
+    files: files,
+    compileErrors: compileErrors,
+    violations: violations,
+    hiddenViolations: hiddenViolations,
+    suppressions: suppressions,
+    baseline: baseline,
+    gate: gate,
+    metrics: metrics,
+    crossFile: crossFile,
+    assets: assets,
+  );
+
   /// How many files were judged.
   int get filesJudged => _filesWith(FileStatus.judged);
 

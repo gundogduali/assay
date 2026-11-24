@@ -12,7 +12,7 @@ import 'package:path/path.dart' as p;
 import 'fixtures.dart';
 import 'json_values.dart';
 
-/// The description of result schema version 1 that `assay_cli` ships.
+/// The description of result schema version 2 that `assay_cli` ships.
 Map<String, Object?> readResultSchema() =>
     jsonDecode(
           File(
@@ -20,7 +20,7 @@ Map<String, Object?> readResultSchema() =>
               packageRoot(),
               'lib',
               'schema',
-              'assay_result_1.schema.json',
+              'assay_result_2.schema.json',
             ),
           ).readAsStringSync(),
         )

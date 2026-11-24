@@ -13,9 +13,12 @@ import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/gate/judged_change.dart';
 import 'package:assay_cli/src/gate/observed_session.dart';
 import 'package:assay_cli/src/gate/open_gate_run.dart';
+import 'package:assay_cli/src/gate/recorded_change.dart';
 import 'package:assay_cli/src/gate/turn_end_answer.dart';
+import 'package:assay_cli/src/gate/whole_project_pass.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
@@ -55,12 +58,15 @@ final class Gate {
   /// Creates the gate that judges with [rules] and with the second engine
   /// that [secondEngine] makes for them. [now] gives the moment a session
   /// is first observed at, which is the clock's unless given, and [git] is
-  /// how git is run.
+  /// how git is run. [fullReport] is the path the full report is written
+  /// to, absolute or relative to the project root; it is the gate's own
+  /// path under `.dart_tool/assay/reports/` unless given.
   Gate({
     required this.rules,
     required SecondEngine Function(RuleRegistry rules) secondEngine,
     this.now = DateTime.now,
     this.git = const GitProgram(),
+    this.fullReport,
   }) : _engines = BothEngines(rules: rules, secondEngine: secondEngine);
 
   /// The name of the command a result of the gate names.
@@ -76,6 +82,10 @@ final class Gate {
 
   /// How the gate runs git.
   final GitProgram git;
+
+  /// The path the full report is written to, as the caller chose it, or
+  /// `null` for the gate's own path.
+  final String? fullReport;
 
   /// The project judgement: judges every file of [project] with both
   /// engines, against the baseline. It is the judgement of CI.
@@ -93,7 +103,7 @@ final class Gate {
   /// commit and in a clone that holds no earlier one, it is the growth
   /// records of the baseline file.
   Future<GateRun> judgeProject(Project project) async {
-    final run = OpenGateRun(project);
+    final run = OpenGateRun(project, fullReport: fullReport);
     final configuration = project.readConfiguration(rules);
     final (:baseline, :errors) = run.baselineFile.readOrError();
     final judged = await _engines.judge(
@@ -117,14 +127,19 @@ final class Gate {
     final input = GateInput(
       scope: ResultScope.project,
       analysis: analysis,
-      reportPath: GateReports.pathOf(scope: ResultScope.project),
+      reportPath: run.reportPathOr(
+        GateReports.pathOf(scope: ResultScope.project),
+      ),
       packagesNotFetched: run.packagesNotFetched(configuration),
       baseline: consulted?.forTheDecision,
       wholeProject: judged.wholeProject?.resultsOfTheProject,
     );
     return run.reported(
       run.decided(judged, input, consulted: consulted),
-      notes: [...?judged.wholeProject?.notes],
+      GateRunFacts(
+        crossFilePass: WholeProjectRun.statusOf(judged.wholeProject),
+        notes: [...?judged.wholeProject?.notes],
+      ),
     );
   }
 
@@ -229,7 +244,7 @@ final class Gate {
     if (since != null && (session != null || toAgent)) {
       throw ArgumentError.value(since, 'since', 'Not with a session.');
     }
-    final run = OpenGateRun(project);
+    final run = OpenGateRun(project, fullReport: fullReport);
     final judgedSession = since != null
         ? null
         : await ObservedSession.judgedIn(
@@ -243,20 +258,16 @@ final class Gate {
               git: git,
             ),
           );
-    final judged = await _judgedChange(
-      run,
-      (configuration) =>
-          since?.originIn(project, git: git, configuration: configuration) ??
-          _originOf(project, judgedSession, configuration),
-    );
-    final decided = _decided(run, judgedSession, judged, since);
+    ChangedFilesOrigin originUnder(Configuration configuration) =>
+        since?.originIn(project, git: git, configuration: configuration) ??
+        _originOf(project, judgedSession, configuration);
+    final judged = await _judgedChange(run, originUnder);
+    final decided = _decided(run, judged, (
+      session: judgedSession,
+      since: since,
+    ), origin: () => originUnder(judged.configuration));
     if (!toAgent || judgedSession == null) return decided;
-    return answeredAtTurnEnd(
-      project,
-      judgedSession,
-      decided,
-      () => judged.paths ?? _changeOf(project, judgedSession, judged),
-    );
+    return answeredAtTurnEnd(project, judgedSession, decided);
   }
 
   /// Judges the change for the run [run] with both engines, against the
@@ -318,14 +329,17 @@ final class Gate {
     crossFile: changes?.holdsWhatTheCrossFileChecksRead ?? false,
   );
 
-  /// Decides the gate for [judged], the change of [session], or the change
-  /// [since], as the run [run] judged it, and writes the full report.
+  /// Decides the gate for [judged], the change of the session or the change
+  /// since what [of] names, as the run [run] judged it, and writes the full
+  /// report. [origin] gives where the changed files come from now, for the
+  /// record of the change, where the paths have to be asked for again.
   GateRun _decided(
     OpenGateRun run,
-    ObservedSession? session,
     JudgedChange judged,
-    ChangeSince? since,
-  ) {
+    ({ObservedSession? session, ChangeSince? since}) of, {
+    required ChangedFilesOrigin Function() origin,
+  }) {
+    final (:session, :since) = of;
     final project = run.project;
     final changes = judged.changes;
     final changedFiles = {...?changes?.judged, ...?changes?.couldNotBeJudged};
@@ -335,9 +349,8 @@ final class Gate {
     final input = GateInput(
       scope: ResultScope.changed,
       analysis: judged.analysis,
-      reportPath: GateReports.pathOf(
-        scope: ResultScope.changed,
-        session: session?.id,
+      reportPath: run.reportPathOr(
+        GateReports.pathOf(scope: ResultScope.changed, session: session?.id),
       ),
       changedFiles: changedFiles,
       newSuppressions: judged.newSuppressions,
@@ -356,23 +369,14 @@ final class Gate {
     );
     return run.reported(
       decided,
-      notes: judged.notesOf(decided.outcome.result),
-      warnings: [?changes?.warning],
+      GateRunFacts(
+        change: recordedChange(project, judged, origin: origin),
+        crossFilePass: WholeProjectRun.statusOf(judged.engines.wholeProject),
+        notes: judged.notesOf(decided.outcome.result),
+        warnings: [?changes?.warning],
+        sinceOptions: [...?since?.options],
+      ),
     );
-  }
-
-  /// The paths of the change under judgement of [session] in [project], as
-  /// the source of its changed files names them under the configuration of
-  /// [judged], whether that configuration is in error or not.
-  ///
-  /// Throws a [GitFailure] when git does not say what the change is.
-  ChangedPaths _changeOf(
-    Project project,
-    ObservedSession session,
-    JudgedChange judged,
-  ) {
-    final source = _originOf(project, session, judged.configuration).source;
-    return (changed: source.changedFiles(), deleted: source.deletedFiles());
   }
 
   /// Where the changed files of [session] in [project] come from, under

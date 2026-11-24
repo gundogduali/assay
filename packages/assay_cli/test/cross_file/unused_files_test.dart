@@ -137,6 +137,7 @@ void main() {
             'used.',
         'fingerprint': fingerprint.published,
         'baseline': null,
+        'inBaseline': false,
         'fixAvailable': false,
       });
     });

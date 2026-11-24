@@ -143,12 +143,21 @@ final class ConsoleGateBlocks {
     final command = [
       'assay ${result.command}',
       if (result.scope == ResultScope.changed) '--scope changed',
+      ...?result.gate?.run.sinceOptions.map(_asWord),
     ].join(' ');
     return style.wrapped(
       '$what, then run `$command` again.',
       first: '  Next: ',
     );
   }
+
+  /// [word], a word of a command, as a shell takes it as one word: in
+  /// single quotes where it holds anything but the characters of a plain
+  /// path or name.
+  static String _asWord(String word) =>
+      RegExp(r'^[A-Za-z0-9_./:@%+=,^~-]+$').hasMatch(word)
+      ? word
+      : "'${word.replaceAll("'", r"'\''")}'";
 
   /// The line that says what the run removed from the baseline, or `null`
   /// when it removed nothing: the run changed a file of the project. The

@@ -14,6 +14,7 @@ import 'package:assay_cli/src/gate/gate_reports.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result.dart';
 
 /// A run of the gate that has started and not ended yet: the project it
@@ -21,12 +22,34 @@ import 'package:assay_cli/src/result/result.dart';
 /// started.
 final class OpenGateRun {
   /// Starts a run of the gate on [project]. Nothing is read yet.
-  OpenGateRun(this.project)
+  ///
+  /// [fullReport] is the path the full report is written to, absolute or
+  /// relative to the project root, where the caller chose one.
+  OpenGateRun(this.project, {String? fullReport})
     : _total = Stopwatch()..start(),
-      baselineFile = BaselineFile(project.root);
+      baselineFile = BaselineFile(project.root),
+      _fullReport = fullReport == null ? null : _named(project, fullReport);
 
   /// The project the run judges.
   final Project project;
+
+  /// The path of the full report that the caller chose, as a result names
+  /// it, or `null` where the gate writes it to its own path.
+  final String? _fullReport;
+
+  /// [path], absolute or relative to the root of [project], as a result
+  /// names the full report: relative to the project root with forward
+  /// slashes where it is inside the project, and absolute where it is not.
+  static String _named(Project project, String path) {
+    final absolute = project.absolutePath(path);
+    return project.contains(absolute)
+        ? project.relativePath(absolute)
+        : absolute;
+  }
+
+  /// The path the full report of the run is written to: the one the
+  /// caller chose, and else [ownPath], the gate's own path for the run.
+  String reportPathOr(String ownPath) => _fullReport ?? ownPath;
 
   /// The baseline file of [project].
   final BaselineFile baselineFile;
@@ -88,20 +111,19 @@ final class OpenGateRun {
   }
 
   /// Writes the full report of [decided], a run the gate has decided, and
-  /// gives the run as it ends: with [notes] and [warnings] as what a person
-  /// is told besides its result, and with what went wrong when the report
+  /// gives the run as it ends: with [facts] as what the run says of itself
+  /// in its result, its notes and warnings among them as what a person is
+  /// told besides the result, and with what went wrong when the report
   /// could not be written. The report closes with the notes and the
   /// timings.
-  GateRun reported(
-    GateRun decided, {
-    List<String> notes = const [],
-    List<String> warnings = const [],
-  }) {
-    final outcome = decided.outcome;
+  GateRun reported(GateRun decided, GateRunFacts facts) {
+    final outcome = _withFacts(decided.outcome, facts);
+    final GateRunFacts(:notes, :warnings) = facts;
     String? reportFailure;
     try {
       GateReports(project.root).write(
         outcome,
+        anywhere: _fullReport != null,
         closing: [
           for (final note in notes)
             ...ConsoleStyle.plain.wrapped(note, first: ''),
@@ -121,6 +143,17 @@ final class OpenGateRun {
       warnings: warnings,
       reportFailure: reportFailure,
       baselineFailure: decided.baselineFailure,
+    );
+  }
+
+  /// [outcome] with [facts] as what the run says of itself in its result.
+  static GateOutcome _withFacts(GateOutcome outcome, GateRunFacts facts) {
+    final result = outcome.result;
+    final gate = result.gate;
+    if (gate == null) return outcome;
+    return GateOutcome(
+      result: result.withGate(gate.withRun(facts)),
+      delivered: outcome.delivered,
     );
   }
 }

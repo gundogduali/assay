@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "assay.result/1",
-  "description": "What one judgement of assay found: the result that the JSON reporter writes. Within schema version 1 a field may be added, so a reader accepts fields it does not know. Removing a field, or changing what a field means, takes a new schema version.",
+  "title": "assay.result/2",
+  "description": "What one judgement of assay found: the result that the JSON reporter writes. Within schema version 2 a field may be added, so a reader accepts fields it does not know. Removing a field, or changing what a field means, takes a new schema version.",
   "type": "object",
   "required": [
     "schema",
@@ -21,7 +21,7 @@
   "properties": {
     "schema": {
       "description": "The name and the version of this schema.",
-      "const": "assay.result/1"
+      "const": "assay.result/2"
     },
     "tool": {
       "description": "The tool that wrote the result.",
@@ -62,7 +62,7 @@
     "config": {
       "description": "The configuration the judgement was made under.",
       "type": "object",
-      "required": ["optionsFile", "preset", "rulesOff", "errors"],
+      "required": ["optionsFile", "preset", "packagesNotFetched", "rulesOff", "errors"],
       "properties": {
         "optionsFile": {
           "description": "The project's root options file, relative to the project root.",
@@ -71,6 +71,10 @@
         "preset": {
           "description": "The adopted preset, or null when the rules that are on are not those of a preset.",
           "enum": ["core", "recommended", "strict", null]
+        },
+        "packagesNotFetched": {
+          "description": "Whether the configuration is in error because the packages of the project are not fetched: the package that holds the presets cannot be resolved. What to do next is then to fetch them.",
+          "type": "boolean"
         },
         "rulesOff": {
           "description": "The names of the rules that the project switched off.",
@@ -149,7 +153,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["path", "changed", "status"],
+        "required": ["path", "changed", "status", "notJudgedBecause"],
         "properties": {
           "path": {
             "description": "Relative to the project root, with forward slashes.",
@@ -162,6 +166,11 @@
           "status": {
             "description": "`not_judged` for a file that does not compile, and for one assay could not judge for a reason that `compileErrors` names: its compile errors are reported and no rule is applied to it.",
             "enum": ["judged", "not_judged"]
+          },
+          "notJudgedBecause": {
+            "description": "Why the file is not judged, without repeats: `compile_error` where it does not compile, and each code of assay's own that `compileErrors` names for it. Empty for a file that is judged.",
+            "type": "array",
+            "items": {"type": "string"}
           }
         }
       }
@@ -198,6 +207,7 @@
           "howToFix",
           "fingerprint",
           "baseline",
+          "inBaseline",
           "fixAvailable"
         ],
         "properties": {
@@ -228,6 +238,14 @@
           "baseline": {
             "description": "`known` when the fingerprint is in the baseline, `new` when a baseline was consulted and it is not, null when the baseline does not apply to the violation.",
             "enum": ["new", "known", null]
+          },
+          "inBaseline": {
+            "description": "Whether the fingerprint is in the baseline, also where the baseline does not apply to the violation: at the judgement of the changed files a blocking violation in a changed file fails all the same.",
+            "type": "boolean"
+          },
+          "inMark": {
+            "description": "Present in a result of the gate: whether the violation stood at the start of the change, because it is among the results of the cross-file checks of the mark the change is the change since. Only a result of a cross-file check can be.",
+            "type": "boolean"
           },
           "fixAvailable": {
             "description": "Whether the rule has a fix for the violation.",
@@ -317,7 +335,7 @@
       }
     },
     "message": {
-      "description": "The text for an AI coding agent, and whether there is anything to hand over. Present in a result of the gate.",
+      "description": "The text for an AI coding agent, and whether there is anything to hand over. Present in a result of the gate. Deprecated: a caller composes its own text from the other fields of the result, and a later release leaves this field out.",
       "type": "object",
       "required": ["text", "deliver"],
       "properties": {
@@ -330,8 +348,118 @@
       "type": "object",
       "required": ["path"],
       "properties": {
-        "path": {"type": "string"}
+        "path": {
+          "description": "The path of the full report: relative to the project root with forward slashes, or absolute where `--full-report` chose one outside the project.",
+          "type": "string"
+        }
       }
+    },
+    "change": {
+      "description": "Present in a result of the gate: the change under judgement, or null in the project judgement and where it cannot be said what the change holds, as where git does not name its files. Two judgements whose `change` is equal, with every digest present, and that fail in the same way judge the same state of the change.",
+      "type": ["object", "null"],
+      "required": ["from", "files", "deleted", "separateRepositories"],
+      "properties": {
+        "from": {
+          "description": "Where the changed files came from, in words, as the middle of a sentence.",
+          "type": "string"
+        },
+        "files": {
+          "description": "Every changed file, of whatever kind, by the path the source of the changed files names it by, but those under a `.dart_tool/` directory.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "sha256"],
+            "properties": {
+              "path": {"type": "string"},
+              "sha256": {
+                "description": "The SHA-256 digest of what the file holds now, in hexadecimal, or null when it could not be read.",
+                "type": ["string", "null"],
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        },
+        "deleted": {
+          "description": "The files the change took away, but those under a `.dart_tool/` directory.",
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "separateRepositories": {
+          "description": "The submodules and the nested repositories below the project that hold a change, each by the path of its directory. Nothing in them is judged.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      }
+    },
+    "newSuppressions": {
+      "description": "Present in a result of the gate: the suppressions the change under judgement added, also those in a changed file that is not judged.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "line", "column", "scope", "codes", "justified", "identity"],
+        "properties": {
+          "file": {"type": "string"},
+          "line": {"type": "integer", "minimum": 1},
+          "column": {"type": "integer", "minimum": 1},
+          "scope": {"enum": ["line", "file"]},
+          "codes": {"type": "array", "items": {"type": "string"}},
+          "justified": {"type": "boolean"},
+          "identity": {
+            "description": "The identity by which the suppression is recognised again after the code around it has moved.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "baselineGrowth": {
+      "description": "Present in a result of the gate: the entries that are in the baseline now and were not before the change under judgement, which fail the judgement of the changed files; in the project judgement those added since the commit before the one that is checked out, which fail nothing. With the growth records they belong to.",
+      "type": "object",
+      "required": ["entries", "records"],
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["fingerprint", "rule", "file", "addedIn"],
+            "properties": {
+              "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "rule": {"type": "string"},
+              "file": {"type": "string"},
+              "addedIn": {
+                "description": "The sequence number of the growth record the entry is stamped with, or null for one without a stamp.",
+                "type": ["integer", "null"],
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["seq", "at", "added"],
+            "properties": {
+              "seq": {"type": "integer", "minimum": 1},
+              "at": {"type": "string"},
+              "added": {"type": "integer", "minimum": 0}
+            }
+          }
+        }
+      }
+    },
+    "crossFilePass": {
+      "description": "Present in a result of the gate: what became of the pass of the cross-file checks over the whole project. `not_run` where no check is on, the configuration is in error or the change holds no file the checks read; `failed` where the pass threw, so that no result of a cross-file check is reported. A check that failed in a pass that ran is said in `notes`.",
+      "enum": ["ran", "not_run", "failed"]
+    },
+    "notes": {
+      "description": "Present in a result of the gate: what a person is told of the run besides its result, each a sentence or two of plain text, as the full report closes with them.",
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "warnings": {
+      "description": "Present in a result of the gate: what the person is warned of, each one line. A warning changes no verdict.",
+      "type": "array",
+      "items": {"type": "string"}
     },
     "crossFileChecks": {
       "description": "What the run of the cross-file checks says of itself. Present only in the result of the command `cross-file`, whose results are among `violations` with the source `cross_file`, all advisory: a file that does not compile does not fail it, and nothing but a configuration error does. `files` lists the files that `check` judges; the pass reads the files in excluded paths as well, and `filesRead` counts them.",

@@ -16,6 +16,7 @@ import 'package:assay_cli/src/commands/mark_command.dart';
 import 'package:assay_cli/src/commands/metrics_command.dart';
 import 'package:assay_cli/src/commands/program_output.dart';
 import 'package:assay_cli/src/commands/session_command.dart';
+import 'package:assay_cli/src/commands/version_command.dart';
 import 'package:assay_cli/src/gate/gate.dart';
 import 'package:assay_cli/src/gate/person_notice.dart';
 
@@ -107,6 +108,7 @@ final class _Runner extends CommandRunner<int> {
     addCommand(MetricsCommand(_environment));
     addCommand(CrossFileCommand(_environment));
     addCommand(AssetsCommand(_environment));
+    addCommand(VersionCommand(_environment));
   }
 
   final CommandEnvironment _environment;

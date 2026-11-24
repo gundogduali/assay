@@ -66,12 +66,7 @@ final class ChangeUnderJudgement {
       excluded: sorted.count(_NotJudgedBecause.excluded),
       notDart: sorted.count(_NotJudgedBecause.notDart),
       withoutSource: sorted.count(_NotJudgedBecause.noSource),
-      separateRepositories: [
-        for (final path in source.separateRepositoriesWithChanges())
-          // One in a directory that holds no source of the project holds
-          // nothing the gate would judge.
-          if (!project.isInDirectoryWithoutSource('$path/file')) path,
-      ],
+      separateRepositories: separateRepositoriesIn(project, source),
       holdsWhatTheCrossFileChecksRead: [...changed, ...deleted].any(
         (path) =>
             _readByTheCrossFileChecks.contains(p.posix.extension(path)) &&
@@ -79,6 +74,17 @@ final class ChangeUnderJudgement {
       ),
     );
   }
+
+  /// The submodules and the nested repositories below [project] that hold
+  /// a change, as [source] names them, but those in a directory that holds
+  /// no source of the project, which hold nothing the gate would judge.
+  static List<String> separateRepositoriesIn(
+    Project project,
+    ChangedFilesSource source,
+  ) => [
+    for (final path in source.separateRepositoriesWithChanges())
+      if (!project.isInDirectoryWithoutSource('$path/file')) path,
+  ];
 
   /// The extensions of the files the cross-file checks read, or whose
   /// change can change what they find: Dart files, those in excluded paths

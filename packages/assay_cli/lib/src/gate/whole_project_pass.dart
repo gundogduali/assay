@@ -7,6 +7,7 @@ import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
+import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
@@ -83,6 +84,14 @@ final class WholeProjectPass {
 /// run of the gate or of a baseline command.
 final class WholeProjectRun {
   WholeProjectRun._({required this.took, this.result, this.failure});
+
+  /// What became of the pass of [run], a run of the cross-file checks, or
+  /// `null` where they did not run.
+  static CrossFilePassStatus statusOf(WholeProjectRun? run) => switch (run) {
+    null => CrossFilePassStatus.notRun,
+    WholeProjectRun(failure: _?) => CrossFilePassStatus.failed,
+    _ => CrossFilePassStatus.ran,
+  };
 
   /// What the checks found, or `null` when the pass threw.
   final AssayResult? result;

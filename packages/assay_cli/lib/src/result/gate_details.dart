@@ -1,5 +1,7 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
+import 'package:assay_cli/src/mark/cross_file_mark.dart';
+import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 import 'package:meta/meta.dart';
@@ -97,7 +99,11 @@ final class GateDetails {
     required Iterable<ConfigurationChange> configurationChanges,
     required this.message,
     required this.reportPath,
-  }) : failedBecause = List.unmodifiable(failedBecause),
+    CrossFileMark? standing,
+    GateRunFacts? run,
+  }) : standing = standing ?? CrossFileMark.empty,
+       run = run ?? GateRunFacts.none,
+       failedBecause = List.unmodifiable(failedBecause),
        inBaseline = Set.unmodifiable(inBaseline),
        baselineGrowth = List.unmodifiable(baselineGrowth),
        growthRecords = List.unmodifiable(growthRecords),
@@ -129,6 +135,29 @@ final class GateDetails {
   final GateMessage message;
 
   /// The path of the full report, relative to the project root, with
-  /// forward slashes: the console form of the result, with nothing cut.
+  /// forward slashes, or absolute where it is outside the project: the
+  /// console form of the result, with nothing cut.
   final String reportPath;
+
+  /// The results of the cross-file checks that stood at the start of the
+  /// change, which the message at turn end leaves out: those of the mark
+  /// the change is the change since. Empty in the project judgement.
+  final CrossFileMark standing;
+
+  /// What the run of the gate says of itself beside the decision.
+  final GateRunFacts run;
+
+  /// These details with [run] as what the run says of itself.
+  GateDetails withRun(GateRunFacts run) => GateDetails(
+    failedBecause: failedBecause,
+    inBaseline: inBaseline,
+    baselineGrowth: baselineGrowth,
+    growthRecords: growthRecords,
+    newSuppressions: newSuppressions,
+    configurationChanges: configurationChanges,
+    message: message,
+    reportPath: reportPath,
+    standing: standing,
+    run: run,
+  );
 }

@@ -63,14 +63,30 @@ void main() {
 
     test('says of each file whether it is a changed file', () {
       expect(written['files'], [
-        {'path': 'lib/a.dart', 'changed': true, 'status': 'judged'},
-        {'path': 'lib/broken.dart', 'changed': true, 'status': 'not_judged'},
+        {
+          'path': 'lib/a.dart',
+          'changed': true,
+          'status': 'judged',
+          'notJudgedBecause': <String>[],
+        },
+        {
+          'path': 'lib/broken.dart',
+          'changed': true,
+          'status': 'not_judged',
+          'notJudgedBecause': ['compile_error'],
+        },
         {
           'path': 'lib/elsewhere.dart',
           'changed': false,
           'status': 'not_judged',
+          'notJudgedBecause': ['compile_error'],
         },
-        {'path': 'lib/untouched.dart', 'changed': false, 'status': 'judged'},
+        {
+          'path': 'lib/untouched.dart',
+          'changed': false,
+          'status': 'judged',
+          'notJudgedBecause': <String>[],
+        },
       ]);
     });
 
@@ -169,6 +185,12 @@ void main() {
         'configurationChanges',
         'message',
         'report',
+        'change',
+        'newSuppressions',
+        'baselineGrowth',
+        'crossFilePass',
+        'notes',
+        'warnings',
       ]);
     });
 

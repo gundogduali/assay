@@ -146,6 +146,7 @@ assets/b.png                             [1]
         'howToFix': 'Delete the file.',
         'fingerprint': assetResultAt('assets/data.json').fingerprint.published,
         'baseline': null,
+        'inBaseline': false,
         'fixAvailable': false,
       });
     });

@@ -95,6 +95,7 @@ export 'src/result/asset_report.dart';
 export 'src/result/checks_run.dart';
 export 'src/result/cross_file_report.dart';
 export 'src/result/gate_details.dart';
+export 'src/result/gate_run_facts.dart';
 export 'src/result/metric_report.dart';
 export 'src/result/metric_values.dart';
 export 'src/result/result.dart';

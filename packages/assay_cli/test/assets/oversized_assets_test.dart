@@ -95,6 +95,7 @@ void main() {
             "to the check's exclude.",
         'fingerprint': fingerprint.published,
         'baseline': null,
+        'inBaseline': false,
         'fixAvailable': false,
       });
     });

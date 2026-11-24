@@ -160,7 +160,7 @@ void main() {
       expect(failing.exitCode, 1);
       expect(failing.err, warning);
       expect(jsonDecode(failing.out), containsPair('verdict', 'fail'));
-      expect(failing.out, isNot(contains('warning')));
+      expect(failing.out, isNot(contains(warning.trim())));
     });
 
     test('gate warns in the same line when it judges the changed files of '
@@ -178,7 +178,7 @@ void main() {
       expect(run.exitCode, 0);
       expect(run.err, warning);
       expect(jsonDecode(run.out), containsPair('scope', 'changed'));
-      expect(run.out, isNot(contains('warning')));
+      expect(run.out, isNot(contains(warning.trim())));
     });
 
     test('gate, as the turn-end hook of an agent, warns on standard error '

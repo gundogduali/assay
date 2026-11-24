@@ -752,7 +752,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
 
     test('writes a result that matches the description of schema version '
         '1', () {
-      expect(result['schema'], 'assay.result/1');
+      expect(result['schema'], 'assay.result/2');
       expect(mismatches(result, readResultSchema()), isEmpty);
     });
 
@@ -766,6 +766,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
       expect(result['config'], {
         'optionsFile': 'analysis_options.yaml',
         'preset': 'core',
+        'packagesNotFetched': false,
         'rulesOff': <Object?>[],
         'errors': <Object?>[],
       });
@@ -789,7 +790,12 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
           'lib/suppressed_for_file.dart',
           'lib/violating.dart',
         ])
-          {'path': path, 'changed': false, 'status': 'judged'},
+          {
+            'path': path,
+            'changed': false,
+            'status': 'judged',
+            'notJudgedBecause': <String>[],
+          },
       ]);
       expect(result['compileErrors'], isEmpty);
     });
@@ -817,6 +823,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
             'null-check pattern.',
         'fingerprint': fingerprint,
         'baseline': null,
+        'inBaseline': false,
         'fixAvailable': false,
       };
       Map<String, Object?> unjustifiedSuppression(
@@ -845,6 +852,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
             'one); each suppression needs its own.',
         'fingerprint': fingerprint,
         'baseline': null,
+        'inBaseline': false,
         'fixAvailable': false,
       };
 
@@ -949,8 +957,18 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
       expect(mismatches(result, readResultSchema()), isEmpty);
       expect(result['failedBecause'], ['compile_error']);
       expect(result['files'], [
-        {'path': 'lib/broken.dart', 'changed': false, 'status': 'not_judged'},
-        {'path': 'lib/fine.dart', 'changed': false, 'status': 'judged'},
+        {
+          'path': 'lib/broken.dart',
+          'changed': false,
+          'status': 'not_judged',
+          'notJudgedBecause': ['compile_error'],
+        },
+        {
+          'path': 'lib/fine.dart',
+          'changed': false,
+          'status': 'judged',
+          'notJudgedBecause': <String>[],
+        },
       ]);
       expect(result['compileErrors'], [
         {

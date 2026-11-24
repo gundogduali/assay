@@ -37,6 +37,10 @@ sealed class ChangeSince {
   /// The results of the cross-file checks that stood at the start of the
   /// change: the message leaves them out, and the full report lists them.
   CrossFileMark get standing;
+
+  /// The options of `gate` that say this, each word as it was given: what
+  /// a person is told to run again repeats them.
+  List<String> get options;
 }
 
 /// The change since a mark of the project: what differs from the commit
@@ -75,6 +79,9 @@ final class SinceMark extends ChangeSince {
 
   @override
   CrossFileMark get standing => mark.crossFile ?? CrossFileMark.empty;
+
+  @override
+  List<String> get options => ['--since', path];
 
   @override
   ChangedFilesOrigin originIn(
@@ -184,6 +191,9 @@ final class SinceListedChanges extends ChangeSince {
   CrossFileMark get standing => mark.crossFile ?? CrossFileMark.empty;
 
   @override
+  List<String> get options => ['--since', path, '--changes', listedAt];
+
+  @override
   ChangedFilesOrigin originIn(
     Project project, {
     required GitProgram git,
@@ -246,6 +256,9 @@ final class SinceCommit extends ChangeSince {
 
   @override
   CrossFileMark get standing => CrossFileMark.empty;
+
+  @override
+  List<String> get options => ['--base', named];
 
   @override
   ChangedFilesOrigin originIn(

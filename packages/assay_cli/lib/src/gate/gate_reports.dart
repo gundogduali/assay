@@ -66,11 +66,19 @@ final class GateReports {
   /// [closing]: what a gate run adds of its own, such as its timings.
   ///
   /// Throws an [ArgumentError] when the report path is not a file in
-  /// [directory]: the gate writes nothing outside `.dart_tool/assay/`. A
-  /// file that cannot be written is a [FileSystemException].
-  void write(GateOutcome outcome, {String closing = ''}) {
+  /// [directory], unless [anywhere] says that the person chose the path:
+  /// of its own accord the gate writes nothing outside
+  /// `.dart_tool/assay/`. A file that cannot be written is a
+  /// [FileSystemException].
+  void write(
+    GateOutcome outcome, {
+    String closing = '',
+    bool anywhere = false,
+  }) {
     final path = outcome.reportPath;
-    if (p.posix.dirname(path) != directory || p.posix.normalize(path) != path) {
+    if (!anywhere &&
+        (p.posix.dirname(path) != directory ||
+            p.posix.normalize(path) != path)) {
       throw ArgumentError.value(
         path,
         'outcome.reportPath',
@@ -80,7 +88,11 @@ final class GateReports {
     final report = closing.isEmpty
         ? outcome.fullReport
         : '${outcome.fullReport}\n$closing';
-    File(p.joinAll([projectRoot, ...p.posix.split(path)]))
+    File(
+        anywhere && p.isAbsolute(path)
+            ? path
+            : p.joinAll([projectRoot, ...p.posix.split(path)]),
+      )
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(report);
   }

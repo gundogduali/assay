@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:assay/assay.dart';
-import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/printable.dart';
+import 'package:assay_cli/src/reporters/json_gate.dart';
 import 'package:assay_cli/src/reporters/json_metrics.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/asset_report.dart';
@@ -12,6 +12,7 @@ import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
+import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/version.dart';
@@ -22,7 +23,7 @@ import 'package:assay_cli/src/version.dart';
 /// It writes the result unchanged, as indented JSON, with every character
 /// that a terminal would act on as an escape of the format: whatever reads
 /// the text as JSON reads the same result. The schema is described
-/// in `lib/schema/assay_result_1.schema.json`, and a test checks what this
+/// in `lib/schema/assay_result_2.schema.json`, and a test checks what this
 /// reporter writes against that description. A field may be added within a
 /// schema version; removing one, or changing what one means, takes a new
 /// version.
@@ -31,7 +32,7 @@ final class JsonReporter implements Reporter {
   const JsonReporter();
 
   /// The name and the version of the result schema the reporter writes.
-  static const schema = 'assay.result/1';
+  static const schema = 'assay.result/2';
 
   /// The name the reporter gives the tool.
   static const toolName = 'assay';
@@ -54,10 +55,7 @@ final class JsonReporter implements Reporter {
     'failedBecause': [for (final reason in result.failedBecause) reason.key],
     'config': _configuration(result.configuration),
     'summary': _summary(result),
-    'files': [
-      for (final file in result.files)
-        {'path': file.path, 'changed': file.changed, 'status': file.status.key},
-    ],
+    'files': [for (final file in result.files) _file(file, result)],
     'compileErrors': _compileErrors(result),
     'violations': [
       for (final violation in result.violations) _violation(violation, result),
@@ -71,15 +69,12 @@ final class JsonReporter implements Reporter {
   };
 
   /// The fields that only some results have: the baseline where one was
-  /// consulted, the message and the report of the gate, the metrics of the
-  /// metric report and what the run of the cross-file checks or of the
-  /// asset checks says of itself.
+  /// consulted, what only the gate knows, the metrics of the metric report
+  /// and what the run of the cross-file checks or of the asset checks says
+  /// of itself.
   static Map<String, Object?> _ofSomeResults(AssayResult result) => {
     if (result.baseline case final baseline?) 'baseline': _baseline(baseline),
-    if (result.gate case final gate?) ...{
-      'message': {'text': gate.message.text, 'deliver': gate.message.deliver},
-      'report': {'path': gate.reportPath},
-    },
+    if (result.gate case final gate?) ...gateFieldsOf(gate),
     if (result.metrics case final metrics?) 'metrics': metricsJson(metrics),
     if (result.crossFile case final report?)
       'crossFileChecks': _crossFile(report),
@@ -116,7 +111,7 @@ final class JsonReporter implements Reporter {
     for (final error in result.compileErrors)
       {
         'file': error.file,
-        'range': _range(error.range),
+        'range': rangeJson(error.range),
         'code': error.code,
         'message': error.message,
       },
@@ -128,7 +123,7 @@ final class JsonReporter implements Reporter {
   ) => [
     for (final change
         in result.gate?.configurationChanges ?? const <ConfigurationChange>[])
-      {'key': change.key, 'before': change.before, 'after': change.after},
+      configurationChangeJson(change),
   ];
 
   static Map<String, Object?> _configuration(
@@ -136,6 +131,7 @@ final class JsonReporter implements Reporter {
   ) => {
     'optionsFile': configuration.optionsFile,
     'preset': configuration.preset,
+    'packagesNotFetched': configuration.packagesNotFetched,
     'rulesOff': configuration.rulesOff,
     'errors': [
       for (final error in configuration.errors)
@@ -156,6 +152,23 @@ final class JsonReporter implements Reporter {
         .length,
   };
 
+  /// [file], one of [result], with why it is not judged: the codes of its
+  /// compile errors, each of assay's own as it is and every other as
+  /// `compile_error`, without repeats; none for a file that is judged.
+  static Map<String, Object?> _file(ResultFile file, AssayResult result) => {
+    'path': file.path,
+    'changed': file.changed,
+    'status': file.status.key,
+    'notJudgedBecause': {
+      if (file.status == FileStatus.notJudged)
+        for (final error in result.compileErrors)
+          if (error.file == file.path)
+            CompileError.codesOfAssay.contains(error.code)
+                ? error.code
+                : 'compile_error',
+    }.toList(),
+  };
+
   /// [violation], one of [result], which says what the baseline knows of
   /// it.
   static Map<String, Object?> _violation(
@@ -169,11 +182,14 @@ final class JsonReporter implements Reporter {
       Tier.advisory => 'advisory',
     },
     'file': violation.file,
-    'range': _range(violation.range),
+    'range': rangeJson(violation.range),
     'message': violation.message,
     'howToFix': violation.howToFix,
     'fingerprint': violation.fingerprint.published,
     'baseline': result.baselineStateOf(violation)?.key,
+    'inBaseline': result.inBaseline.contains(violation.fingerprint),
+    if (result.gate case final gate?)
+      'inMark': gate.standing.contains(violation.fingerprint),
     'fixAvailable': violation.fixAvailable,
   };
 
@@ -184,10 +200,7 @@ final class JsonReporter implements Reporter {
   ) => {
     'file': recorded.file,
     'line': recorded.suppression.line,
-    'scope': switch (recorded.suppression.scope) {
-      SuppressionScope.line => 'line',
-      SuppressionScope.file => 'file',
-    },
+    'scope': suppressionScopeKey(recorded.suppression.scope),
     'codes': recorded.suppression.codes,
     'justified': recorded.suppression.isJustified,
     'new': result.isNew(recorded),
@@ -197,20 +210,6 @@ final class JsonReporter implements Reporter {
     'file': baseline.file,
     'size': baseline.size,
     'removedNow': baseline.removedNow,
-    'growth': [
-      for (final record in baseline.growth)
-        {
-          'seq': record.seq,
-          'at': growthTimeText(record.at),
-          'added': record.added,
-        },
-    ],
-  };
-
-  static Map<String, Object?> _range(ViolationRange range) => {
-    'startLine': range.startLine,
-    'startColumn': range.startColumn,
-    'endLine': range.endLine,
-    'endColumn': range.endColumn,
+    'growth': [for (final record in baseline.growth) growthRecordJson(record)],
   };
 }

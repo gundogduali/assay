@@ -154,6 +154,7 @@ void main() {
             'Make the parameter non-nullable if no caller needs to pass null.',
         'fingerprint': fingerprint.published,
         'baseline': null,
+        'inBaseline': false,
         'fixAvailable': false,
       });
     });

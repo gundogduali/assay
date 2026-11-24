@@ -120,6 +120,7 @@ lib/failing.dart                         [not judged * 2 compile errors]
         'path': 'lib/failing.dart',
         'changed': false,
         'status': 'not_judged',
+        'notJudgedBecause': ['rule_failed'],
       });
       expect(
         [
