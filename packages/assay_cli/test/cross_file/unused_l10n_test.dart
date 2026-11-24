@@ -114,7 +114,7 @@ void main() {
         'lib/l10n/app_localizations.dart',
       ]);
       expect(_baselineEntriesOf(root), added);
-    });
+    }, tags: ['slow']);
 
     test("places no result in a path that the check's own exclude "
         'covers', () async {
@@ -615,7 +615,7 @@ List<String> counts(int count, String name) => [
 
       expect(added, containsAll(['assets/translations/en.json']));
       expect(_baselineEntriesOf(root), added);
-    });
+    }, tags: ['slow']);
   });
 
   group('unused_l10n', () {
