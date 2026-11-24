@@ -38,5 +38,10 @@ package `assay_cli`, installed once per machine with
 `dart pub global activate assay_cli`. `assay init` from the project root
 writes the `include:` line for you.
 
+The setup of all of assay, with the program, the gate and the hooks of an
+agent, CI and suppressions, is in the readme of `assay_cli`. Until the
+packages are published, a project adopts a preset from a checkout of the
+repository instead, as that readme describes.
+
 The three packages `assay_lints`, `assay` and `assay_cli` are released
 together under one version number.

@@ -44,4 +44,6 @@ const timeoutSeconds = 37;
 
 The command-line program, `assay_cli`, carries this package and judges
 with the same rules outside the editor: `dart pub global activate
-assay_cli`.
+assay_cli`. Its readme is the setup of all of assay: getting started,
+`assay init`, the commands, the gate and the hooks of an agent, CI and
+suppressions.
