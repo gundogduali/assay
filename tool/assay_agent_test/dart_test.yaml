@@ -9,6 +9,7 @@
 #
 #   dart test --exclude-tags slow,end_to_end,processes
 tags:
+  slow:
   processes:
     timeout: 5m
   end_to_end:

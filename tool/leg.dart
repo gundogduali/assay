@@ -53,8 +53,13 @@ const _skipFormat = '--skip-format';
 /// The exit code of a call with an argument the script does not know.
 const _wrongUsage = 64;
 
-/// The files of the end-to-end tests of the hooks, the longest of those
-/// tests, which can run side by side.
+/// The packages whose end-to-end tests the leg runs, one after the other:
+/// the program's, and those of the agent plugin, which play sessions of
+/// Claude Code through the plugin's hooks with the program activated.
+const _endToEnd = ['packages/assay_cli', 'tool/assay_agent_test'];
+
+/// The files of the end-to-end tests of the hooks in a package, the
+/// longest of those tests, which can run side by side.
 const _filesOfTheHooks = 3;
 
 /// How many test files the end-to-end step runs at the same time: the
@@ -101,15 +106,16 @@ List<List<_Step>> _lanesOf({required bool checksFormat}) => [
       'tool/release_checks.dart',
       '--skip-provenance',
     ]),
-    _Step('run the end-to-end tests', [
-      'test',
-      '--tags',
-      'end_to_end',
-      '--reporter',
-      'expanded',
-      '--concurrency',
-      '$_endToEndConcurrency',
-    ], directory: 'packages/assay_cli'),
+    for (final package in _endToEnd)
+      _Step('run the end-to-end tests of $package', [
+        'test',
+        '--tags',
+        'end_to_end',
+        '--reporter',
+        'expanded',
+        '--concurrency',
+        '$_endToEndConcurrency',
+      ], directory: package),
   ],
 ];
 
