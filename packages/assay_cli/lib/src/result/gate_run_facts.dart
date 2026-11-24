@@ -102,6 +102,15 @@ final class GateRunFacts {
   /// verdict.
   final List<String> warnings;
 
+  /// These facts with [more] after their warnings.
+  GateRunFacts warning(Iterable<String> more) => GateRunFacts(
+    change: change,
+    crossFilePass: crossFilePass,
+    notes: notes,
+    warnings: [...warnings, ...more],
+    sinceOptions: sinceOptions,
+  );
+
   /// The options that said what the change is the change since, each word
   /// as it was given, such as `--since` and the path of a mark file; none
   /// for a change since the commit that is checked out and for the project

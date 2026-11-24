@@ -212,21 +212,39 @@ final class SinceListedChanges extends ChangeSince {
     Project project, {
     required GitProgram git,
     required Configuration configuration,
-  }) => (
-    source: ListedChangedFiles(project.root, list, mark),
-    from: inRepository
-        ? 'from the list of changes at `$listedAt`, since the mark at '
-              '`$path`, as the project was in no git repository when the '
-              'mark was taken, although it is in one now'
-        : 'from the list of changes at `$listedAt`, since the mark at '
-              '`$path`, as the project is in no git repository',
-    warning: inRepository
-        ? 'warning: the mark at `$path` was taken when the project was in '
+  }) {
+    final listed =
+        'from the list of changes at `$listedAt`, since the mark '
+        'at `$path`';
+    final repository = inRepository ? null : repositoryAbove(project.root);
+    return (
+      source: ListedChangedFiles(project.root, list, mark),
+      from: switch ((inRepository, repository)) {
+        (true, _) =>
+          '$listed, as the project was in no git repository when the mark '
+              'was taken, although it is in one now',
+        (false, null) => '$listed, as the project is in no git repository',
+        (false, final repository?) =>
+          '$listed, as git has nothing to say about the project although '
+              'there is a `.git` at `$repository`',
+      },
+      warning: switch ((inRepository, repository)) {
+        (true, _) =>
+          'warning: the mark at `$path` was taken when the project was in '
               'no git repository, so the changed files are still taken from '
               'the list of changes at `$listedAt`, and git does not check '
-              'it. A mark taken now is compared with git.'
-        : null,
-  );
+              'it. A mark taken now is compared with git.',
+        (false, null) => null,
+        // Git is not installed, or refuses a repository another user owns.
+        (false, final repository?) =>
+          'warning: there is a `.git` at `$repository`, but git has nothing '
+              'to say about this project, so the changed files are taken '
+              'from the list of changes at `$listedAt`, which does not hold '
+              'a file that a shell command wrote. Run `git status` in the '
+              'project to see why.',
+      },
+    );
+  }
 }
 
 /// The change since a commit: what differs from it. Everything before the

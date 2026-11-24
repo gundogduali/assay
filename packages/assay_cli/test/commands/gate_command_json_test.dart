@@ -250,8 +250,9 @@ void main() {
     });
 
     test('could not run where the full report cannot be written: it exits '
-        'with 3 and says why on standard error, which is how a caller '
-        'learns that nothing it can rely on was judged', () async {
+        'with 3 and says why on standard error, and the result it wrote '
+        'still says what was judged, with the failure among its warnings, so '
+        'that a caller that reads it learns of both', () async {
       final repository = await _repository();
       final root = repository.root;
       await _markIn(root);
@@ -268,6 +269,10 @@ void main() {
         unbroken(run.err),
         contains('assay could not write the full report to `lib`'),
       );
+      expect(run.result?['verdict'], 'fail');
+      expect(run.result?['warnings'], [
+        startsWith('assay could not write the full report to `lib`: '),
+      ]);
     });
   });
 

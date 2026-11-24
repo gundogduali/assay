@@ -43,7 +43,7 @@ ChangedFilesOrigin changedFilesOriginOf(
       warning: null,
     );
   }
-  throw _nothingSaysWhatChanged(_repositoryAbove(project.root));
+  throw _nothingSaysWhatChanged(repositoryAbove(project.root));
 }
 
 /// What is thrown where git has nothing to say about the project and
@@ -68,7 +68,7 @@ Exception _nothingSaysWhatChanged(String? repository) {
 /// that git should know the project, also where git does not answer: it
 /// is not installed, it refuses a repository that another user owns, or
 /// the repository ignores the directory of the project.
-String? _repositoryAbove(String root) {
+String? repositoryAbove(String root) {
   var directory = Directory(root).absolute;
   while (true) {
     final candidate = p.join(directory.path, '.git');

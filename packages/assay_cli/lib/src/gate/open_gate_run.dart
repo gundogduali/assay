@@ -113,8 +113,17 @@ final class OpenGateRun {
   /// told besides the result, and with what went wrong when the report
   /// could not be written. The report closes with the notes and the
   /// timings.
+  ///
+  /// A baseline file or a full report that could not be written is a
+  /// warning of the result as well: the run still judged, and a caller
+  /// that reads the result learns of it there, although the command ends
+  /// as one that could not run.
   GateRun reported(GateRun decided, GateRunFacts facts) {
-    final outcome = _withFacts(decided.outcome, facts);
+    final baselineFailure = decided.baselineFailure;
+    final outcome = _withFacts(
+      decided.outcome,
+      facts.warning([?baselineFailure]),
+    );
     final GateRunFacts(:notes, :warnings) = facts;
     String? reportFailure;
     try {
@@ -134,12 +143,17 @@ final class OpenGateRun {
           '${fileErrorText(exception)}.';
     }
     return GateRun(
-      outcome: outcome,
+      outcome: reportFailure == null
+          ? outcome
+          : _withFacts(
+              decided.outcome,
+              facts.warning([?baselineFailure, reportFailure]),
+            ),
       timings: decided.timings,
       notes: notes,
       warnings: warnings,
       reportFailure: reportFailure,
-      baselineFailure: decided.baselineFailure,
+      baselineFailure: baselineFailure,
     );
   }
 

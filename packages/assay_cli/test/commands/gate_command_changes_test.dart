@@ -153,6 +153,35 @@ void main() {
       );
     });
 
+    test('warns where there is a `.git` that git has nothing to say of, as '
+        'the list does not hold what a shell command wrote', () async {
+      final root = await _markedProject();
+      // A `.git` that is no repository: git looks past it and finds none.
+      Directory(p.join(root, '.git')).createSync();
+      _write(root, 'lib/clean.dart', 'int two() => 2;\n');
+      _listIn(
+        root,
+        changed: {
+          'lib/clean.dart': {'text': 'int one() => 1;\n'},
+        },
+      );
+
+      final run = await runGate(root, _sinceTheMark);
+
+      expect(run.exitCode, 0);
+      expect(run.result?['warnings'], [
+        allOf(
+          startsWith(
+            'warning: there is a `.git` at `${p.join(root, '.git')}`, but '
+            'git has nothing to say about this project, so the changed '
+            'files are taken from the list of changes at `$_list`',
+          ),
+          endsWith('Run `git status` in the project to see why.'),
+        ),
+      ]);
+      expect(unbroken(run.err), contains('there is a `.git` at'));
+    });
+
     test('finds a new suppression through what the file was before: none '
         'where it held the suppression before, by its text or by a file, '
         'and one where it did not or where that is not known', () async {
