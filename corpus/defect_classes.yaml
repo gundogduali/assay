@@ -92,6 +92,33 @@ classes:
   misleading_grouping: >-
     An expression groups otherwise than its layout suggests, so it is read
     as doing something it does not.
+  type_test_never_passes: >-
+    A type test or a cast names a type that no value of the static type can
+    have, so the test always gives the same answer or the cast always
+    throws.
+  typed_cast_of_decoded_json: >-
+    Decoded JSON is cast to a list or a map of a narrower element type than
+    decoding gives, so the cast throws at run time.
+  unencodable_json_value: >-
+    A toJson gives a value that JSON cannot encode, such as a date or a set,
+    so encoding the object throws.
+  unchecked_extension_type_cast: >-
+    A value is cast to an extension type, which checks only its
+    representation type, so the cast checks nothing that the extension type
+    adds.
+  enum_value_by_position: >-
+    An enum value is read back by its position from a stored number, so
+    reordering the enum or adding a value changes what the number means.
+  catch_all_on_closed_type: >-
+    A catch-all case of a switch on an enum or a sealed type stands in for a
+    few values, so a value added later is handled by it without a word from
+    the compiler.
+  purposeless_type_parameter: >-
+    A function or a method declares a type parameter that nothing uses, so a
+    type argument for it changes nothing.
+  type_parameter_hides_type: >-
+    A type parameter has the name of a type the file uses, so inside its
+    declaration that name means something else than it reads.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -129,3 +156,11 @@ rules:
   collection_identity_comparison: [collection_compared_by_identity]
   accessor_reads_other_field: [accessor_of_other_field]
   ambiguous_if_null_grouping: [misleading_grouping]
+  impossible_type_test: [type_test_never_passes]
+  json_cast_to_typed_collection: [typed_cast_of_decoded_json]
+  unencodable_value_in_to_json: [unencodable_json_value]
+  cast_to_extension_type: [unchecked_extension_type_cast]
+  enum_value_by_index: [enum_value_by_position]
+  catch_all_case_on_closed_type: [catch_all_on_closed_type]
+  unused_type_parameter: [purposeless_type_parameter]
+  type_parameter_shadows_type: [type_parameter_hides_type]

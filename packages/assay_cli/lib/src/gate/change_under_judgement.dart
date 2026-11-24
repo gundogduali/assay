@@ -232,7 +232,7 @@ final class ChangeUnderJudgement {
       // file, before the change as now.
       NoBeforeState() => '',
       UnreadableBeforeState() => null,
-      _ => project.rootOptionsText,
+      UnknownBeforeState() => project.rootOptionsText,
     };
     if (text == null) return null;
     return readConfiguration(
@@ -243,7 +243,7 @@ final class ChangeUnderJudgement {
       readIncluded: (address) => switch (before(address)) {
         BeforeText(:final text) => text,
         NoBeforeState() || UnreadableBeforeState() => null,
-        _ => project.optionsTextOf(address),
+        UnknownBeforeState() => project.optionsTextOf(address),
       },
       rules: rules,
     );

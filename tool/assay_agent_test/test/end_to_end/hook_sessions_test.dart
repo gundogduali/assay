@@ -512,7 +512,8 @@ void _routes(PluginRuns runs) {
         final project = await setUpHookedProject(runs);
         final id = switch (route) {
           AssayRoute.bySetting => 'found-by-setting',
-          _ => 'found-in-the-pub-cache',
+          AssayRoute.onPath ||
+          AssayRoute.inThePubCache => 'found-in-the-pub-cache',
         };
         final session = project.session(id, route: route);
 

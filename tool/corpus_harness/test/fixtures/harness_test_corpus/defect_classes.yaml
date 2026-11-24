@@ -32,6 +32,14 @@ classes:
   collection_compared_by_identity: Two collections are compared by identity, not contents.
   accessor_of_other_field: An accessor reads or writes the field of another member.
   misleading_grouping: An expression groups otherwise than it reads.
+  type_test_never_passes: A type test or cast that no value can pass.
+  typed_cast_of_decoded_json: Decoded JSON is cast to a collection of a narrower type.
+  unencodable_json_value: A toJson gives a value that JSON cannot encode.
+  unchecked_extension_type_cast: A cast to an extension type checks only its representation.
+  enum_value_by_position: An enum value is read back by its stored position.
+  catch_all_on_closed_type: A catch-all case hides the values of a closed type.
+  purposeless_type_parameter: A type parameter that nothing uses.
+  type_parameter_hides_type: A type parameter hides a type of the same name.
 rules:
   avoid_dynamic: [untyped_value]
   avoid_non_null_assertion: [forced_non_null]
@@ -66,3 +74,11 @@ rules:
   collection_identity_comparison: [collection_compared_by_identity]
   accessor_reads_other_field: [accessor_of_other_field]
   ambiguous_if_null_grouping: [misleading_grouping]
+  impossible_type_test: [type_test_never_passes]
+  json_cast_to_typed_collection: [typed_cast_of_decoded_json]
+  unencodable_value_in_to_json: [unencodable_json_value]
+  cast_to_extension_type: [unchecked_extension_type_cast]
+  enum_value_by_index: [enum_value_by_position]
+  catch_all_case_on_closed_type: [catch_all_on_closed_type]
+  unused_type_parameter: [purposeless_type_parameter]
+  type_parameter_shadows_type: [type_parameter_hides_type]

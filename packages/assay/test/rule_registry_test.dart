@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 33 rules of assay, each with its tier, the kind of '
+    test('lists the 41 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -58,6 +58,18 @@ void main() {
           ),
           (
             'assignment_as_condition',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'impossible_type_test',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'json_cast_to_typed_collection',
             Tier.blocking,
             RuleScope.dart,
             Preset.recommended,
@@ -143,7 +155,43 @@ void main() {
             Preset.recommended,
           ),
           (
+            'unencodable_value_in_to_json',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'cast_to_extension_type',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'enum_value_by_index',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
             'ambiguous_if_null_grouping',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'catch_all_case_on_closed_type',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'unused_type_parameter',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'type_parameter_shadows_type',
             Tier.advisory,
             RuleScope.dart,
             Preset.strict,
@@ -188,16 +236,16 @@ void main() {
       );
     });
 
-    test('holds 27 rules for any Dart code and 6 for code that uses '
-        'Flutter, 14 of them blocking and 19 advisory', () {
+    test('holds 35 rules for any Dart code and 6 for code that uses '
+        'Flutter, 16 of them blocking and 25 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(33));
-      expect(count((rule) => rule.scope == RuleScope.dart), 27);
+      expect(ruleRegistry.rules, hasLength(41));
+      expect(count((rule) => rule.scope == RuleScope.dart), 35);
       expect(count((rule) => rule.scope == RuleScope.flutter), 6);
-      expect(count((rule) => rule.tier == Tier.blocking), 14);
-      expect(count((rule) => rule.tier == Tier.advisory), 19);
+      expect(count((rule) => rule.tier == Tier.blocking), 16);
+      expect(count((rule) => rule.tier == Tier.advisory), 25);
     });
 
     test('gives a limit rule no limit of its own: each of the six has the '

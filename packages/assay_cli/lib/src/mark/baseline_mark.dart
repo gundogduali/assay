@@ -79,12 +79,14 @@ final class BaselineMark {
   final BeforeState before;
 
   /// [state], the entries of a mark, with this mark as their baseline mark.
-  Holder storedIn<Holder>(MarkEntries<Holder> state) =>
-      state.withEntry(entry, switch (before) {
-        BeforeText(:final text) => {'baseline': _held, 'text': text},
-        NoBeforeState() => {'baseline': _none},
-        _ => {'baseline': _unknown},
-      });
+  Holder storedIn<Holder>(MarkEntries<Holder> state) => state.withEntry(
+    entry,
+    switch (before) {
+      BeforeText(:final text) => {'baseline': _held, 'text': text},
+      NoBeforeState() => {'baseline': _none},
+      UnknownBeforeState() || UnreadableBeforeState() => {'baseline': _unknown},
+    },
+  );
 
   @override
   bool operator ==(Object other) =>

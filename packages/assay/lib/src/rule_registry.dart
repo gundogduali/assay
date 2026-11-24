@@ -10,13 +10,18 @@ import 'package:assay/src/rules/avoid_shrink_wrap_in_scrollables.dart';
 import 'package:assay/src/rules/avoid_swallowed_errors.dart';
 import 'package:assay/src/rules/avoid_unused_parameters.dart';
 import 'package:assay/src/rules/avoid_widget_returning_methods.dart';
+import 'package:assay/src/rules/cast_to_extension_type.dart';
+import 'package:assay/src/rules/catch_all_case_on_closed_type.dart';
 import 'package:assay/src/rules/collection_identity_comparison.dart';
 import 'package:assay/src/rules/constant_condition.dart';
 import 'package:assay/src/rules/dispose_owned_resources.dart';
 import 'package:assay/src/rules/duplicate_cascade_assignment.dart';
 import 'package:assay/src/rules/duplicate_map_key.dart';
 import 'package:assay/src/rules/duplicate_pattern_alternative.dart';
+import 'package:assay/src/rules/enum_value_by_index.dart';
 import 'package:assay/src/rules/identical_operands.dart';
+import 'package:assay/src/rules/impossible_type_test_rule.dart';
+import 'package:assay/src/rules/json_cast_to_typed_collection.dart';
 import 'package:assay/src/rules/max_cyclomatic_complexity.dart';
 import 'package:assay/src/rules/max_file_length.dart';
 import 'package:assay/src/rules/max_function_length.dart';
@@ -32,6 +37,9 @@ import 'package:assay/src/rules/no_trivial_assertion.dart';
 import 'package:assay/src/rules/setstate_after_await.dart';
 import 'package:assay/src/rules/suppression_requires_justification.dart';
 import 'package:assay/src/rules/test_requires_assertion.dart';
+import 'package:assay/src/rules/type_parameter_shadows_type.dart';
+import 'package:assay/src/rules/unencodable_value_in_to_json.dart';
+import 'package:assay/src/rules/unused_type_parameter.dart';
 
 /// assay's rules: the one place that lists them.
 ///
@@ -57,6 +65,8 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   IdenticalOperands(),
   DuplicateMapKey(),
   AssignmentAsCondition(),
+  ImpossibleTypeTest(),
+  JsonCastToTypedCollection(),
   AvoidLate(),
   NoCommentedOutCode(),
   AvoidUnusedParameters(),
@@ -72,7 +82,13 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   DuplicateCascadeAssignment(),
   ConstantCondition(),
   AccessorReadsOtherField(),
+  UnencodableValueInToJson(),
+  CastToExtensionType(),
+  EnumValueByIndex(),
   AmbiguousIfNullGrouping(),
+  CatchAllCaseOnClosedType(),
+  UnusedTypeParameter(),
+  TypeParameterShadowsType(),
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),

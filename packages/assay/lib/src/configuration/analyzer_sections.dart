@@ -128,7 +128,7 @@ final class AnalyzerSections {
         }
       case MergedMap(:final entries):
         entries.forEach((name, written) => _applyLint(lints, name, written));
-      case _:
+      case MergedScalar() || null:
     }
     return Map.unmodifiable(lints);
   }

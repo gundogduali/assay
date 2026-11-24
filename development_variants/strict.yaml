@@ -22,6 +22,8 @@ plugins:
       identical_operands: true
       duplicate_map_key: true
       assignment_as_condition: true
+      impossible_type_test: true
+      json_cast_to_typed_collection: true
       avoid_late: true
       no_commented_out_code: true
       avoid_unused_parameters: true
@@ -37,7 +39,13 @@ plugins:
       duplicate_cascade_assignment: true
       constant_condition: true
       accessor_reads_other_field: true
+      unencodable_value_in_to_json: true
+      cast_to_extension_type: true
+      enum_value_by_index: true
       ambiguous_if_null_grouping: true
+      catch_all_case_on_closed_type: true
+      unused_type_parameter: true
+      type_parameter_shadows_type: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true

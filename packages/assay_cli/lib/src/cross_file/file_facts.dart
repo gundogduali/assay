@@ -112,7 +112,7 @@ List<String> _addressesOf(Directive directive) => switch (directive) {
   ],
   PartDirective(:final uri) => [?uri.stringValue],
   PartOfDirective(:final uri?) => [?uri.stringValue],
-  _ => const [],
+  LibraryDirective() || PartOfDirective() => const [],
 };
 
 /// The absolute path of the file at [address], written in the file that

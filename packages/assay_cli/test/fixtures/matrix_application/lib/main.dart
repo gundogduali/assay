@@ -9,6 +9,7 @@ import 'limits.dart';
 import 'long_function.dart';
 import 'screens.dart';
 import 'search.dart';
+import 'types.dart';
 import 'values.dart';
 
 Future<void> main() async {
@@ -43,6 +44,9 @@ class App extends StatelessWidget {
       Text('${same(retries)} ${scores('a')} ${marked(true)} ${next(null)}'),
       Text('${unchanged([], [])} ${allowed(true)} ${known('a')}'),
       Text('${deepened(Box()).depth}'),
+      Text('${isName(1)} ${tagsOf('[]')} ${inMeters(1)} ${stageOf(0)}'),
+      Text('${labelOfStage(Stage.open)} ${shown<int>(1)} ${Shelf<int>()}'),
+      Text('${Order(Stage.open, DateTime(retries)).toJson()}'),
       const Search(),
       const Deep(),
       const Rows(),
