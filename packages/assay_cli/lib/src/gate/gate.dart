@@ -13,11 +13,11 @@ import 'package:assay_cli/src/gate/judged_change.dart';
 import 'package:assay_cli/src/gate/observed_session.dart';
 import 'package:assay_cli/src/gate/open_gate_run.dart';
 import 'package:assay_cli/src/gate/turn_end_answer.dart';
-import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
+import 'package:assay_cli/src/session/cross_file_mark.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 
@@ -142,8 +142,10 @@ final class Gate {
   /// their before-state. The baseline is checked for growth. The
   /// cross-file checks run on the whole project where the change holds a
   /// file they read (see [ChangeUnderJudgement]), and their results pass
-  /// through the baseline: they and the files the change did not touch that
-  /// do not compile are whole-project results, which fail nothing. Then the
+  /// through the baseline and past the cross-file mark of the session, which
+  /// takes out of the message those that stood when the session was first
+  /// observed: they and the files the change did not touch that do not
+  /// compile are whole-project results, which fail nothing. Then the
   /// gate decides and writes the full report. With no changed file to
   /// judge neither engine is run, and the gate passes unless the baseline
   /// grew.
@@ -180,7 +182,8 @@ final class Gate {
   /// [toAgent] says that the run is the turn-end hook of the agent of the
   /// session, which is handed the message of this run. Only then is the
   /// session observed here as by the other hooks, so that a session the
-  /// gate sees first is first observed now; and only then is the session's
+  /// gate sees first is first observed now, with its cross-file mark taken
+  /// by a pass of its own before the judgement; and only then is the session's
   /// record of what was delivered brought up to date, by the
   /// [GateRun.recordAnswered] of the run, which the hook calls once its
   /// answer is written. Only then, too, does
@@ -217,7 +220,7 @@ final class Gate {
     bool toAgent = false,
   }) async {
     final run = OpenGateRun(project);
-    final judgedSession = _observed(project, session, toAgent: toAgent);
+    final judgedSession = await _observed(project, session, toAgent: toAgent);
     final judged = await _judgedChange(run, judgedSession);
     final decided = _decided(run, judgedSession, judged);
     if (!toAgent || judgedSession == null) return decided;
@@ -238,22 +241,21 @@ final class Gate {
   ///
   /// Throws an [UnknownSession] when a run by hand is given a [session]
   /// that was never observed.
-  ObservedSession? _observed(
+  Future<ObservedSession?> _observed(
     Project project,
     String? session, {
     required bool toAgent,
-  }) {
+  }) async {
     final judged = session ?? mostRecentlyObservedSession(project.root);
     if (judged == null) return null;
     final observation = toAgent
-        ? observeSession(
+        ? await observeSessionWithCrossFileMark(
             projectRoot: project.root,
             session: judged,
             by: SessionObserver.turnEnd,
-            means: ObservationMeans(
-              configurationMark: () => ConfigurationMark.taken(project, rules),
-              isSource: () =>
-                  project.sourceUnder(project.readConfiguration(rules)),
+            means: ObservedSession.meansAtTurnEnd(
+              project,
+              rules,
               now: now,
               git: git,
             ),
@@ -337,6 +339,9 @@ final class Gate {
     final project = run.project;
     final changes = judged.changes;
     final changedFiles = {...?changes?.judged, ...?changes?.couldNotBeJudged};
+    final state = session == null
+        ? null
+        : SessionStore(project.root).read(session.id);
     final input = GateInput(
       scope: ResultScope.changed,
       analysis: judged.analysis,
@@ -350,9 +355,8 @@ final class Gate {
       configurationChanges: judged.configurationChanges,
       baseline: judged.consulted?.forTheDecision,
       wholeProject: judged.engines.wholeProject?.resultsBeside(changedFiles),
-      delivered: session == null
-          ? null
-          : DeliveredRecord.of(SessionStore(project.root).read(session.id)),
+      delivered: state == null ? null : DeliveredRecord.of(state),
+      standing: state == null ? null : CrossFileMark.of(state),
     );
     final decided = run.decided(
       judged.engines,

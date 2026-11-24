@@ -29,6 +29,7 @@ final class InputParts {
     this.configurationErrors = const [],
     this.packagesNotFetched = false,
     this.delivered,
+    this.standing,
   });
 
   /// What the gate judges.
@@ -61,6 +62,9 @@ final class InputParts {
   /// What earlier gate runs of the session delivered.
   final DeliveredRecord? delivered;
 
+  /// The cross-file mark of the session.
+  final CrossFileMark? standing;
+
   /// The input of a gate decision with these parts, and nothing else.
   GateInput get input => GateInput(
     scope: scope,
@@ -81,6 +85,7 @@ final class InputParts {
     configurationErrors: configurationErrors,
     packagesNotFetched: packagesNotFetched,
     delivered: delivered ?? DeliveredRecord.empty,
+    standing: standing,
     reportPath: reportPath,
   );
 }

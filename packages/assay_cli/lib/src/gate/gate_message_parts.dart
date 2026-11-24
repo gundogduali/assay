@@ -6,12 +6,13 @@ import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
+import 'package:assay_cli/src/session/cross_file_mark.dart';
 
 /// What a message of the gate is composed from: what the gate judged and
 /// what it decided.
 final class GateMessageParts {
   /// Creates the parts of one message.
-  const GateMessageParts({
+  GateMessageParts({
     required this.scope,
     required this.failedBecause,
     required this.configurationErrors,
@@ -25,7 +26,8 @@ final class GateMessageParts {
     required this.configurationChanges,
     required this.reportPath,
     this.packagesNotFetched = false,
-  });
+    CrossFileMark? standing,
+  }) : standing = standing ?? CrossFileMark.empty;
 
   /// What the gate judged: the changed files or the project.
   final ResultScope scope;
@@ -53,6 +55,10 @@ final class GateMessageParts {
 
   /// The fingerprints of the violations that the baseline knows.
   final Set<Fingerprint> inBaseline;
+
+  /// The results of the cross-file checks that stood when the session was
+  /// first observed, which the message at turn end does not say.
+  final CrossFileMark standing;
 
   /// The entries the change added to the baseline.
   final List<BaselineGrowthEntry> baselineGrowth;
@@ -122,12 +128,15 @@ final class MessageSelection {
       .where((violation) => violation.tier == Tier.advisory)
       .toList();
 
-  /// The results of the cross-file checks that the message says.
+  /// The results of the cross-file checks that the message says: at turn
+  /// end only those that did not stand when the session was first
+  /// observed.
   late final List<ResultViolation> crossFile = parts.violations
       .where(
         (violation) =>
             violation.source == ViolationSource.crossFile &&
-            !_isKnown(violation),
+            !_isKnown(violation) &&
+            !(atTurnEnd && parts.standing.contains(violation.fingerprint)),
       )
       .toList();
 

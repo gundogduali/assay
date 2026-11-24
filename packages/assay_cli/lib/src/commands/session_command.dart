@@ -3,6 +3,7 @@ import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/gate/whole_project_pass.dart';
 import 'package:assay_cli/src/ledger/configuration_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/session/hook_log.dart';
@@ -36,7 +37,9 @@ final class SessionCommand extends Command<int> {
 /// base is fixed before the session does anything, so that whatever the
 /// agent commits in the session is part of the change the gate judges, and
 /// the marks are taken, of the baseline and of the configuration, so that
-/// what the session changes in either is found.
+/// what the session changes in either is found; and so is the cross-file
+/// mark, the results of the cross-file checks that stand, so that the gate
+/// hands over only the dead code the session leaves behind.
 ///
 /// A session the per-session store holds is left as it is, which is how a
 /// session that is resumed keeps its session base.
@@ -47,7 +50,9 @@ final class SessionCommand extends Command<int> {
 /// runs once in a session and holds nobody up; the hook after an edit and
 /// the gate remove nothing. See [keepHouse].
 ///
-/// It analyses nothing and prints nothing, and once it is started as it is
+/// It analyses nothing but the whole project once, with the cross-file
+/// checks in assay's own engine for the cross-file mark, where the session
+/// is not observed yet; it prints nothing, and once it is started as it is
 /// meant to be it always ends with the exit code 0: on malformed input it
 /// observes nothing, and a failure of its own goes to the [HookLog]. It
 /// reads the options files of the project for the configuration mark, and
@@ -76,7 +81,8 @@ final class _StartCommand extends Command<int> {
   String get description =>
       'Observes the session of an agent that starts, and fixes its session '
       'base. It is the hook at session start: it reads the hook input from '
-      'standard input, analyses nothing, prints nothing and exits with 0.';
+      'standard input, runs the cross-file checks once for what stands '
+      'before the session, prints nothing and exits with 0.';
 
   @override
   void printUsage() => _environment.out.writeln(usage);
@@ -93,7 +99,7 @@ final class _StartCommand extends Command<int> {
     final log = HookLog(_environment.workingDirectory, now: _environment.now);
     final project = Project(_environment.workingDirectory);
     try {
-      _observe(
+      await _observe(
         adapter.readSessionStart(await _environment.readInput()),
         project,
         log,
@@ -112,8 +118,12 @@ final class _StartCommand extends Command<int> {
   /// Observes the session of [project] that [start] names, and keeps
   /// house among the sessions of the project. What it has to say goes to
   /// [log].
-  void _observe(SessionStart start, Project project, HookLog log) {
-    observeSession(
+  Future<void> _observe(
+    SessionStart start,
+    Project project,
+    HookLog log,
+  ) async {
+    await observeSessionWithCrossFileMark(
       projectRoot: _environment.workingDirectory,
       session: start.session,
       by: start.opens
@@ -122,6 +132,8 @@ final class _StartCommand extends Command<int> {
       means: ObservationMeans(
         configurationMark: () =>
             ConfigurationMark.taken(project, _environment.rules),
+        takeCrossFileMark: () =>
+            WholeProjectPass.standingIn(project, _environment.rules),
         isSource: () =>
             project.sourceUnder(project.readConfiguration(_environment.rules)),
         now: _environment.now,

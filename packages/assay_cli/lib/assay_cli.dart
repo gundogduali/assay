@@ -101,6 +101,7 @@ export 'src/second_engine/process_tree.dart';
 export 'src/second_engine/program_runner.dart';
 export 'src/second_engine/second_engine.dart';
 export 'src/second_engine/second_engine_outcome.dart';
+export 'src/session/cross_file_mark.dart';
 export 'src/session/hook_log.dart';
 export 'src/session/housekeeping.dart';
 export 'src/session/ignored_files.dart';

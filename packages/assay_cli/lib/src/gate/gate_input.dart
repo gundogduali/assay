@@ -7,6 +7,7 @@ import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
+import 'package:assay_cli/src/session/cross_file_mark.dart';
 import 'package:meta/meta.dart';
 
 /// What the baseline says about a judgement of the gate.
@@ -80,13 +81,15 @@ final class GateInput {
     Iterable<ResultConfigurationError> configurationErrors = const [],
     this.packagesNotFetched = false,
     DeliveredRecord? delivered,
+    CrossFileMark? standing,
   }) : scope = _ofTheGate(scope),
        changedFiles = Set.unmodifiable(changedFiles),
        newSuppressions = List.unmodifiable(newSuppressions),
        configurationChanges = List.unmodifiable(configurationChanges),
        wholeProject = wholeProject ?? WholeProjectResults.none,
        configurationErrors = List.unmodifiable(configurationErrors),
-       delivered = delivered ?? DeliveredRecord.empty;
+       delivered = delivered ?? DeliveredRecord.empty,
+       standing = standing ?? CrossFileMark.empty;
 
   /// [scope], which is one the gate judges: the changed files or the
   /// project.
@@ -147,4 +150,10 @@ final class GateInput {
 
   /// The session's record of what earlier gate runs delivered.
   final DeliveredRecord delivered;
+
+  /// The cross-file mark of the session: the results of the cross-file
+  /// checks that stood when it was first observed, which the message at
+  /// turn end leaves out, and the full report lists. Not read in the
+  /// project judgement.
+  final CrossFileMark standing;
 }

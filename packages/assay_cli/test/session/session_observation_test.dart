@@ -251,6 +251,80 @@ void main() {
     });
   });
 
+  group('observing a session with its cross-file mark', () {
+    final standing = CrossFileMark(['a' * 64, 'b' * 64]);
+
+    Future<SessionObservation> observeMarked(
+      String root,
+      DateTime at, {
+      required void Function() onTaken,
+    }) => observeSessionWithCrossFileMark(
+      projectRoot: root,
+      session: 'session-1',
+      by: SessionObserver.afterEdit,
+      means: ObservationMeans(
+        configurationMark: markOf(root),
+        takeCrossFileMark: () async {
+          onTaken();
+          return standing;
+        },
+        now: () => at,
+        git: hermeticGit,
+      ),
+    );
+
+    test('takes the mark where it observes the session first, and records '
+        'it in the same write as the rest', () async {
+      final root = temporaryDirectory();
+      var taken = 0;
+
+      final observation = await observeMarked(
+        root,
+        _first,
+        onTaken: () => taken++,
+      );
+
+      final state = SessionStore(root).read('session-1');
+      expect(taken, 1);
+      expect(SessionObservation.of(state), observation);
+      expect(observation.firstObservedBy, SessionObserver.afterEdit);
+      expect(CrossFileMark.of(state), standing);
+      expect(state[CrossFileMark.entry], ['a' * 64, 'b' * 64]);
+    });
+
+    test('takes no mark, and changes nothing, where the session was observed '
+        'already', () async {
+      final root = temporaryDirectory();
+      final first = _observe(root, 'session-1', _first);
+      var taken = 0;
+
+      final again = await observeMarked(root, _later, onTaken: () => taken++);
+
+      expect(taken, 0);
+      expect(again, first);
+      expect(
+        CrossFileMark.of(SessionStore(root).read('session-1')),
+        CrossFileMark.empty,
+      );
+    });
+
+    test('is a mark of nothing in a state that holds none, and no mark in '
+        'one whose entry is no list of fingerprints', () {
+      final store = SessionStore(temporaryDirectory())
+        ..update('none', (state) => state)
+        ..update(
+          'broken',
+          (state) => state.withEntry(CrossFileMark.entry, 'a fingerprint'),
+        );
+
+      expect(CrossFileMark.of(store.read('none')), CrossFileMark.empty);
+      expect(
+        () => CrossFileMark.of(store.read('broken')),
+        throwsA(isA<SessionStoreException>()),
+      );
+    });
+  });
+
   group('a session that was never observed', () {
     test('has no observation and no recorded session base', () {
       final repository = ThrowawayRepository.create()..commit();

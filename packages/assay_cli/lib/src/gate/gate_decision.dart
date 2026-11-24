@@ -132,6 +132,7 @@ GateMessageParts _partsOf(GateInput input, _Judged judged) {
     newSuppressions: input.newSuppressions,
     configurationChanges: input.configurationChanges,
     reportPath: input.reportPath,
+    standing: input.standing,
   );
 }
 

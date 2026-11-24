@@ -8,6 +8,8 @@ import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_file.dart';
+import 'package:assay_cli/src/result/result_violation.dart';
+import 'package:assay_cli/src/session/cross_file_mark.dart';
 
 /// The cross-file checks as the gate and the baseline commands run them:
 /// on the whole project, once in a run, through assay's own engine.
@@ -31,6 +33,30 @@ final class WholeProjectPass {
   static bool runsUnder(Configuration configuration) => crossFileAnalyses.any(
     (analysis) => configuration.crossFileCheck(analysis.check).enabled.value,
   );
+
+  /// The cross-file mark of a session that is first observed now in
+  /// [project]: the results of the cross-file checks that stand, under the
+  /// configuration as it is now, with [rules]. They are found by a pass of
+  /// their own through assay's own engine; the standard analysis command
+  /// does not run.
+  ///
+  /// The mark is empty where no check runs: under a configuration that
+  /// switches every one of them off or is in error, and where the pass
+  /// throws. Nothing then stood, as far as the gate knows, and what the
+  /// checks find later is handed over.
+  static Future<CrossFileMark> standingIn(
+    Project project,
+    RuleRegistry rules,
+  ) async {
+    final configuration = project.readConfiguration(rules);
+    if (!runsUnder(configuration)) return CrossFileMark.empty;
+    final standing = await run(Engine(rules: rules), project, configuration);
+    return CrossFileMark.ofResults([
+      for (final violation
+          in standing.result?.violations ?? const <ResultViolation>[])
+        violation.fingerprint,
+    ]);
+  }
 
   /// Runs the cross-file checks on [project] under [configuration] through
   /// [engine], and gives what they found and how long that took.

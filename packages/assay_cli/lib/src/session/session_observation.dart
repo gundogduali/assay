@@ -3,6 +3,7 @@ import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/ledger/baseline_mark.dart';
 import 'package:assay_cli/src/ledger/configuration_mark.dart';
+import 'package:assay_cli/src/session/cross_file_mark.dart';
 import 'package:assay_cli/src/session/ignored_files.dart';
 import 'package:assay_cli/src/session/session_base.dart';
 import 'package:assay_cli/src/session/session_store.dart';
@@ -35,22 +36,45 @@ enum SessionObserver {
 }
 
 /// What the first observation of a session is taken with: how the
-/// configuration mark of the project is taken, which files are source of
-/// the project, the clock, how git is run, and who is told of a baseline
-/// file that cannot be read.
+/// configuration mark of the project is taken, the cross-file mark, which
+/// files are source of the project, the clock, how git is run, and who is
+/// told of a baseline file that cannot be read.
 @immutable
 final class ObservationMeans {
   /// Creates the means of an observation. Unless given, [now] is the clock
   /// of the machine, [git] is the git on the path, every file counts as
-  /// source of the project, and nobody is told of a baseline file that
-  /// cannot be read.
+  /// source of the project, nobody is told of a baseline file that cannot
+  /// be read, and the observation takes no cross-file mark.
   const ObservationMeans({
     required this.configurationMark,
+    this.takeCrossFileMark,
+    this.crossFileMark,
     this.isSource,
     this.now = DateTime.now,
     this.git = const GitProgram(),
     this.onUnreadableBaseline,
   });
+
+  /// These means with [mark] as the cross-file mark.
+  ObservationMeans withCrossFileMark(CrossFileMark mark) => ObservationMeans(
+    configurationMark: configurationMark,
+    takeCrossFileMark: takeCrossFileMark,
+    crossFileMark: mark,
+    isSource: isSource,
+    now: now,
+    git: git,
+    onUnreadableBaseline: onUnreadableBaseline,
+  );
+
+  /// Takes the cross-file mark of the project: the results of the
+  /// cross-file checks that stand now. [observeSessionWithCrossFileMark]
+  /// asks it, only where it finds the session not observed yet, and
+  /// [observeSession] never does. Without it no cross-file mark is taken.
+  final Future<CrossFileMark> Function()? takeCrossFileMark;
+
+  /// The cross-file mark of the session, already taken, which
+  /// [observeSession] records; `null` where it records none.
+  final CrossFileMark? crossFileMark;
 
   /// Takes the configuration mark of the project, from its options files
   /// as they are now. It is asked only by a call that finds the session not
@@ -88,7 +112,8 @@ final class ObservationMeans {
 /// mark and the configuration mark of the session ledger and, where the
 /// project is in a git repository, the session base, which is the commit
 /// that is checked out, and the Dart files that git ignores at that
-/// moment. All of it is recorded once, in one write. A later call
+/// moment, and the cross-file mark where [means] holds one. All of it is
+/// recorded once, in one write. A later call
 /// writes nothing and returns what the first one recorded, whatever has
 /// been committed since and whichever hook calls; and of commands that
 /// observe a session at the same time, one records the moment and the
@@ -126,15 +151,47 @@ SessionObservation observeSession({
     onUnreadable: means.onUnreadableBaseline,
   );
   final configuration = means.configurationMark();
+  final standing = means.crossFileMark;
   // Another command can have observed the session since it was read; the
   // state inside the write is the one that counts.
-  final state = store.update(
-    session,
-    (state) => SessionObservation.of(state) == null
-        ? configuration.storedIn(mark.storedIn(observation._storedIn(state)))
-        : state,
-  );
+  final state = store.update(session, (state) {
+    if (SessionObservation.of(state) != null) return state;
+    final marked = configuration.storedIn(
+      mark.storedIn(observation._storedIn(state)),
+    );
+    return standing?.storedIn(marked) ?? marked;
+  });
   return SessionObservation.of(state) ?? observation;
+}
+
+/// Observes the session [session] of the project at [projectRoot] as
+/// [observeSession] does, and where this call is the one that first
+/// observes it, with the cross-file mark that the
+/// [ObservationMeans.takeCrossFileMark] of [means] takes, in the same write: the results of the cross-file checks that stand at that
+/// moment. A session that was observed already is returned as it is, and
+/// no mark is taken.
+///
+/// It is what the hooks of an agent call, the hook at session start, the
+/// hook after an edit and the gate at turn end, so that whichever sees the
+/// session first takes the mark. Taking it runs the cross-file checks on
+/// the whole project, once in a session.
+///
+/// Throws what [observeSession] throws.
+Future<SessionObservation> observeSessionWithCrossFileMark({
+  required String projectRoot,
+  required String session,
+  required SessionObserver by,
+  required ObservationMeans means,
+}) async {
+  final seen = SessionObservation.of(SessionStore(projectRoot).read(session));
+  final take = means.takeCrossFileMark;
+  if (seen != null) return seen;
+  return observeSession(
+    projectRoot: projectRoot,
+    session: session,
+    by: by,
+    means: take == null ? means : means.withCrossFileMark(await take()),
+  );
 }
 
 /// The identifiers of the sessions of the project at the directory
