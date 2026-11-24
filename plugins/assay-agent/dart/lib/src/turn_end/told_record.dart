@@ -56,7 +56,8 @@ final class ToldRecord {
   final int afterEditFailures;
 
   /// Whether the person was told that the program assay could not be
-  /// started.
+  /// used: that it could not be started, was not found, or does not write
+  /// the result schema the plugin reads.
   final bool assayMissing;
 
   /// [state], the state of a session in the per-session store, with this

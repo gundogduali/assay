@@ -1,0 +1,168 @@
+@TestOn('!windows')
+library;
+
+import 'dart:io';
+
+import 'package:assay_agent/assay_agent.dart';
+import 'package:test/test.dart';
+
+import '../support/files.dart';
+
+const _session = 'session-1';
+
+/// A program in a temporary directory that stands for assay: it runs
+/// [body], a shell script, with the arguments it is given.
+String _program(String body) {
+  final program = joinPath([temporaryDirectory(), 'assay']);
+  File(program).writeAsStringSync('#!/bin/sh\n$body\n');
+  Process.runSync('chmod', ['+x', program]);
+  return program;
+}
+
+/// A program that answers `version --json` with [json].
+String _saying(String json) => _program("echo '$json'");
+
+void main() {
+  group('the check of the program assay', () {
+    test('runs `version --json` after the arguments it is given, and takes '
+        'a program that writes the result schema the plugin reads', () async {
+      final program = _program(
+        r'echo "{\"version\":\"1.2.3\",\"args\":\"$*\",'
+        r'\"resultSchemas\":[\"assay.result/2\"],\"markSchemas\":[]}"',
+      );
+
+      final check = await checkAssay([program, 'before']);
+
+      expect(check, isA<UsableAssay>());
+      expect((check as UsableAssay).version, '1.2.3');
+      expect(check.command, [program, 'before']);
+    });
+
+    test('does not take a program that writes other result schemas, and '
+        'says which it writes and which the plugin reads', () async {
+      final program = _saying(
+        '{"version":"9.0.0","resultSchemas":["assay.result/3"],'
+        '"markSchemas":[]}',
+      );
+
+      final check = await checkAssay([program]);
+
+      expect(
+        check,
+        isA<UnusableAssay>().having(
+          (it) => it.reason,
+          'reason',
+          'assay 9.0.0 writes the result schemas `assay.result/3`, and the '
+              'agent plugin reads `assay.result/2`.',
+        ),
+      );
+    });
+
+    test('does not take a program that does not say which schemas it '
+        'writes: one that refuses `version --json`, as an older assay does, '
+        'and one that writes something else', () async {
+      final refuses = _program('echo "Could not find an option" >&2; exit 64');
+      final other = _saying('assay 0.0.1');
+
+      final refused = await checkAssay([refuses]);
+      final otherwise = await checkAssay([other]);
+
+      expect(
+        refused,
+        isA<UnusableAssay>().having(
+          (it) => it.reason,
+          'reason',
+          allOf(
+            contains('ended with exit code 64'),
+            contains('assay.result/2'),
+          ),
+        ),
+      );
+      expect(
+        otherwise,
+        isA<UnusableAssay>().having(
+          (it) => it.reason,
+          'reason',
+          contains('wrote no object that names the result schemas'),
+        ),
+      );
+    });
+
+    test('says that a program that cannot be started could not be', () async {
+      final check = await checkAssay([
+        joinPath([temporaryDirectory(), 'missing']),
+      ]);
+
+      expect(
+        check,
+        isA<AssayNotStartable>().having(
+          (it) => it.reason,
+          'reason',
+          contains('could not be started'),
+        ),
+      );
+    });
+  });
+
+  group('the check of the program assay in a session', () {
+    test('is made once and kept in the per-session store, and made again '
+        'for another command', () async {
+      final root = temporaryDirectory();
+      var checks = 0;
+      Future<AssayCheck> check(List<String> command) async {
+        checks++;
+        return UsableAssay(command, version: '1.0.0');
+      }
+
+      final first = await checkAssayOnce(
+        projectRoot: root,
+        session: _session,
+        command: ['assay'],
+        check: check,
+      );
+      final second = await checkAssayOnce(
+        projectRoot: root,
+        session: _session,
+        command: ['assay'],
+        check: check,
+      );
+      await checkAssayOnce(
+        projectRoot: root,
+        session: _session,
+        command: ['dart', 'assay.dill'],
+        check: check,
+      );
+
+      expect(checks, 2);
+      expect((first as UsableAssay).version, '1.0.0');
+      expect((second as UsableAssay).version, '1.0.0');
+      expect(SessionStore(root).read(_session)['assay'], {
+        'command': ['dart', 'assay.dill'],
+        'version': '1.0.0',
+      });
+    });
+
+    test('keeps a program that cannot be used, and not one that could not '
+        'be started', () async {
+      final root = temporaryDirectory();
+      final checks = <String>[];
+      Future<AssayCheck> check(List<String> command) async {
+        checks.add(command.single);
+        return command.single == 'old'
+            ? const UnusableAssay('too old')
+            : const AssayNotStartable('gone');
+      }
+
+      for (final command in ['old', 'old', 'gone', 'gone']) {
+        await checkAssayOnce(
+          projectRoot: root,
+          session: _session,
+          command: [command],
+          check: check,
+        );
+      }
+
+      expect(checks, ['old', 'gone', 'gone']);
+    });
+  });
+}

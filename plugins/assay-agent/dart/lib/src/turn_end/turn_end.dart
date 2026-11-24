@@ -77,7 +77,7 @@ final class TurnEnd {
       return await _judged(ObservedSession(session, observation));
     } on MarkFailure catch (failure) {
       return failure.assayMissing
-          ? _assayMissing(session, failure.message)
+          ? answerWithoutAssay(session, assayMissingNotice(failure.message))
           : _couldNotRun(failure.message);
     } on Object catch (error) {
       return _couldNotRun('$error');
@@ -109,7 +109,10 @@ final class TurnEnd {
       ),
     );
     return switch (outcome) {
-      AssayNotStarted(:final reason) => _assayMissing(session.id, reason),
+      AssayNotStarted(:final reason) => answerWithoutAssay(
+        session.id,
+        assayMissingNotice(reason),
+      ),
       GateEnded(:final signal) => TurnEndAnswer(
         TurnEndKind.ended,
         endedBy: signal,
@@ -218,23 +221,38 @@ final class TurnEnd {
     ],
   );
 
-  /// The answer where the program assay could not be started, for
-  /// [reason]: the person of [session] is told once in the session, and
-  /// the agent is let go every time.
-  TurnEndAnswer _assayMissing(String session, String reason) {
-    final store = SessionStore(projectRoot);
-    bool toldBefore;
-    try {
-      toldBefore = ToldRecord.of(store.read(session)).assayMissing;
-    } on SessionStoreException {
-      toldBefore = false;
-    }
-    if (toldBefore) return TurnEndAnswer(TurnEndKind.couldNotRun);
-    return TurnEndAnswer(
-      TurnEndKind.couldNotRun,
-      toPerson: [assayMissingNotice(reason)],
-      record: () =>
-          store.update(session, const ToldRecord(assayMissing: true).storedIn),
-    );
+  /// The answer where the program assay cannot be used, as [notice]
+  /// tells the person: see [turnEndWithoutAssay].
+  TurnEndAnswer answerWithoutAssay(String session, String notice) =>
+      turnEndWithoutAssay(
+        projectRoot: projectRoot,
+        session: session,
+        notice: notice,
+      );
+}
+
+/// The answer to the turn end of [session] in the project at
+/// [projectRoot] where the program assay cannot be used, as [notice] tells
+/// the person: it could not be started, is not found, or does not write
+/// the result schema the plugin reads. The person is told once in the
+/// session, and the agent is let go every time.
+TurnEndAnswer turnEndWithoutAssay({
+  required String projectRoot,
+  required String session,
+  required String notice,
+}) {
+  final store = SessionStore(projectRoot);
+  bool toldBefore;
+  try {
+    toldBefore = ToldRecord.of(store.read(session)).assayMissing;
+  } on SessionStoreException {
+    toldBefore = false;
   }
+  if (toldBefore) return TurnEndAnswer(TurnEndKind.couldNotRun);
+  return TurnEndAnswer(
+    TurnEndKind.couldNotRun,
+    toPerson: [notice],
+    record: () =>
+        store.update(session, const ToldRecord(assayMissing: true).storedIn),
+  );
 }

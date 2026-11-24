@@ -223,6 +223,46 @@ void main() {
     });
   });
 
+  group('the turn end of a session whose mark was taken in no repository', () {
+    test('still hands the list of changes from the session ledger once the '
+        'project is in a repository, as git has no commit that stands for '
+        'the mark', () async {
+      final root = temporaryDirectory();
+      final means = ObservationMeans(
+        marker: _NoRepositoryMarker(),
+        now: () => _started,
+      );
+      writeFile(root, 'lib/a.dart', 'int a() => 1;\n');
+      await recordFileTouch(
+        projectRoot: root,
+        touch: const FileTouch(
+          session: _session,
+          file: 'lib/a.dart',
+          change: FileWritten(existedBefore: false),
+        ),
+        means: means,
+      );
+      final init = Process.runSync('git', ['init', '-q', root]);
+      expect(init.exitCode, 0, reason: '${init.stderr}');
+      final gate = FakeGate.finding(_passesWithNews);
+
+      await _turnEnd(
+        root,
+        gate,
+        marker: _NoRepositoryMarker(),
+      ).answer(_session);
+
+      expect(gate.requests.single.changes, {
+        'changed': [
+          {
+            'path': 'lib/a.dart',
+            'before': {'absent': true},
+          },
+        ],
+      });
+    });
+  });
+
   group('the turn end where the gate could not run', () {
     Future<void> expectCouldNotRun(GateOutcome outcome, Matcher reason) async {
       final root = await _projectWithSession();

@@ -5,9 +5,17 @@
 /// agent and the notices to the person that it composes from it; and the
 /// turn end, which runs `assay gate` on the change of a session and says
 /// whether the agent is held, what it is handed and what the person is
-/// told.
+/// told; the agent adapter of Claude Code, which reads the inputs of its
+/// hooks and gives the answers their form; and how the program assay is
+/// found and checked.
 library;
 
+export 'src/agent/agent_adapter.dart';
+export 'src/agent/agent_hooks.dart';
+export 'src/assay_program/assay_location.dart';
+export 'src/assay_program/assay_version.dart';
+export 'src/assay_program/command_line.dart';
+export 'src/claude_code/claude_code_adapter.dart';
 export 'src/ledger/file_touch.dart';
 export 'src/ledger/ledger_record.dart';
 export 'src/ledger/session_ledger.dart';

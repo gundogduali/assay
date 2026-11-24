@@ -153,4 +153,32 @@ void main() {
     );
     expect(blocked.toAgent, isNot(contains('lib/shell.dart\n  1:35')));
   });
+
+  test('first observed in no repository, and in one once git init ran: '
+      'judges the files the session ledger names still, and warns', () async {
+    final root = _project();
+    final turnEnd = await turnEndOf(root);
+    _commitAll(root);
+    writeFile(root, 'lib/added.dart', _assertion);
+    await recordFileTouch(
+      projectRoot: root,
+      touch: const FileTouch(
+        session: _session,
+        file: 'lib/added.dart',
+        change: FileWritten(existedBefore: false),
+      ),
+      means: ObservationMeans(marker: AssayMarker(await assay())),
+    );
+
+    final blocked = await answered(turnEnd);
+
+    expect(blocked.kind, TurnEndKind.block, reason: '${blocked.toPerson}');
+    expect(
+      blocked.toAgent,
+      contains('Blocking violations (1)\nlib/added.dart'),
+    );
+    expect(blocked.warnings, [
+      contains('was taken when the project was in no git repository'),
+    ]);
+  });
 }

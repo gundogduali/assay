@@ -1,0 +1,73 @@
+import 'package:assay_agent/src/ledger/file_touch.dart';
+import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
+
+/// The agent adapter of one AI coding agent: the translator between the
+/// hook protocol of that agent and the plugin's own agent-neutral forms.
+///
+/// It translates in both directions and does nothing else: the input of
+/// the agent's hook at session start becomes a [SessionStart], the input
+/// of its hook after an edit becomes a [FileTouch], the input of its
+/// turn-end hook becomes the session whose turn ends, and the answer of
+/// the turn end becomes a [HookAnswer]. It reads no file and judges
+/// nothing, and the rest of the plugin knows nothing of the protocol.
+abstract interface class AgentAdapter {
+  /// What [input], the input of the agent's hook at session start, says.
+  ///
+  /// Throws a [FormatException] when [input] is not such an input.
+  SessionStart readSessionStart(String input);
+
+  /// The identifier of the session whose turn ends, as [input], the input
+  /// of the agent's turn-end hook, names it.
+  ///
+  /// Throws a [FormatException] when [input] is not such an input.
+  String readTurnEnd(String input);
+
+  /// The touch of a file that [input] tells of, the input of the agent's
+  /// hook after an edit; `null` when the input tells of nothing that
+  /// writes a file.
+  ///
+  /// Throws a [FormatException] when [input] is not such an input.
+  FileTouch? readFileTouch(String input);
+
+  /// The answer to the agent for [answer], the answer of the turn end:
+  /// whether the agent may stop, what it is handed, and what the person
+  /// is shown.
+  HookAnswer answerTo(TurnEndAnswer answer);
+}
+
+/// What the input of an agent's hook at session start says: which session
+/// starts, and whether it opens.
+final class SessionStart {
+  /// Creates what a session-start hook input says.
+  const SessionStart({required this.session, required this.opens});
+
+  /// The identifier the agent gives the session that starts.
+  final String session;
+
+  /// Whether the session opens: nothing was done in it before. It does not
+  /// where the session goes on from earlier work, as one that is resumed
+  /// does; an agent starts such a session again, and what it did before
+  /// lies before this start.
+  final bool opens;
+}
+
+/// What a hook answers its agent with: what it writes and how it ends.
+final class HookAnswer {
+  /// Creates an answer.
+  const HookAnswer({required this.exitCode, this.out = '', this.err = ''});
+
+  /// The answer of a hook that writes nothing and lets the agent go on.
+  static const nothing = HookAnswer(exitCode: 0);
+
+  /// What the hook writes on standard output.
+  final String out;
+
+  /// What the hook writes on standard error.
+  final String err;
+
+  /// The exit code of the hook.
+  final int exitCode;
+
+  @override
+  String toString() => 'HookAnswer($exitCode, $out, $err)';
+}

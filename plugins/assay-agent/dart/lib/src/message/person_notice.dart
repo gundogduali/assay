@@ -110,3 +110,15 @@ String assayMissingNotice(String reason) => couldNotRunNotice(
       'the agent plugin. This is said once in a session; the agent is not '
       'held while assay is missing.',
 );
+
+/// The notice of a gate that could not run at turn end because the
+/// program assay does not write the result schema the plugin reads, for
+/// [reason]: a notice that could not run, which says what to do and that
+/// it is said once in a session.
+String assayUnusableNotice(String reason) => couldNotRunNotice(
+  reason,
+  next:
+      'install a version of assay that writes it, or set the command that '
+      'runs one in the settings of the agent plugin. This is said once in a '
+      'session; the agent is not held while assay cannot be used.',
+);

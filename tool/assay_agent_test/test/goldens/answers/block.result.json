@@ -1,0 +1,108 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "blocking_violation"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "recommended",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 1,
+    "filesNotJudged": 0,
+    "blocking": 1,
+    "advisory": 1,
+    "newSuppressions": 0,
+    "inBaseline": 0,
+    "crossFile": 1
+  },
+  "files": [
+    {
+      "path": "lib/kept.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "avoid_non_null_assertion",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/kept.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 35,
+        "endLine": 1,
+        "endColumn": 36
+      },
+      "message": "The '!' operator throws at run time when the value is null.",
+      "howToFix": "Handle the null case: test for null, or use '??', '?.' or a null-check pattern.",
+      "fingerprint": "68982d9d0f7cbd08fb7ef1a2497af124b2808377e91c25e4359a49427c80ce91",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "unused_files",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/kept.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 1,
+        "endLine": 1,
+        "endColumn": 1
+      },
+      "message": "No entry point reaches this file through imports, exports or parts.",
+      "howToFix": "Delete the file if nothing needs it, or import it where it is used.",
+      "fingerprint": "4c7dad7969a7ef37d91f0a178ead490f09aeee06da3456d1c2e9eae8760e03bb",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": true,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [],
+  "configurationChanges": [],
+  "message": {
+    "text": "assay gate: FAIL - scope: changed files - 1 blocking, 0 advisory, 1 changed file\nNext: fix the blocking violations. The gate judges again when the turn ends.\n\nBlocking violations (1)\nlib/kept.dart\n  1:35 avoid_non_null_assertion: The '!' operator throws at run time when the value is null.\n    fix: Handle the null case: test for null, or use '??', '?.' or a null-check pattern.\n\nFull report: .dart_tool/assay_agent/reports/gate-changed-s-abc123.txt",
+    "deliver": true
+  },
+  "report": {
+    "path": ".dart_tool/assay_agent/reports/gate-changed-s-abc123.txt"
+  },
+  "change": {
+    "from": "from git, compared with the commit 09bde88da950 of the mark at `.dart_tool/assay_agent/golden.mark`",
+    "files": [
+      {
+        "path": "lib/kept.dart",
+        "sha256": "b29febb3db83c289985cbedbcee0a9d3d0b485fb5be44d86bc1c4d6613f5e6fc"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the commit 09bde88da950 of the mark at `.dart_tool/assay_agent/golden.mark`. 1 changed file, 1 judged: the Dart files that the configuration does not exclude."
+  ],
+  "warnings": []
+}
