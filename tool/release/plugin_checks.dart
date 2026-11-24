@@ -293,3 +293,44 @@ List<String> pluginVersionProblems({
           'with `$bump`.',
   ];
 }
+
+/// The launchers of the plugin, relative to [pluginDirectory]: what every
+/// hook runs, read by sh, by Git Bash or by Windows PowerShell 5.1. Their
+/// line endings matter, so the digest covers them as they are.
+const launcherFiles = {'scripts/run.sh', 'scripts/run.ps1'};
+
+/// Whether [path], a file of the repository whose text starts with
+/// [firstLine], is a shell script: by its extension, or by a first line
+/// that names a shell to run it.
+bool isShellScript(String path, String firstLine) =>
+    path.endsWith('.sh') ||
+    RegExp(r'^#!.*\b(?:sh|bash|dash|zsh|ksh)\b').hasMatch(firstLine);
+
+/// What is wrong with [scripts], the shell scripts of the repository and
+/// the launchers of the plugin, each by its path with its bytes, where
+/// [lineEndings] gives the line ending that git's attributes keep each at:
+/// none holds a carriage return, which a shell reads as part of a command,
+/// so that the script fails at its first line; git keeps each with line
+/// feeds, also in a checkout on Windows; and the PowerShell launcher holds
+/// ASCII only, as Windows PowerShell 5.1 reads a script without a byte
+/// order mark in the code page of the system.
+List<String> scriptProblems(
+  Map<String, List<int>> scripts, {
+  required Map<String, String?> lineEndings,
+}) => [
+  for (final MapEntry(key: path, value: bytes) in scripts.entries) ...[
+    if (bytes.contains(_carriageReturn))
+      '$path holds a carriage return, and a shell takes it as part of a '
+          'command: write it with line feeds.',
+    if (lineEndings[path] != 'lf')
+      '`.gitattributes` does not keep $path with line feeds (eol=lf), so a '
+          'checkout on Windows writes it with CRLF.',
+    if (path.endsWith('.ps1') && bytes.any((byte) => byte > _lastAscii))
+      '$path holds a character that is not ASCII, which Windows PowerShell '
+          '5.1 reads in the code page of the system.',
+  ],
+];
+
+const _carriageReturn = 0x0d;
+
+const _lastAscii = 0x7f;

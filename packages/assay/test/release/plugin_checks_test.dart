@@ -4,6 +4,7 @@ import 'package:test/test.dart';
 // The release checks are scripts of the workspace and in no package, so
 // what they are built of is reached by its path.
 import '../../../../tool/release/plugin_checks.dart';
+import '../../../../tool/release/plugin_versions.dart';
 
 /// A hook of [event] as the hooks file holds it, after [matcher] where it
 /// is given.
@@ -323,6 +324,96 @@ void main() {
         digest: digest,
       ));
       expect(recordedVersion('1.0.0\n'), isNull);
+    });
+  });
+
+  group('the check of the shell scripts and the launchers', () {
+    const sh = 'plugins/assay-agent/scripts/run.sh';
+    const ps1 = 'plugins/assay-agent/scripts/run.ps1';
+
+    test('passes scripts with line feeds that git keeps so', () {
+      expect(
+        scriptProblems(
+          {
+            sh: utf8.encode('#!/bin/sh\nset -u\n'),
+            ps1: utf8.encode("\$a = 'b'\n"),
+          },
+          lineEndings: {sh: 'lf', ps1: 'lf'},
+        ),
+        isEmpty,
+      );
+    });
+
+    test('fails a launcher with a carriage return, one git does not keep '
+        'with line feeds, and a PowerShell launcher that is not ASCII', () {
+      expect(
+        scriptProblems(
+          {
+            sh: utf8.encode('#!/bin/sh\r\nset -u\r\n'),
+            ps1: utf8.encode('# caf\u00e9\n'),
+          },
+          lineEndings: {sh: 'lf'},
+        ),
+        [
+          '$sh holds a carriage return, and a shell takes it as part of a '
+              'command: write it with line feeds.',
+          '`.gitattributes` does not keep $ps1 with line feeds (eol=lf), so '
+              'a checkout on Windows writes it with CRLF.',
+          '$ps1 holds a character that is not ASCII, which Windows '
+              'PowerShell 5.1 reads in the code page of the system.',
+        ],
+      );
+    });
+
+    test('takes a file as a shell script by its extension or by the shell '
+        'its first line names', () {
+      expect(isShellScript('tool/x.sh', ''), isTrue);
+      expect(isShellScript('tool/x', '#!/usr/bin/env bash'), isTrue);
+      expect(isShellScript('tool/x', '#!/bin/sh'), isTrue);
+      expect(isShellScript('bin/x.dart', '#!/usr/bin/env dart'), isFalse);
+      expect(isShellScript('README.md', '# sh'), isFalse);
+    });
+  });
+
+  group('the raise of the version of the agent plugin', () {
+    test('orders semantic versions, a pre-release before its release', () {
+      const ordered = [
+        '0.1.0-dev.2',
+        '0.1.0-dev.3',
+        '0.1.0-dev.10',
+        '0.1.0-rc',
+        '0.1.0',
+        '0.1.1',
+        '0.2.0',
+        '1.0.0',
+      ];
+      for (final (index, version) in ordered.indexed) {
+        for (final (other, otherVersion) in ordered.indexed) {
+          expect(
+            compareVersions(version, otherVersion).sign,
+            index.compareTo(other).sign,
+            reason: '$version and $otherVersion',
+          );
+        }
+      }
+    });
+
+    test('raises to a greater version, and refuses the same, a lower and '
+        'one that is not semantic', () {
+      expect(bumpRefusal('0.1.0-dev.3', current: '0.1.0-dev.2'), isNull);
+      expect(bumpRefusal('0.1.0', current: null), isNull);
+      for (final version in ['0.1.0-dev.2', '0.1.0-dev.1', '0.0.9']) {
+        expect(
+          bumpRefusal(version, current: '0.1.0-dev.2'),
+          'The plugin is at 0.1.0-dev.2, and $version is not greater: a '
+          'version that was released is not released again with other '
+          'files.',
+        );
+      }
+      expect(
+        bumpRefusal('next', current: '0.1.0-dev.2'),
+        '`next` is not a semantic version, such as 0.1.0-dev.2.',
+      );
     });
   });
 }

@@ -13,8 +13,10 @@
 /// files a package publishes, see `tool/release/published_files.dart`);
 /// the agent plugin, whose manifest, hooks and marketplace agree, whose
 /// program needs nothing but the SDK, and whose version changed with its
-/// files (`tool/release/plugin_checks.dart`), and where Claude Code's
-/// program is on the PATH what `claude plugin validate` says of it;
+/// files (`tool/release/plugin_checks.dart`); shell scripts and the
+/// plugin's launchers that keep line feeds in every checkout; and where
+/// Claude Code's program is on the PATH what `claude plugin validate` says
+/// of it;
 /// and the provenance of the repository. Then it runs the earlier checks of
 /// the repository again, together: the tests that hold them, and the
 /// validation of the corpus.
@@ -130,6 +132,7 @@ Future<List<Outcome>> _allChecks(
   pluginManifests(repository),
   pluginPackage(repository),
   pluginVersion(repository),
+  scriptLineEndings(repository),
   await claudeValidation(repository),
   if (skipsProvenance)
     const Outcome('provenance', Verdict.skipped, ['$_skipProvenance given'])

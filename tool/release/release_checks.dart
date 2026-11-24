@@ -66,15 +66,31 @@ final class Repository {
   /// relative to [pluginDirectory], each with its content: every file of
   /// the plugin but [versionDigestFile], a text with its line breaks as
   /// line feeds, so that a checkout that writes them otherwise has the
-  /// same digest.
+  /// same digest; a launcher of [launcherFiles] as it is, as its line
+  /// endings decide whether it runs.
   Map<String, List<int>> get pluginFiles => {
     for (final file in files)
       if (file.startsWith('$pluginDirectory/') &&
           file != '$pluginDirectory/$versionDigestFile')
         file.substring(pluginDirectory.length + 1): switch (textAt(file)) {
-          final text? => utf8.encode(text.replaceAll('\r\n', '\n')),
-          null => File(fileAt(root, file)).readAsBytesSync(),
+          final text?
+              when !launcherFiles.contains(
+                file.substring(pluginDirectory.length + 1),
+              ) =>
+            utf8.encode(text.replaceAll('\r\n', '\n')),
+          _ => File(fileAt(root, file)).readAsBytesSync(),
         },
+  };
+
+  /// The shell scripts of the repository and the launchers of the agent
+  /// plugin, by their paths, each with its bytes.
+  Map<String, List<int>> get scripts => {
+    for (final file in files)
+      if (launcherFiles.any(
+            (launcher) => file == '$pluginDirectory/$launcher',
+          ) ||
+          isShellScript(file, (textAt(file) ?? '').split('\n').first))
+        file: File(fileAt(root, file)).readAsBytesSync(),
   };
 
   /// The JSON content of [file], or null where it is missing or no JSON.
@@ -289,6 +305,20 @@ Object? _pluginVersion(Repository repository) =>
       {'version': final Object? version} => version,
       _ => null,
     };
+
+/// The shell scripts of the repository and the launchers of the agent
+/// plugin keep line feeds, which a shell needs, in every checkout.
+Outcome scriptLineEndings(Repository repository) {
+  final scripts = repository.scripts;
+  return Outcome.of(
+    'shell scripts and launchers keep line feeds',
+    scriptProblems(
+      scripts,
+      lineEndings: lineEndingsOf(repository.root, scripts.keys),
+    ),
+    note: scripts.keys.join(', '),
+  );
+}
 
 /// What `claude plugin validate` says of the marketplace and of the plugin,
 /// where Claude Code's program is on the PATH; skipped where it is not, as

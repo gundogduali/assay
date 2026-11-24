@@ -82,3 +82,41 @@ List<String> workspaceMembers(String root) => [
   if (pubspecOf(root, '.')['workspace'] case final List<Object?> members)
     ...members.whereType<String>(),
 ];
+
+/// The line ending that git's attributes keep each of [files] at in the
+/// repository at [root], `lf` or `crlf`, by its path; null for a file they
+/// say nothing of.
+///
+/// Throws a [StateError] where git cannot say.
+Map<String, String?> lineEndingsOf(String root, Iterable<String> files) {
+  final paths = files.toList();
+  if (paths.isEmpty) return const {};
+  final run = Process.runSync('git', [
+    'check-attr',
+    '-z',
+    'eol',
+    '--',
+    ...paths,
+  ], workingDirectory: root);
+  if (run.exitCode != 0) {
+    throw StateError(
+      'git cannot read the attributes of $root: ${'${run.stderr}'.trim()}',
+    );
+  }
+  final fields = '${run.stdout}'.split('\x00');
+  return {
+    for (
+      var index = 0;
+      index + _fieldsPerAttribute <= fields.length;
+      index += _fieldsPerAttribute
+    )
+      fields[index]: switch (fields[index + 2]) {
+        'unspecified' || 'unset' => null,
+        final value => value,
+      },
+  };
+}
+
+/// The fields git gives for each attribute of a file: the path, the
+/// attribute and its value.
+const _fieldsPerAttribute = 3;

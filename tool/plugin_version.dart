@@ -12,13 +12,15 @@
 /// digest of the plugin's files into `plugins/assay-agent/.version-digest`.
 /// Run it last, once everything else of the change is in place.
 ///
-/// It refuses a version that is not a semantic version and the version the
-/// plugin is at already.
+/// It refuses a version that is not a semantic version, and one that is not
+/// greater than the version the plugin is at: a version that was released
+/// once is never released again with other files.
 library;
 
 import 'dart:io';
 
 import 'release/plugin_checks.dart';
+import 'release/plugin_versions.dart';
 import 'release/release_checks.dart';
 import 'release/repository.dart';
 
@@ -30,11 +32,7 @@ void main(List<String> arguments) {
   final root = File.fromUri(Platform.script).parent.parent.path;
   final current = _currentVersion(root);
   final refusal = switch (arguments) {
-    ['--bump', final version] when !versionPattern.hasMatch(version) =>
-      '`$version` is not a semantic version, such as 0.1.0-dev.2.',
-    ['--bump', final version] when version == current =>
-      'The plugin is at $version already: raise it.',
-    ['--bump', _] => null,
+    ['--bump', final version] => bumpRefusal(version, current: current),
     _ =>
       'Usage: dart tool/plugin_version.dart --bump <version>\n'
           'The plugin is at $current.',
