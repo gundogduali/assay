@@ -1,0 +1,10 @@
+assay gate: FAIL - scope: project - 1 blocking, 0 advisory, 1 in the baseline, 2 files
+Next: fix the blocking violations, then run `assay gate` again.
+
+Blocking violations (1)
+lib/b.dart
+  12:9 avoid_dynamic: The type is dynamic.
+    fix: Name the type.
+
+Files that no turn touched are judged only here, in the project judgement: the gate at turn end judges the changed files.
+Full report: .dart_tool/assay/reports/gate-changed.txt

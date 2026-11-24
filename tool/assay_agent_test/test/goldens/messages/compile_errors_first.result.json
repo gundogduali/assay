@@ -1,0 +1,110 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "blocking_violation",
+    "compile_error"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 1,
+    "filesNotJudged": 1,
+    "blocking": 1,
+    "advisory": 0,
+    "newSuppressions": 0,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [
+    {
+      "path": "lib/broken.dart",
+      "changed": true,
+      "status": "not_judged",
+      "notJudgedBecause": [
+        "compile_error"
+      ]
+    },
+    {
+      "path": "lib/changing.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [
+    {
+      "file": "lib/broken.dart",
+      "range": {
+        "startLine": 2,
+        "startColumn": 10,
+        "endLine": 2,
+        "endColumn": 11
+      },
+      "code": "expected_token",
+      "message": "Expected to find ';'."
+    }
+  ],
+  "violations": [
+    {
+      "rule": "avoid_non_null_assertion",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/changing.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 35,
+        "endLine": 1,
+        "endColumn": 36
+      },
+      "message": "The '!' operator throws at run time when the value is null.",
+      "howToFix": "Handle the null case: test for null, or use '??', '?.' or a null-check pattern.",
+      "fingerprint": "a400b969a93a527b5b5c4d7b723b4369e04c02505c28171c919cd6df9c7a485d",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": {
+    "from": "from git, compared with the commit 2678a4de027b of the mark at `.dart_tool/assay/mark.json`",
+    "files": [
+      {
+        "path": "lib/broken.dart",
+        "sha256": "af8351b8b009ec858c265738ec2723d395c27b2141e9c7127c004c54f6dcb504"
+      },
+      {
+        "path": "lib/changing.dart",
+        "sha256": "b29febb3db83c289985cbedbcee0a9d3d0b485fb5be44d86bc1c4d6613f5e6fc"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the commit 2678a4de027b of the mark at `.dart_tool/assay/mark.json`. 2 changed files, 1 judged, 1 not judged: the Dart files that the configuration does not exclude."
+  ],
+  "warnings": []
+}

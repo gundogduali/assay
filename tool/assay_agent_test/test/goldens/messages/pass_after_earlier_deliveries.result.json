@@ -1,0 +1,102 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "pass",
+  "failedBecause": [],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 1,
+    "filesNotJudged": 0,
+    "blocking": 0,
+    "advisory": 2,
+    "newSuppressions": 1,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [
+    {
+      "path": "lib/a.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "max_function_length",
+      "source": "assay",
+      "tier": "advisory",
+      "file": "lib/a.dart",
+      "range": {
+        "startLine": 40,
+        "startColumn": 1,
+        "endLine": 40,
+        "endColumn": 8
+      },
+      "message": "The function is 72 lines long; the limit is 60.",
+      "howToFix": "Split the function.",
+      "fingerprint": "08026e240948b62f1f20d304a6ba4a0d885229cc9a6633faea79ed1d99cae8b3",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "max_function_length",
+      "source": "assay",
+      "tier": "advisory",
+      "file": "lib/a.dart",
+      "range": {
+        "startLine": 30,
+        "startColumn": 1,
+        "endLine": 30,
+        "endColumn": 8
+      },
+      "message": "The function is 72 lines long; the limit is 60.",
+      "howToFix": "Split the function.",
+      "fingerprint": "f225ac4141e20411a2294dcb6baa60ead8e16d102aec8aefc985221bd130a2d7",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": null,
+  "newSuppressions": [
+    {
+      "file": "lib/a.dart",
+      "line": 20,
+      "column": 3,
+      "scope": "line",
+      "codes": [
+        "assay/avoid_dynamic"
+      ],
+      "justified": true,
+      "identity": "the suppression of assay/avoid_dynamic on line 20 of lib/a.dart"
+    }
+  ],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "not_run",
+  "notes": [],
+  "warnings": []
+}

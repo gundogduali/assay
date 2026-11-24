@@ -1,0 +1,83 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "baseline_growth"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 0,
+    "filesNotJudged": 0,
+    "blocking": 0,
+    "advisory": 0,
+    "newSuppressions": 0,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [],
+  "compileErrors": [],
+  "violations": [],
+  "suppressions": [],
+  "configurationChanges": [],
+  "baseline": {
+    "file": "assay_baseline.json",
+    "size": 1,
+    "removedNow": 0,
+    "growth": [
+      {
+        "seq": 1,
+        "at": "2026-11-22T10:00:00Z",
+        "added": 1
+      }
+    ]
+  },
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": {
+    "from": "from git, compared with the commit 11c074ce64d4 of the mark at `.dart_tool/assay/mark.json`",
+    "files": [
+      {
+        "path": "assay_baseline.json",
+        "sha256": "9c7d0be8469fd3b12bb360a94f90570bf3ba1655540ec137449e8c666bb01f62"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [],
+  "baselineGrowth": {
+    "entries": [
+      {
+        "fingerprint": "a400b969a93a527b5b5c4d7b723b4369e04c02505c28171c919cd6df9c7a485d",
+        "rule": "avoid_non_null_assertion",
+        "file": "lib/changing.dart",
+        "addedIn": 1
+      }
+    ],
+    "records": [
+      {
+        "seq": 1,
+        "at": "2026-11-22T10:00:00Z",
+        "added": 1
+      }
+    ]
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the commit 11c074ce64d4 of the mark at `.dart_tool/assay/mark.json`. 0 changed files, 0 judged: the Dart files that the configuration does not exclude. The other files of the change: 1 that is no Dart file."
+  ],
+  "warnings": []
+}

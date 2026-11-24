@@ -1,0 +1,218 @@
+/// What the gate tells the person, and not the agent, at turn end: the
+/// text of each notice.
+library;
+
+import 'dart:io';
+
+import 'package:assay_agent/assay_agent.dart';
+import 'package:test/test.dart';
+
+import '../support/files.dart';
+
+/// The message composed from the result of a state of the message tests.
+GateMessage _messageOf(String state) => composeGateMessage(
+  GateResult.parse(
+    File(
+      pathIn(
+        Directory.current.path,
+        'test/goldens/messages/$state.result.json',
+      ),
+    ).readAsStringSync(),
+  ),
+  DeliveredRecord.empty,
+).message;
+
+const _reportPath = '.dart_tool/assay/reports/gate-changed.txt';
+
+void main() {
+  group('the notice of a gate that could not run', () {
+    test('says so in its first line with the reason, then that the change '
+        'of the turn was not judged, then what the person can do', () {
+      final notice = couldNotRunNotice(
+        'The standard analysis command gave no report (exit code 64: No '
+        'pubspec.).',
+        next: 'run `assay gate --scope changed` in the project.',
+      );
+
+      expect(
+        notice,
+        'assay gate: COULD NOT RUN - The standard analysis command gave no '
+        'report (exit code 64: No pubspec.).\n'
+        'The change of this turn was not judged.\n'
+        'Next: run `assay gate --scope changed` in the project.',
+      );
+    });
+
+    test('has no line on what to do where nothing is known to do', () {
+      expect(
+        couldNotRunNotice('Something failed.'),
+        'assay gate: COULD NOT RUN - Something failed.\n'
+        'The change of this turn was not judged.',
+      );
+    });
+
+    test('holds the reason in one line, whatever the reason holds', () {
+      final notice = couldNotRunNotice(
+        'Bad state: no element\r\n#0  first (dart:core)\n\n  #1  main\t(a)',
+      );
+
+      expect(
+        notice.split('\n').first,
+        'assay gate: COULD NOT RUN - Bad state: no element #0 first '
+        '(dart:core) #1 main (a)',
+      );
+      expect(notice.split('\n'), hasLength(2));
+    });
+
+    test('shows a character of the reason that a terminal would act on, '
+        'such as one of the name of a file', () {
+      expect(
+        couldNotRunNotice('lib/a\x1B[2J.dart cannot be read.'),
+        startsWith(
+          r'assay gate: COULD NOT RUN - lib/a\x1B[2J.dart cannot be read.',
+        ),
+      );
+    });
+
+    test('is never longer than its budget, which is far below the 10,000 '
+        'characters an agent may cut a message for the person at: a reason '
+        'that is longer is cut, and says so', () {
+      final notice = couldNotRunNotice(
+        List.filled(4000, 'word').join(' '),
+        next: 'run it by hand.',
+      );
+
+      expect(personNoticeBudget, lessThan(2000));
+      expect(notice.length, lessThanOrEqualTo(personNoticeBudget));
+      expect(notice.split('\n'), hasLength(3));
+      expect(notice.split('\n').first, endsWith(' ...'));
+      expect(notice, endsWith('\nNext: run it by hand.'));
+    });
+  });
+
+  group('the notice of a session that was not observed from its start', () {
+    final at = DateTime.utc(2026, 11, 22, 9, 5, 7);
+    SessionObservation seenBy(SessionObserver? hook) =>
+        SessionObservation(firstObserved: at, firstObservedBy: hook);
+
+    test('says when the session was first seen and by which hook, that '
+        'commits made earlier in the session were not judged, and how to '
+        'avoid it', () {
+      expect(
+        firstSeenLateNotice(seenBy(SessionObserver.turnEnd)),
+        'assay gate: this session was first seen at 2026-11-22 09:05:07 '
+        'UTC, by the turn-end hook, so commits made earlier in this '
+        'session were not judged.\n'
+        'To avoid this, wire the session-start hook (`session-start`) and '
+        'do not remove `.dart_tool/assay_agent` during a session.',
+      );
+      expect(
+        firstSeenLateNotice(seenBy(SessionObserver.afterEdit)),
+        startsWith(
+          'assay gate: this session was first seen at 2026-11-22 09:05:07 '
+          'UTC, by the hook after an edit, so commits made earlier in this '
+          'session were not judged.\n'
+          'To avoid this, wire the session-start hook ',
+        ),
+      );
+    });
+
+    test('does not say to wire the session-start hook where that hook saw '
+        'the session first, as one that was continued', () {
+      expect(
+        firstSeenLateNotice(seenBy(SessionObserver.sessionContinued)),
+        'assay gate: this session was first seen at 2026-11-22 09:05:07 '
+        'UTC, by the session-start hook when the session was continued, so '
+        'commits made earlier in this session were not judged.\n'
+        'To avoid this, do not remove `.dart_tool/assay_agent` during a '
+        'session.',
+      );
+    });
+
+    test('names no hook where the per-session store does not say which '
+        'one it was', () {
+      expect(
+        firstSeenLateNotice(seenBy(null)),
+        startsWith(
+          'assay gate: this session was first seen at 2026-11-22 09:05:07 '
+          'UTC, so commits made earlier ',
+        ),
+      );
+    });
+
+    test('is within the budget of a notice', () {
+      for (final hook in [...SessionObserver.values, null]) {
+        expect(
+          firstSeenLateNotice(seenBy(hook)).length,
+          lessThan(personNoticeBudget),
+        );
+      }
+    });
+  });
+
+  group('the notice of a gate that still fails in the state the agent was '
+      'last blocked in', () {
+    final message = _messageOf('compile_errors_first');
+
+    test('says so in its first line with the counts of the first line of '
+        'the message of the gate, then that the agent stopped without '
+        'changing anything since it was last told, then where the full '
+        'report is', () {
+      final notice = stillFailingNotice(message, _reportPath);
+
+      expect(
+        notice,
+        'assay gate: STILL FAILING - 1 blocking, 0 advisory, 1 file not '
+        'judged, 2 changed files\n'
+        'The agent stopped without changing anything since it was last '
+        'told what fails, and was not held again.\n'
+        'Full report: $_reportPath',
+      );
+      expect(
+        message.text.split('\n').first,
+        'assay gate: FAIL - scope: changed files - 1 blocking, 0 advisory, '
+        '1 file not judged, 2 changed files',
+      );
+    });
+
+    test('counts the configuration errors where the gate fails on '
+        'those', () {
+      final notice = stillFailingNotice(
+        _messageOf('packages_not_fetched'),
+        _reportPath,
+      );
+
+      expect(
+        notice.split('\n').first,
+        'assay gate: STILL FAILING - 1 configuration error, nothing is '
+        'judged reliably',
+      );
+    });
+
+    test('is three lines, far below the budget of a notice, and holds '
+        'nothing of the message the agent was given', () {
+      final notice = stillFailingNotice(message, _reportPath);
+
+      expect(notice.split('\n'), hasLength(3));
+      expect(notice.length, lessThan(personNoticeBudget ~/ 3));
+      expect(notice, isNot(contains('avoid_non_null_assertion')));
+      expect(notice, isNot(contains('Next:')));
+    });
+  });
+
+  group('the notice of failures of the hook after an edit', () {
+    test('is one line that says how often it failed since the session was '
+        'first seen, and where the log is', () {
+      expect(
+        afterEditFailuresNotice(3),
+        'assay gate: the hook after an edit failed 3 times since this '
+        'session was first seen; see `.dart_tool/assay_agent/hooks.log`.',
+      );
+      expect(
+        afterEditFailuresNotice(1),
+        'assay gate: the hook after an edit failed 1 time since this '
+        'session was first seen; see `.dart_tool/assay_agent/hooks.log`.',
+      );
+    });
+  });
+}

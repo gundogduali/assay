@@ -1,0 +1,152 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "blocking_violation"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 2,
+    "filesNotJudged": 0,
+    "blocking": 4,
+    "advisory": 0,
+    "newSuppressions": 0,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [
+    {
+      "path": "lib/changing.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/second.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "avoid_non_null_assertion",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/changing.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 35,
+        "endLine": 1,
+        "endColumn": 36
+      },
+      "message": "The '!' operator throws at run time when the value is null.",
+      "howToFix": "Handle the null case: test for null, or use '??', '?.' or a null-check pattern.",
+      "fingerprint": "a400b969a93a527b5b5c4d7b723b4369e04c02505c28171c919cd6df9c7a485d",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "avoid_non_null_assertion",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/changing.dart",
+      "range": {
+        "startLine": 2,
+        "startColumn": 36,
+        "endLine": 2,
+        "endColumn": 37
+      },
+      "message": "The '!' operator throws at run time when the value is null.",
+      "howToFix": "Handle the null case: test for null, or use '??', '?.' or a null-check pattern.",
+      "fingerprint": "71a9d667350a4e178546d6704993b2b7bcb250a296f6cf536adb89a3efa469ea",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "avoid_non_null_assertion",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/changing.dart",
+      "range": {
+        "startLine": 3,
+        "startColumn": 36,
+        "endLine": 3,
+        "endColumn": 37
+      },
+      "message": "The '!' operator throws at run time when the value is null.",
+      "howToFix": "Handle the null case: test for null, or use '??', '?.' or a null-check pattern.",
+      "fingerprint": "5716373fe4ebb7201a8de7192a72d5c1f750fe1125f54d579da8667242a62dc0",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "avoid_non_null_assertion",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/second.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 35,
+        "endLine": 1,
+        "endColumn": 36
+      },
+      "message": "The '!' operator throws at run time when the value is null.",
+      "howToFix": "Handle the null case: test for null, or use '??', '?.' or a null-check pattern.",
+      "fingerprint": "336efdc85677d3d0d83c62b998500870c1f59b64882d551b541d6a70e14c5064",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": {
+    "from": "from git, compared with the commit bd69b4c34edb of the mark at `.dart_tool/assay/mark.json`",
+    "files": [
+      {
+        "path": "lib/changing.dart",
+        "sha256": "93cb0afbb8afcfeddcf95e873102d111d33ee2b1e09e9121fbf340f20d1e889c"
+      },
+      {
+        "path": "lib/second.dart",
+        "sha256": "b29febb3db83c289985cbedbcee0a9d3d0b485fb5be44d86bc1c4d6613f5e6fc"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the commit bd69b4c34edb of the mark at `.dart_tool/assay/mark.json`. 2 changed files, 2 judged: the Dart files that the configuration does not exclude."
+  ],
+  "warnings": []
+}

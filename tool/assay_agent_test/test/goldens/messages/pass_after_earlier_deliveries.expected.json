@@ -1,0 +1,11 @@
+{
+  "deliver": true,
+  "deliveredBefore": [
+    "08026e240948b62f1f20d304a6ba4a0d885229cc9a6633faea79ed1d99cae8b3"
+  ],
+  "deliveredAfter": [
+    "08026e240948b62f1f20d304a6ba4a0d885229cc9a6633faea79ed1d99cae8b3",
+    "f225ac4141e20411a2294dcb6baa60ead8e16d102aec8aefc985221bd130a2d7",
+    "suppression:the suppression of assay/avoid_dynamic on line 20 of lib/a.dart"
+  ]
+}

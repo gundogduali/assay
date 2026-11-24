@@ -1,0 +1,73 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "blocking_violation"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 1,
+    "filesNotJudged": 0,
+    "blocking": 1,
+    "advisory": 0,
+    "newSuppressions": 0,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [
+    {
+      "path": "lib/‮evil.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "avoid_dynamic",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/‮evil.dart",
+      "range": {
+        "startLine": 3,
+        "startColumn": 2,
+        "endLine": 3,
+        "endColumn": 9
+      },
+      "message": "Clears\u001b[2J the screen\nand more.",
+      "howToFix": "Tab\there.",
+      "fingerprint": "0625200c934746a40aa8c7920475b3ae58ed2c2b4543e9000e07bc5a4a41703e",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": null,
+  "newSuppressions": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "not_run",
+  "notes": [],
+  "warnings": []
+}

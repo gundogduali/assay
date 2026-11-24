@@ -1,0 +1,179 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "blocking_violation"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 2,
+    "filesNotJudged": 0,
+    "blocking": 2,
+    "advisory": 0,
+    "newSuppressions": 3,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [
+    {
+      "path": "lib/changing.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/clean.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "suppression_requires_justification",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/changing.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 1,
+        "endLine": 1,
+        "endColumn": 42
+      },
+      "message": "This suppression has no justification: the line directly above it is not a plain comment that says why it is needed.",
+      "howToFix": "Fix what the suppression hides and delete it, or write the reason in a '//' comment on the line directly above the suppression (above the code line, when the suppression ends one); each suppression needs its own.",
+      "fingerprint": "2d0b36d48fd3b061b19d2ce3526d6e8432fc01a806d81275c9b8cffdb5b06756",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "suppression_requires_justification",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/clean.dart",
+      "range": {
+        "startLine": 4,
+        "startColumn": 1,
+        "endLine": 4,
+        "endColumn": 40
+      },
+      "message": "This suppression has no justification: the line directly above it is not a plain comment that says why it is needed.",
+      "howToFix": "Fix what the suppression hides and delete it, or write the reason in a '//' comment on the line directly above the suppression (above the code line, when the suppression ends one); each suppression needs its own.",
+      "fingerprint": "f0a3de9dec0cb3a1157cfb4a6396bb2ca4c837e063e7a6d4bc62d6a011fe6672",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [
+    {
+      "file": "lib/changing.dart",
+      "line": 1,
+      "scope": "line",
+      "codes": [
+        "assay/avoid_non_null_assertion"
+      ],
+      "justified": false,
+      "new": true
+    },
+    {
+      "file": "lib/clean.dart",
+      "line": 2,
+      "scope": "line",
+      "codes": [
+        "assay/avoid_non_null_assertion"
+      ],
+      "justified": true,
+      "new": true
+    },
+    {
+      "file": "lib/clean.dart",
+      "line": 4,
+      "scope": "file",
+      "codes": [
+        "assay/avoid_dynamic"
+      ],
+      "justified": false,
+      "new": true
+    }
+  ],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": {
+    "from": "from git, compared with the commit 8eda96d822f5 of the mark at `.dart_tool/assay/mark.json`",
+    "files": [
+      {
+        "path": "lib/changing.dart",
+        "sha256": "459fd1fed9dd2113c14999fa8d23afe2f1542a5f48e35cae43291115feab3f84"
+      },
+      {
+        "path": "lib/clean.dart",
+        "sha256": "655d7e9f3457511ed5db2dc369781ca4a8cefe0f9b092c240a54de4344d7fcfe"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [
+    {
+      "file": "lib/changing.dart",
+      "line": 1,
+      "column": 1,
+      "scope": "line",
+      "codes": [
+        "assay/avoid_non_null_assertion"
+      ],
+      "justified": false,
+      "identity": "662129a09712a2719ee8ced6f101cdf394fb8db58c33c9e35c58d416c6c19e18"
+    },
+    {
+      "file": "lib/clean.dart",
+      "line": 2,
+      "column": 1,
+      "scope": "line",
+      "codes": [
+        "assay/avoid_non_null_assertion"
+      ],
+      "justified": true,
+      "identity": "c82acfb80b65062a5916d94bc5edd34024ec3095094e25f6a085e4e4cbc81430"
+    },
+    {
+      "file": "lib/clean.dart",
+      "line": 4,
+      "column": 1,
+      "scope": "file",
+      "codes": [
+        "assay/avoid_dynamic"
+      ],
+      "justified": false,
+      "identity": "ca9264a4d6eb5a9fdd746b6d37e63d424fbd9339ea26a4950c861d15031f915b"
+    }
+  ],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the commit 8eda96d822f5 of the mark at `.dart_tool/assay/mark.json`. 2 changed files, 2 judged: the Dart files that the configuration does not exclude."
+  ],
+  "warnings": []
+}

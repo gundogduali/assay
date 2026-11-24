@@ -1,0 +1,128 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "pass",
+  "failedBecause": [],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "recommended",
+    "packagesNotFetched": false,
+    "rulesOff": [
+      "avoid_dynamic"
+    ],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 2,
+    "filesNotJudged": 0,
+    "blocking": 0,
+    "advisory": 1,
+    "newSuppressions": 1,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [
+    {
+      "path": "lib/changing.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/state.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "avoid_global_mutable_state",
+      "source": "assay",
+      "tier": "advisory",
+      "file": "lib/state.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 5,
+        "endLine": 1,
+        "endColumn": 12
+      },
+      "message": "This top-level or static variable can be assigned from anywhere in the program: it is global mutable state.",
+      "howToFix": "Make the variable 'final' or 'const', or keep the state in an object that is passed to the code that needs it.",
+      "fingerprint": "8722bbe675fa1042ec86a4c39407e16a2f5daae994d2cb27eb601f429218fd31",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [
+    {
+      "file": "lib/changing.dart",
+      "line": 2,
+      "scope": "line",
+      "codes": [
+        "assay/avoid_non_null_assertion"
+      ],
+      "justified": true,
+      "new": true
+    }
+  ],
+  "configurationChanges": [
+    {
+      "key": "assay.rules.avoid_dynamic.enabled",
+      "before": true,
+      "after": false
+    }
+  ],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": {
+    "from": "from git, compared with the commit 2a31a4fc708f of the mark at `.dart_tool/assay/mark.json`",
+    "files": [
+      {
+        "path": "analysis_options.yaml",
+        "sha256": "ffe5b53a5df6dd04b4c792b44b72674f2d2a789e71f03786e48309ebf351c43d"
+      },
+      {
+        "path": "lib/changing.dart",
+        "sha256": "4d562c1d76b4870c481f4679c5419a5c546500b0e61991a6ec35795a0e9255bd"
+      },
+      {
+        "path": "lib/state.dart",
+        "sha256": "28c1272e64363ee4a40f0907c1139f8a113cf330eebccf46d2bc7a0d33471ca0"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [
+    {
+      "file": "lib/changing.dart",
+      "line": 2,
+      "column": 1,
+      "scope": "line",
+      "codes": [
+        "assay/avoid_non_null_assertion"
+      ],
+      "justified": true,
+      "identity": "662129a09712a2719ee8ced6f101cdf394fb8db58c33c9e35c58d416c6c19e18"
+    }
+  ],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the commit 2a31a4fc708f of the mark at `.dart_tool/assay/mark.json`. 2 changed files, 2 judged: the Dart files that the configuration does not exclude. The other files of the change: 1 that is no Dart file."
+  ],
+  "warnings": []
+}

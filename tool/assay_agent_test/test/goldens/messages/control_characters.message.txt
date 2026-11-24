@@ -1,0 +1,9 @@
+assay gate: FAIL - scope: changed files - 1 blocking, 0 advisory, 1 changed file
+Next: fix the blocking violations. The gate judges again when the turn ends.
+
+Blocking violations (1)
+lib/\u202Eevil.dart
+  3:2 avoid_dynamic: Clears\x1B[2J the screen\nand\x85 more.
+    fix: Tab\there.
+
+Full report: .dart_tool/assay/reports/gate-changed.txt

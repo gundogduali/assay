@@ -1,0 +1,71 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "pass",
+  "failedBecause": [],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 1,
+    "filesNotJudged": 0,
+    "blocking": 0,
+    "advisory": 1,
+    "newSuppressions": 0,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [
+    {
+      "path": "lib/a.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "max_function_length",
+      "source": "assay",
+      "tier": "advisory",
+      "file": "lib/a.dart",
+      "range": {
+        "startLine": 40,
+        "startColumn": 1,
+        "endLine": 40,
+        "endColumn": 8
+      },
+      "message": "The function is 72 lines long; the limit is 60.",
+      "howToFix": "Split the function.",
+      "fingerprint": "08026e240948b62f1f20d304a6ba4a0d885229cc9a6633faea79ed1d99cae8b3",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": null,
+  "newSuppressions": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "not_run",
+  "notes": [],
+  "warnings": []
+}

@@ -1,0 +1,98 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "project",
+  "verdict": "fail",
+  "failedBecause": [
+    "blocking_violation"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 2,
+    "filesNotJudged": 0,
+    "blocking": 2,
+    "advisory": 0,
+    "newSuppressions": 0,
+    "inBaseline": 1,
+    "crossFile": 0
+  },
+  "files": [
+    {
+      "path": "lib/a.dart",
+      "changed": false,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/b.dart",
+      "changed": false,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "avoid_dynamic",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/a.dart",
+      "range": {
+        "startLine": 3,
+        "startColumn": 1,
+        "endLine": 3,
+        "endColumn": 8
+      },
+      "message": "The type is dynamic.",
+      "howToFix": "Name the type.",
+      "fingerprint": "fd6fd09b13fa3c3e43754d480c95b2882ac2d5e63c5d7380641a887c201a355c",
+      "baseline": null,
+      "inBaseline": true,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "avoid_dynamic",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/b.dart",
+      "range": {
+        "startLine": 12,
+        "startColumn": 9,
+        "endLine": 12,
+        "endColumn": 16
+      },
+      "message": "The type is dynamic.",
+      "howToFix": "Name the type.",
+      "fingerprint": "2ea93a1af1379ef6c0016b2c092e728cce4b461f8b1fdad5dc9cedb36cc664ec",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": null,
+  "newSuppressions": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "not_run",
+  "notes": [],
+  "warnings": []
+}

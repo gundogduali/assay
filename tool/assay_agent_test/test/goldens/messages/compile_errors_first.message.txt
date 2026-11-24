@@ -1,0 +1,13 @@
+assay gate: FAIL - scope: changed files - 1 blocking, 0 advisory, 1 file not judged, 2 changed files
+Next: fix the compile errors and the blocking violations. The gate judges again when the turn ends.
+
+Compile errors (1) - 1 file not judged; rules are applied to a file once it compiles
+lib/broken.dart
+  2:10 expected_token: Expected to find ';'.
+
+Blocking violations (1)
+lib/changing.dart
+  1:35 avoid_non_null_assertion: The '!' operator throws at run time when the value is null.
+    fix: Handle the null case: test for null, or use '??', '?.' or a null-check pattern.
+
+Full report: .dart_tool/assay/reports/gate-changed.txt

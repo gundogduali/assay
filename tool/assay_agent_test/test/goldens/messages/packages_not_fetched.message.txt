@@ -1,0 +1,8 @@
+assay gate: FAIL - scope: changed files - 1 configuration error, nothing is judged reliably
+Next: fetch the packages of the project with `flutter pub get` or `dart pub get` (the package `assay_lints`, which holds the presets, cannot be resolved). The gate judges again when the turn ends.
+
+Configuration errors (1)
+analysis_options.yaml: include
+  The file `package:assay_lints/core.yaml` cannot be read.
+
+Full report: .dart_tool/assay/reports/gate-changed.txt

@@ -1,0 +1,13 @@
+assay gate: FAIL - scope: changed files - 4 blocking, 0 advisory, 2 changed files
+Next: fix the blocking violations. The gate judges again when the turn ends.
+
+Blocking violations (4)
+lib/changing.dart
+  1:35 avoid_non_null_assertion: The '!' operator throws at run time when the value is null.
+    fix: Handle the null case: test for null, or use '??', '?.' or a null-check pattern.
+  2:36 avoid_non_null_assertion
+  3:36 avoid_non_null_assertion
+lib/second.dart
+  1:35 avoid_non_null_assertion
+
+Full report: .dart_tool/assay/reports/gate-changed.txt

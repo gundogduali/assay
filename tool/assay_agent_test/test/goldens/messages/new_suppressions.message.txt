@@ -1,0 +1,18 @@
+assay gate: FAIL - scope: changed files - 2 blocking, 0 advisory, 3 new suppressions, 2 changed files
+Next: fix the blocking violations. The gate judges again when the turn ends.
+
+Blocking violations (2)
+lib/changing.dart
+  1:1 suppression_requires_justification: This suppression has no justification: the line directly above it is not a plain comment that says why it is needed.
+    fix: Fix what the suppression hides and delete it, or write the reason in a '//' comment on the line directly above the suppression (above the code line, when the suppression ends one); each suppression needs its own.
+lib/clean.dart
+  4:1 suppression_requires_justification
+
+New suppressions (3)
+lib/changing.dart
+  1 ignore: assay/avoid_non_null_assertion - no justification
+lib/clean.dart
+  2 ignore: assay/avoid_non_null_assertion - justified
+  4 ignore_for_file: assay/avoid_dynamic - no justification
+
+Full report: .dart_tool/assay/reports/gate-changed.txt

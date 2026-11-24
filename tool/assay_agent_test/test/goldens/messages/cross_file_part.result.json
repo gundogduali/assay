@@ -1,0 +1,137 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "pass",
+  "failedBecause": [],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "strict",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 3,
+    "filesNotJudged": 0,
+    "blocking": 0,
+    "advisory": 3,
+    "newSuppressions": 0,
+    "inBaseline": 0,
+    "crossFile": 3
+  },
+  "files": [
+    {
+      "path": "lib/another.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/third.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/unused.dart",
+      "changed": false,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "unused_files",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/another.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 1,
+        "endLine": 1,
+        "endColumn": 1
+      },
+      "message": "No entry point reaches this file through imports, exports or parts.",
+      "howToFix": "Delete the file if nothing needs it, or import it where it is used.",
+      "fingerprint": "3d6e4bf0f3016f449c83faf028ef112a29fabf06ec5b5ca122b9f62fc1f1cf6c",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "unused_files",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/third.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 1,
+        "endLine": 1,
+        "endColumn": 1
+      },
+      "message": "No entry point reaches this file through imports, exports or parts.",
+      "howToFix": "Delete the file if nothing needs it, or import it where it is used.",
+      "fingerprint": "2ceefc67a89897b7099531b01b313e756b130fabd8af458c7b43b06be432bf9f",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "unused_files",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/unused.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 1,
+        "endLine": 1,
+        "endColumn": 1
+      },
+      "message": "No entry point reaches this file through imports, exports or parts.",
+      "howToFix": "Delete the file if nothing needs it, or import it where it is used.",
+      "fingerprint": "dde982cddc8816bf5eac4b5af47265d3bfef0dea425acab0978022df85d80e24",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": true,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": {
+    "from": "from git, compared with the commit de55c12a9073 of the mark at `.dart_tool/assay/mark.json`",
+    "files": [
+      {
+        "path": "lib/another.dart",
+        "sha256": "0a8fcddc2e51b05405f3e96a85df29529612c21a346343fb729c14059c02b5f6"
+      },
+      {
+        "path": "lib/third.dart",
+        "sha256": "f16093af9770f74b86ade9898446fc9a70c6ec4c48a51956f42330861c630000"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the commit de55c12a9073 of the mark at `.dart_tool/assay/mark.json`. 2 changed files, 2 judged: the Dart files that the configuration does not exclude."
+  ],
+  "warnings": []
+}

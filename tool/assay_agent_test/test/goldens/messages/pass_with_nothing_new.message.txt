@@ -1,0 +1,4 @@
+assay gate: PASS - scope: changed files - 0 blocking, 1 advisory, 1 changed file
+Nothing new to hand over.
+
+Full report: .dart_tool/assay/reports/gate-changed.txt

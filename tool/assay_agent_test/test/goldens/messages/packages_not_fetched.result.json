@@ -1,0 +1,62 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "configuration_error"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": null,
+    "packagesNotFetched": true,
+    "rulesOff": [],
+    "errors": [
+      {
+        "file": "analysis_options.yaml",
+        "key": "include",
+        "message": "The file `package:assay_lints/core.yaml` cannot be read."
+      }
+    ]
+  },
+  "summary": {
+    "filesJudged": 0,
+    "filesNotJudged": 0,
+    "blocking": 0,
+    "advisory": 0,
+    "newSuppressions": 0,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [],
+  "compileErrors": [],
+  "violations": [],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": {
+    "from": "from git, compared with the commit 2678a4de027b of the mark at `.dart_tool/assay/mark.json`",
+    "files": [
+      {
+        "path": "lib/clean.dart",
+        "sha256": "a0dbf61c126635a7e06768012457f9f008df7eb0ec58a768d8c27b9ddaf8421f"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "not_run",
+  "notes": [],
+  "warnings": []
+}

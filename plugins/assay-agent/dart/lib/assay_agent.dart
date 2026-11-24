@@ -1,11 +1,21 @@
 /// The core of the assay agent plugin: what it keeps for each session of
 /// an AI coding agent in the project, under `.dart_tool/assay_agent/`, and
-/// how it takes the mark of the project when it first observes a session.
+/// how it takes the mark of the project when it first observes a session;
+/// how it reads the JSON result of `assay gate`, and the message to the
+/// agent and the notices to the person that it composes from it.
 library;
 
 export 'src/ledger/file_touch.dart';
 export 'src/ledger/ledger_record.dart';
 export 'src/ledger/session_ledger.dart';
+export 'src/message/delivered_record.dart';
+export 'src/message/gate_message.dart';
+export 'src/message/person_notice.dart';
+export 'src/printable.dart';
+export 'src/result/gate_result.dart';
+export 'src/result/json_fields.dart' show ResultFormatException;
+export 'src/result/result_items.dart';
+export 'src/result/result_kinds.dart';
 export 'src/session/hook_log.dart';
 export 'src/session/housekeeping.dart';
 export 'src/session/observed_session.dart';
