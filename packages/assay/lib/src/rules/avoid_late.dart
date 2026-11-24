@@ -8,6 +8,7 @@ import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/init_state_assignments.dart';
+import 'package:assay/src/rules/library_writes.dart';
 
 /// Reports each `late` variable that has no initializer.
 ///
@@ -27,7 +28,9 @@ import 'package:assay/src/rules/init_state_assignments.dart';
 /// With [allowFinal], a `late final` variable with no initializer is not
 /// reported: it can be assigned only once.
 ///
-/// Each violation covers the name of the variable.
+/// Each violation covers the name of the variable. Where the variable is a
+/// private field that nothing in any file of its library assigns, its
+/// message says so: the first read of it throws.
 final class AvoidLate extends Rule {
   /// Creates the rule.
   const AvoidLate();
@@ -55,6 +58,12 @@ final class AvoidLate extends Rule {
       "This 'late' variable has no initializer: nothing checks before run "
       'time that it is assigned before it is read.';
 
+  /// The message of a violation at a private field that nothing in its
+  /// library assigns.
+  static const unassignedMessage =
+      "This 'late' field has no initializer and nothing in its library "
+      'assigns it, so the first read of it throws.';
+
   @override
   String get howToFix =>
       'Give the variable its value where it is declared or in the '
@@ -67,20 +76,45 @@ final class AvoidLate extends Rule {
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final names = <Token>[];
+    final privateFields = <Token>{};
     unit.unit.accept(
-      _LateCollector(names, allowFinal: parameters.valueOf(allowFinal)),
+      _LateCollector(
+        names,
+        privateFields,
+        allowFinal: parameters.valueOf(allowFinal),
+      ),
     );
-    return [for (final name in names) violationAt(unit, name)];
+    final writes = privateFields.isEmpty ? null : LibraryWrites.of(unit);
+    return [
+      for (final name in names)
+        if (privateFields.contains(name) &&
+            writes?.mayWrite(name.lexeme) == false)
+          _unassigned(violationAt(unit, name))
+        else
+          violationAt(unit, name),
+    ];
   }
+
+  /// [general] with the message that says that nothing assigns the field.
+  static Violation _unassigned(Violation general) => Violation(
+    rule: general.rule,
+    file: general.file,
+    range: general.range,
+    message: unassignedMessage,
+    howToFix: general.howToFix,
+  );
 }
 
 /// Collects the name of every `late` variable that has no initializer, in
 /// source order, leaving out the fields of a `State` that its `initState`
 /// assigns unconditionally.
 final class _LateCollector extends RecursiveAstVisitor<void> {
-  _LateCollector(this._names, {required this.allowFinal});
+  _LateCollector(this._names, this._privateFields, {required this.allowFinal});
 
   final List<Token> _names;
+
+  /// The names among [_names] that are of private fields.
+  final Set<Token> _privateFields;
 
   /// Whether a `late final` variable with no initializer is left out.
   final bool allowFinal;
@@ -104,10 +138,17 @@ final class _LateCollector extends RecursiveAstVisitor<void> {
             !_assignedInInitState.contains(
               variable.declaredFragment?.element,
             )) {
-          _names.add(variable.name);
+          _add(variable.name, isField: node.parent is FieldDeclaration);
         }
       }
     }
     super.visitVariableDeclarationList(node);
+  }
+
+  /// Adds [name], the name of a variable that is reported, and notes it
+  /// among the private fields where [isField] and its name is private.
+  void _add(Token name, {required bool isField}) {
+    _names.add(name);
+    if (isField && name.lexeme.startsWith('_')) _privateFields.add(name);
   }
 }

@@ -50,6 +50,46 @@ void main() {
   });
 
   group('avoid_late reports', () {
+    test('a private field that nothing in its library assigns with the '
+        'message that says so, and a private field assigned in a part and a '
+        'public field with the message of the rule', () async {
+      final violations = await violationsOf(
+        rule,
+        r'''
+part 'setup.dart';
+
+class Session {
+  late String _token;
+  late String _user;
+  late String name;
+
+  String describe() => '$_token $_user $name';
+}
+''',
+        placed: const Placed(
+          beside: {
+            'lib/setup.dart': '''
+part of 'source.dart';
+
+void setUp(Session session) => session._user = 'me';
+''',
+          },
+        ),
+      );
+
+      expect(violations, [
+        reportedAt(4, 15, '_token'),
+        reportedAt(5, 15, '_user'),
+        reportedAt(6, 15, 'name'),
+      ]);
+      expect(violations.map((violation) => violation.message), [
+        AvoidLate.unassignedMessage,
+        rule.message,
+        rule.message,
+      ]);
+      expect(AvoidLate.unassignedMessage, isNot(contains('\n')));
+    });
+
     test('a late field with no initializer, at its name, with the message '
         'and the how-to-fix text of the rule', () async {
       final violations = await violationsOf(rule, '''

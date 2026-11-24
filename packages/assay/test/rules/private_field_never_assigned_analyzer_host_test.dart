@@ -1,0 +1,56 @@
+import 'package:assay/assay.dart';
+import 'package:test/test.dart';
+
+import '../support/analyzer_host.dart';
+import '../support/text_places.dart';
+
+/// The analyzer-host tests of `private_field_never_assigned`: a part of the places of its
+/// own-harness tests in the `assay_cli` package, which resolve against the
+/// whole SDK.
+void main() {
+  const rule = PrivateFieldNeverAssigned();
+
+  /// Asserts that the rule reports [source] exactly at the first appearance
+  /// of each of [texts].
+  Future<void> expectViolations(String source, List<String> texts) =>
+      inAnalyzerHost(
+        rule,
+        (host) => host.assertViolations(source, [
+          for (final text in texts) rangeOfText(source, text),
+        ]),
+      );
+
+  group('private_field_never_assigned in the analyzer host', () {
+    test('a private field that nothing assigns and that is read', () async {
+      await expectViolations(
+        '''
+class Holder {
+  int? _never;
+
+  int total() => _never ?? 0;
+}
+''',
+        ['_never'],
+      );
+    });
+
+    test('nothing for a field that a part of the library assigns', () async {
+      await inAnalyzerHost(rule, (host) async {
+        host.newFile('${host.testPackageLibPath}/setter.dart', '''
+part of 'test.dart';
+
+void fill(Holder holder) => holder._value = 1;
+''');
+        await host.assertViolations('''
+part 'setter.dart';
+
+class Holder {
+  int? _value;
+
+  int total() => _value ?? 0;
+}
+''', []);
+      });
+    });
+  });
+}
