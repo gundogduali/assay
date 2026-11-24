@@ -72,9 +72,21 @@ plugins:
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true
+      flexible_outside_flex: true
+      widget_builds_itself: true
+      widget_access_in_state_constructor: true
       avoid_widget_returning_methods: true
       max_widget_nesting: true
       avoid_shrink_wrap_in_scrollables: true
+      listener_never_removed: true
+      lifecycle_super_call_order: true
+      update_render_object_misses_property: true
+      text_field_without_value_channel: true
+      gesture_detector_without_handler: true
+      media_query_of_for_one_property: true
+      opacity_around_image: true
+      stateful_widget_without_state: true
+      render_object_setter_without_equality_check: true
 
 analyzer:
   language:

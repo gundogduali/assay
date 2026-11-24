@@ -34,20 +34,20 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [11 on * 0 off * 41 not in the rule map]
-  + avoid_dynamic                       blocking
+Rules  [11 on * 0 off * 53 not in the rule map]
+  + avoid_dynamic                                blocking
       exclude: ["lib/interop/**"]
       allow_json_maps: false
-  + avoid_non_null_assertion            blocking
-  + avoid_swallowed_errors              blocking
-  + no_placeholder_implementation       blocking
-  + suppression_requires_justification  blocking
-  + no_equal_branches                   blocking
-  + test_requires_assertion             blocking
-  + no_trivial_assertion                blocking
-  + setstate_after_await                blocking
-  + dispose_owned_resources             blocking
-  + no_side_effects_in_build            blocking
+  + avoid_non_null_assertion                     blocking
+  + avoid_swallowed_errors                       blocking
+  + no_placeholder_implementation                blocking
+  + suppression_requires_justification           blocking
+  + no_equal_branches                            blocking
+  + test_requires_assertion                      blocking
+  + no_trivial_assertion                         blocking
+  + setstate_after_await                         blocking
+  + dispose_owned_resources                      blocking
+  + no_side_effects_in_build                     blocking
 $_rulesNotInCore
 
 Excluded paths  [6 patterns]
@@ -90,34 +90,34 @@ assay config
   Rule map  ${developmentVariantAddress('core')}
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [11 on * 0 off * 41 not in the rule map]
-  + avoid_dynamic                       blocking
+Rules  [11 on * 0 off * 53 not in the rule map]
+  + avoid_dynamic                                blocking
       exclude: ["lib/interop/**"]  (analysis_options.yaml)
       allow_json_maps: false  (options/shared.yaml)
-  + avoid_non_null_assertion            blocking
+  + avoid_non_null_assertion                     blocking
       exclude: []  (default)
       allow_guarded: true  (default)
-  + avoid_swallowed_errors              blocking
+  + avoid_swallowed_errors                       blocking
       exclude: []  (default)
-  + no_placeholder_implementation       blocking
+  + no_placeholder_implementation                blocking
       exclude: []  (default)
       markers: ["TODO","FIXME"]  (default)
-  + suppression_requires_justification  blocking
+  + suppression_requires_justification           blocking
       exclude: []  (default)
-  + no_equal_branches                   blocking
+  + no_equal_branches                            blocking
       exclude: []  (default)
-  + test_requires_assertion             blocking
+  + test_requires_assertion                      blocking
       exclude: []  (default)
       test_functions: ["test","testWidgets"]  (default)
       assertion_patterns: ["expect*","verify*","assert*","check*","fail"]  (default)
-  + no_trivial_assertion                blocking
+  + no_trivial_assertion                         blocking
       exclude: []  (default)
-  + setstate_after_await                blocking
+  + setstate_after_await                         blocking
       exclude: []  (default)
-  + dispose_owned_resources             blocking
+  + dispose_owned_resources                      blocking
       exclude: []  (default)
       extra_disposables: {}  (default)
-  + no_side_effects_in_build            blocking
+  + no_side_effects_in_build                     blocking
       exclude: []  (default)
 $_rulesNotInCore
 
@@ -174,18 +174,18 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ✓
 
-Rules  [10 on · 1 off · 41 not in the rule map]
-  ● avoid_non_null_assertion            blocking
-  ● avoid_swallowed_errors              blocking
-  ● no_placeholder_implementation       blocking
-  ● suppression_requires_justification  blocking
-  ● no_equal_branches                   blocking
-  ● test_requires_assertion             blocking
-  ● no_trivial_assertion                blocking
-  ● setstate_after_await                blocking
-  ● dispose_owned_resources             blocking
-  ● no_side_effects_in_build            blocking
-  ○ avoid_dynamic                       blocking  off in analysis_options.yaml
+Rules  [10 on · 1 off · 53 not in the rule map]
+  ● avoid_non_null_assertion                     blocking
+  ● avoid_swallowed_errors                       blocking
+  ● no_placeholder_implementation                blocking
+  ● suppression_requires_justification           blocking
+  ● no_equal_branches                            blocking
+  ● test_requires_assertion                      blocking
+  ● no_trivial_assertion                         blocking
+  ● setstate_after_await                         blocking
+  ● dispose_owned_resources                      blocking
+  ● no_side_effects_in_build                     blocking
+  ○ avoid_dynamic                                blocking  off in analysis_options.yaml
 ${_rulesNotInCore.replaceAll('  - ', '  ○ ')}
 
 Excluded paths  [6 patterns]
@@ -209,7 +209,7 @@ Excluded paths  [6 patterns]
       expect(forced.out, contains('  \x1B[33m○\x1B[0m avoid_dynamic '));
       expect(
         forced.out,
-        contains('\x1B[2m[10 on · 1 off · 41 not in the rule map]\x1B[0m'),
+        contains('\x1B[2m[10 on · 1 off · 53 not in the rule map]\x1B[0m'),
       );
       expect(
         forced.out,
@@ -229,14 +229,14 @@ Excluded paths  [6 patterns]
       expect(
         run.out,
         contains(
-          '\nRules  [10 on * 1 off * 41 not in the rule map]\n'
-          '  + avoid_non_null_assertion            blocking\n',
+          '\nRules  [10 on * 1 off * 53 not in the rule map]\n'
+          '  + avoid_non_null_assertion                     blocking\n',
         ),
       );
       expect(
         run.out,
         contains(
-          '\n  - avoid_dynamic                       blocking  '
+          '\n  - avoid_dynamic                                blocking  '
           'off in analysis_options.yaml\n',
         ),
       );
@@ -368,10 +368,10 @@ assay:
       expect(
         run.out,
         contains(
-          '  + avoid_dynamic                       blocking\n'
-          '  + avoid_non_null_assertion            blocking\n'
+          '  + avoid_dynamic                                blocking\n'
+          '  + avoid_non_null_assertion                     blocking\n'
           '      exclude: ["lib/interop/**"]\n'
-          '  + avoid_swallowed_errors              blocking\n',
+          '  + avoid_swallowed_errors                       blocking\n',
         ),
       );
     });
@@ -445,7 +445,7 @@ analyzer:
       );
     });
 
-    test('prints under the recommended preset every rule as on but the seven '
+    test('prints under the recommended preset every rule as on but the eight '
         'that wait in strict, each limit rule with the limit of the preset, '
         'and the four rules that are silent in the test directories with '
         'those directories', () async {
@@ -460,65 +460,78 @@ analyzer:
       expect(run.out, contains('\n  Preset    recommended\n'));
       expect(
         run.out,
-        contains('\nRules  [45 on * 0 off * 7 not in the rule map]\n'),
+        contains('\nRules  [56 on * 0 off * 8 not in the rule map]\n'),
       );
       expect(
         run.out,
         contains(
-          '  + avoid_late                          advisory\n'
+          '  + avoid_late                                   advisory\n'
           '      exclude: ["test/**","integration_test/**","test_driver/**"]\n'
-          '  + no_commented_out_code               advisory\n'
-          '  + avoid_unused_parameters             advisory\n'
-          '  + no_magic_number                     advisory\n'
+          '  + no_commented_out_code                        advisory\n'
+          '  + avoid_unused_parameters                      advisory\n'
+          '  + no_magic_number                              advisory\n'
           '      exclude: ["test/**","integration_test/**","test_driver/**"]\n'
-          '  + avoid_global_mutable_state          advisory\n'
-          '  + max_function_length                 advisory\n'
+          '  + avoid_global_mutable_state                   advisory\n'
+          '  + max_function_length                          advisory\n'
           '      exclude: ["test/**","integration_test/**","test_driver/**"]\n'
           '      max: 60\n'
-          '  + max_cyclomatic_complexity           advisory\n'
+          '  + max_cyclomatic_complexity                    advisory\n'
           '      max: 15\n'
-          '  + max_nesting_depth                   advisory\n'
+          '  + max_nesting_depth                            advisory\n'
           '      max: 4\n'
-          '  + max_parameters                      advisory\n'
+          '  + max_parameters                               advisory\n'
           '      max: 6\n'
-          '  + max_file_length                     advisory\n'
+          '  + max_file_length                              advisory\n'
           '      exclude: ["test/**","integration_test/**","test_driver/**"]\n'
           '      max: 600\n'
-          '  + duplicate_pattern_alternative       advisory\n'
-          '  + collection_identity_comparison      advisory\n'
-          '  + duplicate_cascade_assignment        advisory\n'
-          '  + constant_condition                  advisory\n'
-          '  + accessor_reads_other_field          advisory\n'
-          '  + unencodable_value_in_to_json        advisory\n'
-          '  + cast_to_extension_type              advisory\n'
-          '  + enum_value_by_index                 advisory\n'
-          '  + null_into_non_nullable_future       advisory\n'
-          '  + complete_error_without_stack_trace  advisory\n'
-          '  + stringified_async_value             advisory\n'
-          '  + tear_off_in_string                  advisory\n'
-          '  + default_to_string                   advisory\n'
-          '  + thrown_object_without_to_string     advisory\n'
-          '  + setstate_after_await                blocking\n'
-          '  + dispose_owned_resources             blocking\n'
-          '  + no_side_effects_in_build            blocking\n'
-          '  + avoid_widget_returning_methods      advisory\n'
-          '  + max_widget_nesting                  advisory\n'
+          '  + duplicate_pattern_alternative                advisory\n'
+          '  + collection_identity_comparison               advisory\n'
+          '  + duplicate_cascade_assignment                 advisory\n'
+          '  + constant_condition                           advisory\n'
+          '  + accessor_reads_other_field                   advisory\n'
+          '  + unencodable_value_in_to_json                 advisory\n'
+          '  + cast_to_extension_type                       advisory\n'
+          '  + enum_value_by_index                          advisory\n'
+          '  + null_into_non_nullable_future                advisory\n'
+          '  + complete_error_without_stack_trace           advisory\n'
+          '  + stringified_async_value                      advisory\n'
+          '  + tear_off_in_string                           advisory\n'
+          '  + default_to_string                            advisory\n'
+          '  + thrown_object_without_to_string              advisory\n'
+          '  + setstate_after_await                         blocking\n'
+          '  + dispose_owned_resources                      blocking\n'
+          '  + no_side_effects_in_build                     blocking\n'
+          '  + flexible_outside_flex                        blocking\n'
+          '  + widget_builds_itself                         blocking\n'
+          '  + widget_access_in_state_constructor           blocking\n'
+          '  + avoid_widget_returning_methods               advisory\n'
+          '  + max_widget_nesting                           advisory\n'
           '      max: 10\n'
-          '  + avoid_shrink_wrap_in_scrollables    advisory\n'
-          '  - ambiguous_if_null_grouping          advisory  not in the rule '
-          'map\n'
-          '  - catch_all_case_on_closed_type       advisory  not in the rule '
-          'map\n'
-          '  - unused_type_parameter               advisory  not in the rule '
-          'map\n'
-          '  - type_parameter_shadows_type         advisory  not in the rule '
-          'map\n'
-          '  - nullable_to_string                  advisory  not in the rule '
-          'map\n'
-          '  - nested_future                       advisory  not in the rule '
-          'map\n'
-          '  - async_callback_to_void_parameter    advisory  not in the rule '
-          'map\n'
+          '  + avoid_shrink_wrap_in_scrollables             advisory\n'
+          '  + listener_never_removed                       advisory\n'
+          '  + lifecycle_super_call_order                   advisory\n'
+          '  + update_render_object_misses_property         advisory\n'
+          '  + text_field_without_value_channel             advisory\n'
+          '  + gesture_detector_without_handler             advisory\n'
+          '  + media_query_of_for_one_property              advisory\n'
+          '  + opacity_around_image                         advisory\n'
+          '  + stateful_widget_without_state                advisory\n'
+          '  - ambiguous_if_null_grouping                   advisory  '
+          'not in the rule map\n'
+          '  - catch_all_case_on_closed_type                advisory  '
+          'not in the rule map\n'
+          '  - unused_type_parameter                        advisory  '
+          'not in the rule map\n'
+          '  - type_parameter_shadows_type                  advisory  '
+          'not in the rule map\n'
+          '  - nullable_to_string                           advisory  '
+          'not in the rule map\n'
+          '  - nested_future                                advisory  '
+          'not in the rule map\n'
+          '  - async_callback_to_void_parameter             advisory  '
+          'not in the rule map\n'
+          '  - render_object_setter_without_equality_check  advisory  '
+          'not in the rule map\n'
           '\n',
         ),
       );
@@ -544,7 +557,7 @@ assay:
       expect(
         run.out,
         contains(
-          '  + max_cyclomatic_complexity           advisory\n'
+          '  + max_cyclomatic_complexity                    advisory\n'
           '      exclude: []  (default)\n'
           '      max: 10  (package:assay_lints/strict.yaml)\n',
         ),
@@ -552,7 +565,7 @@ assay:
       expect(
         run.out,
         contains(
-          '  + max_parameters                      advisory\n'
+          '  + max_parameters                               advisory\n'
           '      exclude: []  (default)\n'
           '      max: 5  (analysis_options.yaml)\n',
         ),
@@ -591,7 +604,7 @@ plugins:
       expect(
         verbose.out,
         contains(
-          '  + max_parameters                      advisory\n'
+          '  + max_parameters                               advisory\n'
           '      exclude: []  (default)\n'
           '      max: no limit  (default)\n',
         ),
@@ -600,8 +613,8 @@ plugins:
       expect(
         summary.out,
         contains(
-          '\nRules  [1 on * 0 off * 51 not in the rule map]\n'
-          '  + max_parameters                      advisory\n'
+          '\nRules  [1 on * 0 off * 63 not in the rule map]\n'
+          '  + max_parameters                               advisory\n'
           '  - avoid_dynamic  ',
         ),
       );
@@ -650,7 +663,7 @@ Configuration errors  [2]
       expect(
         verbose.out,
         contains(
-          '  + avoid_non_null_assertion            blocking\n'
+          '  + avoid_non_null_assertion                     blocking\n'
           '      exclude: []  (default)\n',
         ),
       );
@@ -789,7 +802,7 @@ plugins:
         expect(run.out, startsWith('assay config\n\n$head'));
         expect(
           run.out,
-          contains('\nRules  [11 on * 0 off * 41 not in the rule map]\n'),
+          contains('\nRules  [11 on * 0 off * 53 not in the rule map]\n'),
         );
         expect(run.out, contains('\n  + avoid_dynamic  '));
         expect(
@@ -854,7 +867,7 @@ plugins:
         );
         expect(
           run.out,
-          contains('\nRules  [0 on * 0 off * 52 not in the rule map]\n'),
+          contains('\nRules  [0 on * 0 off * 64 not in the rule map]\n'),
         );
         expect(run.out, contains('\n  x $file: plugins.assay\n'));
         expect(
@@ -919,15 +932,15 @@ plugins:
         run.out,
         contains('''
 
-Rules  [0 on * 0 off * 52 not in the rule map]
-  - avoid_dynamic                       blocking  not in the rule map
-  - avoid_non_null_assertion            blocking  not in the rule map
-  - avoid_swallowed_errors              blocking  not in the rule map
-  - no_placeholder_implementation       blocking  not in the rule map
-  - suppression_requires_justification  blocking  not in the rule map
-  - no_equal_branches                   blocking  not in the rule map
-  - test_requires_assertion             blocking  not in the rule map
-  - no_trivial_assertion                blocking  not in the rule map
+Rules  [0 on * 0 off * 64 not in the rule map]
+  - avoid_dynamic                                blocking  not in the rule map
+  - avoid_non_null_assertion                     blocking  not in the rule map
+  - avoid_swallowed_errors                       blocking  not in the rule map
+  - no_placeholder_implementation                blocking  not in the rule map
+  - suppression_requires_justification           blocking  not in the rule map
+  - no_equal_branches                            blocking  not in the rule map
+  - test_requires_assertion                      blocking  not in the rule map
+  - no_trivial_assertion                         blocking  not in the rule map
 '''),
       );
       expect(
@@ -989,68 +1002,80 @@ Rules  [0 on * 0 off * 52 not in the rule map]
 const _coreRulesOn =
     '''
 
-Rules  [11 on * 0 off * 41 not in the rule map]
-  + avoid_dynamic                       blocking
-  + avoid_non_null_assertion            blocking
-  + avoid_swallowed_errors              blocking
-  + no_placeholder_implementation       blocking
-  + suppression_requires_justification  blocking
-  + no_equal_branches                   blocking
-  + test_requires_assertion             blocking
-  + no_trivial_assertion                blocking
-  + setstate_after_await                blocking
-  + dispose_owned_resources             blocking
-  + no_side_effects_in_build            blocking
+Rules  [11 on * 0 off * 53 not in the rule map]
+  + avoid_dynamic                                blocking
+  + avoid_non_null_assertion                     blocking
+  + avoid_swallowed_errors                       blocking
+  + no_placeholder_implementation                blocking
+  + suppression_requires_justification           blocking
+  + no_equal_branches                            blocking
+  + test_requires_assertion                      blocking
+  + no_trivial_assertion                         blocking
+  + setstate_after_await                         blocking
+  + dispose_owned_resources                      blocking
+  + no_side_effects_in_build                     blocking
 $_rulesNotInCore
 
 ''';
 
-/// The lines of the forty-one rules under the core preset whose lowest
+/// The lines of the fifty-three rules under the core preset whose lowest
 /// preset is a later one, so that its rule map does not switch them on:
-/// seven blocking rules and the advisory ones, in the plain form and without the
-/// line break after the last.
+/// ten blocking rules and the advisory ones, in the plain form and without
+/// the line break after the last.
 const _rulesNotInCore = '''
-  - identical_operands                  blocking  not in the rule map
-  - duplicate_map_key                   blocking  not in the rule map
-  - assignment_as_condition             blocking  not in the rule map
-  - impossible_type_test                blocking  not in the rule map
-  - json_cast_to_typed_collection       blocking  not in the rule map
-  - recursive_to_string                 blocking  not in the rule map
-  - return_unawaited_in_try             blocking  not in the rule map
-  - avoid_late                          advisory  not in the rule map
-  - no_commented_out_code               advisory  not in the rule map
-  - avoid_unused_parameters             advisory  not in the rule map
-  - no_magic_number                     advisory  not in the rule map
-  - avoid_global_mutable_state          advisory  not in the rule map
-  - max_function_length                 advisory  not in the rule map
-  - max_cyclomatic_complexity           advisory  not in the rule map
-  - max_nesting_depth                   advisory  not in the rule map
-  - max_parameters                      advisory  not in the rule map
-  - max_file_length                     advisory  not in the rule map
-  - duplicate_pattern_alternative       advisory  not in the rule map
-  - collection_identity_comparison      advisory  not in the rule map
-  - duplicate_cascade_assignment        advisory  not in the rule map
-  - constant_condition                  advisory  not in the rule map
-  - accessor_reads_other_field          advisory  not in the rule map
-  - unencodable_value_in_to_json        advisory  not in the rule map
-  - cast_to_extension_type              advisory  not in the rule map
-  - enum_value_by_index                 advisory  not in the rule map
-  - null_into_non_nullable_future       advisory  not in the rule map
-  - complete_error_without_stack_trace  advisory  not in the rule map
-  - stringified_async_value             advisory  not in the rule map
-  - tear_off_in_string                  advisory  not in the rule map
-  - default_to_string                   advisory  not in the rule map
-  - thrown_object_without_to_string     advisory  not in the rule map
-  - ambiguous_if_null_grouping          advisory  not in the rule map
-  - catch_all_case_on_closed_type       advisory  not in the rule map
-  - unused_type_parameter               advisory  not in the rule map
-  - type_parameter_shadows_type         advisory  not in the rule map
-  - nullable_to_string                  advisory  not in the rule map
-  - nested_future                       advisory  not in the rule map
-  - async_callback_to_void_parameter    advisory  not in the rule map
-  - avoid_widget_returning_methods      advisory  not in the rule map
-  - max_widget_nesting                  advisory  not in the rule map
-  - avoid_shrink_wrap_in_scrollables    advisory  not in the rule map''';
+  - identical_operands                           blocking  not in the rule map
+  - duplicate_map_key                            blocking  not in the rule map
+  - assignment_as_condition                      blocking  not in the rule map
+  - impossible_type_test                         blocking  not in the rule map
+  - json_cast_to_typed_collection                blocking  not in the rule map
+  - recursive_to_string                          blocking  not in the rule map
+  - return_unawaited_in_try                      blocking  not in the rule map
+  - avoid_late                                   advisory  not in the rule map
+  - no_commented_out_code                        advisory  not in the rule map
+  - avoid_unused_parameters                      advisory  not in the rule map
+  - no_magic_number                              advisory  not in the rule map
+  - avoid_global_mutable_state                   advisory  not in the rule map
+  - max_function_length                          advisory  not in the rule map
+  - max_cyclomatic_complexity                    advisory  not in the rule map
+  - max_nesting_depth                            advisory  not in the rule map
+  - max_parameters                               advisory  not in the rule map
+  - max_file_length                              advisory  not in the rule map
+  - duplicate_pattern_alternative                advisory  not in the rule map
+  - collection_identity_comparison               advisory  not in the rule map
+  - duplicate_cascade_assignment                 advisory  not in the rule map
+  - constant_condition                           advisory  not in the rule map
+  - accessor_reads_other_field                   advisory  not in the rule map
+  - unencodable_value_in_to_json                 advisory  not in the rule map
+  - cast_to_extension_type                       advisory  not in the rule map
+  - enum_value_by_index                          advisory  not in the rule map
+  - null_into_non_nullable_future                advisory  not in the rule map
+  - complete_error_without_stack_trace           advisory  not in the rule map
+  - stringified_async_value                      advisory  not in the rule map
+  - tear_off_in_string                           advisory  not in the rule map
+  - default_to_string                            advisory  not in the rule map
+  - thrown_object_without_to_string              advisory  not in the rule map
+  - ambiguous_if_null_grouping                   advisory  not in the rule map
+  - catch_all_case_on_closed_type                advisory  not in the rule map
+  - unused_type_parameter                        advisory  not in the rule map
+  - type_parameter_shadows_type                  advisory  not in the rule map
+  - nullable_to_string                           advisory  not in the rule map
+  - nested_future                                advisory  not in the rule map
+  - async_callback_to_void_parameter             advisory  not in the rule map
+  - flexible_outside_flex                        blocking  not in the rule map
+  - widget_builds_itself                         blocking  not in the rule map
+  - widget_access_in_state_constructor           blocking  not in the rule map
+  - avoid_widget_returning_methods               advisory  not in the rule map
+  - max_widget_nesting                           advisory  not in the rule map
+  - avoid_shrink_wrap_in_scrollables             advisory  not in the rule map
+  - listener_never_removed                       advisory  not in the rule map
+  - lifecycle_super_call_order                   advisory  not in the rule map
+  - update_render_object_misses_property         advisory  not in the rule map
+  - text_field_without_value_channel             advisory  not in the rule map
+  - gesture_detector_without_handler             advisory  not in the rule map
+  - media_query_of_for_one_property              advisory  not in the rule map
+  - opacity_around_image                         advisory  not in the rule map
+  - stateful_widget_without_state                advisory  not in the rule map
+  - render_object_setter_without_equality_check  advisory  not in the rule map''';
 
 typedef _Run = ({int exitCode, String out, String err});
 

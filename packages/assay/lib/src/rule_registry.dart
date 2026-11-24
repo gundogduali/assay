@@ -22,15 +22,20 @@ import 'package:assay/src/rules/duplicate_cascade_assignment.dart';
 import 'package:assay/src/rules/duplicate_map_key.dart';
 import 'package:assay/src/rules/duplicate_pattern_alternative.dart';
 import 'package:assay/src/rules/enum_value_by_index.dart';
+import 'package:assay/src/rules/flexible_outside_flex.dart';
+import 'package:assay/src/rules/gesture_detector_without_handler.dart';
 import 'package:assay/src/rules/identical_operands.dart';
 import 'package:assay/src/rules/impossible_type_test_rule.dart';
 import 'package:assay/src/rules/json_cast_to_typed_collection.dart';
+import 'package:assay/src/rules/lifecycle_super_call_order.dart';
+import 'package:assay/src/rules/listener_never_removed.dart';
 import 'package:assay/src/rules/max_cyclomatic_complexity.dart';
 import 'package:assay/src/rules/max_file_length.dart';
 import 'package:assay/src/rules/max_function_length.dart';
 import 'package:assay/src/rules/max_nesting_depth.dart';
 import 'package:assay/src/rules/max_parameters.dart';
 import 'package:assay/src/rules/max_widget_nesting.dart';
+import 'package:assay/src/rules/media_query_of_for_one_property.dart';
 import 'package:assay/src/rules/nested_future.dart';
 import 'package:assay/src/rules/no_commented_out_code.dart';
 import 'package:assay/src/rules/no_equal_branches.dart';
@@ -40,17 +45,24 @@ import 'package:assay/src/rules/no_side_effects_in_build.dart';
 import 'package:assay/src/rules/no_trivial_assertion.dart';
 import 'package:assay/src/rules/null_into_non_nullable_future.dart';
 import 'package:assay/src/rules/nullable_to_string.dart';
+import 'package:assay/src/rules/opacity_around_image.dart';
 import 'package:assay/src/rules/recursive_to_string.dart';
+import 'package:assay/src/rules/render_object_setter_without_equality_check.dart';
 import 'package:assay/src/rules/return_unawaited_in_try.dart';
 import 'package:assay/src/rules/setstate_after_await.dart';
+import 'package:assay/src/rules/stateful_widget_without_state.dart';
 import 'package:assay/src/rules/stringified_async_value.dart';
 import 'package:assay/src/rules/suppression_requires_justification.dart';
 import 'package:assay/src/rules/tear_off_in_string.dart';
 import 'package:assay/src/rules/test_requires_assertion.dart';
+import 'package:assay/src/rules/text_field_without_value_channel.dart';
 import 'package:assay/src/rules/thrown_object_without_to_string.dart';
 import 'package:assay/src/rules/type_parameter_shadows_type.dart';
 import 'package:assay/src/rules/unencodable_value_in_to_json.dart';
 import 'package:assay/src/rules/unused_type_parameter.dart';
+import 'package:assay/src/rules/update_render_object_misses_property.dart';
+import 'package:assay/src/rules/widget_access_in_state_constructor.dart';
+import 'package:assay/src/rules/widget_builds_itself.dart';
 
 /// assay's rules: the one place that lists them.
 ///
@@ -114,9 +126,21 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),
+  FlexibleOutsideFlex(),
+  WidgetBuildsItself(),
+  WidgetAccessInStateConstructor(),
   AvoidWidgetReturningMethods(),
   MaxWidgetNesting(),
   AvoidShrinkWrapInScrollables(),
+  ListenerNeverRemoved(),
+  LifecycleSuperCallOrder(),
+  UpdateRenderObjectMissesProperty(),
+  TextFieldWithoutValueChannel(),
+  GestureDetectorWithoutHandler(),
+  MediaQueryOfForOneProperty(),
+  OpacityAroundImage(),
+  StatefulWidgetWithoutState(),
+  RenderObjectSetterWithoutEqualityCheck(),
 ]);
 
 /// A list of rules in which a rule is found by its name.

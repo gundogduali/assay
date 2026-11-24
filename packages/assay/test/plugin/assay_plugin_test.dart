@@ -40,8 +40,11 @@ void main() {
         'duplicate_pattern_alternative, duplicate_cascade_assignment, '
         'constant_condition, cast_to_extension_type, '
         'complete_error_without_stack_trace, tear_off_in_string, '
-        'ambiguous_if_null_grouping, setstate_after_await and '
-        'dispose_owned_resources, in the order of the registry, and a fix '
+        'ambiguous_if_null_grouping, setstate_after_await, '
+        'dispose_owned_resources, lifecycle_super_call_order, '
+        'gesture_detector_without_handler and '
+        'media_query_of_for_one_property, in the order of the registry, and '
+        'a fix '
         'for no rule that has none', () {
       final registered = _RecordingRegistry();
 
@@ -59,6 +62,9 @@ void main() {
         'ambiguous_if_null_grouping',
         'setstate_after_await',
         'dispose_owned_resources',
+        'lifecycle_super_call_order',
+        'gesture_detector_without_handler',
+        'media_query_of_for_one_property',
       ];
       expect(registered.fixesFor, withFix);
       final adapters = registered.switchedOnByOptions.whereType<RuleAdapter>();

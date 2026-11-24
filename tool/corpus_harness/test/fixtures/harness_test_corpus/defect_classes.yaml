@@ -51,6 +51,18 @@ classes:
   null_as_text: A value that may be null is made text.
   future_of_future: A type is a future of a future.
   unawaited_async_callback: An async closure for a void callback can fail unseen.
+  flexible_without_flex: A Flexible is placed outside a Flex.
+  self_building_widget: A widget builds itself without end.
+  state_used_before_mount: A State constructor uses what it has only once mounted.
+  listener_left_attached: A listener of a State is never removed.
+  misplaced_lifecycle_super_call: A lifecycle super call is out of place.
+  frozen_render_object_property: A render object property is never updated.
+  unread_text_field: A text field that nothing reads.
+  idle_gesture_detector: A GestureDetector without a handler.
+  whole_media_query_dependency: One property is read from the whole media query.
+  opacity_layer_around_image: An Opacity around an image.
+  stateless_state: A StatefulWidget whose State holds nothing.
+  unconditional_render_mark: A render object setter marks without comparing.
 rules:
   avoid_dynamic: [untyped_value]
   avoid_non_null_assertion: [forced_non_null]
@@ -104,3 +116,15 @@ rules:
   nullable_to_string: [null_as_text]
   nested_future: [future_of_future]
   async_callback_to_void_parameter: [unawaited_async_callback]
+  flexible_outside_flex: [flexible_without_flex]
+  widget_builds_itself: [self_building_widget]
+  widget_access_in_state_constructor: [state_used_before_mount]
+  listener_never_removed: [listener_left_attached]
+  lifecycle_super_call_order: [misplaced_lifecycle_super_call]
+  update_render_object_misses_property: [frozen_render_object_property]
+  text_field_without_value_channel: [unread_text_field]
+  gesture_detector_without_handler: [idle_gesture_detector]
+  media_query_of_for_one_property: [whole_media_query_dependency]
+  opacity_around_image: [opacity_layer_around_image]
+  stateful_widget_without_state: [stateless_state]
+  render_object_setter_without_equality_check: [unconditional_render_mark]

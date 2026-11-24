@@ -153,6 +153,48 @@ classes:
   unawaited_async_callback: >-
     An async closure is given for a callback that returns void and can
     fail outside a try, so its failure is an uncaught error.
+  flexible_without_flex: >-
+    A Flexible or an Expanded is the child of a widget that is no Row,
+    Column or Flex, so laying it out throws.
+  self_building_widget: >-
+    The build of a widget creates the widget itself whenever it runs, so
+    building it never ends and overflows the stack.
+  state_used_before_mount: >-
+    A State constructor uses the state's widget, context or setState,
+    which the state has only once it is mounted, so it throws.
+  listener_left_attached: >-
+    A State adds a listener to an object it does not own and never
+    removes it, so the object goes on calling the State after it is
+    disposed.
+  misplaced_lifecycle_super_call: >-
+    super.initState() does not come first, or super.dispose() comes
+    before code that still uses the State, so that code runs on what is
+    not set up or already torn down.
+  frozen_render_object_property: >-
+    A render object widget gives a property to its render object when it
+    is created and never when it is updated, so the render object keeps
+    the first value.
+  unread_text_field: >-
+    A text field has no controller and no callback that is given its
+    text, so what the user types is lost.
+  idle_gesture_detector: >-
+    A GestureDetector is given no handler, so it detects nothing and
+    only adds a widget to the tree.
+  whole_media_query_dependency: >-
+    One property of the media query is read through MediaQuery.of, so
+    the widget is built again whenever any part of the media query
+    changes.
+  opacity_layer_around_image: >-
+    An Opacity is wrapped around an image, which paints the image into a
+    layer of its own where the image could paint itself with the
+    opacity.
+  stateless_state: >-
+    A StatefulWidget has a State that holds no state, so the widget pays
+    for a state object it does not need.
+  unconditional_render_mark: >-
+    A setter of a render object marks it to be laid out or painted again
+    without asking whether the value changed, so each rebuild costs that
+    work.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -209,3 +251,15 @@ rules:
   nullable_to_string: [null_as_text]
   nested_future: [future_of_future]
   async_callback_to_void_parameter: [unawaited_async_callback]
+  flexible_outside_flex: [flexible_without_flex]
+  widget_builds_itself: [self_building_widget]
+  widget_access_in_state_constructor: [state_used_before_mount]
+  listener_never_removed: [listener_left_attached]
+  lifecycle_super_call_order: [misplaced_lifecycle_super_call]
+  update_render_object_misses_property: [frozen_render_object_property]
+  text_field_without_value_channel: [unread_text_field]
+  gesture_detector_without_handler: [idle_gesture_detector]
+  media_query_of_for_one_property: [whole_media_query_dependency]
+  opacity_around_image: [opacity_layer_around_image]
+  stateful_widget_without_state: [stateless_state]
+  render_object_setter_without_equality_check: [unconditional_render_mark]

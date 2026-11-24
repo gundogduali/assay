@@ -8,10 +8,12 @@ import 'greetings.dart';
 import 'images.dart';
 import 'limits.dart';
 import 'long_function.dart';
+import 'render.dart';
 import 'screens.dart';
 import 'search.dart';
 import 'types.dart';
 import 'values.dart';
+import 'widgets.dart';
 
 Future<void> main() async {
   await EasyLocalization.ensureInitialized();
@@ -51,6 +53,7 @@ class App extends StatelessWidget {
       Text('${[safeCountOf, cachedOf, complete, countsText].length}'),
       Text('${[seedText, cartText, pay, greetingOf, flattened].length}'),
       Text('${[recount, Point.new, Shelf<int>.new].length}'),
+      Text('${[Badge.new, Follower.new, Label.new, Dot.new].length}'),
       const Search(),
       const Deep(),
       const Rows(),

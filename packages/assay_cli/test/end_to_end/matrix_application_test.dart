@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 52 rules of assay, one
+/// The fixture has one violation of each of the 64 rules of assay, one
 /// result of each of the four cross-file checks and one of each of the three
 /// asset checks: every rule and check that the program has. The places of
 /// the violations are read off the fixture's source by hand.
@@ -51,7 +51,7 @@ const _ofCoreRules = [
 
 /// The violations of every rule, one of each, in the order of the files and
 /// of the places in each, which the strict preset reports, and the
-/// recommended preset but for the seven rules that wait in strict. The limits
+/// recommended preset but for the eight rules that wait in strict. The limits
 /// of the fixture's own options file and the limits of both presets put the
 /// same functions over them.
 const _ofEveryRule = [
@@ -86,6 +86,9 @@ const _ofEveryRule = [
   'max_cyclomatic_complexity lib/limits.dart:30:6',
   'max_file_length lib/long_function.dart:1:1',
   'max_function_length lib/long_function.dart:2:8',
+  'render_object_setter_without_equality_check lib/render.dart:12:7',
+  'update_render_object_misses_property lib/render.dart:27:67',
+  'stateful_widget_without_state lib/render.dart:31:7',
   'max_widget_nesting lib/screens.dart:9:47',
   'avoid_shrink_wrap_in_scrollables lib/screens.dart:37:18',
   'dispose_owned_resources lib/search.dart:13:9',
@@ -105,11 +108,20 @@ const _ofEveryRule = [
   'no_magic_number lib/values.dart:8:65',
   'avoid_global_mutable_state lib/values.dart:11:5',
   'avoid_late lib/values.dart:16:15',
+  'flexible_outside_flex lib/widgets.dart:14:21',
+  'media_query_of_for_one_property lib/widgets.dart:15:23',
+  'opacity_around_image lib/widgets.dart:16:7',
+  'gesture_detector_without_handler lib/widgets.dart:17:7',
+  'text_field_without_value_channel lib/widgets.dart:18:7',
+  'widget_builds_itself lib/widgets.dart:19:7',
+  'widget_access_in_state_constructor lib/widgets.dart:38:14',
+  'listener_never_removed lib/widgets.dart:45:5',
+  'lifecycle_super_call_order lib/widgets.dart:46:5',
   'test_requires_assertion test/app_tests.dart:5:3',
   'no_trivial_assertion test/app_tests.dart:11:5',
 ];
 
-/// The violations of the eight rules that have a fix there under the
+/// The violations of the eleven rules that have a fix there under the
 /// recommended preset.
 const _fixable = [
   'duplicate_pattern_alternative lib/checks.dart:50:17',
@@ -120,6 +132,9 @@ const _fixable = [
   'dispose_owned_resources lib/search.dart:13:9',
   'setstate_after_await lib/search.dart:18:5',
   'cast_to_extension_type lib/types.dart:31:32',
+  'media_query_of_for_one_property lib/widgets.dart:15:23',
+  'gesture_detector_without_handler lib/widgets.dart:17:7',
+  'lifecycle_super_call_order lib/widgets.dart:46:5',
 ];
 
 /// The result of each cross-file check, in the order of the files.
@@ -141,7 +156,7 @@ const _ofEveryAssetCheck = [
 /// How many entries the baseline of the fixture has: one for each violation
 /// of a rule and one for each cross-file result. The recommended preset
 /// reports no SDK lint in the fixture.
-const _entriesOfTheFixture = 49;
+const _entriesOfTheFixture = 60;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -224,7 +239,7 @@ void main() {
     test('under each of the three presets, both hosts report the same '
         'violations of the rules of assay, by rule, file, line and '
         'column: under core one of each rule of core, under recommended one '
-        'of each rule but the seven that wait in strict, and under strict one '
+        'of each rule but the eight that wait in strict, and under strict one '
         'of each rule; neither host warns of the options '
         'file or the pubspec, and both fail', () async {
       final project = await runs.setUpProject();
@@ -293,13 +308,13 @@ void main() {
       final judged = await runs.assay(project, ['gate', '--scope', 'project']);
 
       expect(before.exitCode, 1, reason: before.err);
-      expect(before.out, contains('\nx FAIL  18 blocking * 27 advisory * '));
+      expect(before.out, contains('\nx FAIL  21 blocking * 35 advisory * '));
       expect(adopting.exitCode, 0, reason: adopting.err);
       expect(adopted.entries, hasLength(_entriesOfTheFixture));
       expect(known.exitCode, 0, reason: known.err);
       expect(known.out, contains('\nok PASS  0 blocking * 0 advisory * '));
       expect(everything.exitCode, 1, reason: everything.err);
-      expect(everything.out, contains('\nx FAIL  18 blocking * 27 advisory'));
+      expect(everything.out, contains('\nx FAIL  21 blocking * 35 advisory'));
       expect(config.exitCode, 0, reason: config.err);
       expect(
         config.out,
@@ -312,9 +327,9 @@ void main() {
             '  Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok\n',
           ),
-          contains('Rules  [45 on * 0 off * 7 not in the rule map]\n'),
+          contains('Rules  [56 on * 0 off * 8 not in the rule map]\n'),
           contains(
-            '  + max_file_length                     advisory\n'
+            '  + max_file_length                              advisory\n'
             '      exclude: ["test/**","integration_test/**",'
             '"test_driver/**"]\n'
             '      max: 64\n',
@@ -455,7 +470,7 @@ void main() {
         measured.out,
         allOf(
           startsWith(
-            'assay metrics * recommended (development variant) * 14 files\n',
+            'assay metrics * recommended (development variant) * 16 files\n',
           ),
           contains('  ! 16  lib/limits.dart:30:6  isEarly\n'),
           contains('  ! 64  lib/long_function.dart:2:8  song\n'),
@@ -473,8 +488,8 @@ void main() {
       );
     });
 
-    test('`fix --dry-run` prints the edits of the eight fixes and writes '
-        'nothing; `fix` repairs the one violation of each of the eight '
+    test('`fix --dry-run` prints the edits of the eleven fixes and writes '
+        'nothing; `fix` repairs the one violation of each of the eleven '
         'rules that have a fix there, and both hosts then report every other '
         'violation and nothing that does not compile', () async {
       final project = await runs.setUpProject();
@@ -485,6 +500,7 @@ void main() {
           'lib/futures.dart',
           'lib/search.dart',
           'lib/types.dart',
+          'lib/widgets.dart',
         ])
           file: project.read(file),
       };
@@ -510,7 +526,7 @@ void main() {
           contains('  + 13:9  dispose_owned_resources: '),
           contains('  + 18:5  setstate_after_await: '),
           contains('  + 31:32  cast_to_extension_type: '),
-          contains('Would fix 8 violations in 5 files. Nothing was written.'),
+          contains('Would fix 11 violations in 6 files. Nothing was written.'),
         ),
       );
       expect(
@@ -519,11 +535,14 @@ void main() {
           contains('  + 22:12  return_unawaited_in_try: '),
           contains('  + 36:5   complete_error_without_stack_trace: '),
           contains('  + 47:30  tear_off_in_string: '),
+          contains('  + 15:23  media_query_of_for_one_property: '),
+          contains('  + 17:7   gesture_detector_without_handler: '),
+          contains('  + 46:5   lifecycle_super_call_order: '),
         ),
       );
       expect(unchanged, before);
       expect(fixed.exitCode, 0, reason: fixed.err);
-      expect(fixed.out, contains('Fixed 8 violations in 5 files.'));
+      expect(fixed.out, contains('Fixed 11 violations in 6 files.'));
       expect(
         project.read('lib/checks.dart'),
         contains("  'a' || 'b' => true,"),
@@ -544,6 +563,17 @@ void main() {
         ),
       );
       expect(project.read('lib/errors.dart'), isNot(contains('// sum =')));
+      expect(
+        project.read('lib/widgets.dart'),
+        allOf(
+          contains('SizedBox(width: MediaQuery.sizeOf(context).width),'),
+          contains("      Text('tap'),\n      TextField(),"),
+          contains(
+            '    super.initState();\n'
+            '    widget.controller.addListener(_changed);\n  }',
+          ),
+        ),
+      );
       expect(
         project.read('lib/search.dart'),
         allOf(

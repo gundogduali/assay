@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 52 rules of assay, each with its tier, the kind of '
+    test('lists the 64 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -271,6 +271,24 @@ void main() {
             Preset.core,
           ),
           (
+            'flexible_outside_flex',
+            Tier.blocking,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'widget_builds_itself',
+            Tier.blocking,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'widget_access_in_state_constructor',
+            Tier.blocking,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
             'avoid_widget_returning_methods',
             Tier.advisory,
             RuleScope.flutter,
@@ -288,20 +306,74 @@ void main() {
             RuleScope.flutter,
             Preset.recommended,
           ),
+          (
+            'listener_never_removed',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'lifecycle_super_call_order',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'update_render_object_misses_property',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'text_field_without_value_channel',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'gesture_detector_without_handler',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'media_query_of_for_one_property',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'opacity_around_image',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'stateful_widget_without_state',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'render_object_setter_without_equality_check',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.strict,
+          ),
         ],
       );
     });
 
-    test('holds 46 rules for any Dart code and 6 for code that uses '
-        'Flutter, 18 of them blocking and 34 advisory', () {
+    test('holds 46 rules for any Dart code and 18 for code that uses '
+        'Flutter, 21 of them blocking and 43 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(52));
+      expect(ruleRegistry.rules, hasLength(64));
       expect(count((rule) => rule.scope == RuleScope.dart), 46);
-      expect(count((rule) => rule.scope == RuleScope.flutter), 6);
-      expect(count((rule) => rule.tier == Tier.blocking), 18);
-      expect(count((rule) => rule.tier == Tier.advisory), 34);
+      expect(count((rule) => rule.scope == RuleScope.flutter), 18);
+      expect(count((rule) => rule.tier == Tier.blocking), 21);
+      expect(count((rule) => rule.tier == Tier.advisory), 43);
     });
 
     test('gives a limit rule no limit of its own: each of the six has the '
