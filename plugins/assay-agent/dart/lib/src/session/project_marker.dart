@@ -1,0 +1,109 @@
+import 'dart:io';
+
+import 'package:assay_agent/src/paths.dart';
+import 'package:assay_agent/src/session/session_store.dart';
+
+/// What takes the mark of a project: the state of the project at a moment,
+/// written to a file, against which assay later judges what changed since.
+///
+/// The mark is assay's own: the agent plugin keeps the file and hands its
+/// path back to assay, and reads nothing in it. It holds the commit that
+/// is checked out, the Dart files git ignores, the baseline file and the
+/// options files as they are, and on request the results of the cross-file
+/// checks that stand.
+///
+/// It is the seam at which the tests take a mark without the program
+/// assay.
+abstract interface class ProjectMarker {
+  /// Writes the mark of the project at the directory [projectRoot] to the
+  /// file at the absolute path [out], with the results of the cross-file
+  /// checks that stand where [crossFile] is set.
+  ///
+  /// Throws a [MarkFailure] when no mark is written.
+  Future<void> mark({
+    required String projectRoot,
+    required String out,
+    required bool crossFile,
+  });
+}
+
+/// The marker that runs the program assay: `assay mark --out <file>`,
+/// with `--cross-file` where the results of the cross-file checks are
+/// asked for, in the project root.
+final class AssayMarker implements ProjectMarker {
+  /// Creates the marker that runs [command], the program assay with the
+  /// arguments that come before its own, such as `['assay']`.
+  AssayMarker(List<String> command) : _command = List.unmodifiable(command);
+
+  final List<String> _command;
+
+  @override
+  Future<void> mark({
+    required String projectRoot,
+    required String out,
+    required bool crossFile,
+  }) async {
+    final [program, ...before] = _command;
+    final ProcessResult run;
+    try {
+      run = await Process.run(program, [
+        ...before,
+        'mark',
+        '--out',
+        out,
+        if (crossFile) '--cross-file',
+      ], workingDirectory: projectRoot);
+    } on ProcessException catch (exception) {
+      throw MarkFailure(
+        '`$program` could not be started: ${exception.message}',
+      );
+    }
+    if (run.exitCode != 0) {
+      throw MarkFailure(
+        '`$program mark` ended with exit code ${run.exitCode}: '
+        '${'${run.stderr}'.trim()}',
+      );
+    }
+  }
+}
+
+/// No mark of the project was written.
+final class MarkFailure implements Exception {
+  /// Creates the failure that [message] describes.
+  const MarkFailure(this.message);
+
+  /// What failed, as far as it is known.
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// The mark files of the sessions of a project, under
+/// `.dart_tool/assay_agent/marks/`: the mark of each session, taken when
+/// the session was first observed.
+abstract final class MarkFiles {
+  /// The directory of the mark files, relative to the project root, with
+  /// forward slashes.
+  static const directory = '$stateDirectory/marks';
+
+  /// The name of a mark file, with the name that stands for its session:
+  /// a mark of a session, named after the process that took it, or a mark
+  /// that assay has not put in place yet.
+  static final _ownFile = RegExp(
+    '^(${SessionStore.fileNamePattern})\\.[0-9]+\\.mark'
+    r'(?:\.[0-9]+\.new)?$',
+  );
+
+  /// The path, relative to the project root with forward slashes, of the
+  /// mark of [session] that this process takes. Two processes that observe
+  /// a session at the same moment take a mark each, and the one whose
+  /// observation is recorded keeps its file.
+  static String pathOf(String session) =>
+      '$directory/${SessionStore.fileNameOf(session)}.$pid.mark';
+
+  /// The name that stands for a session in [file], the name of a file in
+  /// [directory], or `null` where [file] is no mark file.
+  static String? sessionNameIn(String file) =>
+      _ownFile.firstMatch(file)?.group(1);
+}
