@@ -36,10 +36,11 @@ void main() {
     });
 
     test('registers the fix of each rule that has one for its diagnostic: '
-        'no_commented_out_code, duplicate_pattern_alternative, '
-        'duplicate_cascade_assignment, constant_condition, '
-        'cast_to_extension_type, ambiguous_if_null_grouping, '
-        'setstate_after_await and '
+        'return_unawaited_in_try, no_commented_out_code, '
+        'duplicate_pattern_alternative, duplicate_cascade_assignment, '
+        'constant_condition, cast_to_extension_type, '
+        'complete_error_without_stack_trace, tear_off_in_string, '
+        'ambiguous_if_null_grouping, setstate_after_await and '
         'dispose_owned_resources, in the order of the registry, and a fix '
         'for no rule that has none', () {
       final registered = _RecordingRegistry();
@@ -47,11 +48,14 @@ void main() {
       entry_point.plugin.register(registered);
 
       const withFix = [
+        'return_unawaited_in_try',
         'no_commented_out_code',
         'duplicate_pattern_alternative',
         'duplicate_cascade_assignment',
         'constant_condition',
         'cast_to_extension_type',
+        'complete_error_without_stack_trace',
+        'tear_off_in_string',
         'ambiguous_if_null_grouping',
         'setstate_after_await',
         'dispose_owned_resources',

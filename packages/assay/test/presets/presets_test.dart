@@ -57,16 +57,19 @@ const Map<Preset, int> _sdkLintCounts = {
 };
 
 /// The path globs of the test directories of a package, where a preset
-/// leaves four rules silent.
+/// leaves five rules silent.
 const _testDirectories = ['test/**', 'integration_test/**', 'test_driver/**'];
 
 /// The rules a preset leaves silent in the test directories: two of the
-/// limit rules, and two rules that have no other rule parameter set.
+/// limit rules, and three rules that have no other rule parameter set, one
+/// of which, nullable_to_string, waits in strict and has its test
+/// directories under recommended as well.
 const _silentInTests = [
   'max_function_length',
   'max_file_length',
   'avoid_late',
   'no_magic_number',
+  'nullable_to_string',
 ];
 
 void main() {
@@ -398,9 +401,9 @@ plugins:
       });
 
       test('leaves the two length rules, of a function and of a file, and '
-          'avoid_late and no_magic_number silent in the test directories of '
-          'a package, by the same path globs', () {
-        expect(_silentInTests, hasLength(4));
+          'avoid_late, no_magic_number and nullable_to_string silent in the '
+          'test directories of a package, by the same path globs', () {
+        expect(_silentInTests, hasLength(5));
         for (final rule in _silentInTests) {
           expect(
             _mapAt(content, ['assay', 'rules', rule])['exclude'],
@@ -512,8 +515,8 @@ assay:
         );
       });
 
-      test('is silent for those four rules in a test directory at the '
-          'project root, and nowhere else', () {
+      test('is silent for those rules in a test directory at the project '
+          'root, and nowhere else', () {
         final configuration = _readProject(
           'include: ${preset.address}\n',
           files: files,
@@ -673,10 +676,10 @@ assay:
     );
 
     test('has the rules on whose lowest preset it is or comes after: 11 '
-        'under core, 37 under recommended and all 41 under strict', () {
+        'under core, 45 under recommended and all 52 under strict', () {
       expect(adopting(Preset.core).rulesOn, hasLength(11));
-      expect(adopting(Preset.recommended).rulesOn, hasLength(37));
-      expect(adopting(Preset.strict).rulesOn, hasLength(41));
+      expect(adopting(Preset.recommended).rulesOn, hasLength(45));
+      expect(adopting(Preset.strict).rulesOn, hasLength(52));
       for (final preset in Preset.values) {
         expect(adopting(preset).errors, isEmpty, reason: preset.name);
       }

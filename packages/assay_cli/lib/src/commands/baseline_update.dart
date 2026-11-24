@@ -49,7 +49,8 @@ final class BaselineUpdate {
     if (removed > 0) '$removed removed',
     if (added > 0) ...[
       if (!created) '$added added',
-      'growth record ${after.lastGrowthRecord?.seq}',
+      if (after.lastGrowthRecord case final record?)
+        'growth record ${record.seq}',
     ],
   ];
 }

@@ -114,7 +114,7 @@ final class GateCommand extends AssayCommand {
       '`$name --$_scopeOption ${ResultScope.changed.key}` has no change to '
       'judge: ${exception.why}. Judge the change since a mark or a commit with '
       '`--${ChangeSinceOptions.since}` or `--${ChangeSinceOptions.base}`, or '
-      'run `${runner?.executableName} $name` to judge the whole project.';
+      'run `$programName $name` to judge the whole project.';
 
   /// Runs [judge] with the project the command runs in and the gate that
   /// judges it. Whether the program and the project have the same version

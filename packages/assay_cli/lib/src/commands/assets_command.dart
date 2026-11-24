@@ -28,7 +28,7 @@ final class AssetsCommand extends AssayCommand {
       'Runs the asset checks on the assets the package declares.';
 
   @override
-  String get invocation => '${runner?.executableName} $name [checks…]';
+  String get invocation => '$programName $name [checks…]';
 
   @override
   Future<int> run() async {

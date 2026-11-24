@@ -154,7 +154,7 @@ final class WholeProjectRun {
           'a cross-file check is reported. That is a defect of assay, not '
           'of the project.',
     for (final check in failedChecks)
-      'Cross-file checks: `${check.name}`: ${check.failure}',
+      'Cross-file checks: `${check.name}`: ${check.failure ?? 'it failed.'}',
     for (final why in result?.crossFile?.whyNotChecked ?? const <String>[])
       'Cross-file checks: $why',
   ];

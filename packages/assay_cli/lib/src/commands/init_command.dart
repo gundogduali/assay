@@ -69,7 +69,7 @@ final class InitCommand extends AssayCommand {
     if (!File(p.join(root, 'pubspec.yaml')).existsSync()) {
       usageException(
         'There is no `pubspec.yaml` in this directory. Run '
-        '`${runner?.executableName} $name` from the root of the project.',
+        '`$programName $name` from the root of the project.',
       );
     }
 

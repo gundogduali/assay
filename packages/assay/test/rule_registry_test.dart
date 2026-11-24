@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 41 rules of assay, each with its tier, the kind of '
+    test('lists the 52 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -70,6 +70,18 @@ void main() {
           ),
           (
             'json_cast_to_typed_collection',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'recursive_to_string',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'return_unawaited_in_try',
             Tier.blocking,
             RuleScope.dart,
             Preset.recommended,
@@ -173,6 +185,42 @@ void main() {
             Preset.recommended,
           ),
           (
+            'null_into_non_nullable_future',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'complete_error_without_stack_trace',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'stringified_async_value',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'tear_off_in_string',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'default_to_string',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'thrown_object_without_to_string',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
             'ambiguous_if_null_grouping',
             Tier.advisory,
             RuleScope.dart,
@@ -192,6 +240,14 @@ void main() {
           ),
           (
             'type_parameter_shadows_type',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          ('nullable_to_string', Tier.advisory, RuleScope.dart, Preset.strict),
+          ('nested_future', Tier.advisory, RuleScope.dart, Preset.strict),
+          (
+            'async_callback_to_void_parameter',
             Tier.advisory,
             RuleScope.dart,
             Preset.strict,
@@ -236,16 +292,16 @@ void main() {
       );
     });
 
-    test('holds 35 rules for any Dart code and 6 for code that uses '
-        'Flutter, 16 of them blocking and 25 advisory', () {
+    test('holds 46 rules for any Dart code and 6 for code that uses '
+        'Flutter, 18 of them blocking and 34 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(41));
-      expect(count((rule) => rule.scope == RuleScope.dart), 35);
+      expect(ruleRegistry.rules, hasLength(52));
+      expect(count((rule) => rule.scope == RuleScope.dart), 46);
       expect(count((rule) => rule.scope == RuleScope.flutter), 6);
-      expect(count((rule) => rule.tier == Tier.blocking), 16);
-      expect(count((rule) => rule.tier == Tier.advisory), 25);
+      expect(count((rule) => rule.tier == Tier.blocking), 18);
+      expect(count((rule) => rule.tier == Tier.advisory), 34);
     });
 
     test('gives a limit rule no limit of its own: each of the six has the '

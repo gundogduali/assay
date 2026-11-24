@@ -64,7 +64,7 @@ final class FixCommand extends AssayCommand {
       'Applies every available fix in the project, or in the given paths.';
 
   @override
-  String get invocation => '${runner?.executableName} $name [paths…]';
+  String get invocation => '$programName $name [paths…]';
 
   /// The names of the rules the program judges with that have a fix.
   List<String> get _rulesWithFix => [

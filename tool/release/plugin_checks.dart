@@ -226,7 +226,7 @@ List<String> pluginPackageProblems({
       'The package of the plugin is at `${pubspec['version']}`, and its '
           'manifest at $version.',
     if (printed != version)
-      'The program of the plugin prints the version `$printed`, and its '
+      'The program of the plugin prints the version `${printed ?? 'none'}`, and its '
           'manifest is at $version.',
   ];
 }

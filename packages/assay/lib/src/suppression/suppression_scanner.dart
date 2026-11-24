@@ -244,8 +244,8 @@ final class _NamedCodes {
     if (name.group(2) case final pluginRule?) {
       return '${name.group(1)}/${pluginRule.toLowerCase()}';
     }
-    final whole = name.group(0)?.toLowerCase();
+    final whole = name.group(0)?.toLowerCase() ?? '';
     // `type` alone starts a blanket form that is not finished.
-    return whole == 'type' ? null : '$whole';
+    return whole == 'type' ? null : whole;
   }
 }

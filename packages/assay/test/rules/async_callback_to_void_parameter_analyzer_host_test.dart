@@ -66,5 +66,23 @@ void run() => later(() async {
 });
 ''', []);
     });
+
+    test(
+      'an async closure given to a constructor for a void callback',
+      () async {
+        await expectViolations(
+          '''
+Future<void> save() async {}
+
+class Later {
+  Later(Duration delay, void Function() callback);
+}
+
+Later run() => Later(Duration.zero, () async => await save());
+''',
+          [at(7, 37, '() async')],
+        );
+      },
+    );
   });
 }

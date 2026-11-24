@@ -353,4 +353,7 @@ final class _Stop {
 /// A run of the command was stopped before the command had ended.
 final class _Stopped implements Exception {
   const _Stopped();
+
+  @override
+  String toString() => 'The run of the standard analysis command was stopped.';
 }

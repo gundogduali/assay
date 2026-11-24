@@ -38,6 +38,10 @@ abstract class AssayCommand extends Command<int> {
 
   static const _colourOption = 'color';
 
+  /// The name the program is run by, as usage texts and messages write it:
+  /// that of the runner, `assay`, also before the command is added to one.
+  String get programName => runner?.executableName ?? 'assay';
+
   /// The name of the option that [addReporterOption] adds.
   static const reporterOption = 'reporter';
 

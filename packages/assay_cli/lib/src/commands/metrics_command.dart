@@ -27,7 +27,7 @@ final class MetricsCommand extends AssayCommand {
       'Prints the metric report of the project, or of the given paths.';
 
   @override
-  String get invocation => '${runner?.executableName} $name [paths…]';
+  String get invocation => '$programName $name [paths…]';
 
   @override
   Future<int> run() async {

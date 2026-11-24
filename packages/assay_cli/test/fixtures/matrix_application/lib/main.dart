@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'checks.dart';
 import 'errors.dart';
+import 'futures.dart';
 import 'greetings.dart';
 import 'images.dart';
 import 'limits.dart';
@@ -45,8 +46,11 @@ class App extends StatelessWidget {
       Text('${unchanged([], [])} ${allowed(true)} ${known('a')}'),
       Text('${deepened(Box()).depth}'),
       Text('${isName(1)} ${tagsOf('[]')} ${inMeters(1)} ${stageOf(0)}'),
-      Text('${labelOfStage(Stage.open)} ${shown<int>(1)} ${Shelf<int>()}'),
+      Text('${labelOfStage(Stage.open)} ${shown<int>(1)}'),
       Text('${Order(Stage.open, DateTime(retries)).toJson()}'),
+      Text('${[safeCountOf, cachedOf, complete, countsText].length}'),
+      Text('${[seedText, cartText, pay, greetingOf, flattened].length}'),
+      Text('${[recount, Point.new, Shelf<int>.new].length}'),
       const Search(),
       const Deep(),
       const Rows(),

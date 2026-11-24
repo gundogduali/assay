@@ -23,6 +23,8 @@ plugins:
       assignment_as_condition: true
       impossible_type_test: true
       json_cast_to_typed_collection: true
+      recursive_to_string: true
+      return_unawaited_in_try: true
       avoid_late: true
       no_commented_out_code: true
       avoid_unused_parameters: true
@@ -41,6 +43,12 @@ plugins:
       unencodable_value_in_to_json: true
       cast_to_extension_type: true
       enum_value_by_index: true
+      null_into_non_nullable_future: true
+      complete_error_without_stack_trace: true
+      stringified_async_value: true
+      tear_off_in_string: true
+      default_to_string: true
+      thrown_object_without_to_string: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true
@@ -216,6 +224,17 @@ assay:
         - integration_test/**
         - test_driver/**
     no_magic_number:
+      exclude:
+        - test/**
+        - integration_test/**
+        - test_driver/**
+
+    # This rule waits in strict and is not switched on here. Its test
+    # directories are given here as well, so that a move between this preset
+    # and strict changes nothing of the rule but whether it is on: in a test
+    # directory a value that may be null is made text to say what a test
+    # saw, and "null" is the right text for it.
+    nullable_to_string:
       exclude:
         - test/**
         - integration_test/**

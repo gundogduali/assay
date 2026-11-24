@@ -25,7 +25,7 @@ final class CrossFileCommand extends AssayCommand {
   String get description => 'Runs the cross-file checks on the whole project.';
 
   @override
-  String get invocation => '${runner?.executableName} $name [checks…]';
+  String get invocation => '$programName $name [checks…]';
 
   @override
   Future<int> run() async {

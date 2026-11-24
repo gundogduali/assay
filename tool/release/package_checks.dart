@@ -221,7 +221,7 @@ List<String> carriedFilesProblems(
     for (final file in filesOfEveryPackage)
       if (!files.contains(file)) '$package would not publish `$file`.',
     if (texts.changelog != null && first != version)
-      'The first entry of the changelog of $package is `$first`, and the '
+      'The first entry of the changelog of $package is `${first ?? 'none'}`, and the '
           'package is at $version.',
     for (final activation in activations)
       if (activation.group(1) != version)

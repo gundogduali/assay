@@ -2,6 +2,7 @@ import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rules/accessor_reads_other_field.dart';
 import 'package:assay/src/rules/ambiguous_if_null_grouping.dart';
 import 'package:assay/src/rules/assignment_as_condition.dart';
+import 'package:assay/src/rules/async_callback_to_void_parameter.dart';
 import 'package:assay/src/rules/avoid_dynamic.dart';
 import 'package:assay/src/rules/avoid_global_mutable_state.dart';
 import 'package:assay/src/rules/avoid_late.dart';
@@ -13,7 +14,9 @@ import 'package:assay/src/rules/avoid_widget_returning_methods.dart';
 import 'package:assay/src/rules/cast_to_extension_type.dart';
 import 'package:assay/src/rules/catch_all_case_on_closed_type.dart';
 import 'package:assay/src/rules/collection_identity_comparison.dart';
+import 'package:assay/src/rules/complete_error_without_stack_trace.dart';
 import 'package:assay/src/rules/constant_condition.dart';
+import 'package:assay/src/rules/default_to_string.dart';
 import 'package:assay/src/rules/dispose_owned_resources.dart';
 import 'package:assay/src/rules/duplicate_cascade_assignment.dart';
 import 'package:assay/src/rules/duplicate_map_key.dart';
@@ -28,15 +31,23 @@ import 'package:assay/src/rules/max_function_length.dart';
 import 'package:assay/src/rules/max_nesting_depth.dart';
 import 'package:assay/src/rules/max_parameters.dart';
 import 'package:assay/src/rules/max_widget_nesting.dart';
+import 'package:assay/src/rules/nested_future.dart';
 import 'package:assay/src/rules/no_commented_out_code.dart';
 import 'package:assay/src/rules/no_equal_branches.dart';
 import 'package:assay/src/rules/no_magic_number.dart';
 import 'package:assay/src/rules/no_placeholder_implementation.dart';
 import 'package:assay/src/rules/no_side_effects_in_build.dart';
 import 'package:assay/src/rules/no_trivial_assertion.dart';
+import 'package:assay/src/rules/null_into_non_nullable_future.dart';
+import 'package:assay/src/rules/nullable_to_string.dart';
+import 'package:assay/src/rules/recursive_to_string.dart';
+import 'package:assay/src/rules/return_unawaited_in_try.dart';
 import 'package:assay/src/rules/setstate_after_await.dart';
+import 'package:assay/src/rules/stringified_async_value.dart';
 import 'package:assay/src/rules/suppression_requires_justification.dart';
+import 'package:assay/src/rules/tear_off_in_string.dart';
 import 'package:assay/src/rules/test_requires_assertion.dart';
+import 'package:assay/src/rules/thrown_object_without_to_string.dart';
 import 'package:assay/src/rules/type_parameter_shadows_type.dart';
 import 'package:assay/src/rules/unencodable_value_in_to_json.dart';
 import 'package:assay/src/rules/unused_type_parameter.dart';
@@ -67,6 +78,8 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   AssignmentAsCondition(),
   ImpossibleTypeTest(),
   JsonCastToTypedCollection(),
+  RecursiveToString(),
+  ReturnUnawaitedInTry(),
   AvoidLate(),
   NoCommentedOutCode(),
   AvoidUnusedParameters(),
@@ -85,10 +98,19 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   UnencodableValueInToJson(),
   CastToExtensionType(),
   EnumValueByIndex(),
+  NullIntoNonNullableFuture(),
+  CompleteErrorWithoutStackTrace(),
+  StringifiedAsyncValue(),
+  TearOffInString(),
+  DefaultToString(),
+  ThrownObjectWithoutToString(),
   AmbiguousIfNullGrouping(),
   CatchAllCaseOnClosedType(),
   UnusedTypeParameter(),
   TypeParameterShadowsType(),
+  NullableToString(),
+  NestedFuture(),
+  AsyncCallbackToVoidParameter(),
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),

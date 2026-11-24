@@ -40,6 +40,17 @@ classes:
   catch_all_on_closed_type: A catch-all case hides the values of a closed type.
   purposeless_type_parameter: A type parameter that nothing uses.
   type_parameter_hides_type: A type parameter hides a type of the same name.
+  self_text_recursion: A toString makes text of the object itself.
+  future_escapes_try: A future is returned from a try without await.
+  null_into_future: A value that may be null completes a future that cannot hold it.
+  lost_stack_trace: A completer fails without the stack trace at hand.
+  async_value_as_text: A future or a stream is made text.
+  tear_off_as_text: A tear-off is shown as text instead of called.
+  default_text_of_object: A value without a toString of its own is made text.
+  textless_thrown_object: A thrown object has no toString of its own.
+  null_as_text: A value that may be null is made text.
+  future_of_future: A type is a future of a future.
+  unawaited_async_callback: An async closure for a void callback can fail unseen.
 rules:
   avoid_dynamic: [untyped_value]
   avoid_non_null_assertion: [forced_non_null]
@@ -82,3 +93,14 @@ rules:
   catch_all_case_on_closed_type: [catch_all_on_closed_type]
   unused_type_parameter: [purposeless_type_parameter]
   type_parameter_shadows_type: [type_parameter_hides_type]
+  recursive_to_string: [self_text_recursion]
+  return_unawaited_in_try: [future_escapes_try]
+  null_into_non_nullable_future: [null_into_future]
+  complete_error_without_stack_trace: [lost_stack_trace]
+  stringified_async_value: [async_value_as_text]
+  tear_off_in_string: [tear_off_as_text]
+  default_to_string: [default_text_of_object]
+  thrown_object_without_to_string: [textless_thrown_object]
+  nullable_to_string: [null_as_text]
+  nested_future: [future_of_future]
+  async_callback_to_void_parameter: [unawaited_async_callback]

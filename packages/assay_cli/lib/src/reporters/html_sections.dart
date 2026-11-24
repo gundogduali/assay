@@ -191,7 +191,7 @@ String footSection() => [
         '${switch (metric.limitRule) {
           final rule? => ' <code>$rule</code>',
           null => ' (no limit rule)',
-        }}</dt><dd>${_counted[metric]}</dd></div>',
+        }}</dt><dd>${_counted[metric] ?? ''}</dd></div>',
   '</dl>',
   '<p>A value over its limit is a violation of the limit rule, which '
       '<code>assay check</code> and <code>assay gate</code> report, unless a '

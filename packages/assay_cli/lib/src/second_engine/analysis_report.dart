@@ -127,6 +127,9 @@ final class CommandFailed implements Exception {
 
   /// What went wrong, as a sentence.
   final String reason;
+
+  @override
+  String toString() => reason;
 }
 
 /// One diagnostic of the report of the standard analysis command.

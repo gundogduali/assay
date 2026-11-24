@@ -33,17 +33,20 @@ final class VersionAgreement {
   ///
   /// The command moves the program to the project's version: that one is
   /// held by the project's lockfile, for everyone who works on the project.
-  String? get consequence => differ
-      ? 'so the editor and the command line can disagree. Run `dart pub '
-            'global activate assay_cli $project` to bring them into line.'
-      : null;
+  String? get consequence => switch (project) {
+    final project? when differ =>
+      'so the editor and the command line can disagree. Run `dart pub '
+          'global activate assay_cli $project` to bring them into line.',
+    _ => null,
+  };
 
   /// The one line the program warns with, or `null` when the versions do
   /// not differ.
   String? get warning {
-    final consequence = this.consequence;
-    if (consequence == null) return null;
-    return 'warning: this program is assay_cli $program and the project '
-        'resolves assay_lints $project, $consequence';
+    if ((project, consequence) case (final project?, final consequence?)) {
+      return 'warning: this program is assay_cli $program and the project '
+          'resolves assay_lints $project, $consequence';
+    }
+    return null;
   }
 }

@@ -119,6 +119,40 @@ classes:
   type_parameter_hides_type: >-
     A type parameter has the name of a type the file uses, so inside its
     declaration that name means something else than it reads.
+  self_text_recursion: >-
+    A toString makes text of the object itself, which calls the same
+    toString again without end and overflows the stack.
+  future_escapes_try: >-
+    A future is returned from inside a try without await, so its failure
+    escapes the catch clauses and the finally block runs before it
+    completes.
+  null_into_future: >-
+    A value that may be null completes a future that cannot hold null,
+    which fails at run time where the future is awaited.
+  lost_stack_trace: >-
+    A completer fails with the error alone inside a catch clause, so the
+    stack trace of the error is lost.
+  async_value_as_text: >-
+    A future or a stream is made text, which reads as its kind and not
+    the value it gives.
+  tear_off_as_text: >-
+    A method or a function is named without a call where its text is
+    shown, so the text shows a closure.
+  default_text_of_object: >-
+    A value whose class has no toString is made text where the text
+    matters, which says only the name of its class.
+  textless_thrown_object: >-
+    An object is thrown whose class has no toString, so every report of
+    the error shows only the name of its class.
+  null_as_text: >-
+    A value that may be null is made text where null is not the right
+    text, so a missing value reads as null.
+  future_of_future: >-
+    A type is written as a future of a future, so one await gives the
+    inner future and not its value.
+  unawaited_async_callback: >-
+    An async closure is given for a callback that returns void and can
+    fail outside a try, so its failure is an uncaught error.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -164,3 +198,14 @@ rules:
   catch_all_case_on_closed_type: [catch_all_on_closed_type]
   unused_type_parameter: [purposeless_type_parameter]
   type_parameter_shadows_type: [type_parameter_hides_type]
+  recursive_to_string: [self_text_recursion]
+  return_unawaited_in_try: [future_escapes_try]
+  null_into_non_nullable_future: [null_into_future]
+  complete_error_without_stack_trace: [lost_stack_trace]
+  stringified_async_value: [async_value_as_text]
+  tear_off_in_string: [tear_off_as_text]
+  default_to_string: [default_text_of_object]
+  thrown_object_without_to_string: [textless_thrown_object]
+  nullable_to_string: [null_as_text]
+  nested_future: [future_of_future]
+  async_callback_to_void_parameter: [unawaited_async_callback]

@@ -135,7 +135,7 @@ Outcome lintsPackage(Repository repository) => Outcome.of(
   ),
   note:
       'no dependency of any kind, SDK $lintsSdkConstraint, and it would '
-      'publish ${repository.published['assay_lints']?.join(', ')}',
+      'publish ${repository.published['assay_lints']?.join(', ') ?? 'nothing'}',
 );
 
 /// Every package carries a readme, a changelog whose first entry is its

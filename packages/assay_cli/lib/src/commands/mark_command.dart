@@ -70,7 +70,7 @@ final class MarkCommand extends AssayCommand {
 
   @override
   String get invocation =>
-      '${runner?.executableName} $name --$_outOption <file> '
+      '$programName $name --$_outOption <file> '
       '[--$_crossFileFlag]';
 
   @override

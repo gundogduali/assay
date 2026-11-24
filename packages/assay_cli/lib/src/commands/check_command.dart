@@ -45,7 +45,7 @@ final class CheckCommand extends AssayCommand {
       "Judges the project, or the given paths, with assay's rules.";
 
   @override
-  String get invocation => '${runner?.executableName} $name [paths…]';
+  String get invocation => '$programName $name [paths…]';
 
   @override
   Future<int> run() async {

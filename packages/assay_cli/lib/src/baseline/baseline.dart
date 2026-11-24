@@ -135,7 +135,7 @@ final class Baseline {
       '"file": ${jsonEncode(entry.file)}, '
       '"lineDigest": ${jsonEncode(entry.fingerprint.lineDigest)}, '
       '"ordinal": ${entry.fingerprint.ordinal}, '
-      '"addedIn": ${entry.addedIn}}';
+      '"addedIn": ${jsonEncode(entry.addedIn)}}';
 
   /// [records] in the order of their sequence numbers; two with the same
   /// number stay in the order given.

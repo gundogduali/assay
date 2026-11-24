@@ -13,7 +13,7 @@ import 'package:assay_cli/src/cross_file/element_keys.dart';
 /// The key of the parameter of the function known by [function] at
 /// [position] among its parameters, or named [name] when it is named.
 String parameterKeyOf(String function, {int? position, String? name}) =>
-    name == null ? '$function($position)' : '$function({$name})';
+    name == null ? '$function(${position ?? ''})' : '$function({$name})';
 
 /// One value that a call passes: the key of the parameter it is passed to,
 /// and its static type.
