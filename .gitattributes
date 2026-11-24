@@ -1,3 +1,10 @@
+# Every text file of the repository is checked out with line feeds, on
+# Windows as well: the Dart formatter writes line feeds, and the tests
+# compare what the programs print, with line feeds on every system, with
+# the expected files byte for byte. What git takes for binary is left as
+# it is.
+* text=auto eol=lf
+
 # A shell reads a carriage return as part of a command, so a shell script
 # checked out with CRLF line endings, as git does on Windows by default,
 # fails at its first line. The agent plugin is installed from this
