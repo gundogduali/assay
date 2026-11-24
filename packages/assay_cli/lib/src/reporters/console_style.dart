@@ -146,7 +146,7 @@ enum ConsoleStyle {
     String? rest,
     String Function(String)? paint,
   }) {
-    final later = rest ?? ' ' * columnsOf(first);
+    final later = rest ?? (' ' * columnsOf(first));
     final lines = <String>[];
     var start = first;
     var line = StringBuffer();

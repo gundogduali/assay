@@ -36,6 +36,8 @@ export 'src/rule_core/rule_parameters.dart';
 export 'src/rule_core/tier.dart';
 export 'src/rule_core/violation.dart';
 export 'src/rule_registry.dart';
+export 'src/rules/accessor_reads_other_field.dart';
+export 'src/rules/ambiguous_if_null_grouping.dart';
 export 'src/rules/assignment_as_condition.dart';
 export 'src/rules/avoid_dynamic.dart';
 export 'src/rules/avoid_global_mutable_state.dart';
