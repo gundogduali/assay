@@ -33,13 +33,13 @@ server fetches the plugin by itself: the project does not depend on it, and
 its violations show in the editor and in `dart analyze`. Moving to another
 preset is a change of one word.
 
-The command-line program, with the gate for AI coding agents, is the
-package `assay_cli`, installed once per machine with
+The command-line program, with the gate of a change, is the package
+`assay_cli`, installed once per machine with
 `dart pub global activate assay_cli`. `assay init` from the project root
 writes the `include:` line for you.
 
-The setup of all of assay, with the program, the gate and the hooks of an
-agent, CI and suppressions, is in the readme of `assay_cli`. Until the
+The setup of all of assay, with the program, the gate, CI and
+suppressions, is in the readme of `assay_cli`. Until the
 packages are published, a project adopts a preset from a checkout of the
 repository instead, as that readme describes.
 

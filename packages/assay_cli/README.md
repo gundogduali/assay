@@ -1,9 +1,8 @@
 # assay_cli
 
 The command-line program of assay. It judges a Dart or Flutter project with
-assay's rules outside the editor, and holds an AI coding agent to the gate
-at the end of each turn: while the gate fails, the agent is told what fails
-and works on.
+assay's rules outside the editor, and holds a change to the gate: in CI, on
+the files a change touched, or since a mark taken before it.
 
 This readme is the setup of all of assay: the presets of `assay_lints`, the
 rules of `assay` and this program.
@@ -69,9 +68,7 @@ the `assay:` key of its options file.
 
 ## `assay init`
 
-`assay init` writes the `include:` line for you, and with
-`--agent claude-code` it also wires the hooks that hold Claude Code to the
-gate:
+`assay init` writes the `include:` line for you:
 
 ```sh
 assay init                               # adopt recommended, or keep the preset adopted
@@ -80,7 +77,7 @@ assay init --preset strict               # adopt strict instead
 
 Without `--preset`, `init` keeps a preset of assay that the options file
 includes already, and adopts `recommended` where it includes none. It edits
-an existing options file or settings file in place, keeps everything else
+an existing options file in place, keeps everything else
 in it, and a second run changes nothing.
 
 **Until the packages are published, do not run `assay init` in a real
@@ -113,15 +110,16 @@ option and the directory `packages/assay_cli` of the checkout.
 | Command | What it does |
 |---|---|
 | `check [paths…]` | Judges the project, or the given paths, with assay's rules. `--no-baseline` shows every violation. |
-| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the files a session of an agent changed. |
-| `init` | Adopts a preset (`--preset`), and with `--agent claude-code` writes the hooks (`--local` for the settings of one person). |
+| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files. |
+| `mark --out <file>` | Writes the state of the project now to a file, for a later `gate --since`; `--cross-file` keeps the cross-file results that stand. |
+| `init` | Adopts a preset (`--preset`). |
 | `baseline status`, `baseline update` | Show and maintain the record of the violations a project already had; `baseline update --add` records every violation that is not in it. |
 | `config` | Prints the configuration in effect; `--verbose` says where each value came from. |
 | `metrics [paths…]` | The metric report. |
 | `fix [paths…]` | Applies every available fix; `--dry-run` prints the edits. |
 | `cross-file [checks…]` | The checks across files (`unused_code`, `unused_files`, `unused_l10n`, `unnecessary_nullable`): advisory, it exits with 0 whatever it finds. |
 | `assets [checks…]` | The checks of the declared assets: advisory, it exits with 0 whatever it finds. |
-| `session start`, `ledger record` | The hooks of an agent at session start and after each edit; `init` wires them. |
+| `version` | The version of the program; `--json` names it with the result schemas and the mark formats it writes. |
 
 `check`, `gate`, `metrics`, `cross-file` and `assets` take
 `--reporter <name>[:<file>]`, repeatable: `console` by default, and `json`,
@@ -130,75 +128,36 @@ option and the directory `packages/assay_cli` of the checkout.
 usage error and 3 when assay could not run. The `--help` of each command
 lists every option it has.
 
-## The gate and the hooks of Claude Code
+## The gate of a change
 
-The gate is the pass-or-fail judgement of a change. At the end of each turn
-of Claude Code, when the agent is about to hand control back, it judges
-every file the session changed, with assay's rules, the SDK lints and the
-compiler. It fails on a blocking violation in a changed file, on a changed
-file that does not compile, on entries the change added to the baseline,
-and on a configuration error. While it fails, the agent cannot stop: it is
-told what fails and works on. It is blocked once in a state; when it stops
-again without changing anything, it is let go and the person is told that
-the gate still fails. Advisory violations, new suppressions, configuration
-changes and the dead code the change left behind in other files never fail
-it: on a passing gate they are handed over once in a session.
+`assay gate --scope changed` judges the changed files of a change, with
+assay's rules, the SDK lints and the compiler. It fails on a blocking
+violation in a changed file, on a changed file that does not compile, on
+entries the change added to the baseline, and on a configuration error;
+advisory violations, new suppressions and configuration changes are
+reported and fail nothing. What the change is:
 
-The three hooks of Claude Code, in
-`.claude/settings.json` (with `--local`, into `.claude/settings.local.json`):
-
-```json
-{
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && assay session start --agent claude-code"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && assay ledger record --agent claude-code"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && assay gate --agent claude-code"
-          }
-        ]
-      }
-    ]
-  }
-}
+```sh
+assay gate --scope changed                          # what differs from the commit checked out
+assay gate --scope changed --base=main              # the change since a commit
+assay mark --out .dart_tool/assay/mark.json         # before a piece of work
+assay gate --scope changed --since=.dart_tool/assay/mark.json   # after it
 ```
 
-- **At session start**: notes the commit checked out, so that what the
-  agent commits during the session is judged too, and runs the cross-file
-  checks once, so that dead code that stands already is not handed to the
-  agent later. It prints nothing.
-- **After each edit**: records the touched file in the session ledger,
-  which is what the gate goes by in a project with no git repository. It
-  prints nothing.
-- **At turn end**: the gate on the changed files of the session.
+A mark holds the commit that is checked out, the baseline and the options
+files as they were, so that a gate `--since` it judges the baseline and the
+configuration the change made. In a project with no git repository, `--since`
+takes `--changes <file>` as well, the JSON list of the files changed since
+the mark. `--full-report <path>` writes the full report there instead of
+under `.dart_tool/assay/reports/`, and `--reporter json:<file>` the result
+that a program reads.
 
-A hook runs with the PATH Claude Code was started with. Where the pub
-cache's `bin` directory is not on it, write the three commands with
-`dart pub global run assay_cli:assay` in the place of `assay`; `init` says
-so when it notices. Give the turn-end hook no `timeout`, or one well above
-300 seconds. What assay keeps of a session is under `.dart_tool/assay/`.
+## Judging an AI agent's changes
+
+The agent plugin `assay-agent` holds an AI coding agent to the gate at the
+end of each turn: while the gate fails, the agent is told what fails and
+works on. It is installed apart, in the agent, and runs this program; its
+readme, `plugins/assay-agent/README.md` in the repository of assay, says how.
 
 ## In CI
 
@@ -219,7 +178,7 @@ assay gate --reporter console --reporter github
 `--reporter github` writes workflow annotations of GitHub Actions,
 `--reporter sarif:<file>` a SARIF file for code scanning, and
 `--reporter gitlab:<file>` a code quality report of GitLab. A project that
-already has violations records them once, outside an agent's session, and
+already has violations records them once, and
 commits `assay_baseline.json`:
 
 ```sh

@@ -1,0 +1,123 @@
+# assay-agent
+
+The agent plugin of assay for Claude Code. At the end of each turn it runs
+the gate of assay on the Dart files the session changed and hands what it
+finds back to the agent: while the gate fails, the agent is told what fails
+and works on.
+
+The plugin does not hold assay itself. It runs the program `assay` of the
+package `assay_cli`, installed on the machine, and reads its JSON result;
+the readme of `assay_cli` is the setup of assay in a project.
+
+## What it does
+
+The plugin has three hooks:
+
+- **At session start** it takes a mark of the project with `assay mark`:
+  the commit that is checked out, or that the project is in no git
+  repository, the baseline and the options files, and the results of the
+  cross-file checks that stand already. It prints nothing.
+- **After each edit** (the tools Edit and Write) it records the touched file
+  in the session's ledger, with what a Dart file held before the first
+  touch. That ledger is what says what changed in a project with no git
+  repository. It prints nothing.
+- **At turn end** it runs `assay gate --scope changed --since <the mark>`
+  and decides from the result:
+  - The gate fails (a blocking violation in a changed file, a changed file
+    that does not compile, entries the change added to the baseline, a
+    configuration error): the turn is blocked, and the agent gets the
+    message of what fails and how to fix it.
+  - The change adds a suppression, justified or not: the turn is blocked as
+    well, and the agent is told to fix what the suppression hides and to
+    delete it, or to tell the person where the person asked for it.
+  - The gate passes with something new (advisory violations, configuration
+    changes, dead code the change left behind in other files): it is
+    handed to the agent once in the session, and the turn ends.
+  - The agent stops again without changing anything since it was blocked:
+    it is let go, and the person is told that the gate still fails.
+
+A result of the cross-file checks that stood when the session began is
+never handed over. The gate never fails on what the cross-file checks find.
+
+## Install
+
+Add the marketplace of the repository and install the plugin from it, in
+Claude Code:
+
+```text
+/plugin marketplace add gundogduali/assay
+/plugin install assay-agent@assay
+```
+
+A checkout of the repository works as a marketplace too:
+`/plugin marketplace add /absolute/path/to/assay`.
+
+The plugin judges a project that has adopted assay: a preset included in
+`analysis_options.yaml` and the program `assay` installed, as the readme of
+`assay_cli` describes.
+
+## Requirements
+
+- **The Dart SDK on PATH** of Claude Code. The first hook builds the
+  plugin's own program with `dart compile exe` into the plugin's data
+  directory, once per version and offline; that takes some seconds, and
+  every later hook starts the built program at once. Where `dart` is not on
+  PATH, the person is told once in the session and nothing is judged.
+- **The program `assay`**, found in this order:
+  1. the setting `assay_command`, where it is set;
+  2. `assay` on PATH;
+  3. `assay` in the `bin` directory of the pub cache: `$PUB_CACHE/bin`, or
+     `~/.pub-cache/bin`, or on Windows `%LOCALAPPDATA%\Pub\Cache\bin`, where
+     `dart pub global activate assay_cli` puts it.
+
+  The plugin asks `assay version --json` once in a session. Where no
+  `assay` is found, or one that does not write the result the plugin reads,
+  the person is told once in the session. The agent is never held for it.
+
+## The setting `assay_command`
+
+The whole command line that runs assay, split into words without a shell,
+for an `assay` that is neither on PATH nor in the pub cache. For example:
+
+```text
+dart pub global run assay_cli:assay
+```
+
+Claude Code asks for it when the plugin is enabled; leave it empty to have
+the plugin look for `assay` itself.
+
+## State
+
+What the plugin keeps of a session is in the project, under
+`.dart_tool/assay_agent/`:
+
+- `sessions/`: the state of each session and its ledger;
+- `marks/`: the mark taken at the start of each session;
+- `reports/`: the full report of the last gate of each session, which the
+  message names;
+- `hooks.log`: the failures of the hooks.
+
+Housekeeping removes what a session left once nothing was written for it in
+14 days. `.dart_tool/` is ignored by git in a Dart project already.
+
+## Windows
+
+The hooks run the POSIX launcher `scripts/run.sh` where Claude Code runs
+them with Git Bash, and the PowerShell launcher `scripts/run.ps1`, written
+for Windows PowerShell 5.1, where it runs them with PowerShell. Both build
+the same program and pass the hook's input to it as it came. The program
+`assay` is `assay.exe`, `assay.bat` or `assay.cmd`, as pub installs it.
+
+## Troubleshooting
+
+- **Nothing is judged.** Look in `.dart_tool/assay_agent/hooks.log` of the
+  project: a hook that failed writes why there. A failure of a launcher, as
+  a build that failed, is told to the person in Claude Code.
+- **The message is cut.** The message to the agent is held to its budget;
+  the full report under `.dart_tool/assay_agent/reports/` has everything,
+  and the message names its path.
+- **The gate could not run.** The person is told why, and the turn ends. Run
+  the same gate by hand in the project to see it: `assay gate --scope
+  changed`.
+- **An update does not arrive.** Claude Code keeps an installed plugin by its
+  version: update the marketplace and the plugin with `/plugin`.
