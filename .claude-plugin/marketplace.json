@@ -1,0 +1,14 @@
+{
+  "name": "assay",
+  "description": "The agent plugin of assay, the static analysis tool for Dart and Flutter.",
+  "owner": {
+    "name": "gundogduali"
+  },
+  "plugins": [
+    {
+      "name": "assay-agent",
+      "source": "./plugins/assay-agent",
+      "description": "Runs the gate of assay on the Dart files a Claude Code session changed, at the end of each turn."
+    }
+  ]
+}

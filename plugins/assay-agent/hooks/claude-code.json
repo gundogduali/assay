@@ -1,0 +1,36 @@
+{
+  "description": "The hooks of the assay agent plugin for Claude Code. Each command is read by sh on macOS and Linux and by Git Bash on Windows, which run the POSIX launcher and never reach what follows it, and by PowerShell on Windows without Git Bash, where the first command is not found and the PowerShell launcher runs.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run.sh\" claude-code session-start; powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/run.ps1\" claude-code session-start; exit $LASTEXITCODE"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run.sh\" claude-code after-edit; powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/run.ps1\" claude-code after-edit; exit $LASTEXITCODE"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run.sh\" claude-code turn-end; powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/run.ps1\" claude-code turn-end; exit $LASTEXITCODE"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "assay-agent",
+  "version": "0.1.0-dev",
+  "description": "Runs the gate of assay on the Dart files a Claude Code session changed, at the end of each turn, and hands what it finds back to the agent.",
+  "author": {
+    "name": "gundogduali"
+  },
+  "license": "MIT",
+  "hooks": "./hooks/claude-code.json",
+  "userConfig": {
+    "assay_command": {
+      "type": "string",
+      "title": "assay command",
+      "description": "The command that runs assay, such as `dart /path/to/assay.dill`. Leave it empty to use the `assay` found on PATH or in the bin directory of the pub cache.",
+      "required": false
+    }
+  }
+}
