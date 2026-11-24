@@ -2,12 +2,16 @@
 # The POSIX launcher of the assay agent plugin, run by its hooks as
 # `run.sh claude-code <event>` with the hook's input on standard input.
 #
-# It runs the plugin's program, an executable built once per plugin version
-# into the plugin's data directory. Where that executable is missing, it
-# builds it first with `dart compile exe`, offline: the program needs no
+# It runs the plugin's program, an executable built once per state of the
+# program's sources into the plugin's data directory: its name holds the
+# plugin version and a digest of every file the build reads, so a changed
+# source builds a new executable once, even where the version stayed the
+# same. Where that executable is missing, it builds it first with
+# `dart compile exe`, offline: the program needs no
 # package but itself, so the package configuration is written into the data
 # directory and nothing touches pub, the network or the plugin's directory.
 # One build runs at a time; a launcher that finds another building waits.
+# Once a build has succeeded, the executables of older builds are removed.
 #
 # The launcher never ends with exit code 2, the one that blocks the agent: a
 # launcher that cannot run the program tells the person in a systemMessage
@@ -49,12 +53,40 @@ if [ -z "$data_dir" ]; then
   tell_and_end 'CLAUDE_PLUGIN_DATA is not set, so the plugin has nowhere to build its program. Run it from Claude Code.'
 fi
 
+# The digest of the program's sources: of each file under bin/ and lib/ and
+# of pubspec.yaml, by its path relative to the program's directory, in an
+# order that does not depend on the file system. It takes a few
+# milliseconds, which every hook pays.
+source_digest() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    set -- sha256sum
+  elif command -v shasum >/dev/null 2>&1; then
+    set -- shasum -a 256
+  else
+    set -- cksum
+  fi
+  (cd "$dart_dir" && find bin lib pubspec.yaml -type f -exec "$@" {} + |
+    LC_ALL=C sort | "$@") | cut -c 1-16 | tr -d ' '
+}
+
 version=$(sed -n 's/^version:[[:space:]]*//p' "$dart_dir/pubspec.yaml" | head -n 1)
+digest=$(source_digest)
 case $(uname -s) in
   MINGW* | MSYS* | CYGWIN*) suffix=.exe ;;
   *) suffix= ;;
 esac
-executable=$data_dir/bin/assay-agent-$version$suffix
+executable=$data_dir/bin/assay-agent-$version-$digest$suffix
+
+# Removes the executables of every other build from the data directory: the
+# one just built is the one in use. One that another session still runs
+# keeps running; the system frees it when that ends.
+remove_older_builds() {
+  for built in "$data_dir"/bin/assay-agent-*; do
+    if [ -e "$built" ] && [ "$built" != "$executable" ]; then
+      rm -f "$built"
+    fi
+  done
+}
 
 if [ ! -x "$executable" ]; then
   if ! command -v dart >/dev/null 2>&1; then
@@ -109,7 +141,7 @@ EOF
       --packages="$build_dir/package_config.json" -o "$partial" \
       "$dart_dir/bin/assay_agent.dart") >"$data_dir/build.log" 2>&1 &&
       mv -f "$partial" "$executable"; then
-      :
+      remove_older_builds
     else
       rm -f "$partial"
       tell_and_end "could not build its program with dart compile exe; see $data_dir/build.log."

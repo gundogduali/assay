@@ -2,13 +2,17 @@
 # Windows without Git Bash as `run.ps1 claude-code <event>` with the hook's
 # input on standard input. It does what the POSIX launcher `run.sh` does.
 #
-# It runs the plugin's program, an executable built once per plugin version
-# into the plugin's data directory. Where that executable is missing, it
-# builds it first with `dart compile exe`, offline: the program needs no
+# It runs the plugin's program, an executable built once per state of the
+# program's sources into the plugin's data directory: its name holds the
+# plugin version and a digest of every file the build reads, so a changed
+# source builds a new executable once, even where the version stayed the
+# same. Where that executable is missing, it builds it first with
+# `dart compile exe`, offline: the program needs no
 # package but itself, so the package configuration is written into the data
 # directory and nothing touches pub, the network or the plugin's directory.
 # One build runs at a time: the builder holds the lock file open with no
 # sharing, and the system lets it go when the builder ends, however it ends.
+# Once a build has succeeded, the executables of older builds are removed.
 #
 # The launcher never ends with exit code 2, the one that blocks the agent: a
 # launcher that cannot run the program tells the person in a systemMessage
@@ -59,6 +63,41 @@ function Write-MessageOnceAndEnd([string] $Text, [string] $Name, [byte[]] $Bytes
     }
   }
   Write-MessageAndEnd $Text
+}
+
+# The digest of the program's sources, as the POSIX launcher makes it: the
+# SHA-256 of the lines `<digest>  <path>` of each file under bin\ and lib\
+# and of pubspec.yaml, by its path relative to the program's directory with
+# forward slashes, sorted by their characters, each line ending in a line
+# feed. The first 16 hexadecimal digits name the build.
+function Get-SourceDigest {
+  $files = @(Get-ChildItem -LiteralPath (Join-Path $dartDir 'bin'), (Join-Path $dartDir 'lib') -Recurse -File)
+  $files += Get-Item -LiteralPath (Join-Path $dartDir 'pubspec.yaml')
+  $prefix = (Get-Item -LiteralPath $dartDir).FullName.TrimEnd('\', '/').Length + 1
+  $lines = [System.Collections.Generic.List[string]]::new()
+  foreach ($file in $files) {
+    $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    $relative = $file.FullName.Substring($prefix).Replace('\', '/')
+    $lines.Add("$hash  $relative")
+  }
+  $lines.Sort([System.StringComparer]::Ordinal)
+  $text = ($lines | ForEach-Object { "$_`n" }) -join ''
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  try {
+    $bytes = $sha.ComputeHash($utf8.GetBytes($text))
+  } finally {
+    $sha.Dispose()
+  }
+  return (-join ($bytes | ForEach-Object { $_.ToString('x2') })).Substring(0, 16)
+}
+
+# Removes the executables of every other build from the data directory: the
+# one just built is the one in use. One that another session still runs
+# cannot be removed and stays until a later build removes it.
+function Remove-OlderBuilds([string] $Executable) {
+  Get-ChildItem -LiteralPath (Split-Path -Parent $Executable) -Filter 'assay-agent-*' -File |
+    Where-Object { $_.FullName -ne $Executable } |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
 }
 
 # Opens the lock file with no sharing, waiting up to five minutes for a
@@ -112,6 +151,7 @@ function Build-Program([string] $Executable, [string] $DartCommand) {
     Write-MessageAndEnd "could not build its program with dart compile exe; see $log."
   }
   Move-Item -LiteralPath $partial -Destination $Executable -Force
+  Remove-OlderBuilds $Executable
 }
 
 # Runs the program with the hook's input on its standard input. Its standard
@@ -143,7 +183,7 @@ try {
   $version = ($pubspec | Where-Object { $_ -match '^version:\s*(\S+)' } |
       Select-Object -First 1) -replace '^version:\s*', ''
   $binDir = Join-Path $dataDir 'bin'
-  $executable = Join-Path $binDir "assay-agent-$version.exe"
+  $executable = Join-Path $binDir "assay-agent-$version-$(Get-SourceDigest).exe"
 
   if (-not (Test-Path -LiteralPath $executable)) {
     $dart = Get-Command dart -ErrorAction SilentlyContinue

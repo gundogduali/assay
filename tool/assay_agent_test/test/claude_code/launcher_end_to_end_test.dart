@@ -155,7 +155,7 @@ void main() {
     );
     expect(
       Directory(pathIn(data, 'bin')).listSync().map((it) => nameOf(it.path)),
-      ['assay-agent-0.1.0-dev'],
+      [matches(r'^assay-agent-0\.1\.0-dev-[0-9a-f]{16}$')],
     );
   });
 }
