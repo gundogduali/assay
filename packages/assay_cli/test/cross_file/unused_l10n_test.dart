@@ -405,6 +405,84 @@ class EnglishMessages extends Messages {
       expect(_violationsIn(result), isEmpty);
     });
 
+    test('judges the keys where a subclass of the widget hands the path, '
+        'a static constant, to the super constructor', () async {
+      final result = await _crossFile(
+        await _project(
+          'easy_localization_project',
+          files: {
+            'lib/main.dart': _easyMainOfFixture()
+                .replaceFirst(
+                  RegExp(r'EasyLocalization\(\n.*?\n    \),', dotAll: true),
+                  'AppLocalizationWidget(\n'
+                  "      child: const Home(code: 'network'),\n"
+                  '    ),',
+                )
+                .replaceFirst('class Home', '''
+enum Locales {
+  en(Locale('en')),
+  de(Locale('de'));
+
+  const Locales(this.locale);
+
+  final Locale locale;
+}
+
+final class AppLocalizationWidget extends EasyLocalization {
+  AppLocalizationWidget({required super.child, super.key})
+    : super(
+        supportedLocales: Locales.values.map((e) => e.locale).toList(),
+        path: _path,
+        fallbackLocale: Locales.en.locale,
+      );
+
+  static const _path = 'assets/translations';
+}
+
+class Home'''),
+          },
+        ),
+      );
+
+      expect(_entriesIn(result).toSet(), {
+        'onlyInGerman',
+        'home.unusedNested',
+        'unusedKey',
+        'unusedPlural',
+      });
+    });
+
+    test('judges the keys where a subclass of the widget forwards the path '
+        'as super.path and its own instance creation gives it', () async {
+      final result = await _crossFile(
+        await _project(
+          'easy_localization_project',
+          files: {
+            'lib/main.dart': _easyMainOfFixture()
+                .replaceFirst('EasyLocalization(\n', 'Forwarding(\n')
+                .replaceFirst('class Home', '''
+class Forwarding extends EasyLocalization {
+  Forwarding({
+    required super.child,
+    required super.supportedLocales,
+    required super.path,
+    super.fallbackLocale,
+  });
+}
+
+class Home'''),
+          },
+        ),
+      );
+
+      expect(_placesIn(result).map((place) => (place.$1, place.$4)), [
+        ('assets/translations/de.json', 'onlyInGerman'),
+        ('assets/translations/en.json', 'home.unusedNested'),
+        ('assets/translations/en.json', 'unusedKey'),
+        ('assets/translations/en.json', 'unusedPlural'),
+      ]);
+    });
+
     test('reads the path from a constant variable', () async {
       final result = await _crossFile(
         await _project(

@@ -4,6 +4,7 @@ import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/source/line_info.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/cross_file/easy_localization_setups.dart';
 import 'package:assay_cli/src/cross_file/element_keys.dart';
 import 'package:assay_cli/src/cross_file/localization_facts.dart';
 import 'package:assay_cli/src/reporters/console_rows.dart';
@@ -112,8 +113,10 @@ final class LocalizationNotes {
         if (_keyPatternOf(node) case final pattern?) _patterns.add(pattern);
       case BinaryExpression() when _holdsKeys(node):
         if (_sumPatternOf(node) case final pattern?) _patterns.add(pattern);
-      case InstanceCreationExpression():
-        if (_setupOf(node) case final setup?) _setups.add(setup);
+      case InstanceCreationExpression() ||
+          SuperConstructorInvocation() ||
+          RedirectingConstructorInvocation():
+        if (translationSetupOf(node) case final setup?) _setups.add(setup);
       case VariableDeclaration() when _isTranslationKeysOutput:
         _noteKeyConstant(node);
       default:
@@ -259,7 +262,7 @@ bool _isHandedToTranslation(Expression node) {
       methodName.element,
     _ => null,
   };
-  return _isOfEasyLocalization(element);
+  return isOfEasyLocalization(element);
 }
 
 /// [node] with every pair of parentheses around it.
@@ -273,74 +276,4 @@ Expression _outsideParenthesesOf(Expression node) {
     outer = parent;
   }
   return outer;
-}
-
-bool _isOfEasyLocalization(Element? element) =>
-    element?.library?.uri.toString().startsWith('package:easy_localization/') ??
-    false;
-
-/// The directory of the translation files that [node] gives
-/// easy_localization, relative to the root of the package, where it
-/// creates a widget `EasyLocalization` whose `path` is a constant; `null`
-/// for any other. The asset checks take the files in it as named.
-String? easyLocalizationPathOf(InstanceCreationExpression node) =>
-    _setupOf(node)?.path;
-
-/// The setup of easy_localization that [node] creates, or `null` where it
-/// creates no widget `EasyLocalization`.
-TranslationSetupFact? _setupOf(InstanceCreationExpression node) {
-  final type = node.constructorName.type.element;
-  if (type?.name != 'EasyLocalization' || !_isOfEasyLocalization(type)) {
-    return null;
-  }
-  final named = {
-    for (final argument in node.argumentList.arguments)
-      if (argument case NamedArgument(:final name, :final argumentExpression))
-        name.lexeme: argumentExpression,
-  };
-  return TranslationSetupFact(
-    path: switch (named['path']) {
-      final path? => constantStringOf(path),
-      null => null,
-    },
-    fallbackLocale: _localeNameOf(named['fallbackLocale']),
-    startLocale: _localeNameOf(named['startLocale']),
-  );
-}
-
-/// The value of [expression] where it is a constant string: a string
-/// literal without interpolations, or a reference to a constant variable
-/// whose value is a string. `null` for any other.
-String? constantStringOf(Expression expression) {
-  if (expression case StringLiteral(:final stringValue?)) return stringValue;
-  final element = switch (expression) {
-    Identifier(:final element) => element,
-    PropertyAccess(:final propertyName) => propertyName.element,
-    _ => null,
-  };
-  final variable = declarationOf(element);
-  return variable is VariableElement && variable.isConst
-      ? variable.computeConstantValue()?.toStringValue()
-      : null;
-}
-
-/// The name of the translation file of the locale that [expression]
-/// creates, such as `en` for `Locale('en')` and `en-US` for
-/// `Locale('en', 'US')`, or `null` where it is not written so.
-String? _localeNameOf(Expression? expression) {
-  if (expression is! InstanceCreationExpression ||
-      expression.constructorName.type.element?.name != 'Locale' ||
-      expression.constructorName.name != null) {
-    return null;
-  }
-  final codes = [
-    for (final argument in expression.argumentList.arguments)
-      if (argument is StringLiteral) argument.stringValue,
-  ];
-  if (codes.isEmpty ||
-      codes.length != expression.argumentList.arguments.length ||
-      codes.contains(null)) {
-    return null;
-  }
-  return codes.join('-');
 }

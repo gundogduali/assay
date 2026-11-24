@@ -191,6 +191,91 @@ void main() => runApp(
       expect(_unusedIn(result), {'assets/other/old.json'});
     });
 
+    test('counts the translation files of easy_localization as named by '
+        'the constant path that a subclass of its widget hands to the '
+        'super constructor', () async {
+      final result = await _easyAssets('''
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/widgets.dart';
+
+enum Locales {
+  en(Locale('en')),
+  de(Locale('de'));
+
+  const Locales(this.locale);
+
+  final Locale locale;
+}
+
+final class AppLocalizationWidget extends EasyLocalization {
+  AppLocalizationWidget({required super.child, super.key})
+    : super(
+        supportedLocales: Locales.values.map((e) => e.locale).toList(),
+        path: _path,
+        fallbackLocale: Locales.en.locale,
+      );
+
+  static const _path = 'assets/translations';
+}
+
+void main() => runApp(AppLocalizationWidget(child: const Text('home')));
+''');
+
+      expect(_unusedIn(result), {'assets/other/old.json'});
+    });
+
+    test('counts the translation files of easy_localization as named by '
+        'the constant path given to a subclass of its widget that forwards '
+        'it as super.path, and through a constructor that redirects to '
+        'it', () async {
+      final result = await _easyAssets(
+        '''
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/widgets.dart';
+
+class Forwarding extends EasyLocalization {
+  Forwarding({required super.child, required super.path})
+    : super(supportedLocales: const [Locale('en')]);
+
+  Forwarding.other({required Widget child})
+    : this(child: child, path: 'assets/other');
+
+  factory Forwarding.redirected({required Widget child, required String path}) =
+      Forwarding;
+}
+
+void main() {
+  Forwarding(child: const Text('home'), path: 'assets/translations/');
+  Forwarding.redirected(child: const Text('home'), path: 'assets/third');
+}
+''',
+        more: {'assets/third/en.json': '{}'},
+      );
+
+      expect(_unusedIn(result), isEmpty);
+    });
+
+    test('takes no file for named where a subclass of the widget of '
+        'easy_localization forwards a path that is not a constant', () async {
+      final result = await _easyAssets('''
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/widgets.dart';
+
+class Forwarding extends EasyLocalization {
+  Forwarding({required super.child, required String folder})
+    : super(supportedLocales: const [Locale('en')], path: folder);
+}
+
+void main() => Forwarding(child: const Text('home'), folder: 'assets/other');
+''');
+
+      expect(_unusedIn(result), {
+        'assets/other/old.json',
+        'assets/translations/de.json',
+        'assets/translations/en.json',
+      });
+    });
+
     test('reports nothing, with no error, in a package that declares no '
         'asset', () async {
       final result = await _assets({
@@ -343,6 +428,29 @@ Future<Map<String, Object?>> _assets(Map<String, String> files) async {
   expect(exitCode, 0, reason: '$err');
   return jsonObject(jsonDecode('$out'));
 }
+
+/// What `assets` finds in a temporary project with easy_localization whose
+/// `lib/main.dart` is [main], with the translation files
+/// `assets/translations/en.json` and `de.json`, the file
+/// `assets/other/old.json`, and the files [more], all declared as assets.
+Future<Map<String, Object?>> _easyAssets(
+  String main, {
+  Map<String, String> more = const {},
+}) => _assets({
+  'pubspec.yaml':
+      'name: temporary_project\npublish_to: none\nflutter:\n  assets:\n'
+      '    - assets/translations/\n    - assets/other/\n'
+      '${more.isEmpty ? '' : '    - assets/third/\n'}',
+  '.dart_tool/package_config.json': _packageConfigWith([
+    'easy_localization',
+    'flutter',
+  ]),
+  'assets/translations/en.json': '{}',
+  'assets/translations/de.json': '{}',
+  'assets/other/old.json': '{}',
+  ...more,
+  'lib/main.dart': main,
+});
 
 /// The package configuration of a temporary project with the stand-in
 /// packages named [standIns] and `assay_lints` among its packages.

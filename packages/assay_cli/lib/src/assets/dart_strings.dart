@@ -3,7 +3,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
-import 'package:assay_cli/src/cross_file/localization_notes.dart';
+import 'package:assay_cli/src/cross_file/easy_localization_setups.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
@@ -236,15 +236,24 @@ final class _Collector extends RecursiveAstVisitor<void> {
     super.visitBinaryExpression(node);
   }
 
-  /// A widget `EasyLocalization` whose `path` is a constant names every
-  /// file in that directory: easy_localization loads its translation
-  /// files from there by the name of each locale.
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
-    if (easyLocalizationPathOf(node) case final path?) {
-      _add(['${p.posix.normalize(path)}/', '']);
-    }
+    _addTranslationsOf(node);
     super.visitInstanceCreationExpression(node);
+  }
+
+  @override
+  void visitSuperConstructorInvocation(SuperConstructorInvocation node) {
+    _addTranslationsOf(node);
+    super.visitSuperConstructorInvocation(node);
+  }
+
+  @override
+  void visitRedirectingConstructorInvocation(
+    RedirectingConstructorInvocation node,
+  ) {
+    _addTranslationsOf(node);
+    super.visitRedirectingConstructorInvocation(node);
   }
 
   @override
@@ -267,6 +276,15 @@ final class _Collector extends RecursiveAstVisitor<void> {
     _declaration = declarationKeyOf(node.declaredFragment?.element) ?? outer;
     node.visitChildren(this);
     _declaration = outer;
+  }
+
+  /// A setup of easy_localization whose `path` is a constant names every
+  /// file in that directory: easy_localization loads its translation
+  /// files from there by the name of each locale.
+  void _addTranslationsOf(AstNode node) {
+    if (easyLocalizationPathOf(node) case final path?) {
+      _add(['${p.posix.normalize(path)}/', '']);
+    }
   }
 
   void _add(TextShape? shape) {
