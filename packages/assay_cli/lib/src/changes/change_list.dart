@@ -8,9 +8,8 @@ import 'package:path/path.dart' as p;
 
 /// A list of the changes of a project that is in no repository: which
 /// files a change changed and deleted, and what each changed file was
-/// before. Whatever keeps a record of what it changed, such as the plugin
-/// of an agent, writes it where git cannot say what changed, and hands it
-/// to `gate --changes`.
+/// before. Whatever keeps a record of what it changed writes it where git
+/// cannot say what changed, and hands it to `gate --changes`.
 ///
 /// It is one JSON object, of which both keys may be left out:
 ///

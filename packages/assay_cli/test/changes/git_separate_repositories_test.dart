@@ -14,7 +14,7 @@ import 'package:test/test.dart';
 
 import '../support/throwaway_repository.dart';
 
-GitChangedFiles _sourceOf(String root, {required SessionBase base}) {
+GitChangedFiles _sourceOf(String root, {required ChangeBase base}) {
   final source = GitChangedFiles.of(root, base: base, git: hermeticGit);
   if (source == null) fail('`$root` is taken to be in no repository.');
   return source;
@@ -33,7 +33,7 @@ ThrowawayRepository _repositoryAt(ThrowawayRepository outer, String path) {
 /// An outer repository with `lib/outer.dart` and a submodule at
 /// `packages/shared`, all of it committed: the outer repository holds the
 /// commit of the inner one that is checked out.
-({ThrowawayRepository outer, ThrowawayRepository inner, SessionBase base})
+({ThrowawayRepository outer, ThrowawayRepository inner, ChangeBase base})
 _withSubmodule() {
   final outer = ThrowawayRepository.create()
     ..write('lib/outer.dart', 'int outer = 1;\n');
@@ -44,7 +44,7 @@ _withSubmodule() {
     outer.git(['ls-files', '--stage', 'packages/shared']),
     startsWith('160000 '),
   );
-  return (outer: outer, inner: inner, base: SessionBase.commit(outer.commit()));
+  return (outer: outer, inner: inner, base: ChangeBase.commit(outer.commit()));
 }
 
 /// Every file below [root], those of the repositories themselves among
@@ -63,7 +63,7 @@ void main() {
   group('the source of changed files from git names the separate '
       'repositories below the project that hold a change:', () {
     test('a submodule with a file that differs from its commit at the '
-        'session base, while no file inside it is a changed file', () {
+        'commit of the mark, while no file inside it is a changed file', () {
       final (:outer, :inner, :base) = _withSubmodule();
       inner.write('lib/inner.dart', 'int inner = 2;\n');
 
@@ -83,19 +83,19 @@ void main() {
       );
     });
 
-    test('a submodule in which the session committed: its commit is not '
-        'the one the session base holds, whether or not the outer '
+    test('a submodule in which the change committed: its commit is not '
+        'the one the commit of the mark holds, whether or not the outer '
         'repository holds the new one by now', () {
       final (:outer, :inner, :base) = _withSubmodule();
       inner
         ..write('lib/inner.dart', 'int inner = 2;\n')
-        ..commit('A commit of the agent in the inner repository');
+        ..commit('A commit of the change in the inner repository');
 
       final uncommitted = _sourceOf(
         outer.root,
         base: base,
       ).separateRepositoriesWithChanges();
-      outer.commit('A commit of the agent that holds the new commit');
+      outer.commit('A commit of the change that holds the new commit');
       final committed = _sourceOf(
         outer.root,
         base: base,
@@ -105,11 +105,11 @@ void main() {
       expect(committed, ['packages/shared']);
     });
 
-    test('a submodule that was added after the session base, with every '
+    test('a submodule that was added after the commit of the mark, with every '
         'file in it', () {
       final outer = ThrowawayRepository.create()
         ..write('lib/outer.dart', 'int outer = 1;\n');
-      final base = SessionBase.commit(outer.commit());
+      final base = ChangeBase.commit(outer.commit());
       _repositoryAt(outer, 'packages/shared');
       outer.git(['add', 'packages/shared']);
 
@@ -123,7 +123,7 @@ void main() {
         'with a file that differs from the commit checked out in it', () {
       final outer = ThrowawayRepository.create()
         ..write('lib/outer.dart', 'int outer = 1;\n');
-      final base = SessionBase.commit(outer.commit());
+      final base = ChangeBase.commit(outer.commit());
       final nested = _repositoryAt(outer, 'vendor/tool');
       final clean = _sourceOf(
         outer.root,
@@ -155,7 +155,7 @@ void main() {
       final inner = _repositoryAt(outer, 'app/packages/shared');
       _repositoryAt(outer, 'elsewhere/shared');
       outer.git(['add', 'app/packages/shared', 'elsewhere/shared']);
-      final base = SessionBase.commit(outer.commit());
+      final base = ChangeBase.commit(outer.commit());
       inner.write('lib/inner.dart', 'int inner = 2;\n');
       File(
         p.join(outer.root, 'elsewhere', 'shared', 'lib', 'inner.dart'),
@@ -208,21 +208,6 @@ void main() {
       for (final MapEntry(key: path, value: stamp) in before.entries) {
         expect(after[path], stamp, reason: 'the file `$path`');
       }
-    });
-  });
-
-  group('the source of changed files from the session ledger', () {
-    test('names no separate repository: it names the files the agent '
-        'touched wherever they are', () {
-      final root = temporaryDirectory();
-
-      expect(
-        LedgerChangedFiles.of(
-          root,
-          session: 'abc123',
-        ).separateRepositoriesWithChanges(),
-        isEmpty,
-      );
     });
   });
 }

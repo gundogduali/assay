@@ -10,7 +10,6 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 
-import 'configuration_marks.dart';
 import 'standard_analysis.dart';
 import 'throwaway_repository.dart';
 
@@ -113,12 +112,11 @@ final class RunSetup {
   final RuleRegistry? rules;
 
   /// The environment of a run of the program in the project at [root],
-  /// which writes to [out] and [err] and reads [input] on standard input.
+  /// which writes to [out] and [err].
   CommandEnvironment environment(
     String root, {
     required StringSink out,
     required StringSink err,
-    String input = '',
   }) {
     final answered = analysis ?? RecordedRuns(stdout: reportOf(const []));
     return CommandEnvironment(
@@ -128,7 +126,6 @@ final class RunSetup {
       rules: rules,
       now: () => now ?? theDayOfTheGate,
       git: git ?? hermeticGit,
-      readInput: () async => input,
       secondEngine:
           secondEngine ??
           (rules) => SecondEngine(rules: rules, run: answered.run),
@@ -154,13 +151,9 @@ Future<({int exitCode, String out, String err})> runProgram(
 }
 
 /// Runs `gate` with [arguments] in the project at [root], under [setup].
-///
-/// Standard input holds [input], which is nothing unless given: what the
-/// hook of an agent hands over.
 Future<GateRunOutcome> runGate(
   String root,
   List<String> arguments, {
-  String input = '',
   RunSetup setup = const RunSetup(),
 }) async {
   final out = StringBuffer();
@@ -168,7 +161,7 @@ Future<GateRunOutcome> runGate(
   final exitCode = await runAssay([
     'gate',
     ...arguments,
-  ], setup.environment(root, out: out, err: err, input: input));
+  ], setup.environment(root, out: out, err: err));
   final text = '$out';
   return (
     exitCode: exitCode,
@@ -179,45 +172,6 @@ Future<GateRunOutcome> runGate(
         : null,
   );
 }
-
-/// Observes the session [session] in the project at [root] at the moment
-/// [at], which is [theDayOfTheGate] unless given: as the hook of an agent
-/// does that sees the session first. A run of `gate` by hand judges a
-/// session that was observed, and starts none.
-SessionObservation observe(
-  String root, {
-  String session = 'abc123',
-  DateTime? at,
-}) => observeSession(
-  projectRoot: root,
-  session: session,
-  by: SessionObserver.sessionStart,
-  means: ObservationMeans(
-    configurationMark: markOf(root),
-    now: () => at ?? theDayOfTheGate,
-    git: hermeticGit,
-  ),
-);
-
-/// The input Claude Code gives a hook of its event `Stop`, at turn end, in
-/// the session [session], with [more] added or in place of its fields. The
-/// fields are the ones its hook documentation names.
-String claudeCodeTurnEndInput({
-  String session = 'abc123',
-  bool alreadyContinuing = false,
-  Map<String, Object?> more = const {},
-}) => jsonEncode({
-  'session_id': session,
-  'transcript_path': '/Users/someone/.claude/projects/p/$session.jsonl',
-  'cwd': '/work/project',
-  'permission_mode': 'default',
-  'hook_event_name': 'Stop',
-  'stop_hook_active': alreadyContinuing,
-  'last_assistant_message': 'I have completed the refactoring.',
-  'background_tasks': <Object?>[],
-  'session_crons': <Object?>[],
-  ...more,
-});
 
 /// The violations of [result], a result as the JSON reporter writes it,
 /// each as `<tier> <source> <rule> <file>:<line>:<column>`.
@@ -244,17 +198,6 @@ List<String> filesOf(Map<String, Object?>? result) => [
     })
       '$path $status${changed ? ' changed' : ''}',
 ];
-
-/// The text of the message of [result], a result as the JSON reporter
-/// writes it, and whether it is to be handed over.
-({String text, bool deliver}) messageOf(Map<String, Object?>? result) =>
-    switch (result?['message']) {
-      {'text': final String text, 'deliver': final bool deliver} => (
-        text: text,
-        deliver: deliver,
-      ),
-      _ => throw StateError('The result has no message.'),
-    };
 
 /// The full report of the gate that the project at [root] holds at [path],
 /// a path relative to the root with forward slashes.

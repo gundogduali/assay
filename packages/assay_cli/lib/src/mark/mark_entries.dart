@@ -1,7 +1,6 @@
 /// What holds the parts of a mark of a project, each as an entry by its
-/// name: the per-session store of a session, or the file of a project
-/// mark. Each part reads itself from such entries and adds itself to
-/// them, so that both hold a part in the same form.
+/// name: the file of a project mark. Each part reads itself from such
+/// entries and adds itself to them.
 ///
 /// [Holder] is the type of the entries with a part added.
 abstract interface class MarkEntries<Holder> {

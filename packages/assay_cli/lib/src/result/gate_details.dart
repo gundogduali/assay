@@ -24,8 +24,7 @@ final class NewSuppression {
 
   /// The identity by which the suppression is recognised again after the
   /// code around it has moved, as the comparison with the state before the
-  /// change made it. The gate hands a new suppression to an agent once per
-  /// session by it.
+  /// change made it.
   final String identity;
 }
 
@@ -52,40 +51,8 @@ final class ConfigurationChange {
   final Object? after;
 }
 
-/// What the gate tells an agent: the ordered text within the budget, and
-/// whether there is anything to hand over.
-@immutable
-final class GateMessage {
-  /// Creates a message.
-  const GateMessage({
-    required this.text,
-    required this.deliver,
-    required this.counts,
-  });
-
-  /// The most characters a message has: about 8,000. The hook protocol of
-  /// an agent caps the text a hook hands to the model, and cuts what is over
-  /// its cap down to a short preview.
-  static const budget = 8000;
-
-  /// The text for the agent: plain text without escape codes.
-  final String text;
-
-  /// Whether [text] is to be handed to the agent. It is `false` when the
-  /// gate passes and nothing is new since the earlier gate runs of the
-  /// session: the agent then stops.
-  final bool deliver;
-
-  /// The counts of the first line of [text] by themselves, without the
-  /// verdict and the scope before them: what was judged and what was
-  /// found, such as `1 blocking, 0 advisory, 1 changed file`. A notice for
-  /// the person names them. The result schema does not carry them apart.
-  final String counts;
-}
-
 /// What only the gate knows of a result: why it fails, what the baseline
-/// says, what the change added besides violations, and what is handed to
-/// an agent.
+/// says, and what the change added besides violations.
 @immutable
 final class GateDetails {
   /// Creates the gate's part of a result. Its lists are kept in the order
@@ -97,7 +64,6 @@ final class GateDetails {
     required Iterable<BaselineGrowthRecord> growthRecords,
     required Iterable<NewSuppression> newSuppressions,
     required Iterable<ConfigurationChange> configurationChanges,
-    required this.message,
     required this.reportPath,
     CrossFileMark? standing,
     GateRunFacts? run,
@@ -131,17 +97,13 @@ final class GateDetails {
   /// The changes the change made to the configuration.
   final List<ConfigurationChange> configurationChanges;
 
-  /// What the gate tells an agent.
-  final GateMessage message;
-
   /// The path of the full report, relative to the project root, with
   /// forward slashes, or absolute where it is outside the project: the
   /// console form of the result, with nothing cut.
   final String reportPath;
 
   /// The results of the cross-file checks that stood at the start of the
-  /// change, which the message at turn end leaves out: those of the mark
-  /// the change is the change since. Empty in the project judgement.
+  /// change: those of the mark the change is the change since. Empty in the project judgement.
   final CrossFileMark standing;
 
   /// What the run of the gate says of itself beside the decision.
@@ -155,7 +117,6 @@ final class GateDetails {
     growthRecords: growthRecords,
     newSuppressions: newSuppressions,
     configurationChanges: configurationChanges,
-    message: message,
     reportPath: reportPath,
     standing: standing,
     run: run,

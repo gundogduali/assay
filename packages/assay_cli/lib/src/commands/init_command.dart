@@ -1,14 +1,10 @@
 import 'dart:io';
 
 import 'package:assay/assay.dart';
-import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
-import 'package:assay_cli/src/agent_adapters/claude_code_adapter.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/commands/init_report.dart';
-import 'package:assay_cli/src/commands/path_notice.dart';
 import 'package:assay_cli/src/failure_text.dart';
-import 'package:assay_cli/src/init/claude_code_hooks.dart';
 import 'package:assay_cli/src/init/edited_file.dart';
 import 'package:assay_cli/src/init/preset_adoption.dart';
 import 'package:assay_cli/src/project/project.dart';
@@ -17,16 +13,14 @@ import 'package:path/path.dart' as p;
 /// `init`: sets a project up for assay in one command.
 ///
 /// It writes the `include:` that adopts a preset into the root options file
-/// of the project, which it creates where there is none. With `--agent
-/// claude-code` it also writes the three hooks that hold Claude Code to the
-/// gate into the settings of the project: the settings that are shared with
-/// everyone who works on it, or with `--local` the settings of one person.
-///
-/// It writes into a file only what it can merge into it safely, and leaves
-/// a file it cannot merge exactly as it is. It never writes a
+/// of the project, which it creates where there is none. It writes into the
+/// file only what it can merge into it safely, and leaves a file it cannot
+/// merge exactly as it is. It never writes a
 /// `plugins.assay` entry, never touches the pubspec, and installs nothing.
-/// It prints, file by file, what it changed, what was there already and
-/// what it refused, with the reason.
+/// It prints what it changed, what was there already or what it refused,
+/// with the reason, and that the judgement of the changes of an AI agent
+/// at the end of each of its turns is the agent plugin's, which is
+/// installed apart.
 ///
 /// It exits with 0 when everything it was asked for was written or was
 /// there already, and with the code of a configuration or usage error when
@@ -37,38 +31,19 @@ import 'package:path/path.dart' as p;
 final class InitCommand extends AssayCommand {
   /// Creates the command.
   InitCommand(super.environment) {
-    argParser
-      ..addOption(
-        _presetOption,
-        help:
-            'The preset the project adopts; by default the preset of assay '
-            'it includes already, and else recommended.',
-        valueHelp: 'preset',
-        allowed: [for (final preset in Preset.values) preset.name],
-        allowedHelp: {
-          Preset.core.name: 'The blocking rules only.',
-          Preset.recommended.name: 'Every rule, with moderate limits.',
-          Preset.strict.name: 'Every rule, with tight limits.',
-        },
-      )
-      ..addOption(
-        agentOption,
-        help:
-            'The agent whose hooks are written into the settings of the '
-            'project as well: at session start, after each edit, and at turn '
-            'end, where the gate runs.',
-        valueHelp: 'agent',
-        allowed: const [ClaudeCodeAdapter.name],
-      )
-      ..addFlag(
-        _localFlag,
-        negatable: false,
-        help:
-            'With `--$agentOption`: write the hooks into '
-            '`${ClaudeCodeSettings.local}`, the settings of one person, and '
-            'not into `${ClaudeCodeSettings.shared}`, which is shared with '
-            'everyone who works on the project.',
-      );
+    argParser.addOption(
+      _presetOption,
+      help:
+          'The preset the project adopts; by default the preset of assay '
+          'it includes already, and else recommended.',
+      valueHelp: 'preset',
+      allowed: [for (final preset in Preset.values) preset.name],
+      allowedHelp: {
+        Preset.core.name: 'The blocking rules only.',
+        Preset.recommended.name: 'Every rule, with moderate limits.',
+        Preset.strict.name: 'Every rule, with tight limits.',
+      },
+    );
   }
 
   /// The name of the command.
@@ -76,15 +51,12 @@ final class InitCommand extends AssayCommand {
 
   static const _presetOption = 'preset';
 
-  static const _localFlag = 'local';
-
   @override
   String get name => commandName;
 
   @override
   String get description =>
-      'Sets the project up: adopts a preset in the options file, and with '
-      '--agent wires the hooks of that agent.';
+      'Sets the project up: adopts a preset in the options file.';
 
   @override
   Future<int> run() async {
@@ -92,14 +64,6 @@ final class InitCommand extends AssayCommand {
     if (arguments == null) throw StateError('The command has no arguments.');
     if (arguments.rest case [final first, ...]) {
       usageException('`$name` takes no argument, and was given `$first`.');
-    }
-    final withHooks = arguments.option(agentOption) != null;
-    final local = arguments.flag(_localFlag);
-    if (local && !withHooks) {
-      usageException(
-        '`--$_localFlag` says which settings the hooks of an agent are '
-        'written into, and belongs to `--$agentOption`.',
-      );
     }
     final root = environment.workingDirectory;
     if (!File(p.join(root, 'pubspec.yaml')).existsSync()) {
@@ -113,8 +77,8 @@ final class InitCommand extends AssayCommand {
       final name? => Preset.values.byName(name),
       null => null,
     };
-    final files = [await _adopt(preset), if (withHooks) _wire(local: local)];
-    _print(files, withHooks: withHooks);
+    final files = [await _adopt(preset)];
+    _print(files);
     return _exitCodeOf(files);
   }
 
@@ -144,18 +108,23 @@ final class InitCommand extends AssayCommand {
         : ExitCodes.pass;
   }
 
-  /// Prints what was done with each of [files], and a summary. A run that
-  /// wires hooks says as well when a hook may not find the program.
-  void _print(List<InitFileReport> files, {required bool withHooks}) =>
-      environment.out.writeln(
-        [
-          style.bold('assay $name'),
-          for (final file in files) file.printedIn(this),
-          if (withHooks)
-            ?pathNotice(environment.variables, style, command: name),
-          _summaryOf(files),
-        ].join('\n\n'),
-      );
+  /// Prints what was done with each of [files], a summary, and where the
+  /// judgement of the changes of an AI agent is found.
+  void _print(List<InitFileReport> files) => environment.out.writeln(
+    [
+      style.bold('assay $name'),
+      for (final file in files) file.printedIn(this),
+      _summaryOf(files),
+      style.wrapped(agentPluginLine, first: '').join('\n'),
+    ].join('\n\n'),
+  );
+
+  /// The line that says where the judgement of the changes of an AI agent
+  /// at the end of each of its turns is found: in the agent plugin, which
+  /// is installed apart from this program.
+  static const agentPluginLine =
+      "To judge an AI agent's changes at the end of each turn, install the "
+      'agent plugin of assay: it is separate from this program.';
 
   /// Adopts [asked], the preset that the command was asked for, in the
   /// root options file of the project. Asked for none, it adopts the
@@ -237,99 +206,6 @@ final class InitCommand extends AssayCommand {
       await project.dispose();
     }
   }
-
-  /// Wires the hooks of Claude Code in the settings of the project: the
-  /// settings of one person when [local], and else the shared ones.
-  InitFileReport _wire({required bool local}) {
-    final name = local ? ClaudeCodeSettings.local : ClaudeCodeSettings.shared;
-    final other = local ? ClaudeCodeSettings.shared : ClaudeCodeSettings.local;
-    final file = _fileAt(name);
-    final String? text;
-    try {
-      text = file.read();
-    } on FileSystemException catch (exception) {
-      return InitFileReport.refused(
-        name,
-        'it cannot be read: ${fileErrorText(exception)}',
-      );
-    }
-    final HookWiring wiring;
-    final Set<ClaudeCodeHook> wiredHere;
-    try {
-      final wiredInOther = _wiredIn(other);
-      wiredHere = _hooksIn(text);
-      wiring = wireHooks(text, wiredElsewhere: wiredInOther);
-    } on UnreadableSettings catch (unreadable) {
-      return InitFileReport.refused(name, unreadable.reason);
-    }
-    if (wiring case HookWiringRefused(:final reason)) {
-      return InitFileReport.refused(name, reason);
-    }
-    if (wiring case HooksWired(text: final wired)) {
-      final failure = _written(file, wired);
-      if (failure != null) return failure;
-    }
-    return InitFileReport(
-      name,
-      _outcomeOf(wiring, created: text == null),
-      _hookLines(
-        added: wiring is HooksWired ? wiring.added : const [],
-        wiredHere: wiredHere,
-        other: other,
-      ),
-    );
-  }
-
-  /// What [wiring] did with a settings file, which it [created] when
-  /// there was none.
-  static InitOutcome _outcomeOf(HookWiring wiring, {required bool created}) {
-    if (wiring is HooksAlreadyWired) return InitOutcome.unchanged;
-    return created ? InitOutcome.created : InitOutcome.changed;
-  }
-
-  /// What is said of each hook in the report of a settings file: it was
-  /// [added], it was among [wiredHere] already, or it is in the settings
-  /// file [other] and was not added.
-  static List<InitLine> _hookLines({
-    required List<ClaudeCodeHook> added,
-    required Set<ClaudeCodeHook> wiredHere,
-    required String other,
-  }) => [
-    for (final hook in ClaudeCodeHook.values)
-      if (added.contains(hook))
-        InitLine.added('The hook ${hook.moment}:', code: hook.commandLine)
-      else if (wiredHere.contains(hook))
-        InitLine.same('The hook ${hook.moment} is there already.')
-      else
-        InitLine.same(
-          'The hook ${hook.moment} is in `$other` already, and was not '
-          'added here.',
-        ),
-  ];
-
-  /// The hooks that the settings file at [other] wires already.
-  ///
-  /// Throws an [UnreadableSettings] that says why it cannot be told.
-  Set<ClaudeCodeHook> _wiredIn(String other) {
-    const cannotBeTold = 'wires the hooks already cannot be told';
-    try {
-      return _hooksIn(_fileAt(other).read());
-    } on FileSystemException catch (exception) {
-      throw UnreadableSettings(
-        'whether `$other` $cannotBeTold: it cannot be read: '
-        '${fileErrorText(exception)}',
-      );
-    } on UnreadableSettings catch (unreadable) {
-      throw UnreadableSettings(
-        'whether `$other` $cannotBeTold: ${unreadable.reason}',
-      );
-    }
-  }
-
-  /// The hooks that [text], the text of a settings file, wires: none when
-  /// there is no file, and when it holds nothing.
-  static Set<ClaudeCodeHook> _hooksIn(String? text) =>
-      text == null || text.trim().isEmpty ? const {} : hooksWiredIn(text);
 
   /// The file at [name], a path relative to the project root with forward
   /// slashes.

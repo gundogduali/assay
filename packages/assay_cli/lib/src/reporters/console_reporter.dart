@@ -45,7 +45,7 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// does not let pass. Those it knows and lets pass are counted, in the line
 /// below the list and in the verdict line, and are not printed one by one:
 /// the line names the full report for a result of the gate, and the command
-/// that lists them for any other. At turn end the baseline does not apply
+/// that lists them for any other. On a change the baseline does not apply
 /// to a changed file, so no violation of a rule is left out there: one the
 /// baseline knows stays in the list, with what the gate says of it. It
 /// applies to a result of a cross-file check there as well, which is left
@@ -56,7 +56,7 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// such line: nothing in it is cut.
 ///
 /// A result of the gate names its scope in the first line, and the project
-/// judgement closes with a line on the files that no turn touched.
+/// judgement closes with a line on the files that no change touched.
 ///
 /// A block with nothing in it is left out, so a clean project is the first
 /// line and the verdict. The message and the how-to-fix text of a rule are
@@ -185,7 +185,7 @@ final class ConsoleReporter implements Reporter {
 
   /// The first line of [result], and the rules that are switched off below
   /// it: the command, the adopted preset, the number of rules that are on
-  /// and the number of files judged, or at turn end the number of changed
+  /// and the number of files judged, or on a change the number of changed
   /// files, of which the verdict line says how many are not judged. For
   /// the result of the cross-file checks or of the asset checks it names
   /// the checks that ran in place of the rules, and the checks that are
@@ -210,8 +210,7 @@ final class ConsoleReporter implements Reporter {
         ResultScope.project when result.gate != null =>
           '$files in the whole project',
         ResultScope.project => files,
-        // Every changed file, judged or not: what the message of the gate
-        // counts under the same name.
+        // Every changed file, judged or not.
         ResultScope.changed => ConsoleStyle.count(
           result.files.where((file) => file.changed).length,
           'changed file',
@@ -245,7 +244,7 @@ final class ConsoleReporter implements Reporter {
 
   /// The block of [file], which is not judged, with its compile errors.
   /// [fails] says whether the judgement fails by it: it does not for a file
-  /// that is not a changed file, at turn end.
+  /// that is not a changed file, on a change.
   String _notJudged(
     String file,
     List<CompileError> compileErrors, {
@@ -273,7 +272,7 @@ final class ConsoleReporter implements Reporter {
 
   /// The fingerprints of the violations of [result] that the baseline
   /// knows and does not let fail: those it knows among the violations it
-  /// applies to. At turn end it applies to no violation of a rule, so they
+  /// applies to. On a change it applies to no violation of a rule, so they
   /// are the results of the cross-file checks that it knows.
   static Set<Fingerprint> _knownWhereTheBaselineApplies(AssayResult result) => {
     for (final violation in result.violations)

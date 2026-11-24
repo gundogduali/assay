@@ -93,10 +93,7 @@ final class OpenGateRun {
     final decided = decideGate(input);
     final outcome = consulted == null
         ? decided
-        : GateOutcome(
-            result: decided.result.withBaseline(consulted.state),
-            delivered: decided.delivered,
-          );
+        : GateOutcome(result: decided.result.withBaseline(consulted.state));
     return GateRun(
       outcome: outcome,
       timings: GateTimings(
@@ -151,9 +148,6 @@ final class OpenGateRun {
     final result = outcome.result;
     final gate = result.gate;
     if (gate == null) return outcome;
-    return GateOutcome(
-      result: result.withGate(gate.withRun(facts)),
-      delivered: outcome.delivered,
-    );
+    return GateOutcome(result: result.withGate(gate.withRun(facts)));
   }
 }

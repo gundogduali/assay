@@ -131,7 +131,7 @@ final class AssayResult {
       };
 
   /// Whether the baseline applies to [violation], one of [violations]: it
-  /// does not to a violation of a rule at turn end, where every violation
+  /// does not to a violation of a rule on a change, where every violation
   /// in a changed file counts whatever the baseline holds. It applies to a
   /// result of a cross-file check there as well, which is in no changed
   /// file in particular.
@@ -150,13 +150,13 @@ final class AssayResult {
   }
 
   /// Whether the judgement fails by [file], one of [files] that is not
-  /// judged: it does not at turn end for a file that is not a changed
+  /// judged: it does not on a change for a file that is not a changed
   /// file, where the gate fails by the changed files only.
   bool failsByNotJudged(ResultFile file) =>
       scope != ResultScope.changed || file.changed;
 
   /// Whether [recorded], one of [suppressions], is a new suppression: one
-  /// that the change under judgement added. Only the gate at turn end finds
+  /// that the change under judgement added. Only the gate on a change finds
   /// one, so it is `false` everywhere else.
   bool isNew(ResultSuppression recorded) =>
       _newSuppressions.contains(_placeOf(recorded.file, recorded.suppression));

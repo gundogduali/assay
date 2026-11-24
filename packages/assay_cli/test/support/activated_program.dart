@@ -34,9 +34,6 @@ typedef ActivatedRun = ({int exitCode, String out, String err, String pub});
 /// before it is stopped: the first call compiles the program.
 const _limit = Duration(minutes: 4);
 
-/// How long the command of a hook may take.
-const _hookLimit = Duration(minutes: 7);
-
 /// How a program of a test is started: in which directory, with which
 /// variables added to its environment, with what on standard input, and
 /// how long it may take.
@@ -45,13 +42,12 @@ final class _Start {
     this.workingDirectory, {
     this.variables = const {},
     this.input = '',
-    this.limit = _limit,
   });
 
   final String workingDirectory;
   final Map<String, String> variables;
   final String input;
-  final Duration limit;
+  Duration get limit => _limit;
 }
 
 /// Activates the program of this workspace into a throwaway pub cache, as
@@ -182,8 +178,7 @@ final class ActivatedProgram {
   /// program: with [pubCache] as the pub cache, and with a PATH that
   /// starts with [bin] and with the Dart SDK that runs the tests, and
   /// holds no other directory with a command of that name. It is added to
-  /// the environment of the test, and is what a shell that runs a hook
-  /// command needs as well.
+  /// the environment of the test.
   Map<String, String> get environment {
     final separator = Platform.isWindows ? ';' : ':';
     bool holdsAnother(String directory) => [
@@ -203,8 +198,8 @@ final class ActivatedProgram {
   }
 
   /// Runs the bare command `assay` with [arguments] in [workingDirectory],
-  /// through a shell that finds it on the PATH, as a person's shell and
-  /// the shell of a hook do. [input] is what it reads on standard input,
+  /// through a shell that finds it on the PATH, as a person's shell does.
+  /// [input] is what it reads on standard input,
   /// and [variables] are added to its environment.
   Future<ActivatedRun> run(
     List<String> arguments, {
@@ -238,32 +233,6 @@ final class ActivatedProgram {
     'assay_cli:assay',
     ...arguments,
   ], _Start(workingDirectory, input: input));
-
-  /// Runs [command], the command line of a hook as the settings of an
-  /// agent hold it, in [workingDirectory]: through a shell, as the agent
-  /// starts it, in which the bare command `assay` is the activated
-  /// program. [variables] are added to the environment of the shell, and
-  /// [input] is the hook input, which the command reads on standard input.
-  ///
-  /// The command may take [_hookLimit], which is longer than the gate lets
-  /// the standard analysis command run: a gate that waits for an analysis
-  /// server that hangs ends by itself, as one that could not run, and says
-  /// so in its answer.
-  Future<ActivatedRun> runHook(
-    String command, {
-    required String workingDirectory,
-    Map<String, String> variables = const {},
-    String input = '',
-  }) => _start(
-    Platform.isWindows ? 'cmd' : '/bin/sh',
-    [if (Platform.isWindows) '/c' else '-c', command],
-    _Start(
-      workingDirectory,
-      variables: variables,
-      input: input,
-      limit: _hookLimit,
-    ),
-  );
 
   /// Starts [executable] with [arguments] as [start] says, and waits for it
   /// to end.

@@ -201,23 +201,6 @@ void main() {
     test('that is not known every suppression in the file is new', () {
       expect(_newAgainst(now, const UnknownBeforeState()), all);
     });
-
-    test('that holds the suppressions the file held, as the session '
-        'ledger keeps them, a suppression is new or not as against the '
-        'text they were in', () {
-      const before =
-          'int zero = 0;\n'
-          '// ignore_for_file: unused_element\n'
-          '// ignore: assay/avoid_dynamic\n'
-          'dynamic fromChannel = 1;\n'
-          'int lengthOf(String? text) => text!.length;\n';
-
-      expect(
-        _newAgainst(now, BeforeSuppressions(placedSuppressionsOf(before))),
-        ['6 assay/avoid_non_null_assertion'],
-      );
-      expect(_newAgainst(now, BeforeSuppressions(const [])), all);
-    });
   });
 
   group('the identity of a suppression', () {

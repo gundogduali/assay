@@ -1,6 +1,6 @@
-/// What the gate says in the same words wherever it says it: in its message
-/// to an agent and in the console report. Each text is one line, shown
-/// without a character a terminal would act on.
+/// What the gate says in the same words wherever it says it in the console
+/// report. Each text is one line, shown without a character a terminal
+/// would act on.
 library;
 
 import 'dart:convert';
@@ -25,8 +25,8 @@ const fixAvailable = 'fix available';
 /// The line the project judgement closes with: the two judgements of the
 /// gate differ by design.
 const projectJudgementClosing =
-    'Files that no turn touched are judged only here, in the project '
-    'judgement: the gate at turn end judges the changed files.';
+    'Files that no change touched are judged only here, in the project '
+    'judgement: the gate on a change judges the changed files.';
 
 /// [suppression] in one line: the line it is on, its form, the codes it
 /// names and whether it has a justification.

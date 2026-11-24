@@ -254,7 +254,7 @@ final class Project {
   ///
   /// It is the one answer to which files assay's engine judges, for a
   /// judgement of the whole project and for the changed files that the gate
-  /// keeps at turn end alike.
+  /// keeps on a change alike.
   List<String> judgedFiles(Configuration configuration) {
     final exclusions = exclusionsOf(configuration);
     return [

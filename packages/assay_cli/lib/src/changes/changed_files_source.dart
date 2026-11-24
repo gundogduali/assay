@@ -1,11 +1,10 @@
-import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 /// Where the gate learns which files the change under judgement changed,
-/// and what was there before the change: git where the project
-/// is in a repository, and the session ledger where it is not. Both give
-/// their answers through this interface.
+/// and what was there before the change: git where the project is in a
+/// repository, and a list of the changes where it is not. Both give their
+/// answers through this interface.
 ///
 /// Every path is relative to the project root, with forward slashes. The
 /// source names every changed file, of whatever kind and wherever it is in
@@ -46,11 +45,11 @@ abstract interface class ChangedFilesSource {
   /// The before-state of the baseline: what the baseline was before the
   /// change under judgement, or that there was no baseline. Its text is
   /// the text of the baseline file as it was, to be read with
-  /// `Baseline.parse`. It is an [UnknownBeforeState] where the session
-  /// ledger could not read the baseline file when it took the baseline
-  /// mark. The gate then does not know what the change added to the
-  /// baseline, and counts no entry as added: every entry would be one
-  /// otherwise, and the gate would tell the agent to remove them all.
+  /// `Baseline.parse`. It is an [UnknownBeforeState] where the baseline
+  /// file could not be read when the baseline mark was taken. The gate
+  /// then does not know what the change added to the baseline, and counts
+  /// no entry as added: every entry would be one otherwise, and the gate
+  /// would ask for all of them to be removed.
   BeforeState baselineBefore();
 
   /// The before-state of the options file at [address]: what the
@@ -141,42 +140,11 @@ final class NoBeforeState extends BeforeState {
   String toString() => 'NoBeforeState()';
 }
 
-/// The before-state of a file of which only the suppressions are known:
-/// those it held before the change. It is what the session ledger gives
-/// for a file the agent touched, since it keeps no content.
-final class BeforeSuppressions extends BeforeState {
-  /// Creates the before-state of a file that held [suppressions], in source
-  /// order.
-  BeforeSuppressions(Iterable<PlacedSuppression> suppressions)
-    : suppressions = List.unmodifiable(suppressions);
-
-  /// The suppressions the file held before the change, in source order,
-  /// each with the text of the line it applies to. Empty for a file that
-  /// held none, and for a file that is not Dart source.
-  final List<PlacedSuppression> suppressions;
-
-  @override
-  bool operator ==(Object other) =>
-      other is BeforeSuppressions &&
-      other.suppressions.length == suppressions.length &&
-      [
-        for (final (index, suppression) in suppressions.indexed)
-          suppression == other.suppressions[index],
-      ].every((isSame) => isSame);
-
-  @override
-  int get hashCode => Object.hashAll(suppressions);
-
-  @override
-  String toString() => 'BeforeSuppressions(${suppressions.length})';
-}
-
 /// The before-state of something that was there before the change, where
 /// what it held is not known: before-state unknown.
 ///
-/// The session ledger gives it for a file whose earlier content the hook
-/// after an edit could not recover, and for a baseline it could not read.
-/// A file that is judged against it is over-reported and never
+/// A list of the changes gives it for a file whose earlier content is not
+/// known, and a mark for a baseline it could not read. A file that is judged against it is over-reported and never
 /// under-reported: every suppression in such a file counts as a new
 /// suppression. A baseline is not: see
 /// [ChangedFilesSource.baselineBefore].

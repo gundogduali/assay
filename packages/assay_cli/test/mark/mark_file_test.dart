@@ -70,7 +70,7 @@ void main() {
       final read = _roundTrip(repository.root, mark);
 
       expect(read.takenAt, _at);
-      expect(read.mark.base, SessionBase.commit(checkedOut));
+      expect(read.mark.base, ChangeBase.commit(checkedOut));
       expect(read.mark.ignored, IgnoredFiles(const []));
       expect(read.mark.baseline.before, BeforeText(_baseline.toText()));
       final options = _optionsFileOf(repository.root);
@@ -87,7 +87,7 @@ void main() {
 
       final read = _roundTrip(repository.root, _taken(repository.root));
 
-      expect(read.mark.base, const SessionBase.noCommit());
+      expect(read.mark.base, const ChangeBase.noCommit());
     });
 
     test('holds the Dart files git ignores', () {

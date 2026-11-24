@@ -72,7 +72,7 @@ void main() {
         'commit $checkedOut.\n',
       );
       final mark = _markAt(repository.root, '.dart_tool/assay/mark.json');
-      expect(mark.base, SessionBase.commit(checkedOut));
+      expect(mark.base, ChangeBase.commit(checkedOut));
       expect(mark.crossFile, isNull);
     });
 

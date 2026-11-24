@@ -57,20 +57,6 @@ void main() {
         'lib/clean.dart judged',
         'lib/violating.dart judged',
       ]);
-      final message = messageOf(run.result);
-      expect(message.deliver, isTrue);
-      expect(
-        message.text,
-        startsWith(
-          'assay gate: FAIL - scope: project - 1 blocking, 0 advisory, '
-          '2 files\n',
-        ),
-      );
-      expect(
-        message.text,
-        contains('lib/violating.dart\n  1:35 avoid_non_null_assertion: '),
-      );
-      expect(message.text, endsWith('Full report: $_projectReport'));
     });
 
     test(
@@ -261,13 +247,6 @@ void main() {
         },
       ]);
       expect(violationsOf(run.result), isEmpty);
-      expect(
-        messageOf(run.result).text,
-        contains(
-          'Compile errors (1) - 1 file not judged; rules are applied to a '
-          'file once it compiles\nlib/broken.dart\n',
-        ),
-      );
     });
 
     test('it runs them side by side: the standard analysis command is '
@@ -374,9 +353,6 @@ void main() {
       );
       expect(filesOf(run.result), isEmpty);
       expect(analysis.calls, isEmpty);
-      final message = messageOf(run.result);
-      expect(message.deliver, isTrue);
-      expect(message.text, contains('The `assay:` key has no key `excluded`.'));
       expect(run.err, isEmpty);
     });
 
@@ -384,7 +360,7 @@ void main() {
         'result on standard output', () async {
       final root = await _project();
 
-      final unknownScope = await runGate(root, ['--scope', 'turn']);
+      final unknownScope = await runGate(root, ['--scope', 'everything']);
       final argument = await runGate(root, ['lib']);
       final unknownReporter = await runGate(root, ['--reporter', 'teletype']);
 
@@ -393,7 +369,10 @@ void main() {
         expect(run.out, isEmpty);
         expect(run.err, contains('Usage: assay gate [arguments]'));
       }
-      expect(unknownScope.err, contains('"turn" is not an allowed value'));
+      expect(
+        unknownScope.err,
+        contains('"everything" is not an allowed value'),
+      );
       expect(
         argument.err,
         startsWith('`gate` takes no argument, and was given `lib`.'),
@@ -576,8 +555,8 @@ Rules
 
 x FAIL  1 blocking * 0 advisory * 1 of 2 files
   Next: fix the blocking violations, then run `assay gate` again.
-  Files that no turn touched are judged only here, in the project judgement: the
-  gate at turn end judges the changed files.
+  Files that no change touched are judged only here, in the project judgement:
+  the gate on a change judges the changed files.
 
   Full report: $_projectReport
 ''');
@@ -724,7 +703,6 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
         'disagree. Run `dart pub global activate assay_cli 0.0.1` to bring '
         'them into line.\n',
       );
-      expect(messageOf(run.result).text, isNot(contains('warning')));
     });
   });
 

@@ -61,8 +61,8 @@ final class ConsoleGateBlocks {
       count == 1 ? '1 entry' : '$count entries';
 
   /// The block of the entries added to the baseline, each under its growth
-  /// record, or `null` when there is none: those the change added, at turn
-  /// end, and in the project judgement those added since the commit before
+  /// record, or `null` when there is none: those the change added, on a
+  /// change, and in the project judgement those added since the commit before
   /// the one that is checked out.
   String? baselineGrowth(GateDetails gate) {
     if (gate.baselineGrowth.isEmpty) return null;

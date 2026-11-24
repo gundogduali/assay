@@ -3,13 +3,9 @@ import 'dart:convert';
 import 'package:assay/assay.dart';
 import 'package:meta/meta.dart';
 
-/// A suppression together with the text of the line it applies to: what is
-/// left to know a suppression by once the file it stood in is gone.
-///
-/// The session ledger keeps the suppressions a file held before the change
-/// in this form, and not the content of the file. A suppression is
-/// recognised again by the codes it names and the text of the line it
-/// applies to, so the two are kept side by side.
+/// A suppression together with the text of the line it applies to: what a
+/// suppression is recognised again by, the codes it names and the text of
+/// the line it applies to, side by side.
 @immutable
 final class PlacedSuppression {
   /// Creates the suppression [suppression] that applies to a line with the
@@ -54,9 +50,8 @@ final class PlacedSuppression {
 /// The suppressions in the Dart source text [source], in source order, each
 /// with the text of the line it applies to.
 ///
-/// It gives for a text what the session ledger gives for a file whose
-/// content it did not keep, so that the suppressions of a file now and
-/// those of its before-state are compared in one form.
+/// The suppressions of a file now and those of its before-state are
+/// compared in this form.
 List<PlacedSuppression> placedSuppressionsOf(String source) {
   // A text without the word has no suppression, and is not parsed for one.
   if (!source.contains('ignore')) return const [];

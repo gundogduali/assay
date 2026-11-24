@@ -7,18 +7,17 @@ import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/changes/listed_changed_files.dart';
 import 'package:assay_cli/src/changes/standing_ignores.dart';
 import 'package:assay_cli/src/gate/changed_files_origin.dart';
+import 'package:assay_cli/src/mark/change_base.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/mark/mark_file.dart';
 import 'package:assay_cli/src/mark/project_mark.dart';
-import 'package:assay_cli/src/mark/session_base.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:meta/meta.dart';
 
-/// What the change under judgement is the change since, where no session
-/// of an agent says it: a mark of the project that `assay mark` wrote, or
-/// a commit. It is what a judgement of the changed files by hand or in CI
-/// is given.
+/// What the change under judgement is the change since, where it is not
+/// the commit that is checked out: a mark of the project that `assay mark`
+/// wrote, or a commit.
 @immutable
 sealed class ChangeSince {
   const ChangeSince();
@@ -35,7 +34,7 @@ sealed class ChangeSince {
   });
 
   /// The results of the cross-file checks that stood at the start of the
-  /// change: the message leaves them out, and the full report lists them.
+  /// change: the result marks them, and the full report lists them.
   CrossFileMark get standing;
 
   /// The options of `gate` that say this, each word as it was given: what
@@ -89,7 +88,7 @@ final class SinceMark extends ChangeSince {
     required GitProgram git,
     required Configuration configuration,
   }) {
-    final base = mark.base ?? const SessionBase.noCommit();
+    final base = mark.base ?? const ChangeBase.noCommit();
     final ignored = mark.ignored;
     final fromGit = GitChangedFiles.of(
       project.root,
@@ -291,7 +290,7 @@ final class SinceCommit extends ChangeSince {
   }) {
     final fromGit = GitChangedFiles.of(
       project.root,
-      base: SessionBase.commit(commit),
+      base: ChangeBase.commit(commit),
       git: git,
     );
     if (fromGit == null) {

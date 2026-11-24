@@ -7,8 +7,8 @@ import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 
 /// The options of `gate --scope changed` that say what the change under
-/// judgement is the change since, in place of a session of an agent:
-/// `--since <mark file>` and `--base <commit>`, and `--changes <file>`,
+/// judgement is the change since, in place of the commit that is checked
+/// out: `--since <mark file>` and `--base <commit>`, and `--changes <file>`,
 /// the list of changes since the mark of a project that is in no
 /// repository.
 abstract final class ChangeSinceOptions {
@@ -59,8 +59,7 @@ abstract final class ChangeSinceOptions {
   /// with git run as [git], or `null` where they say nothing of it.
   ///
   /// It is a usage error, ended with [usage], to give both options, to
-  /// give either with `--session` or another scope than the changed
-  /// files, to name a file
+  /// give either with another scope than the changed files, to name a file
   /// that holds no mark or a mark git cannot compare with, to name a
   /// commit git does not know, to give a list of changes without a mark,
   /// or with a mark taken in a repository, and to give one that cannot be
@@ -101,7 +100,7 @@ abstract final class ChangeSinceOptions {
   }
 
   /// Ends with [usage] where [arguments] give both options, or one of them
-  /// with a session or with another scope than the changed files.
+  /// with another scope than the changed files.
   static void _checkWith(
     ArgResults arguments,
     Never Function(String message) usage,
@@ -119,12 +118,6 @@ abstract final class ChangeSinceOptions {
       usage(
         '`${given.single}` says what the change under judgement is, and '
         'belongs to `--scope ${ResultScope.changed.key}`.',
-      );
-    }
-    if (arguments.wasParsed('session')) {
-      usage(
-        '`${given.single}` says what the change is the change since, in '
-        'place of a session, and was given `--session` as well.',
       );
     }
   }

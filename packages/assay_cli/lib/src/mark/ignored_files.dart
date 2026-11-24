@@ -1,21 +1,20 @@
 import 'package:assay_cli/src/mark/mark_entries.dart';
 import 'package:meta/meta.dart';
 
-/// The ignored files of a session: the Dart files of the project that git
-/// ignored when the session was first observed, as far as assay's engine
-/// would judge them at all.
+/// The ignored files of a mark: the Dart files of the project that git
+/// ignored when the mark was taken, as far as assay's engine would judge
+/// them at all.
 ///
 /// Git does not name a file that an ignore file hides, so a file that is
-/// ignored only since the session was first observed would be no changed
-/// file. The gate compares the files git ignores now with these: one that
+/// ignored only since the mark was taken would be no changed file. The
+/// gate compares the files git ignores now with these: one that
 /// is ignored now and was not then is a changed file, and one that was
 /// ignored then stays out, as the build output and the generated files of
 /// a project do.
 ///
-/// It is one part of a mark of the project, kept as one entry of the
-/// per-session store or of a mark file, taken once with the session
-/// base and never updated. A session has none when it was first observed
-/// outside a repository, or by a version of assay that took none.
+/// It is one part of a mark of the project, kept as one entry of the file
+/// of the mark, taken once with the change base and never updated. A mark
+/// has none when it was taken outside a repository.
 @immutable
 final class IgnoredFiles {
   /// Creates the ignored files [files], each by its path relative to the
@@ -40,9 +39,8 @@ final class IgnoredFiles {
   /// The paths of the files.
   final Set<String> files;
 
-  /// [state], the entries of a mark, with these
-  /// files as the ignored files of the session, in the order of their
-  /// paths.
+  /// [state], the entries of a mark, with these files as its ignored
+  /// files, in the order of their paths.
   Holder storedIn<Holder>(MarkEntries<Holder> state) =>
       state.withEntry(entry, files.toList()..sort());
 

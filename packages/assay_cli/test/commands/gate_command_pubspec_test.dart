@@ -22,6 +22,7 @@ import 'package:test/test.dart';
 
 import '../support/fixture_copy.dart';
 import '../support/gate_runs.dart';
+import '../support/listed_change.dart';
 import '../support/throwaway_repository.dart';
 
 /// The setup of a run with the real standard analysis command.
@@ -38,14 +39,15 @@ Future<({int exitCode, String out, String err})> _program(
   List<String> arguments,
 ) => runProgram(root, arguments, setup: _real);
 
-/// Runs `gate --agent claude-code` in the project at [root], as the hook
-/// at turn end of the session `abc123` does.
-Future<GateRunOutcome> _turnEnd(String root) => runGate(
-  root,
-  ['--agent', 'claude-code'],
-  input: claudeCodeTurnEndInput(more: {'cwd': root}),
-  setup: _real,
-);
+/// Runs `gate --scope changed` in the project at [root] on the change
+/// since its mark, with the JSON reporter.
+Future<GateRunOutcome> _ofChange(String root) => runGate(root, [
+  '--scope',
+  'changed',
+  ...changeOptions(root),
+  '--reporter',
+  'json',
+], setup: _real);
 
 /// The entries of the baseline of the project at [root], each as
 /// `<rule> <file>`.
@@ -56,11 +58,16 @@ List<String> _entriesOf(String root) => [
     '${entry.rule} ${entry.file}',
 ];
 
-/// Expects that [run], a run of the turn-end hook, let the agent stop and
-/// told it nothing.
-void _expectSilent(GateRunOutcome run) {
+/// Expects that [run] passed with no violation that is not in the
+/// baseline.
+void _expectPassed(GateRunOutcome run) {
   expect(run.exitCode, 0, reason: run.err);
-  expect(run.out, isEmpty);
+  expect(run.result?['verdict'], 'pass');
+  expect([
+    for (final violation
+        in run.result?['violations'] as List<Object?>? ?? const [])
+      if (violation case {'inBaseline': false}) violation,
+  ], isEmpty);
 }
 
 /// The pubspec of the fixture with a line that is not valid YAML, as an
@@ -68,32 +75,32 @@ void _expectSilent(GateRunOutcome run) {
 String _broken(String pubspec) => '$pubspec\ndev_dependencies: [\n';
 
 void main() {
-  group('gate --agent claude-code, where the change makes the pubspec not '
+  group('gate --scope changed, where the change makes the pubspec not '
       'valid YAML for a moment, in a throwaway repository,', () {
-    test('keeps the entry of unused_code in the baseline, hands nothing '
-        'over, says why in the full report, and hands nothing over as new '
-        'once the pubspec is whole again', () async {
+    test('keeps the entry of unused_code in the baseline, passes, says why '
+        'in the full report, and passes once the pubspec is whole '
+        'again', () async {
       final root = await _copy();
       writeFile(root, '.gitignore', '.dart_tool/\n');
       await _program(root, ['baseline', 'update', '--add']);
       final before = _entriesOf(root);
       final repository = ThrowawayRepository.at(root)..commit();
-      observe(root);
+      await startChange(root);
       final pubspec = File(p.join(root, 'pubspec.yaml')).readAsStringSync();
 
       repository.write('pubspec.yaml', _broken(pubspec));
-      final broken = await _turnEnd(root);
+      final broken = await _ofChange(root);
       final afterBroken = _entriesOf(root);
       final report = fullReportOf(
         root,
-        '.dart_tool/assay/reports/gate-changed-s-abc123.txt',
+        '.dart_tool/assay/reports/gate-changed.txt',
       ).replaceAll('\n', ' ');
       repository.write('pubspec.yaml', pubspec);
-      final whole = await _turnEnd(root);
+      final whole = await _ofChange(root);
 
       expect(before, ['unused_code lib/greetings.dart']);
       expect(afterBroken, before);
-      _expectSilent(broken);
+      _expectPassed(broken);
       expect(
         report,
         contains(
@@ -102,7 +109,7 @@ void main() {
         ),
       );
       expect(_entriesOf(root), before);
-      _expectSilent(whole);
+      _expectPassed(whole);
     });
   });
 

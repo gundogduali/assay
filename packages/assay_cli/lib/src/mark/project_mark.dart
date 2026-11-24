@@ -2,11 +2,11 @@ import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/mark/baseline_mark.dart';
+import 'package:assay_cli/src/mark/change_base.dart';
 import 'package:assay_cli/src/mark/configuration_mark.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/mark/ignored_files.dart';
 import 'package:assay_cli/src/mark/mark_entries.dart';
-import 'package:assay_cli/src/mark/session_base.dart';
 import 'package:meta/meta.dart';
 
 /// What a mark of a project is taken with: how its configuration mark is
@@ -53,9 +53,8 @@ base class MarkMeans {
 }
 
 /// A mark of a project: the state of the project at one moment, as far as
-/// a later judgement of what changed since needs it. It is what a session
-/// keeps of the moment it was first observed, and what `assay mark` writes
-/// to a file.
+/// a later judgement of what changed since needs it. It is what `assay
+/// mark` writes to a file.
 ///
 /// It holds the commit that was checked out, the Dart files git ignored,
 /// both only in a repository, the baseline mark, the configuration mark,
@@ -107,7 +106,7 @@ final class ProjectMark {
     final configuration = ConfigurationMark.of(entries);
     if (baseline == null || configuration == null) return null;
     return ProjectMark(
-      base: SessionBase.of(entries),
+      base: ChangeBase.of(entries),
       ignored: IgnoredFiles.of(entries),
       baseline: baseline,
       configuration: configuration,
@@ -118,7 +117,7 @@ final class ProjectMark {
   }
 
   /// The commit that was checked out, or `null` outside a repository.
-  final SessionBase? base;
+  final ChangeBase? base;
 
   /// The Dart files git ignored, or `null` outside a repository.
   final IgnoredFiles? ignored;

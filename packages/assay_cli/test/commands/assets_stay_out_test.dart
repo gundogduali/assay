@@ -11,11 +11,10 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import '../support/configuration_marks.dart';
 import '../support/gate_runs.dart';
 import '../support/json_values.dart';
+import '../support/listed_change.dart';
 import '../support/temporary_project.dart';
-import '../support/throwaway_repository.dart';
 
 /// The names of the asset checks, which no output of a command but
 /// `assets` holds.
@@ -89,7 +88,7 @@ void main() {
   });
 
   test('the project judgement of the gate carries no asset result, in its '
-      'result, its message and its full report', () async {
+      'result and its full report', () async {
     final run = await runGate(root, ['--reporter', 'json']);
 
     expect(run.exitCode, 1);
@@ -98,42 +97,30 @@ void main() {
       everyElement(startsWith('assay avoid_non_null_assertion ')),
     );
     expect(run.result?.containsKey('assetChecks'), isFalse);
-    expect(messageOf(run.result).text, _namesNoAsset);
     expect(
       fullReportOf(root, '.dart_tool/assay/reports/gate-project.txt'),
       _namesNoAsset,
     );
   });
 
-  test('the gate at turn end carries no asset result, in a turn that added '
-      'an image and changed a Dart file', () async {
+  test('the gate on a change carries no asset result, in a change that '
+      'added an image and changed a Dart file', () async {
+    await startChange(root);
     File(p.join(root, 'assets', 'added.png')).writeAsStringSync('x' * 600000);
     File(p.join(root, 'lib', 'main.dart')).writeAsStringSync(
       "import 'violating.dart';\n"
       '\n'
       "void main() => print(['assets/big.png', lengthOf(null)]);\n",
     );
-    recordFileTouch(
-      projectRoot: root,
-      touch: FileTouch(
-        session: 'abc123',
-        file: p.join(root, 'lib', 'main.dart'),
-        change: const FileWritten(existedBefore: true),
-      ),
-      means: ObservationMeans(
-        configurationMark: markOf(root),
-        now: () => theDayOfTheGate,
-        git: hermeticGit,
-      ),
-    );
+    touched(root, 'assets/added.png');
+    touched(root, 'lib/main.dart');
 
     final run = await runGate(root, [
       '--scope',
       'changed',
       '--reporter',
       'json',
-      '--session',
-      'abc123',
+      ...changeOptions(root),
     ]);
 
     expect(run.exitCode, 0);
@@ -141,7 +128,6 @@ void main() {
     expect(filesOf(run.result), ['lib/main.dart judged changed']);
     expect(_violationsIn(run.out), isEmpty);
     expect(run.result?.containsKey('assetChecks'), isFalse);
-    expect(messageOf(run.result).text, _namesNoAsset);
   });
 
   test('baseline update, with --add and without it, records no asset '

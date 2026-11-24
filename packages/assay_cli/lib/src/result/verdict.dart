@@ -16,7 +16,7 @@ enum FailureReason {
   compileError('compile_error'),
 
   /// The change under judgement adds entries to the baseline. Only the gate
-  /// at turn end fails in this way.
+  /// on a change fails in this way.
   baselineGrowth('baseline_growth'),
 
   /// The configuration is in error, so nothing is judged.
@@ -33,7 +33,7 @@ enum ResultScope {
   /// The whole project.
   project('project'),
 
-  /// The changed files: what the gate judges at turn end.
+  /// The changed files: what the gate judges on a change.
   changed('changed'),
 
   /// The paths the command was given.

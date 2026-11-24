@@ -8,8 +8,8 @@ import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 
-/// The fields of [gate], what only the gate knows of a result: the message
-/// and the report, the change it judged, the new suppressions and the
+/// The fields of [gate], what only the gate knows of a result: the full
+/// report, the change it judged, the new suppressions and the
 /// growth of the baseline in detail, what became of the cross-file pass,
 /// and what the person is told of the run.
 ///
@@ -19,7 +19,6 @@ import 'package:assay_cli/src/result/result_baseline.dart';
 Map<String, Object?> gateFieldsOf(GateDetails gate) {
   final run = gate.run;
   return {
-    'message': {'text': gate.message.text, 'deliver': gate.message.deliver},
     'report': {'path': gate.reportPath},
     'change': switch (run.change) {
       final change? => _change(change),

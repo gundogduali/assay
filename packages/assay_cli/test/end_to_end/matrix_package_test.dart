@@ -24,8 +24,8 @@ import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 import '../support/fixtures.dart';
+import '../support/matrix_project.dart';
 import '../support/matrix_runs.dart';
-import '../support/played_session.dart';
 import '../support/throwaway_repository.dart';
 
 const _fixture = 'matrix_package';

@@ -138,7 +138,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
     });
 
     test('writes a blocking violation that the baseline knows as an error '
-        'at turn end, unmarked, where it is in a changed file and fails '
+        'on a change, unmarked, where it is in a changed file and fails '
         'the gate like any other, and marks a result of a cross-file '
         'check that the baseline knows', () {
       final result = gateResultAgainstBaseline(ResultScope.changed);
@@ -205,7 +205,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
 
     test('writes a compile error as a notice, marked in the title and '
         'after the errors, where the judgement does not fail by its file: '
-        'at turn end, in a file that is not a changed file', () {
+        'on a change, in a file that is not a changed file', () {
       final result = decideGate(
         InputParts(
           files: [judged('lib/new.dart')],

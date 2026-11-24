@@ -26,7 +26,7 @@ final class Git {
 
   /// The variables of the environment that tell git which repository it
   /// works on, and where in it. Git sets them for a program that it starts
-  /// itself, such as a hook.
+  /// itself, such as a git hook.
   static const _namesTheRepository = {
     'GIT_DIR',
     'GIT_WORK_TREE',

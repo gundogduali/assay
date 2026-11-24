@@ -104,7 +104,8 @@ final class GateRunFacts {
 
   /// The options that said what the change is the change since, each word
   /// as it was given, such as `--since` and the path of a mark file; none
-  /// for a change of a session and for the project judgement. What a
+  /// for a change since the commit that is checked out and for the project
+  /// judgement. What a
   /// person is told to run again repeats them.
   final List<String> sinceOptions;
 }

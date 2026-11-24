@@ -101,8 +101,7 @@ final class ProgramOutput implements StringSink {
     }
   }
 
-  /// Writes [text] as it is: a report in the format of its reporter, or
-  /// the answer of an agent adapter in the protocol of its agent. What
+  /// Writes [text] as it is: a report in the format of its reporter. What
   /// made it is responsible for every character of it.
   void writeAsItIs(String text) => _take(text);
 

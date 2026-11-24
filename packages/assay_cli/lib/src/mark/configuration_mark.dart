@@ -4,19 +4,18 @@ import 'package:assay_cli/src/mark/mark_entries.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:meta/meta.dart';
 
-/// The configuration mark of a session: what the configuration of the
-/// project was when the session was first observed.
+/// The configuration mark: what the configuration of the
+/// project was when the mark was taken.
 ///
 /// It is the before-state of the configuration for a project in no
-/// repository, where there is no session base to read the options files
+/// repository, where there is no change base to read the options files
 /// at. The gate reads the configuration from it and compares the
 /// configuration now with that one, so that a change is found whichever
-/// way it got into an options file. The mark is taken once, in the write
-/// that records the first observation, and never updated.
+/// way it got into an options file. The mark is taken once, with the other
+/// parts of the mark of the project, and never updated.
 ///
-/// It is one part of a mark of the project, kept as one entry of the
-/// per-session store or of a mark file, and it holds the options
-/// files as the configuration reader was given them at that moment: the
+/// It is one part of a mark of the project, kept as one entry of the file
+/// of the mark, and it holds the options files as the configuration reader was given them at that moment: the
 /// text of the root options file and of every file the reader asked for
 /// with it, each by its address, and for a file that was not there that
 /// there was none. Of a root options file that was there and could not be
@@ -72,8 +71,7 @@ final class ConfigurationMark {
   static const _unreadableFiles = 'unreadable';
 
   /// The configuration mark that [state], the entries of a mark, keep, or
-  /// `null` when they keep none: the session was never observed, or was
-  /// first observed by a version of assay that took no such mark.
+  /// `null` when they keep none.
   ///
   /// Throws what [MarkEntries.notA] gives when the entry is no configuration
   /// mark.
@@ -100,8 +98,7 @@ final class ConfigurationMark {
   /// read: the root options file, or none.
   final Set<String> _unreadable;
 
-  /// What the options file at [address] held when the session was first
-  /// observed: a [BeforeText] with its text; an [UnreadableBeforeState]
+  /// What the options file at [address] held when the mark was taken: a [BeforeText] with its text; an [UnreadableBeforeState]
   /// where it is the root options file and could not be read; or a
   /// [NoBeforeState] where there was no such file, where an included file
   /// could not be read, and where the configuration was not read from it.
@@ -111,8 +108,8 @@ final class ConfigurationMark {
     null => const NoBeforeState(),
   };
 
-  /// [state], the entries of a mark, with this
-  /// mark as the configuration mark of the session.
+  /// [state], the entries of a mark, with this mark as their configuration
+  /// mark.
   Holder storedIn<Holder>(MarkEntries<Holder> state) => state.withEntry(entry, {
     _optionsFiles: _files,
     if (_unreadable.isNotEmpty) _unreadableFiles: _unreadable.toList(),

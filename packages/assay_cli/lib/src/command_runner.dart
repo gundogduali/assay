@@ -1,6 +1,4 @@
 import 'package:args/command_runner.dart';
-import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
-import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/commands/assets_command.dart';
 import 'package:assay_cli/src/commands/baseline_command.dart';
 import 'package:assay_cli/src/commands/check_command.dart';
@@ -11,82 +9,32 @@ import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/commands/fix_command.dart';
 import 'package:assay_cli/src/commands/gate_command.dart';
 import 'package:assay_cli/src/commands/init_command.dart';
-import 'package:assay_cli/src/commands/ledger_command.dart';
 import 'package:assay_cli/src/commands/mark_command.dart';
 import 'package:assay_cli/src/commands/metrics_command.dart';
-import 'package:assay_cli/src/commands/program_output.dart';
-import 'package:assay_cli/src/commands/session_command.dart';
 import 'package:assay_cli/src/commands/version_command.dart';
-import 'package:assay_cli/src/gate/gate.dart';
-import 'package:assay_cli/src/gate/person_notice.dart';
 
 /// Runs the command-line program with [arguments] in [environment] and
 /// returns its exit code.
 ///
 /// The exit code is the one of the command. It is 2 when the program was
-/// used wrongly and 3 when it could not run. Started by a hook of an agent,
-/// which is when [arguments] name the agent, it is 3 when the program was
-/// used wrongly as well, and standard error says so in one line; but the
-/// turn-end hook of an agent assay has an agent adapter for answers as
-/// that adapter answers when the gate could not run.
+/// used wrongly and 3 when it could not run.
 Future<int> runAssay(
   List<String> arguments,
   CommandEnvironment environment,
 ) async {
-  final CommandEnvironment(:out, :err) = environment;
+  final CommandEnvironment(:err) = environment;
   try {
     return await _Runner(environment).run(arguments) ?? ExitCodes.pass;
   } on UsageException catch (exception) {
-    return _usedWrongly(exception, arguments, out, err);
-  } on Object catch (error) {
-    err.writeln('assay could not run: $error');
-    return ExitCodes.couldNotRun;
-  }
-}
-
-/// Says on [out] and [err] that the program was used wrongly with
-/// [arguments], as [exception] describes it, and returns the exit code.
-///
-/// A hook of an agent that is wired wrongly could not run, and the turn-end
-/// hook of an agent whose protocol is known answers as its adapter does.
-int _usedWrongly(
-  UsageException exception,
-  List<String> arguments,
-  ProgramOutput out,
-  StringSink err,
-) {
-  // `init` names an agent as well, to wire its hooks, and no hook starts
-  // it: used wrongly, it is a usage error like any other.
-  final setsUp = arguments.firstOrNull == InitCommand.commandName;
-  if (!namesAnAgent(arguments) || setsUp) {
     err
       ..writeln(exception.message)
       ..writeln()
       ..writeln(exception.usage);
     return ExitCodes.configurationOrUsageError;
-  }
-  // A hook of an agent that is wired wrongly could not run. It never
-  // ends with the exit code of a usage error: to Claude Code a hook
-  // that ends with 2 blocks what the agent does, with standard error
-  // as the reason, and the usage is no verdict of the gate.
-  final adapter = agentAdapterNamedIn(arguments);
-  if (adapter == null || arguments.first != Gate.command) {
-    err.writeln('assay could not run: ${exception.message}');
+  } on Object catch (error) {
+    err.writeln('assay could not run: $error');
     return ExitCodes.couldNotRun;
   }
-  // The turn-end hook of an agent whose protocol is known: the
-  // person is shown that nothing was judged, as the agent shows it.
-  final answer = adapter.couldNotRun(
-    couldNotRunNotice(
-      exception.message,
-      next:
-          'correct the command of the turn-end hook, which is `assay '
-          '${Gate.command} --$agentOption ${agentNamedIn(arguments)}`.',
-    ),
-  );
-  out.writeAsItIs(answer.out);
-  err.write(answer.err);
-  return answer.exitCode;
 }
 
 /// The command-line program: its commands by name. A command is added here.
@@ -102,8 +50,6 @@ final class _Runner extends CommandRunner<int> {
     addCommand(BaselineCommand(_environment));
     addCommand(MarkCommand(_environment));
     addCommand(InitCommand(_environment));
-    addCommand(LedgerCommand(_environment));
-    addCommand(SessionCommand(_environment));
     addCommand(FixCommand(_environment));
     addCommand(MetricsCommand(_environment));
     addCommand(CrossFileCommand(_environment));

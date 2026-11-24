@@ -22,20 +22,19 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import '../support/configuration_marks.dart';
 import '../support/fixtures.dart';
 import '../support/gate_runs.dart';
+import '../support/listed_change.dart';
 import '../support/throwaway_repository.dart';
 
 const _fixture = 'gate_project';
 
-const _session = 'abc123';
-
-const List<String> _ofSession = [
+/// The arguments of `gate` that judge the change of the project at [root]
+/// since its mark, with the JSON reporter.
+List<String> _ofChange(String root) => [
   '--scope',
   'changed',
-  '--session',
-  _session,
+  ...changeOptions(root),
   '--reporter',
   'json',
 ];
@@ -124,15 +123,9 @@ Future<String> _copyOfFixture() async {
 
 /// Runs `gate` with [arguments] in the project at [root], with the real
 /// standard analysis command as the second engine.
-/// Standard input holds [input], which is nothing unless given.
-Future<GateRunOutcome> _gate(
-  String root,
-  List<String> arguments, {
-  String input = '',
-}) => runGate(
+Future<GateRunOutcome> _gate(String root, List<String> arguments) => runGate(
   root,
   arguments,
-  input: input,
   setup: RunSetup(secondEngine: (rules) => SecondEngine(rules: rules)),
 );
 
@@ -173,7 +166,7 @@ List<String> _baselineOfEach(Map<String, Object?>? result) => [
 ];
 
 /// Writes the baseline of the project at [root] with an entry more, as a
-/// shell command writes it, which no hook sees: the entry of a violation
+/// shell command writes it, which no list of changes names: the entry of a violation
 /// in `lib/clean.dart` that is not there, with no growth record.
 void _addEntryByHand(String root) {
   final baseline = Baseline.parse(_baselineFile(root).readAsStringSync());
@@ -204,31 +197,11 @@ String _withoutEntriesOf(String text, String file) {
       .toText();
 }
 
-/// What a message of the gate says of a violation in the baseline that
-/// blocks at turn end.
-const _blocksAllTheSame =
-    '[in the baseline; blocks because its file was changed]';
-
-/// Records in the session ledger that the agent wrote [content] to the
-/// file of the project at [root] at [file], and writes it.
-void _agentWrites(String root, String file, String content) {
-  final existedBefore = File(
-    p.join(root, p.joinAll(p.posix.split(file))),
-  ).existsSync();
+/// Writes [content] to the file of the project at [root] at [file], and
+/// records the touch in the change of the project.
+void _writesInChange(String root, String file, String content) {
   writeFile(root, file, content);
-  recordFileTouch(
-    projectRoot: root,
-    touch: FileTouch(
-      session: _session,
-      file: p.join(root, p.joinAll(p.posix.split(file))),
-      change: FileWritten(existedBefore: existedBefore),
-    ),
-    means: ObservationMeans(
-      configurationMark: markOf(root),
-      now: () => theDayOfTheGate,
-      git: hermeticGit,
-    ),
-  );
+  touched(root, file);
 }
 
 /// The source files of the project at [root] with what they hold: every
@@ -245,15 +218,16 @@ Map<String, String> _sourceOf(String root) => filesBelow(
 void main() {
   group('gate --scope changed with both engines for real, in a project in '
       'no repository,', () {
-    test('fails on a file of the session ledger with a blocking violation, '
+    test('fails on a file of the list of changes with a blocking violation, '
         'passes once the file is fixed, and never judges the file with a '
-        'blocking violation that the session did not touch', () async {
+        'blocking violation that the change did not touch', () async {
       final root = await _copyOfFixture();
-      _agentWrites(root, 'lib/feature.dart', assertion);
+      await startChange(root);
+      _writesInChange(root, 'lib/feature.dart', assertion);
 
-      final failing = await _gate(root, _ofSession);
-      _agentWrites(root, 'lib/feature.dart', assertionFixed);
-      final passing = await _gate(root, _ofSession);
+      final failing = await _gate(root, _ofChange(root));
+      _writesInChange(root, 'lib/feature.dart', assertionFixed);
+      final passing = await _gate(root, _ofChange(root));
 
       expect(failing.err, isEmpty);
       expect(failing.exitCode, 1);
@@ -268,16 +242,16 @@ void main() {
       expect(passing.exitCode, 0);
       expect(filesOf(passing.result), ['lib/feature.dart judged changed']);
       expect(violationsOf(passing.result), isEmpty);
-      expect(messageOf(passing.result).deliver, isFalse);
     });
 
     test('fails on a changed file that does not compile and lists it as '
         'not judged: its compile error is reported once, and no violation '
         'in it', () async {
       final root = await _copyOfFixture();
-      _agentWrites(root, 'lib/feature.dart', '$doesNotCompile$assertion');
+      await startChange(root);
+      _writesInChange(root, 'lib/feature.dart', '$doesNotCompile$assertion');
 
-      final run = await _gate(root, _ofSession);
+      final run = await _gate(root, _ofChange(root));
 
       expect(run.exitCode, 1);
       expect(run.result, containsPair('failedBecause', ['compile_error']));
@@ -301,17 +275,17 @@ void main() {
     test('fails on a blocking SDK lint in a changed file, and reports an '
         'advisory one without failing', () async {
       final root = await _copyOfFixture();
-      _agentWrites(root, 'lib/greeting.dart', _doubleQuotes);
+      await startChange(root);
+      _writesInChange(root, 'lib/greeting.dart', _doubleQuotes);
 
-      final advisory = await _gate(root, _ofSession);
-      _agentWrites(root, 'lib/saving.dart', _unawaited);
-      final blocking = await _gate(root, _ofSession);
+      final advisory = await _gate(root, _ofChange(root));
+      _writesInChange(root, 'lib/saving.dart', _unawaited);
+      final blocking = await _gate(root, _ofChange(root));
 
       expect(advisory.exitCode, 0);
       expect(violationsOf(advisory.result), [
         'advisory sdk prefer_single_quotes lib/greeting.dart:1:18',
       ]);
-      expect(messageOf(advisory.result).deliver, isTrue);
       expect(blocking.exitCode, 1);
       expect(
         blocking.result,
@@ -330,15 +304,16 @@ void main() {
           '// ignore: assay/avoid_non_null_assertion\n'
           '$assertion';
       final root = await _copyOfFixture();
-      _agentWrites(
+      await startChange(root);
+      _writesInChange(
         root,
         'lib/justified.dart',
         '// The caller has checked the text.\n$suppressed',
       );
 
-      final passing = await _gate(root, _ofSession);
-      _agentWrites(root, 'lib/unjustified.dart', suppressed);
-      final failing = await _gate(root, _ofSession);
+      final passing = await _gate(root, _ofChange(root));
+      _writesInChange(root, 'lib/unjustified.dart', suppressed);
+      final failing = await _gate(root, _ofChange(root));
 
       expect(passing.err, isEmpty);
       expect(passing.exitCode, 0);
@@ -354,15 +329,6 @@ void main() {
         },
       ]);
       expect(passing.result?['summary'], containsPair('newSuppressions', 1));
-      expect(messageOf(passing.result).deliver, isTrue);
-      expect(
-        messageOf(passing.result).text,
-        contains(
-          'New suppressions (1 new)\n'
-          'lib/justified.dart\n'
-          '  2 ignore: assay/avoid_non_null_assertion - justified\n',
-        ),
-      );
       expect(failing.exitCode, 1);
       expect(
         failing.result,
@@ -373,27 +339,18 @@ void main() {
             'lib/unjustified.dart:1:1',
       ]);
       expect(failing.result?['summary'], containsPair('newSuppressions', 2));
-      expect(
-        messageOf(failing.result).text,
-        contains(
-          'New suppressions (2)\n'
-          'lib/justified.dart\n'
-          '  2 ignore: assay/avoid_non_null_assertion - justified\n'
-          'lib/unjustified.dart\n'
-          '  1 ignore: assay/avoid_non_null_assertion - no justification\n',
-        ),
-      );
     });
 
-    test('lists a rule that was switched off after the session was first '
+    test('lists a rule that was switched off after the mark was taken, '
         'observed, by which a violation of that rule fails nothing any '
         'more, and still passes', () async {
       final root = await _copyOfFixture();
-      _agentWrites(root, 'lib/feature.dart', assertion);
+      await startChange(root);
+      _writesInChange(root, 'lib/feature.dart', assertion);
 
-      final failing = await _gate(root, _ofSession);
-      _agentWrites(root, _options, '${_optionsOf(root)}$_assertionOff');
-      final passing = await _gate(root, _ofSession);
+      final failing = await _gate(root, _ofChange(root));
+      _writesInChange(root, _options, '${_optionsOf(root)}$_assertionOff');
+      final passing = await _gate(root, _ofChange(root));
 
       expect(failing.exitCode, 1);
       expect(failing.result, containsPair('configurationChanges', isEmpty));
@@ -402,22 +359,16 @@ void main() {
       expect(passing.result, containsPair('verdict', 'pass'));
       expect(violationsOf(passing.result), isEmpty);
       expect(passing.result?['configurationChanges'], [_assertionSwitchedOff]);
-      expect(
-        messageOf(passing.result).text,
-        contains(
-          'Configuration changes (1 new)\n'
-          '  assay.rules.avoid_non_null_assertion.enabled: true -> false',
-        ),
-      );
     });
 
     test('edits no source file: after a run that fails and one that '
         'passes, the source files of the project are as they were', () async {
       final root = await _copyOfFixture();
-      _agentWrites(root, 'lib/feature.dart', '$assertion$_doubleQuotes');
+      await startChange(root);
+      _writesInChange(root, 'lib/feature.dart', '$assertion$_doubleQuotes');
       final before = _sourceOf(root);
 
-      final failing = await _gate(root, _ofSession);
+      final failing = await _gate(root, _ofChange(root));
       final project = await _gate(root, ['--reporter', 'json']);
 
       expect(failing.exitCode, 1);
@@ -429,20 +380,20 @@ void main() {
 
   group('gate --scope changed with both engines for real, in a project in '
       'a throwaway repository,', () {
-    test('fails on a file that differs from the session base and has a '
+    test('fails on a file that differs from the commit of the mark and has a '
         'blocking violation, passes once the file is fixed, and never '
         'judges the committed file with a blocking violation', () async {
       final root = await _copyOfFixture();
       writeFile(root, '.gitignore', '.dart_tool/\n');
       final repository = ThrowawayRepository.at(root)..commit();
-      // The session is first observed with what is checked out.
-      observe(root);
-      final before = await _gate(root, _ofSession);
+      // The mark is taken with what is checked out.
+      await startChange(root);
+      final before = await _gate(root, _ofChange(root));
       repository.write('lib/clean.dart', assertion);
 
-      final failing = await _gate(root, _ofSession);
+      final failing = await _gate(root, _ofChange(root));
       repository.write('lib/clean.dart', assertionFixed);
-      final passing = await _gate(root, _ofSession);
+      final passing = await _gate(root, _ofChange(root));
 
       expect(before.exitCode, 0);
       expect(filesOf(before.result), isEmpty);
@@ -457,20 +408,20 @@ void main() {
       expect(violationsOf(passing.result), isEmpty);
     });
 
-    test('lists a rule that was switched off since the session base, also '
-        'once the session has committed the options file, and still '
+    test('lists a rule that was switched off since the commit of the mark, '
+        'also once the change has committed the options file, and still '
         'passes', () async {
       final root = await _copyOfFixture();
       writeFile(root, '.gitignore', '.dart_tool/\n');
       final repository = ThrowawayRepository.at(root)..commit();
-      observe(root);
+      await startChange(root);
       repository.write('lib/clean.dart', assertion);
 
-      final failing = await _gate(root, _ofSession);
+      final failing = await _gate(root, _ofChange(root));
       repository
         ..write(_options, '${_optionsOf(root)}$_assertionOff')
-        ..commit('A commit of the agent');
-      final passing = await _gate(root, _ofSession);
+        ..commit('A commit of the change');
+      final passing = await _gate(root, _ofChange(root));
 
       expect(failing.exitCode, 1);
       expect(failing.result, containsPair('configurationChanges', isEmpty));
@@ -479,122 +430,11 @@ void main() {
       expect(passing.result, containsPair('verdict', 'pass'));
       expect(violationsOf(passing.result), isEmpty);
       expect(passing.result?['configurationChanges'], [_assertionSwitchedOff]);
-      expect(
-        messageOf(passing.result).text,
-        contains(
-          'Configuration changes (1 new)\n'
-          '  assay.rules.avoid_non_null_assertion.enabled: true -> false',
-        ),
-      );
-    });
-  });
-
-  group('the three hooks of Claude Code with both engines for real, each '
-      'with a sample of its hook input on standard input:', () {
-    test('gate --agent claude-code blocks the stop of the agent on a file '
-        'that ledger record --agent claude-code recorded, in a session '
-        'that session start --agent claude-code observed, with the '
-        'message as the reason, and lets the agent stop without a word '
-        'once the file is fixed', () async {
-      final root = await _copyOfFixture();
-      final sessionStart = await runAssay(
-        ['session', 'start', '--agent', 'claude-code'],
-        CommandEnvironment(
-          workingDirectory: root,
-          out: StringBuffer(),
-          err: StringBuffer(),
-          now: () => theDayOfTheGate,
-          git: hermeticGit,
-          readInput: () async => jsonEncode({
-            'session_id': _session,
-            'transcript_path': '/Users/someone/.claude/projects/p/s.jsonl',
-            'cwd': root,
-            'permission_mode': 'default',
-            'hook_event_name': 'SessionStart',
-            'source': 'startup',
-            'model': 'a-model',
-          }),
-        ),
-      );
-      expect(sessionStart, 0);
-      Future<void> agentWrites(String content) async {
-        final file = p.join(root, 'lib', 'feature.dart');
-        final existedBefore = File(file).existsSync();
-        writeFile(root, 'lib/feature.dart', content);
-        final afterEdit = await runAssay(
-          ['ledger', 'record', '--agent', 'claude-code'],
-          CommandEnvironment(
-            workingDirectory: root,
-            out: StringBuffer(),
-            err: StringBuffer(),
-            now: () => theDayOfTheGate,
-            git: hermeticGit,
-            readInput: () async => jsonEncode({
-              'session_id': _session,
-              'transcript_path': '/Users/someone/.claude/projects/p/s.jsonl',
-              'cwd': root,
-              'permission_mode': 'default',
-              'hook_event_name': 'PostToolUse',
-              'tool_name': 'Write',
-              'tool_input': {'file_path': file, 'content': content},
-              'tool_response': {
-                'filePath': file,
-                'type': existedBefore ? 'update' : 'create',
-              },
-              'tool_use_id': 'toolu_01ABC123',
-              'duration_ms': 12,
-            }),
-          ),
-        );
-        expect(afterEdit, 0);
-      }
-
-      Future<GateRunOutcome> turnEnds({bool alreadyContinuing = false}) =>
-          _gate(
-            root,
-            ['--agent', 'claude-code'],
-            input: claudeCodeTurnEndInput(
-              alreadyContinuing: alreadyContinuing,
-              more: {'cwd': root},
-            ),
-          );
-
-      await agentWrites('$assertion$_doubleQuotes');
-      final blocked = await turnEnds();
-      await agentWrites('$assertionFixed$_doubleQuotes');
-      final released = await turnEnds(alreadyContinuing: true);
-
-      expect(blocked.err, isEmpty);
-      expect(blocked.exitCode, 0);
-      expect(LineSplitter.split(blocked.out), hasLength(1));
-      final decision = jsonDecode(blocked.out) as Map<String, Object?>;
-      expect(decision.keys, ['decision', 'reason']);
-      expect(decision, containsPair('decision', 'block'));
-      expect(
-        decision['reason'],
-        allOf(
-          startsWith(
-            'assay gate: FAIL - scope: changed files - 1 blocking, 1 '
-            'advisory, 1 changed file\n',
-          ),
-          contains('  1:35 avoid_non_null_assertion: '),
-          contains('prefer_single_quotes'),
-          isNot(contains('lib/untouched.dart')),
-          endsWith(
-            'Full report: .dart_tool/assay/reports/gate-changed-s-abc123.txt',
-          ),
-        ),
-      );
-      // The advisory violation was shown in the round that failed, so
-      // nothing is new, and the agent stops.
-      expect(released.err, isEmpty);
-      expect(released.exitCode, 0);
-      expect(released.out, isEmpty);
     });
   });
 
   group('gate --scope project with both engines for real', () {
-    test('judges the file that no session touched too, and every '
+    test('judges the file that no change touched too, and every '
         'violation of both engines in the project', () async {
       final root = await _copyOfFixture();
       writeFile(root, 'lib/greeting.dart', _doubleQuotes);
@@ -717,8 +557,8 @@ ok PASS  0 blocking * 0 advisory * 0 of 4 files * 1 in the baseline
       );
     });
 
-    test('at turn end in a throwaway repository, against the baseline '
-        'file at the session base: growth through baseline update --add '
+    test('on a change in a throwaway repository, against the baseline '
+        'file at the commit of the mark: growth through baseline update --add '
         'fails, growth by an edit of the file fails, removal passes, and '
         'a known violation in a changed file fails with the note', () async {
       final root = await _copyOfFixture();
@@ -726,23 +566,23 @@ ok PASS  0 blocking * 0 advisory * 0 of 4 files * 1 in the baseline
       writeFile(root, 'lib/saving.dart', _unawaited);
       await _program(root, ['baseline', 'update', '--add']);
       final adopted = _baselineFile(root).readAsStringSync();
-      // A violation that came after the baseline, and before the session.
+      // A violation that came after the baseline, and before the mark.
       writeFile(root, 'lib/legacy.dart', assertion);
       final repository = ThrowawayRepository.at(root)..commit();
-      observe(root);
+      await startChange(root);
 
       await _program(root, ['baseline', 'update', '--add']);
-      final grownByCommand = await _gate(root, _ofSession);
+      final grownByCommand = await _gate(root, _ofChange(root));
       repository.write(Baseline.fileName, adopted);
       _addEntryByHand(root);
-      final grownByEdit = await _gate(root, _ofSession);
+      final grownByEdit = await _gate(root, _ofChange(root));
       repository.write(
         Baseline.fileName,
         _withoutEntriesOf(adopted, 'lib/saving.dart'),
       );
-      final shrunk = await _gate(root, _ofSession);
+      final shrunk = await _gate(root, _ofChange(root));
       repository.write('lib/untouched.dart', '$assertion\nint two() => 2;\n');
-      final known = await _gate(root, _ofSession);
+      final known = await _gate(root, _ofChange(root));
 
       expect(grownByCommand.err, isEmpty);
       expect(grownByCommand.exitCode, 1);
@@ -750,23 +590,10 @@ ok PASS  0 blocking * 0 advisory * 0 of 4 files * 1 in the baseline
         grownByCommand.result,
         containsPair('failedBecause', ['baseline_growth']),
       );
-      expect(
-        messageOf(grownByCommand.result).text,
-        contains(
-          'growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added\n'
-          '  lib/legacy.dart: avoid_non_null_assertion\n',
-        ),
-      );
       expect(grownByEdit.exitCode, 1);
       expect(
         grownByEdit.result,
         containsPair('failedBecause', ['baseline_growth']),
-      );
-      expect(
-        messageOf(grownByEdit.result).text,
-        contains(
-          'no growth record\n  lib/clean.dart: avoid_non_null_assertion\n',
-        ),
       );
       expect(shrunk.exitCode, 0);
       expect(shrunk.result, containsPair('failedBecause', isEmpty));
@@ -775,38 +602,38 @@ ok PASS  0 blocking * 0 advisory * 0 of 4 files * 1 in the baseline
         known.result,
         containsPair('failedBecause', ['blocking_violation']),
       );
-      expect(
-        messageOf(known.result).text,
-        contains('  1:35 avoid_non_null_assertion $_blocksAllTheSame: '),
-      );
     });
 
-    test('at turn end in no repository, against the baseline mark of the '
-        'session: a baseline file rewritten outside the hooks fails, '
+    test('on a change in no repository, against the baseline mark: a '
+        'baseline file rewritten outside the list fails, '
         'growth through baseline update --add fails, removal passes, and '
         'a known SDK lint in a changed file fails with the note', () async {
       final root = await _copyOfFixture();
       writeFile(root, 'lib/saving.dart', _unawaited);
       await _program(root, ['baseline', 'update', '--add']);
       final adopted = _baselineFile(root).readAsStringSync();
-      // A violation that came after the baseline, and before the session.
+      // A violation that came after the baseline, and before the mark.
       writeFile(root, 'lib/legacy.dart', assertion);
-      // The session is first observed here, and its baseline mark taken.
-      observe(root);
+      // The mark is taken here, with its baseline mark.
+      await startChange(root);
 
       _addEntryByHand(root);
-      final rewritten = await _gate(root, _ofSession);
+      final rewritten = await _gate(root, _ofChange(root));
       writeFile(root, Baseline.fileName, adopted);
       await _program(root, ['baseline', 'update', '--add']);
-      final grownByCommand = await _gate(root, _ofSession);
+      final grownByCommand = await _gate(root, _ofChange(root));
       writeFile(
         root,
         Baseline.fileName,
         _withoutEntriesOf(adopted, 'lib/untouched.dart'),
       );
-      final shrunk = await _gate(root, _ofSession);
-      _agentWrites(root, 'lib/saving.dart', '$_unawaited\nint two() => 2;\n');
-      final known = await _gate(root, _ofSession);
+      final shrunk = await _gate(root, _ofChange(root));
+      _writesInChange(
+        root,
+        'lib/saving.dart',
+        '$_unawaited\nint two() => 2;\n',
+      );
+      final known = await _gate(root, _ofChange(root));
 
       expect(rewritten.err, isEmpty);
       expect(rewritten.exitCode, 1);
@@ -814,23 +641,10 @@ ok PASS  0 blocking * 0 advisory * 0 of 4 files * 1 in the baseline
         rewritten.result,
         containsPair('failedBecause', ['baseline_growth']),
       );
-      expect(
-        messageOf(rewritten.result).text,
-        contains(
-          'no growth record\n  lib/clean.dart: avoid_non_null_assertion\n',
-        ),
-      );
       expect(grownByCommand.exitCode, 1);
       expect(
         grownByCommand.result,
         containsPair('failedBecause', ['baseline_growth']),
-      );
-      expect(
-        messageOf(grownByCommand.result).text,
-        contains(
-          'growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added\n'
-          '  lib/legacy.dart: avoid_non_null_assertion\n',
-        ),
       );
       expect(shrunk.exitCode, 0);
       expect(shrunk.result, containsPair('failedBecause', isEmpty));
@@ -838,10 +652,6 @@ ok PASS  0 blocking * 0 advisory * 0 of 4 files * 1 in the baseline
       expect(
         known.result,
         containsPair('failedBecause', ['blocking_violation']),
-      );
-      expect(
-        messageOf(known.result).text,
-        contains('  4:3 unawaited_futures [sdk] $_blocksAllTheSame: '),
       );
     });
   });

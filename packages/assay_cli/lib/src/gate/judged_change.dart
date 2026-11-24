@@ -6,7 +6,7 @@ import 'package:assay_cli/src/gate/consulted_baseline.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
 
-/// What a run of the gate at turn end found before it decides: the change
+/// What a run of the gate on a change found before it decides: the change
 /// under judgement, what the two engines made of it, and what the run made
 /// of the baseline.
 final class JudgedChange {
@@ -88,21 +88,21 @@ final class JudgedChange {
     ];
   }
 
-  /// What a run at turn end says when the change holds no file that the
+  /// What a run on a change says when the change holds no file that the
   /// cross-file checks read, so that they did not run.
   static const _nothingForTheCrossFileChecks =
       'Cross-file checks: not run, as the change holds no file they read: '
       'no Dart file, and no YAML, JSON or ARB file. What they would find is '
       'what they found before the change.';
 
-  /// What a run at turn end says when it cannot tell what the change added
+  /// What a run on a change says when it cannot tell what the change added
   /// to the baseline.
   static const _baselineBeforeNotKnown =
       'Baseline: what the baseline held before the change cannot be read, '
       'so it is not known which entries the change added, and none counts '
       'as added.';
 
-  /// What a run at turn end says when it has no configuration to compare
+  /// What a run on a change says when it has no configuration to compare
   /// the one of now with, because the root options file could not be read
   /// before the change.
   static const _configurationBeforeNotRead =

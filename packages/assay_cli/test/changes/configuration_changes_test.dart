@@ -471,7 +471,7 @@ include: package:assay_lints/core.yaml
 
       expect(_changes(before: off, after: off), isEmpty);
       expect(_changes(before: off, after: offAnotherWay), isEmpty);
-      // The agent switches the rule off and on again: what is compared is
+      // The change switches the rule off and on again: what is compared is
       // the configuration before the change and the one now.
       expect(_changes(before: _adoptsCore, after: _adoptsCore), isEmpty);
     });

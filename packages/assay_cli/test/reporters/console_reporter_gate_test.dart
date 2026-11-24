@@ -13,7 +13,7 @@ String _reportOf(GateInput input) =>
     const ConsoleReporter().report(decideGate(input).result);
 
 void main() {
-  group('the console report of the gate at turn end', () {
+  group('the console report of the gate on a change', () {
     final everything = InputParts(
       files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
       changedFiles: ['lib/a.dart', 'lib/broken.dart'],
@@ -197,7 +197,7 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file
     });
 
     test('leaves out a result of a cross-file check that the baseline '
-        'knows, to which the baseline applies at turn end as well, and '
+        'knows, to which the baseline applies on a change as well, and '
         'counts it apart, as the other reporters write it; the full report '
         'lists it, marked', () {
       final result = gateResultAgainstBaseline(ResultScope.changed);
@@ -340,7 +340,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
     test('names the scope in the first line, lists what the baseline does '
         'not know, counts what it knows in one line below the list, which '
         'names the full report, and closes with a line on the files no '
-        'turn touched', () {
+        'change touched', () {
       expect(_reportOf(project), '''
 assay gate * core * 1 rule * 2 files in the whole project
 
@@ -364,8 +364,8 @@ Baseline growth  [1]
 
 x FAIL  1 blocking * 1 advisory * 1 of 2 files * 2 in the baseline
   Next: fix the blocking violations, then run `assay gate` again.
-  Files that no turn touched are judged only here, in the project judgement: the
-  gate at turn end judges the changed files.
+  Files that no change touched are judged only here, in the project judgement:
+  the gate on a change judges the changed files.
 ''');
     });
 
@@ -396,8 +396,8 @@ Baseline growth  [1]
 
 x FAIL  1 blocking * 1 advisory * 2 of 2 files * 2 in the baseline
   Next: fix the blocking violations, then run `assay gate` again.
-  Files that no turn touched are judged only here, in the project judgement: the
-  gate at turn end judges the changed files.
+  Files that no change touched are judged only here, in the project judgement:
+  the gate on a change judges the changed files.
 ''');
     });
 
@@ -516,8 +516,8 @@ Baseline  [4 entries]
     2  2026-11-22T09:30:00Z  1 added
 
 ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
-  Files that no turn touched are judged only here, in the project judgement: the
-  gate at turn end judges the changed files.
+  Files that no change touched are judged only here, in the project judgement:
+  the gate on a change judges the changed files.
 '''),
       );
     });
@@ -591,8 +591,8 @@ Baseline  [4 entries]
         text,
         endsWith('''
 ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
-  Files that no turn touched are judged only here, in the project judgement: the
-  gate at turn end judges the changed files.
+  Files that no change touched are judged only here, in the project judgement:
+  the gate on a change judges the changed files.
 '''),
       );
     });

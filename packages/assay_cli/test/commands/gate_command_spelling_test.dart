@@ -7,32 +7,21 @@ library;
 
 import 'dart:io';
 
-import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import '../support/configuration_marks.dart';
 import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/temporary_project.dart';
 import '../support/throwaway_repository.dart';
 
-const _session = 'abc123';
+const _report = '.dart_tool/assay/reports/gate-changed.txt';
 
-const _report = '.dart_tool/assay/reports/gate-changed-s-abc123.txt';
-
-const List<String> _ofSession = [
-  '--scope',
-  'changed',
-  '--reporter',
-  'json',
-  '--session',
-  _session,
-];
+const List<String> _ofChange = ['--scope', 'changed', '--reporter', 'json'];
 
 /// A project in a throwaway repository that ignores `.dart_tool/`, all of
-/// it committed, with [files] besides its options file, and with the
-/// session first observed at that commit.
+/// it committed, with [files] besides its options file: the change is what
+/// differs from that commit.
 Future<ThrowawayRepository> _repository(Map<String, String> files) async {
   final root = await temporaryProject({
     ...publishablePackage,
@@ -40,18 +29,7 @@ Future<ThrowawayRepository> _repository(Map<String, String> files) async {
     '.gitignore': '.dart_tool/\n',
     ...files,
   });
-  final repository = ThrowawayRepository.at(root)..commit();
-  observeSession(
-    projectRoot: root,
-    session: _session,
-    by: SessionObserver.sessionStart,
-    means: ObservationMeans(
-      configurationMark: markOf(root),
-      now: () => theDayOfTheGate,
-      git: hermeticGit,
-    ),
-  );
-  return repository;
+  return ThrowawayRepository.at(root)..commit();
 }
 
 /// Whether the file system of the temporary directories takes [one] and
@@ -97,7 +75,7 @@ void main() {
         'lib/assay_probe.dart',
       );
 
-      final run = await runGate(repository.root, _ofSession);
+      final run = await runGate(repository.root, _ofChange);
 
       expect(run.exitCode, 1);
       expect(filesOf(run.result), ['lib/Assay_Probe.dart judged changed']);
@@ -124,7 +102,7 @@ void main() {
         'lib/über.dart\x00',
       );
 
-      final run = await runGate(repository.root, _ofSession);
+      final run = await runGate(repository.root, _ofChange);
 
       expect(run.exitCode, 1);
       expect(filesOf(run.result), ['lib/über.dart judged changed']);
@@ -134,7 +112,7 @@ void main() {
     }, skip: _areOneName('ü', 'ü') ? null : _noSuchFileSystem);
 
     test('the before-state of such a file is asked by the path git names '
-        'it by: a suppression it held at the session base is not a new '
+        'it by: a suppression it held at the commit of the mark is not a new '
         'suppression', () async {
       const suppressed =
           '// The text is checked by the caller.\n'
@@ -152,7 +130,7 @@ void main() {
         '$suppressed\nint one() => 1;\n',
       );
 
-      final run = await runGate(repository.root, _ofSession);
+      final run = await runGate(repository.root, _ofChange);
 
       expect(run.exitCode, 0);
       expect(filesOf(run.result), ['lib/Assay_Probe.dart judged changed']);
@@ -182,7 +160,7 @@ void main() {
         return;
       }
 
-      final run = await runGate(repository.root, _ofSession);
+      final run = await runGate(repository.root, _ofChange);
 
       expect(run.exitCode, 1);
       expect(run.result, containsPair('verdict', 'fail'));
@@ -193,16 +171,6 @@ void main() {
       expect(_compileErrorsOf(run.result), [
         'lib/locked/hidden.dart file_could_not_be_judged',
       ]);
-      expect(
-        messageOf(run.result).text,
-        allOf(
-          startsWith(
-            'assay gate: FAIL - scope: changed files - 0 blocking, '
-            '0 advisory, 1 file not judged, 1 changed file\n',
-          ),
-          contains('assay could not judge this file'),
-        ),
-      );
       expect(
         unbroken(fullReportOf(repository.root, _report)),
         contains(
@@ -235,12 +203,7 @@ void main() {
         ..write('.scratch/try.dart', assertion)
         ..delete('lib/leaving.dart');
 
-      final run = await runGate(repository.root, [
-        '--scope',
-        'changed',
-        '--session',
-        _session,
-      ]);
+      final run = await runGate(repository.root, ['--scope', 'changed']);
 
       expect(run.exitCode, 0);
       expect(

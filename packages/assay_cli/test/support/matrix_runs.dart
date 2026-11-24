@@ -2,16 +2,14 @@
 /// project as a person runs it, with nothing faked. The program is the real
 /// one, activated from its path into a throwaway pub cache and called as the
 /// bare command `assay`; the standard analysis command is the real one, with
-/// assay's plugin loaded by the analysis server; the gate at turn end is
-/// played through the hooks that `assay init --agent claude-code` wires.
+/// assay's plugin loaded by the analysis server.
 ///
 /// The matrix is in two files, one for each kind of project, which run side
 /// by side: `matrix_application_test.dart`, an application that uses Flutter
 /// and is not published, and `matrix_package_test.dart`, a package that does
 /// not use Flutter and can be published. Each file activates the program
-/// once and keeps the state of its analysis servers apart, as the files of
-/// the tests of the hooks do (`gate_hook_sessions.dart`), and every test of
-/// a file judges a copy of its fixture at one path, so that the analysis
+/// once and keeps the state of its analysis servers apart, and every test
+/// of a file judges a copy of its fixture at one path, so that the analysis
 /// server compiles the plugin once for the file.
 ///
 /// Each step, a call of the program or of the standard analysis command,
@@ -27,9 +25,8 @@ import 'package:assay/assay.dart';
 import 'package:test/test.dart';
 
 import 'activated_program.dart';
-import 'gate_hook_sessions.dart';
 import 'hosts.dart';
-import 'played_session.dart';
+import 'matrix_project.dart';
 
 /// The program, the analysis servers and the steps of the tests of one file
 /// of the matrix.
@@ -37,31 +34,30 @@ final class MatrixRuns {
   /// Creates the runs of the tests declared after it, in copies of the
   /// fixture project named [fixture]. It is created where the tests of a
   /// file are declared, in `main`.
-  MatrixRuns(String fixture) : hooks = GateHookRuns(fixture: fixture) {
+  MatrixRuns(String fixture) : programs = MatrixPrograms(fixture: fixture) {
     tearDownAll(_printSteps);
   }
 
-  /// The program and the analysis servers, which the sessions played in
-  /// the copies share with every other step.
-  final GateHookRuns hooks;
+  /// The program and the analysis servers, which every step shares.
+  final MatrixPrograms programs;
 
   final _steps = <Duration>[];
 
   /// The fixture project the tests set up copies of.
-  String get fixture => hooks.fixture;
+  String get fixture => programs.fixture;
 
-  /// A copy of the fixture, set up by `assay init --agent claude-code` as
-  /// [HookedProject.setUp] says, in a throwaway repository when
+  /// A copy of the fixture, set up by `assay init` as
+  /// [MatrixProject.setUp] says, in a throwaway repository when
   /// [inRepository].
-  Future<HookedProject> setUpProject({bool inRepository = false}) => timed(
+  Future<MatrixProject> setUpProject({bool inRepository = false}) => timed(
     'copy the fixture${inRepository ? ' into a throwaway repository' : ''}, '
-    'resolve it and run assay init --agent claude-code',
-    () => hooks.setUpProject(inRepository: inRepository),
+    'resolve it and run assay init',
+    () => programs.setUpProject(inRepository: inRepository),
   );
 
   /// Runs the bare command `assay` with [arguments] from the root of
   /// [project], whose options file adopts a development variant.
-  Future<ActivatedRun> assay(HookedProject project, List<String> arguments) =>
+  Future<ActivatedRun> assay(MatrixProject project, List<String> arguments) =>
       timed('assay ${arguments.join(' ')}', () => project.assay(arguments));
 
   /// Runs the real standard analysis command in [project], which adopts
@@ -70,13 +66,13 @@ final class MatrixRuns {
   /// resolves the plugin in the pub cache it is given, and compiles it anew
   /// for another one, so the gates of the program and this command share
   /// what it compiled only in the same pub cache.
-  Future<AnalysisRun> analyze(HookedProject project, String preset) => timed(
+  Future<AnalysisRun> analyze(MatrixProject project, String preset) => timed(
     'dart analyze, under $preset',
     () => runAnalysisCommandAt(
       project.root,
       environment: {
-        ...hooks.program.environment,
-        'ANALYZER_STATE_LOCATION_OVERRIDE': hooks.analyzerState,
+        ...programs.program.environment,
+        'ANALYZER_STATE_LOCATION_OVERRIDE': programs.analyzerState,
       },
     ),
   );

@@ -76,8 +76,6 @@ gate:
 ```sh
 assay init                               # adopt recommended, or keep the preset adopted
 assay init --preset strict               # adopt strict instead
-assay init --agent claude-code           # the same, and write the three hooks
-assay init --agent claude-code --local   # the hooks into the settings of one person
 ```
 
 Without `--preset`, `init` keeps a preset of assay that the options file
@@ -146,7 +144,7 @@ the gate still fails. Advisory violations, new suppressions, configuration
 changes and the dead code the change left behind in other files never fail
 it: on a passing gate they are handed over once in a session.
 
-`assay init --agent claude-code` writes three hooks into
+The three hooks of Claude Code, in
 `.claude/settings.json` (with `--local`, into `.claude/settings.local.json`):
 
 ```json

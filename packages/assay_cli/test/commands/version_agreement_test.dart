@@ -8,8 +8,8 @@ import 'package:yaml/yaml.dart';
 
 import '../support/fixtures.dart';
 import '../support/gate_runs.dart';
+import '../support/listed_change.dart';
 import '../support/temporary_project.dart';
-import '../support/throwaway_repository.dart';
 
 /// The globally activated program carries rules of its own version, and a
 /// project resolves the `assay_lints` package its preset comes from, which
@@ -164,13 +164,14 @@ void main() {
     });
 
     test('gate warns in the same line when it judges the changed files of '
-        'a session by hand', () async {
-      observe(project);
+        'a change since a mark', () async {
+      await startChange(project);
 
       final run = await runProgram(project, [
         'gate',
         '--scope',
         'changed',
+        ...changeOptions(project),
         '--reporter',
         'json',
       ]);
@@ -179,21 +180,6 @@ void main() {
       expect(run.err, warning);
       expect(jsonDecode(run.out), containsPair('scope', 'changed'));
       expect(run.out, isNot(contains(warning.trim())));
-    });
-
-    test('gate, as the turn-end hook of an agent, warns on standard error '
-        'and keeps standard output for its answer: nothing, when the '
-        'gate passes with nothing new', () async {
-      observe(project);
-
-      final run = await runGate(project, [
-        '--agent',
-        'claude-code',
-      ], input: claudeCodeTurnEndInput());
-
-      expect(run.exitCode, 0);
-      expect(run.err, warning);
-      expect(run.out, isEmpty);
     });
 
     test('baseline status and baseline update warn in the same line, and '
@@ -207,46 +193,6 @@ void main() {
       expect(update.exitCode, 0);
       expect(update.err, warning);
       expect(update.out, isNot(contains('warning')));
-    });
-
-    test('the hook after an edit and the hook at session start judge '
-        'nothing and print nothing at all, the warning included', () async {
-      final file = p.join(project, 'lib', 'a.dart');
-      final hooks = {
-        ['session', 'start']: {
-          'hook_event_name': 'SessionStart',
-          'source': 'startup',
-        },
-        ['ledger', 'record']: {
-          'hook_event_name': 'PostToolUse',
-          'tool_name': 'Write',
-          'tool_input': {'file_path': file, 'content': _clean},
-        },
-      };
-
-      for (final MapEntry(key: command, value: input) in hooks.entries) {
-        final out = StringBuffer();
-        final err = StringBuffer();
-        final exitCode = await runAssay(
-          [...command, '--agent', 'claude-code'],
-          CommandEnvironment(
-            workingDirectory: project,
-            out: out,
-            err: err,
-            git: hermeticGit,
-            readInput: () async => jsonEncode({'session_id': 's1', ...input}),
-          ),
-        );
-
-        expect(exitCode, 0, reason: '$command');
-        expect('$out', isEmpty, reason: '$command');
-        expect('$err', isEmpty, reason: '$command');
-      }
-      expect(
-        File(p.join(project, '.dart_tool', 'assay', 'ledger.log')).existsSync(),
-        isFalse,
-        reason: 'Neither hook failed.',
-      );
     });
   });
 

@@ -6,8 +6,8 @@ import 'package:assay_cli/src/second_engine/program_runner.dart';
 
 /// Runs [command], the run of the program in [environment], and ends the
 /// program when the operating system asks it to end before the command
-/// has: on an interrupt, which is what Ctrl-C sends and what an agent can
-/// send a hook it cancels, and on the request to terminate.
+/// has: on an interrupt, which is what Ctrl-C sends, and on the request to
+/// terminate.
 ///
 /// The program then ends every process it started, each with the
 /// processes that one started: the standard analysis command and its

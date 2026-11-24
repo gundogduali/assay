@@ -34,7 +34,7 @@ final class ResultFile {
   final FileStatus status;
 
   /// Whether the file is a changed file of the change under judgement. Only
-  /// the gate at turn end judges a change, so it is `false` everywhere else.
+  /// the gate on a change judges a change, so it is `false` everywhere else.
   final bool changed;
 }
 

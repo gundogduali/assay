@@ -5,7 +5,7 @@ import '../support/gate_inputs.dart';
 import '../support/violations.dart';
 
 void main() {
-  group('at turn end the gate', () {
+  group('on a change the gate', () {
     test('passes when the changed files hold nothing that fails it', () {
       final outcome = decideGate(
         InputParts(
@@ -363,8 +363,8 @@ void main() {
       expect(outcome.result.failedBecause, [FailureReason.configurationError]);
     });
 
-    test('does not fail on baseline growth, which fails the gate at turn '
-        'end only', () {
+    test('does not fail on baseline growth, which fails the gate on a '
+        'change only', () {
       final outcome = decideGate(
         InputParts(
           scope: ResultScope.project,

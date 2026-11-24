@@ -1,7 +1,7 @@
 /// The end-to-end matrix of the program on an application that uses
 /// Flutter and is not published: every command of the program, both hosts
-/// under each preset, the fixes, the cross-file checks in the gate at turn
-/// end and the asset checks, which stay out of it. See
+/// under each preset, the fixes, the cross-file checks in the gate on a
+/// change and the asset checks, which stay out of it. See
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
@@ -25,11 +25,10 @@ import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 import '../support/fixtures.dart';
-import '../support/gate_hook_sessions.dart';
 import '../support/json_schema.dart';
 import '../support/markup.dart';
+import '../support/matrix_project.dart';
 import '../support/matrix_runs.dart';
-import '../support/played_session.dart';
 import '../support/sarif_structure.dart';
 
 const _fixture = 'matrix_application';
@@ -527,59 +526,4 @@ void main() {
       );
     });
   });
-
-  for (final inRepository in [false, true]) {
-    test('a session of Claude Code played through the three hooks, '
-        '${inRepository ? 'in a throwaway repository' : 'in no repository'}, '
-        'in the application with its standing violations in the baseline: '
-        'a change that removes the last call of a function of a file it '
-        'does not touch is handed over, once, with the cross-file result in '
-        'that file, and the agent then stops without a word; the results of '
-        'the asset checks are not in the message, for they never enter the '
-        'gate', () async {
-      final project = await runs.setUpProject(inRepository: inRepository);
-      final adopting = await runs.assay(project, [
-        'baseline',
-        'update',
-        '--add',
-      ]);
-      project.checkIn();
-      final session = project.session('orphaning');
-
-      await session.start();
-      await session.edit(
-        'lib/main.dart',
-        replace: "      Text(farewell('world')),\n",
-        by: '',
-      );
-      final handed = await session.turnEnd();
-      final again = await session.turnEnd();
-
-      expect(adopting.exitCode, 0, reason: adopting.err);
-      expect(
-        handed,
-        handsOver(
-          allOf(
-            startsWith(
-              gateHead(
-                'PASS',
-                '0 blocking, 0 advisory, 1 whole-project result, 1 changed file',
-              ),
-            ),
-            contains('lib/greetings.dart'),
-            contains('unused_code'),
-            contains('`farewell`'),
-            isNot(contains('oldGreeting')),
-            isNot(
-              anyOf([
-                for (final check in AssetCheck.values) contains(check.key),
-              ]),
-            ),
-            isNot(contains('assets/images')),
-          ),
-        ),
-      );
-      expect(again, letsTheAgentStopWithoutAWord);
-    }, testOn: posixShell);
-  }
 }

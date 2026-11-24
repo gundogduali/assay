@@ -1,5 +1,4 @@
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
-import 'package:assay_cli/src/gate/delivered_record.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -27,7 +26,7 @@ final class GateBaseline {
   final Set<Fingerprint> known;
 
   /// The entries that are in the baseline now and were not before the
-  /// change under judgement. They fail the gate at turn end. In the
+  /// change under judgement. They fail the gate on a change. In the
   /// project judgement, which judges no change, they are the entries that
   /// were not in the baseline at the commit before the one that is checked
   /// out, and are reported only.
@@ -38,7 +37,7 @@ final class GateBaseline {
 }
 
 /// The whole-project results of a judgement: what the pass over the whole
-/// project found, at turn end also in files the change did not touch. They
+/// project found, on a change also in files the change did not touch. They
 /// are reported and never fail the gate.
 @immutable
 final class WholeProjectResults {
@@ -54,7 +53,7 @@ final class WholeProjectResults {
   static final WholeProjectResults none = WholeProjectResults();
 
   /// The results of the cross-file checks, those the baseline knows among
-  /// them: the baseline takes those out of the message.
+  /// them, which the result marks as such.
   final List<ResultViolation> violations;
 
   /// The compile errors in files the change did not touch.
@@ -66,7 +65,7 @@ final class WholeProjectResults {
 final class GateInput {
   /// Creates the input of one decision.
   ///
-  /// [scope] is [ResultScope.changed] for the judgement at turn end and
+  /// [scope] is [ResultScope.changed] for the judgement of a change and
   /// [ResultScope.project] for the project judgement; the gate judges no
   /// given paths, so [ResultScope.paths] is an [ArgumentError].
   GateInput({
@@ -80,7 +79,6 @@ final class GateInput {
     WholeProjectResults? wholeProject,
     Iterable<ResultConfigurationError> configurationErrors = const [],
     this.packagesNotFetched = false,
-    DeliveredRecord? delivered,
     CrossFileMark? standing,
   }) : scope = _ofTheGate(scope),
        changedFiles = Set.unmodifiable(changedFiles),
@@ -88,7 +86,6 @@ final class GateInput {
        configurationChanges = List.unmodifiable(configurationChanges),
        wholeProject = wholeProject ?? WholeProjectResults.none,
        configurationErrors = List.unmodifiable(configurationErrors),
-       delivered = delivered ?? DeliveredRecord.empty,
        standing = standing ?? CrossFileMark.empty;
 
   /// [scope], which is one the gate judges: the changed files or the
@@ -101,7 +98,7 @@ final class GateInput {
         )
       : scope;
 
-  /// What the gate judges: the changed files, at turn end, or the project.
+  /// What the gate judges: the changed files, on a change, or the project.
   final ResultScope scope;
 
   /// The merged analysis result: the files with their status, the compile
@@ -111,7 +108,7 @@ final class GateInput {
   ///
   /// It need not be tidy. A compile error that both engines reported counts
   /// once; a file with a compile error is not judged whatever its status
-  /// says, and the violations in it are dropped; and at turn end whatever
+  /// says, and the violations in it are dropped; and on a change whatever
   /// is in a file that is not a changed file is left out.
   final AssayResult analysis;
 
@@ -148,12 +145,8 @@ final class GateInput {
   /// configuration; the gate fails on the configuration error all the same.
   final bool packagesNotFetched;
 
-  /// The session's record of what earlier gate runs delivered.
-  final DeliveredRecord delivered;
-
-  /// The cross-file mark of the session: the results of the cross-file
-  /// checks that stood when it was first observed, which the message at
-  /// turn end leaves out, and the full report lists. Not read in the
-  /// project judgement.
+  /// The results of the cross-file checks that stood at the start of the
+  /// change: the result marks them, and the full report lists them. Not
+  /// read in the project judgement.
   final CrossFileMark standing;
 }

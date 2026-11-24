@@ -11,7 +11,7 @@ Map<String, Object?> _decoded(AssayResult result) =>
     jsonDecode(const JsonReporter().report(result)) as Map<String, Object?>;
 
 void main() {
-  group('the JSON reporter, for a result of the gate at turn end,', () {
+  group('the JSON reporter, for a result of the gate on a change,', () {
     final known = violationIn('lib/a.dart', line: 3);
     final outcome = decideGate(
       InputParts(
@@ -174,16 +174,12 @@ void main() {
       expect(written['configurationChanges'], isEmpty);
     });
 
-    test('carries the message with whether it is to be handed over, and '
-        'the path of the full report, after the other fields', () {
-      expect(written['message'], {
-        'text': outcome.message.text,
-        'deliver': true,
-      });
+    test('carries the path of the full report after the other fields, and '
+        'no message: a caller composes its own from them', () {
+      expect(written.containsKey('message'), isFalse);
       expect(written['report'], {'path': reportPath});
       expect(written.keys.skipWhile((key) => key != 'configurationChanges'), [
         'configurationChanges',
-        'message',
         'report',
         'change',
         'newSuppressions',
@@ -192,22 +188,6 @@ void main() {
         'notes',
         'warnings',
       ]);
-    });
-
-    test('says that nothing is to be handed over when the gate passes '
-        'with nothing new', () {
-      final passing = _decoded(
-        decideGate(
-          InputParts(
-            files: [judged('lib/a.dart')],
-            changedFiles: ['lib/a.dart'],
-          ).input,
-        ).result,
-      );
-
-      expect(passing['verdict'], 'pass');
-      expect(passing['failedBecause'], isEmpty);
-      expect(jsonObject(passing['message'])['deliver'], isFalse);
     });
   });
 
@@ -254,7 +234,7 @@ void main() {
       expect(project['summary'], containsPair('inBaseline', 2));
     });
 
-    test('writes null for a violation of a rule at turn end, where the '
+    test('writes null for a violation of a rule on a change, where the '
         'baseline does not apply to it, and says it of a result of a '
         'cross-file check, where it does', () {
       final changed = written(ResultScope.changed);

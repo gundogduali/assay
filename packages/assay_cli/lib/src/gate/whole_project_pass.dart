@@ -35,8 +35,7 @@ final class WholeProjectPass {
     (analysis) => configuration.crossFileCheck(analysis.check).enabled.value,
   );
 
-  /// The cross-file mark of a session that is first observed now in
-  /// [project]: the results of the cross-file checks that stand, under the
+  /// The cross-file mark of [project] now: the results of the cross-file checks that stand, under the
   /// configuration as it is now, with [rules]. They are found by a pass of
   /// their own through assay's own engine; the standard analysis command
   /// does not run.
@@ -44,7 +43,7 @@ final class WholeProjectPass {
   /// The mark is empty where no check runs: under a configuration that
   /// switches every one of them off or is in error, and where the pass
   /// throws. Nothing then stood, as far as the gate knows, and what the
-  /// checks find later is handed over.
+  /// checks find later is not in the mark.
   static Future<CrossFileMark> standingIn(
     Project project,
     RuleRegistry rules,
@@ -125,7 +124,7 @@ final class WholeProjectRun {
     ...?result?.crossFile?.notChecked,
   };
 
-  /// What the checks found, for a decision of the gate at turn end: every
+  /// What the checks found, for a decision of the gate on a change: every
   /// result, those the baseline knows among them, and the compile errors of
   /// the files that are not among [changedFiles], which the gate reports
   /// and does not fail on. A changed file that does not compile is one the

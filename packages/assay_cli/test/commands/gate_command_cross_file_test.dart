@@ -13,20 +13,17 @@
 @Tags(['slow'])
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import '../support/configuration_marks.dart';
 import '../support/fixture_copy.dart';
 import '../support/gate_runs.dart';
 import '../support/json_values.dart';
+import '../support/listed_change.dart';
 import '../support/throwaway_repository.dart';
-
-const _session = 'abc123';
 
 /// `lib/main.dart` once the change has removed the last call of
 /// `farewell`, which `lib/greetings.dart` declares.
@@ -69,59 +66,34 @@ Future<({int exitCode, String out, String err})> _program(
   List<String> arguments,
 ) => runProgram(root, arguments, setup: _real);
 
-/// Runs `gate --agent claude-code` in the project at [root], as the hook
-/// at turn end of the session [_session] does.
-Future<GateRunOutcome> _turnEnd(String root) => runGate(
-  root,
-  ['--agent', 'claude-code'],
-  input: claudeCodeTurnEndInput(more: {'cwd': root}),
-  setup: _real,
-);
+/// Runs `gate --scope changed` in the project at [root] on the change
+/// since its mark, with the JSON reporter.
+Future<GateRunOutcome> _ofChange(String root) =>
+    _gate(root, ['--scope', 'changed', ...changeOptions(root)]);
 
 /// Runs `gate` with [arguments] and the JSON reporter in the project at
 /// [root].
 Future<GateRunOutcome> _gate(String root, List<String> arguments) =>
     runGate(root, [...arguments, '--reporter', 'json'], setup: _real);
 
-/// The text that [run], a run of the turn-end hook, hands to the agent
-/// without blocking its stop.
-String _handedOverBy(GateRunOutcome run) {
-  expect(run.exitCode, 0);
-  final decision = jsonDecode(run.out) as Map<String, Object?>;
-  expect(decision.keys, ['hookSpecificOutput']);
-  return jsonText(
-    jsonObject(decision['hookSpecificOutput'])['additionalContext'],
-  );
+/// Expects that [run] passed.
+void _expectPassed(GateRunOutcome run) {
+  expect(run.exitCode, 0, reason: run.err);
+  expect(run.result?['verdict'], 'pass');
 }
 
-/// Expects that [run], a run of the turn-end hook, let the agent stop and
-/// told it nothing.
-void _expectSilent(GateRunOutcome run) {
-  expect(run.exitCode, 0);
-  expect(run.out, isEmpty);
-  expect(run.err, isEmpty);
-}
-
-/// Records in the session ledger that the agent wrote [content] to the
-/// file of the project at [root] at [file], and writes it.
-void _agentWrites(String root, String file, String content) {
-  final path = p.join(root, p.joinAll(p.posix.split(file)));
-  final existedBefore = File(path).existsSync();
+/// Writes [content] to the file of the project at [root] at [file], and
+/// records the touch in the change of the project.
+void _writesInChange(String root, String file, String content) {
   writeFile(root, file, content);
-  recordFileTouch(
-    projectRoot: root,
-    touch: FileTouch(
-      session: _session,
-      file: path,
-      change: FileWritten(existedBefore: existedBefore),
-    ),
-    means: ObservationMeans(
-      configurationMark: markOf(root),
-      now: () => theDayOfTheGate,
-      git: hermeticGit,
-    ),
-  );
+  touched(root, file);
 }
+
+/// The files of the compile errors of [result].
+List<String> _compileErrorFilesOf(Map<String, Object?>? result) => [
+  for (final error in jsonObjects(result?['compileErrors']))
+    jsonText(error['file']),
+];
 
 /// The entries of the baseline of the project at [root], each as
 /// `<rule> <file>`.
@@ -147,74 +119,52 @@ List<String> _baselineOfEach(Map<String, Object?>? result) => [
 ];
 
 void main() {
-  group('gate --agent claude-code with the cross-file checks, in a project '
-      'in no repository,', () {
-    test('hands over, once, the function of a file the change did not '
-        'touch whose last call the change removed, and none of the dead '
-        'code the baseline held before the session', () async {
+  group('gate --scope changed with the cross-file checks, in a project in '
+      'no repository,', () {
+    test('lists the function of a file the change did not touch whose last '
+        'call the change removed as new, and the dead code the baseline '
+        'held before the change as known, and passes', () async {
       final root = await _copy();
       await _program(root, ['baseline', 'update', '--add']);
-      observe(root);
-      _agentWrites(root, 'lib/main.dart', _withoutFarewell);
+      await startChange(root);
+      _writesInChange(root, 'lib/main.dart', _withoutFarewell);
 
-      final first = await _turnEnd(root);
-      final second = await _turnEnd(root);
+      final run = await _ofChange(root);
 
+      _expectPassed(run);
       expect(_entriesOf(root), ['unused_code lib/greetings.dart']);
-      final message = _handedOverBy(first);
-      expect(
-        message,
-        allOf(
-          startsWith(
-            'assay gate: PASS - scope: changed files - 0 blocking, 0 '
-            'advisory, 1 whole-project result, 1 changed file\n',
-          ),
-          contains(
-            'Whole project (1 new) - also in files the change did not touch; '
-            'they do not fail the gate\n'
-            'lib/greetings.dart\n'
-            '  3:8 unused_code: ',
-          ),
-          contains('the function `farewell`'),
-          isNot(contains('oldGreeting')),
-        ),
-      );
-      _expectSilent(second);
+      expect(violationsOf(run.result), [_farewellUnused, _oldGreetingUnused]);
+      expect(_baselineOfEach(run.result), [
+        'new unused_code lib/greetings.dart',
+        'known unused_code lib/greetings.dart',
+      ]);
     });
 
     test('reports a file that does not compile and that the change did not '
-        'touch in the same section, and passes', () async {
+        'touch, and passes', () async {
       final root = await _copy();
       writeFile(root, 'lib/broken.dart', doesNotCompile);
-      observe(root);
-      _agentWrites(root, 'lib/main.dart', _withOldGreeting);
+      await startChange(root);
+      _writesInChange(root, 'lib/main.dart', _withOldGreeting);
 
-      final run = await _turnEnd(root);
+      final run = await _ofChange(root);
 
-      expect(
-        _handedOverBy(run),
-        allOf(
-          startsWith('assay gate: PASS - scope: changed files - '),
-          contains('Whole project (1 new) - '),
-          contains('lib/broken.dart (does not compile)\n  2:'),
-        ),
-      );
+      _expectPassed(run);
+      expect(_compileErrorFilesOf(run.result), contains('lib/broken.dart'));
     });
 
     test('does not run the cross-file checks where the change holds no '
         'file they read, and says so in the full report', () async {
       final root = await _copy();
-      observe(root);
-      _agentWrites(root, 'notes.txt', 'What is left to do.\n');
+      await startChange(root);
+      _writesInChange(root, 'notes.txt', 'What is left to do.\n');
 
-      final run = await _turnEnd(root);
+      final run = await _ofChange(root);
 
-      _expectSilent(run);
+      _expectPassed(run);
+      expect(run.result?['crossFilePass'], 'not_run');
       expect(
-        fullReportOf(
-          root,
-          '.dart_tool/assay/reports/gate-changed-s-abc123.txt',
-        ),
+        fullReportOf(root, '.dart_tool/assay/reports/gate-changed.txt'),
         allOf(
           contains('Cross-file checks: not run, as the change holds no file'),
           contains('* cross-file pass not run *'),
@@ -230,37 +180,35 @@ void main() {
         '${File(p.join(root, 'analysis_options.yaml')).readAsStringSync()}'
             'assay:\n  cross_file:\n    unused_code: false\n',
       );
-      observe(root);
-      _agentWrites(root, 'lib/main.dart', _withoutFarewell);
+      await startChange(root);
+      _writesInChange(root, 'lib/main.dart', _withoutFarewell);
 
-      _expectSilent(await _turnEnd(root));
+      final run = await _ofChange(root);
+
+      _expectPassed(run);
+      expect(violationsOf(run.result), isNot(contains(_farewellUnused)));
     });
   });
 
-  group('gate --agent claude-code with the cross-file checks, in a project '
-      'in a throwaway repository,', () {
-    test('hands over, once, the function whose last call the change '
-        'removed, and none of the dead code the baseline held at the '
-        'session base', () async {
+  group('gate --scope changed with the cross-file checks, in a project in '
+      'a throwaway repository,', () {
+    test('lists the function whose last call the change removed as new, and '
+        'the dead code the baseline held at the commit of the mark as '
+        'known', () async {
       final root = await _copy();
       writeFile(root, '.gitignore', '.dart_tool/\n');
       await _program(root, ['baseline', 'update', '--add']);
       final repository = ThrowawayRepository.at(root)..commit();
-      observe(root);
+      await startChange(root);
       repository.write('lib/main.dart', _withoutFarewell);
 
-      final first = await _turnEnd(root);
-      final second = await _turnEnd(root);
+      final run = await _ofChange(root);
 
-      expect(
-        _handedOverBy(first),
-        allOf(
-          contains('Whole project (1 new) - '),
-          contains('the function `farewell`'),
-          isNot(contains('oldGreeting')),
-        ),
-      );
-      _expectSilent(second);
+      _expectPassed(run);
+      expect(_baselineOfEach(run.result), [
+        'new unused_code lib/greetings.dart',
+        'known unused_code lib/greetings.dart',
+      ]);
     });
   });
 
@@ -303,16 +251,16 @@ void main() {
       );
     });
 
-    test('the gate at turn end removes the entry of a result that no longer '
+    test('the gate on a change removes the entry of a result that no longer '
         'matches, and that is no growth', () async {
       final root = await _copy();
       await _program(root, ['baseline', 'update', '--add']);
-      observe(root);
-      _agentWrites(root, 'lib/main.dart', _withOldGreeting);
+      await startChange(root);
+      _writesInChange(root, 'lib/main.dart', _withOldGreeting);
 
-      final run = await _turnEnd(root);
+      final run = await _ofChange(root);
 
-      _expectSilent(run);
+      _expectPassed(run);
       expect(_entriesOf(root), isEmpty);
     });
   });

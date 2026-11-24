@@ -25,7 +25,7 @@ final RegExp _acting = RegExp(
   r'[\x00-\x09\x0B-\x1F\x7F-\x9F\u2028\u2029\u202A-\u202E\u2066-\u2069]',
 );
 
-/// A result of the gate at turn end with [text] in every text of it that
+/// A result of the gate on a change with [text] in every text of it that
 /// comes from what a project holds.
 AssayResult _gateResult(String text) {
   final known = violationIn('lib/$text.dart', line: 3);
@@ -185,16 +185,6 @@ void main() {
       final seen = _seen.replaceFirst(r'\n', '%0A');
 
       expect(written, contains('::The message says $seen.%0AFix $seen.\n'));
-    });
-
-    test('is in the message of the gate with none of them but the line '
-        'feeds of its own lines', () {
-      final message = _gateResult(_hostile).gate?.message.text ?? '';
-      final plain = _gateResult(_seen).gate?.message.text ?? '';
-
-      expect(message, isNotEmpty);
-      expect(_acting.allMatches(message), isEmpty, reason: message);
-      expect(_lines(message), _lines(plain));
     });
   });
 }

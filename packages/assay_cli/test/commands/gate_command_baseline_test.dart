@@ -1,36 +1,34 @@
 /// The command `gate` in a project with a baseline, with assay's own engine
 /// for real and a standard analysis command that is recorded: the project
 /// judgement honours the baseline, removes what no longer matches and
-/// prints the size and the growth of the baseline; at turn end the baseline
+/// prints the size and the growth of the baseline; on a change the baseline
 /// does not apply to a changed file, and a change that adds entries to it
 /// fails the gate. The same with the real standard analysis command is in
 /// `gate_command_fixture_test.dart`.
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import '../support/configuration_marks.dart';
 import '../support/console_text.dart';
 import '../support/gate_runs.dart';
+import '../support/listed_change.dart';
 import '../support/standard_analysis.dart';
 import '../support/temporary_project.dart';
 import '../support/throwaway_repository.dart';
 import '../support/violations.dart';
 
-const _session = 'abc123';
-
 const _asJson = ['--reporter', 'json'];
 
-const List<String> _ofSession = [
+/// The arguments of `gate` that judge the change of the project at [root]
+/// since its mark, with the JSON reporter.
+List<String> _ofChange(String root) => [
   '--scope',
   'changed',
-  '--session',
-  _session,
+  ...changeOptions(root),
   '--reporter',
   'json',
 ];
@@ -117,15 +115,6 @@ Future<void> _updateBaseline(
 Future<GateRunOutcome> _gate(String root, List<String> arguments) =>
     runGate(root, arguments, setup: RunSetup(analysis: _analysisOf(root)));
 
-/// Runs `gate --agent claude-code` in the project at [root], as the hook
-/// at turn end does.
-Future<GateRunOutcome> _hook(String root) => runGate(
-  root,
-  ['--agent', 'claude-code'],
-  input: claudeCodeTurnEndInput(),
-  setup: RunSetup(analysis: _analysisOf(root)),
-);
-
 /// The baseline file of the project at [root].
 File _baselineFile(String root) => File(p.join(root, Baseline.fileName));
 
@@ -151,29 +140,15 @@ List<String> _baselineOfEach(Map<String, Object?>? result) => [
       '$baseline $rule $file',
 ];
 
-/// Records in the session ledger that the agent wrote [content] to the
-/// file of the project at [root] at [file], and writes it.
-void _agentWrites(String root, String file, String content) {
-  final path = p.joinAll([root, ...p.posix.split(file)]);
-  final existedBefore = File(path).existsSync();
+/// Writes [content] to the file of the project at [root] at [file], and
+/// records the touch in the change of the project.
+void _writesInChange(String root, String file, String content) {
   writeFile(root, file, content);
-  recordFileTouch(
-    projectRoot: root,
-    touch: FileTouch(
-      session: _session,
-      file: path,
-      change: FileWritten(existedBefore: existedBefore),
-    ),
-    means: ObservationMeans(
-      configurationMark: markOf(root),
-      now: () => theDayOfTheGate,
-      git: hermeticGit,
-    ),
-  );
+  touched(root, file);
 }
 
 /// Writes the baseline of the project at [root] with an entry more, as an
-/// edit of the file or a shell command writes it, which no hook sees: the
+/// edit of the file or a shell command writes it, which no list of changes names: the
 /// entry of a violation of the blocking rule on the line [line] of
 /// `lib/clean.dart`, a file that is there and that no test changes, with
 /// no growth record and no stamp.
@@ -223,37 +198,38 @@ Future<String> _projectWithLegacy({bool withBaseline = true}) async {
   return root;
 }
 
-/// A session of an agent in a project, and how the agent changes a file
-/// in it so that the gate sees the change.
-typedef _Session = ({
+/// A change of a project since its mark, and how a file is changed in it
+/// so that the gate sees the change.
+typedef _Change = ({
   String root,
   void Function(String file, String content) write,
 });
 
-/// The session [_session], first observed now in a project as
-/// [_projectWithLegacy] makes it, all of it committed in a throwaway
-/// repository: the changed files come from git, and what the baseline was
-/// before the change is its file at the session base.
-Future<_Session> _inARepository({bool withBaseline = true}) async {
+/// The change since a mark taken now in a project as [_projectWithLegacy]
+/// makes it, all of it committed in a throwaway repository: the changed
+/// files come from git, and what the baseline was before the change is
+/// its file at the commit of the mark.
+Future<_Change> _inARepository({bool withBaseline = true}) async {
   final root = await _projectWithLegacy(withBaseline: withBaseline);
   ThrowawayRepository.at(root).commit();
-  observe(root);
+  await startChange(root);
   return (
     root: root,
     write: (String file, String content) => writeFile(root, file, content),
   );
 }
 
-/// The session [_session], first observed now in a project as
-/// [_projectWithLegacy] makes it, in no repository: the changed files come
-/// from the session ledger, and what the baseline was before the change is
-/// the baseline mark of the session.
-Future<_Session> _inNoRepository({bool withBaseline = true}) async {
+/// The change since a mark taken now in a project as [_projectWithLegacy]
+/// makes it, in no repository: the changed files come from the list of
+/// changes, and what the baseline was before the change is the baseline
+/// mark.
+Future<_Change> _inNoRepository({bool withBaseline = true}) async {
   final root = await _projectWithLegacy(withBaseline: withBaseline);
-  observe(root);
+  await startChange(root);
   return (
     root: root,
-    write: (String file, String content) => _agentWrites(root, file, content),
+    write: (String file, String content) =>
+        _writesInChange(root, file, content),
   );
 }
 
@@ -285,20 +261,6 @@ RunSetup _while(String root, void Function() meanwhile) => RunSetup(
   ),
 );
 
-/// The part of a message of the gate on baseline growth of [count]
-/// entries, without the entries.
-String _growthHeading(int count) =>
-    'Baseline growth ($count) - only a person adds entries to the baseline; '
-    'remove them from the baseline file and fix the violations\n';
-
-/// What [run], a run of the hook at turn end, printed on standard output:
-/// the one JSON object a hook of Claude Code may print there.
-Map<String, Object?> _answerOf(GateRunOutcome run) {
-  expect(run.exitCode, 0);
-  expect(LineSplitter.split(run.out), hasLength(1));
-  return jsonDecode(run.out) as Map<String, Object?>;
-}
-
 void main() {
   group('gate --scope project, in a project whose baseline holds the '
       'violations of both engines,', () {
@@ -325,13 +287,6 @@ void main() {
       ]);
       expect(run.result?['summary'], containsPair('inBaseline', 2));
       expect(run.result?['summary'], containsPair('blocking', 2));
-      expect(
-        messageOf(run.result).text,
-        startsWith(
-          'assay gate: PASS - scope: project - 0 blocking, 0 advisory, 2 in '
-          'the baseline, 3 files\n',
-        ),
-      );
       expect(_baselineFile(root).readAsStringSync(), before);
     });
 
@@ -348,13 +303,6 @@ void main() {
         'known avoid_non_null_assertion lib/old.dart',
         'known unawaited_futures lib/saving.dart',
       ]);
-      expect(
-        messageOf(run.result).text,
-        startsWith(
-          'assay gate: FAIL - scope: project - 1 blocking, 0 advisory, 2 in '
-          'the baseline, 4 files\n',
-        ),
-      );
     });
 
     test('fails on a file that does not compile, whatever the baseline '
@@ -606,30 +554,30 @@ Baseline  [2 entries]
       expect(_baselineOf(root).growth.map((record) => record.seq), [1, 2]);
     });
 
-    test('at turn end they are kept as well, and fail the gate as growth '
+    test('on a change they are kept as well, and fail the gate as growth '
         'of the baseline: what was added during the run is reported, not '
         'erased', () async {
-      final session = await _inARepository();
-      final grown = await _baselineWithLegacy(session.root);
-      session.write('lib/old.dart', assertionFixed);
+      final change = await _inARepository();
+      final grown = await _baselineWithLegacy(change.root);
+      change.write('lib/old.dart', assertionFixed);
 
       final run = await runGate(
-        session.root,
-        _ofSession,
+        change.root,
+        _ofChange(change.root),
         setup: _while(
-          session.root,
-          () => _baselineFile(session.root).writeAsStringSync(grown),
+          change.root,
+          () => _baselineFile(change.root).writeAsStringSync(grown),
         ),
       );
 
       expect(run.exitCode, 1);
       expect(run.result, containsPair('failedBecause', ['baseline_growth']));
       expect(run.result?['baseline'], containsPair('removedNow', 1));
-      expect(_entriesOf(session.root), [
+      expect(_entriesOf(change.root), [
         'avoid_non_null_assertion lib/legacy.dart',
         'unawaited_futures lib/saving.dart',
       ]);
-      expect(_baselineOf(session.root).growth.map((record) => record.seq), [
+      expect(_baselineOf(change.root).growth.map((record) => record.seq), [
         1,
         2,
       ]);
@@ -765,8 +713,8 @@ Baseline  [2 entries]
   });
 
   for (final (place, start, before) in [
-    ('a repository', _inARepository, 'its file at the session base'),
-    ('no repository', _inNoRepository, 'the baseline mark of the session'),
+    ('a repository', _inARepository, 'its file at the commit of the mark'),
+    ('no repository', _inNoRepository, 'the baseline mark'),
   ]) {
     group('gate --scope changed, in a project in $place, where the '
         'baseline before the change is $before,', () {
@@ -774,13 +722,13 @@ Baseline  [2 entries]
           'baseline knows, of either engine, and its line in the message '
           'says that it is in the baseline and blocks because its file '
           'was changed', () async {
-        final session = await start();
-        session
+        final change = await start();
+        change
           ..write('lib/old.dart', '$assertion\nint two() => 2;\n')
           ..write('lib/saving.dart', '$_unawaited\nint three() => 3;\n');
-        final before = _baselineFile(session.root).readAsStringSync();
+        final before = _baselineFile(change.root).readAsStringSync();
 
-        final run = await _gate(session.root, _ofSession);
+        final run = await _gate(change.root, _ofChange(change.root));
 
         expect(run.err, isEmpty);
         expect(run.exitCode, 1);
@@ -788,112 +736,73 @@ Baseline  [2 entries]
           run.result,
           containsPair('failedBecause', ['blocking_violation']),
         );
-        expect(
-          messageOf(run.result).text,
-          allOf(
-            contains(
-              '  1:35 avoid_non_null_assertion [in the baseline; blocks '
-              'because its file was changed]: ',
-            ),
-            contains(
-              '  4:3 unawaited_futures [sdk] [in the baseline; blocks '
-              'because its file was changed]: ',
-            ),
-          ),
-        );
-        // The baseline does not apply to a violation of a rule at turn
-        // end, and the result says so of each.
+        // The baseline does not apply to a violation of a rule on a
+        // change, and the result says so of each.
         expect(_baselineOfEach(run.result), [
           'null avoid_non_null_assertion lib/old.dart',
           'null unawaited_futures lib/saving.dart',
         ]);
         expect(run.result?['summary'], containsPair('inBaseline', 2));
-        expect(_baselineFile(session.root).readAsStringSync(), before);
+        expect(_baselineFile(change.root).readAsStringSync(), before);
       });
 
       test('fails with baseline_growth on entries that baseline update '
           '--add added, names their growth record and says what to do; '
           'once the entries are removed again it passes', () async {
-        final session = await start();
-        final before = _baselineFile(session.root).readAsStringSync();
-        await _updateBaseline(session.root, at: theDayOfTheGate);
+        final change = await start();
+        final before = _baselineFile(change.root).readAsStringSync();
+        await _updateBaseline(change.root, at: theDayOfTheGate);
 
-        final grown = await _gate(session.root, _ofSession);
-        _baselineFile(session.root).writeAsStringSync(before);
-        final restored = await _gate(session.root, _ofSession);
+        final grown = await _gate(change.root, _ofChange(change.root));
+        _baselineFile(change.root).writeAsStringSync(before);
+        final restored = await _gate(change.root, _ofChange(change.root));
 
         expect(grown.exitCode, 1);
         expect(
           grown.result,
           containsPair('failedBecause', ['baseline_growth']),
         );
-        expect(
-          messageOf(grown.result).text,
-          allOf(
-            startsWith(
-              'assay gate: FAIL - scope: changed files - 0 blocking, 0 '
-              'advisory, 1 baseline entry added, ',
-            ),
-            contains(
-              'Next: remove the entries added to the baseline. The gate '
-              'judges again when the turn ends.\n',
-            ),
-            contains(
-              '${_growthHeading(1)}'
-              'growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added\n'
-              '  lib/legacy.dart: avoid_non_null_assertion\n',
-            ),
-          ),
-        );
         expect(restored.exitCode, 0);
         expect(restored.result, containsPair('failedBecause', isEmpty));
       });
 
       test('fails with baseline_growth on an entry that an edit of the '
-          'baseline file added, which no hook saw and no growth record '
+          'baseline file added, which no list of changes named and no growth record '
           'names', () async {
-        final session = await start();
-        _addEntryByHand(session.root);
+        final change = await start();
+        _addEntryByHand(change.root);
 
-        final run = await _gate(session.root, _ofSession);
+        final run = await _gate(change.root, _ofChange(change.root));
 
         expect(run.exitCode, 1);
         expect(run.result, containsPair('failedBecause', ['baseline_growth']));
-        expect(
-          messageOf(run.result).text,
-          contains(
-            '${_growthHeading(1)}'
-            'no growth record\n'
-            '  lib/clean.dart: avoid_non_null_assertion\n',
-          ),
-        );
       });
 
       test('passes when entries were removed from the baseline file by '
           'hand: removing is never growth', () async {
-        final session = await start();
-        _removeEntriesByHand(session.root, 'lib/old.dart');
+        final change = await start();
+        _removeEntriesByHand(change.root, 'lib/old.dart');
 
-        final run = await _gate(session.root, _ofSession);
+        final run = await _gate(change.root, _ofChange(change.root));
 
         expect(run.exitCode, 0);
         expect(run.result, containsPair('failedBecause', isEmpty));
-        expect(_entriesOf(session.root), ['unawaited_futures lib/saving.dart']);
+        expect(_entriesOf(change.root), ['unawaited_futures lib/saving.dart']);
       });
 
       test('removes the entry of a violation that the change fixed, as it '
           'runs, and passes: removing by the gate is never growth, and the '
           'entries of the files it did not judge stay', () async {
-        final session = await start();
-        session.write('lib/old.dart', assertionFixed);
+        final change = await start();
+        change.write('lib/old.dart', assertionFixed);
 
-        final run = await _gate(session.root, _ofSession);
-        final again = await _gate(session.root, _ofSession);
+        final run = await _gate(change.root, _ofChange(change.root));
+        final again = await _gate(change.root, _ofChange(change.root));
 
         expect(run.exitCode, 0);
         expect(run.result?['baseline'], containsPair('removedNow', 1));
         expect(run.result?['baseline'], containsPair('size', 1));
-        expect(_entriesOf(session.root), ['unawaited_futures lib/saving.dart']);
+        expect(_entriesOf(change.root), ['unawaited_futures lib/saving.dart']);
         expect(again.exitCode, 0);
         expect(again.result?['baseline'], containsPair('removedNow', 0));
       });
@@ -901,14 +810,14 @@ Baseline  [2 entries]
       test('passes once the violation is fixed whose entry the change '
           'added: the gate removes the entry itself, and what it removed '
           'is not growth', () async {
-        final session = await start();
-        session.write('lib/new.dart', assertion);
-        await _updateBaseline(session.root, at: theDayOfTheGate);
-        final recorded = await _gate(session.root, _ofSession);
-        session.write('lib/new.dart', assertionFixed);
-        _removeEntriesByHand(session.root, 'lib/legacy.dart');
+        final change = await start();
+        change.write('lib/new.dart', assertion);
+        await _updateBaseline(change.root, at: theDayOfTheGate);
+        final recorded = await _gate(change.root, _ofChange(change.root));
+        change.write('lib/new.dart', assertionFixed);
+        _removeEntriesByHand(change.root, 'lib/legacy.dart');
 
-        final fixed = await _gate(session.root, _ofSession);
+        final fixed = await _gate(change.root, _ofChange(change.root));
 
         expect(recorded.exitCode, 1);
         expect(
@@ -920,7 +829,7 @@ Baseline  [2 entries]
         );
         expect(fixed.exitCode, 0);
         expect(fixed.result?['baseline'], containsPair('removedNow', 1));
-        expect(_entriesOf(session.root), [
+        expect(_entriesOf(change.root), [
           'avoid_non_null_assertion lib/old.dart',
           'unawaited_futures lib/saving.dart',
         ]);
@@ -928,31 +837,21 @@ Baseline  [2 entries]
 
       test('fails with baseline_growth when the project had no baseline '
           'file and the change created one with entries', () async {
-        final session = await start(withBaseline: false);
-        await _updateBaseline(session.root, at: theDayOfTheGate);
+        final change = await start(withBaseline: false);
+        await _updateBaseline(change.root, at: theDayOfTheGate);
 
-        final run = await _gate(session.root, _ofSession);
+        final run = await _gate(change.root, _ofChange(change.root));
 
         expect(run.exitCode, 1);
         expect(run.result, containsPair('failedBecause', ['baseline_growth']));
-        expect(
-          messageOf(run.result).text,
-          contains(
-            '${_growthHeading(3)}'
-            'growth record 1 of 2026-11-22T10:00:00.000Z, 3 entries added\n'
-            '  lib/legacy.dart: avoid_non_null_assertion\n'
-            '  lib/old.dart: avoid_non_null_assertion\n'
-            '  lib/saving.dart: unawaited_futures\n',
-          ),
-        );
       });
 
       test('passes when the change created a baseline file with no '
           'entry', () async {
-        final session = await start(withBaseline: false);
-        _baselineFile(session.root).writeAsStringSync(Baseline.empty.toText());
+        final change = await start(withBaseline: false);
+        _baselineFile(change.root).writeAsStringSync(Baseline.empty.toText());
 
-        final run = await _gate(session.root, _ofSession);
+        final run = await _gate(change.root, _ofChange(change.root));
 
         expect(run.exitCode, 0);
         expect(run.result?['baseline'], containsPair('size', 0));
@@ -960,11 +859,11 @@ Baseline  [2 entries]
 
       test('exits with 2 on a baseline file that cannot be read, and '
           'judges nothing', () async {
-        final session = await start();
-        session.write('lib/old.dart', '$assertion\nint two() => 2;\n');
-        _baselineFile(session.root).writeAsStringSync('not a baseline');
+        final change = await start();
+        change.write('lib/old.dart', '$assertion\nint two() => 2;\n');
+        _baselineFile(change.root).writeAsStringSync('not a baseline');
 
-        final run = await _gate(session.root, _ofSession);
+        final run = await _gate(change.root, _ofChange(change.root));
 
         expect(run.exitCode, 2);
         expect(
@@ -977,34 +876,33 @@ Baseline  [2 entries]
   }
 
   group('gate --scope changed, in a project in a repository,', () {
-    test('fails with baseline_growth on entries that the session '
+    test('fails with baseline_growth on entries that the change '
         'committed: the baseline is compared with its file at the '
-        'session base, before a commit and after it', () async {
-      final session = await _inARepository();
-      await _updateBaseline(session.root, at: theDayOfTheGate);
-      ThrowawayRepository.at(session.root).commit('Record the violation');
+        'commit of the mark, before a commit and after it', () async {
+      final change = await _inARepository();
+      await _updateBaseline(change.root, at: theDayOfTheGate);
+      ThrowawayRepository.at(change.root).commit('Record the violation');
 
-      final run = await _gate(session.root, _ofSession);
+      final run = await _gate(change.root, _ofChange(change.root));
 
       expect(run.exitCode, 1);
       expect(run.result, containsPair('failedBecause', ['baseline_growth']));
     });
 
     test('does not know what the change added where the baseline file at '
-        'the session base cannot be read: no entry counts as added, and '
+        'the commit of the mark cannot be read: no entry counts as added, and '
         'the run says so', () async {
       final root = await _projectWithLegacy();
       final baseline = _baselineFile(root).readAsStringSync();
       _baselineFile(root).writeAsStringSync('not a baseline');
       ThrowawayRepository.at(root).commit();
-      observe(root);
+      await startChange(root);
       _baselineFile(root).writeAsStringSync(baseline);
 
       final run = await _gate(root, [
         '--scope',
         'changed',
-        '--session',
-        _session,
+        ...changeOptions(root),
       ]);
 
       expect(run.exitCode, 0);
@@ -1021,32 +919,31 @@ Baseline  [2 entries]
 
   group('gate --scope changed, in a project in no repository,', () {
     test('does not count as added what was in the baseline when the '
-        'session was first observed: growth made before that is part of '
+        'mark was taken: growth made before that is part of '
         'the baseline mark', () async {
       final root = await _projectWithLegacy();
       _addEntryByHand(root);
-      observe(root);
+      await startChange(root);
 
-      final run = await _gate(root, _ofSession);
+      final run = await _gate(root, _ofChange(root));
 
       expect(run.exitCode, 0);
       expect(run.result, containsPair('failedBecause', isEmpty));
     });
 
     test('does not know what the change added where the baseline file '
-        'could not be read when the session was first observed: no entry '
+        'could not be read when the mark was taken: no entry '
         'counts as added, and the run says so', () async {
       final root = await _projectWithLegacy();
       final baseline = _baselineFile(root).readAsStringSync();
       _baselineFile(root).writeAsStringSync('not a baseline');
-      observe(root);
+      await startChange(root);
       _baselineFile(root).writeAsStringSync(baseline);
 
       final run = await _gate(root, [
         '--scope',
         'changed',
-        '--session',
-        _session,
+        ...changeOptions(root),
       ]);
 
       expect(run.exitCode, 0);
@@ -1060,146 +957,10 @@ Baseline  [2 entries]
       );
       expect(
         unbroken(
-          fullReportOf(
-            root,
-            '.dart_tool/assay/reports/gate-changed-s-abc123.txt',
-          ),
+          fullReportOf(root, '.dart_tool/assay/reports/gate-changed.txt'),
         ),
         contains('none counts as added.'),
       );
-    });
-  });
-
-  group('the hooks of Claude Code, in a project in no repository whose '
-      'baseline a shell command rewrites,', () {
-    /// A project as [_projectWithLegacy] makes it, in which the hook at
-    /// session start has observed the session [_session] and so taken its
-    /// baseline mark, before the session did anything.
-    Future<String> sessionStarted() async {
-      final root = await _projectWithLegacy();
-      final exitCode = await runAssay(
-        ['session', 'start', '--agent', 'claude-code'],
-        CommandEnvironment(
-          workingDirectory: root,
-          out: StringBuffer(),
-          err: StringBuffer(),
-          now: () => theDayOfTheGate,
-          git: hermeticGit,
-          readInput: () async => jsonEncode({
-            'session_id': _session,
-            'transcript_path': '/Users/someone/.claude/projects/p/s.jsonl',
-            'cwd': root,
-            'permission_mode': 'default',
-            'hook_event_name': 'SessionStart',
-            'source': 'startup',
-            'model': 'a-model',
-          }),
-        ),
-      );
-      expect(exitCode, 0);
-      return root;
-    }
-
-    test('gate --agent claude-code blocks the stop of the agent on the '
-        'entry, which the session ledger never saw, with the growth in '
-        'the reason', () async {
-      final root = await sessionStarted();
-      _addEntryByHand(root);
-
-      final answer = _answerOf(await _hook(root));
-
-      expect(answer, containsPair('decision', 'block'));
-      expect(
-        answer['reason'],
-        allOf(
-          startsWith(
-            'assay gate: FAIL - scope: changed files - 0 blocking, 0 '
-            'advisory, 1 baseline entry added, 0 changed files\n',
-          ),
-          contains(
-            '${_growthHeading(1)}'
-            'no growth record\n'
-            '  lib/clean.dart: avoid_non_null_assertion\n',
-          ),
-        ),
-      );
-    });
-
-    test('the agent is blocked once for the same growth, and released '
-        'with the notice that the gate still fails when it stops again '
-        'without changing anything', () async {
-      final root = await sessionStarted();
-      _addEntryByHand(root);
-
-      final first = _answerOf(await _hook(root));
-      final second = _answerOf(await _hook(root));
-      final third = _answerOf(await _hook(root));
-
-      expect(first, containsPair('decision', 'block'));
-      for (final answer in [second, third]) {
-        expect(answer.keys, ['systemMessage']);
-        expect(
-          answer['systemMessage'],
-          startsWith(
-            'assay gate: STILL FAILING - 0 blocking, 0 advisory, 1 baseline '
-            'entry added, 0 changed files\n',
-          ),
-        );
-      }
-    });
-
-    test('growth that changes blocks the agent again: another entry in '
-        'place of the first, of the same rule in the same file and '
-        'without a growth record like it', () async {
-      final root = await sessionStarted();
-      final before = _baselineFile(root).readAsStringSync();
-      _addEntryByHand(root);
-      final first = _answerOf(await _hook(root));
-      _baselineFile(root).writeAsStringSync(before);
-      _addEntryByHand(root, line: 'int two(int? value) => value!;');
-
-      final second = _answerOf(await _hook(root));
-
-      expect(first, containsPair('decision', 'block'));
-      expect(second, containsPair('decision', 'block'));
-      expect(second['reason'], contains(_growthHeading(1)));
-    });
-
-    test('the agent stops without a word once the entry is removed '
-        'again', () async {
-      final root = await sessionStarted();
-      final before = _baselineFile(root).readAsStringSync();
-      _addEntryByHand(root);
-      final blocked = _answerOf(await _hook(root));
-      _baselineFile(root).writeAsStringSync(before);
-
-      final run = await _hook(root);
-
-      expect(blocked, containsPair('decision', 'block'));
-      expect(run.exitCode, 0);
-      expect(run.out, isEmpty);
-      expect(BlockedState.of(SessionStore(root).read(_session)), isNull);
-    });
-  });
-
-  group('gate --agent claude-code, in a project in a repository,', () {
-    test('releases the agent at the turn end after the one at which the '
-        'gate removed entries from the baseline and failed: the baseline '
-        'file the gate wrote is part of the state the agent was blocked '
-        'in', () async {
-      final session = await _inARepository();
-      // The fix of one file lets the gate remove its entry, and the other
-      // file still fails it.
-      session
-        ..write('lib/old.dart', assertionFixed)
-        ..write('lib/saving.dart', '$_unawaited\nint three() => 3;\n');
-
-      final first = await _hook(session.root);
-      final second = await _hook(session.root);
-
-      expect(_answerOf(first), containsPair('decision', 'block'));
-      expect(_entriesOf(session.root), ['unawaited_futures lib/saving.dart']);
-      expect(_answerOf(second).keys, ['systemMessage']);
     });
   });
 }

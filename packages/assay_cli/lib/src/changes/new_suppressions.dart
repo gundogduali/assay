@@ -55,8 +55,7 @@ final class SuppressionIdentity {
   final int ordinal;
 
   /// The published form: one hexadecimal digest of the parts, 64 characters
-  /// long. It is what the session's record of what was delivered holds a
-  /// new suppression by.
+  /// long. It is what a result of the gate names a new suppression by.
   ///
   /// It is the SHA-256 digest of the UTF-8 text of the scope, the codes
   /// with a comma between each two, the file, the line digest and the
@@ -130,7 +129,6 @@ List<NewSuppression> newSuppressionsOf({
   if (now.isEmpty) return const [];
   final held = suppressionIdentitiesOf(file, switch (before) {
     BeforeText(:final text) => placedSuppressionsOf(text),
-    BeforeSuppressions(:final suppressions) => suppressions,
     NoBeforeState() ||
     UnknownBeforeState() ||
     UnreadableBeforeState() => const [],

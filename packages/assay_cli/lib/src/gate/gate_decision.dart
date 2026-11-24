@@ -1,9 +1,6 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
-import 'package:assay_cli/src/gate/delivered_record.dart';
 import 'package:assay_cli/src/gate/gate_input.dart';
-import 'package:assay_cli/src/gate/gate_message.dart';
-import 'package:assay_cli/src/gate/gate_message_parts.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -18,24 +15,14 @@ import 'package:meta/meta.dart';
 @immutable
 final class GateOutcome {
   /// Creates an outcome.
-  const GateOutcome({required this.result, required this.delivered});
+  const GateOutcome({required this.result});
 
   /// The result of the gate: the verdict and the ways in which it fails,
-  /// with everything that was judged, the message and the path of the full
-  /// report.
+  /// with everything that was judged and the path of the full report.
   final AssayResult result;
 
-  /// The session's record of what was delivered, with what [message]
-  /// covers added: what the caller stores for the next gate run of the
-  /// session.
-  final DeliveredRecord delivered;
-
-  /// What the gate tells an agent, and whether there is anything to hand
-  /// over.
-  GateMessage get message => _gate.message;
-
   /// The path the full report is to be written to, relative to the project
-  /// root, with forward slashes: the one the message names.
+  /// root, with forward slashes: the one the result names.
   String get reportPath => _gate.reportPath;
 
   /// The full report: the console form of [result] in the plain form, with
@@ -50,7 +37,7 @@ final class GateOutcome {
 /// Decides the gate for [input]. It is pure: it reads no file, runs no
 /// engine and writes nothing.
 ///
-/// At turn end ([ResultScope.changed]) the gate fails on a blocking
+/// On a change ([ResultScope.changed]) the gate fails on a blocking
 /// violation in a changed file, on a changed file that does not compile, on
 /// baseline growth and on a configuration error. The baseline does not
 /// apply to a changed file, and nothing in any other file fails
@@ -65,7 +52,6 @@ final class GateOutcome {
 GateOutcome decideGate(GateInput input) {
   final judged = _Judged.of(input);
   final parts = _partsOf(input, judged);
-  final (:message, :delivered) = composeGateMessage(parts, input.delivered);
   final configuration = input.analysis.configuration;
   return GateOutcome(
     result: AssayResult(
@@ -92,19 +78,17 @@ GateOutcome decideGate(GateInput input) {
         growthRecords: parts.growthRecords,
         newSuppressions: input.newSuppressions,
         configurationChanges: input.configurationChanges,
-        message: message,
         reportPath: input.reportPath,
         standing: input.scope == ResultScope.changed ? input.standing : null,
       ),
     ),
-    delivered: delivered,
   );
 }
 
-/// What the gate decides for [input], whose analysis [judged] holds tidied,
-/// as the message is composed from it: the ways in which the gate fails,
-/// with everything they were decided from.
-GateMessageParts _partsOf(GateInput input, _Judged judged) {
+/// What the gate decides for [input], whose analysis [judged] holds tidied:
+/// the ways in which the gate fails, the configuration errors, the
+/// violations the baseline knows and how the baseline grew.
+_Decided _partsOf(GateInput input, _Judged judged) {
   final baseline = input.baseline;
   final configurationErrors = [
     ...input.analysis.configuration.errors,
@@ -116,29 +100,29 @@ GateMessageParts _partsOf(GateInput input, _Judged judged) {
       if (baseline?.known.contains(violation.fingerprint) ?? false)
         violation.fingerprint,
   };
-  return GateMessageParts(
-    scope: input.scope,
+  return (
     failedBecause: [
       ..._failuresOf(input, judged, inBaseline),
       if (configurationErrors.isNotEmpty) FailureReason.configurationError,
     ],
     configurationErrors: configurationErrors,
-    packagesNotFetched: input.packagesNotFetched,
-    files: judged.files,
-    compileErrors: judged.compileErrors,
-    violations: judged.violations,
     inBaseline: inBaseline,
     baselineGrowth: growth,
     growthRecords: baseline?.growthRecords ?? const <BaselineGrowthRecord>[],
-    newSuppressions: input.newSuppressions,
-    configurationChanges: input.configurationChanges,
-    reportPath: input.reportPath,
-    standing: input.standing,
   );
 }
 
+/// What the gate decides of an input besides what it judged.
+typedef _Decided = ({
+  List<FailureReason> failedBecause,
+  List<ResultConfigurationError> configurationErrors,
+  Set<Fingerprint> inBaseline,
+  List<BaselineGrowthEntry> baselineGrowth,
+  List<BaselineGrowthRecord> growthRecords,
+});
+
 /// The ways in which the gate fails for [input] by what was judged: a
-/// blocking violation, a file that does not compile, and at turn end what
+/// blocking violation, a file that does not compile, and on a change what
 /// the change added to the baseline. [inBaseline] holds the fingerprints of
 /// the violations the baseline knows, which fail nothing in the project
 /// judgement.
@@ -147,11 +131,11 @@ List<FailureReason> _failuresOf(
   _Judged judged,
   Set<Fingerprint> inBaseline,
 ) {
-  final atTurnEnd = input.scope == ResultScope.changed;
+  final ofAChange = input.scope == ResultScope.changed;
   bool fails(ResultViolation violation) =>
       violation.tier == Tier.blocking &&
       violation.source != ViolationSource.crossFile &&
-      (atTurnEnd || !inBaseline.contains(violation.fingerprint));
+      (ofAChange || !inBaseline.contains(violation.fingerprint));
 
   return [
     if (judged.violations.any(fails)) FailureReason.blockingViolation,
@@ -160,7 +144,7 @@ List<FailureReason> _failuresOf(
           file.status == FileStatus.notJudged && judged.isInScope(file.path),
     ))
       FailureReason.compileError,
-    if (atTurnEnd && (input.baseline?.growth.isNotEmpty ?? false))
+    if (ofAChange && (input.baseline?.growth.isNotEmpty ?? false))
       FailureReason.baselineGrowth,
   ];
 }
@@ -262,26 +246,26 @@ final class _Judged {
   final _Scope _scope;
 
   /// Whether [file] is one the gate judges: a blocking violation in it, or
-  /// that it does not compile, fails the gate. It is a changed file at turn
-  /// end, and any file in the project judgement.
+  /// that it does not compile, fails the gate. It is a changed file on a
+  /// change, and any file in the project judgement.
   bool isInScope(String file) => _scope.holds(file);
 }
 
-/// What the gate judges of an input: the changed files at turn end, every
+/// What the gate judges of an input: the changed files on a change, every
 /// file in the project judgement.
 final class _Scope {
   _Scope(GateInput input)
-    : _atTurnEnd = input.scope == ResultScope.changed,
+    : _ofAChange = input.scope == ResultScope.changed,
       _changedFiles = input.changedFiles;
 
-  final bool _atTurnEnd;
+  final bool _ofAChange;
   final Set<String> _changedFiles;
 
-  /// Whether [file] is a changed file of a judgement at turn end.
-  bool isChanged(String file) => _atTurnEnd && _changedFiles.contains(file);
+  /// Whether [file] is a changed file of a judgement on a change.
+  bool isChanged(String file) => _ofAChange && _changedFiles.contains(file);
 
   /// Whether a blocking violation or a compile error in [file] fails the
-  /// gate: in a changed file at turn end, anywhere in the project
+  /// gate: in a changed file on a change, anywhere in the project
   /// judgement.
-  bool holds(String file) => !_atTurnEnd || isChanged(file);
+  bool holds(String file) => !_ofAChange || isChanged(file);
 }

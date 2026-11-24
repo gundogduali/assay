@@ -5,9 +5,8 @@ import 'package:assay_cli/src/printable.dart';
 ///
 /// There is one layout, drawn in three forms. A terminal gets Unicode marks
 /// and colour. A terminal whose user asked for no colour gets the Unicode
-/// marks alone. Everything that is not a terminal, such as a pipe, a file, a
-/// CI log or the hook of a coding agent, gets ASCII characters only and no
-/// escape code.
+/// marks alone. Everything that is not a terminal, such as a pipe, a file
+/// or a CI log, gets ASCII characters only and no escape code.
 ///
 /// The only escape codes of a text are the ones the style draws its
 /// colours with, see [ownCodes]. What a project holds is shown through

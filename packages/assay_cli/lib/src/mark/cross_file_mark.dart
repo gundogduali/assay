@@ -2,22 +2,20 @@ import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/mark/mark_entries.dart';
 import 'package:meta/meta.dart';
 
-/// The cross-file mark of a session: the fingerprints of the results of
-/// the cross-file checks that stood in the project when the session was
-/// first observed.
+/// The cross-file mark: the fingerprints of the results of the cross-file
+/// checks that stood in the project when a mark of it was taken.
 ///
-/// The gate at turn end hands over only the results of the cross-file
-/// checks that are not in the mark: the dead code that the session's
-/// change left behind, and none that stood before it. A result in the mark
-/// is told apart by its fingerprint, so one that the change keeps, or
-/// that it removes and brings back as it was, is not handed over; and the
-/// full report lists it all the same.
+/// A result of the gate says of each result of the cross-file checks
+/// whether it is in the mark: whether it stood before the change, or the
+/// change left it behind. A result in the mark is told apart by its
+/// fingerprint, so one that the change keeps, or that it removes and
+/// brings back as it was, stood before; and the full report lists it all
+/// the same.
 ///
-/// It is one part of a mark of the project, kept as one entry of the
-/// per-session store or of a mark file, taken once with the other
-/// marks and never updated. A session has none where no check ran when it
-/// was first observed, or where it was first observed by a version of
-/// assay that took none: nothing then stood, as far as the gate knows.
+/// It is one part of a mark of the project, kept as one entry of the file
+/// of the mark, taken once with the other parts and never updated. A mark
+/// has none where it was taken without the cross-file checks: nothing
+/// then stood, as far as the gate knows.
 @immutable
 final class CrossFileMark {
   /// Creates the mark of the results whose fingerprints, in the published
@@ -51,14 +49,12 @@ final class CrossFileMark {
   /// The published forms of the fingerprints of the results that stood.
   final Set<String> fingerprints;
 
-  /// Whether the result with [fingerprint] stood when the session was first
-  /// observed.
+  /// Whether the result with [fingerprint] stood when the mark was taken.
   bool contains(Fingerprint fingerprint) =>
       fingerprints.contains(fingerprint.published);
 
-  /// [state], the entries of a mark, with this
-  /// mark as the cross-file mark of the session, in the order of the
-  /// fingerprints.
+  /// [state], the entries of a mark, with this mark as their cross-file
+  /// mark, in the order of the fingerprints.
   Holder storedIn<Holder>(MarkEntries<Holder> state) =>
       state.withEntry(entry, fingerprints.toList()..sort());
 

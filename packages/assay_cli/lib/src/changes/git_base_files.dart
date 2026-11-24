@@ -1,25 +1,25 @@
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/git.dart';
 import 'package:assay_cli/src/changes/git_differences.dart';
-import 'package:assay_cli/src/mark/session_base.dart';
+import 'package:assay_cli/src/mark/change_base.dart';
 
-/// What a session base holds of the files of a project, read from git,
+/// What a change base holds of the files of a project, read from git,
 /// which is only asked and never written to.
 ///
 /// Every path is relative to the project root, with forward slashes, and
 /// can lead out of the project to a file elsewhere in the repository. A
-/// session base that is no commit holds nothing.
+/// change base that is no commit holds nothing.
 final class GitBaseFiles {
-  /// Creates the files of the session base [_base], as [_git] reads them,
+  /// Creates the files of the change base [_base], as [_git] reads them,
   /// the git that runs in the project root.
   GitBaseFiles(this._git, this._base);
 
   final Git _git;
 
-  final SessionBase _base;
+  final ChangeBase _base;
 
-  /// What the file at [path] held at the session base, or `null` when the
-  /// session base holds no file there. [path] is relative to the project
+  /// What the file at [path] held at the change base, or `null` when the
+  /// change base holds no file there. [path] is relative to the project
   /// root, with forward slashes, and can lead out of the project to a file
   /// elsewhere in the repository.
   BeforeText? textOf(String path) => switch (_entryAt(path)) {
@@ -29,8 +29,8 @@ final class GitBaseFiles {
     _ => null,
   };
 
-  /// What the options file at [path] was at the session base, or `null`
-  /// when the session base holds nothing there: its text; or that it could
+  /// What the options file at [path] was at the change base, or `null`
+  /// when the change base holds nothing there: its text; or that it could
   /// not be read, for a file that is not text in UTF-8 and for a directory
   /// of its name, neither of which the configuration reader could read.
   BeforeState? optionsOf(String path) => switch (_entryAt(path)) {
@@ -46,7 +46,7 @@ final class GitBaseFiles {
     _ => null,
   };
 
-  /// The entry of the session base at [path], or `null` when it holds
+  /// The entry of the change base at [path], or `null` when it holds
   /// nothing there: the mode git keeps for it, its kind, which is `blob`
   /// for a file and `tree` for a directory, and the name of its object.
   ({String mode, String kind, String name})? _entryAt(String path) {

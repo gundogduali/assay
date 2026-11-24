@@ -18,7 +18,7 @@ import 'package:assay_cli/src/result/result_violation.dart';
 /// - A configuration error is an `error` on its options file, with the
 ///   title `configuration error`.
 /// - A compile error is an `error` at its file, line and column, with its
-///   code as the title. At turn end the gate does not fail by a file that
+///   code as the title. On a change the gate does not fail by a file that
 ///   is not a changed file: a compile error in such a file is a `notice`,
 ///   and its title says that its file is not a changed file.
 /// - A violation is at its file, line and column, with its rule as the
@@ -31,7 +31,7 @@ import 'package:assay_cli/src/result/result_violation.dart';
 ///   that does not exist in it.
 /// - A violation that the baseline knows fails no judgement, so it is a
 ///   `notice` whatever its tier, and its title says that it is in the
-///   baseline. At turn end the baseline does not apply to a violation of a
+///   baseline. On a change the baseline does not apply to a violation of a
 ///   rule in a changed file: a blocking one fails the gate also when the
 ///   baseline holds it, and is an `error` like any other.
 ///
@@ -72,7 +72,7 @@ final class GithubReporter implements Reporter {
   static const _notice = 'notice';
 
   /// What is said in the title of a compile error that does not fail the
-  /// judgement at turn end.
+  /// judgement on a change.
   static const notAChangedFile = 'not a changed file';
 
   @override

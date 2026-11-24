@@ -17,7 +17,7 @@ import 'package:meta/meta.dart';
 /// again. It is one JSON object with the name of the format, its version,
 /// the version of assay that wrote it, when the mark was taken, whether
 /// the project was in a repository, and the parts of the mark under
-/// `parts`, each as the per-session store holds it.
+/// `parts`, each as an entry by its name.
 @immutable
 final class MarkFile {
   /// The file at [path], an absolute path.
@@ -28,7 +28,7 @@ final class MarkFile {
 
   /// The version of the format, which the file holds under `schema`. It is
   /// raised with every change of what the file holds.
-  static const schema = 1;
+  static const schema = 2;
 
   /// Where the file is.
   final String path;

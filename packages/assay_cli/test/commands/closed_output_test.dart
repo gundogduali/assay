@@ -137,25 +137,19 @@ void main() {
 
   group('init, when what reads its standard output has gone,', () {
     test('does not end as if all were said: it names on standard error '
-        'each file it wrote, and ends with the exit code of a program '
+        'the file it wrote, and ends with the exit code of a program '
         'that could not run', () async {
       final root = await temporaryProject({'pubspec.yaml': _pubspec});
 
-      final run = await runBehind(root, [
-        'init',
-        '--agent',
-        'claude-code',
-      ], behind: '| true');
+      final run = await runBehind(root, ['init'], behind: '| true');
 
       expect(run.exitCode, 3, reason: run.err);
       expect(
         run.err,
-        'assay init: `analysis_options.yaml` was created and '
-        '`.claude/settings.json` was created, and that could not be '
-        'reported: standard output is closed.\n',
+        'assay init: `analysis_options.yaml` was created, and that could not '
+        'be reported: standard output is closed.\n',
       );
       expect(File(p.join(root, 'analysis_options.yaml')).existsSync(), isTrue);
-      expect(File(p.join(root, '.claude/settings.json')).existsSync(), isTrue);
     });
 
     test(

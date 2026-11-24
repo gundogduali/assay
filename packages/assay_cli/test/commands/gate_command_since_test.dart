@@ -1,6 +1,6 @@
 /// The command `gate --scope changed` with `--since <mark file>` and with
 /// `--base <commit>`: the change under judgement is the change since a mark
-/// that `assay mark` wrote, or since a commit, with no session of an agent.
+/// that `assay mark` wrote, or since a commit.
 /// Assay's own engine runs for real and the standard analysis command is
 /// recorded. Each repository is a throwaway one in a temporary directory
 /// outside the project.
@@ -93,6 +93,18 @@ void _expectUsageError(GateRunOutcome run, String what) {
   expect(run.out, isEmpty);
   expect(unbroken(run.err), contains(what));
 }
+
+/// Whether each result of a cross-file check in [result] stood in the
+/// mark, by its file.
+Map<String, bool> _inMarkOf(Map<String, Object?>? result) => {
+  for (final violation in jsonObjects(result?['violations']))
+    if (violation case {
+      'source': 'cross_file',
+      'file': final String file,
+      'inMark': final bool held,
+    })
+      file: held,
+};
 
 void main() {
   group('gate --scope changed --since <mark>, in a repository,', () {
@@ -210,17 +222,18 @@ void main() {
       }),
     )..commit();
 
-    test('leaves out of the message a result the mark holds, and hands '
-        'over one it does not; the result lists both', () async {
+    test('marks a result the mark holds as in the mark, and one it does '
+        'not as not; the result lists both', () async {
       final repository = await application();
       await _markIn(repository.root, ['--cross-file']);
       repository.write('lib/another.dart', 'void another() {}\n');
 
       final run = await runGate(repository.root, _sinceTheMark);
 
-      final message = messageOf(run.result).text;
-      expect(message, contains('lib/another.dart'));
-      expect(message, isNot(contains('lib/unused.dart')));
+      expect(_inMarkOf(run.result), {
+        'lib/another.dart': false,
+        'lib/unused.dart': true,
+      });
       expect(
         violationsOf(run.result).where((line) => line.contains('unused_')),
         [
@@ -230,7 +243,7 @@ void main() {
       );
     });
 
-    test('hands over every result where the mark holds no cross-file '
+    test('marks no result as in the mark where the mark holds no cross-file '
         'mark', () async {
       final repository = await application();
       await _markIn(repository.root);
@@ -238,7 +251,10 @@ void main() {
 
       final run = await runGate(repository.root, _sinceTheMark);
 
-      expect(messageOf(run.result).text, contains('lib/unused.dart'));
+      expect(_inMarkOf(run.result), {
+        'lib/another.dart': false,
+        'lib/unused.dart': false,
+      });
     });
   });
 
@@ -284,8 +300,8 @@ void main() {
       expect(jsonList(run.result?['configurationChanges']), hasLength(1));
     });
 
-    test('hands over every result of the cross-file checks: no result '
-        'stood, as far as the gate knows', () async {
+    test('marks no result of the cross-file checks as in the mark: no '
+        'result stood, as far as the gate knows', () async {
       final repository = ThrowawayRepository.at(
         await temporaryProject({
           'pubspec.yaml': 'name: temporary_project\npublish_to: none\n',
@@ -301,7 +317,7 @@ void main() {
 
       final run = await runGate(repository.root, [..._changed, '--base', base]);
 
-      expect(messageOf(run.result).text, contains('lib/unused.dart'));
+      expect(_inMarkOf(run.result), {'lib/unused.dart': false});
     });
 
     test('fails with a usage error for a commit git does not know', () async {
@@ -352,34 +368,17 @@ void main() {
       _expectUsageError(run, 'git has nothing to say about the project');
     });
 
-    test('fails with a usage error for both together, for either with '
-        '--session or without --scope changed, and could not run as the '
-        'hook of an agent with either', () async {
+    test('fails with a usage error for both together, and for either '
+        'without --scope changed', () async {
       final repository = await _repository();
       await _markIn(repository.root);
       final root = repository.root;
 
       final both = await runGate(root, [..._sinceTheMark, '--base', 'HEAD']);
-      final withSession = await runGate(root, [
-        ..._sinceTheMark,
-        '--session',
-        'abc123',
-      ]);
       final ofTheProject = await runGate(root, ['--base', 'HEAD']);
-      final asHook = await runGate(root, [
-        '--agent',
-        'claude-code',
-        '--since',
-        _mark,
-      ], input: claudeCodeTurnEndInput(more: {'cwd': root}));
 
       _expectUsageError(both, '`--since` and `--base` each say what');
-      _expectUsageError(withSession, 'and was given `--session` as well.');
       _expectUsageError(ofTheProject, 'belongs to `--scope changed`.');
-      // A hook that is wired wrongly could not run: the agent is not
-      // held, and the person is shown why.
-      expect(asHook.exitCode, 0);
-      expect(asHook.out, contains('and was given `--since` as well.'));
     });
   });
 }

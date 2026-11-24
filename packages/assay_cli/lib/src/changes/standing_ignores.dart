@@ -28,18 +28,18 @@ List<String> ignoredDartFilesOf(
     if (isSource?.call(file) ?? true) file,
 ];
 
-/// The ignores of a project that stand since a session was first observed:
-/// what tells a Dart file that was hidden from git during the session from
-/// one that the project keeps out of git, such as build output and
+/// The ignores of a project that stand since a mark was taken: what tells
+/// a Dart file that was hidden from git during the change from one that
+/// the project keeps out of git, such as build output and
 /// generated code.
 @immutable
 final class StandingIgnores {
-  /// Creates the standing ignores of a session whose ignored files are
+  /// Creates the standing ignores of a mark whose ignored files are
   /// [then], in a project of which [isSource] says which files are its
   /// source.
   const StandingIgnores(this.then, {required this.isSource});
 
-  /// The Dart files git ignored when the session was first observed.
+  /// The Dart files git ignored when the mark was taken.
   final IgnoredFiles then;
 
   /// Whether the file at a path relative to the project root, with forward
@@ -49,8 +49,8 @@ final class StandingIgnores {
   final bool Function(String file) isSource;
 
   /// The Dart files that an ignore file hides from [git] now and that
-  /// were not ignored when the session was first observed: changed files,
-  /// although git does not name them.
+  /// were not ignored when the mark was taken: changed files, although git
+  /// does not name them.
   ///
   /// Throws a `GitFailure` when git does not say.
   List<String> hiddenNow(Git git) => [

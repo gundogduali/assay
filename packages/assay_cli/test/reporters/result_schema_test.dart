@@ -19,7 +19,9 @@ import '../support/violations.dart';
 /// This table is frozen. A field may be added to the description of the
 /// schema, and then to this table. No entry of this table is removed or
 /// changed: that takes a new schema version, with a description and a table
-/// of its own.
+/// of its own. The one removal within the version, before any release, was
+/// that of the message of the gate, which a caller composes by itself from
+/// the other fields.
 const Map<String, String> _fieldsOfVersion2 = {
   'schema': '="assay.result/2"',
   'tool': 'object',
@@ -102,9 +104,6 @@ const Map<String, String> _fieldsOfVersion2 = {
   'baseline.growth[].seq': 'integer >= 1',
   'baseline.growth[].at': 'string',
   'baseline.growth[].added': 'integer >= 0',
-  'message': 'optional object',
-  'message.text': 'string',
-  'message.deliver': 'boolean',
   'report': 'optional object',
   'report.path': 'string',
   ..._gateFields,
@@ -175,7 +174,7 @@ const Map<String, String> _fieldsOfVersion2 = {
 };
 
 /// The fields of version 2 that only a result of the gate has, beside the
-/// message and the report.
+/// report.
 const Map<String, String> _gateFields = {
   'change': 'optional object | null',
   'change.from': 'string',

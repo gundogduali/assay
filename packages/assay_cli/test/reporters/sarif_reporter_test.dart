@@ -420,7 +420,7 @@ void main() {
       );
     });
 
-    test('says nothing of a violation of a rule at turn end, where the '
+    test('says nothing of a violation of a rule on a change, where the '
         'baseline does not apply to a changed file, and says it of a '
         'result of a cross-file check, where it does', () {
       expect(
@@ -456,7 +456,7 @@ void main() {
       'for a result of a check against a baseline': resultAgainstBaseline(),
       'for the project judgement of the gate against a baseline':
           gateResultAgainstBaseline(ResultScope.project),
-      'for the judgement of the gate at turn end': gateResultAgainstBaseline(
+      'for the judgement of the gate on a change': gateResultAgainstBaseline(
         ResultScope.changed,
       ),
     };

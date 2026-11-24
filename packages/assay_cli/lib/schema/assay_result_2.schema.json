@@ -132,7 +132,7 @@
           "minimum": 0
         },
         "newSuppressions": {
-          "description": "The suppressions the change under judgement added. Only the gate at turn end finds one. One in a changed file that is not judged is counted here and has no entry in `suppressions`.",
+          "description": "The suppressions the change under judgement added. Only the judgement of the changed files finds one. One in a changed file that is not judged is counted here and has no entry in `suppressions`.",
           "type": "integer",
           "minimum": 0
         },
@@ -332,15 +332,6 @@
             }
           }
         }
-      }
-    },
-    "message": {
-      "description": "The text for an AI coding agent, and whether there is anything to hand over. Present in a result of the gate. Deprecated: a caller composes its own text from the other fields of the result, and a later release leaves this field out.",
-      "type": "object",
-      "required": ["text", "deliver"],
-      "properties": {
-        "text": {"type": "string"},
-        "deliver": {"type": "boolean"}
       }
     },
     "report": {

@@ -12,12 +12,9 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import '../support/configuration_marks.dart';
 import '../support/gate_runs.dart';
 import '../support/temporary_project.dart';
 import '../support/throwaway_repository.dart';
-
-const _session = 'abc123';
 
 /// What `lib/latin.dart` holds: one byte of Latin-1 in a comment, which is
 /// no UTF-8, and below it a `dynamic`, a `!` and an unused variable.
@@ -125,16 +122,6 @@ void main() {
       final repository = ThrowawayRepository.at(root)
         ..write('.gitignore', '.dart_tool/\n')
         ..commit();
-      observeSession(
-        projectRoot: root,
-        session: _session,
-        by: SessionObserver.sessionStart,
-        means: ObservationMeans(
-          configurationMark: markOf(root),
-          now: () => theDayOfTheGate,
-          git: hermeticGit,
-        ),
-      );
       File(
         p.join(repository.root, 'lib', 'latin.dart'),
       ).writeAsBytesSync([..._latin, ...'int two() => 2;\n'.codeUnits]);
@@ -144,8 +131,6 @@ void main() {
         'changed',
         '--reporter',
         'json',
-        '--session',
-        _session,
       ]);
 
       expect(run.exitCode, 1);
@@ -155,16 +140,6 @@ void main() {
       expect(_compileErrorsOf(run.result), [
         'lib/latin.dart:1:1 file_is_not_utf8',
       ]);
-      expect(
-        messageOf(run.result).text,
-        allOf(
-          startsWith(
-            'assay gate: FAIL - scope: changed files - 0 blocking, '
-            '0 advisory, 1 file not judged, 1 changed file\n',
-          ),
-          contains('it is not valid UTF-8, at line 1.'),
-        ),
-      );
     });
   });
 

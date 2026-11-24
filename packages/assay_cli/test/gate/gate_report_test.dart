@@ -42,10 +42,7 @@ void main() {
       ).input,
     );
 
-    test('is the console form of the result with nothing cut, where the '
-        'message is cut to its budget', () {
-      expect(outcome.message.text, contains('more in the full report'));
-
+    test('is the console form of the result with nothing cut', () {
       final rows = RegExp(
         r'^  x \d+:9 +avoid_dynamic$',
         multiLine: true,
@@ -68,28 +65,14 @@ void main() {
       expect(outcome.fullReport, withoutColour(outcome.fullReport));
     });
 
-    test('has its path in the result and in the foot line of the '
-        'message', () {
+    test('has its path in the result', () {
       expect(outcome.reportPath, reportPath);
       expect(outcome.result.gate?.reportPath, reportPath);
-      expect(outcome.message.text, endsWith('\nFull report: $reportPath'));
     });
   });
 
   group('the path of the full report', () {
-    test('is under .dart_tool/assay/reports/, and names the scope and '
-        'the session', () {
-      expect(
-        GateReports.pathOf(
-          scope: ResultScope.changed,
-          session: '0b5c8f6e-6d0f-4f43-9a55-0e7e2b0c6a11',
-        ),
-        '.dart_tool/assay/reports/'
-        'gate-changed-s-0b5c8f6e-6d0f-4f43-9a55-0e7e2b0c6a11.txt',
-      );
-    });
-
-    test('names the scope alone for a judgement outside a session', () {
+    test('is under .dart_tool/assay/reports/, and names the scope', () {
       expect(
         GateReports.pathOf(scope: ResultScope.project),
         '.dart_tool/assay/reports/gate-project.txt',
@@ -98,75 +81,6 @@ void main() {
         GateReports.pathOf(scope: ResultScope.changed),
         '.dart_tool/assay/reports/gate-changed.txt',
       );
-    });
-
-    test('stays in that directory whatever the identifier of the session '
-        'is, and is another one for another session', () {
-      final paths = {
-        for (final session in ['../../outside', '/absolute', 'a/b', 'A', 'a'])
-          GateReports.pathOf(scope: ResultScope.changed, session: session),
-      };
-
-      expect(paths, hasLength(5));
-      for (final path in paths) {
-        expect(p.posix.dirname(path), '.dart_tool/assay/reports');
-        expect(
-          p.posix.basename(path),
-          matches(RegExp(r'^gate-changed-[a-z0-9-]+\.txt$')),
-        );
-      }
-    });
-  });
-
-  group('the session a report file is the full report of', () {
-    test('is told from the name of the file, by the name that stands for '
-        'the session in the per-session store, whatever the scope and the '
-        'identifier are', () {
-      const sessions = [
-        'abc123',
-        '0b5c8f6e-6d0f-4f43-9a55-0e7e2b0c6a11',
-        'A session/with spaces',
-        '../../outside',
-        'changed',
-        'gate-project',
-      ];
-
-      for (final session in sessions) {
-        for (final scope in ResultScope.values) {
-          final path = GateReports.pathOf(scope: scope, session: session);
-
-          expect(
-            GateReports.sessionNameIn(p.posix.basename(path)),
-            SessionStore.fileNameOf(session),
-            reason: path,
-          );
-        }
-      }
-    });
-
-    test('is none for the report of a judgement outside a session, and '
-        'none for a file the gate does not name so', () {
-      const others = [
-        'gate-changed-s-a.txt.bak',
-        'gate-changed-s-a.md',
-        'gate-unknown-s-a.txt',
-        'gate-changed-a.txt',
-        'gate-changed-s-A.txt',
-        'gate-changed-s-.txt',
-        'gate-changed-h-abc.txt',
-        'gate-changeds-a.txt',
-        'changed-s-a.txt',
-        's-a.json',
-        '',
-      ];
-
-      for (final scope in ResultScope.values) {
-        final path = GateReports.pathOf(scope: scope);
-        expect(GateReports.sessionNameIn(p.posix.basename(path)), isNull);
-      }
-      for (final other in others) {
-        expect(GateReports.sessionNameIn(other), isNull, reason: other);
-      }
     });
   });
 
@@ -187,17 +101,12 @@ void main() {
     test('puts it at its path under .dart_tool/assay/reports/ of the '
         'project, and writes nothing else', () {
       final root = _temporaryRoot();
-      final path = GateReports.pathOf(
-        scope: ResultScope.changed,
-        session: 'session-1',
-      );
+      final path = GateReports.pathOf(scope: ResultScope.changed);
       final outcome = decided(path);
 
       GateReports(root).write(outcome);
 
-      expect(_filesBelow(root), [
-        '.dart_tool/assay/reports/gate-changed-s-session-1.txt',
-      ]);
+      expect(_filesBelow(root), ['.dart_tool/assay/reports/gate-changed.txt']);
       expect(
         File(p.join(root, p.joinAll(p.posix.split(path)))).readAsStringSync(),
         outcome.fullReport,
@@ -241,7 +150,7 @@ void main() {
         'report.txt',
         'lib/a.dart',
         '.dart_tool/assay/reports/../../../lib/a.dart',
-        '.dart_tool/assay/sessions/s-session-1.json',
+        '.dart_tool/assay/mark.json',
         p.join(root, 'report.txt'),
       ]) {
         expect(

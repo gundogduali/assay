@@ -7,24 +7,24 @@ import 'package:assay_cli/src/changes/git_base_files.dart';
 import 'package:assay_cli/src/changes/git_differences.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/changes/standing_ignores.dart';
-import 'package:assay_cli/src/mark/session_base.dart';
+import 'package:assay_cli/src/mark/change_base.dart';
 import 'package:path/path.dart' as p;
 
 /// The changed files of a project that is in a git repository, with what
 /// they looked like before.
 ///
-/// The change under judgement is what differs between the session base and
+/// The change under judgement is what differs between the change base and
 /// the working tree, whether it is committed, staged or neither, together
 /// with the untracked files that git does not ignore. A file differs by its
 /// content: one that was written again as it was, or that only became
 /// executable, is not a changed file.
 ///
-/// What was hidden from git since the session was first observed is part
-/// of the change all the same. A file whose entry of the index is marked
+/// What was hidden from git since the mark was taken is part of the
+/// change all the same. A file whose entry of the index is marked
 /// so that git does not look at it is compared by its content, see
 /// [GitDifferences]. And a Dart file that an ignore file hides is a
-/// changed file unless it was ignored already when the session was first
-/// observed, see [StandingIgnores].
+/// changed file unless it was ignored already when the mark was taken, see
+/// [StandingIgnores].
 ///
 /// A repository below the project that is separate from the one the
 /// project is in, a submodule or a nested repository, is left out: no file
@@ -36,7 +36,7 @@ import 'package:path/path.dart' as p;
 /// below the project.
 ///
 /// A source is the source of one judgement. It asks git once what differs
-/// from the session base, the first time it is asked for the changed files
+/// from the change base, the first time it is asked for the changed files
 /// or for those the change took away, and gives both from that answer;
 /// what changes in the working tree afterwards is for the source of the
 /// next judgement to find.
@@ -44,17 +44,15 @@ final class GitChangedFiles implements ChangedFilesSource {
   GitChangedFiles._(this._git, this._projectRoot, this.base, [this._standing]);
 
   /// The source for the project at the directory [projectRoot], or `null`
-  /// when git has nothing to say about the project and the caller falls
-  /// back to the session ledger.
+  /// when git has nothing to say about the project.
   ///
-  /// [base] is the session base of the session whose change is judged.
-  /// Without one it is the commit that is checked out now, which is what a
-  /// judgement outside a session compares with, and what a session takes
-  /// for its session base when it is first observed.
+  /// [base] is the change base of the change that is judged: the commit of
+  /// a mark, or a commit given by name. Without one it is the commit that
+  /// is checked out now, which is what a judgement since nothing else
+  /// compares with, and what a mark takes for its change base.
   ///
-  /// [standing] says which Dart files git ignored when that session was
-  /// first observed. Without it no file that git ignores is a changed
-  /// file.
+  /// [standing] says which Dart files git ignored when the mark was taken.
+  /// Without it no file that git ignores is a changed file.
   ///
   /// There is no source when [projectRoot] is not in the working tree of a
   /// repository, when git cannot be run, and when the repository the
@@ -64,7 +62,7 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// it does for a program that git itself starts.
   static GitChangedFiles? of(
     String projectRoot, {
-    SessionBase? base,
+    ChangeBase? base,
     GitProgram git = const GitProgram(),
     StandingIgnores? standing,
   }) {
@@ -112,14 +110,14 @@ final class GitChangedFiles implements ChangedFilesSource {
       [final name] => GitChangedFiles._(
         current._git,
         projectRoot,
-        SessionBase.commit(name),
+        ChangeBase.commit(name),
       ),
       _ => null,
     };
   }
 
-  /// The commit that is checked out, as a session base.
-  static SessionBase _currentCommit(Git git) {
+  /// The commit that is checked out, as a change base.
+  static ChangeBase _currentCommit(Git git) {
     final commit = git.linesIfDone([
       'rev-parse',
       '--verify',
@@ -127,8 +125,8 @@ final class GitChangedFiles implements ChangedFilesSource {
       'HEAD^{commit}',
     ]);
     return switch (commit) {
-      [final name] => SessionBase.commit(name),
-      _ => const SessionBase.noCommit(),
+      [final name] => ChangeBase.commit(name),
+      _ => const ChangeBase.noCommit(),
     };
   }
 
@@ -136,8 +134,8 @@ final class GitChangedFiles implements ChangedFilesSource {
 
   final String _projectRoot;
 
-  /// The session base the working tree is compared with.
-  final SessionBase base;
+  /// The change base the working tree is compared with.
+  final ChangeBase base;
 
   final StandingIgnores? _standing;
 
@@ -167,15 +165,15 @@ final class GitChangedFiles implements ChangedFilesSource {
   ///
   /// A submodule is an entry of the index that stands for a repository. It
   /// holds a change when its working tree differs from the commit of it
-  /// that the session base holds: a file that was edited, added or
-  /// deleted in it, committed there or not. One that the session base does
+  /// that the change base holds: a file that was edited, added or
+  /// deleted in it, committed there or not. One that the change base does
   /// not hold was added since, and holds a change with every file in it.
   ///
   /// A nested repository is a directory with a repository of its own that
   /// the outer one does not track, and that git leaves out when it lists
-  /// the untracked files. There is no session base for it, so it holds a
+  /// the untracked files. There is no change base for it, so it holds a
   /// change when its working tree differs from the commit that is checked
-  /// out in it: a commit made inside it during the session is not seen.
+  /// out in it: a commit made inside it during the change is not seen.
   ///
   /// Each is asked as the project itself is, with the same commands, which
   /// only read. A repository that does not answer is taken to hold a
@@ -189,7 +187,7 @@ final class GitChangedFiles implements ChangedFilesSource {
       if (entry.substring(0, tab).split(' ').first != _repositoryMode) continue;
       final path = entry.substring(tab + 1);
       final before = commit == null ? null : _repositoryAt(path, commit);
-      if (_holdsChanges(path, since: before ?? const SessionBase.noCommit())) {
+      if (_holdsChanges(path, since: before ?? const ChangeBase.noCommit())) {
         found.add(path);
       }
     }
@@ -203,8 +201,8 @@ final class GitChangedFiles implements ChangedFilesSource {
   }
 
   /// The commit of the submodule at [path] that [commit] holds, as a
-  /// session base, or `null` when [commit] holds no submodule there.
-  SessionBase? _repositoryAt(String path, String commit) {
+  /// change base, or `null` when [commit] holds no submodule there.
+  ChangeBase? _repositoryAt(String path, String commit) {
     final entries = _git.records([
       '--literal-pathspecs',
       'ls-tree',
@@ -218,7 +216,7 @@ final class GitChangedFiles implements ChangedFilesSource {
           .substring(0, entry.indexOf('\t'))
           .split(' ');
       final isThePath = entry.substring(entry.indexOf('\t') + 1) == path;
-      if (isThePath && mode == _repositoryMode) return SessionBase.commit(name);
+      if (isThePath && mode == _repositoryMode) return ChangeBase.commit(name);
     }
     return null;
   }
@@ -228,7 +226,7 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// without it since the commit that is checked out there. There is none
   /// where [path] is no root of a working tree: a submodule that is not
   /// checked out is an empty directory.
-  bool _holdsChanges(String path, {SessionBase? since}) {
+  bool _holdsChanges(String path, {ChangeBase? since}) {
     final directory = p.joinAll([_projectRoot, ...p.posix.split(path)]);
     final git = _git.inDirectory(directory);
     final place = git.linesIfDone([
@@ -258,9 +256,9 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// The mode git keeps for an entry that stands for another repository.
   static const _repositoryMode = '160000';
 
-  /// The paths that differ between the session base and the working tree:
+  /// The paths that differ between the change base and the working tree:
   /// those git names as there, with the Dart files that an ignore file
-  /// hides since the session was first observed, and those git names as
+  /// hides since the mark was taken, and those git names as
   /// gone.
   ({Set<String> present, Set<String> gone}) _changedPaths() {
     final commit = base.commit;
@@ -300,39 +298,39 @@ final class GitChangedFiles implements ChangedFilesSource {
 
   /// The Dart files of the project that git ignores now, of which
   /// [isSource] says that they are source of the project, and without it
-  /// every one: see [ignoredDartFilesOf]. It is what a session keeps of the
-  /// moment it is first observed.
+  /// every one: see [ignoredDartFilesOf]. It is what a mark keeps of the
+  /// moment it is taken.
   ///
   /// Throws a [GitFailure] when git does not say.
   List<String> ignoredDartFiles({bool Function(String file)? isSource}) =>
       ignoredDartFilesOf(_git, isSource: isSource);
 
-  /// What the file at [file] held at the session base, and none for a file
+  /// What the file at [file] held at the change base, and none for a file
   /// that did not exist there.
   @override
   BeforeState beforeStateOf(String file) =>
       _atTheBase.textOf(pathInsideProject(file)) ?? const NoBeforeState();
 
-  /// What the session base holds, at a path relative to the project root.
+  /// What the change base holds, at a path relative to the project root.
   late final GitBaseFiles _atTheBase = GitBaseFiles(_git, base);
 
-  /// The baseline file at the session base, and none where there was no
+  /// The baseline file at the change base, and none where there was no
   /// baseline file.
   @override
   BeforeState baselineBefore() => beforeStateOf(Baseline.fileName);
 
-  /// What the options file held at the session base where the repository
+  /// What the options file held at the change base where the repository
   /// holds it: a file of the project, or one above the project and inside
   /// the repository, such as the options file of the whole repository
   /// that a project below its root includes.
   ///
-  /// A file above the project that the session base does not hold is not
+  /// A file above the project that the change base does not hold is not
   /// known, like a file outside the repository and an address that is of
   /// no file: git has nothing to say of a file it does not track there,
   /// and the file is then taken as it is now.
   ///
-  /// An options file is text in UTF-8 or it cannot be read, at the session
-  /// base as now: where the session base holds a file there that is no
+  /// An options file is text in UTF-8 or it cannot be read, at the change
+  /// base as now: where the change base holds a file there that is no
   /// such text, or a directory of that name, it could not be read.
   @override
   BeforeState optionsFileBefore(Uri address, {required String? file}) {

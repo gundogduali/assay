@@ -206,7 +206,7 @@ final class ChangeUnderJudgement {
   /// there was no such file. A file of which [source] holds nothing is
   /// given as it is now. So it is for a file outside the repository where
   /// the changed files come from git, such as the preset of a package,
-  /// and for every file of a session that has no configuration mark.
+  /// and for every file of a mark that has no configuration mark.
   ///
   /// It is `null` where the root options file was there before the change
   /// and could not be read, such as one that is not text in UTF-8.
@@ -254,7 +254,7 @@ final class ChangeUnderJudgement {
   /// of them are judged and not judged.
   ///
   /// The counts are those of [result], under the names the first line of
-  /// its report and the message of the gate use: a changed file is one the
+  /// its report uses: a changed file is one the
   /// gate keeps, a Dart file that the configuration does not exclude, and
   /// it is judged, or not judged because it does not compile or could not
   /// be judged. What else the change holds is named after them, each file

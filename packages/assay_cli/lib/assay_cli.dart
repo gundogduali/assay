@@ -1,18 +1,13 @@
 /// The command-line host of assay: its own engine, the result it builds, the
 /// reporters, the baseline and the commands, with the two merges by which
 /// `init` sets a project up; and for the gate the second engine, the
-/// decision with its message, the per-session store with the moment a
-/// session was first observed, the changed files from git, the session
-/// ledger with the command that records in it and the changed files it
-/// gives, the new suppressions of a change, and the run that ties them
+/// decision, the mark of a project, the changed files from git or from a
+/// list, the new suppressions of a change, and the run that ties them
 /// together; the fixes that `fix` finds, applies and writes; the
 /// cross-file checks with the one pass over the project they share; and
 /// the asset checks with the asset inventory they share.
 library;
 
-export 'src/agent_adapters/agent_adapter.dart';
-export 'src/agent_adapters/agents.dart';
-export 'src/agent_adapters/claude_code_adapter.dart';
 export 'src/assets/asset_analysis.dart';
 export 'src/assets/asset_checks.dart';
 export 'src/assets/asset_inventory.dart';
@@ -32,7 +27,6 @@ export 'src/changes/configuration_changes.dart';
 export 'src/changes/git_changed_files.dart';
 export 'src/changes/git_differences.dart';
 export 'src/changes/git_program.dart';
-export 'src/changes/ledger_changed_files.dart';
 export 'src/changes/new_suppressions.dart';
 export 'src/changes/placed_suppression.dart';
 export 'src/changes/standing_ignores.dart';
@@ -56,29 +50,21 @@ export 'src/fix/fix_hunks.dart';
 export 'src/fix/fix_plan.dart';
 export 'src/fix/fix_writing.dart';
 export 'src/fix/fixed_text.dart';
-export 'src/gate/blocked_state.dart';
 export 'src/gate/both_engines.dart';
-export 'src/gate/delivered_record.dart';
 export 'src/gate/gate.dart';
 export 'src/gate/gate_decision.dart';
 export 'src/gate/gate_input.dart';
 export 'src/gate/gate_reports.dart';
 export 'src/gate/gate_run.dart';
-export 'src/gate/person_notice.dart';
-export 'src/gate/told_record.dart';
-export 'src/init/claude_code_hooks.dart';
 export 'src/init/preset_adoption.dart';
-export 'src/ledger/file_touch.dart';
-export 'src/ledger/ledger_record.dart';
-export 'src/ledger/session_ledger.dart';
 export 'src/mark/baseline_mark.dart';
+export 'src/mark/change_base.dart';
 export 'src/mark/configuration_mark.dart';
 export 'src/mark/cross_file_mark.dart';
 export 'src/mark/ignored_files.dart';
 export 'src/mark/mark_entries.dart';
 export 'src/mark/mark_file.dart';
 export 'src/mark/project_mark.dart';
-export 'src/mark/session_base.dart';
 export 'src/metrics/metric_collection.dart';
 export 'src/printable.dart';
 export 'src/project/project.dart';
@@ -108,8 +94,4 @@ export 'src/second_engine/process_tree.dart';
 export 'src/second_engine/program_runner.dart';
 export 'src/second_engine/second_engine.dart';
 export 'src/second_engine/second_engine_outcome.dart';
-export 'src/session/hook_log.dart';
-export 'src/session/housekeeping.dart';
-export 'src/session/session_observation.dart';
-export 'src/session/session_store.dart';
 export 'src/version.dart';

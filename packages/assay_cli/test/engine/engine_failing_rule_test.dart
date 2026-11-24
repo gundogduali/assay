@@ -7,12 +7,12 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
-import '../support/configuration_marks.dart';
 import '../support/gate_runs.dart';
+import '../support/json_values.dart';
+import '../support/listed_change.dart';
 import '../support/memory_project.dart';
 import '../support/temporary_project.dart';
 import '../support/test_rules.dart';
-import '../support/throwaway_repository.dart';
 
 /// What makes [_FailsOnMarkedFiles] fail on a file: a comment that holds
 /// it.
@@ -146,26 +146,13 @@ void main() {
         ...presetPackageWith(_rules),
         ..._files,
       });
-      observe(root);
-      recordFileTouch(
-        projectRoot: root,
-        touch: const FileTouch(
-          session: 'abc123',
-          file: 'lib/failing.dart',
-          change: FileWritten(existedBefore: true),
-        ),
-        means: ObservationMeans(
-          configurationMark: markOf(root),
-          now: () => theDayOfTheGate,
-          git: hermeticGit,
-        ),
-      );
+      await startChange(root, setup: RunSetup(rules: _rules));
+      touched(root, 'lib/failing.dart');
 
       final run = await runGate(root, [
         '--scope',
         'changed',
-        '--session',
-        'abc123',
+        ...changeOptions(root),
         '--reporter',
         'json',
       ], setup: RunSetup(rules: _rules));
@@ -175,12 +162,11 @@ void main() {
       expect(run.result, containsPair('failedBecause', ['compile_error']));
       expect(filesOf(run.result), ['lib/failing.dart not_judged changed']);
       expect(
-        messageOf(run.result).text,
+        [
+          for (final error in jsonObjects(run.result?['compileErrors']))
+            error['message'],
+        ].join('\n'),
         allOf(
-          startsWith(
-            'assay gate: FAIL - scope: changed files - 0 blocking, 0 advisory, '
-            '1 file not judged, 1 changed file\n',
-          ),
           contains(
             'the rule `breaks` failed while it judged the file, with `Bad '
             'state: The rule broke.`',

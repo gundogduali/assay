@@ -48,7 +48,7 @@ void main() {
     test('is not the route of a global activation, nor its fallback', () {
       for (final text in [
         'dart pub global activate assay_cli',
-        'dart pub global run assay_cli:assay gate --agent claude-code',
+        'dart pub global run assay_cli:assay gate --scope changed',
         'assay check',
       ]) {
         expect(placesOf(oldInstallRoutePattern, 'a.md', text), isEmpty);

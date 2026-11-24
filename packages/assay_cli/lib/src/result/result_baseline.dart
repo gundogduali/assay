@@ -23,7 +23,7 @@ final class BaselineGrowthRecord {
 }
 
 /// One entry of the baseline that is there now and was not there before:
-/// before the change under judgement at turn end, and in the project
+/// before the change under judgement on a change, and in the project
 /// judgement at the commit before the one that is checked out.
 @immutable
 final class BaselineGrowthEntry {

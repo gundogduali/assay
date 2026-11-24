@@ -11,7 +11,7 @@ import 'violations.dart';
 const reportPath = '.dart_tool/assay/reports/gate-changed.txt';
 
 /// The parts of an input of a gate decision built by hand: what is not
-/// given is empty, and the judgement is the one at turn end.
+/// given is empty, and the judgement is the one of a change.
 final class InputParts {
   /// Creates the parts of an input.
   const InputParts({
@@ -28,7 +28,6 @@ final class InputParts {
     this.wholeProject,
     this.configurationErrors = const [],
     this.packagesNotFetched = false,
-    this.delivered,
     this.standing,
   });
 
@@ -59,10 +58,7 @@ final class InputParts {
   final List<ResultConfigurationError> configurationErrors;
   final bool packagesNotFetched;
 
-  /// What earlier gate runs of the session delivered.
-  final DeliveredRecord? delivered;
-
-  /// The cross-file mark of the session.
+  /// The cross-file mark the change is judged against.
   final CrossFileMark? standing;
 
   /// The input of a gate decision with these parts, and nothing else.
@@ -84,7 +80,6 @@ final class InputParts {
     wholeProject: wholeProject ?? WholeProjectResults.none,
     configurationErrors: configurationErrors,
     packagesNotFetched: packagesNotFetched,
-    delivered: delivered ?? DeliveredRecord.empty,
     standing: standing,
     reportPath: reportPath,
   );
