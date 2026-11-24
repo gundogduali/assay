@@ -51,7 +51,11 @@ final class AssayNotStartable extends AssayCheck {
 ///
 /// A program that ends with another exit code than 0 or writes no such
 /// object does not say which schemas it writes, as a version of assay
-/// before `version --json` does not, and cannot be used.
+/// before `version --json` does not, and cannot be used. The object is
+/// the last line of what the program writes: an assay that was activated
+/// from a path is started through `dart pub global run`, which writes at
+/// every start that it resolved the packages, on standard output, before
+/// the program writes anything.
 ///
 /// Throws an [AssayRunEnded] where the plugin is asked to end while the
 /// program runs, so that nothing is concluded of a check that did not
@@ -78,9 +82,10 @@ Future<AssayCheck> checkAssay(List<String> command) async {
 }
 
 AssayCheck _checked(List<String> command, String said, String shown) {
+  final lines = const LineSplitter().convert(said.trim());
   Object? json;
   try {
-    json = jsonDecode(said);
+    json = jsonDecode(lines.lastOrNull ?? '');
   } on FormatException {
     json = null;
   }

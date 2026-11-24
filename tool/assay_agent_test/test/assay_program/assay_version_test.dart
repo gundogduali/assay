@@ -88,6 +88,24 @@ void main() {
       );
     });
 
+    test('takes the object on the last line where lines come before it, as '
+        'from `dart pub global run`, which starts an assay activated from '
+        'a path and says first that it resolved the packages', () async {
+      final program = _program(
+        "echo 'Resolving dependencies...'\n"
+        "echo 'No dependencies would change in `../workspace`.'\n"
+        'echo \'{"version":"1.2.3","resultSchemas":["assay.result/2"],'
+        '"markSchemas":[]}\'',
+      );
+
+      final check = await checkAssay([program]);
+
+      expect(
+        check,
+        isA<UsableAssay>().having((it) => it.version, 'version', '1.2.3'),
+      );
+    });
+
     test('says that a program that cannot be started could not be', () async {
       final check = await checkAssay([
         joinPath([temporaryDirectory(), 'missing']),
