@@ -1,9 +1,11 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
+import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/gate/whole_project_pass.dart';
 import 'package:assay_cli/src/mark/configuration_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
+import 'package:assay_cli/src/session/session_store.dart';
 import 'package:meta/meta.dart';
 
 /// A session whose change the gate judges: its identifier, and what the
@@ -31,6 +33,42 @@ final class ObservedSession {
     now: now,
     git: git,
   );
+
+  /// The session of [project] whose change is judged, with the moment it
+  /// was first observed: [session], or without one the most recently
+  /// observed session; `null` when there is none.
+  ///
+  /// The turn-end hook of an agent, [toAgent], observes the session here as
+  /// the other hooks do, with the [means] it gives. A run by hand starts
+  /// none.
+  ///
+  /// Throws an [UnknownSession] when a run by hand is given a [session]
+  /// that was never observed.
+  static Future<ObservedSession?> judgedIn(
+    Project project,
+    String? session, {
+    required bool toAgent,
+    required ObservationMeans Function() means,
+  }) async {
+    final judged = session ?? mostRecentlyObservedSession(project.root);
+    if (judged == null) return null;
+    final observation = toAgent
+        ? await observeSessionWithCrossFileMark(
+            projectRoot: project.root,
+            session: judged,
+            by: SessionObserver.turnEnd,
+            means: means(),
+          )
+        // A run by hand starts no session: one that it named and that no
+        // hook has observed would be a session with no change in it, which
+        // passes, and would be the most recently observed one from then on.
+        : SessionObservation.of(SessionStore(project.root).read(judged)) ??
+              (throw UnknownSession(
+                judged,
+                known: knownSessions(project.root),
+              ));
+    return ObservedSession(judged, observation);
+  }
 
   /// The identifier the agent gives the session.
   final String id;

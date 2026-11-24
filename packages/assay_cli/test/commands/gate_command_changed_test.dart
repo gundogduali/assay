@@ -442,8 +442,9 @@ void main() {
         startsWith(
           '`gate --scope changed` has no change to judge: the project is in '
           'no git repository, and no session of an agent was observed in '
-          'it. Name the session with `--session`, or run `assay gate` to '
-          'judge the whole project. ',
+          'it. Name the session with `--session`, judge the change since a '
+          'mark or a commit with `--since` or `--base`, or run `assay gate` '
+          'to judge the whole project. ',
         ),
       );
       expect(run.err, contains('Usage: assay gate [arguments]'));

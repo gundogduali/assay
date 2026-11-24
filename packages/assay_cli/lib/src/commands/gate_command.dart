@@ -2,6 +2,7 @@ import 'package:args/args.dart';
 import 'package:assay_cli/src/agent_adapters/agent_adapter.dart';
 import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
+import 'package:assay_cli/src/commands/change_since_options.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/gate/gate.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
@@ -24,6 +25,12 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// one `--session` names, and else the most recently observed one. A run
 /// by hand starts no session: only the hooks of an agent do, so a session
 /// that `--session` names and that is not known is a usage error.
+///
+/// With `--since <mark file>` or `--base <commit>` in place of a session,
+/// `--scope changed` judges the change since a mark that `assay mark`
+/// wrote, or since a commit: by hand, in CI, or by whatever keeps a mark
+/// of its own. Neither goes with a session, with the other, or with
+/// `--agent`.
 ///
 /// It exits with 0 when the gate passes and with 1 when it fails; with 2 on
 /// a configuration error, where its result still says that the gate failed,
@@ -77,6 +84,7 @@ final class GateCommand extends AssayCommand {
         valueHelp: 'agent',
         allowed: agentAdapters.keys,
       );
+    ChangeSinceOptions.addTo(argParser);
     addReporterOption();
   }
 
@@ -107,10 +115,16 @@ final class GateCommand extends AssayCommand {
     final session = _sessionOf(arguments, atTurnEnd: atTurnEnd);
 
     return _inProject((project, gate) async {
+      final since = ChangeSinceOptions.of(
+        arguments,
+        project,
+        git: environment.git,
+        usage: usageException,
+      );
       final GateRun run;
       try {
         run = atTurnEnd
-            ? await gate.judgeChanges(project, session: session)
+            ? await gate.judgeChanges(project, session: session, since: since)
             : await gate.judgeProject(project);
       } on UnknownSession catch (exception) {
         usageException(
@@ -119,16 +133,20 @@ final class GateCommand extends AssayCommand {
           'one when it is given none.',
         );
       } on NoChangeToJudge catch (exception) {
-        usageException(
-          '`$name --$_scopeOption ${ResultScope.changed.key}` has no change '
-          'to judge: ${exception.why}. Name the session with '
-          '`--$_sessionOption`, or run `${runner?.executableName} $name` to '
-          'judge the whole project.',
-        );
+        usageException(_noChange(exception));
       }
       return _answer(run, targets, project);
     });
   }
+
+  /// What a person is told who runs the judgement of the changed files
+  /// where [exception] says that nothing says what the change is.
+  String _noChange(NoChangeToJudge exception) =>
+      '`$name --$_scopeOption ${ResultScope.changed.key}` has no change to '
+      'judge: ${exception.why}. Name the session with `--$_sessionOption`, '
+      'judge the change since a mark or a commit with '
+      '`--${ChangeSinceOptions.since}` or `--${ChangeSinceOptions.base}`, or '
+      'run `${runner?.executableName} $name` to judge the whole project.';
 
   /// The session that [arguments] name, or `null` when they name none. It
   /// is a usage error to name one for the project judgement, and to name
@@ -245,6 +263,12 @@ final class GateCommand extends AssayCommand {
       usageException(
         '`--$agentOption` judges the changed files of a session, and was '
         'given `--$_scopeOption $scope`.',
+      );
+    }
+    if (ChangeSinceOptions.givenIn(arguments) case [final given, ...]) {
+      usageException(
+        '`--$agentOption` takes the change from the session of the hook '
+        'input, and was given `$given` as well.',
       );
     }
     const reporter = AssayCommand.reporterOption;
