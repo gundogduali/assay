@@ -1,5 +1,7 @@
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rules/accessor_reads_other_field.dart';
+import 'package:assay/src/rules/always_returns_null.dart';
+import 'package:assay/src/rules/always_returns_same_constant.dart';
 import 'package:assay/src/rules/ambiguous_if_null_grouping.dart';
 import 'package:assay/src/rules/assignment_as_condition.dart';
 import 'package:assay/src/rules/async_callback_to_void_parameter.dart';
@@ -16,19 +18,24 @@ import 'package:assay/src/rules/catch_all_case_on_closed_type.dart';
 import 'package:assay/src/rules/collection_identity_comparison.dart';
 import 'package:assay/src/rules/complete_error_without_stack_trace.dart';
 import 'package:assay/src/rules/constant_condition.dart';
+import 'package:assay/src/rules/constant_index_in_indexed_loop.dart';
 import 'package:assay/src/rules/default_to_string.dart';
 import 'package:assay/src/rules/dispose_owned_resources.dart';
 import 'package:assay/src/rules/duplicate_cascade_assignment.dart';
 import 'package:assay/src/rules/duplicate_map_key.dart';
 import 'package:assay/src/rules/duplicate_pattern_alternative.dart';
+import 'package:assay/src/rules/empty_block.dart';
 import 'package:assay/src/rules/enum_value_by_index.dart';
 import 'package:assay/src/rules/flexible_outside_flex.dart';
+import 'package:assay/src/rules/for_loop_updates_wrong_variable.dart';
 import 'package:assay/src/rules/gesture_detector_without_handler.dart';
 import 'package:assay/src/rules/identical_operands.dart';
 import 'package:assay/src/rules/impossible_type_test_rule.dart';
 import 'package:assay/src/rules/json_cast_to_typed_collection.dart';
 import 'package:assay/src/rules/lifecycle_super_call_order.dart';
 import 'package:assay/src/rules/listener_never_removed.dart';
+import 'package:assay/src/rules/loop_exits_on_first_pass.dart';
+import 'package:assay/src/rules/loop_over_known_empty.dart';
 import 'package:assay/src/rules/max_cyclomatic_complexity.dart';
 import 'package:assay/src/rules/max_file_length.dart';
 import 'package:assay/src/rules/max_function_length.dart';
@@ -36,6 +43,7 @@ import 'package:assay/src/rules/max_nesting_depth.dart';
 import 'package:assay/src/rules/max_parameters.dart';
 import 'package:assay/src/rules/max_widget_nesting.dart';
 import 'package:assay/src/rules/media_query_of_for_one_property.dart';
+import 'package:assay/src/rules/missing_throw.dart';
 import 'package:assay/src/rules/nested_future.dart';
 import 'package:assay/src/rules/no_commented_out_code.dart';
 import 'package:assay/src/rules/no_equal_branches.dart';
@@ -46,6 +54,7 @@ import 'package:assay/src/rules/no_trivial_assertion.dart';
 import 'package:assay/src/rules/null_into_non_nullable_future.dart';
 import 'package:assay/src/rules/nullable_to_string.dart';
 import 'package:assay/src/rules/opacity_around_image.dart';
+import 'package:assay/src/rules/overwritten_before_read.dart';
 import 'package:assay/src/rules/recursive_to_string.dart';
 import 'package:assay/src/rules/render_object_setter_without_equality_check.dart';
 import 'package:assay/src/rules/return_unawaited_in_try.dart';
@@ -92,6 +101,8 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   JsonCastToTypedCollection(),
   RecursiveToString(),
   ReturnUnawaitedInTry(),
+  ForLoopUpdatesWrongVariable(),
+  MissingThrow(),
   AvoidLate(),
   NoCommentedOutCode(),
   AvoidUnusedParameters(),
@@ -116,6 +127,8 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   TearOffInString(),
   DefaultToString(),
   ThrownObjectWithoutToString(),
+  LoopExitsOnFirstPass(),
+  OverwrittenBeforeRead(),
   AmbiguousIfNullGrouping(),
   CatchAllCaseOnClosedType(),
   UnusedTypeParameter(),
@@ -123,6 +136,11 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   NullableToString(),
   NestedFuture(),
   AsyncCallbackToVoidParameter(),
+  AlwaysReturnsNull(),
+  AlwaysReturnsSameConstant(),
+  LoopOverKnownEmpty(),
+  ConstantIndexInIndexedLoop(),
+  EmptyBlock(),
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),

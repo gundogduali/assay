@@ -26,6 +26,8 @@ plugins:
       json_cast_to_typed_collection: true
       recursive_to_string: true
       return_unawaited_in_try: true
+      for_loop_updates_wrong_variable: true
+      missing_throw: true
       avoid_late: true
       no_commented_out_code: true
       avoid_unused_parameters: true
@@ -50,6 +52,8 @@ plugins:
       tear_off_in_string: true
       default_to_string: true
       thrown_object_without_to_string: true
+      loop_exits_on_first_pass: true
+      overwritten_before_read: true
       ambiguous_if_null_grouping: true
       catch_all_case_on_closed_type: true
       unused_type_parameter: true
@@ -57,6 +61,11 @@ plugins:
       nullable_to_string: true
       nested_future: true
       async_callback_to_void_parameter: true
+      always_returns_null: true
+      always_returns_same_constant: true
+      loop_over_known_empty: true
+      constant_index_in_indexed_loop: true
+      empty_block: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true

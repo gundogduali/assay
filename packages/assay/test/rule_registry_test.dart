@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 64 rules of assay, each with its tier, the kind of '
+    test('lists the 73 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -86,6 +86,13 @@ void main() {
             RuleScope.dart,
             Preset.recommended,
           ),
+          (
+            'for_loop_updates_wrong_variable',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          ('missing_throw', Tier.blocking, RuleScope.dart, Preset.recommended),
           ('avoid_late', Tier.advisory, RuleScope.dart, Preset.recommended),
           (
             'no_commented_out_code',
@@ -221,6 +228,18 @@ void main() {
             Preset.recommended,
           ),
           (
+            'loop_exits_on_first_pass',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'overwritten_before_read',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
             'ambiguous_if_null_grouping',
             Tier.advisory,
             RuleScope.dart,
@@ -252,6 +271,26 @@ void main() {
             RuleScope.dart,
             Preset.strict,
           ),
+          ('always_returns_null', Tier.advisory, RuleScope.dart, Preset.strict),
+          (
+            'always_returns_same_constant',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'loop_over_known_empty',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'constant_index_in_indexed_loop',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          ('empty_block', Tier.advisory, RuleScope.dart, Preset.strict),
           (
             'setstate_after_await',
             Tier.blocking,
@@ -364,16 +403,16 @@ void main() {
       );
     });
 
-    test('holds 46 rules for any Dart code and 18 for code that uses '
-        'Flutter, 21 of them blocking and 43 advisory', () {
+    test('holds 55 rules for any Dart code and 18 for code that uses '
+        'Flutter, 23 of them blocking and 50 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(64));
-      expect(count((rule) => rule.scope == RuleScope.dart), 46);
+      expect(ruleRegistry.rules, hasLength(73));
+      expect(count((rule) => rule.scope == RuleScope.dart), 55);
       expect(count((rule) => rule.scope == RuleScope.flutter), 18);
-      expect(count((rule) => rule.tier == Tier.blocking), 21);
-      expect(count((rule) => rule.tier == Tier.advisory), 43);
+      expect(count((rule) => rule.tier == Tier.blocking), 23);
+      expect(count((rule) => rule.tier == Tier.advisory), 50);
     });
 
     test('gives a limit rule no limit of its own: each of the six has the '

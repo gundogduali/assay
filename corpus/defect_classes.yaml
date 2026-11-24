@@ -195,6 +195,33 @@ classes:
     A setter of a render object marks it to be laid out or painted again
     without asking whether the value changed, so each rebuild costs that
     work.
+  endless_for_loop: >-
+    The update of a for loop changes none of the variables its condition
+    tests, so the loop never ends.
+  dropped_error: >-
+    An error or an exception is created and dropped where it was meant
+    to be thrown, so the code goes on as if nothing were wrong.
+  single_pass_loop: >-
+    A loop leaves its body on every pass, so it runs once at most where
+    it reads as running for each element.
+  lost_write: >-
+    A value given to a local variable is replaced before anything reads
+    it, so the value is lost.
+  null_only_result: >-
+    A function whose type may be null returns null on every way out, so
+    its callers test for a value that never comes.
+  constant_result: >-
+    Every branch of a function returns the same literal, so its
+    conditions decide nothing.
+  loop_over_empty: >-
+    A loop runs over a collection that the condition around it has just
+    found empty, so it never runs.
+  constant_loop_index: >-
+    An indexed loop reads the collection it counts through at a constant
+    index, so every pass reads the same element.
+  idle_block: >-
+    A block of a statement holds nothing, so the code meant for it is
+    missing or the statement does nothing.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -263,3 +290,12 @@ rules:
   opacity_around_image: [opacity_layer_around_image]
   stateful_widget_without_state: [stateless_state]
   render_object_setter_without_equality_check: [unconditional_render_mark]
+  for_loop_updates_wrong_variable: [endless_for_loop]
+  missing_throw: [dropped_error]
+  loop_exits_on_first_pass: [single_pass_loop]
+  overwritten_before_read: [lost_write]
+  always_returns_null: [null_only_result]
+  always_returns_same_constant: [constant_result]
+  loop_over_known_empty: [loop_over_empty]
+  constant_index_in_indexed_loop: [constant_loop_index]
+  empty_block: [idle_block]

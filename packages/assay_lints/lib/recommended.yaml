@@ -1,6 +1,6 @@
 # The recommended preset of assay: every rule of assay, the blocking and the
-# advisory ones, but the eight that wait in strict, with moderate limits, and
-# 109 lints of the Dart SDK, six of them raised to warnings.
+# advisory ones, but the thirteen that wait in strict, with moderate limits,
+# and 109 lints of the Dart SDK, six of them raised to warnings.
 #
 # A project adds `assay_lints` to its `dev_dependencies`, adopts the preset
 # with
@@ -38,6 +38,8 @@ plugins:
       json_cast_to_typed_collection: true
       recursive_to_string: true
       return_unawaited_in_try: true
+      for_loop_updates_wrong_variable: true
+      missing_throw: true
       avoid_late: true
       no_commented_out_code: true
       avoid_unused_parameters: true
@@ -62,6 +64,8 @@ plugins:
       tear_off_in_string: true
       default_to_string: true
       thrown_object_without_to_string: true
+      loop_exits_on_first_pass: true
+      overwritten_before_read: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true
