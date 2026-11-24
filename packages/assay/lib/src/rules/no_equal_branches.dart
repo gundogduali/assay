@@ -2,12 +2,12 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/syntactic_entity.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
-import 'package:analyzer/dart/element/element.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
+import 'package:assay/src/rules/same_code.dart';
 
 /// Reports each choice that decides nothing, because both ways through it
 /// are the same.
@@ -109,7 +109,7 @@ final class _EqualBranchCollector extends RecursiveAstVisitor<void> {
 
   @override
   void visitConditionalExpression(ConditionalExpression node) {
-    if (_sameCode(node.thenExpression, node.elseExpression)) {
+    if (sameCode(node.thenExpression, node.elseExpression)) {
       _places.add((first: node, last: node));
     }
     super.visitConditionalExpression(node);
@@ -135,7 +135,7 @@ final class _EqualBranchCollector extends RecursiveAstVisitor<void> {
     var from = links.length;
     while (from > 0 &&
         !links[from - 1].declaresVariable &&
-        _sameCode(links[from - 1].branch, lastElse)) {
+        sameCode(links[from - 1].branch, lastElse)) {
       from--;
     }
     if (from < links.length) {
@@ -146,110 +146,12 @@ final class _EqualBranchCollector extends RecursiveAstVisitor<void> {
     }
   }
 
-  static bool _sameCondition(_Link a, _Link b) => _sameTokensBetween(
+  static bool _sameCondition(_Link a, _Link b) => sameTokensBetween(
     a.conditionStart.beginToken,
     a.conditionEnd.endToken,
     b.conditionStart.beginToken,
     b.conditionEnd.endToken,
   );
-
-  /// Whether the branches [a] and [b] hold the same tokens, and mean the
-  /// same declarations by them.
-  static bool _sameCode(AstNode a, AstNode b) =>
-      _sameTokensBetween(a.beginToken, a.endToken, b.beginToken, b.endToken) &&
-      _Meanings.of(a).areThoseOf(_Meanings.of(b));
-
-  /// Whether the tokens from [firstA] to [lastA] are, one by one, the tokens
-  /// from [firstB] to [lastB]. Comments are no tokens of the stream and so
-  /// take no part.
-  static bool _sameTokensBetween(
-    Token firstA,
-    Token lastA,
-    Token firstB,
-    Token lastB,
-  ) {
-    Token? a = firstA;
-    Token? b = firstB;
-    while (a != null && b != null) {
-      if (a.type != b.type || a.lexeme != b.lexeme) return false;
-      final endOfA = identical(a, lastA);
-      final endOfB = identical(b, lastB);
-      if (endOfA || endOfB) return endOfA && endOfB;
-      a = a.next;
-      b = b.next;
-    }
-    return false;
-  }
-}
-
-/// What the names and the operators of one branch mean, in source order.
-///
-/// A name means the declaration it resolves to, with two exceptions that
-/// make two branches of the same tokens agree where they do the same. What a
-/// branch declares for itself, a variable, a parameter or a function, is
-/// meant by where in the branch it is declared. And a member that an object
-/// has is meant by its name: which declaration of it runs is decided by the
-/// object and not by the type the branch knows it under, so `toString()` on
-/// a variable is the same call whether the variable was tested to be an
-/// `int` or not. A member of an extension or of an extension type is chosen
-/// by that type, and is meant by its declaration.
-final class _Meanings extends UnifyingAstVisitor<void> {
-  _Meanings._(this._branch);
-
-  /// Reads what the names and the operators of [branch] mean.
-  factory _Meanings.of(AstNode branch) {
-    final meanings = _Meanings._(branch);
-    branch.accept(meanings);
-    return meanings;
-  }
-
-  final AstNode _branch;
-
-  final List<Object?> _meanings = [];
-
-  /// Whether these are the meanings of [other], a branch of the same tokens.
-  bool areThoseOf(_Meanings other) {
-    if (_meanings.length != other._meanings.length) return false;
-    for (var index = 0; index < _meanings.length; index++) {
-      if (_meanings[index] != other._meanings[index]) return false;
-    }
-    return true;
-  }
-
-  @override
-  void visitNode(AstNode node) {
-    if (node is SimpleIdentifier) {
-      _meanings.add(_meaningOf(node.element?.baseElement));
-    } else if (node is MethodReferenceExpression) {
-      _meanings.add(_meaningOf(node.element?.baseElement));
-    }
-    super.visitNode(node);
-  }
-
-  Object? _meaningOf(Element? element) {
-    final offset = element is LocalElement
-        ? element.firstFragment.nameOffset
-        : null;
-    if (offset != null && offset >= _branch.offset && offset < _branch.end) {
-      return offset - _branch.offset;
-    }
-    return _isChosenByTheObject(element) ? (member: element?.name) : element;
-  }
-
-  /// Whether [element] is a member that an object of a class, a mixin or an
-  /// enum has, so that the object decides which declaration of it runs.
-  static bool _isChosenByTheObject(Element? element) {
-    final isOfAnObject = switch (element) {
-      MethodElement(:final isStatic) ||
-      PropertyAccessorElement(:final isStatic) => !isStatic,
-      _ => false,
-    };
-    final holder = element?.enclosingElement;
-    return isOfAnObject &&
-        (holder is ClassElement ||
-            holder is MixinElement ||
-            holder is EnumElement);
-  }
 }
 
 /// One if/else-if chain: an `if`, the `if` that is its `else`, and so on, as
@@ -329,20 +231,6 @@ final class _Link {
   /// What is taken when the condition holds.
   final AstNode branch;
 
-  static bool _declaresVariable(CaseClause caseClause) {
-    final finder = _DeclaredVariableFinder();
-    caseClause.guardedPattern.pattern.accept(finder);
-    return finder.found;
-  }
-}
-
-/// Finds out whether a pattern declares a variable.
-final class _DeclaredVariableFinder extends RecursiveAstVisitor<void> {
-  /// Whether the pattern declares at least one variable.
-  bool found = false;
-
-  @override
-  void visitDeclaredVariablePattern(DeclaredVariablePattern node) {
-    found = true;
-  }
+  static bool _declaresVariable(CaseClause caseClause) =>
+      patternDeclaresVariable(caseClause.guardedPattern.pattern);
 }

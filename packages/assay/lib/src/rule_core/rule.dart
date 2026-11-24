@@ -1,4 +1,5 @@
 import 'package:analyzer/dart/ast/syntactic_entity.dart';
+import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/rule_core/documentation.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule_fix.dart';
@@ -29,6 +30,15 @@ abstract base class Rule {
 
   /// The kind of code the rule applies to.
   RuleScope get scope;
+
+  /// The first of the three presets that switches the rule on; each preset
+  /// after it switches it on as well.
+  ///
+  /// It is the first preset that holds a rule of the rule's [tier], unless
+  /// the rule says otherwise: a blocking rule whose false-positive rate is
+  /// not yet measured waits in `recommended`, and an advisory rule on a
+  /// matter of reading rather than of defects waits in `strict`.
+  Preset get lowestPreset => Preset.firstContaining(tier);
 
   /// What is wrong at a violation of the rule.
   String get message;

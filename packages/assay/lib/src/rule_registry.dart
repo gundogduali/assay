@@ -27,9 +27,11 @@ import 'package:assay/src/rules/test_requires_assertion.dart';
 /// assay's rules: the one place that lists them.
 ///
 /// Both hosts and the callers of the configuration reader take their rules
-/// from here. A preset's rule map is checked against it: `core` switches on
-/// exactly the blocking rules listed here, and `recommended` and `strict`
-/// switch on every rule.
+/// from here. A preset's rule map is checked against it: each preset
+/// switches on exactly the rules listed here whose lowest preset it is or
+/// comes after: `core` the blocking rules but those that wait in a later
+/// preset, `recommended` every rule but those that wait in `strict`, and
+/// `strict` every rule.
 ///
 /// The rules for any Dart code come first and those for code that uses
 /// Flutter after them, and in each of the two the blocking rules come before

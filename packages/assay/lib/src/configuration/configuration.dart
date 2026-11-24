@@ -29,10 +29,10 @@ const List<String> strictLanguageModes = [
 
 /// One of assay's three presets. Each contains the one before it.
 enum Preset {
-  /// The blocking rules only.
+  /// The blocking rules only, but those that wait in a later preset.
   core,
 
-  /// Every rule, with moderate limits.
+  /// Every rule but those that wait in `strict`, with moderate limits.
   recommended,
 
   /// Every rule, with tight limits.
@@ -48,7 +48,8 @@ enum Preset {
   /// writes after `include:` to adopt the preset.
   Uri get address => Uri.parse('package:$package/$name.yaml');
 
-  /// The first preset that contains a rule of [tier].
+  /// The first preset that contains a rule of [tier], unless the rule says
+  /// otherwise by its own lowest preset.
   static Preset firstContaining(Tier tier) => switch (tier) {
     Tier.blocking => core,
     Tier.advisory => recommended,

@@ -74,12 +74,10 @@ void main() {
   final assayRoot = packages['assay'] ?? '';
   final presetPackageRoot = packages[Preset.package] ?? '';
   final allRules = [for (final rule in ruleRegistry.rules) rule.name];
-  final blockingRules = [
+  List<String> rulesOf(Preset preset) => [
     for (final rule in ruleRegistry.rules)
-      if (rule.tier == Tier.blocking) rule.name,
+      if (rule.lowestPreset.index <= preset.index) rule.name,
   ];
-  List<String> rulesOf(Preset preset) =>
-      preset == Preset.core ? blockingRules : allRules;
 
   File presetFileOf(Preset preset) =>
       File(p.join(presetPackageRoot, 'lib', '${preset.name}.yaml'));
@@ -152,8 +150,8 @@ void main() {
         expect(_at(content, ['plugins', 'assay']), isNot(contains('path')));
       });
 
-      test('switches on ${preset == Preset.core ? 'exactly the blocking '
-                    'rules' : 'every rule'} of the rule registry, in the '
+      test('switches on exactly the rules of the rule registry whose lowest '
+          'preset is $name or one before it, in the '
           'order of the registry', () {
         final ruleMap = _at(content, ['plugins', 'assay', 'diagnostics']);
 

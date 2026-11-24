@@ -370,6 +370,6 @@ final class AssayKey {
         'assay.rules.${rule.name}.enabled',
         'The adopted preset `${entry.preset.name}` does not contain the rule '
             '`${rule.name}`, so `enabled: true` cannot switch it on. The '
-            'preset `${Preset.firstContaining(rule.tier).name}` contains it.',
+            'preset `${rule.lowestPreset.name}` contains it.',
       );
 }
