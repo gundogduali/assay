@@ -1,8 +1,10 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/changes/change_list.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/git.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
+import 'package:assay_cli/src/changes/listed_changed_files.dart';
 import 'package:assay_cli/src/changes/standing_ignores.dart';
 import 'package:assay_cli/src/gate/changed_files_origin.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
@@ -58,7 +60,8 @@ final class SinceMark extends ChangeSince {
       throw UnusableChangeSince(
         'The mark at `$named` was taken where git had nothing to say about '
         'the project, so git cannot say what changed since: a list of the '
-        'changed files is needed to judge the change.',
+        'changed files is needed to judge the change. Give one with '
+        '`--changes`.',
       );
     }
     return SinceMark(named, mark);
@@ -112,6 +115,86 @@ final class SinceMark extends ChangeSince {
       warning: null,
     );
   }
+}
+
+/// The change since a mark of a project that is in no repository, as a
+/// list of changes names it: git cannot say what changed. The baseline and
+/// the configuration before the change are those of the mark, and the
+/// cross-file results it holds stood before the change.
+final class SinceListedChanges extends ChangeSince {
+  /// The change since [mark], read from the file given as [path], that
+  /// [list], read from the file given as [listedAt], names.
+  const SinceListedChanges(
+    this.path,
+    this.mark,
+    this.list, {
+    required this.listedAt,
+  });
+
+  /// The change since the mark in the file given as [mark] that the list
+  /// of changes in the file given as [changes] names, each by a path
+  /// absolute or relative to the root of [project], with git run as [git].
+  ///
+  /// Throws an [UnusableChangeSince] when the project is in a repository
+  /// that git answers for, or the mark was taken in one: git says what
+  /// changed, and no list is taken in its place. Throws a
+  /// [MarkFileException] when the file holds no mark, and a
+  /// [ChangeListException] when the list cannot be read.
+  factory SinceListedChanges.read(
+    Project project, {
+    required String mark,
+    required String changes,
+    required GitProgram git,
+  }) {
+    if (GitChangedFiles.of(project.root, git: git) != null) {
+      throw const UnusableChangeSince(
+        'The project is in a git repository, and git says what changed: a '
+        'list of changes is for a project in none. Leave out `--changes`.',
+      );
+    }
+    final marked = MarkFile(project.absolutePath(mark)).read().mark;
+    if (marked.base != null) {
+      throw UnusableChangeSince(
+        'The mark at `$mark` was taken in a git repository, so git says '
+        'what changed since, and a list of changes is not taken in its '
+        'place. Leave out `--changes`.',
+      );
+    }
+    final list = ChangeList.read(
+      project.absolutePath(changes),
+      named: changes,
+      projectRoot: project.root,
+    );
+    return SinceListedChanges(mark, marked, list, listedAt: changes);
+  }
+
+  /// The path of the mark file, as it was given.
+  final String path;
+
+  /// The mark.
+  final ProjectMark mark;
+
+  /// The list of changes.
+  final ChangeList list;
+
+  /// The path of the file of the list, as it was given.
+  final String listedAt;
+
+  @override
+  CrossFileMark get standing => mark.crossFile ?? CrossFileMark.empty;
+
+  @override
+  ChangedFilesOrigin originIn(
+    Project project, {
+    required GitProgram git,
+    required Configuration configuration,
+  }) => (
+    source: ListedChangedFiles(project.root, list, mark),
+    from:
+        'from the list of changes at `$listedAt`, since the mark at '
+        '`$path`, as the project is in no git repository',
+    warning: null,
+  );
 }
 
 /// The change since a commit: what differs from it. Everything before the

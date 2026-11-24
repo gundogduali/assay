@@ -30,7 +30,10 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// `--scope changed` judges the change since a mark that `assay mark`
 /// wrote, or since a commit: by hand, in CI, or by whatever keeps a mark
 /// of its own. Neither goes with a session, with the other, or with
-/// `--agent`.
+/// `--agent`. In a project that is in no repository, git cannot say what
+/// changed since a mark: `--changes <file>` beside `--since` names the
+/// files changed and deleted since, with what each was before, as the
+/// list whatever keeps a record of its changes writes.
 ///
 /// It exits with 0 when the gate passes and with 1 when it fails; with 2 on
 /// a configuration error, where its result still says that the gate failed,

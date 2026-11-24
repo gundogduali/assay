@@ -77,21 +77,26 @@ abstract interface class ChangedFilesSource {
 /// source of changed files names a file: without a step that leads nowhere.
 ///
 /// Throws an [ArgumentError] when [file] is not a path inside the project.
-String pathInsideProject(String file) {
+String pathInsideProject(String file) =>
+    pathInsideProjectOrNull(file) ??
+    (throw ArgumentError.value(
+      file,
+      'file',
+      'Not a path inside the project, relative to its root',
+    ));
+
+/// [file] as [pathInsideProject] gives it, or `null` where it is not a path
+/// inside the project.
+String? pathInsideProjectOrNull(String file) {
   final path = p.posix.normalize(file);
-  if (file.isEmpty ||
+  final outside =
+      file.isEmpty ||
       path == '.' ||
       path == '..' ||
       path.startsWith('../') ||
       p.posix.isAbsolute(path) ||
-      p.isAbsolute(file)) {
-    throw ArgumentError.value(
-      file,
-      'file',
-      'Not a path inside the project, relative to its root',
-    );
-  }
-  return path;
+      p.isAbsolute(file);
+  return outside ? null : path;
 }
 
 /// What something was before the change under judgement.
