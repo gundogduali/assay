@@ -8,9 +8,11 @@ environment:
   sdk: ^3.11.0
 
 # What the scripts in `tool/` use. They are in no package; the release
-# checks read the pubspecs and the preset files with these. Both are among
-# the packages the workspace resolves already.
+# checks read the pubspecs and the preset files with these, and take the
+# digest of the agent plugin's files with crypto. All are among the packages
+# the workspace resolves already.
 dev_dependencies:
+  crypto: ^3.0.0
   path: ^1.9.0
   yaml: ^3.1.0
 

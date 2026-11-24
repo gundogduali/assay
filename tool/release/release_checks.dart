@@ -2,11 +2,15 @@
 /// what `dart tool/release_checks.dart` runs and prints.
 library;
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:path/path.dart' as p;
 
 import 'history.dart';
 import 'outcome.dart';
 import 'package_checks.dart';
+import 'plugin_checks.dart';
 import 'provenance.dart';
 import 'published_files.dart';
 import 'repository.dart';
@@ -57,6 +61,24 @@ final class Repository {
 
   Map<Object?, Object?> pubspec(String package) =>
       pubspecOf(root, 'packages/$package');
+
+  /// The files of the agent plugin that its digest covers, by their paths
+  /// relative to [pluginDirectory], each with its content: every file of
+  /// the plugin but [versionDigestFile], a text with its line breaks as
+  /// line feeds, so that a checkout that writes them otherwise has the
+  /// same digest.
+  Map<String, List<int>> get pluginFiles => {
+    for (final file in files)
+      if (file.startsWith('$pluginDirectory/') &&
+          file != '$pluginDirectory/$versionDigestFile')
+        file.substring(pluginDirectory.length + 1): switch (textAt(file)) {
+          final text? => utf8.encode(text.replaceAll('\r\n', '\n')),
+          null => File(fileAt(root, file)).readAsBytesSync(),
+        },
+  };
+
+  /// The JSON content of [file], or null where it is missing or no JSON.
+  Object? jsonAt(String file) => jsonOrNull(textAt(file));
 }
 
 /// The preset files each name the plugin at exactly the version of
@@ -218,6 +240,80 @@ Outcome publishGuard(Repository repository) {
         : 'all three still carry publish_to: none, which the person who '
               'publishes removes from the three at once',
   );
+}
+
+/// The manifest, the hooks file and the marketplace file of the agent
+/// plugin agree.
+Outcome pluginManifests(Repository repository) => Outcome.of(
+  'the agent plugin and its marketplace agree',
+  pluginManifestProblems(
+    manifest: repository.jsonAt('$pluginDirectory/$manifestFile'),
+    hooks: repository.jsonAt('$pluginDirectory/$hooksFile'),
+    marketplace: repository.jsonAt(marketplaceFile),
+  ),
+  note:
+      '$pluginName in the marketplace $marketplaceName, with the hooks '
+      '${hookEvents.keys.join(', ')}',
+);
+
+/// The package of the plugin's program needs nothing but the SDK, is never
+/// published, and carries the plugin's version.
+Outcome pluginPackage(Repository repository) => Outcome.of(
+  'the agent plugin has no dependency',
+  pluginPackageProblems(
+    pubspec: pubspecOf(repository.root, '$pluginDirectory/$programPackage'),
+    entry: repository.textAt('$pluginDirectory/$programEntry'),
+    version: _pluginVersion(repository),
+    workspaceMembers: workspaceMembers(repository.root),
+  ),
+  note: 'no dependency of any kind, publish_to: none, in no workspace',
+);
+
+/// The version of the plugin changed with its files.
+Outcome pluginVersion(Repository repository) {
+  final version = _pluginVersion(repository);
+  final digest = pluginDigest(repository.pluginFiles);
+  return Outcome.of(
+    'the agent plugin version changed with its files',
+    pluginVersionProblems(
+      version: version,
+      digest: digest,
+      recorded: repository.textAt('$pluginDirectory/$versionDigestFile'),
+    ),
+    note: '$version, digest $digest',
+  );
+}
+
+Object? _pluginVersion(Repository repository) =>
+    switch (repository.jsonAt('$pluginDirectory/$manifestFile')) {
+      {'version': final Object? version} => version,
+      _ => null,
+    };
+
+/// What `claude plugin validate` says of the marketplace and of the plugin,
+/// where Claude Code's program is on the PATH; skipped where it is not, as
+/// in CI, which does not need it.
+Future<Outcome> claudeValidation(Repository repository) async {
+  const name = 'claude plugin validate';
+  final failures = <String>[];
+  for (final target in ['.', pluginDirectory]) {
+    final ProcessResult run;
+    try {
+      run = await Process.run('claude', [
+        'plugin',
+        'validate',
+        target,
+      ], workingDirectory: repository.root);
+    } on ProcessException {
+      return const Outcome(name, Verdict.skipped, ['claude is not on PATH']);
+    }
+    if (run.exitCode != 0) {
+      failures.add(
+        '$target, exit code ${run.exitCode}: ${'${run.stdout}'.trim()}',
+      );
+    }
+  }
+  return Outcome.of(name, failures, note: 'the marketplace and the plugin');
 }
 
 /// Nothing in the repository names the package assay was written without:

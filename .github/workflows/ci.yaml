@@ -37,7 +37,8 @@ jobs:
     name: Dart ${{ matrix.sdk }}
     runs-on: ubuntu-latest
     # A leg takes about twenty minutes on a hosted runner, most of it in the
-    # tests that start the standard analysis command and the plugin.
+    # tests that start the standard analysis command and the plugin, the
+    # end-to-end tests of the program and of the agent plugin among them.
     timeout-minutes: 60
     env:
       # Whether the repository has the secret, and not the secret itself,
@@ -76,3 +77,34 @@ jobs:
         env:
           ASSAY_PROVENANCE_TERMS: ${{ secrets.ASSAY_PROVENANCE_TERMS }}
         run: dart tool/release_checks.dart --provenance-only --history
+
+  # The agent plugin on Windows: its tests but the end-to-end ones, and its
+  # PowerShell launcher once, which builds the plugin's program and asks it
+  # for its version. The job is advisory: it never fails the workflow, and
+  # the legs above are what a change must pass.
+  agent-plugin-windows:
+    name: Agent plugin on Windows (advisory)
+    runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: "3.11"
+      - name: Resolve the dependencies
+        run: dart pub get
+      - name: Run the tests of the agent plugin
+        working-directory: tool/assay_agent_test
+        run: dart test --exclude-tags end_to_end
+      - name: Build and start the program with the PowerShell launcher
+        shell: powershell
+        env:
+          CLAUDE_PLUGIN_ROOT: ${{ github.workspace }}\plugins\assay-agent
+          CLAUDE_PLUGIN_DATA: ${{ runner.temp }}\assay-agent-data
+        run: |
+          $manifest = Get-Content -Raw plugins\assay-agent\.claude-plugin\plugin.json | ConvertFrom-Json
+          $printed = '{}' | powershell -NoProfile -ExecutionPolicy Bypass -File plugins\assay-agent\scripts\run.ps1 --version
+          if ("$printed".Trim() -ne $manifest.version) {
+            throw "The launcher printed '$printed', and the plugin is at $($manifest.version)."
+          }
