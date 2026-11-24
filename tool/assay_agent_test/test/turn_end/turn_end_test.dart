@@ -351,6 +351,27 @@ void main() {
       expect(answer.kind, TurnEndKind.ended);
       expect(answer.endedBy, ProcessSignal.sigterm);
     });
+
+    test('answers that it ended where the plugin was asked to end while '
+        'the mark of a session it sees first was taken', () async {
+      final root = temporaryDirectory();
+
+      final answer = await _answered(
+        _turnEnd(
+          root,
+          FakeGate.finding(_passesWithNews),
+          marker: FakeMarker(
+            failure: const MarkFailure(
+              '`assay mark` was ended',
+              endedBy: ProcessSignal.sigint,
+            ),
+          ),
+        ),
+      );
+
+      expect(answer.kind, TurnEndKind.ended);
+      expect(answer.endedBy, ProcessSignal.sigint);
+    });
   });
 }
 

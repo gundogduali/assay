@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:assay_agent/src/assay_program/assay_run.dart';
 import 'package:assay_agent/src/paths.dart';
 import 'package:assay_agent/src/session/session_store.dart';
 
@@ -30,12 +31,21 @@ abstract interface class ProjectMarker {
 /// The marker that runs the program assay: `assay mark --out <file>`,
 /// with `--cross-file` where the results of the cross-file checks are
 /// asked for, in the project root.
+///
+/// While the program runs, a request to end the plugin is handed on to it
+/// as it is during the gate, and the program is never left running.
 final class AssayMarker implements ProjectMarker {
   /// Creates the marker that runs [command], the program assay with the
-  /// arguments that come before its own, such as `['assay']`.
-  AssayMarker(List<String> command) : _command = List.unmodifiable(command);
+  /// arguments that come before its own, such as `['assay']`; [ending]
+  /// says how a request to end the plugin is handed on.
+  AssayMarker(List<String> command, {this.ending = const EndRequests()})
+    : _command = List.unmodifiable(command);
 
   final List<String> _command;
+
+  /// How a request to end the plugin that comes while the program runs is
+  /// handed on to it.
+  final EndRequests ending;
 
   @override
   Future<void> mark({
@@ -43,26 +53,31 @@ final class AssayMarker implements ProjectMarker {
     required String out,
     required bool crossFile,
   }) async {
-    final [program, ...before] = _command;
-    final ProcessResult run;
+    final program = _command.first;
+    final AssayRunEnd run;
     try {
-      run = await Process.run(program, [
-        ...before,
-        'mark',
-        '--out',
-        out,
-        if (crossFile) '--cross-file',
-      ], workingDirectory: projectRoot);
+      run = await runAssay(
+        _command,
+        ['mark', '--out', out, if (crossFile) '--cross-file'],
+        workingDirectory: projectRoot,
+        ending: ending,
+      );
     } on ProcessException catch (exception) {
       throw MarkFailure(
         '`$program` could not be started: ${exception.message}',
         assayMissing: true,
       );
     }
+    if (run.endedBy case final signal?) {
+      throw MarkFailure(
+        '`$program mark` was ended: the plugin was asked to end by $signal',
+        endedBy: signal,
+      );
+    }
     if (run.exitCode != 0) {
       throw MarkFailure(
         '`$program mark` ended with exit code ${run.exitCode}: '
-        '${'${run.stderr}'.trim()}',
+        '${run.errors.trim()}',
       );
     }
   }
@@ -71,8 +86,9 @@ final class AssayMarker implements ProjectMarker {
 /// No mark of the project was written.
 final class MarkFailure implements Exception {
   /// Creates the failure that [message] describes; [assayMissing] where
-  /// the program assay could not be started at all.
-  const MarkFailure(this.message, {this.assayMissing = false});
+  /// the program assay could not be started at all, and [endedBy] where
+  /// it was ended because the plugin was asked to end.
+  const MarkFailure(this.message, {this.assayMissing = false, this.endedBy});
 
   /// What failed, as far as it is known.
   final String message;
@@ -80,6 +96,9 @@ final class MarkFailure implements Exception {
   /// Whether the program assay could not be started: it is not installed
   /// where the plugin was told it is.
   final bool assayMissing;
+
+  /// The request to end the plugin that ended the program, where one did.
+  final ProcessSignal? endedBy;
 
   @override
   String toString() => message;

@@ -76,6 +76,9 @@ final class TurnEnd {
       );
       return await _judged(ObservedSession(session, observation));
     } on MarkFailure catch (failure) {
+      if (failure.endedBy case final signal?) {
+        return TurnEndAnswer(TurnEndKind.ended, endedBy: signal);
+      }
       return failure.assayMissing
           ? answerWithoutAssay(session, assayMissingNotice(failure.message))
           : _couldNotRun(failure.message);

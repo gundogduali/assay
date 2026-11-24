@@ -1,6 +1,7 @@
 @TestOn('!windows')
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:assay_agent/assay_agent.dart';
@@ -15,6 +16,16 @@ String _program(String body) {
   File(program).writeAsStringSync('#!/bin/sh\n$body\n');
   Process.runSync('chmod', ['+x', program]);
   return program;
+}
+
+/// Whether the process [pid] runs.
+bool _runs(int pid) => Process.runSync('kill', ['-0', '$pid']).exitCode == 0;
+
+/// Waits until the file at [path] exists.
+Future<void> _until(String path) async {
+  while (!File(path).existsSync()) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
 }
 
 void main() {
@@ -77,6 +88,69 @@ void main() {
         ),
         throwsA(isA<MarkFailure>()),
       );
+    });
+
+    test('hands a request to end on to assay, and fails with it once assay '
+        'has ended', () async {
+      final root = temporaryDirectory();
+      final ended = pathIn(root, 'ended.txt');
+      final ready = pathIn(root, 'ready');
+      final requests = StreamController<ProcessSignal>();
+      addTearDown(requests.close);
+      final marking = AssayMarker(
+        [
+          _program('''
+trap 'echo ended > $ended; exit 143' TERM
+touch $ready
+while true; do sleep 0.05; done'''),
+        ],
+        ending: EndRequests(requests: requests.stream),
+      ).mark(projectRoot: root, out: pathIn(root, 'm'), crossFile: true);
+      await _until(ready);
+
+      requests.add(ProcessSignal.sigterm);
+
+      await expectLater(
+        marking,
+        throwsA(
+          isA<MarkFailure>().having(
+            (failure) => failure.endedBy,
+            'endedBy',
+            ProcessSignal.sigterm,
+          ),
+        ),
+      );
+      expect(File(ended).existsSync(), isTrue);
+    });
+
+    test('ends assay with every process it started where it does not end '
+        'by itself', () async {
+      final root = temporaryDirectory();
+      final ready = pathIn(root, 'ready');
+      final childFile = pathIn(root, 'child.txt');
+      final requests = StreamController<ProcessSignal>();
+      addTearDown(requests.close);
+      final marking = AssayMarker(
+        [
+          _program('''
+trap '' TERM INT
+sleep 300 &
+echo \$! > $childFile
+touch $ready
+wait'''),
+        ],
+        ending: EndRequests(
+          requests: requests.stream,
+          grace: const Duration(milliseconds: 300),
+        ),
+      ).mark(projectRoot: root, out: pathIn(root, 'm'), crossFile: false);
+      await _until(ready);
+      final child = int.parse(File(childFile).readAsStringSync().trim());
+
+      requests.add(ProcessSignal.sigint);
+
+      await expectLater(marking, throwsA(isA<MarkFailure>()));
+      expect(_runs(child), isFalse);
     });
   });
 }

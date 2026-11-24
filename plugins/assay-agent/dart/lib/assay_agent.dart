@@ -13,6 +13,7 @@ library;
 export 'src/agent/agent_adapter.dart';
 export 'src/agent/agent_hooks.dart';
 export 'src/assay_program/assay_location.dart';
+export 'src/assay_program/assay_run.dart';
 export 'src/assay_program/assay_version.dart';
 export 'src/assay_program/command_line.dart';
 export 'src/claude_code/claude_code_adapter.dart';

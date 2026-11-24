@@ -1,5 +1,6 @@
 import 'package:assay_agent/src/agent/agent_adapter.dart';
 import 'package:assay_agent/src/assay_program/assay_location.dart';
+import 'package:assay_agent/src/assay_program/assay_run.dart';
 import 'package:assay_agent/src/assay_program/assay_version.dart';
 import 'package:assay_agent/src/ledger/ledger_record.dart';
 import 'package:assay_agent/src/message/person_notice.dart';
@@ -157,6 +158,12 @@ final class AgentHooks {
       return HookOutcome(
         adapter.answerTo(answer),
         recordAnswered: answer.recordAnswered,
+      );
+    } on AssayRunEnded catch (ended) {
+      return HookOutcome(
+        adapter.answerTo(
+          TurnEndAnswer(TurnEndKind.ended, endedBy: ended.signal),
+        ),
       );
     } on Object catch (error) {
       return _couldNotRun('$error');

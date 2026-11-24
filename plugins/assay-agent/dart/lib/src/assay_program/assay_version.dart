@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:assay_agent/src/assay_program/assay_run.dart';
 import 'package:assay_agent/src/result/gate_result.dart';
 import 'package:assay_agent/src/session/session_store.dart';
 
@@ -51,16 +52,20 @@ final class AssayNotStartable extends AssayCheck {
 /// A program that ends with another exit code than 0 or writes no such
 /// object does not say which schemas it writes, as a version of assay
 /// before `version --json` does not, and cannot be used.
+///
+/// Throws an [AssayRunEnded] where the plugin is asked to end while the
+/// program runs, so that nothing is concluded of a check that did not
+/// finish.
 Future<AssayCheck> checkAssay(List<String> command) async {
-  final [program, ...before] = command;
-  final ProcessResult run;
+  final AssayRunEnd run;
   try {
-    run = await Process.run(program, [...before, 'version', '--json']);
+    run = await runAssay(command, const ['version', '--json']);
   } on ProcessException catch (exception) {
     return AssayNotStartable(
-      '`$program` could not be started: ${exception.message}',
+      '`${command.first}` could not be started: ${exception.message}',
     );
   }
+  if (run.endedBy case final signal?) throw AssayRunEnded(signal);
   final shown = '`${command.join(' ')} version --json`';
   if (run.exitCode != 0) {
     return UnusableAssay(
@@ -69,7 +74,7 @@ Future<AssayCheck> checkAssay(List<String> command) async {
       '`${GateResult.schema}`.',
     );
   }
-  return _checked(command, '${run.stdout}', shown);
+  return _checked(command, run.output, shown);
 }
 
 AssayCheck _checked(List<String> command, String said, String shown) {

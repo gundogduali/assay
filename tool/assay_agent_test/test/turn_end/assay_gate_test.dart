@@ -129,7 +129,7 @@ while true; do sleep 0.05; done''');
       final judged = AssayGate([
         '/bin/sh',
         script,
-      ], endRequests: requests.stream).judge(_request(root));
+      ], ending: EndRequests(requests: requests.stream)).judge(_request(root));
       await _until(pathIn(root, 'ready'));
       requests.add(ProcessSignal.sigterm);
 
@@ -153,8 +153,10 @@ wait''');
 
       final judged = AssayGate(
         ['/bin/sh', script],
-        endRequests: requests.stream,
-        grace: const Duration(milliseconds: 300),
+        ending: EndRequests(
+          requests: requests.stream,
+          grace: const Duration(milliseconds: 300),
+        ),
       ).judge(_request(root));
       await _until(pathIn(root, 'ready'));
       final child = int.parse(
