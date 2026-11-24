@@ -42,8 +42,8 @@ abstract final class ChangeSinceOptions {
       changes,
       valueHelp: 'file',
       help:
-          'With `--$since`, in a project that is in no git repository: the '
-          'JSON list of the files changed and deleted since the mark, with '
+          'With `--$since` and a mark taken in no git repository: the JSON '
+          'list of the files changed and deleted since the mark, with '
           'what each changed file was before, by a path absolute or '
           'relative to the project root.',
     );
@@ -63,7 +63,8 @@ abstract final class ChangeSinceOptions {
   /// files, to name a file
   /// that holds no mark or a mark git cannot compare with, to name a
   /// commit git does not know, to give a list of changes without a mark,
-  /// or in a repository, and to give one that cannot be read.
+  /// or with a mark taken in a repository, and to give one that cannot be
+  /// read.
   static ChangeSince? of(
     ArgResults arguments,
     Project project, {

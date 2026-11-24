@@ -124,47 +124,52 @@ final class SinceMark extends ChangeSince {
   }
 }
 
-/// The change since a mark of a project that is in no repository, as a
-/// list of changes names it: git cannot say what changed. The baseline and
-/// the configuration before the change are those of the mark, and the
-/// cross-file results it holds stood before the change.
+/// The change since a mark taken where the project was in no repository,
+/// as a list of changes names it: git could not say what changed since. The
+/// baseline and the configuration before the change are those of the mark,
+/// and the cross-file results it holds stood before the change.
+///
+/// The project can be in a repository now, as where `git init` ran after
+/// the mark was taken: git then has no commit to compare with that stands
+/// for the mark, and the list stays what says what changed. The run says
+/// so in its notes, and warns that the list is what it judges.
 final class SinceListedChanges extends ChangeSince {
   /// The change since [mark], read from the file given as [path], that
-  /// [list], read from the file given as [listedAt], names.
+  /// [list], read from the file given as [listedAt], names; [inRepository]
+  /// where the project is in a repository now.
   const SinceListedChanges(
     this.path,
     this.mark,
     this.list, {
     required this.listedAt,
+    this.inRepository = false,
   });
 
   /// The change since the mark in the file given as [mark] that the list
   /// of changes in the file given as [changes] names, each by a path
   /// absolute or relative to the root of [project], with git run as [git].
   ///
-  /// Throws an [UnusableChangeSince] when the project is in a repository
-  /// that git answers for, or the mark was taken in one: git says what
-  /// changed, and no list is taken in its place. Throws a
-  /// [MarkFileException] when the file holds no mark, and a
-  /// [ChangeListException] when the list cannot be read.
+  /// Throws an [UnusableChangeSince] when the mark was taken in a
+  /// repository: git says what changed since, and no list is taken in its
+  /// place. Throws a [MarkFileException] when the file holds no mark, and
+  /// a [ChangeListException] when the list cannot be read.
   factory SinceListedChanges.read(
     Project project, {
     required String mark,
     required String changes,
     required GitProgram git,
   }) {
-    if (GitChangedFiles.of(project.root, git: git) != null) {
-      throw const UnusableChangeSince(
-        'The project is in a git repository, and git says what changed: a '
-        'list of changes is for a project in none. Leave out `--changes`.',
-      );
-    }
     final marked = MarkFile(project.absolutePath(mark)).read().mark;
+    final inRepository = GitChangedFiles.of(project.root, git: git) != null;
     if (marked.base != null) {
       throw UnusableChangeSince(
-        'The mark at `$mark` was taken in a git repository, so git says '
-        'what changed since, and a list of changes is not taken in its '
-        'place. Leave out `--changes`.',
+        inRepository
+            ? 'The project is in a git repository, and git says what '
+                  'changed: a list of changes is for a mark taken in none. '
+                  'Leave out `--changes`.'
+            : 'The mark at `$mark` was taken in a git repository, so git '
+                  'says what changed since, and a list of changes is not '
+                  'taken in its place. Leave out `--changes`.',
       );
     }
     final list = ChangeList.read(
@@ -172,7 +177,13 @@ final class SinceListedChanges extends ChangeSince {
       named: changes,
       projectRoot: project.root,
     );
-    return SinceListedChanges(mark, marked, list, listedAt: changes);
+    return SinceListedChanges(
+      mark,
+      marked,
+      list,
+      listedAt: changes,
+      inRepository: inRepository,
+    );
   }
 
   /// The path of the mark file, as it was given.
@@ -187,6 +198,10 @@ final class SinceListedChanges extends ChangeSince {
   /// The path of the file of the list, as it was given.
   final String listedAt;
 
+  /// Whether the project is in a repository now, although the mark was
+  /// taken where it was in none.
+  final bool inRepository;
+
   @override
   CrossFileMark get standing => mark.crossFile ?? CrossFileMark.empty;
 
@@ -200,10 +215,18 @@ final class SinceListedChanges extends ChangeSince {
     required Configuration configuration,
   }) => (
     source: ListedChangedFiles(project.root, list, mark),
-    from:
-        'from the list of changes at `$listedAt`, since the mark at '
-        '`$path`, as the project is in no git repository',
-    warning: null,
+    from: inRepository
+        ? 'from the list of changes at `$listedAt`, since the mark at '
+              '`$path`, as the project was in no git repository when the '
+              'mark was taken, although it is in one now'
+        : 'from the list of changes at `$listedAt`, since the mark at '
+              '`$path`, as the project is in no git repository',
+    warning: inRepository
+        ? 'warning: the mark at `$path` was taken when the project was in '
+              'no git repository, so the changed files are still taken from '
+              'the list of changes at `$listedAt`, and git does not check '
+              'it. A mark taken now is compared with git.'
+        : null,
   );
 }
 

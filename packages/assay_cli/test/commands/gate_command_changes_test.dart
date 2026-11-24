@@ -247,6 +247,46 @@ void main() {
     });
   });
 
+  group('gate --since <mark> --changes <file>, where the mark was taken in '
+      'no repository and the project is in one now,', () {
+    test('judges the change the list names, as git has no commit that '
+        'stands for the mark, and says so in its notes and warns', () async {
+      final root = await _markedProject({'.gitignore': '.dart_tool/\n'});
+      ThrowawayRepository.at(root).commit();
+      _write(root, 'lib/added.dart', assertion);
+      _listIn(
+        root,
+        changed: {
+          'lib/added.dart': {'absent': true},
+        },
+      );
+
+      final run = await runGate(root, _sinceTheMark);
+
+      expect(run.exitCode, 1);
+      expect(run.result?['failedBecause'], ['blocking_violation']);
+      expect(filesOf(run.result), ['lib/added.dart judged changed']);
+      expect(
+        jsonList(run.result?['notes']).map((note) => unbroken(jsonText(note))),
+        contains(
+          contains(
+            'from the list of changes at `$_list`, since the mark at '
+            '`$_mark`, as the project was in no git repository when the '
+            'mark was taken, although it is in one now',
+          ),
+        ),
+      );
+      expect(
+        unbroken(jsonText(jsonList(run.result?['warnings']).single)),
+        startsWith(
+          'warning: the mark at `$_mark` was taken when the project was in '
+          'no git repository',
+        ),
+      );
+      expect(unbroken(run.err), contains('git does not check it'));
+    });
+  });
+
   group('gate, used wrongly with --changes,', () {
     test('fails with a usage error in a repository, and for a mark taken '
         'in one', () async {
