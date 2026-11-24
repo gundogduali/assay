@@ -192,7 +192,7 @@ void main() {
           {'key': 'analyzer.errors.$code', 'before': 'warning', 'after': null},
       ]);
       final lints = jsonList(lintsLost.result?['configurationChanges']);
-      expect(lints, hasLength(198));
+      expect(lints, hasLength(199));
       expect(
         lints,
         contains(

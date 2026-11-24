@@ -92,7 +92,7 @@ assay:
 
     test('says of a root options file that could not be read that it '
         'could not, and not that there was none: one that is not text in '
-        'UTF-8, and a directory of that name', () async {
+        'UTF-8, and a directory of that name', () {
       final notText = temporaryDirectory();
       File(
         p.join(notText, 'analysis_options.yaml'),

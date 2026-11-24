@@ -82,7 +82,7 @@ void main() {
   group('the changes between two configurations, where the project moved '
       'from one preset of assay to another,', () {
     test('are the preset, the three strict language modes and the six '
-        'limits from strict to recommended, and none of the 92 SDK lints '
+        'limits from strict to recommended, and none of the 90 SDK lints '
         'that only strict switches on', () {
       expect(_changes(before: Preset.strict, after: Preset.recommended), [
         'preset: strict -> recommended',
@@ -116,7 +116,7 @@ void main() {
 
     test('are the preset, the six severities, the four excludes and the six '
         'limits from recommended to core, where a limit that is gone is no '
-        'value at all, and none of the 106 SDK lints', () {
+        'value at all, and none of the 109 SDK lints', () {
       expect(_changes(before: Preset.recommended, after: Preset.core), [
         'preset: recommended -> core',
         'analyzer.errors.avoid_dynamic_calls: warning -> null',
@@ -190,7 +190,7 @@ void main() {
         'analyzer', () {
       final changes = _changesUnderStrict('linter:\n  rules: none\n');
 
-      expect(changes, hasLength(198));
+      expect(changes, hasLength(199));
       expect(
         changes,
         contains('linter.rules.unawaited_futures: true -> false'),

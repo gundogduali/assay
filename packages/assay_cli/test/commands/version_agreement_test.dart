@@ -322,7 +322,7 @@ void main() {
     });
 
     test('is the one of the workspace for a fixture project, which resolves '
-        'assay_lints by path', () async {
+        'assay_lints by path', () {
       final project = Project(fixtureProject('clean_project'));
       addTearDown(project.dispose);
 

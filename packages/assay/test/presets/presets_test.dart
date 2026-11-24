@@ -52,8 +52,8 @@ const Map<Preset, Map<String, int>> _limits = {
 /// How many SDK lints a preset switches on.
 const Map<Preset, int> _sdkLintCounts = {
   Preset.core: 0,
-  Preset.recommended: 106,
-  Preset.strict: 198,
+  Preset.recommended: 109,
+  Preset.strict: 199,
 };
 
 /// The path globs of the test directories of a package, where a preset
@@ -582,11 +582,11 @@ assay:
     });
 
     test('switches on every SDK lint the recommended preset switches on, '
-        'and 92 more', () {
+        'and 90 more', () {
       expect(_switchedOn(strict), containsAll(_switchedOn(recommended)));
       expect(
         _switchedOn(strict).difference(_switchedOn(recommended)),
-        hasLength(92),
+        hasLength(90),
       );
     });
 
@@ -632,7 +632,7 @@ assay:
 
     test('never mean two things: no rule of assay has the name of an SDK '
         'lint that a preset names', () {
-      expect(sdkLints, hasLength(199));
+      expect(sdkLints, hasLength(200));
       expect(sdkLints.intersection(allRules.toSet()), isEmpty);
     });
 

@@ -333,10 +333,7 @@ void main() {
 }
 
 /// The metric report of the project at [root], or of [paths] in it.
-Future<AssayResult> _collect(
-  String root, {
-  List<String> paths = const [],
-}) async {
+Future<AssayResult> _collect(String root, {List<String> paths = const []}) {
   final project = Project(root);
   addTearDown(project.dispose);
   return MetricCollection(
@@ -345,7 +342,7 @@ Future<AssayResult> _collect(
 }
 
 /// What `check` finds on the project at [root].
-Future<AssayResult> _judge(String root) async {
+Future<AssayResult> _judge(String root) {
   final project = Project(root);
   addTearDown(project.dispose);
   return Engine(

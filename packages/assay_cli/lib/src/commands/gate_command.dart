@@ -80,7 +80,7 @@ final class GateCommand extends AssayCommand {
       "assay's rules, the SDK lints and the compiler.";
 
   @override
-  Future<int> run() async {
+  Future<int> run() {
     final arguments = argResults;
     if (arguments == null) throw StateError('The command has no arguments.');
     if (arguments.rest case [final first, ...]) {
