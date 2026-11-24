@@ -7,8 +7,11 @@ import '../../../../tool/release/trace_checks.dart';
 // The texts below are joined from parts when the tests run, so that
 // nothing in this file holds what the checks look for, also with its
 // adjacent string literals joined.
-final _oldRoute = ['dart run ', 'assay_cli:assay check'].join();
-final _oldAddress = ['include: package:', 'assay/recommended.yaml'].join();
+final String _oldRoute = ['dart run ', 'assay_cli:assay check'].join();
+final String _oldAddress = [
+  'include: package:',
+  'assay/recommended.yaml',
+].join();
 
 void main() {
   group('the old install route', () {
@@ -31,7 +34,7 @@ void main() {
         'void main() {\n',
         "  print('Run: dart run '\n",
         "      'assay_cli:assay check');\n",
-        "  print(\"Use dart \" r\"run \" \"assay_cli\");\n",
+        ['  print("Use dart " r"run " "assay', '_cli");\n'].join(),
         '}\n',
       ].join();
 

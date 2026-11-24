@@ -11,6 +11,11 @@ import 'package:yaml/yaml.dart';
 
 import 'package_checks.dart';
 
+/// The groups of a fenced YAML block in Markdown: the indent of its opening
+/// fence and the text between the fences.
+const _indent = 1;
+const _body = 3;
+
 /// The old install route: the program run from a dependency of the
 /// project, by `dart run`, `dart pub run` or `flutter pub run`.
 final oldInstallRoutePattern = RegExp(
@@ -101,7 +106,9 @@ List<Object?> examplePubspecsIn(String markdown) {
   );
   return [
     for (final block in blocks.allMatches(markdown))
-      if (_yamlOf(_dedented(block.group(3) ?? '', block.group(1) ?? ''))
+      if (_yamlOf(
+            _dedented(block.group(_body) ?? '', block.group(_indent) ?? ''),
+          )
           case final Map<Object?, Object?> map
           when map.keys.any(dependencySections.contains))
         map,

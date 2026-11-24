@@ -2,7 +2,7 @@
 
 // ignore_for_file: constant_identifier_names
 
-abstract class  LocaleKeys {
+abstract class LocaleKeys {
   static const title = 'title';
   static const greeting = 'greeting';
   static const brand = 'brand';
@@ -20,5 +20,4 @@ abstract class  LocaleKeys {
   static const unusedKey = 'unusedKey';
   static const unusedPlural = 'unusedPlural';
   static const onlyInGerman = 'onlyInGerman';
-
 }

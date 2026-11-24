@@ -61,11 +61,7 @@ const Set<String> _options = {
 const _wrongUsage = 64;
 
 Future<void> main(List<String> arguments) async {
-  final unknown = arguments.where((argument) => !_options.contains(argument));
-  if (unknown.isNotEmpty ||
-      (arguments.contains(_skipProvenance) &&
-          (arguments.contains(_provenanceOnly) ||
-              arguments.contains(_history)))) {
+  if (!_isUsage(arguments)) {
     stderr.writeln(
       'Not a call of the release checks: ${arguments.join(' ')}\n'
       'Usage: dart tool/release_checks.dart [${_options.join('] [')}]\n'
@@ -100,6 +96,16 @@ Future<void> main(List<String> arguments) async {
     passed ? 'The release checks passed.' : 'The release checks FAILED.',
   );
   exitCode = passed ? 0 : 1;
+}
+
+/// Whether [arguments] are a call of the release checks: known options
+/// only, and no skipping of the provenance check together with a call for it.
+bool _isUsage(List<String> arguments) {
+  if (arguments.any((argument) => !_options.contains(argument))) return false;
+  final skips = arguments.contains(_skipProvenance);
+  final asksForIt =
+      arguments.contains(_provenanceOnly) || arguments.contains(_history);
+  return !(skips && asksForIt);
 }
 
 Future<List<Outcome>> _allChecks(
