@@ -4,14 +4,11 @@ import 'package:test/test.dart';
 // what they are built of is reached by its path.
 import '../../../../tool/release/trace_checks.dart';
 
-// The texts below are written in two parts, so that no line of this file
-// holds what the checks look for.
-const _oldRoute =
-    'dart run '
-    'assay_cli:assay check';
-const _oldAddress =
-    'include: package:'
-    'assay/recommended.yaml';
+// The texts below are joined from parts when the tests run, so that
+// nothing in this file holds what the checks look for, also with its
+// adjacent string literals joined.
+final _oldRoute = ['dart run ', 'assay_cli:assay check'].join();
+final _oldAddress = ['include: package:', 'assay/recommended.yaml'].join();
 
 void main() {
   group('the old install route', () {
@@ -19,15 +16,30 @@ void main() {
         'project, by any of the three commands', () {
       for (final text in [
         _oldRoute,
-        'flutter pub run '
-            'assay_cli:assay gate',
-        'dart pub run '
-            'assay_cli',
+        ['flutter pub run ', 'assay_cli:assay gate'].join(),
+        ['dart pub run ', 'assay_cli'].join(),
       ]) {
         expect(placesOf(oldInstallRoutePattern, 'a.md', 'first\n  $text\n'), [
           (file: 'a.md', line: 2, column: 3),
         ], reason: text);
       }
+    });
+
+    test('is found in Dart split over string literals that stand next to '
+        'each other, at the place where it starts', () {
+      final source = [
+        'void main() {\n',
+        "  print('Run: dart run '\n",
+        "      'assay_cli:assay check');\n",
+        "  print(\"Use dart \" r\"run \" \"assay_cli\");\n",
+        '}\n',
+      ].join();
+
+      expect(placesOf(oldInstallRoutePattern, 'a.dart', source), [
+        (file: 'a.dart', line: 2, column: 15),
+        (file: 'a.dart', line: 4, column: 14),
+      ]);
+      expect(placesOf(oldInstallRoutePattern, 'a.md', source), isEmpty);
     });
 
     test('is not the route of a global activation, nor its fallback', () {
@@ -52,6 +64,7 @@ void main() {
     test('is not a preset of assay_lints, nor a library of assay', () {
       for (final text in [
         'include: package:assay_lints/recommended.yaml',
+        "final a = 'package:assay/'; final b = '.yaml';",
         "import 'package:assay/assay.dart';",
       ]) {
         expect(placesOf(oldPresetAddressPattern, 'a.dart', text), isEmpty);
@@ -94,6 +107,23 @@ void main() {
       expect(examplePubspecsIn(markdown), [
         {
           'dev_dependencies': {'assay': '^1.0.0'},
+        },
+      ]);
+    });
+
+    test('is looked for in indented blocks and in blocks fenced with '
+        'tildes', () {
+      const markdown =
+          '1. Add it:\n\n'
+          '   ```yaml\n   dev_dependencies:\n     assay: ^1.0.0\n   ```\n\n'
+          '~~~yml\ndependencies:\n  assay_cli: ^1.0.0\n~~~\n';
+
+      expect(examplePubspecsIn(markdown), [
+        {
+          'dev_dependencies': {'assay': '^1.0.0'},
+        },
+        {
+          'dependencies': {'assay_cli': '^1.0.0'},
         },
       ]);
     });

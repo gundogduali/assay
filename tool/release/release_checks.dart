@@ -4,6 +4,7 @@ library;
 
 import 'package:path/path.dart' as p;
 
+import 'history.dart';
 import 'outcome.dart';
 import 'package_checks.dart';
 import 'provenance.dart';
@@ -46,6 +47,13 @@ final class Repository {
 
   /// The text of [file], or null where it is not text.
   String? textAt(String file) => _texts[file];
+
+  /// The content of [file]: its text, or where it is not text its bytes,
+  /// each read as one character.
+  Content contentAt(String file) => switch (_texts[file]) {
+    final text? => (text: text, isText: true),
+    null => (text: bytesOf(root, file), isText: false),
+  };
 
   Map<Object?, Object?> pubspec(String package) =>
       pubspecOf(root, 'packages/$package');
@@ -170,7 +178,7 @@ Outcome variantsUnpublished(Repository repository) =>
         ...variantProblems(
           package,
           files,
-          (file) => file.endsWith('.yaml')
+          (file) => isYamlFile(file)
               ? yamlOf(repository.root, 'packages/$package/$file')
               : null,
         ),
@@ -217,18 +225,16 @@ Outcome publishGuard(Repository repository) {
 Outcome provenance(Repository repository, String? terms) {
   const name = 'provenance';
   final patterns = provenanceTermsOf(terms).map(patternOfTerm).toList();
-  if (patterns.isEmpty) {
-    return const Outcome(name, Verdict.failed, [
-      'The names to look for are not supplied, and the repository does '
-          'not hold them. Set $provenanceVariable to them, one per line or '
-          'separated by commas, or pass --skip-provenance.',
-    ]);
-  }
+  if (patterns.isEmpty) return _unsupplied(name);
   return Outcome.of(
     name,
     [
       for (final file in repository.files)
-        for (final naming in namingsIn(file, repository.textAt(file), patterns))
+        for (final naming in namingsIn(
+          file,
+          repository.contentAt(file),
+          patterns,
+        ))
           describeNaming(naming),
     ],
     note:
@@ -236,3 +242,27 @@ Outcome provenance(Repository repository, String? terms) {
         'files and their paths',
   );
 }
+
+/// Nothing in the history of the repository names the package assay was
+/// written without: no commit message, no ref and no path any commit
+/// holds. The names are [terms], as for [provenance].
+Outcome provenanceInHistory(Repository repository, String? terms) {
+  const name = 'provenance in the history';
+  final patterns = provenanceTermsOf(terms).map(patternOfTerm).toList();
+  if (patterns.isEmpty) return _unsupplied(name);
+  final history = historyOf(repository.root);
+  return Outcome.of(
+    name,
+    historyNamings(history, patterns, current: repository.files.toSet()),
+    note:
+        '${patterns.length} names looked for in ${history.messages.length} '
+        'messages, ${history.refs.length} refs and ${history.paths.length} '
+        'paths',
+  );
+}
+
+Outcome _unsupplied(String name) => Outcome(name, Verdict.failed, [
+  'The names to look for are not supplied, and the repository does not '
+      'hold them. Set $provenanceVariable to them, one per line or '
+      'separated by commas, or pass --skip-provenance.',
+]);

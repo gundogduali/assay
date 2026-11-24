@@ -7,7 +7,9 @@ import 'package:test/test.dart';
 import '../../../../tool/release/earlier_checks.dart';
 
 /// A report of the test runner in its JSON form, of one file whose loading
-/// is a hidden test, with the tests [tests]: each name with its result.
+/// is a hidden test, with the tests [tests]: each name with its result,
+/// where `skipped` stands for a test that was skipped, which the runner
+/// reports as a success.
 String _report(String file, Map<String, String> tests) => [
   {
     'type': 'suite',
@@ -24,9 +26,9 @@ String _report(String file, Map<String, String> tests) => [
     {
       'type': 'testDone',
       'testID': index,
-      'result': result,
+      'result': result == 'skipped' ? 'success' : result,
       'hidden': index == 0,
-      'skipped': false,
+      'skipped': result == 'skipped',
     },
   ],
   {'type': 'done', 'success': true},
@@ -74,6 +76,20 @@ void main() {
       ]);
       expect(outcomeOfTests(_check, unloaded, '').failed, [
         'could not load: loading test/held_test.dart',
+      ]);
+    });
+
+    test('fail on a test of the check that was skipped, which proves '
+        'nothing', () {
+      final tests = testsOfJsonReport(
+        _report('test/held_test.dart', {
+          'rules of the registry': 'success',
+          'presets of the registry': 'skipped',
+        }),
+      );
+
+      expect(outcomeOfTests(_check, tests, '').failed, [
+        'skipped: presets of the registry',
       ]);
     });
 

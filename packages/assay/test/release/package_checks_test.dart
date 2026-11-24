@@ -247,6 +247,24 @@ void main() {
         ],
       );
     });
+
+    test('fails on a test, a fixture and a development variant also below '
+        'the code of the package', () {
+      expect(
+        leakProblems('assay_cli', [
+          'lib/src/rule_test.dart',
+          'lib/fixtures/p/pubspec.yaml',
+          'lib/development_variants/core.yml',
+          'lib/src/test_side.dart',
+        ]),
+        [
+          'assay_cli would publish `lib/src/rule_test.dart`, a test.',
+          'assay_cli would publish `lib/fixtures/p/pubspec.yaml`, a fixture.',
+          'assay_cli would publish `lib/development_variants/core.yml`, a '
+              'development variant.',
+        ],
+      );
+    });
   });
 
   group('the check of the development variants', () {
@@ -277,6 +295,12 @@ void main() {
         ],
       );
     });
+  });
+
+  test('options files are read whether they end in .yaml or in .yml', () {
+    expect(isYamlFile('lib/core.yml'), isTrue);
+    expect(isYamlFile('lib/core.yaml'), isTrue);
+    expect(isYamlFile('lib/core.dart'), isFalse);
   });
 
   group('the check of the files every package carries', () {

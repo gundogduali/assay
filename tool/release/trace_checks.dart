@@ -3,7 +3,8 @@
 /// and the layout in which the presets were in the package of the plugin
 /// and a project depended on that package.
 ///
-/// The patterns are written so that no line of this file matches them.
+/// The patterns are written so that no line of this file matches them, nor
+/// its string literals joined.
 library;
 
 import 'package:yaml/yaml.dart';
@@ -28,13 +29,47 @@ final oldPresetAddressPattern = RegExp(
 typedef Place = ({String file, int line, int column});
 
 /// Every place in [text], the content of [file], where [pattern] matches.
+/// In a Dart file, string literals that stand next to each other are read
+/// as the one string they make, so that a text split over them is found,
+/// at the place where it starts.
 List<Place> placesOf(RegExp pattern, String file, String text) {
-  final lines = text.split('\n');
+  final (joined, origins) = file.endsWith('.dart')
+      ? _withAdjacentLiteralsJoined(text)
+      : (text, null);
   return [
-    for (final (index, line) in lines.indexed)
-      for (final match in pattern.allMatches(line))
-        (file: file, line: index + 1, column: match.start + 1),
+    for (final match in pattern.allMatches(joined))
+      _placeAt(file, text, origins?[match.start] ?? match.start),
   ];
+}
+
+/// The place of [offset] in [text], the content of [file].
+Place _placeAt(String file, String text, int offset) {
+  final before = text.substring(0, offset);
+  return (
+    file: file,
+    line: '\n'.allMatches(before).length + 1,
+    column: offset - before.lastIndexOf('\n'),
+  );
+}
+
+/// Where a string literal ends and the next begins with the same quote,
+/// with only white space between them.
+final _joint = RegExp(r'''(['"])\s+r?\1''');
+
+/// [text] with each joint of adjacent string literals taken out, and for
+/// each of its characters the offset in [text] it comes from.
+(String, List<int>) _withAdjacentLiteralsJoined(String text) {
+  final joined = StringBuffer();
+  final origins = <int>[];
+  var from = 0;
+  for (final joint in _joint.allMatches(text)) {
+    joined.write(text.substring(from, joint.start));
+    origins.addAll([for (var i = from; i < joint.start; i++) i]);
+    from = joint.end;
+  }
+  joined.write(text.substring(from));
+  origins.addAll([for (var i = from; i < text.length; i++) i]);
+  return ('$joined', origins);
 }
 
 /// What is wrong with the pubspec [pubspec] of a project or an example at
@@ -54,21 +89,30 @@ List<String> projectDependencyProblems(
 ];
 
 /// The pubspecs written as examples in the Markdown text [markdown]: the
-/// content of every fenced block marked `yaml` that is a map with a
-/// section of dependencies.
+/// content of every fenced block marked `yaml` or `yml` that is a map with
+/// a section of dependencies. A fence is three backticks or three tildes
+/// and may be indented, as in a list; the content is read without the
+/// indentation of its fence.
 List<Object?> examplePubspecsIn(String markdown) {
   final blocks = RegExp(
-    r'^```ya?ml[^\n]*\n(.*?)^```',
+    r'^([ \t]*)(```|~~~)[ \t]*ya?ml\b[^\n]*\n(.*?)^[ \t]*\2[ \t]*$',
     multiLine: true,
     dotAll: true,
   );
   return [
     for (final block in blocks.allMatches(markdown))
-      if (_yamlOf(block.group(1) ?? '') case final Map<Object?, Object?> map
+      if (_yamlOf(_dedented(block.group(3) ?? '', block.group(1) ?? ''))
+          case final Map<Object?, Object?> map
           when map.keys.any(dependencySections.contains))
         map,
   ];
 }
+
+/// [text] with [indent] taken from the start of each line that has it.
+String _dedented(String text, String indent) => [
+  for (final line in text.split('\n'))
+    line.startsWith(indent) ? line.substring(indent.length) : line,
+].join('\n');
 
 Object? _yamlOf(String text) {
   try {

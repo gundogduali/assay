@@ -16,7 +16,8 @@
 /// without regard to case on macOS and Windows, where git does so by
 /// default. The strings of those rules are in the pub of the Dart SDK 3.11.
 /// A directory that is ignored is not looked into, as in git: nothing below
-/// it can be taken back.
+/// it can be taken back. A link to a directory is looked into as the
+/// directory, and a link that leads nowhere stops the listing, as in pub.
 library;
 
 import 'dart:io';
@@ -87,6 +88,9 @@ final class _Listing {
 
   /// Adds to [found] every file below [directory], by its path from the
   /// root of the repository, that [rules] leave in.
+  ///
+  /// Throws a [StateError] on a link that leads nowhere and is not
+  /// ignored.
   void collect(String directory, List<_RulesOfDirectory> rules) {
     final entries =
         Directory(
@@ -97,8 +101,14 @@ final class _Listing {
       final path = p.posix.normalize(
         p.posix.join(directory, p.basename(entry.path)),
       );
-      final isDirectory = entry is Directory;
+      final isDirectory = FileSystemEntity.isDirectorySync(entry.path);
       if (_isIgnored(path, rules, isDirectory: isDirectory)) continue;
+      if (entry is Link && !isDirectory && !File(entry.path).existsSync()) {
+        throw StateError(
+          'The link $path leads nowhere, and pub does not publish a '
+          'package that holds one.',
+        );
+      }
       if (isDirectory) {
         collect(path, [...rules, ?rulesOf(entry.path, every: false)]);
       } else {

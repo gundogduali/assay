@@ -53,6 +53,11 @@ String? textOf(String root, String file) {
   return utf8.decode(bytes, allowMalformed: true);
 }
 
+/// The bytes of [file] in the repository at [root], each as the one
+/// character of its value, so that ASCII text among them can be searched.
+String bytesOf(String root, String file) =>
+    latin1.decode(File(fileAt(root, file)).readAsBytesSync());
+
 /// The YAML content of [file] in the repository at [root], as YAML maps,
 /// lists and scalars; null where it is no YAML.
 Object? yamlOf(String root, String file) {

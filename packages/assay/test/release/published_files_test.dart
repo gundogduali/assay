@@ -124,6 +124,42 @@ void main() {
         'pubspec.yaml',
       ]);
     });
+
+    test('look into a link to a directory as into the directory, and stop '
+        'on a link that leads nowhere unless it is ignored', () {
+      _write(repository.path, {'shared/data.json': ''});
+      final example = p.join(repository.path, 'packages', 'example');
+      Link(
+        p.join(example, 'lib', 'shared'),
+      ).createSync(p.join(repository.path, 'shared'));
+      Directory(p.join(example, 'test')).deleteSync(recursive: true);
+
+      expect(publishedFiles(package(), ignoreCase: false), [
+        '.htaccess',
+        'LICENSE',
+        'lib/example.dart',
+        'lib/shared/data.json',
+        'lib/src/pubspec_overrides.yaml',
+        'pubspec.yaml',
+      ]);
+
+      Link(
+        p.join(example, 'lib', 'gone'),
+      ).createSync(p.join(repository.path, 'gone'));
+      expect(
+        () => publishedFiles(package(), ignoreCase: false),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            contains('lib/gone leads nowhere'),
+          ),
+        ),
+      );
+
+      _write(repository.path, {'packages/example/.pubignore': 'gone\n'});
+      expect(publishedFiles(package(), ignoreCase: false), isNotEmpty);
+    }, testOn: '!windows');
   });
 }
 

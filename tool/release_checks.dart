@@ -28,6 +28,11 @@
 /// of the same name, and a step of its own runs the check with
 /// `--provenance-only`, where the secret is set.
 ///
+/// With `--history` the provenance check also reads the history of the
+/// repository: every commit message, every ref and every path any commit
+/// holds, which takes longer and needs the whole history; CI's step of the
+/// provenance check fetches all of it and passes this.
+///
 /// With `--list-published` it also prints each file each package would
 /// publish. It exits with 0 only when no check failed.
 library;
@@ -43,11 +48,13 @@ const _skipProvenance = '--skip-provenance';
 const _provenanceOnly = '--provenance-only';
 const _withAnalysisServer = '--with-analysis-server';
 const _listPublished = '--list-published';
+const _history = '--history';
 const Set<String> _options = {
   _skipProvenance,
   _provenanceOnly,
   _withAnalysisServer,
   _listPublished,
+  _history,
 };
 
 /// The exit code of a call with an argument the script does not know.
@@ -57,11 +64,12 @@ Future<void> main(List<String> arguments) async {
   final unknown = arguments.where((argument) => !_options.contains(argument));
   if (unknown.isNotEmpty ||
       (arguments.contains(_skipProvenance) &&
-          arguments.contains(_provenanceOnly))) {
+          (arguments.contains(_provenanceOnly) ||
+              arguments.contains(_history)))) {
     stderr.writeln(
       'Not a call of the release checks: ${arguments.join(' ')}\n'
       'Usage: dart tool/release_checks.dart [${_options.join('] [')}]\n'
-      '$_skipProvenance and $_provenanceOnly exclude each other.',
+      '$_skipProvenance excludes $_provenanceOnly and $_history.',
     );
     exitCode = _wrongUsage;
     return;
@@ -70,14 +78,17 @@ Future<void> main(List<String> arguments) async {
   final root = File.fromUri(Platform.script).parent.parent.path;
   final repository = Repository(root);
   final terms = Platform.environment[provenanceVariable];
-  final outcomes = arguments.contains(_provenanceOnly)
-      ? [provenance(repository, terms)]
-      : await _allChecks(
-          repository,
-          terms: arguments.contains(_skipProvenance) ? null : terms,
-          skipsProvenance: arguments.contains(_skipProvenance),
-          withAnalysisServer: arguments.contains(_withAnalysisServer),
-        );
+  final outcomes = [
+    ...arguments.contains(_provenanceOnly)
+        ? [provenance(repository, terms)]
+        : await _allChecks(
+            repository,
+            terms: arguments.contains(_skipProvenance) ? null : terms,
+            skipsProvenance: arguments.contains(_skipProvenance),
+            withAnalysisServer: arguments.contains(_withAnalysisServer),
+          ),
+    if (arguments.contains(_history)) provenanceInHistory(repository, terms),
+  ];
 
   if (arguments.contains(_listPublished)) _printPublished(repository);
   stdout.writeln('=== The release checks');
