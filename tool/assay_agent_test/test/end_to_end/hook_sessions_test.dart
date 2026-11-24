@@ -102,7 +102,7 @@ void main() {
         Directory(
           pathIn(runs.pluginData, 'bin'),
         ).listSync().map((built) => nameOf(built.path)),
-        [matches(r'^assay-agent-0\.1\.0-dev-[0-9a-f]{16}$')],
+        [isBuiltProgramOf(pluginRoot())],
       );
     });
   });

@@ -53,25 +53,11 @@ Map<String, DateTime> _builds(String data) => {
     nameOf(entry.path): entry.statSync().modified,
 };
 
-/// The version the program of [plugin] prints, as its entry point declares
-/// it.
-String _versionOf(String plugin) {
-  final entry = File(
-    pathIn(plugin, 'dart/bin/assay_agent.dart'),
-  ).readAsStringSync();
-  final declared = RegExp(
-    r"^const String agentVersion = '([^']*)';$",
-    multiLine: true,
-  ).firstMatch(entry)?.group(1);
-  expect(declared, isNotNull, reason: 'the entry point declares no version');
-  return declared ?? '';
-}
-
 void main() {
   test('builds the program anew once its source changed, though the version '
       'stayed the same, and removes the older builds', () {
     final plugin = _pluginCopy();
-    final version = _versionOf(plugin);
+    final version = agentVersionOf(plugin);
     final data = temporaryDirectory();
     final stale = pathIn(data, 'bin/assay-agent-$version');
     writeFile(data, 'bin/assay-agent-$version', '#!/bin/sh\necho stale\n');
@@ -79,9 +65,7 @@ void main() {
 
     expect(_launched(plugin, data), version);
     final first = _builds(data);
-    expect(first.keys, [
-      matches('^assay-agent-${RegExp.escape(version)}-[0-9a-f]{16}\$'),
-    ]);
+    expect(first.keys, [isBuiltProgramOf(plugin)]);
 
     final entry = File(pathIn(plugin, 'dart/bin/assay_agent.dart'));
     entry.writeAsStringSync(

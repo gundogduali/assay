@@ -48,3 +48,23 @@ List<String> filesBelow(String root) => [
   for (final entity in Directory(root).listSync(recursive: true))
     if (entity is File) relativeTo(root, entity.path),
 ]..sort();
+
+/// The version of the agent plugin at [plugin], as the entry point of its
+/// program declares it.
+String agentVersionOf(String plugin) {
+  final entry = File(
+    pathIn(plugin, 'dart/bin/assay_agent.dart'),
+  ).readAsStringSync();
+  final declared = RegExp(
+    r"^const String agentVersion = '([^']*)';$",
+    multiLine: true,
+  ).firstMatch(entry)?.group(1);
+  expect(declared, isNotNull, reason: 'the entry point declares no version');
+  return declared ?? '';
+}
+
+/// Matches the name of the executable that the launcher of the agent plugin
+/// at [plugin] builds: the plugin's version and a digest of its sources.
+Matcher isBuiltProgramOf(String plugin) => matches(
+  '^assay-agent-${RegExp.escape(agentVersionOf(plugin))}-[0-9a-f]{16}\$',
+);
