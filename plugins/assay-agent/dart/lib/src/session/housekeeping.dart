@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:assay_agent/src/paths.dart';
+import 'package:assay_agent/src/session/files_in_use.dart';
 import 'package:assay_agent/src/session/hook_log.dart';
 import 'package:assay_agent/src/session/project_marker.dart';
 import 'package:assay_agent/src/session/session_reports.dart';
@@ -214,7 +215,7 @@ void _remove(
       }
       for (final file in files) {
         if (SessionStore.isLock(baseName(file))) continue;
-        _unlessItFails(() => File(file).deleteSync());
+        _unlessItFails(() => unlessInUse(File(file).deleteSync));
       }
       return true;
     }),

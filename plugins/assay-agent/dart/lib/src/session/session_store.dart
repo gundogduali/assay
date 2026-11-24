@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:assay_agent/src/paths.dart';
+import 'package:assay_agent/src/session/files_in_use.dart';
 import 'package:assay_agent/src/sha256.dart';
 
 /// The one store of what the agent plugin keeps for each session of an AI
@@ -24,6 +25,16 @@ import 'package:assay_agent/src/sha256.dart';
 /// a write that has nothing to add. The time the lock was last modified at
 /// is therefore the time a command last wrote for the session, which tells
 /// a session that is worked in from one that is over.
+///
+/// The lock is taken on a part of the file far behind what the file ever
+/// holds, so that the file can be read while the lock is held, also on
+/// Windows, where a lock keeps other processes from reading what it
+/// covers. Every lock of the file covers that part, so two of them keep
+/// each other out as one of the whole file would.
+///
+/// A read, a write and the opening of a lock that Windows refuses for the
+/// moment another process has the file open are tried again: see
+/// [unlessInUse].
 ///
 /// The lock keeps other processes out, not other isolates of the same
 /// process. Every call is synchronous for that reason: within one isolate
@@ -69,6 +80,13 @@ final class SessionStore {
   /// What the name of the lock of a state ends with, after the name of the
   /// state.
   static const _lockExtension = '.lock';
+
+  /// Where the part of a lock's file begins that the lock is taken on: far
+  /// behind the one byte that the file holds at most.
+  static const int _lockedFrom = 1 << 30;
+
+  /// Where that part ends, the byte at it not included.
+  static const int _lockedTo = _lockedFrom + 1;
 
   /// What is kept for [session]: nothing, for a session that nothing was
   /// written for.
@@ -149,38 +167,52 @@ final class SessionStore {
     // Opened as it is: emptying it would mark it as modified, as a write
     // for the session does, and would take from it what says that it was
     // removed.
-    final lock = file.openSync(mode: FileMode.append);
+    final lock = unlessInUse(() => file.openSync(mode: FileMode.append));
+    final _Removal removal;
     try {
-      return _removeUnder(lock, file, remove);
+      removal = _removeUnder(lock, file, remove);
     } finally {
       lock.closeSync();
     }
+    if (removal == _Removal.removedButTheLock && Platform.isWindows) {
+      // Windows removes no file that is open, so the lock could not go
+      // while it was held, and it removes this one now only where no
+      // other process has it open. One that has takes it as the lock it
+      // is, empty and still in the directory.
+      try {
+        file.deleteSync();
+      } on FileSystemException {
+        // The lock stays, as good as a new one.
+        return true;
+      }
+    }
+    return removal != _Removal.kept;
   }
 
   /// Removes the session whose lock [lock], opened from [file], is, with
   /// [remove], once the lock is held: see [removeUnlessWritten].
-  static bool _removeUnder(
+  static _Removal _removeUnder(
     RandomAccessFile lock,
     File file,
     bool Function() remove,
   ) {
     try {
-      lock.lockSync();
+      lock.lockSync(FileLock.exclusive, _lockedFrom, _lockedTo);
     } on FileSystemException {
-      return false;
+      return _Removal.kept;
     }
     // One that holds something was removed with its session already.
-    if (lock.lengthSync() != 0 || !remove()) return false;
+    if (lock.lengthSync() != 0 || !remove()) return _Removal.kept;
     try {
       file.deleteSync();
     } on FileSystemException {
       // The lock stays, empty, and is as good as a new one.
-      return true;
+      return _Removal.removedButTheLock;
     }
     // A command that opened the lock before it was removed, and waits for
     // it, finds by this that it is no longer the lock of the session.
     lock.writeByteSync(1);
-    return true;
+    return _Removal.removed;
   }
 
   /// The state of every session something is kept for, in the order of
@@ -215,7 +247,7 @@ final class SessionStore {
   SessionState? _stateIn(File file, [String? session]) {
     final String text;
     try {
-      text = file.readAsStringSync();
+      text = unlessInUse(file.readAsStringSync);
     } on PathNotFoundException {
       return null;
     }
@@ -289,11 +321,10 @@ final class SessionStore {
   /// call does as well.
   static RandomAccessFile _lockOf(File state) {
     while (true) {
-      final lock = File(
-        '${state.path}$_lockExtension',
-      ).openSync(mode: FileMode.write);
+      final file = File('${state.path}$_lockExtension');
+      final lock = unlessInUse(() => file.openSync(mode: FileMode.write));
       try {
-        lock.lockSync(FileLock.blockingExclusive);
+        lock.lockSync(FileLock.blockingExclusive, _lockedFrom, _lockedTo);
         if (lock.lengthSync() == 0) return lock;
       } on Object {
         lock.closeSync();
@@ -304,19 +335,17 @@ final class SessionStore {
   }
 }
 
-/// Writes [text] to [file] whole: into a new file beside it, named after
-/// this process, which is then moved over it. A reader finds what [file]
-/// held before or [text], and never a part of it. Where the move fails,
-/// the new file is removed and the failure is thrown.
-void writeWhole(File file, String text) {
-  final written = File('${file.path}.$pid.new')
-    ..writeAsStringSync(text, flush: true);
-  try {
-    written.renameSync(file.path);
-  } on FileSystemException {
-    written.deleteSync();
-    rethrow;
-  }
+/// What became of a session that [SessionStore.removeUnlessWritten] was
+/// asked to remove.
+enum _Removal {
+  /// It is kept, or another process holds its lock, or it is gone.
+  kept,
+
+  /// It is removed, and so is its lock.
+  removed,
+
+  /// It is removed, and its lock could not be removed while it was held.
+  removedButTheLock,
 }
 
 /// What the per-session store keeps for one session: entries, each a JSON

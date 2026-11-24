@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:assay_agent/src/paths.dart';
+import 'package:assay_agent/src/session/files_in_use.dart';
 
 /// The log of the hooks of an agent that never answer: the hook at session
 /// start and the hook after an edit. Each prints nothing and always lets
@@ -73,7 +74,7 @@ final class HookLog {
       final written = File('${_file.path}.$pid.new')
         ..writeAsBytesSync(rest, flush: true);
       try {
-        written.renameSync(_file.path);
+        unlessInUse(() => written.renameSync(_file.path));
       } on FileSystemException {
         written.deleteSync();
       }
