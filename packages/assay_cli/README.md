@@ -33,7 +33,7 @@ plugin, the package `assay`, at exactly the version of `assay_lints`, and the
 analysis server fetches the plugin by itself, apart from the project's
 dependencies. From then on the violations show in the editor and in
 `dart analyze`. The first start compiles the plugin, about 12 seconds once
-per project directory. The presets are `core` (the blocking rules only),
+per project directory. The presets are `core` (blocking rules only),
 `recommended` and `strict`; moving to another is a change of one word.
 
 **3. Install the program**, once per machine, by global activation:

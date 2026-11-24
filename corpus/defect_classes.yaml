@@ -66,6 +66,32 @@ classes:
   shrink_wrap_in_scrollable: >-
     A scrollable inside another scrollable is made to lay out all of its
     children at once.
+  same_value_operands: >-
+    Both sides of an operation are the same value, so its result is known
+    before it runs or is that value again: a value compared with itself, or
+    taken from itself.
+  repeated_map_key: >-
+    A map literal names the same key twice, so the value of the first entry
+    is replaced before anything can read it.
+  repeated_pattern_operand: >-
+    A logical pattern repeats one of its operands, so the repetition tests
+    nothing new and the value that was meant is missing.
+  repeated_cascade_assignment: >-
+    A cascade sets a property to the value it already set it to.
+  assignment_as_comparison: >-
+    A condition assigns with = where it was meant to compare with ==.
+  constant_condition: >-
+    A literal true or false in a condition decides it whatever the rest
+    says, or does nothing, so the condition does not test what it shows.
+  collection_compared_by_identity: >-
+    Two collections are compared with == where their contents were meant
+    to be compared, so equal contents still compare unequal.
+  accessor_of_other_field: >-
+    A getter or a setter reads or writes the field of another member, as a
+    copied accessor whose field was not renamed does.
+  misleading_grouping: >-
+    An expression groups otherwise than its layout suggests, so it is read
+    as doing something it does not.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -94,3 +120,12 @@ rules:
   avoid_widget_returning_methods: [widget_built_by_method]
   max_widget_nesting: [deep_widget_nesting]
   avoid_shrink_wrap_in_scrollables: [shrink_wrap_in_scrollable]
+  identical_operands: [same_value_operands]
+  duplicate_map_key: [repeated_map_key]
+  duplicate_pattern_alternative: [repeated_pattern_operand]
+  duplicate_cascade_assignment: [repeated_cascade_assignment]
+  assignment_as_condition: [assignment_as_comparison]
+  constant_condition: [constant_condition]
+  collection_identity_comparison: [collection_compared_by_identity]
+  accessor_reads_other_field: [accessor_of_other_field]
+  ambiguous_if_null_grouping: [misleading_grouping]

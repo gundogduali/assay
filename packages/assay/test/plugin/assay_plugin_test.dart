@@ -36,7 +36,9 @@ void main() {
     });
 
     test('registers the fix of each rule that has one for its diagnostic: '
-        'no_commented_out_code, setstate_after_await and '
+        'no_commented_out_code, duplicate_pattern_alternative, '
+        'duplicate_cascade_assignment, constant_condition, '
+        'ambiguous_if_null_grouping, setstate_after_await and '
         'dispose_owned_resources, in the order of the registry, and a fix '
         'for no rule that has none', () {
       final registered = _RecordingRegistry();
@@ -45,6 +47,10 @@ void main() {
 
       const withFix = [
         'no_commented_out_code',
+        'duplicate_pattern_alternative',
+        'duplicate_cascade_assignment',
+        'constant_condition',
+        'ambiguous_if_null_grouping',
         'setstate_after_await',
         'dispose_owned_resources',
       ];

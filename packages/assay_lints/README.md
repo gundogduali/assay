@@ -7,8 +7,8 @@ make a project's dependency resolution fail over another package.
 
 | Preset | What it switches on |
 |---|---|
-| `core` | The blocking rules of assay only. |
-| `recommended` | Every rule of assay with moderate limits, and a chosen set of SDK lints. |
+| `core` | The blocking rules of assay only, but those whose false positives are not yet measured. |
+| `recommended` | Every rule of assay but one that is a matter of reading, with moderate limits, and a chosen set of SDK lints. |
 | `strict` | Every rule of assay with tight limits, more SDK lints and the strict language modes. |
 
 ## Install

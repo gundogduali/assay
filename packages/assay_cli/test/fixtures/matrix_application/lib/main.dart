@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/widgets.dart';
 
+import 'checks.dart';
 import 'errors.dart';
 import 'greetings.dart';
 import 'images.dart';
@@ -38,6 +39,10 @@ class App extends StatelessWidget {
       Text('${total([retries])} ${labelOf('code', retries)}'),
       Text('${address('a', 'b', 'c', 'd', 'e', 'f', 'g')} ${sumOf([])}'),
       Text('${isEarly('a')} ${song()}'),
+      Text('${Size(1, 2).width} ${Size(1, 2).height} ${Size(1, 2).area}'),
+      Text('${same(retries)} ${scores('a')} ${marked(true)} ${next(null)}'),
+      Text('${unchanged([], [])} ${allowed(true)} ${known('a')}'),
+      Text('${deepened(Box()).depth}'),
       const Search(),
       const Deep(),
       const Rows(),

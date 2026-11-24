@@ -34,7 +34,7 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [11 on * 0 off * 13 not in the rule map]
+Rules  [11 on * 0 off * 22 not in the rule map]
   + avoid_dynamic                       blocking
       exclude: ["lib/interop/**"]
       allow_json_maps: false
@@ -48,7 +48,7 @@ Rules  [11 on * 0 off * 13 not in the rule map]
   + setstate_after_await                blocking
   + dispose_owned_resources             blocking
   + no_side_effects_in_build            blocking
-$_advisoryRulesNotInCore
+$_rulesNotInCore
 
 Excluded paths  [6 patterns]
   assay     **/*.g.dart  **/*.freezed.dart  +4
@@ -90,7 +90,7 @@ assay config
   Rule map  ${developmentVariantAddress('core')}
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [11 on * 0 off * 13 not in the rule map]
+Rules  [11 on * 0 off * 22 not in the rule map]
   + avoid_dynamic                       blocking
       exclude: ["lib/interop/**"]  (analysis_options.yaml)
       allow_json_maps: false  (options/shared.yaml)
@@ -119,7 +119,7 @@ Rules  [11 on * 0 off * 13 not in the rule map]
       extra_disposables: {}  (default)
   + no_side_effects_in_build            blocking
       exclude: []  (default)
-$_advisoryRulesNotInCore
+$_rulesNotInCore
 
 Cross-file checks  [4 on * 0 off]
   + unused_code
@@ -174,7 +174,7 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ✓
 
-Rules  [10 on · 1 off · 13 not in the rule map]
+Rules  [10 on · 1 off · 22 not in the rule map]
   ● avoid_non_null_assertion            blocking
   ● avoid_swallowed_errors              blocking
   ● no_placeholder_implementation       blocking
@@ -186,7 +186,7 @@ Rules  [10 on · 1 off · 13 not in the rule map]
   ● dispose_owned_resources             blocking
   ● no_side_effects_in_build            blocking
   ○ avoid_dynamic                       blocking  off in analysis_options.yaml
-${_advisoryRulesNotInCore.replaceAll('  - ', '  ○ ')}
+${_rulesNotInCore.replaceAll('  - ', '  ○ ')}
 
 Excluded paths  [6 patterns]
   assay     **/*.g.dart  **/*.freezed.dart  +4
@@ -209,7 +209,7 @@ Excluded paths  [6 patterns]
       expect(forced.out, contains('  \x1B[33m○\x1B[0m avoid_dynamic '));
       expect(
         forced.out,
-        contains('\x1B[2m[10 on · 1 off · 13 not in the rule map]\x1B[0m'),
+        contains('\x1B[2m[10 on · 1 off · 22 not in the rule map]\x1B[0m'),
       );
       expect(
         forced.out,
@@ -229,7 +229,7 @@ Excluded paths  [6 patterns]
       expect(
         run.out,
         contains(
-          '\nRules  [10 on * 1 off * 13 not in the rule map]\n'
+          '\nRules  [10 on * 1 off * 22 not in the rule map]\n'
           '  + avoid_non_null_assertion            blocking\n',
         ),
       );
@@ -445,9 +445,10 @@ analyzer:
       );
     });
 
-    test('prints under the recommended preset every rule as on, each limit '
-        'rule with the limit of the preset, and the four rules that are '
-        'silent in the test directories with those directories', () async {
+    test('prints under the recommended preset every rule as on but the one '
+        'that waits in strict, each limit rule with the limit of the preset, '
+        'and the four rules that are silent in the test directories with '
+        'those directories', () async {
       final project = await temporaryProject({
         'analysis_options.yaml':
             'include: package:assay_lints/recommended.yaml\n',
@@ -457,7 +458,10 @@ analyzer:
 
       expect(run.exitCode, 0);
       expect(run.out, contains('\n  Preset    recommended\n'));
-      expect(run.out, contains('\nRules  [24 on * 0 off]\n'));
+      expect(
+        run.out,
+        contains('\nRules  [32 on * 0 off * 1 not in the rule map]\n'),
+      );
       expect(
         run.out,
         contains(
@@ -480,6 +484,11 @@ analyzer:
           '  + max_file_length                     advisory\n'
           '      exclude: ["test/**","integration_test/**","test_driver/**"]\n'
           '      max: 600\n'
+          '  + duplicate_pattern_alternative       advisory\n'
+          '  + collection_identity_comparison      advisory\n'
+          '  + duplicate_cascade_assignment        advisory\n'
+          '  + constant_condition                  advisory\n'
+          '  + accessor_reads_other_field          advisory\n'
           '  + setstate_after_await                blocking\n'
           '  + dispose_owned_resources             blocking\n'
           '  + no_side_effects_in_build            blocking\n'
@@ -487,6 +496,8 @@ analyzer:
           '  + max_widget_nesting                  advisory\n'
           '      max: 10\n'
           '  + avoid_shrink_wrap_in_scrollables    advisory\n'
+          '  - ambiguous_if_null_grouping          advisory  not in the rule '
+          'map\n'
           '\n',
         ),
       );
@@ -568,7 +579,7 @@ plugins:
       expect(
         summary.out,
         contains(
-          '\nRules  [1 on * 0 off * 23 not in the rule map]\n'
+          '\nRules  [1 on * 0 off * 32 not in the rule map]\n'
           '  + max_parameters                      advisory\n'
           '  - avoid_dynamic  ',
         ),
@@ -757,7 +768,7 @@ plugins:
         expect(run.out, startsWith('assay config\n\n$head'));
         expect(
           run.out,
-          contains('\nRules  [11 on * 0 off * 13 not in the rule map]\n'),
+          contains('\nRules  [11 on * 0 off * 22 not in the rule map]\n'),
         );
         expect(run.out, contains('\n  + avoid_dynamic  '));
         expect(
@@ -822,7 +833,7 @@ plugins:
         );
         expect(
           run.out,
-          contains('\nRules  [0 on * 0 off * 24 not in the rule map]\n'),
+          contains('\nRules  [0 on * 0 off * 33 not in the rule map]\n'),
         );
         expect(run.out, contains('\n  x $file: plugins.assay\n'));
         expect(
@@ -887,7 +898,7 @@ plugins:
         run.out,
         contains('''
 
-Rules  [0 on * 0 off * 24 not in the rule map]
+Rules  [0 on * 0 off * 33 not in the rule map]
   - avoid_dynamic                       blocking  not in the rule map
   - avoid_non_null_assertion            blocking  not in the rule map
   - avoid_swallowed_errors              blocking  not in the rule map
@@ -957,7 +968,7 @@ Rules  [0 on * 0 off * 24 not in the rule map]
 const _coreRulesOn =
     '''
 
-Rules  [11 on * 0 off * 13 not in the rule map]
+Rules  [11 on * 0 off * 22 not in the rule map]
   + avoid_dynamic                       blocking
   + avoid_non_null_assertion            blocking
   + avoid_swallowed_errors              blocking
@@ -969,14 +980,18 @@ Rules  [11 on * 0 off * 13 not in the rule map]
   + setstate_after_await                blocking
   + dispose_owned_resources             blocking
   + no_side_effects_in_build            blocking
-$_advisoryRulesNotInCore
+$_rulesNotInCore
 
 ''';
 
-/// The lines of the thirteen advisory rules under the core preset, whose
-/// rule map does not switch them on, in the plain form and without the line
-/// break after the last.
-const _advisoryRulesNotInCore = '''
+/// The lines of the twenty-two rules under the core preset whose lowest
+/// preset is a later one, so that its rule map does not switch them on: three
+/// blocking rules and the advisory ones, in the plain form and without the
+/// line break after the last.
+const _rulesNotInCore = '''
+  - identical_operands                  blocking  not in the rule map
+  - duplicate_map_key                   blocking  not in the rule map
+  - assignment_as_condition             blocking  not in the rule map
   - avoid_late                          advisory  not in the rule map
   - no_commented_out_code               advisory  not in the rule map
   - avoid_unused_parameters             advisory  not in the rule map
@@ -987,6 +1002,12 @@ const _advisoryRulesNotInCore = '''
   - max_nesting_depth                   advisory  not in the rule map
   - max_parameters                      advisory  not in the rule map
   - max_file_length                     advisory  not in the rule map
+  - duplicate_pattern_alternative       advisory  not in the rule map
+  - collection_identity_comparison      advisory  not in the rule map
+  - duplicate_cascade_assignment        advisory  not in the rule map
+  - constant_condition                  advisory  not in the rule map
+  - accessor_reads_other_field          advisory  not in the rule map
+  - ambiguous_if_null_grouping          advisory  not in the rule map
   - avoid_widget_returning_methods      advisory  not in the rule map
   - max_widget_nesting                  advisory  not in the rule map
   - avoid_shrink_wrap_in_scrollables    advisory  not in the rule map''';

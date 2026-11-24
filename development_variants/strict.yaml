@@ -19,6 +19,9 @@ plugins:
       no_equal_branches: true
       test_requires_assertion: true
       no_trivial_assertion: true
+      identical_operands: true
+      duplicate_map_key: true
+      assignment_as_condition: true
       avoid_late: true
       no_commented_out_code: true
       avoid_unused_parameters: true
@@ -29,6 +32,12 @@ plugins:
       max_nesting_depth: true
       max_parameters: true
       max_file_length: true
+      duplicate_pattern_alternative: true
+      collection_identity_comparison: true
+      duplicate_cascade_assignment: true
+      constant_condition: true
+      accessor_reads_other_field: true
+      ambiguous_if_null_grouping: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true

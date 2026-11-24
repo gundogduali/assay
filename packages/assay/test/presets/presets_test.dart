@@ -672,11 +672,11 @@ assay:
       files: files,
     );
 
-    test('has 11 rules on under core, and all 24 under recommended and '
-        'under strict', () {
+    test('has the rules on whose lowest preset it is or comes after: 11 '
+        'under core, 32 under recommended and all 33 under strict', () {
       expect(adopting(Preset.core).rulesOn, hasLength(11));
-      expect(adopting(Preset.recommended).rulesOn, hasLength(24));
-      expect(adopting(Preset.strict).rulesOn, hasLength(24));
+      expect(adopting(Preset.recommended).rulesOn, hasLength(32));
+      expect(adopting(Preset.strict).rulesOn, hasLength(33));
       for (final preset in Preset.values) {
         expect(adopting(preset).errors, isEmpty, reason: preset.name);
       }
@@ -708,6 +708,23 @@ assay:
         expect(underRecommended.errors, isEmpty, reason: entry);
         expect(underRecommended.rule('no_magic_number')?.isOn, isTrue);
       }
+    });
+
+    test('cannot switch on under core a blocking rule whose lowest preset '
+        'is recommended: `enabled: true` is a configuration error that names '
+        'recommended', () {
+      const own = 'assay:\n  rules:\n    identical_operands: true\n';
+      final underCore = adopting(Preset.core, own);
+
+      expect(underCore.errors.map((error) => error.kind), [
+        ConfigurationErrorKind.ruleNotInPreset,
+      ]);
+      expect(
+        underCore.errors.single.message,
+        endsWith('The preset `recommended` contains it.'),
+      );
+      expect(underCore.rule('identical_operands')?.isOn, isFalse);
+      expect(adopting(Preset.recommended, own).errors, isEmpty);
     });
 
     test('takes a limit under core as written and judges nothing with it: '

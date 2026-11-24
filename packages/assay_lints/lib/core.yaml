@@ -1,4 +1,5 @@
-# The core preset of assay: the blocking rules, and no SDK lint.
+# The core preset of assay: the blocking rules, but those that wait in
+# recommended until their false positives are measured, and no SDK lint.
 #
 # A project adds `assay_lints` to its `dev_dependencies`, adopts the preset
 # with

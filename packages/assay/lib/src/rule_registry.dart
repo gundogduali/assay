@@ -1,4 +1,7 @@
 import 'package:assay/src/rule_core/rule.dart';
+import 'package:assay/src/rules/accessor_reads_other_field.dart';
+import 'package:assay/src/rules/ambiguous_if_null_grouping.dart';
+import 'package:assay/src/rules/assignment_as_condition.dart';
 import 'package:assay/src/rules/avoid_dynamic.dart';
 import 'package:assay/src/rules/avoid_global_mutable_state.dart';
 import 'package:assay/src/rules/avoid_late.dart';
@@ -7,7 +10,13 @@ import 'package:assay/src/rules/avoid_shrink_wrap_in_scrollables.dart';
 import 'package:assay/src/rules/avoid_swallowed_errors.dart';
 import 'package:assay/src/rules/avoid_unused_parameters.dart';
 import 'package:assay/src/rules/avoid_widget_returning_methods.dart';
+import 'package:assay/src/rules/collection_identity_comparison.dart';
+import 'package:assay/src/rules/constant_condition.dart';
 import 'package:assay/src/rules/dispose_owned_resources.dart';
+import 'package:assay/src/rules/duplicate_cascade_assignment.dart';
+import 'package:assay/src/rules/duplicate_map_key.dart';
+import 'package:assay/src/rules/duplicate_pattern_alternative.dart';
+import 'package:assay/src/rules/identical_operands.dart';
 import 'package:assay/src/rules/max_cyclomatic_complexity.dart';
 import 'package:assay/src/rules/max_file_length.dart';
 import 'package:assay/src/rules/max_function_length.dart';
@@ -45,6 +54,9 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   NoEqualBranches(),
   TestRequiresAssertion(),
   NoTrivialAssertion(),
+  IdenticalOperands(),
+  DuplicateMapKey(),
+  AssignmentAsCondition(),
   AvoidLate(),
   NoCommentedOutCode(),
   AvoidUnusedParameters(),
@@ -55,6 +67,12 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   MaxNestingDepth(),
   MaxParameters(),
   MaxFileLength(),
+  DuplicatePatternAlternative(),
+  CollectionIdentityComparison(),
+  DuplicateCascadeAssignment(),
+  ConstantCondition(),
+  AccessorReadsOtherField(),
+  AmbiguousIfNullGrouping(),
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),

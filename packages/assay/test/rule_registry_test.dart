@@ -3,56 +3,201 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 24 rules of assay, each with its tier and the kind of '
-        'code it applies to', () {
+    test('lists the 33 rules of assay, each with its tier, the kind of '
+        'code it applies to and its lowest preset', () {
       expect(
         [
           for (final rule in ruleRegistry.rules)
-            (rule.name, rule.tier, rule.scope),
+            (rule.name, rule.tier, rule.scope, rule.lowestPreset),
         ],
         const [
-          ('avoid_dynamic', Tier.blocking, RuleScope.dart),
-          ('avoid_non_null_assertion', Tier.blocking, RuleScope.dart),
-          ('avoid_swallowed_errors', Tier.blocking, RuleScope.dart),
-          ('no_placeholder_implementation', Tier.blocking, RuleScope.dart),
-          ('suppression_requires_justification', Tier.blocking, RuleScope.dart),
-          ('no_equal_branches', Tier.blocking, RuleScope.dart),
-          ('test_requires_assertion', Tier.blocking, RuleScope.dart),
-          ('no_trivial_assertion', Tier.blocking, RuleScope.dart),
-          ('avoid_late', Tier.advisory, RuleScope.dart),
-          ('no_commented_out_code', Tier.advisory, RuleScope.dart),
-          ('avoid_unused_parameters', Tier.advisory, RuleScope.dart),
-          ('no_magic_number', Tier.advisory, RuleScope.dart),
-          ('avoid_global_mutable_state', Tier.advisory, RuleScope.dart),
-          ('max_function_length', Tier.advisory, RuleScope.dart),
-          ('max_cyclomatic_complexity', Tier.advisory, RuleScope.dart),
-          ('max_nesting_depth', Tier.advisory, RuleScope.dart),
-          ('max_parameters', Tier.advisory, RuleScope.dart),
-          ('max_file_length', Tier.advisory, RuleScope.dart),
-          ('setstate_after_await', Tier.blocking, RuleScope.flutter),
-          ('dispose_owned_resources', Tier.blocking, RuleScope.flutter),
-          ('no_side_effects_in_build', Tier.blocking, RuleScope.flutter),
-          ('avoid_widget_returning_methods', Tier.advisory, RuleScope.flutter),
-          ('max_widget_nesting', Tier.advisory, RuleScope.flutter),
+          ('avoid_dynamic', Tier.blocking, RuleScope.dart, Preset.core),
+          (
+            'avoid_non_null_assertion',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.core,
+          ),
+          (
+            'avoid_swallowed_errors',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.core,
+          ),
+          (
+            'no_placeholder_implementation',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.core,
+          ),
+          (
+            'suppression_requires_justification',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.core,
+          ),
+          ('no_equal_branches', Tier.blocking, RuleScope.dart, Preset.core),
+          (
+            'test_requires_assertion',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.core,
+          ),
+          ('no_trivial_assertion', Tier.blocking, RuleScope.dart, Preset.core),
+          (
+            'identical_operands',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'duplicate_map_key',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'assignment_as_condition',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          ('avoid_late', Tier.advisory, RuleScope.dart, Preset.recommended),
+          (
+            'no_commented_out_code',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'avoid_unused_parameters',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'no_magic_number',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'avoid_global_mutable_state',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'max_function_length',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'max_cyclomatic_complexity',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'max_nesting_depth',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          ('max_parameters', Tier.advisory, RuleScope.dart, Preset.recommended),
+          (
+            'max_file_length',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'duplicate_pattern_alternative',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'collection_identity_comparison',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'duplicate_cascade_assignment',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'constant_condition',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'accessor_reads_other_field',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'ambiguous_if_null_grouping',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'setstate_after_await',
+            Tier.blocking,
+            RuleScope.flutter,
+            Preset.core,
+          ),
+          (
+            'dispose_owned_resources',
+            Tier.blocking,
+            RuleScope.flutter,
+            Preset.core,
+          ),
+          (
+            'no_side_effects_in_build',
+            Tier.blocking,
+            RuleScope.flutter,
+            Preset.core,
+          ),
+          (
+            'avoid_widget_returning_methods',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'max_widget_nesting',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
           (
             'avoid_shrink_wrap_in_scrollables',
             Tier.advisory,
             RuleScope.flutter,
+            Preset.recommended,
           ),
         ],
       );
     });
 
-    test('holds 18 rules for any Dart code and 6 for code that uses Flutter, '
-        '11 of them blocking and 13 advisory', () {
+    test('holds 27 rules for any Dart code and 6 for code that uses '
+        'Flutter, 14 of them blocking and 19 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(24));
-      expect(count((rule) => rule.scope == RuleScope.dart), 18);
+      expect(ruleRegistry.rules, hasLength(33));
+      expect(count((rule) => rule.scope == RuleScope.dart), 27);
       expect(count((rule) => rule.scope == RuleScope.flutter), 6);
-      expect(count((rule) => rule.tier == Tier.blocking), 11);
-      expect(count((rule) => rule.tier == Tier.advisory), 13);
+      expect(count((rule) => rule.tier == Tier.blocking), 14);
+      expect(count((rule) => rule.tier == Tier.advisory), 19);
     });
 
     test('gives a limit rule no limit of its own: each of the six has the '

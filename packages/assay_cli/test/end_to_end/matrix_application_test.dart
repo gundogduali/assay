@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 24 rules of assay, one
+/// The fixture has one violation of each of the 33 rules of assay, one
 /// result of each of the four cross-file checks and one of each of the three
 /// asset checks: every rule and check that the program has. The places of
 /// the violations are read off the fixture's source by hand.
@@ -33,9 +33,9 @@ import '../support/sarif_structure.dart';
 
 const _fixture = 'matrix_application';
 
-/// The violations of the blocking rules, one of each, which every preset
-/// reports.
-const _ofBlockingRules = [
+/// The violations of the rules of the core preset, one of each, which every
+/// preset reports: the blocking rules but those that wait in a later preset.
+const _ofCoreRules = [
   'avoid_swallowed_errors lib/errors.dart:5:5',
   'no_placeholder_implementation lib/errors.dart:11:17',
   'no_equal_branches lib/errors.dart:15:3',
@@ -50,10 +50,20 @@ const _ofBlockingRules = [
 ];
 
 /// The violations of every rule, one of each, in the order of the files and
-/// of the places in each, which the recommended and the strict preset
-/// report. The limits of the fixture's own options file and the limits of
-/// both presets put the same functions over them.
+/// of the places in each, which the strict preset reports, and the
+/// recommended preset but for the rule that waits in strict. The limits of
+/// the fixture's own options file and the limits of both presets put the
+/// same functions over them.
 const _ofEveryRule = [
+  'accessor_reads_other_field lib/checks.dart:13:11',
+  'identical_operands lib/checks.dart:30:25',
+  'duplicate_map_key lib/checks.dart:33:51',
+  'assignment_as_condition lib/checks.dart:38:7',
+  'collection_identity_comparison lib/checks.dart:43:45',
+  'constant_condition lib/checks.dart:46:38',
+  'duplicate_pattern_alternative lib/checks.dart:50:17',
+  'duplicate_cascade_assignment lib/checks.dart:57:3',
+  'ambiguous_if_null_grouping lib/checks.dart:60:24',
   'avoid_swallowed_errors lib/errors.dart:5:5',
   'no_placeholder_implementation lib/errors.dart:11:17',
   'no_equal_branches lib/errors.dart:15:3',
@@ -80,8 +90,10 @@ const _ofEveryRule = [
   'no_trivial_assertion test/app_tests.dart:11:5',
 ];
 
-/// The violations of the three rules that have a fix.
+/// The violations of the four rules that have a fix there under the
+/// recommended preset.
 const _fixable = [
+  'duplicate_pattern_alternative lib/checks.dart:50:17',
   'no_commented_out_code lib/errors.dart:28:3',
   'dispose_owned_resources lib/search.dart:13:9',
   'setstate_after_await lib/search.dart:18:5',
@@ -106,12 +118,22 @@ const _ofEveryAssetCheck = [
 /// How many entries the baseline of the fixture has: one for each violation
 /// of a rule and one for each cross-file result. The recommended preset
 /// reports no SDK lint in the fixture.
-const _entriesOfTheFixture = 28;
+const _entriesOfTheFixture = 36;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
 String _withDynamic(String greetings) =>
     greetings.replaceFirst('String farewell(', 'dynamic farewell(');
+
+/// The violations of [_ofEveryRule] that [preset] reports: those of the
+/// rules whose lowest preset it is or comes after.
+List<String> _ofRulesOf(Preset preset) => [
+  for (final violation in _ofEveryRule)
+    if ((ruleRegistry.find(violation.split(' ').first)?.lowestPreset.index ??
+            Preset.values.length) <=
+        preset.index)
+      violation,
+];
 
 /// The rules of [violations], each as `<rule> <file>:<line>:<column>`.
 Set<String> _rulesOf(Iterable<String> violations) => {
@@ -164,8 +186,9 @@ void main() {
       expect(_rulesOf(_ofEveryAssetCheck), {
         for (final check in AssetCheck.values) check.key,
       });
-      expect(_ofBlockingRules, [
-        for (final violation in _ofEveryRule)
+      expect(_ofCoreRules, _ofRulesOf(Preset.core));
+      expect(_ofCoreRules, [
+        for (final violation in _ofCoreRules)
           if (ruleRegistry.find(violation.split(' ').first)?.tier ==
               Tier.blocking)
             violation,
@@ -177,14 +200,15 @@ void main() {
       'analysis command:', () {
     test('under each of the three presets, both hosts report the same '
         'violations of the rules of assay, by rule, file, line and '
-        'column: under core one of each blocking rule, under recommended '
-        'and strict one of each rule; neither host warns of the options '
+        'column: under core one of each rule of core, under recommended one '
+        'of each rule but the one that waits in strict, and under strict one '
+        'of each rule; neither host warns of the options '
         'file or the pubspec, and both fail', () async {
       final project = await runs.setUpProject();
       final options = project.read(optionsFile);
       final expected = {
-        'core': _ofBlockingRules,
-        'recommended': _ofEveryRule,
+        'core': _ofCoreRules,
+        'recommended': _ofRulesOf(Preset.recommended),
         'strict': _ofEveryRule,
       };
 
@@ -246,13 +270,13 @@ void main() {
       final judged = await runs.assay(project, ['gate', '--scope', 'project']);
 
       expect(before.exitCode, 1, reason: before.err);
-      expect(before.out, contains('\nx FAIL  11 blocking * 13 advisory * '));
+      expect(before.out, contains('\nx FAIL  14 blocking * 18 advisory * '));
       expect(adopting.exitCode, 0, reason: adopting.err);
       expect(adopted.entries, hasLength(_entriesOfTheFixture));
       expect(known.exitCode, 0, reason: known.err);
       expect(known.out, contains('\nok PASS  0 blocking * 0 advisory * '));
       expect(everything.exitCode, 1, reason: everything.err);
-      expect(everything.out, contains('\nx FAIL  11 blocking * 13 advisory'));
+      expect(everything.out, contains('\nx FAIL  14 blocking * 18 advisory'));
       expect(config.exitCode, 0, reason: config.err);
       expect(
         config.out,
@@ -265,7 +289,7 @@ void main() {
             '  Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok\n',
           ),
-          contains('Rules  [24 on * 0 off]\n'),
+          contains('Rules  [32 on * 0 off * 1 not in the rule map]\n'),
           contains(
             '  + max_file_length                     advisory\n'
             '      exclude: ["test/**","integration_test/**",'
@@ -426,13 +450,17 @@ void main() {
       );
     });
 
-    test('`fix --dry-run` prints the edits of the three fixes and writes '
-        'nothing; `fix` repairs the one violation of each of the three '
-        'rules that have a fix, and both hosts then report every other '
+    test('`fix --dry-run` prints the edits of the four fixes and writes '
+        'nothing; `fix` repairs the one violation of each of the four '
+        'rules that have a fix there, and both hosts then report every other '
         'violation and nothing that does not compile', () async {
       final project = await runs.setUpProject();
       final before = {
-        for (final file in ['lib/errors.dart', 'lib/search.dart'])
+        for (final file in [
+          'lib/checks.dart',
+          'lib/errors.dart',
+          'lib/search.dart',
+        ])
           file: project.read(file),
       };
 
@@ -452,15 +480,20 @@ void main() {
       expect(
         dryRun.out,
         allOf(
+          contains('  + 50:17  duplicate_pattern_alternative: '),
           contains('  + 28:3  no_commented_out_code: '),
           contains('  + 13:9  dispose_owned_resources: '),
           contains('  + 18:5  setstate_after_await: '),
-          contains('Would fix 3 violations in 2 files. Nothing was written.'),
+          contains('Would fix 4 violations in 3 files. Nothing was written.'),
         ),
       );
       expect(unchanged, before);
       expect(fixed.exitCode, 0, reason: fixed.err);
-      expect(fixed.out, contains('Fixed 3 violations in 2 files.'));
+      expect(fixed.out, contains('Fixed 4 violations in 3 files.'));
+      expect(
+        project.read('lib/checks.dart'),
+        contains("  'a' || 'b' => true,"),
+      );
       expect(project.read('lib/errors.dart'), isNot(contains('// sum =')));
       expect(
         project.read('lib/search.dart'),
@@ -470,7 +503,7 @@ void main() {
         ),
       );
       final remaining = [
-        for (final violation in _ofEveryRule)
+        for (final violation in _ofRulesOf(Preset.recommended))
           if (!_fixable.contains(violation)) violation,
       ];
       // The fixes add lines to lib/search.dart, so its later violations

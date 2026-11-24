@@ -26,7 +26,7 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay fix * recommended (development variant) * 24 rules * 4 files
+assay fix * recommended (development variant) * 32 rules * 4 files
 
 lib/names.dart                           [3 to fix]
   + 3:3   no_commented_out_code: Delete the commented-out code
@@ -62,7 +62,7 @@ Dry run  Would fix 4 violations in 2 files. Nothing was written.
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay fix * recommended (development variant) * 24 rules * 4 files
+assay fix * recommended (development variant) * 32 rules * 4 files
 
 lib/names.dart                           [3 fixed]
   + 3:3   no_commented_out_code: Delete the commented-out code
@@ -125,7 +125,7 @@ int total(List<int> prices) {
 
       expect(again.exitCode, 0);
       expect(again.out, '''
-assay fix * recommended (development variant) * 24 rules * 4 files
+assay fix * recommended (development variant) * 32 rules * 4 files
 
 Done  Nothing was fixed.
 ''');
@@ -303,6 +303,8 @@ Dry run  Would fix 1 violation in 1 file. Nothing was written.
           run.err,
           startsWith(
             '$says The rules with a fix are: no_commented_out_code, '
+            'duplicate_pattern_alternative, duplicate_cascade_assignment, '
+            'constant_condition, ambiguous_if_null_grouping, '
             'setstate_after_await, dispose_owned_resources.\n',
           ),
         );

@@ -23,6 +23,15 @@ classes:
   widget_built_by_method: A part of the interface is built by a helper method.
   deep_widget_nesting: A widget expression nested too deeply.
   shrink_wrap_in_scrollable: A scrollable in a scrollable lays out all of its children.
+  same_value_operands: Both sides of an operation are the same value.
+  repeated_map_key: A map literal names the same key twice.
+  repeated_pattern_operand: A logical pattern repeats one of its operands.
+  repeated_cascade_assignment: A cascade sets a property to the same value twice.
+  assignment_as_comparison: A condition assigns where it was meant to compare.
+  constant_condition: A literal in a condition decides it or does nothing.
+  collection_compared_by_identity: Two collections are compared by identity, not contents.
+  accessor_of_other_field: An accessor reads or writes the field of another member.
+  misleading_grouping: An expression groups otherwise than it reads.
 rules:
   avoid_dynamic: [untyped_value]
   avoid_non_null_assertion: [forced_non_null]
@@ -48,3 +57,12 @@ rules:
   avoid_widget_returning_methods: [widget_built_by_method]
   max_widget_nesting: [deep_widget_nesting]
   avoid_shrink_wrap_in_scrollables: [shrink_wrap_in_scrollable]
+  identical_operands: [same_value_operands]
+  duplicate_map_key: [repeated_map_key]
+  duplicate_pattern_alternative: [repeated_pattern_operand]
+  duplicate_cascade_assignment: [repeated_cascade_assignment]
+  assignment_as_condition: [assignment_as_comparison]
+  constant_condition: [constant_condition]
+  collection_identity_comparison: [collection_compared_by_identity]
+  accessor_reads_other_field: [accessor_of_other_field]
+  ambiguous_if_null_grouping: [misleading_grouping]
