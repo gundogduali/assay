@@ -126,11 +126,41 @@ void _copyWorkspaceTo(String target) {
   }
 
   ['pubspec.yaml', 'pubspec.lock'].forEach(copy);
-  for (final member in members) {
+  for (final package in {...members, ..._takenByPath(root, members)}) {
     for (final part in ['pubspec.yaml', 'lib', 'bin']) {
-      copy(p.joinAll([...p.posix.split(member), part]));
+      copy(p.joinAll([...p.posix.split(package), part]));
     }
   }
+}
+
+/// The packages in the workspace at [root] that one of its [members] takes
+/// by path, each by its path relative to [root] with forward slashes: the
+/// program of the agent plugin, which is in no workspace and which the
+/// package of its tests takes.
+Iterable<String> _takenByPath(String root, List<String> members) => [
+  for (final member in members)
+    for (final path in _pathsTakenIn(
+      p.joinAll([root, ...p.posix.split(member)]),
+    ))
+      if (p.isWithin(root, path))
+        p.posix.joinAll(p.split(p.relative(path, from: root))),
+];
+
+/// The absolute paths of the packages that the package at [directory]
+/// takes by path, among its dependencies and its development
+/// dependencies.
+List<String> _pathsTakenIn(String directory) {
+  final pubspec = loadYaml(
+    File(p.join(directory, 'pubspec.yaml')).readAsStringSync(),
+  );
+  return [
+    if (pubspec is YamlMap)
+      for (final section in ['dependencies', 'dev_dependencies'])
+        if (pubspec[section] case final YamlMap dependencies)
+          for (final dependency in dependencies.values)
+            if (dependency case {'path': final String path})
+              p.normalize(p.join(directory, path)),
+  ];
 }
 
 /// The program, activated into a pub cache of its own.
