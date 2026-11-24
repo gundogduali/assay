@@ -47,7 +47,9 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 /// passes hands over only what was not delivered before in the session,
 /// and nothing where nothing is new. A gate that could not run releases
 /// the agent and tells the person why; that the program assay cannot be
-/// started is told once in a session.
+/// started is told once in a session. A mark of the session that assay
+/// cannot use, as one an earlier version took, is taken again once in the
+/// session, and the person is told that the change so far was not judged.
 final class TurnEnd {
   /// Creates the turn end of the project at the directory [projectRoot],
   /// with [marker] taking the mark of a session seen first, [gate] running
@@ -131,27 +133,37 @@ final class TurnEnd {
         TurnEndKind.ended,
         endedBy: signal,
       ),
-      GateFinished() => _answerTo(outcome, session, mark.path),
+      GateFinished() => _answerTo(outcome, session, mark),
     };
   }
 
   /// The answer to the turn end of [session] where the gate ran and ended
-  /// as [finished] says, judging the change since the mark at [mark].
-  TurnEndAnswer _answerTo(
+  /// as [finished] says, judging the change since [mark].
+  ///
+  /// A gate that wrote its result is answered by it, also where it ended
+  /// as one that could not run because it could not write a baseline file
+  /// or the full report afterwards: the result is written last, into a
+  /// file of its own for the run, and says what was judged. The person is
+  /// told what was not written, by the warnings of the result, or where it
+  /// has none by what the gate said on standard error.
+  Future<TurnEndAnswer> _answerTo(
     GateFinished finished,
     ObservedSession session,
-    String mark,
-  ) {
+    SessionMark mark,
+  ) async {
     final said = finished.errors.trim();
     final exitCode = finished.exitCode;
     final text = finished.result;
-    if (exitCode == _couldNotRunExitCode || text == null) {
+    if (text == null) {
+      if (_refusesTheMark(finished, mark)) {
+        return _markTakenAgain(session.id, mark, said);
+      }
       return _couldNotRun(
         said.isNotEmpty
             ? said
             : '`assay gate` ended with exit code $exitCode and wrote no '
                   'result',
-        mark: mark,
+        mark: mark.path,
       );
     }
     final GateResult result;
@@ -160,15 +172,64 @@ final class TurnEnd {
     } on ResultFormatException catch (exception) {
       return _couldNotRun(
         'the JSON result of `assay gate` cannot be read: ${exception.message}',
-        mark: mark,
+        mark: mark.path,
       );
     }
-    return _decided(result, session);
+    final notWritten =
+        exitCode == _couldNotRunExitCode &&
+            result.warnings.isEmpty &&
+            said.isNotEmpty
+        ? notWrittenNotice(said)
+        : null;
+    return _decided(result, session, notWritten: notWritten);
+  }
+
+  /// Whether [finished], a run of the gate that wrote no result, ended
+  /// with the usage error of a mark that assay could not use: the one at
+  /// [mark], which it names, where that mark was not taken again already.
+  /// A version of assay installed during the session can refuse the mark
+  /// that an earlier one took, and a mark file can be removed.
+  static bool _refusesTheMark(GateFinished finished, SessionMark mark) =>
+      finished.exitCode == _usageErrorExitCode &&
+      !mark.takenAgain &&
+      finished.errors.contains(mark.path.split('/').last);
+
+  /// The answer where assay could not use the mark of [session] at
+  /// [refused], for [reason]: the mark is taken again, once in a session,
+  /// and the person is told that the change of the session so far was not
+  /// judged. Where no mark can be taken, the gate could not run.
+  Future<TurnEndAnswer> _markTakenAgain(
+    String session,
+    SessionMark refused,
+    String reason,
+  ) async {
+    try {
+      await takeMarkAgain(
+        projectRoot: projectRoot,
+        session: session,
+        refused: refused,
+        means: ObservedSession.meansAtTurnEnd(marker, now: now),
+      );
+    } on MarkFailure catch (failure) {
+      if (failure.endedBy case final signal?) {
+        return TurnEndAnswer(TurnEndKind.ended, endedBy: signal);
+      }
+      return _couldNotRun('$reason ${failure.message}', mark: refused.path);
+    }
+    return TurnEndAnswer(
+      TurnEndKind.couldNotRun,
+      toPerson: [markTakenAgainNotice(reason)],
+    );
   }
 
   /// The answer to the turn end of [session] where the gate found
-  /// [result].
-  TurnEndAnswer _decided(GateResult result, ObservedSession session) {
+  /// [result]; [notWritten] is what the person is told of what the gate
+  /// could not write, where there is something.
+  TurnEndAnswer _decided(
+    GateResult result,
+    ObservedSession session, {
+    String? notWritten,
+  }) {
     final store = SessionStore(projectRoot);
     final kept = store.read(session.id);
     final observation = session.observation;
@@ -193,6 +254,7 @@ final class TurnEnd {
         if (late) firstSeenLateNotice(observation),
         if (failures > told.afterEditFailures)
           afterEditFailuresNotice(failures),
+        ?notWritten,
       ],
       warnings: result.warnings,
       record: () => store.update(
@@ -209,6 +271,10 @@ final class TurnEnd {
 
   /// The exit code of `assay gate` where it could not run.
   static const _couldNotRunExitCode = 3;
+
+  /// The exit code of `assay gate` on a usage error, which writes no
+  /// result.
+  static const _usageErrorExitCode = 2;
 
   static TurnEndKind _kindOf(GateMessage message, {required bool released}) {
     if (released) return TurnEndKind.stillFailing;

@@ -121,6 +121,55 @@ Future<SessionObservation> observeSession({
   }
 }
 
+/// Takes the mark of the session [session] of the project at the directory
+/// [projectRoot] again, with [means], in place of the mark at [refused],
+/// which assay could not use, and returns the observation with the new
+/// mark. The rest of the observation stays as it was: when and by which
+/// hook the session was first observed.
+///
+/// The new mark says that it was taken again, so that a mark is taken
+/// again once in a session at most; a session whose mark is no longer the
+/// one at [refused] is left as it is, as another command took it again.
+///
+/// Throws a [SessionStoreException] when the state of the session cannot
+/// be read, and a [MarkFailure] when no mark is taken; nothing is recorded
+/// then.
+Future<SessionObservation> takeMarkAgain({
+  required String projectRoot,
+  required String session,
+  required SessionMark refused,
+  required ObservationMeans means,
+}) async {
+  final mark = SessionMark(
+    MarkFiles.pathOf(session),
+    crossFile: means.crossFile,
+    takenAgain: true,
+  );
+  final file = projectPath(projectRoot, mark.path);
+  try {
+    Directory(parentOf(file)).createSync(recursive: true);
+    await means.marker.mark(
+      projectRoot: projectRoot,
+      out: file,
+      crossFile: means.crossFile,
+    );
+    final state = SessionStore(projectRoot).update(session, (state) {
+      if (SessionMark._of(state)?.path != refused.path) return state;
+      return state.withEntry(SessionMark._entry, mark._toJson());
+    });
+    final stored = SessionObservation.of(state);
+    if (stored?.mark?.path != mark.path) {
+      _remove(file);
+    } else if (refused.path != mark.path) {
+      _remove(projectPath(projectRoot, refused.path));
+    }
+    return stored ?? SessionObservation(firstObserved: means.now(), mark: mark);
+  } on Object {
+    if (refused.path != mark.path) _remove(file);
+    rethrow;
+  }
+}
+
 /// Removes the file at [path], where there is one and it can be removed.
 void _remove(String path) {
   try {
@@ -168,8 +217,13 @@ String? mostRecentlyObservedSession(String projectRoot) =>
 final class SessionMark {
   /// Creates the mark in the file at [path], a path relative to the project
   /// root with forward slashes, which holds the results of the cross-file
-  /// checks where [crossFile] says so.
-  const SessionMark(this.path, {required this.crossFile});
+  /// checks where [crossFile] says so, and which was taken again where
+  /// [takenAgain] says so.
+  const SessionMark(
+    this.path, {
+    required this.crossFile,
+    this.takenAgain = false,
+  });
 
   /// The path of the mark file, relative to the project root, with forward
   /// slashes.
@@ -179,11 +233,20 @@ final class SessionMark {
   /// stood.
   final bool crossFile;
 
+  /// Whether the mark was taken again during the session, in place of one
+  /// that assay could not use: see [takeMarkAgain].
+  final bool takenAgain;
+
   static SessionMark? _of(SessionState state) => switch (state[_entry]) {
     null => null,
-    {'path': final String path, 'crossFile': final bool crossFile}
+    {'path': final String path, 'crossFile': final bool crossFile} &&
+            final Map<String, Object?> entry
         when _isMarkFile(path) =>
-      SessionMark(path, crossFile: crossFile),
+      SessionMark(
+        path,
+        crossFile: crossFile,
+        takenAgain: entry['takenAgain'] == true,
+      ),
     _ => throw state.notA(_entry, 'the mark of a session'),
   };
 
@@ -197,10 +260,15 @@ final class SessionMark {
         MarkFiles.sessionNameIn(name) != null;
   }
 
-  Map<String, Object?> _toJson() => {'path': path, 'crossFile': crossFile};
+  Map<String, Object?> _toJson() => {
+    'path': path,
+    'crossFile': crossFile,
+    if (takenAgain) 'takenAgain': true,
+  };
 
   @override
-  String toString() => 'SessionMark($path, crossFile: $crossFile)';
+  String toString() =>
+      'SessionMark($path, crossFile: $crossFile, takenAgain: $takenAgain)';
 }
 
 /// The moment a session was first observed, as the per-session store holds

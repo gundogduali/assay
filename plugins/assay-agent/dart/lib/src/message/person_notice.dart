@@ -32,15 +32,45 @@ const _cut = ' ...';
 /// agent was let go. Its third line says what the person can do, which is
 /// [next], the end of a sentence that starts with "Next:"; there is none
 /// where nothing is known to do.
-String couldNotRunNotice(String reason, {String? next}) {
-  final rest = [_notJudged, if (next != null) 'Next: $next'].join('\n');
-  final room = personNoticeBudget - _couldNotRunHead.length - 1 - rest.length;
+String couldNotRunNotice(String reason, {String? next}) => _noticeOf(
+  _couldNotRunHead,
+  reason,
+  [_notJudged, if (next != null) 'Next: $next'].join('\n'),
+);
+
+/// The notice that starts with [head] and [reason] in one line, whatever
+/// it holds, cut where it is too long for the notice to stay within
+/// [personNoticeBudget], with the lines of [rest] after it.
+String _noticeOf(String head, String reason, String rest) {
+  final room = personNoticeBudget - head.length - 1 - rest.length;
   final oneLine = printable(reason.trim().replaceAll(RegExp(r'\s+'), ' '));
   final said = oneLine.length <= room
       ? oneLine
       : '${oneLine.substring(0, room - _cut.length).trimRight()}$_cut';
-  return '$_couldNotRunHead$said\n$rest';
+  return '$head$said\n$rest';
 }
+
+/// The notice of a gate that judged the change but could not write all it
+/// writes, as a baseline file or the full report, for [reason]: the
+/// answer is the one of its verdict all the same, and the person is told
+/// what was not written.
+String notWrittenNotice(String reason) => _noticeOf(
+  'assay gate: judged, but not all of it was written - ',
+  reason,
+  'The agent was answered by the verdict of the gate all the same.',
+);
+
+/// The notice that the mark of the session could not be used, for
+/// [reason], as where it was taken by a version of assay whose mark the
+/// one installed now does not read, or was removed: a new mark was taken
+/// at this turn end, once in a session, and the change since it is what
+/// later turn ends judge.
+String markTakenAgainNotice(String reason) => _noticeOf(
+  'assay gate: the mark of this session could not be used - ',
+  reason,
+  'A new mark was taken now, so what the session changed before this turn '
+      'end was not judged; the next turn ends judge the change since it.',
+);
 
 /// The notice of a gate that still fails, with [message], in the state the
 /// agent was last blocked in: the agent was released, and this is what the
