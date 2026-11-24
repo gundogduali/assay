@@ -1,0 +1,8 @@
+# A shell reads a carriage return as part of a command, so a shell script
+# checked out with CRLF line endings, as git does on Windows by default,
+# fails at its first line. The agent plugin is installed from this
+# repository by a git clone, and its launchers run at every hook: its files
+# keep line feeds on every system. PowerShell reads a script with line
+# feeds as well as one with CRLF.
+*.sh text eol=lf
+plugins/assay-agent/** text=auto eol=lf

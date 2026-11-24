@@ -112,7 +112,9 @@ the same program and pass the hook's input to it as it came. The program
 
 - **Nothing is judged.** Look in `.dart_tool/assay_agent/hooks.log` of the
   project: a hook that failed writes why there. A failure of a launcher, as
-  a build that failed, is told to the person in Claude Code.
+  a build that failed, is told to the person in Claude Code once in a
+  session; a build that failed is tried again after ten minutes, and its
+  output is in `build.log` of the plugin's data directory.
 - **The message is cut.** The message to the agent is held to its budget;
   the full report under `.dart_tool/assay_agent/reports/` has everything,
   and the message names its path.

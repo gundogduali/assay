@@ -78,10 +78,14 @@ jobs:
           ASSAY_PROVENANCE_TERMS: ${{ secrets.ASSAY_PROVENANCE_TERMS }}
         run: dart tool/release_checks.dart --provenance-only --history
 
-  # The agent plugin on Windows: its tests but the end-to-end ones, and its
+  # The agent plugin on Windows: its tests but the end-to-end ones, its
   # PowerShell launcher once, which builds the plugin's program and asks it
-  # for its version. The job is advisory: it never fails the workflow, and
-  # the legs above are what a change must pass.
+  # for its version, and its POSIX launcher through Git Bash, which is what
+  # Claude Code runs a hook with where Git Bash is there: from a checkout
+  # with the line endings git writes on Windows, with the paths of Windows,
+  # the hook at session start as the hooks file holds it, whose exit code is
+  # never 2. The job is advisory: it never fails the workflow, and the legs
+  # above are what a change must pass.
   agent-plugin-windows:
     name: Agent plugin on Windows (advisory)
     runs-on: windows-latest
@@ -108,3 +112,27 @@ jobs:
           if ("$printed".Trim() -ne $manifest.version) {
             throw "The launcher printed '$printed', and the plugin is at $($manifest.version)."
           }
+      - name: Build and start the program with the POSIX launcher in Git Bash
+        shell: bash
+        env:
+          CLAUDE_PLUGIN_ROOT: ${{ github.workspace }}\plugins\assay-agent
+          CLAUDE_PLUGIN_DATA: ${{ runner.temp }}\assay-agent-data-sh
+          CLAUDE_PROJECT_DIR: ${{ runner.temp }}\assay-agent-project
+        run: |
+          version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' plugins/assay-agent/.claude-plugin/plugin.json)
+          printed=$(sh plugins/assay-agent/scripts/run.sh --version </dev/null)
+          if [ "$printed" != "$version" ]; then
+            echo "The launcher printed '$printed', and the plugin is at $version."
+            exit 1
+          fi
+          mkdir -p "$CLAUDE_PROJECT_DIR"
+          # The command of the first hook of the hooks file, at session start.
+          command=$(sed -n 's/^ *"command": "\(.*\)"$/\1/p' plugins/assay-agent/hooks/claude-code.json | head -n 1 | sed 's/\\"/"/g')
+          set +e
+          (cd "$CLAUDE_PROJECT_DIR" && echo '{"session_id":"ci","hook_event_name":"SessionStart","source":"startup"}' | sh -c "$command")
+          code=$?
+          set -e
+          echo "The hook at session start ended with $code."
+          if [ "$code" -eq 2 ]; then
+            exit 1
+          fi
