@@ -18,6 +18,7 @@ import 'dart:convert';
 const packagesWithSource = [
   'packages/assay',
   'packages/assay_cli',
+  'tool/assay_agent_test',
   'tool/corpus_harness',
 ];
 

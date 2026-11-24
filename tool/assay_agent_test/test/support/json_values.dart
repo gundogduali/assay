@@ -19,7 +19,7 @@ String jsonText(Object? value) => switch (value) {
 };
 
 /// The list that [value] is.
-List<Object?> jsonList(Object? value) => switch (value) {
+List<Object?> jsonList(Object value) => switch (value) {
   final List<Object?> items => items,
   _ => fail('Not a list: $value'),
 };
