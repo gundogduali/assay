@@ -9,10 +9,19 @@ import 'package:assay/src/rules/name_chain.dart';
 /// The guards are looked for from the assertion outwards, and no further
 /// than the body of the function the assertion stands in: a test outside
 /// that function was made before the function ran.
-bool isGuardedByNullTest(PostfixExpression assertion) {
-  final tested = NameChain.of(assertion.operand);
+bool isGuardedByNullTest(PostfixExpression assertion) =>
+    _isGuarded(assertion.operand, assertion);
+
+/// Whether a null test of [value] guards it where it stands, as for the
+/// operand of an assertion: `price != null ? '$price' : ''` with `price` a
+/// field, which the test does not promote.
+bool isGuardedValue(Expression value) => _isGuarded(value, value);
+
+/// Whether a null test of [operand] guards [at], the node that uses it.
+bool _isGuarded(Expression operand, AstNode at) {
+  final tested = NameChain.of(operand);
   if (tested == null) return false;
-  AstNode child = assertion;
+  var child = at;
   for (
     var parent = child.parent;
     parent != null && parent is! FunctionBody;
@@ -22,7 +31,7 @@ bool isGuardedByNullTest(PostfixExpression assertion) {
     // read, like the body of a function.
     if (parent is VariableDeclaration && parent.isLate) return false;
     for (final guard in _guardsAt(parent, child, tested)) {
-      if (!_isBroken(guard, within: parent, tested: tested, at: assertion)) {
+      if (!_isBroken(guard, within: parent, tested: tested, at: at)) {
         return true;
       }
     }
@@ -158,13 +167,14 @@ bool _alwaysLeaves(Statement statement) => switch (statement) {
   _ => false,
 };
 
-/// Whether something between the test of [guard] and the assertion [at]
-/// breaks the guard. [within] is the node that holds both.
+/// Whether something between the test of [guard] and [at], an assertion
+/// or a value it guards, breaks the guard. [within] is the node that holds
+/// both.
 bool _isBroken(
   _Guard guard, {
   required AstNode within,
   required NameChain tested,
-  required PostfixExpression at,
+  required AstNode at,
 }) {
   final from = guard.test.end;
   // A loop that begins after the test runs again without the test being
@@ -181,7 +191,7 @@ bool _isBroken(
   final finder = _BreakFinder(
     tested: tested,
     from: from,
-    to: at.operator.offset,
+    to: at is PostfixExpression ? at.operator.offset : at.offset,
     loop: loop,
     notOnTheWay: guard.notOnTheWay,
   );
