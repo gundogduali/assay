@@ -13,6 +13,13 @@
 /// its decision in process, with its JSON reporter. The last state is one
 /// of the project judgement, which the plugin does not hand over but reads
 /// alike.
+///
+/// The messages of the four states whose change holds a new suppression,
+/// `pass_with_news`, `cut_by_the_budget`, `new_suppressions` and
+/// `pass_after_earlier_deliveries`, differ from those of the gate of
+/// `assay_cli` by intent: in the plugin a new suppression blocks the turn
+/// end of an agent session, justified or not, and the message says so.
+/// Their texts were written by the plugin from the same results.
 library;
 
 import 'dart:convert';
@@ -87,7 +94,13 @@ void main() {
       expect(message.text.length, greaterThan(GateMessage.budget - 100));
       expect(
         message.text,
-        contains('New suppressions (1)\n  +1 more in the full report'),
+        contains(
+          'New suppressions (1) - they block the turn end, justified or not. '
+          'Fix what each one hides and delete it; do not add suppressions to '
+          'pass the gate. If the person asked for a suppression, tell the '
+          'person so and leave it\n'
+          '  +1 more in the full report',
+        ),
       );
       expect(message.text, endsWith('Full report: ${_reportPath()}'));
     });
@@ -95,7 +108,7 @@ void main() {
 
   group('a message composed again with the record it gave', () {
     test('hands nothing over when the gate passes and nothing is new', () {
-      final result = GateResult.parse(_golden('pass_with_news.result.json'));
+      final result = GateResult.parse(_golden('cross_file_part.result.json'));
 
       final first = composeGateMessage(result, DeliveredRecord.empty);
       final again = composeGateMessage(result, first.delivered);
@@ -103,6 +116,23 @@ void main() {
       expect(first.message.deliver, isTrue);
       expect(again.message.deliver, isFalse);
       expect(again.message.text.split('\n')[1], 'Nothing new to hand over.');
+    });
+
+    test('says only what was not delivered before when the gate passes', () {
+      final result = GateResult.parse(_golden('cross_file_part.result.json'));
+      final [delivered, _] = [
+        for (final violation in result.violations)
+          if (!(violation.inMark ?? false)) violation,
+      ];
+
+      final (:message, delivered: _) = composeGateMessage(
+        result,
+        DeliveredRecord([delivered.fingerprint]),
+      );
+
+      expect(message.deliver, isTrue);
+      expect(message.text, contains('Whole project (1 new)'));
+      expect(message.text, isNot(contains('${delivered.file}\n')));
     });
 
     test('says everything again when the gate fails', () {

@@ -26,7 +26,11 @@ import 'package:assay_agent/src/sha256.dart';
 /// what fails each give another digest.
 ///
 /// A configuration change is not covered as such: it fails nothing. The
-/// options file is covered like every changed file, by what it holds.
+/// options file is covered like every changed file, by what it holds. Nor
+/// is a new suppression, which blocks where the gate passes: it is in a
+/// changed file, which is covered by what it holds, so that a block for a
+/// suppression alone has a state too, and adding, editing or deleting a
+/// suppression gives another.
 ///
 /// The digest is made from the JSON result of the gate, in the form the
 /// gate of assay's command-line program made it from the same result
@@ -39,11 +43,12 @@ import 'package:assay_agent/src/sha256.dart';
 final class BlockedState {
   const BlockedState._(this.digest);
 
-  /// The state of a block with [result], a result of the gate that fails;
-  /// `null` where it cannot be said what the change holds: the result
-  /// names no change, or a changed file whose content is not known. There
-  /// is then no state to compare, and the gate blocks.
-  static BlockedState? failing(GateResult result) {
+  /// The state of a block with [result], a result of the gate that fails or
+  /// whose change holds a new suppression; `null` where it cannot be said
+  /// what the change holds: the result names no change, or a changed file
+  /// whose content is not known. There is then no state to compare, and
+  /// the gate blocks.
+  static BlockedState? blocking(GateResult result) {
     final change = result.change;
     if (change == null) return null;
     final changedFiles = <List<String>>[];

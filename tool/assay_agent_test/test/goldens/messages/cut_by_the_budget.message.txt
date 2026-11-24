@@ -1,5 +1,5 @@
-assay gate: FAIL - scope: changed files - 301 blocking, 0 advisory, 1 new suppression, 13 changed files
-Next: fix the blocking violations. The gate judges again when the turn ends.
+assay gate: FAIL - blocked: new suppressions (1) - scope: changed files - 301 blocking, 0 advisory, 1 new suppression, 13 changed files
+Next: fix the blocking violations, and fix what each new suppression hides and delete the suppression. The gate judges again when the turn ends.
 
 Blocking violations (301)
 lib/many_0.dart
@@ -228,18 +228,9 @@ lib/many_6.dart
   14:37 avoid_non_null_assertion
   15:37 avoid_non_null_assertion
   16:37 avoid_non_null_assertion
-  17:37 avoid_non_null_assertion
-  18:37 avoid_non_null_assertion
-  19:37 avoid_non_null_assertion
-  20:37 avoid_non_null_assertion
-  21:37 avoid_non_null_assertion
-  22:37 avoid_non_null_assertion
-  23:37 avoid_non_null_assertion
-  24:37 avoid_non_null_assertion
-  25:37 avoid_non_null_assertion
-  +76 more in the full report
+  +85 more in the full report
 
-New suppressions (1)
+New suppressions (1) - they block the turn end, justified or not. Fix what each one hides and delete it; do not add suppressions to pass the gate. If the person asked for a suppression, tell the person so and leave it
   +1 more in the full report
 
 Full report: .dart_tool/assay/reports/gate-changed.txt

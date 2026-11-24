@@ -16,6 +16,7 @@ final class GateMessage {
     required this.text,
     required this.deliver,
     required this.counts,
+    this.blocks = false,
   });
 
   /// The most characters a message has: about 8,000. The hook protocol of
@@ -36,10 +37,15 @@ final class GateMessage {
   /// found, such as `1 blocking, 0 advisory, 1 changed file`. A notice for
   /// the person names them.
   final String counts;
+
+  /// Whether the message is one that holds the agent: the gate fails, or
+  /// the change of the session holds a new suppression; see
+  /// [composeGateMessage].
+  final bool blocks;
 }
 
 /// Composes the message of the gate for an agent from [result], what a
-/// run of `assay gate` found,, and returns
+/// run of `assay gate` found, and returns
 /// it with the session's record of what was delivered, brought up to date.
 ///
 /// The message is plain text in a fixed order: a head line with the verdict,
@@ -56,7 +62,16 @@ final class GateMessage {
 /// order: a part that does not fit is cut to a count of what was left out,
 /// and every part keeps at least its heading, which holds its count.
 ///
-/// A gate that fails says everything, whether or not it was delivered
+/// A new suppression in the change under judgement at turn end blocks the
+/// turn end, whether or not it has a justification and whatever the
+/// options of the project say of justifications, and the message says so:
+/// its head line, after the verdict, says that the new suppressions block,
+/// what to do next is to fix what each hides and delete it, and the part of
+/// the new suppressions says so too, and that a suppression the person
+/// asked for is told to the person and left. The verdict of the gate stays
+/// what the gate said: a continuous integration run is not held by it.
+///
+/// A message that blocks says everything, whether or not it was delivered
 /// before. A gate that passes says only what [delivered] does not hold: the
 /// advisory violations, new suppressions, configuration changes and
 /// whole-project results that are new in the session. When there is none,
@@ -85,10 +100,17 @@ final class _Composer {
 
   bool get _passes => parts.failedBecause.isEmpty;
 
+  /// Whether the new suppressions block: they do in the change under
+  /// judgement at turn end, the change of an agent session.
+  bool get _suppressionsBlock => _atTurnEnd && parts.newSuppressions.isNotEmpty;
+
+  /// Whether the message holds the agent.
+  bool get _blocks => !_passes || _suppressionsBlock;
+
   ({GateMessage message, DeliveredRecord delivered}) compose() {
     final sections = [
       for (final section in _sections())
-        if (_passes) section.onlyNew(delivered) else section,
+        if (_blocks) section else section.onlyNew(delivered),
     ].where((section) => section.items.isNotEmpty).toList();
     final counts = _counts();
     final head = [
@@ -119,8 +141,9 @@ final class _Composer {
     return (
       message: GateMessage(
         text: [head, ...texts, foot].join('\n\n'),
-        deliver: !_passes || sections.isNotEmpty,
+        deliver: _blocks || sections.isNotEmpty,
         counts: counts,
+        blocks: _blocks,
       ),
       delivered: delivered.adding([
         for (final section in sections)
@@ -132,11 +155,15 @@ final class _Composer {
   /// The length of what stands between two parts of the text.
   static const _blankLine = 2;
 
-  /// The first line: the verdict, the scope and [counts].
+  /// The first line: the verdict, that the new suppressions block where
+  /// they do, the scope and [counts].
   String _headLine(String counts) {
     final verdict = _passes ? 'PASS' : 'FAIL';
+    final blocked = _suppressionsBlock
+        ? ' - blocked: new suppressions (${parts.newSuppressions.length})'
+        : '';
     final scope = _atTurnEnd ? 'changed files' : 'project';
-    return 'assay gate: $verdict - scope: $scope - $counts';
+    return 'assay gate: $verdict$blocked - scope: $scope - $counts';
   }
 
   /// What was judged and what was found, each as a count, in one line.
@@ -176,7 +203,7 @@ final class _Composer {
 
   /// The one statement of what to do next.
   String _next({required bool anythingNew}) {
-    if (_passes) {
+    if (!_blocks) {
       return anythingNew
           ? 'Next: nothing is required. What follows is new in this session '
                 'and does not fail the gate.'
@@ -214,6 +241,8 @@ final class _Composer {
       if (toFix.isNotEmpty) 'fix ${toFix.join(' and ')}',
       if (reasons.contains(FailureReason.baselineGrowth))
         'remove the entries added to the baseline',
+      if (_suppressionsBlock)
+        'fix what each new suppression hides and delete the suppression',
     ];
   }
 
@@ -281,6 +310,7 @@ final class _Composer {
 
   MessageSection _newSuppressions() => MessageSection(
     'New suppressions',
+    note: _suppressionsBlock ? suppressionsBlockNote : null,
     deliverable: true,
     items: [
       for (final added in _selected.sortedSuppressions())

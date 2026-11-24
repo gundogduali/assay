@@ -1,14 +1,14 @@
-assay gate: PASS - scope: changed files - 0 blocking, 1 advisory, 1 new suppression, 1 configuration change, 2 changed files
-Next: nothing is required. What follows is new in this session and does not fail the gate.
+assay gate: PASS - blocked: new suppressions (1) - scope: changed files - 0 blocking, 1 advisory, 1 new suppression, 1 configuration change, 2 changed files
+Next: fix what each new suppression hides and delete the suppression. The gate judges again when the turn ends.
 
-New suppressions (1 new)
+New suppressions (1) - they block the turn end, justified or not. Fix what each one hides and delete it; do not add suppressions to pass the gate. If the person asked for a suppression, tell the person so and leave it
 lib/changing.dart
   2 ignore: assay/avoid_non_null_assertion - justified
 
-Configuration changes (1 new)
+Configuration changes (1)
   assay.rules.avoid_dynamic.enabled: true -> false
 
-Advisory violations in changed files (1 new) - they do not fail the gate
+Advisory violations in changed files (1) - they do not fail the gate
 lib/state.dart
   1:5 avoid_global_mutable_state: This top-level or static variable can be assigned from anywhere in the program: it is global mutable state.
     fix: Make the variable 'final' or 'const', or keep the state in an object that is passed to the code that needs it.

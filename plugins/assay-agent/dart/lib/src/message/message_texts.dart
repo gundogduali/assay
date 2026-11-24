@@ -13,6 +13,13 @@ import 'package:assay_agent/src/result/result_kinds.dart';
 const inBaselineOfChangedFile =
     'in the baseline; blocks because its file was changed';
 
+/// What the part of the new suppressions says after its count where they
+/// block the turn end of an agent session.
+const suppressionsBlockNote =
+    'they block the turn end, justified or not. Fix what each one hides '
+    'and delete it; do not add suppressions to pass the gate. If the '
+    'person asked for a suppression, tell the person so and leave it';
+
 /// What is said of a violation that a fix removes.
 const fixAvailable = 'fix available';
 

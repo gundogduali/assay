@@ -1,5 +1,5 @@
-assay gate: FAIL - scope: changed files - 2 blocking, 0 advisory, 3 new suppressions, 2 changed files
-Next: fix the blocking violations. The gate judges again when the turn ends.
+assay gate: FAIL - blocked: new suppressions (3) - scope: changed files - 2 blocking, 0 advisory, 3 new suppressions, 2 changed files
+Next: fix the blocking violations, and fix what each new suppression hides and delete the suppression. The gate judges again when the turn ends.
 
 Blocking violations (2)
 lib/changing.dart
@@ -8,7 +8,7 @@ lib/changing.dart
 lib/clean.dart
   4:1 suppression_requires_justification
 
-New suppressions (3)
+New suppressions (3) - they block the turn end, justified or not. Fix what each one hides and delete it; do not add suppressions to pass the gate. If the person asked for a suppression, tell the person so and leave it
 lib/changing.dart
   1 ignore: assay/avoid_non_null_assertion - no justification
 lib/clean.dart

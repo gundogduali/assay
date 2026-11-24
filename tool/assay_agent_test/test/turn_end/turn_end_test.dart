@@ -7,12 +7,27 @@ import 'package:test/test.dart';
 import '../support/fake_gate.dart';
 import '../support/fake_marker.dart';
 import '../support/files.dart';
+import '../support/json_values.dart';
 
 const _session = 'session-1';
 
 const _fails = 'blocked_states/blocking_violations.result.json';
 const _failsOtherwise = 'blocked_states/compile_error_and_deleted.result.json';
-const _passesWithNews = 'messages/pass_with_news.result.json';
+const _passesWithNews = 'answers/pass_with_news.result.json';
+const _passesWithSuppression = 'messages/pass_with_news.result.json';
+const _failsWithSuppressions = 'messages/new_suppressions.result.json';
+
+/// The result of [golden] with every new suppression in it as one without
+/// a justification, as a gate passes it in a project that asks for none.
+String _unjustified(String golden) {
+  final result = jsonObject(jsonDecode(_resultOf(golden)));
+  for (final suppression in jsonList(result['newSuppressions'] ?? const [])) {
+    jsonObject(suppression)['justified'] = false;
+  }
+  return jsonEncode(result);
+}
+
+String _resultOf(String golden) => FakeGate.finished(golden).result ?? '';
 
 final _started = DateTime.utc(2026, 11, 24, 9);
 
@@ -70,7 +85,7 @@ void main() {
       final result = GateResult.parse(gate.outcome.resultText);
       expect(
         BlockedState.of(kept)?.digest,
-        BlockedState.failing(result)?.digest,
+        BlockedState.blocking(result)?.digest,
       );
     });
 
@@ -260,6 +275,121 @@ void main() {
           },
         ],
       });
+    });
+  });
+
+  group('the turn end where the change of the session holds a new '
+      'suppression', () {
+    test('blocks where the gate passes, for a suppression with a '
+        'justification', () async {
+      final root = await _projectWithSession();
+      final gate = FakeGate.finding(_passesWithSuppression);
+
+      final answer = await _answered(_turnEnd(root, gate));
+
+      expect(answer.kind, TurnEndKind.block);
+      expect(
+        answer.toAgent,
+        allOf(
+          startsWith(
+            'assay gate: PASS - blocked: new suppressions (1) - scope: '
+            'changed files - ',
+          ),
+          contains(
+            '\nNext: fix what each new suppression hides and delete the '
+            'suppression. ',
+          ),
+          contains(
+            'lib/changing.dart\n'
+            '  2 ignore: assay/avoid_non_null_assertion - justified\n',
+          ),
+        ),
+      );
+      expect(answer.toPerson, isEmpty);
+      expect(
+        BlockedState.of(SessionStore(root).read(_session))?.digest,
+        BlockedState.blocking(
+          GateResult.parse(_resultOf(_passesWithSuppression)),
+        )?.digest,
+      );
+    });
+
+    test(
+      'blocks where the gate passes, for one without a justification',
+      () async {
+        final root = await _projectWithSession();
+        final gate = FakeGate(
+          GateFinished(
+            exitCode: 0,
+            result: _unjustified(_passesWithSuppression),
+          ),
+        );
+
+        final answer = await _answered(_turnEnd(root, gate));
+
+        expect(answer.kind, TurnEndKind.block);
+        expect(
+          answer.toAgent,
+          contains(
+            '  2 ignore: assay/avoid_non_null_assertion - no '
+            'justification\n',
+          ),
+        );
+      },
+    );
+
+    test(
+      'blocks where the gate fails, with the part of the suppressions',
+      () async {
+        final root = await _projectWithSession();
+        final gate = FakeGate.finding(_failsWithSuppressions, exitCode: 1);
+
+        final answer = await _answered(_turnEnd(root, gate));
+
+        expect(answer.kind, TurnEndKind.block);
+        expect(
+          answer.toAgent,
+          allOf(
+            startsWith('assay gate: FAIL - blocked: new suppressions (3) - '),
+            contains('\n\nNew suppressions (3) - they block the turn end, '),
+          ),
+        );
+      },
+    );
+
+    test('releases the agent with the notice that the gate still fails, in '
+        'the state it was last blocked in, and the person is told', () async {
+      final root = await _projectWithSession();
+      final turnEnd = _turnEnd(root, FakeGate.finding(_passesWithSuppression));
+      await _answered(turnEnd);
+
+      final again = await _answered(turnEnd);
+
+      expect(again.kind, TurnEndKind.stillFailing);
+      expect(again.toAgent, isNull);
+      expect(again.toPerson, [
+        startsWith(
+          'assay gate: STILL FAILING - 0 blocking, 1 advisory, 1 new '
+          'suppression, 1 configuration change, 2 changed files\n',
+        ),
+      ]);
+    });
+
+    test('passes once the suppression is deleted, as the gate does without '
+        'it', () async {
+      final root = await _projectWithSession();
+      final gate = FakeGate.finding(_passesWithSuppression);
+      final turnEnd = _turnEnd(root, gate);
+      await _answered(turnEnd);
+
+      gate.outcome = FakeGate.finished(_passesWithNews);
+      final deleted = await _answered(turnEnd);
+      final again = await _answered(turnEnd);
+
+      expect(deleted.kind, TurnEndKind.passWithNews);
+      expect(deleted.toAgent, startsWith('assay gate: PASS - scope: changed'));
+      expect(BlockedState.of(SessionStore(root).read(_session)), isNull);
+      expect(again.kind, TurnEndKind.silentPass);
     });
   });
 

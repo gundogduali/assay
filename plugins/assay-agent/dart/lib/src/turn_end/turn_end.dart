@@ -4,7 +4,6 @@ import 'package:assay_agent/src/message/gate_message.dart';
 import 'package:assay_agent/src/message/person_notice.dart';
 import 'package:assay_agent/src/result/gate_result.dart';
 import 'package:assay_agent/src/result/json_fields.dart';
-import 'package:assay_agent/src/result/result_kinds.dart';
 import 'package:assay_agent/src/session/hook_log.dart';
 import 'package:assay_agent/src/session/observed_session.dart';
 import 'package:assay_agent/src/session/project_marker.dart';
@@ -30,7 +29,19 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 /// It writes the full report under `.dart_tool/assay_agent/reports/`, and
 /// its JSON result is what the answer is made of.
 ///
-/// The gate judges at every turn end. It blocks an agent once in a state:
+/// The gate judges at every turn end, and the agent is blocked where it
+/// fails, and also where the change of the session holds a new
+/// suppression, justified or not, whatever the options of the project say:
+/// an agent that is told what fails is not to hide it. The verdict of the
+/// gate stays what the gate said, so a run in continuous integration is
+/// not held by a suppression with a justification. A suppression that
+/// stood before the session is not new, as the gate tells which are new.
+/// One that the person wrote during the session cannot be told apart from
+/// one the agent wrote: the agent is told to say so to the person and to
+/// leave it, and the next turn end in that state releases the agent as for
+/// any state it was blocked in, with the notice to the person.
+///
+/// It blocks an agent once in a state:
 /// a gate that fails in the state the agent was last blocked in releases
 /// it, and the person is told that the gate still fails. A gate that
 /// passes hands over only what was not delivered before in the session,
@@ -170,12 +181,12 @@ final class TurnEnd {
       result,
       DeliveredRecord.of(kept),
     );
-    final fails = result.verdict == Verdict.fail;
-    final blockedIn = fails ? BlockedState.failing(result) : null;
+    final blocks = message.blocks;
+    final blockedIn = blocks ? BlockedState.blocking(result) : null;
     final released =
         blockedIn != null && blockedIn.digest == BlockedState.of(kept)?.digest;
     return TurnEndAnswer(
-      _kindOf(message, fails: fails, released: released),
+      _kindOf(message, released: released),
       toAgent: !released && message.deliver ? message.text : null,
       toPerson: [
         if (released) stillFailingNotice(message, result.reportPath),
@@ -199,13 +210,9 @@ final class TurnEnd {
   /// The exit code of `assay gate` where it could not run.
   static const _couldNotRunExitCode = 3;
 
-  static TurnEndKind _kindOf(
-    GateMessage message, {
-    required bool fails,
-    required bool released,
-  }) {
+  static TurnEndKind _kindOf(GateMessage message, {required bool released}) {
     if (released) return TurnEndKind.stillFailing;
-    if (fails) return TurnEndKind.block;
+    if (message.blocks) return TurnEndKind.block;
     return message.deliver ? TurnEndKind.passWithNews : TurnEndKind.silentPass;
   }
 

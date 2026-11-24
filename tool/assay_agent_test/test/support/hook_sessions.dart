@@ -69,6 +69,13 @@ const magicNumber =
 /// it.
 const assertionSuppression = '// ignore: assay/avoid_non_null_assertion\n';
 
+/// What the heading of the part of the new suppressions says after its
+/// count: they block the turn end of an agent session.
+const suppressionsBlock =
+    'they block the turn end, justified or not. Fix what each one hides '
+    'and delete it; do not add suppressions to pass the gate. If the '
+    'person asked for a suppression, tell the person so and leave it';
+
 /// What a line of a message says of a violation that the baseline knows,
 /// in a changed file.
 const knownButBlocking =
@@ -296,9 +303,9 @@ void _sameState(PluginRuns runs, {required bool inRepository}) {
 }
 
 void _suppressions(PluginRuns runs, {required bool inRepository}) {
-  test('a new suppression with a justification is listed and does not '
-      'block; one without blocks, also once its file suppresses the '
-      'rule that asks for the justification', () async {
+  test('a new suppression blocks the turn end, with a justification where '
+      'the gate passes, and one without where the gate fails, also once '
+      'its file suppresses the rule that asks for the justification', () async {
     final project = await setUpHookedProject(runs, inRepository: inRepository);
     final session = project.session('suppressions');
 
@@ -326,16 +333,16 @@ void _suppressions(PluginRuns runs, {required bool inRepository}) {
 
     expect(
       justified,
-      handsOver(
+      blocksWith(
         allOf(
           startsWith(
             gateHead(
-              'PASS',
+              'PASS - blocked: new suppressions (1)',
               '0 blocking, 0 advisory, 1 new suppression, 1 changed file',
             ),
           ),
           contains(
-            'New suppressions (1 new)\n'
+            'New suppressions (1) - $suppressionsBlock\n'
             'lib/justified.dart\n'
             '  2 ignore: assay/avoid_non_null_assertion - justified\n',
           ),
@@ -348,7 +355,7 @@ void _suppressions(PluginRuns runs, {required bool inRepository}) {
         allOf(
           startsWith(
             gateHead(
-              'FAIL',
+              'FAIL - blocked: new suppressions (2)',
               '1 blocking, 0 advisory, 2 new suppressions, 2 changed '
                   'files',
             ),
@@ -359,7 +366,7 @@ void _suppressions(PluginRuns runs, {required bool inRepository}) {
             '  1:1 suppression_requires_justification: ',
           ),
           contains(
-            'New suppressions (2)\n'
+            'New suppressions (2) - $suppressionsBlock\n'
             'lib/justified.dart\n'
             '  2 ignore: assay/avoid_non_null_assertion - justified\n'
             'lib/unjustified.dart\n'
@@ -375,7 +382,7 @@ void _suppressions(PluginRuns runs, {required bool inRepository}) {
         allOf(
           startsWith(
             gateHead(
-              'FAIL',
+              'FAIL - blocked: new suppressions (3)',
               '1 blocking, 0 advisory, 3 new suppressions, 2 changed '
                   'files',
             ),

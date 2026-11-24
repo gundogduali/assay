@@ -1,13 +1,14 @@
-assay gate: PASS - scope: changed files - 0 blocking, 2 advisory, 1 new suppression, 1 changed file
-Next: nothing is required. What follows is new in this session and does not fail the gate.
+assay gate: PASS - blocked: new suppressions (1) - scope: changed files - 0 blocking, 2 advisory, 1 new suppression, 1 changed file
+Next: fix what each new suppression hides and delete the suppression. The gate judges again when the turn ends.
 
-New suppressions (1 new)
+New suppressions (1) - they block the turn end, justified or not. Fix what each one hides and delete it; do not add suppressions to pass the gate. If the person asked for a suppression, tell the person so and leave it
 lib/a.dart
   20 ignore: assay/avoid_dynamic - justified
 
-Advisory violations in changed files (1 new) - they do not fail the gate
+Advisory violations in changed files (2) - they do not fail the gate
 lib/a.dart
   30:1 max_function_length: The function is 72 lines long; the limit is 60.
     fix: Split the function.
+  40:1 max_function_length
 
 Full report: .dart_tool/assay/reports/gate-changed.txt

@@ -115,6 +115,7 @@ void main() {
       _sdkLint(runs);
       _compileError(runs);
       _advisory(runs);
+      _suppressionToPass(runs);
       _invalidConfiguration(runs);
       _budget(runs);
       _couldNotRun(runs);
@@ -294,6 +295,57 @@ void _advisory(PluginRuns runs) {
       ),
     );
     expect(sameState, letsTheAgentStopWithoutAWord);
+  });
+}
+
+void _suppressionToPass(PluginRuns runs) {
+  test('an agent blocked by a violation that suppresses it, with a '
+      'justification, is blocked for the new suppression; when the turn '
+      'ends again in the same state it is let go and the person is shown '
+      'that the gate still fails', () async {
+    final project = await setUpHookedProject(runs);
+    final session = project.session('suppression-to-pass');
+    const counts = '0 blocking, 0 advisory, 1 new suppression, 1 changed file';
+
+    await session.start();
+    await session.write('lib/feature.dart', assertion);
+    final blocked = await session.turnEnd();
+    await session.write(
+      'lib/feature.dart',
+      '// The caller has checked the text.\n$assertionSuppression$assertion',
+    );
+    final suppressed = await session.turnEnd(alreadyContinuing: true);
+    final unchanged = await session.turnEnd(alreadyContinuing: true);
+
+    expect(
+      blocked,
+      blocksWith(
+        startsWith(gateHead('FAIL', '1 blocking, 0 advisory, 1 changed file')),
+      ),
+    );
+    expect(
+      suppressed,
+      blocksWith(
+        allOf(
+          startsWith(
+            '${gateHead('PASS - blocked: new suppressions (1)', counts)}'
+            'Next: fix what each new suppression hides and delete the '
+            'suppression. The gate judges again when the turn ends.\n',
+          ),
+          contains(
+            'New suppressions (1) - $suppressionsBlock\n'
+            'lib/feature.dart\n'
+            '  2 ignore: assay/avoid_non_null_assertion - justified\n',
+          ),
+        ),
+      ),
+    );
+    expect(
+      unchanged,
+      letsTheAgentStopAndShowsThePerson(
+        stillFailing(counts, session: 'suppression-to-pass'),
+      ),
+    );
   });
 }
 

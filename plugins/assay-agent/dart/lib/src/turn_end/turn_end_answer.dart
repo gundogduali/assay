@@ -3,7 +3,8 @@ import 'dart:io';
 /// The kinds of answer at turn end, as an agent adapter gives each its
 /// form in the protocol of its agent.
 enum TurnEndKind {
-  /// The gate fails: the agent is held, and handed the message.
+  /// The gate fails, or the change of the session holds a new
+  /// suppression: the agent is held, and handed the message.
   block,
 
   /// The gate passes with something new: the message is handed over once,
@@ -13,8 +14,8 @@ enum TurnEndKind {
   /// The gate passes with nothing new: the agent stops, handed nothing.
   silentPass,
 
-  /// The gate fails in the state the agent was last blocked in: the agent
-  /// is released, and the person is told that the gate still fails.
+  /// The turn end blocks in the state the agent was last blocked in: the
+  /// agent is released, and the person is told that the gate still fails.
   stillFailing,
 
   /// The gate could not run: nothing was judged, the agent is not held and

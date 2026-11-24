@@ -35,7 +35,7 @@ void main() {
         final result = GateResult.parse(_golden('$state.result.json'));
 
         expect(
-          BlockedState.failing(result)?.digest,
+          BlockedState.blocking(result)?.digest,
           _golden('$state.digest.txt').trim(),
         );
       });
@@ -43,14 +43,14 @@ void main() {
 
     test('differs where a changed file holds something else', () {
       final text = _golden('blocking_violations.result.json');
-      final before = BlockedState.failing(GateResult.parse(text));
+      final before = BlockedState.blocking(GateResult.parse(text));
       final edited = text.replaceFirst(
         RegExp('"sha256": "[0-9a-f]{64}"'),
         '"sha256": "${'f' * 64}"',
       );
 
       expect(
-        BlockedState.failing(GateResult.parse(edited))?.digest,
+        BlockedState.blocking(GateResult.parse(edited))?.digest,
         isNot(before?.digest),
       );
     });
@@ -62,7 +62,7 @@ void main() {
         '"sha256": null',
       );
 
-      expect(BlockedState.failing(GateResult.parse(unknown)), isNull);
+      expect(BlockedState.blocking(GateResult.parse(unknown)), isNull);
     });
   });
 }
