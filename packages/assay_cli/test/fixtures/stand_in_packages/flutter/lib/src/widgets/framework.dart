@@ -1,5 +1,6 @@
 import '../foundation/basic_types.dart';
 import '../foundation/key.dart';
+import '../rendering/object.dart';
 
 typedef WidgetBuilder = Widget Function(BuildContext context);
 
@@ -38,6 +39,10 @@ abstract class State<T extends StatefulWidget> {
 
   external void deactivate();
 
+  external void activate();
+
+  external void reassemble();
+
   external void dispose();
 
   Widget build(BuildContext context);
@@ -71,8 +76,23 @@ abstract class InheritedWidget extends ProxyWidget {
   bool updateShouldNotify(covariant InheritedWidget oldWidget);
 }
 
+abstract class ParentDataWidget<T extends ParentData> extends ProxyWidget {
+  const ParentDataWidget({super.key, required super.child});
+}
+
 abstract class RenderObjectWidget extends Widget {
   const RenderObjectWidget({super.key});
+
+  RenderObject createRenderObject(BuildContext context);
+
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderObject renderObject,
+  ) {}
+}
+
+abstract class LeafRenderObjectWidget extends RenderObjectWidget {
+  const LeafRenderObjectWidget({super.key});
 }
 
 abstract class SingleChildRenderObjectWidget extends RenderObjectWidget {

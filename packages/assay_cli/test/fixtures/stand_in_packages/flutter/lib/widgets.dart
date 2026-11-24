@@ -3,8 +3,15 @@ library;
 
 export 'animation.dart';
 export 'foundation.dart';
+export 'painting.dart';
 export 'rendering.dart'
-    show SliverGridDelegate, SliverGridDelegateWithFixedCrossAxisCount;
+    show
+        FlexFit,
+        RenderBox,
+        RenderObject,
+        RenderProxyBox,
+        SliverGridDelegate,
+        SliverGridDelegateWithFixedCrossAxisCount;
 export 'services.dart' show TextEditingValue;
 export 'src/widgets/animated_scroll_view.dart';
 export 'src/widgets/async.dart';
@@ -15,7 +22,9 @@ export 'src/widgets/editable_text.dart';
 export 'src/widgets/focus_manager.dart';
 export 'src/widgets/framework.dart';
 export 'src/widgets/gesture_detector.dart';
+export 'src/widgets/image.dart';
 export 'src/widgets/localizations.dart';
+export 'src/widgets/media_query.dart';
 export 'src/widgets/page_view.dart';
 export 'src/widgets/reorderable_list.dart';
 export 'src/widgets/scroll_controller.dart';

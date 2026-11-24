@@ -6,4 +6,5 @@ export 'src/foundation/basic_types.dart';
 export 'src/foundation/change_notifier.dart';
 export 'src/foundation/key.dart';
 export 'src/foundation/locale.dart';
+export 'src/foundation/print.dart';
 export 'src/foundation/synchronous_future.dart';

@@ -56,5 +56,22 @@ bool isWidgetOrStateClass(InterfaceElement element) =>
     isOrExtendsFlutterClass(element, 'Widget') ||
     isOrExtendsFlutterClass(element, 'State');
 
+/// Whether [element] is itself the class of the Flutter framework named
+/// [name], and no class that extends it.
+bool isFlutterClass(InterfaceElement element, String name) =>
+    _isFlutterClass(element, name);
+
+/// The class of the widget whose state [element] is: the type argument of
+/// the `State` of the Flutter framework among its supertypes. `null` when
+/// [element] extends no `State`, or gives it no widget class.
+InterfaceElement? widgetOfState(InterfaceElement element) {
+  for (final supertype in element.allSupertypes) {
+    if (!_isFlutterClass(supertype.element, 'State')) continue;
+    final widget = supertype.typeArguments.firstOrNull;
+    return widget is InterfaceType ? widget.element : null;
+  }
+  return null;
+}
+
 bool _isFlutterClass(InterfaceElement element, String name) =>
     element.name == name && isDeclaredInFlutter(element);

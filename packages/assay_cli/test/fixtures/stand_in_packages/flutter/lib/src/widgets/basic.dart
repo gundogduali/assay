@@ -1,7 +1,29 @@
+import '../painting/edge_insets.dart';
+import '../rendering/flex.dart';
+import '../rendering/object.dart';
 import 'framework.dart';
 
 class Center extends SingleChildRenderObjectWidget {
   const Center({super.key, super.child});
+
+  @override
+  external RenderObject createRenderObject(BuildContext context);
+}
+
+class Align extends SingleChildRenderObjectWidget {
+  const Align({super.key, super.child});
+
+  @override
+  external RenderObject createRenderObject(BuildContext context);
+}
+
+class Padding extends SingleChildRenderObjectWidget {
+  const Padding({super.key, required this.padding, super.child});
+
+  final EdgeInsets padding;
+
+  @override
+  external RenderObject createRenderObject(BuildContext context);
 }
 
 class SizedBox extends SingleChildRenderObjectWidget {
@@ -10,10 +32,25 @@ class SizedBox extends SingleChildRenderObjectWidget {
   final double? width;
 
   final double? height;
+
+  @override
+  external RenderObject createRenderObject(BuildContext context);
+}
+
+class Opacity extends SingleChildRenderObjectWidget {
+  const Opacity({super.key, required this.opacity, super.child});
+
+  final double opacity;
+
+  @override
+  external RenderObject createRenderObject(BuildContext context);
 }
 
 class Flex extends MultiChildRenderObjectWidget {
   const Flex({super.key, super.children});
+
+  @override
+  external RenderObject createRenderObject(BuildContext context);
 }
 
 class Row extends Flex {
@@ -24,10 +61,36 @@ class Column extends Flex {
   const Column({super.key, super.children});
 }
 
-class Expanded extends ProxyWidget {
-  const Expanded({super.key, this.flex = 1, required super.child});
+class Stack extends MultiChildRenderObjectWidget {
+  const Stack({super.key, super.children});
+
+  @override
+  external RenderObject createRenderObject(BuildContext context);
+}
+
+class Wrap extends MultiChildRenderObjectWidget {
+  const Wrap({super.key, super.children});
+
+  @override
+  external RenderObject createRenderObject(BuildContext context);
+}
+
+class Flexible extends ParentDataWidget<FlexParentData> {
+  const Flexible({
+    super.key,
+    this.flex = 1,
+    this.fit = FlexFit.loose,
+    required super.child,
+  });
 
   final int flex;
+
+  final FlexFit fit;
+}
+
+class Expanded extends Flexible {
+  const Expanded({super.key, super.flex, required super.child})
+    : super(fit: FlexFit.tight);
 }
 
 class Builder extends StatelessWidget {

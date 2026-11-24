@@ -50,6 +50,13 @@ final class NameChain {
     return true;
   }
 
+  /// What the first name of the chain refers to.
+  Element get first => _first;
+
+  /// Whether [other] is the same chain: the same names, of which the first
+  /// refers to the same declaration.
+  bool isSameAs(NameChain other) => _isSameAs(other);
+
   /// The names of the chain that the target [target] of an assignment is,
   /// or `null` when it is no chain of names.
   ///
