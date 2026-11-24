@@ -1,0 +1,8 @@
+name: json_annotation
+description: >-
+  A stand-in for the json_annotation package: the annotation that marks a
+  class whose JSON code a generator writes.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0

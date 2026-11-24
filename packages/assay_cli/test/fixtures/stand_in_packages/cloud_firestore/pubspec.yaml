@@ -1,0 +1,8 @@
+name: cloud_firestore
+description: >-
+  A stand-in for the cloud_firestore package: a store whose documents hold
+  values that JSON does not, such as a DateTime.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
