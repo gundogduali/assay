@@ -57,6 +57,6 @@ List<String> _linesOf(String text) {
   if (text.endsWith('\n')) lines.removeLast();
   return [
     for (final line in lines)
-      line.endsWith('\r') ? line.substring(0, line.length - 1) : line,
+      if (line.endsWith('\r')) line.substring(0, line.length - 1) else line,
   ];
 }

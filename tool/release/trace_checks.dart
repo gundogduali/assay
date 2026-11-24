@@ -118,7 +118,7 @@ List<Object?> examplePubspecsIn(String markdown) {
 /// [text] with [indent] taken from the start of each line that has it.
 String _dedented(String text, String indent) => [
   for (final line in text.split('\n'))
-    line.startsWith(indent) ? line.substring(indent.length) : line,
+    if (line.startsWith(indent)) line.substring(indent.length) else line,
 ].join('\n');
 
 Object? _yamlOf(String text) {

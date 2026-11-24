@@ -163,9 +163,10 @@ final class JsonReporter implements Reporter {
       if (file.status == FileStatus.notJudged)
         for (final error in result.compileErrors)
           if (error.file == file.path)
-            CompileError.codesOfAssay.contains(error.code)
-                ? error.code
-                : 'compile_error',
+            if (CompileError.codesOfAssay.contains(error.code))
+              error.code
+            else
+              'compile_error',
     }.toList(),
   };
 

@@ -48,9 +48,10 @@ const _ends =
 /// [word] as a pattern that matches it in any case.
 String _caseless(String word) => [
   for (final char in word.split(''))
-    char.toLowerCase() == char.toUpperCase()
-        ? RegExp.escape(char)
-        : '[${char.toLowerCase()}${char.toUpperCase()}]',
+    if (char.toLowerCase() == char.toUpperCase())
+      RegExp.escape(char)
+    else
+      '[${char.toLowerCase()}${char.toUpperCase()}]',
 ].join();
 
 /// Where a supplied name was found: the file, by its path in the

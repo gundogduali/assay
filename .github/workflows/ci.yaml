@@ -36,10 +36,10 @@ jobs:
   leg:
     name: Dart ${{ matrix.sdk }}
     runs-on: ubuntu-latest
-    # A leg takes about twenty minutes on a hosted runner, most of it in the
+    # A leg takes about fifty minutes on a hosted runner, most of it in the
     # tests that start the standard analysis command and the plugin, the
     # end-to-end tests of the program and of the agent plugin among them.
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       # Whether the repository has the secret, and not the secret itself,
       # which only the step that needs it is given.

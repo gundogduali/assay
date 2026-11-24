@@ -55,9 +55,10 @@ void _write(FixSite site, DartFileEditBuilder builder) {
     place.offset,
     place.textFor([
       for (final release in releases)
-        release.returnsFuture && unawaited != null
-            ? '$unawaited(${release.call});'
-            : '${release.call};',
+        if (release.returnsFuture && unawaited != null)
+          '$unawaited(${release.call});'
+        else
+          '${release.call};',
     ]),
   );
 }

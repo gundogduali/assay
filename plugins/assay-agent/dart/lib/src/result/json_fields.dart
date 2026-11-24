@@ -98,7 +98,7 @@ final class JsonFields {
   /// The texts of the list in the field [name].
   List<String> texts(String name) => [
     for (final item in _list(name))
-      item is String ? item : _wrong(name, 'a list of texts'),
+      if (item is String) item else _wrong(name, 'a list of texts'),
   ];
 
   /// The value of the field [name], which is the key of one of [values] as
