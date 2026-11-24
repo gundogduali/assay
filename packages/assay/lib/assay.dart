@@ -45,6 +45,8 @@ export 'src/rules/avoid_shrink_wrap_in_scrollables.dart';
 export 'src/rules/avoid_swallowed_errors.dart';
 export 'src/rules/avoid_unused_parameters.dart';
 export 'src/rules/avoid_widget_returning_methods.dart';
+export 'src/rules/collection_identity_comparison.dart';
+export 'src/rules/constant_condition.dart';
 export 'src/rules/dispose_owned_resources.dart';
 export 'src/rules/duplicate_cascade_assignment.dart';
 export 'src/rules/duplicate_map_key.dart';
