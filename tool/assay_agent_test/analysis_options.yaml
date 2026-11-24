@@ -1,0 +1,4 @@
+# The options of the workspace: assay's own strict preset. They are included
+# here because a run of assay reads the options file of the directory it
+# runs in.
+include: ../../analysis_options.yaml
