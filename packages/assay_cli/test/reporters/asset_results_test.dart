@@ -150,8 +150,8 @@ assets/b.png                             [1]
       });
     });
 
-    test('has a SARIF location with its file and no region, which the '
-        'format reads as the whole artifact, while a violation of Dart '
+    test('has a SARIF location with its file and a region of its first line '
+        'alone, which GitHub code scanning takes, while a violation of Dart '
         'source keeps its region', () {
       final written = jsonObject(
         jsonDecode(const SarifReporter().report(_result)),
@@ -171,6 +171,7 @@ assets/b.png                             [1]
                 'uri': 'assets/data.json',
                 'uriBaseId': '%SRCROOT%',
               },
+              'region': {'startLine': 1},
             },
           },
           {
@@ -179,6 +180,7 @@ assets/b.png                             [1]
                 'uri': 'assets/logo.png',
                 'uriBaseId': '%SRCROOT%',
               },
+              'region': {'startLine': 1},
             },
           },
           {
@@ -200,7 +202,7 @@ assets/b.png                             [1]
     });
 
     test('is refused by the check of the structure of a SARIF document when '
-        'its location has a region', () {
+        'its region is more than its first line, or when it has none', () {
       final written = jsonObject(
         jsonDecode(const SarifReporter().report(_result)),
       );
@@ -215,9 +217,18 @@ assets/b.png                             [1]
         'endColumn': 1,
       };
 
-      expect(sarifMismatches(written), [
-        r'$.runs[0].results[0].locations[0].physicalLocation: has a '
-            '`region`, and a result of an asset check is of the whole file',
+      final withColumns = sarifMismatches(written);
+      jsonObject(location['physicalLocation']).remove('region');
+      final withNone = sarifMismatches(written);
+
+      expect(withColumns, [
+        r'$.runs[0].results[0].locations[0].physicalLocation.region: is not '
+            'the first line alone, and a result of an asset check is of the '
+            'whole file',
+      ]);
+      expect(withNone, [
+        r'$.runs[0].results[0].locations[0].physicalLocation: has no '
+            '`region`',
       ]);
     });
 

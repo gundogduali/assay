@@ -25,8 +25,8 @@ import 'json_values.dart';
 /// - a result: its rule, its level, the text of its message, and one
 ///   physical location with the address of the file and a region counted
 ///   from one; where the result has one, a baseline state the format has;
-/// - a result of an asset check: a location without a region, which the
-///   format reads as the whole file;
+/// - a result of an asset check: a location whose region is the first
+///   line alone, with no column and no end, as the file has no line;
 /// - a result of a rule: the place of a descriptor of that same rule, and
 ///   the fingerprint among its partial fingerprints;
 /// - the invocation: whether the run succeeded, and one notification for
@@ -88,10 +88,10 @@ List<String> _resultsWithoutTheirRule(
 }
 
 /// The lines on each of [results], the results of a run whose rule
-/// descriptors are [descriptors], whose location has a region where it
-/// may have none, or none where it must have one: a result of an asset
-/// check is of its file as a whole and has none, and every other result
-/// has one.
+/// descriptors are [descriptors], whose location has no region, or one of
+/// another form than it must have: a result of an asset check is of its
+/// file as a whole, and its region is the first line alone; every other
+/// result has a region of lines and columns.
 List<String> _regionMismatches(
   List<Map<String, Object?>> results,
   List<Map<String, Object?>> descriptors,
@@ -101,16 +101,26 @@ List<String> _regionMismatches(
     final ofAsset = _isOfAnAssetCheck(result, descriptors);
     for (final (at, location) in jsonObjects(result['locations']).indexed) {
       final physical = jsonObject(location['physicalLocation']);
-      if (physical.containsKey('region') != ofAsset) continue;
-      found.add(
-        '\$.runs[0].results[$place].locations[$at].physicalLocation: '
-        '${ofAsset ? 'has a `region`, and a result of an asset check is of '
-                  'the whole file' : 'has no `region`'}',
-      );
+      final region = physical['region'];
+      final where =
+          '\$.runs[0].results[$place].locations[$at].physicalLocation';
+      if (region is! Map) {
+        found.add('$where: has no `region`');
+      } else if (ofAsset && (region.length != 1 || region['startLine'] != 1)) {
+        found.add(
+          '$where.region: is not the first line alone, and a result of an '
+          'asset check is of the whole file',
+        );
+      } else if (!ofAsset && region.length != _textRegion.length) {
+        found.add('$where.region: does not hold ${_textRegion.join(', ')}');
+      }
     }
   }
   return found;
 }
+
+/// What the region of a result in Dart source holds.
+const _textRegion = ['startLine', 'startColumn', 'endLine', 'endColumn'];
 
 /// Whether [result] is one of a rule whose descriptor among [descriptors]
 /// says that it is an asset check.
@@ -275,7 +285,7 @@ const _structure = <String, Object?>{
             },
             'region': {
               'type': 'object',
-              'required': ['startLine', 'startColumn', 'endLine', 'endColumn'],
+              'required': ['startLine'],
               'additionalProperties': false,
               'properties': {
                 'startLine': {'type': 'integer', 'minimum': 1},

@@ -27,10 +27,10 @@ import 'package:assay_cli/src/version.dart';
 ///   `note`. The text of a violation is its message and, on a line below,
 ///   its how-to-fix text, where it has one.
 /// - A result of an asset check is of its file as a whole, an image or
-///   another file that is not Dart source and has no line: its location
-///   has no region, which the format reads as the whole artifact. A region
-///   of lines and columns would be one of text, which such a file does not
-///   hold.
+///   another file that is not Dart source and has no line: its region names
+///   the first line alone, with no column and no end. The format reads a
+///   location without a region as the whole artifact, and GitHub code
+///   scanning refuses a result whose location has none.
 /// - The fingerprint of a violation is one of its partial fingerprints,
 ///   under [fingerprintKey].
 /// - What the baseline says of a violation is its baseline state, in the
@@ -202,7 +202,8 @@ final class SarifReporter implements Reporter {
   }
 
   /// The place of [range] in [file], a path as a result names it, or the
-  /// whole of [file] without a range.
+  /// whole of [file] without a range: a region of its first line, which is
+  /// the least of a region that code scanning takes.
   static Map<String, Object?> _location(String file, ViolationRange? range) => {
     'physicalLocation': {
       'artifactLocation': {
@@ -211,13 +212,14 @@ final class SarifReporter implements Reporter {
         'uri': '${Uri(pathSegments: file.split('/'))}',
         'uriBaseId': sourceRoot,
       },
-      if (range != null)
-        'region': {
-          'startLine': range.startLine,
-          'startColumn': range.startColumn,
-          'endLine': range.endLine,
-          'endColumn': range.endColumn,
-        },
+      'region': range == null
+          ? {'startLine': 1}
+          : {
+              'startLine': range.startLine,
+              'startColumn': range.startColumn,
+              'endLine': range.endLine,
+              'endColumn': range.endColumn,
+            },
     },
   };
 }
