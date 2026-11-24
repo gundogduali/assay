@@ -1,7 +1,7 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
+import 'package:assay_cli/src/mark/mark_entries.dart';
 import 'package:assay_cli/src/project/project.dart';
-import 'package:assay_cli/src/session/session_store.dart';
 import 'package:meta/meta.dart';
 
 /// The configuration mark of a session: what the configuration of the
@@ -14,7 +14,8 @@ import 'package:meta/meta.dart';
 /// way it got into an options file. The mark is taken once, in the write
 /// that records the first observation, and never updated.
 ///
-/// It is one entry of the per-session store, and it holds the options
+/// It is one part of a mark of the project, kept as one entry of the
+/// per-session store or of a mark file, and it holds the options
 /// files as the configuration reader was given them at that moment: the
 /// text of the root options file and of every file the reader asked for
 /// with it, each by its address, and for a file that was not there that
@@ -59,7 +60,7 @@ final class ConfigurationMark {
     return ConfigurationMark._(files, unreadable: [if (text == null) '$root']);
   }
 
-  /// The name of the entry of the per-session store that holds the
+  /// The name of the entry of a mark that holds the
   /// configuration mark.
   static const entry = 'configurationMark';
 
@@ -70,29 +71,26 @@ final class ConfigurationMark {
   /// file was read or was not there.
   static const _unreadableFiles = 'unreadable';
 
-  /// The configuration mark that the per-session store keeps in [state],
-  /// the state of a session, or `null` when it keeps none: the session was
-  /// never observed, or was first observed by a version of assay that took
-  /// no such mark.
+  /// The configuration mark that [state], the entries of a mark, keep, or
+  /// `null` when they keep none: the session was never observed, or was
+  /// first observed by a version of assay that took no such mark.
   ///
-  /// Throws a [SessionStoreException] when the entry is no configuration
+  /// Throws what [MarkEntries.notA] gives when the entry is no configuration
   /// mark.
-  static ConfigurationMark? of(SessionState state) => switch (state[entry]) {
-    null => null,
-    {_optionsFiles: final Map<String, Object?> files} && final mark
-        when files.values.every((text) => text is String?) =>
-      ConfigurationMark._(
-        files.cast<String, String?>(),
-        unreadable: switch (mark[_unreadableFiles]) {
-          final List<Object?> addresses => addresses.whereType<String>(),
-          _ => const [],
-        },
-      ),
-    _ => throw SessionStoreException(
-      'The entry `$entry` of the session `${state.session}` in the '
-      'per-session store is not a configuration mark.',
-    ),
-  };
+  static ConfigurationMark? of(MarkEntries<Object?> state) =>
+      switch (state[entry]) {
+        null => null,
+        {_optionsFiles: final Map<String, Object?> files} && final mark
+            when files.values.every((text) => text is String?) =>
+          ConfigurationMark._(
+            files.cast<String, String?>(),
+            unreadable: switch (mark[_unreadableFiles]) {
+              final List<Object?> addresses => addresses.whereType<String>(),
+              _ => const [],
+            },
+          ),
+        _ => throw state.notA(entry, 'a configuration mark'),
+      };
 
   /// By the address of each options file the configuration reader asked
   /// for, the text it was given, or `null` where there was no such file.
@@ -113,9 +111,9 @@ final class ConfigurationMark {
     null => const NoBeforeState(),
   };
 
-  /// [state], the state of a session in the per-session store, with this
+  /// [state], the entries of a mark, with this
   /// mark as the configuration mark of the session.
-  SessionState storedIn(SessionState state) => state.withEntry(entry, {
+  Holder storedIn<Holder>(MarkEntries<Holder> state) => state.withEntry(entry, {
     _optionsFiles: _files,
     if (_unreadable.isNotEmpty) _unreadableFiles: _unreadable.toList(),
   });

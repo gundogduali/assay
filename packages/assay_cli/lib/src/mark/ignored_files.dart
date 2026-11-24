@@ -1,4 +1,4 @@
-import 'package:assay_cli/src/session/session_store.dart';
+import 'package:assay_cli/src/mark/mark_entries.dart';
 import 'package:meta/meta.dart';
 
 /// The ignored files of a session: the Dart files of the project that git
@@ -12,7 +12,8 @@ import 'package:meta/meta.dart';
 /// ignored then stays out, as the build output and the generated files of
 /// a project do.
 ///
-/// It is one entry of the per-session store, taken once with the session
+/// It is one part of a mark of the project, kept as one entry of the
+/// per-session store or of a mark file, taken once with the session
 /// base and never updated. A session has none when it was first observed
 /// outside a repository, or by a version of assay that took none.
 @immutable
@@ -21,31 +22,28 @@ final class IgnoredFiles {
   /// project root, with forward slashes, as git names it.
   IgnoredFiles(Iterable<String> files) : files = Set.unmodifiable(files);
 
-  /// The name of the entry of the per-session store that holds the
+  /// The name of the entry of a mark that holds the
   /// ignored files.
   static const entry = 'ignoredFiles';
 
-  /// The ignored files that the per-session store keeps in [state], the
-  /// state of a session, or `null` when it keeps none.
+  /// The ignored files that [state], the entries of a mark, keep, or
+  /// `null` when they keep none.
   ///
-  /// Throws a [SessionStoreException] when the entry is no list of paths.
-  static IgnoredFiles? of(SessionState state) => switch (state[entry]) {
+  /// Throws what [MarkEntries.notA] gives when the entry is no list of paths.
+  static IgnoredFiles? of(MarkEntries<Object?> state) => switch (state[entry]) {
     null => null,
     final List<Object?> files when files.every((file) => file is String) =>
       IgnoredFiles(files.cast<String>()),
-    _ => throw SessionStoreException(
-      'The entry `$entry` of the session `${state.session}` in the '
-      'per-session store is not a list of ignored files.',
-    ),
+    _ => throw state.notA(entry, 'a list of ignored files'),
   };
 
   /// The paths of the files.
   final Set<String> files;
 
-  /// [state], the state of a session in the per-session store, with these
+  /// [state], the entries of a mark, with these
   /// files as the ignored files of the session, in the order of their
   /// paths.
-  SessionState storedIn(SessionState state) =>
+  Holder storedIn<Holder>(MarkEntries<Holder> state) =>
       state.withEntry(entry, files.toList()..sort());
 
   @override

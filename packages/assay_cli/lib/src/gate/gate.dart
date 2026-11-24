@@ -13,11 +13,11 @@ import 'package:assay_cli/src/gate/judged_change.dart';
 import 'package:assay_cli/src/gate/observed_session.dart';
 import 'package:assay_cli/src/gate/open_gate_run.dart';
 import 'package:assay_cli/src/gate/turn_end_answer.dart';
+import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
-import 'package:assay_cli/src/session/cross_file_mark.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 

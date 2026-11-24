@@ -1,0 +1,158 @@
+import 'dart:io';
+
+import 'package:assay_cli/assay_cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import '../support/fixtures.dart';
+import '../support/temporary_project.dart';
+import '../support/throwaway_repository.dart';
+
+typedef _Run = ({int exitCode, String out, String err});
+
+final _at = DateTime.utc(2026, 11, 24, 9, 30);
+
+/// Runs the program with [arguments] in [workingDirectory].
+Future<_Run> _run(List<String> arguments, String workingDirectory) async {
+  final out = StringBuffer();
+  final err = StringBuffer();
+  final exitCode = await runAssay(
+    arguments,
+    CommandEnvironment(
+      workingDirectory: workingDirectory,
+      out: out,
+      err: err,
+      now: () => _at,
+      git: hermeticGit,
+    ),
+  );
+  return (exitCode: exitCode, out: '$out', err: '$err');
+}
+
+/// The mark the file at [path], relative to [root], holds.
+ProjectMark _markAt(String root, String path) =>
+    MarkFile(p.join(root, path)).read().mark;
+
+/// An application with a file that nothing imports: `unused_files` finds
+/// it whenever the cross-file checks run.
+final Map<String, String> _withUnusedFile = {
+  'pubspec.yaml': 'name: temporary_project\npublish_to: none\n',
+  'analysis_options.yaml': 'include: ${developmentVariantAddress('strict')}\n',
+  'bin/main.dart':
+      "import 'package:temporary_project/used.dart';\n\n"
+      'void main() => used();\n',
+  'lib/used.dart': 'void used() {}\n',
+  'lib/unused.dart': 'void unused() {}\n',
+};
+
+void main() {
+  group('mark', () {
+    test('writes the mark of the project to the file it is given, says so '
+        'and exits with 0', () async {
+      final repository = ThrowawayRepository.at(
+        await temporaryProject({
+          'analysis_options.yaml':
+              'include: ${developmentVariantAddress('strict')}\n',
+          'lib/a.dart': 'int a = 1;\n',
+        }),
+      );
+      final checkedOut = repository.commit();
+
+      final run = await _run([
+        'mark',
+        '--out',
+        '.dart_tool/assay/mark.json',
+      ], repository.root);
+
+      expect(run.exitCode, 0);
+      expect(run.err, isEmpty);
+      expect(
+        run.out,
+        'Wrote the mark of the project to `.dart_tool/assay/mark.json`: '
+        'commit $checkedOut.\n',
+      );
+      final mark = _markAt(repository.root, '.dart_tool/assay/mark.json');
+      expect(mark.base, SessionBase.commit(checkedOut));
+      expect(mark.crossFile, isNull);
+    });
+
+    test('marks a project in no repository', () async {
+      final root = temporaryDirectory();
+
+      final run = await _run(['mark', '--out', 'mark.json'], root);
+
+      expect(run.exitCode, 0);
+      expect(run.out, contains('no git repository'));
+      expect(_markAt(root, 'mark.json').base, isNull);
+    });
+
+    test('with --cross-file, keeps the results of the cross-file checks '
+        'that stand', () async {
+      final root = await temporaryProject(_withUnusedFile);
+
+      final run = await _run([
+        'mark',
+        '--out',
+        'mark.json',
+        '--cross-file',
+      ], root);
+
+      expect(run.exitCode, 0, reason: run.err);
+      expect(run.out, contains('1 cross-file results standing'));
+      expect(_markAt(root, 'mark.json').crossFile?.fingerprints, hasLength(1));
+    });
+
+    test('writes the mark under a configuration in error, and says so on '
+        'standard error', () async {
+      final root = temporaryDirectory();
+      writeFile(root, 'analysis_options.yaml', 'assay: [not, a, map]\n');
+
+      final run = await _run(['mark', '--out', 'mark.json'], root);
+
+      expect(run.exitCode, 0);
+      expect(run.err, contains('The configuration is in error'));
+      expect(File(p.join(root, 'mark.json')).existsSync(), isTrue);
+    });
+
+    test('is a usage error without --out, and with an argument', () async {
+      final root = temporaryDirectory();
+
+      final withoutOut = await _run(['mark'], root);
+      final withArgument = await _run([
+        'mark',
+        '--out',
+        'mark.json',
+        'lib',
+      ], root);
+
+      expect(withoutOut.exitCode, 2);
+      expect(withoutOut.err, contains('`mark` needs `--out <file>`.'));
+      expect(withArgument.exitCode, 2);
+      expect(withArgument.err, contains('takes no argument'));
+      expect(Directory(root).listSync(), isEmpty);
+    });
+
+    test('could not run where the file cannot be written', () async {
+      final root = temporaryDirectory();
+      Directory(p.join(root, 'mark.json')).createSync();
+
+      final run = await _run(['mark', '--out', 'mark.json'], root);
+
+      expect(run.exitCode, 3);
+      expect(run.err, contains('could not write the mark to `mark.json`'));
+      expect(run.out, isEmpty);
+    });
+
+    test(
+      'says in its help that it is run by hand before a piece of work',
+      () async {
+        final run = await _run(['help', 'mark'], temporaryDirectory());
+
+        expect(
+          run.out,
+          contains('assay mark --out .dart_tool/assay/mark.json'),
+        );
+      },
+    );
+  });
+}

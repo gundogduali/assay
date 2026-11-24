@@ -1,5 +1,6 @@
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/delivered_record.dart';
+import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
@@ -7,7 +8,6 @@ import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
-import 'package:assay_cli/src/session/cross_file_mark.dart';
 import 'package:meta/meta.dart';
 
 /// What the baseline says about a judgement of the gate.

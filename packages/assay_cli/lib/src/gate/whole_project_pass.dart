@@ -3,13 +3,13 @@ import 'package:assay_cli/src/cross_file/cross_file_checks.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/gate/gate_input.dart';
+import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
-import 'package:assay_cli/src/session/cross_file_mark.dart';
 
 /// The cross-file checks as the gate and the baseline commands run them:
 /// on the whole project, once in a run, through assay's own engine.

@@ -8,9 +8,9 @@ import 'package:assay_cli/src/changes/ledger_changed_files.dart';
 import 'package:assay_cli/src/changes/standing_ignores.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/gate/observed_session.dart';
+import 'package:assay_cli/src/mark/session_base.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
-import 'package:assay_cli/src/session/session_base.dart';
 import 'package:path/path.dart' as p;
 
 /// Where the changed files of a change under judgement come from, in

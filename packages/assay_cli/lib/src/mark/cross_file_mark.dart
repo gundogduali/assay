@@ -1,5 +1,5 @@
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
-import 'package:assay_cli/src/session/session_store.dart';
+import 'package:assay_cli/src/mark/mark_entries.dart';
 import 'package:meta/meta.dart';
 
 /// The cross-file mark of a session: the fingerprints of the results of
@@ -13,7 +13,8 @@ import 'package:meta/meta.dart';
 /// that it removes and brings back as it was, is not handed over; and the
 /// full report lists it all the same.
 ///
-/// It is one entry of the per-session store, taken once with the other
+/// It is one part of a mark of the project, kept as one entry of the
+/// per-session store or of a mark file, taken once with the other
 /// marks and never updated. A session has none where no check ran when it
 /// was first observed, or where it was first observed by a version of
 /// assay that took none: nothing then stood, as far as the gate knows.
@@ -28,26 +29,24 @@ final class CrossFileMark {
   CrossFileMark.ofResults(Iterable<Fingerprint> fingerprints)
     : this([for (final fingerprint in fingerprints) fingerprint.published]);
 
+  /// The mark that [state], the entries of a mark, keep; [empty] when they
+  /// keep none.
+  ///
+  /// Throws what [MarkEntries.notA] gives when the entry is no list of
+  /// fingerprints.
+  factory CrossFileMark.of(MarkEntries<Object?> state) =>
+      switch (state[entry]) {
+        null => empty,
+        final List<Object?> keys when keys.every((key) => key is String) =>
+          CrossFileMark(keys.cast<String>()),
+        _ => throw state.notA(entry, 'a cross-file mark'),
+      };
+
   /// The mark under which no result stood.
   static final CrossFileMark empty = CrossFileMark(const []);
 
-  /// The name of the entry of the per-session store that holds the mark.
+  /// The name of the entry of a mark that holds the mark.
   static const entry = 'crossFileMark';
-
-  /// The mark that the per-session store keeps in [state], the state of a
-  /// session; [empty] when it keeps none.
-  ///
-  /// Throws a [SessionStoreException] when the entry is no list of
-  /// fingerprints.
-  static CrossFileMark of(SessionState state) => switch (state[entry]) {
-    null => empty,
-    final List<Object?> keys when keys.every((key) => key is String) =>
-      CrossFileMark(keys.cast<String>()),
-    _ => throw SessionStoreException(
-      'The entry `$entry` of the session `${state.session}` in the '
-      'per-session store is not a cross-file mark.',
-    ),
-  };
 
   /// The published forms of the fingerprints of the results that stood.
   final Set<String> fingerprints;
@@ -57,10 +56,10 @@ final class CrossFileMark {
   bool contains(Fingerprint fingerprint) =>
       fingerprints.contains(fingerprint.published);
 
-  /// [state], the state of a session in the per-session store, with this
+  /// [state], the entries of a mark, with this
   /// mark as the cross-file mark of the session, in the order of the
   /// fingerprints.
-  SessionState storedIn(SessionState state) =>
+  Holder storedIn<Holder>(MarkEntries<Holder> state) =>
       state.withEntry(entry, fingerprints.toList()..sort());
 
   @override

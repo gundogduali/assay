@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:assay_cli/src/mark/mark_entries.dart';
 import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
@@ -304,7 +305,7 @@ final class SessionStore {
 /// What the per-session store keeps for one session: entries, each a JSON
 /// value under a name.
 @immutable
-final class SessionState {
+final class SessionState implements MarkEntries<SessionState> {
   SessionState._(this.session, Map<String, Object?> entries)
     : _entries = Map.unmodifiable(entries);
 
@@ -316,15 +317,24 @@ final class SessionState {
   /// Whether nothing is kept for the session.
   bool get isEmpty => _entries.isEmpty;
 
-  /// The value of the entry named [entry] as JSON holds it, or `null` when
-  /// there is no such entry.
+  @override
   Object? operator [](String entry) => _entries[entry];
 
   /// This state with [value] as the entry named [entry]. [value] is a JSON
   /// value: a text, a number, a truth value, `null`, or a list or a map of
   /// such.
+  @override
   SessionState withEntry(String entry, Object? value) =>
       SessionState._(session, {..._entries, entry: value});
+
+  /// The failure of an entry of the per-session store that holds no
+  /// [part]: a [SessionStoreException].
+  @override
+  SessionStoreException notA(String entry, String part) =>
+      SessionStoreException(
+        'The entry `$entry` of the session `$session` in the per-session '
+        'store is not $part.',
+      );
 
   Map<String, Object?> _toJson() => {
     'schema': SessionStore.schema,

@@ -1,8 +1,8 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/placed_suppression.dart';
-import 'package:assay_cli/src/ledger/baseline_mark.dart';
-import 'package:assay_cli/src/ledger/configuration_mark.dart';
+import 'package:assay_cli/src/mark/baseline_mark.dart';
+import 'package:assay_cli/src/mark/configuration_mark.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 import 'package:assay_cli/src/session/session_store.dart';
 import 'package:meta/meta.dart';

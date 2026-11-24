@@ -1,7 +1,7 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/gate/whole_project_pass.dart';
-import 'package:assay_cli/src/ledger/configuration_mark.dart';
+import 'package:assay_cli/src/mark/configuration_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/session/session_observation.dart';
 import 'package:meta/meta.dart';

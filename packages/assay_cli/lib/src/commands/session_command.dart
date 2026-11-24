@@ -4,7 +4,7 @@ import 'package:assay_cli/src/agent_adapters/agents.dart';
 import 'package:assay_cli/src/commands/environment.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/gate/whole_project_pass.dart';
-import 'package:assay_cli/src/ledger/configuration_mark.dart';
+import 'package:assay_cli/src/mark/configuration_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/session/hook_log.dart';
 import 'package:assay_cli/src/session/housekeeping.dart';

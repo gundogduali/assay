@@ -1,7 +1,7 @@
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/git.dart';
 import 'package:assay_cli/src/changes/git_differences.dart';
-import 'package:assay_cli/src/session/session_base.dart';
+import 'package:assay_cli/src/mark/session_base.dart';
 
 /// What a session base holds of the files of a project, read from git,
 /// which is only asked and never written to.

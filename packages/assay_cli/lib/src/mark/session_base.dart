@@ -1,4 +1,4 @@
-import 'package:assay_cli/src/session/session_store.dart';
+import 'package:assay_cli/src/mark/mark_entries.dart';
 import 'package:meta/meta.dart';
 
 /// The session base: the commit that was checked out when a session was
@@ -6,7 +6,8 @@ import 'package:meta/meta.dart';
 /// from it, so an agent that commits during its turn is still judged on
 /// everything it changed.
 ///
-/// It is one entry of the per-session store. A session has none when it
+/// It is one part of a mark of the project, kept as one entry of the
+/// per-session store or of a mark file. A session has none when it
 /// was first observed outside a repository, or was never observed.
 @immutable
 final class SessionBase {
@@ -17,30 +18,27 @@ final class SessionBase {
   /// repository with no commit yet: nothing of the project existed before.
   const SessionBase.noCommit() : commit = null;
 
-  /// The name of the entry of the per-session store that holds the
+  /// The name of the entry of a mark that holds the
   /// session base.
   static const entry = 'sessionBase';
 
-  /// The session base that the per-session store keeps in [state], the
-  /// state of a session, or `null` when it keeps none.
+  /// The session base that [state], the entries of a mark, keep, or `null`
+  /// when they keep none.
   ///
-  /// Throws a [SessionStoreException] when the entry is no session base.
-  static SessionBase? of(SessionState state) => switch (state[entry]) {
+  /// Throws what [MarkEntries.notA] gives when the entry is no session base.
+  static SessionBase? of(MarkEntries<Object?> state) => switch (state[entry]) {
     null => null,
     {'commit': final String commit} => SessionBase.commit(commit),
     {'commit': null} => const SessionBase.noCommit(),
-    _ => throw SessionStoreException(
-      'The entry `$entry` of the session `${state.session}` in the '
-      'per-session store is not a session base.',
-    ),
+    _ => throw state.notA(entry, 'a session base'),
   };
 
   /// The commit, by its full name, or `null` where there was no commit.
   final String? commit;
 
-  /// [state], the state of a session in the per-session store, with this
+  /// [state], the entries of a mark, with this
   /// session base as the one of the session.
-  SessionState storedIn(SessionState state) =>
+  Holder storedIn<Holder>(MarkEntries<Holder> state) =>
       state.withEntry(entry, {'commit': commit});
 
   @override

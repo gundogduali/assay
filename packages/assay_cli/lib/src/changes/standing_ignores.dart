@@ -1,5 +1,5 @@
 import 'package:assay_cli/src/changes/git.dart';
-import 'package:assay_cli/src/session/ignored_files.dart';
+import 'package:assay_cli/src/mark/ignored_files.dart';
 import 'package:meta/meta.dart';
 
 /// The Dart files that git ignores now below the directory [git] runs in,

@@ -7,7 +7,7 @@ import 'package:assay_cli/src/changes/git_base_files.dart';
 import 'package:assay_cli/src/changes/git_differences.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/changes/standing_ignores.dart';
-import 'package:assay_cli/src/session/session_base.dart';
+import 'package:assay_cli/src/mark/session_base.dart';
 import 'package:path/path.dart' as p;
 
 /// The changed files of a project that is in a git repository, with what

@@ -1,7 +1,7 @@
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
-import 'package:assay_cli/src/session/session_store.dart';
+import 'package:assay_cli/src/mark/mark_entries.dart';
 import 'package:meta/meta.dart';
 
 /// The baseline mark of a session: what the baseline of the project was
@@ -13,7 +13,8 @@ import 'package:meta/meta.dart';
 /// way it got into the file. The mark is taken once, in the write that
 /// records the first observation, and never updated.
 ///
-/// It is one entry of the per-session store, and it holds the text of the
+/// It is one part of a mark of the project, kept as one entry of the
+/// per-session store or of a mark file, and it holds the text of the
 /// baseline file, as the baseline reader read it and writes it again: with
 /// every entry and every growth record, so that it is read like any other
 /// baseline file.
@@ -51,7 +52,7 @@ final class BaselineMark {
     }
   }
 
-  /// The name of the entry of the per-session store that holds the
+  /// The name of the entry of a mark that holds the
   /// baseline mark.
   static const entry = 'baselineMark';
 
@@ -59,20 +60,16 @@ final class BaselineMark {
   static const _held = 'held';
   static const _unknown = 'unknown';
 
-  /// The baseline mark that the per-session store keeps in [state], the
-  /// state of a session, or `null` when it keeps none: the session was
-  /// never observed.
+  /// The baseline mark that [state], the entries of a mark, keep, or
+  /// `null` when they keep none: the session was never observed.
   ///
-  /// Throws a [SessionStoreException] when the entry is no baseline mark.
-  static BaselineMark? of(SessionState state) => switch (state[entry]) {
+  /// Throws what [MarkEntries.notA] gives when the entry is no baseline mark.
+  static BaselineMark? of(MarkEntries<Object?> state) => switch (state[entry]) {
     null => null,
     {'baseline': _none} => const BaselineMark.noBaseline(),
     {'baseline': _unknown} => const BaselineMark.unknown(),
     {'baseline': _held, 'text': final String text} => BaselineMark.held(text),
-    _ => throw SessionStoreException(
-      'The entry `$entry` of the session `${state.session}` in the '
-      'per-session store is not a baseline mark.',
-    ),
+    _ => throw state.notA(entry, 'a baseline mark'),
   };
 
   /// What the baseline was when the session was first observed: a
@@ -81,9 +78,9 @@ final class BaselineMark {
   /// an [UnknownBeforeState] where the file could not be read.
   final BeforeState before;
 
-  /// [state], the state of a session in the per-session store, with this
+  /// [state], the entries of a mark, with this
   /// mark as the baseline mark of the session.
-  SessionState storedIn(SessionState state) =>
+  Holder storedIn<Holder>(MarkEntries<Holder> state) =>
       state.withEntry(entry, switch (before) {
         BeforeText(:final text) => {'baseline': _held, 'text': text},
         NoBeforeState() => {'baseline': _none},
