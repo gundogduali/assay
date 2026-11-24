@@ -29,8 +29,10 @@ import '../support/throwaway_repository.dart';
 final _real = RunSetup(secondEngine: (rules) => SecondEngine(rules: rules));
 
 /// A copy of the fixture with its packages resolved, deleted when the test
-/// is over.
-Future<String> _copy() => copyOfFixture('cross_file_project');
+/// is over. It is named apart from the copy of the tests of the gate with
+/// the cross-file checks, whose file runs beside this one.
+Future<String> _copy() =>
+    copyOfFixture('cross_file_project', name: 'cross_file_project_pubspec');
 
 /// Runs the command-line program with [arguments] in the project at
 /// [root], with the real standard analysis command.
