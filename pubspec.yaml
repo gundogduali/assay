@@ -18,4 +18,5 @@ workspace:
   - packages/assay
   - packages/assay_cli
   - packages/assay_lints
+  - tool/assay_agent_test
   - tool/corpus_harness
