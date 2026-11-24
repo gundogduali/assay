@@ -1,3 +1,4 @@
+import 'copies.dart';
 import 'flow.dart';
 
 /// The total of [items] up to [count], which never ends.
@@ -48,4 +49,5 @@ List<Object> get controlFlow => [
   firstEven,
   collected,
   repeatedFirst,
+  classMembers,
 ];

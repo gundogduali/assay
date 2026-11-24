@@ -40,7 +40,8 @@ void main() {
         'duplicate_pattern_alternative, duplicate_cascade_assignment, '
         'constant_condition, cast_to_extension_type, '
         'complete_error_without_stack_trace, tear_off_in_string, '
-        'overwritten_before_read, ambiguous_if_null_grouping, '
+        'overwritten_before_read, doubled_slash_in_uri, '
+        'ambiguous_if_null_grouping, '
         'setstate_after_await, '
         'dispose_owned_resources, lifecycle_super_call_order, '
         'gesture_detector_without_handler and '
@@ -62,6 +63,7 @@ void main() {
         'complete_error_without_stack_trace',
         'tear_off_in_string',
         'overwritten_before_read',
+        'doubled_slash_in_uri',
         'ambiguous_if_null_grouping',
         'setstate_after_await',
         'dispose_owned_resources',

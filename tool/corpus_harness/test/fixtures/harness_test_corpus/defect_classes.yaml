@@ -72,6 +72,13 @@ classes:
   loop_over_empty: A loop runs over a collection found empty.
   constant_loop_index: An indexed loop reads a constant index.
   idle_block: A block of a statement is empty.
+  unassigned_private_field: A private field nothing assigns is read.
+  unreachable_extension_member: An extension member the extended type shadows.
+  changed_override_default: An override changes the default of a parameter.
+  doubled_slash_uri: A directive URI has a doubled slash.
+  hidden_super_field: A getter hides a field passed to super.
+  shadowed_inherited_member: A top-level name shadows an inherited member.
+  incomplete_copy: A copyWith drops a field of the constructor.
 rules:
   avoid_dynamic: [untyped_value]
   avoid_non_null_assertion: [forced_non_null]
@@ -146,3 +153,10 @@ rules:
   loop_over_known_empty: [loop_over_empty]
   constant_index_in_indexed_loop: [constant_loop_index]
   empty_block: [idle_block]
+  private_field_never_assigned: [unassigned_private_field]
+  unreachable_extension_member: [unreachable_extension_member]
+  override_changes_default_value: [changed_override_default]
+  doubled_slash_in_uri: [doubled_slash_uri]
+  getter_hides_super_field: [hidden_super_field]
+  top_level_shadows_inherited_member: [shadowed_inherited_member]
+  copy_with_misses_field: [incomplete_copy]

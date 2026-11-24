@@ -222,6 +222,27 @@ classes:
   idle_block: >-
     A block of a statement holds nothing, so the code meant for it is
     missing or the statement does nothing.
+  unassigned_private_field: >-
+    A private field that nothing in its library assigns is read, so
+    every read of it gets null.
+  unreachable_extension_member: >-
+    An extension member is named like a member of the type it extends,
+    so a call on a value of the type never reaches it.
+  changed_override_default: >-
+    An override gives a parameter another default than the member it
+    overrides, so a call written against that member gets another value.
+  doubled_slash_uri: >-
+    A URI of a directive has a doubled slash, so a program can load the
+    library a second time under that spelling.
+  hidden_super_field: >-
+    A getter overrides a field to which the class passes a value, so the
+    value is stored and never read.
+  shadowed_inherited_member: >-
+    A name inside a class refers to a top-level declaration although an
+    inherited member has that name, so the member is not the one used.
+  incomplete_copy: >-
+    A copyWith leaves out a parameter the constructor stores in a field,
+    so the copy gets the default instead of the copied value.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -299,3 +320,10 @@ rules:
   loop_over_known_empty: [loop_over_empty]
   constant_index_in_indexed_loop: [constant_loop_index]
   empty_block: [idle_block]
+  private_field_never_assigned: [unassigned_private_field]
+  unreachable_extension_member: [unreachable_extension_member]
+  override_changes_default_value: [changed_override_default]
+  doubled_slash_in_uri: [doubled_slash_uri]
+  getter_hides_super_field: [hidden_super_field]
+  top_level_shadows_inherited_member: [shadowed_inherited_member]
+  copy_with_misses_field: [incomplete_copy]

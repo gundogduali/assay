@@ -53,6 +53,10 @@ plugins:
       thrown_object_without_to_string: true
       loop_exits_on_first_pass: true
       overwritten_before_read: true
+      private_field_never_assigned: true
+      unreachable_extension_member: true
+      override_changes_default_value: true
+      doubled_slash_in_uri: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true

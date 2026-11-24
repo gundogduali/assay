@@ -19,8 +19,10 @@ import 'package:assay/src/rules/collection_identity_comparison.dart';
 import 'package:assay/src/rules/complete_error_without_stack_trace.dart';
 import 'package:assay/src/rules/constant_condition.dart';
 import 'package:assay/src/rules/constant_index_in_indexed_loop.dart';
+import 'package:assay/src/rules/copy_with_misses_field.dart';
 import 'package:assay/src/rules/default_to_string.dart';
 import 'package:assay/src/rules/dispose_owned_resources.dart';
+import 'package:assay/src/rules/doubled_slash_in_uri.dart';
 import 'package:assay/src/rules/duplicate_cascade_assignment.dart';
 import 'package:assay/src/rules/duplicate_map_key.dart';
 import 'package:assay/src/rules/duplicate_pattern_alternative.dart';
@@ -29,6 +31,7 @@ import 'package:assay/src/rules/enum_value_by_index.dart';
 import 'package:assay/src/rules/flexible_outside_flex.dart';
 import 'package:assay/src/rules/for_loop_updates_wrong_variable.dart';
 import 'package:assay/src/rules/gesture_detector_without_handler.dart';
+import 'package:assay/src/rules/getter_hides_super_field.dart';
 import 'package:assay/src/rules/identical_operands.dart';
 import 'package:assay/src/rules/impossible_type_test_rule.dart';
 import 'package:assay/src/rules/json_cast_to_typed_collection.dart';
@@ -54,7 +57,9 @@ import 'package:assay/src/rules/no_trivial_assertion.dart';
 import 'package:assay/src/rules/null_into_non_nullable_future.dart';
 import 'package:assay/src/rules/nullable_to_string.dart';
 import 'package:assay/src/rules/opacity_around_image.dart';
+import 'package:assay/src/rules/override_changes_default_value.dart';
 import 'package:assay/src/rules/overwritten_before_read.dart';
+import 'package:assay/src/rules/private_field_never_assigned.dart';
 import 'package:assay/src/rules/recursive_to_string.dart';
 import 'package:assay/src/rules/render_object_setter_without_equality_check.dart';
 import 'package:assay/src/rules/return_unawaited_in_try.dart';
@@ -66,8 +71,10 @@ import 'package:assay/src/rules/tear_off_in_string.dart';
 import 'package:assay/src/rules/test_requires_assertion.dart';
 import 'package:assay/src/rules/text_field_without_value_channel.dart';
 import 'package:assay/src/rules/thrown_object_without_to_string.dart';
+import 'package:assay/src/rules/top_level_shadows_inherited_member.dart';
 import 'package:assay/src/rules/type_parameter_shadows_type.dart';
 import 'package:assay/src/rules/unencodable_value_in_to_json.dart';
+import 'package:assay/src/rules/unreachable_extension_member.dart';
 import 'package:assay/src/rules/unused_type_parameter.dart';
 import 'package:assay/src/rules/update_render_object_misses_property.dart';
 import 'package:assay/src/rules/widget_access_in_state_constructor.dart';
@@ -129,6 +136,10 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   ThrownObjectWithoutToString(),
   LoopExitsOnFirstPass(),
   OverwrittenBeforeRead(),
+  PrivateFieldNeverAssigned(),
+  UnreachableExtensionMember(),
+  OverrideChangesDefaultValue(),
+  DoubledSlashInUri(),
   AmbiguousIfNullGrouping(),
   CatchAllCaseOnClosedType(),
   UnusedTypeParameter(),
@@ -141,6 +152,9 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   LoopOverKnownEmpty(),
   ConstantIndexInIndexedLoop(),
   EmptyBlock(),
+  GetterHidesSuperField(),
+  TopLevelShadowsInheritedMember(),
+  CopyWithMissesField(),
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),

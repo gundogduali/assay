@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 73 rules of assay, each with its tier, the kind of '
+    test('lists the 80 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -240,6 +240,30 @@ void main() {
             Preset.recommended,
           ),
           (
+            'private_field_never_assigned',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'unreachable_extension_member',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'override_changes_default_value',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'doubled_slash_in_uri',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
             'ambiguous_if_null_grouping',
             Tier.advisory,
             RuleScope.dart,
@@ -291,6 +315,24 @@ void main() {
             Preset.strict,
           ),
           ('empty_block', Tier.advisory, RuleScope.dart, Preset.strict),
+          (
+            'getter_hides_super_field',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'top_level_shadows_inherited_member',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'copy_with_misses_field',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
           (
             'setstate_after_await',
             Tier.blocking,
@@ -403,16 +445,16 @@ void main() {
       );
     });
 
-    test('holds 55 rules for any Dart code and 18 for code that uses '
-        'Flutter, 23 of them blocking and 50 advisory', () {
+    test('holds 62 rules for any Dart code and 18 for code that uses '
+        'Flutter, 23 of them blocking and 57 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(73));
-      expect(count((rule) => rule.scope == RuleScope.dart), 55);
+      expect(ruleRegistry.rules, hasLength(80));
+      expect(count((rule) => rule.scope == RuleScope.dart), 62);
       expect(count((rule) => rule.scope == RuleScope.flutter), 18);
       expect(count((rule) => rule.tier == Tier.blocking), 23);
-      expect(count((rule) => rule.tier == Tier.advisory), 50);
+      expect(count((rule) => rule.tier == Tier.advisory), 57);
     });
 
     test('gives a limit rule no limit of its own: each of the six has the '
