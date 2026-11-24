@@ -1,6 +1,6 @@
-# The SDK matrix of assay: one leg on the oldest supported Dart SDK and one on
-# the newest stable one. A leg is the script `tool/leg.dart`, which runs the
-# same steps on a developer's machine with whatever SDK is on the path:
+# The SDK matrix of assay: the leg on the oldest supported Dart SDK and on the
+# newest stable one. A leg is the script `tool/leg.dart`, which runs the same
+# steps on a developer's machine with whatever SDK is on the path:
 #
 #   dart tool/leg.dart
 #
@@ -10,6 +10,20 @@
 # of the presets, `packages/assay_lints`, holds no code: its tests are among
 # those of `packages/assay`.
 #
+# A whole leg takes over ninety minutes on a hosted runner, so CI splits it:
+# one job per SDK and group of steps, all side by side, each running
+#
+#   dart tool/leg.dart --only <group>
+#
+# which resolves the dependencies and runs the steps of that group alone. The
+# groups: `static` (the formatting, the standard analysis command, the release
+# checks, the repository check and the validation of the corpus),
+# `tests-assay`, `tests-cli` and `tests-plugin-and-harness` (the tests of
+# packages/assay, of packages/assay_cli, and of the agent plugin's tests and
+# the corpus harness), `e2e-cli` and `e2e-plugin` (the end-to-end tests of
+# the program and of the agent plugin). The jobs of both SDKs together run
+# every step of both legs.
+#
 # The repository check is a step of the leg, so it runs on both SDKs: the
 # script `tool/judge_own_source.dart` judges assay's own source with assay's
 # own strict preset, once in each package that holds Dart source, and fails
@@ -18,10 +32,10 @@
 # The release checks are a step of the leg as well, all but one: the
 # provenance check looks for names the repository must never hold, so it
 # takes them from the secret ASSAY_PROVENANCE_TERMS (one name per line) and
-# runs in a step of its own, on one leg, where the secret is set. There it
-# reads the whole history too, every commit message, ref and path, so that
-# leg fetches all of it. A run without the secret, as from a fork, leaves
-# that step out.
+# runs in a step of its own, in one job, the `static` one on the oldest SDK,
+# where the secret is set. There it reads the whole history too, every commit
+# message, ref and path, so that job fetches all of it. A run without the
+# secret, as from a fork, leaves that step out.
 name: ci
 
 on:
@@ -34,46 +48,63 @@ permissions:
 
 jobs:
   leg:
-    name: Dart ${{ matrix.sdk }}
+    name: Dart ${{ matrix.sdk }}, ${{ matrix.group }}
     runs-on: ubuntu-latest
-    # A leg takes about fifty minutes on a hosted runner, most of it in the
-    # tests that start the standard analysis command and the plugin, the
-    # end-to-end tests of the program and of the agent plugin among them.
-    timeout-minutes: 90
+    # Each group's limit, with margin over what it took when the whole leg
+    # ran on one runner: the static steps about ten minutes, the tests of
+    # packages/assay about ten, the end-to-end tests of the program about
+    # twenty-six; the tests of packages/assay_cli and the end-to-end tests of
+    # the agent plugin had not ended after more than an hour each there,
+    # sharing the runner with the rest, and have the longest limits.
+    timeout-minutes: ${{ matrix.timeout }}
     env:
       # Whether the repository has the secret, and not the secret itself,
       # which only the step that needs it is given.
       HAS_PROVENANCE_TERMS: ${{ secrets.ASSAY_PROVENANCE_TERMS != '' }}
     strategy:
-      # A failure on one SDK says nothing about the other: both legs finish.
+      # A failure in one job says nothing about the others: all finish.
       fail-fast: false
       matrix:
+        # The oldest supported SDK, which the source is formatted with, and
+        # the newest stable one. Quoted, so that YAML reads a version and not
+        # a number: unquoted, a later 3.20 would be 3.2.
+        sdk: ["3.11", stable]
+        group:
+          - static
+          - tests-assay
+          - tests-cli
+          - tests-plugin-and-harness
+          - e2e-cli
+          - e2e-plugin
         include:
-          # The oldest supported SDK, which the source is formatted with.
-          # Quoted, so that YAML reads a version and not a number: unquoted,
-          # a later 3.20 would be 3.2.
-          - sdk: "3.11"
-            leg-arguments: ""
-            # The whole history, which the provenance check reads.
-            fetch-depth: 0
-          # The newest stable SDK. The formatter can differ from one SDK to
-          # the next, so the formatting is checked on the oldest leg only.
-          - sdk: stable
-            leg-arguments: --skip-format
-            fetch-depth: 1
+          - group: static
+            timeout: 30
+          - group: tests-assay
+            timeout: 30
+          - group: tests-cli
+            timeout: 60
+          - group: tests-plugin-and-harness
+            timeout: 30
+          - group: e2e-cli
+            timeout: 45
+          - group: e2e-plugin
+            timeout: 60
     steps:
+      # The whole history only where the provenance check reads it.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          fetch-depth: ${{ matrix.fetch-depth }}
+          fetch-depth: ${{ (matrix.sdk == '3.11' && matrix.group == 'static') && '0' || '1' }}
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: ${{ matrix.sdk }}
-      - name: Run the leg
-        run: dart tool/leg.dart ${{ matrix.leg-arguments }}
+      # The formatter can differ from one SDK to the next, so the formatting
+      # is checked on the oldest SDK only.
+      - name: Run the steps of the group
+        run: dart tool/leg.dart --only ${{ matrix.group }} ${{ matrix.sdk != '3.11' && '--skip-format' || '' }}
       # A secret cannot be named in the condition of a step; a variable of
       # the job can.
       - name: Check the provenance
-        if: ${{ !cancelled() && matrix.sdk == '3.11' && env.HAS_PROVENANCE_TERMS == 'true' }}
+        if: ${{ !cancelled() && matrix.sdk == '3.11' && matrix.group == 'static' && env.HAS_PROVENANCE_TERMS == 'true' }}
         env:
           ASSAY_PROVENANCE_TERMS: ${{ secrets.ASSAY_PROVENANCE_TERMS }}
         run: dart tool/release_checks.dart --provenance-only --history
