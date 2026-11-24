@@ -56,6 +56,7 @@ final class AssayMarker implements ProjectMarker {
     } on ProcessException catch (exception) {
       throw MarkFailure(
         '`$program` could not be started: ${exception.message}',
+        assayMissing: true,
       );
     }
     if (run.exitCode != 0) {
@@ -69,11 +70,16 @@ final class AssayMarker implements ProjectMarker {
 
 /// No mark of the project was written.
 final class MarkFailure implements Exception {
-  /// Creates the failure that [message] describes.
-  const MarkFailure(this.message);
+  /// Creates the failure that [message] describes; [assayMissing] where
+  /// the program assay could not be started at all.
+  const MarkFailure(this.message, {this.assayMissing = false});
 
   /// What failed, as far as it is known.
   final String message;
+
+  /// Whether the program assay could not be started: it is not installed
+  /// where the plugin was told it is.
+  final bool assayMissing;
 
   @override
   String toString() => message;

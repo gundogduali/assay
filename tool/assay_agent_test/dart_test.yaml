@@ -1,6 +1,15 @@
 # The tests tagged `processes` compile Dart programs and start several of
 # them at the same time. On a machine that is busy, that alone takes longer
 # than the limit a test has by default.
+#
+# The tests tagged `end_to_end` run the real program assay of this
+# workspace, with the real standard analysis command and assay's plugin
+# loaded, in throwaway projects. They are slow, and the quick run leaves
+# them out:
+#
+#   dart test --exclude-tags slow,end_to_end,processes
 tags:
   processes:
     timeout: 5m
+  end_to_end:
+    timeout: 10m

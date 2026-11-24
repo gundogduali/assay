@@ -1,0 +1,240 @@
+import 'package:assay_agent/src/ledger/session_ledger.dart';
+import 'package:assay_agent/src/message/delivered_record.dart';
+import 'package:assay_agent/src/message/gate_message.dart';
+import 'package:assay_agent/src/message/person_notice.dart';
+import 'package:assay_agent/src/result/gate_result.dart';
+import 'package:assay_agent/src/result/json_fields.dart';
+import 'package:assay_agent/src/result/result_kinds.dart';
+import 'package:assay_agent/src/session/hook_log.dart';
+import 'package:assay_agent/src/session/observed_session.dart';
+import 'package:assay_agent/src/session/project_marker.dart';
+import 'package:assay_agent/src/session/session_observation.dart';
+import 'package:assay_agent/src/session/session_reports.dart';
+import 'package:assay_agent/src/session/session_store.dart';
+import 'package:assay_agent/src/turn_end/blocked_state.dart';
+import 'package:assay_agent/src/turn_end/gate_program.dart';
+import 'package:assay_agent/src/turn_end/ledger_changes.dart';
+import 'package:assay_agent/src/turn_end/told_record.dart';
+import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
+
+/// The turn end of a session of an AI coding agent in a project, whatever
+/// the agent: the gate judges the change of the session since its mark,
+/// and the answer says whether the agent is held, what it is handed and
+/// what the person is told.
+///
+/// The session is observed here as the other hooks observe it, so a
+/// session that the turn end sees first has its mark taken now, with the
+/// results of the cross-file checks that stand. The gate is then run on
+/// the change since that mark: from git, and where the mark was taken in
+/// no repository with the list of changes that the session ledger gives.
+/// It writes the full report under `.dart_tool/assay_agent/reports/`, and
+/// its JSON result is what the answer is made of.
+///
+/// The gate judges at every turn end. It blocks an agent once in a state:
+/// a gate that fails in the state the agent was last blocked in releases
+/// it, and the person is told that the gate still fails. A gate that
+/// passes hands over only what was not delivered before in the session,
+/// and nothing where nothing is new. A gate that could not run releases
+/// the agent and tells the person why; that the program assay cannot be
+/// started is told once in a session.
+final class TurnEnd {
+  /// Creates the turn end of the project at the directory [projectRoot],
+  /// with [marker] taking the mark of a session seen first, [gate] running
+  /// the gate, and [now] as its clock.
+  TurnEnd({
+    required this.projectRoot,
+    required this.marker,
+    required this.gate,
+    this.now = DateTime.now,
+  });
+
+  /// The directory of the project.
+  final String projectRoot;
+
+  /// What takes the mark of the project for a session seen first.
+  final ProjectMarker marker;
+
+  /// What runs the gate.
+  final GateProgram gate;
+
+  /// Gives the time.
+  final DateTime Function() now;
+
+  /// The answer to the turn end of the session [session], by the
+  /// identifier the agent gives it.
+  ///
+  /// Nothing is written to the per-session store here but the first
+  /// observation of a session. What the session keeps of the answer is
+  /// written by [TurnEndAnswer.recordAnswered], once the answer is out.
+  Future<TurnEndAnswer> answer(String session) async {
+    try {
+      final observation = await observeSession(
+        projectRoot: projectRoot,
+        session: session,
+        by: SessionObserver.turnEnd,
+        means: ObservedSession.meansAtTurnEnd(marker, now: now),
+      );
+      return await _judged(ObservedSession(session, observation));
+    } on MarkFailure catch (failure) {
+      return failure.assayMissing
+          ? _assayMissing(session, failure.message)
+          : _couldNotRun(failure.message);
+    } on Object catch (error) {
+      return _couldNotRun('$error');
+    }
+  }
+
+  /// The answer to the turn end of [session], judged by the gate.
+  Future<TurnEndAnswer> _judged(ObservedSession session) async {
+    final mark = session.observation.mark;
+    if (mark == null) {
+      return _couldNotRun(
+        'the per-session store holds no mark of the session '
+        '`${session.id}`, so there is nothing to judge the change since',
+      );
+    }
+    final outcome = await gate.judge(
+      GateRequest(
+        projectRoot: projectRoot,
+        mark: mark.path,
+        reportPath: SessionReports.pathOf(
+          scope: 'changed',
+          session: session.id,
+        ),
+        changes: takenInNoRepository(projectRoot, mark.path)
+            ? ledgerChanges(
+                SessionLedger.of(SessionStore(projectRoot).read(session.id)),
+              )
+            : null,
+      ),
+    );
+    return switch (outcome) {
+      AssayNotStarted(:final reason) => _assayMissing(session.id, reason),
+      GateEnded(:final signal) => TurnEndAnswer(
+        TurnEndKind.ended,
+        endedBy: signal,
+      ),
+      GateFinished() => _answerTo(outcome, session, mark.path),
+    };
+  }
+
+  /// The answer to the turn end of [session] where the gate ran and ended
+  /// as [finished] says, judging the change since the mark at [mark].
+  TurnEndAnswer _answerTo(
+    GateFinished finished,
+    ObservedSession session,
+    String mark,
+  ) {
+    final said = finished.errors.trim();
+    final exitCode = finished.exitCode;
+    final text = finished.result;
+    if (exitCode == _couldNotRunExitCode || text == null) {
+      return _couldNotRun(
+        said.isNotEmpty
+            ? said
+            : '`assay gate` ended with exit code $exitCode and wrote no '
+                  'result',
+        mark: mark,
+      );
+    }
+    final GateResult result;
+    try {
+      result = GateResult.parse(text);
+    } on ResultFormatException catch (exception) {
+      return _couldNotRun(
+        'the JSON result of `assay gate` cannot be read: ${exception.message}',
+        mark: mark,
+      );
+    }
+    return _decided(result, session);
+  }
+
+  /// The answer to the turn end of [session] where the gate found
+  /// [result].
+  TurnEndAnswer _decided(GateResult result, ObservedSession session) {
+    final store = SessionStore(projectRoot);
+    final kept = store.read(session.id);
+    final observation = session.observation;
+    final told = ToldRecord.of(kept);
+    final failures = HookLog(
+      projectRoot,
+    ).failuresOf(HookLog.afterEdit, since: observation.firstObserved);
+    final late = !observation.fromItsStart && !told.firstSeenLate;
+    final (:message, :delivered) = composeGateMessage(
+      result,
+      DeliveredRecord.of(kept),
+    );
+    final fails = result.verdict == Verdict.fail;
+    final blockedIn = fails ? BlockedState.failing(result) : null;
+    final released =
+        blockedIn != null && blockedIn.digest == BlockedState.of(kept)?.digest;
+    return TurnEndAnswer(
+      _kindOf(message, fails: fails, released: released),
+      toAgent: !released && message.deliver ? message.text : null,
+      toPerson: [
+        if (released) stillFailingNotice(message, result.reportPath),
+        if (late) firstSeenLateNotice(observation),
+        if (failures > told.afterEditFailures)
+          afterEditFailuresNotice(failures),
+      ],
+      warnings: result.warnings,
+      record: () => store.update(
+        session.id,
+        (state) => ToldRecord(firstSeenLate: late, afterEditFailures: failures)
+            .storedIn(
+              delivered.storedIn(
+                blockedIn?.storedIn(state) ?? BlockedState.forgottenIn(state),
+              ),
+            ),
+      ),
+    );
+  }
+
+  /// The exit code of `assay gate` where it could not run.
+  static const _couldNotRunExitCode = 3;
+
+  static TurnEndKind _kindOf(
+    GateMessage message, {
+    required bool fails,
+    required bool released,
+  }) {
+    if (released) return TurnEndKind.stillFailing;
+    if (fails) return TurnEndKind.block;
+    return message.deliver ? TurnEndKind.passWithNews : TurnEndKind.silentPass;
+  }
+
+  /// The answer where the gate could not run, for [reason]; [mark] is the
+  /// mark the change was to be judged since, where there is one.
+  TurnEndAnswer _couldNotRun(String reason, {String? mark}) => TurnEndAnswer(
+    TurnEndKind.couldNotRun,
+    toPerson: [
+      couldNotRunNotice(
+        reason,
+        next: mark == null
+            ? null
+            : 'run `assay gate --scope changed --since $mark` in the project '
+                  'to judge the change by hand.',
+      ),
+    ],
+  );
+
+  /// The answer where the program assay could not be started, for
+  /// [reason]: the person of [session] is told once in the session, and
+  /// the agent is let go every time.
+  TurnEndAnswer _assayMissing(String session, String reason) {
+    final store = SessionStore(projectRoot);
+    bool toldBefore;
+    try {
+      toldBefore = ToldRecord.of(store.read(session)).assayMissing;
+    } on SessionStoreException {
+      toldBefore = false;
+    }
+    if (toldBefore) return TurnEndAnswer(TurnEndKind.couldNotRun);
+    return TurnEndAnswer(
+      TurnEndKind.couldNotRun,
+      toPerson: [assayMissingNotice(reason)],
+      record: () =>
+          store.update(session, const ToldRecord(assayMissing: true).storedIn),
+    );
+  }
+}

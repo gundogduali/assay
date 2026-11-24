@@ -1,0 +1,152 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "blocking_violation"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 2,
+    "filesNotJudged": 0,
+    "blocking": 1,
+    "advisory": 2,
+    "newSuppressions": 1,
+    "inBaseline": 0,
+    "crossFile": 2
+  },
+  "files": [
+    {
+      "path": "lib/kept.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/gone.dart",
+      "changed": false,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "suppression_requires_justification",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/kept.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 1,
+        "endLine": 1,
+        "endColumn": 42
+      },
+      "message": "This suppression has no justification: the line directly above it is not a plain comment that says why it is needed.",
+      "howToFix": "Fix what the suppression hides and delete it, or write the reason in a '//' comment on the line directly above the suppression (above the code line, when the suppression ends one); each suppression needs its own.",
+      "fingerprint": "60044aae600686ccaa2f53c622f11be6d4f03ff15b7bb63db3314c40ae1c5439",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "unused_files",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/gone.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 1,
+        "endLine": 1,
+        "endColumn": 1
+      },
+      "message": "No entry point reaches this file through imports, exports or parts.",
+      "howToFix": "Delete the file if nothing needs it, or import it where it is used.",
+      "fingerprint": "5b3aca7c0068a78c78f8ff754eae5ef80259881f51df0408f569381eddffc9e0",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": true,
+      "fixAvailable": false
+    },
+    {
+      "rule": "unused_files",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/kept.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 1,
+        "endLine": 1,
+        "endColumn": 1
+      },
+      "message": "No entry point reaches this file through imports, exports or parts.",
+      "howToFix": "Delete the file if nothing needs it, or import it where it is used.",
+      "fingerprint": "4c7dad7969a7ef37d91f0a178ead490f09aeee06da3456d1c2e9eae8760e03bb",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": true,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [
+    {
+      "file": "lib/kept.dart",
+      "line": 1,
+      "scope": "line",
+      "codes": [
+        "assay/avoid_non_null_assertion"
+      ],
+      "justified": false,
+      "new": true
+    }
+  ],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed-s-s1.txt"
+  },
+  "change": {
+    "from": "from git, compared with the session base 78fbe3db5760 of the session `s1`",
+    "files": [
+      {
+        "path": "lib/kept.dart",
+        "sha256": "459fd1fed9dd2113c14999fa8d23afe2f1542a5f48e35cae43291115feab3f84"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [
+    {
+      "file": "lib/kept.dart",
+      "line": 1,
+      "column": 1,
+      "scope": "line",
+      "codes": [
+        "assay/avoid_non_null_assertion"
+      ],
+      "justified": false,
+      "identity": "dbe74057e67fec2d8b23ad8d4b13a0a8cc5476917b062169d5b5a962b230ba5c"
+    }
+  ],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the session base 78fbe3db5760 of the session `s1`. 1 changed file, 1 judged: the Dart files that the configuration does not exclude."
+  ],
+  "warnings": []
+}

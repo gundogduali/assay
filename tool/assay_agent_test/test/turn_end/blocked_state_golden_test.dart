@@ -1,0 +1,68 @@
+/// The state of a block that the agent plugin makes from the JSON result of
+/// the gate is the state the gate of `assay_cli` made for the same run.
+///
+/// Each state under `test/goldens/blocked_states/` is two files: the result
+/// of `assay gate --scope changed --reporter json:<file>` without the
+/// message it carried (`.result.json`), and the digest of the state the
+/// turn-end hook of the same gate stored in its per-session store when it
+/// blocked in that state (`.digest.txt`). They were written by the gate of
+/// `assay_cli` before the turn end moved into the plugin, each in a
+/// throwaway repository of its own.
+library;
+
+import 'dart:io';
+
+import 'package:assay_agent/assay_agent.dart';
+import 'package:test/test.dart';
+
+import '../support/files.dart';
+
+const _states = [
+  'blocking_violations',
+  'compile_error_and_deleted',
+  'configuration_error',
+  'unjustified_suppression',
+];
+
+String _golden(String name) => File(
+  pathIn(Directory.current.path, 'test/goldens/blocked_states/$name'),
+).readAsStringSync();
+
+void main() {
+  group('the state of a block made from the JSON result of the gate', () {
+    for (final state in _states) {
+      test('has the digest the gate stored for the state $state', () {
+        final result = GateResult.parse(_golden('$state.result.json'));
+
+        expect(
+          BlockedState.failing(result)?.digest,
+          _golden('$state.digest.txt').trim(),
+        );
+      });
+    }
+
+    test('differs where a changed file holds something else', () {
+      final text = _golden('blocking_violations.result.json');
+      final before = BlockedState.failing(GateResult.parse(text));
+      final edited = text.replaceFirst(
+        RegExp('"sha256": "[0-9a-f]{64}"'),
+        '"sha256": "${'f' * 64}"',
+      );
+
+      expect(
+        BlockedState.failing(GateResult.parse(edited))?.digest,
+        isNot(before?.digest),
+      );
+    });
+
+    test('is none where the content of a changed file is not known', () {
+      final text = _golden('blocking_violations.result.json');
+      final unknown = text.replaceFirst(
+        RegExp('"sha256": "[0-9a-f]{64}"'),
+        '"sha256": null',
+      );
+
+      expect(BlockedState.failing(GateResult.parse(unknown)), isNull);
+    });
+  });
+}

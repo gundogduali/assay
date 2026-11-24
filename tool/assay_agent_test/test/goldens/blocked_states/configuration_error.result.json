@@ -1,0 +1,66 @@
+{
+  "schema": "assay.result/2",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "configuration_error"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": [
+      {
+        "file": "analysis_options.yaml",
+        "key": "assay.rules.no_such_rule",
+        "message": "assay has no rule named `no_such_rule`."
+      }
+    ]
+  },
+  "summary": {
+    "filesJudged": 0,
+    "filesNotJudged": 0,
+    "blocking": 0,
+    "advisory": 0,
+    "newSuppressions": 0,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [],
+  "compileErrors": [],
+  "violations": [],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed-s-s1.txt"
+  },
+  "change": {
+    "from": "from git, compared with the session base 9093965a18ad of the session `s1`",
+    "files": [
+      {
+        "path": "analysis_options.yaml",
+        "sha256": "6d3681dbea336e180d3b259dfe41335370aae98f57fcc6e67dcdc21dd695283b"
+      },
+      {
+        "path": "lib/kept.dart",
+        "sha256": "b29febb3db83c289985cbedbcee0a9d3d0b485fb5be44d86bc1c4d6613f5e6fc"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "not_run",
+  "notes": [],
+  "warnings": []
+}

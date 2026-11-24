@@ -1,0 +1,319 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:assay_agent/assay_agent.dart';
+import 'package:test/test.dart';
+
+import '../support/fake_gate.dart';
+import '../support/fake_marker.dart';
+import '../support/files.dart';
+
+const _session = 'session-1';
+
+const _fails = 'blocked_states/blocking_violations.result.json';
+const _failsOtherwise = 'blocked_states/compile_error_and_deleted.result.json';
+const _passesWithNews = 'messages/pass_with_news.result.json';
+
+final _started = DateTime.utc(2026, 11, 24, 9);
+
+/// A marker that writes a mark of a project that is in no repository, in
+/// the one field of the mark that the plugin reads.
+final class _NoRepositoryMarker implements ProjectMarker {
+  @override
+  Future<void> mark({
+    required String projectRoot,
+    required String out,
+    required bool crossFile,
+  }) async => File(out).writeAsStringSync(jsonEncode({'repository': false}));
+}
+
+/// The project, with [_session] observed from its start.
+Future<String> _projectWithSession() async {
+  final root = temporaryDirectory();
+  await observeSession(
+    projectRoot: root,
+    session: _session,
+    by: SessionObserver.sessionStart,
+    means: ObservationMeans(marker: FakeMarker(), now: () => _started),
+  );
+  return root;
+}
+
+TurnEnd _turnEnd(String root, GateProgram gate, {ProjectMarker? marker}) =>
+    TurnEnd(
+      projectRoot: root,
+      marker: marker ?? FakeMarker(),
+      gate: gate,
+      now: () => _started,
+    );
+
+/// Answers the turn end of [_session] and records the answer, as an agent
+/// adapter does once the answer is out.
+Future<TurnEndAnswer> _answered(TurnEnd turnEnd) async {
+  final answer = await turnEnd.answer(_session);
+  answer.recordAnswered();
+  return answer;
+}
+
+void main() {
+  group('the turn end', () {
+    test('blocks with the message where the gate fails', () async {
+      final root = await _projectWithSession();
+      final gate = FakeGate.finding(_fails, exitCode: 1);
+
+      final answer = await _answered(_turnEnd(root, gate));
+
+      expect(answer.kind, TurnEndKind.block);
+      expect(answer.toAgent, startsWith('assay gate: FAIL - scope: changed'));
+      expect(answer.toPerson, isEmpty);
+      final kept = SessionStore(root).read(_session);
+      final result = GateResult.parse(gate.outcome.resultText);
+      expect(
+        BlockedState.of(kept)?.digest,
+        BlockedState.failing(result)?.digest,
+      );
+    });
+
+    test('asks the gate to judge the change since the mark of the session, '
+        'with the full report among the reports of the session', () async {
+      final root = await _projectWithSession();
+      final gate = FakeGate.finding(_passesWithNews);
+
+      await _turnEnd(root, gate).answer(_session);
+
+      final [request] = gate.requests;
+      final mark = SessionObservation.of(
+        SessionStore(root).read(_session),
+      )?.mark;
+      expect(request.projectRoot, root);
+      expect(request.mark, mark?.path);
+      expect(
+        request.reportPath,
+        SessionReports.pathOf(scope: 'changed', session: _session),
+      );
+      expect(request.changes, isNull);
+    });
+
+    test('releases the agent with the notice that the gate still fails, in '
+        'the state it was last blocked in', () async {
+      final root = await _projectWithSession();
+      final turnEnd = _turnEnd(root, FakeGate.finding(_fails, exitCode: 1));
+      await _answered(turnEnd);
+
+      final again = await _answered(turnEnd);
+
+      expect(again.kind, TurnEndKind.stillFailing);
+      expect(again.toAgent, isNull);
+      expect(again.toPerson.first, startsWith('assay gate: STILL FAILING - '));
+      expect(
+        again.toPerson.first,
+        endsWith('Full report: .dart_tool/assay/reports/gate-changed-s-s1.txt'),
+      );
+    });
+
+    test('blocks again in another state, and after a pass', () async {
+      final root = await _projectWithSession();
+      final gate = FakeGate.finding(_fails, exitCode: 1);
+      final turnEnd = _turnEnd(root, gate);
+      await _answered(turnEnd);
+
+      gate.outcome = FakeGate.finished(_failsOtherwise, exitCode: 1);
+      expect((await _answered(turnEnd)).kind, TurnEndKind.block);
+
+      gate.outcome = FakeGate.finished(_passesWithNews);
+      await _answered(turnEnd);
+      expect(BlockedState.of(SessionStore(root).read(_session)), isNull);
+
+      gate.outcome = FakeGate.finished(_failsOtherwise, exitCode: 1);
+      expect((await _answered(turnEnd)).kind, TurnEndKind.block);
+    });
+
+    test('blocks again where the block was never recorded', () async {
+      final root = await _projectWithSession();
+      final turnEnd = _turnEnd(root, FakeGate.finding(_fails, exitCode: 1));
+      await turnEnd.answer(_session);
+
+      expect((await turnEnd.answer(_session)).kind, TurnEndKind.block);
+    });
+
+    test('hands over what is new once, and passes in silence after', () async {
+      final root = await _projectWithSession();
+      final turnEnd = _turnEnd(root, FakeGate.finding(_passesWithNews));
+
+      final first = await _answered(turnEnd);
+      final second = await _answered(turnEnd);
+
+      expect(first.kind, TurnEndKind.passWithNews);
+      expect(first.toAgent, startsWith('assay gate: PASS - scope: changed'));
+      expect(second.kind, TurnEndKind.silentPass);
+      expect(second.toAgent, isNull);
+      expect(
+        SessionStore(root).read(_session)[DeliveredRecord.entry],
+        isNotEmpty,
+      );
+    });
+
+    test('records as delivered no result of a cross-file check that stood '
+        'in the mark', () async {
+      final root = await _projectWithSession();
+      final gate = FakeGate.finding('messages/cross_file_part.result.json');
+      final result = GateResult.parse(gate.outcome.resultText);
+      final inMark = result.violations.where((it) => it.inMark ?? false);
+
+      final answer = await _answered(_turnEnd(root, gate));
+
+      final delivered = DeliveredRecord.of(SessionStore(root).read(_session));
+      expect(answer.kind, TurnEndKind.passWithNews);
+      expect(inMark, isNotEmpty);
+      for (final violation in inMark) {
+        expect(delivered.contains(violation.fingerprint), isFalse);
+        expect(answer.toAgent, isNot(contains(violation.file)));
+      }
+    });
+
+    test('tells the person once of a session it sees first', () async {
+      final root = temporaryDirectory();
+      final turnEnd = _turnEnd(root, FakeGate.finding(_passesWithNews));
+
+      final first = await _answered(turnEnd);
+      final second = await _answered(turnEnd);
+
+      expect(first.toPerson, [
+        startsWith(
+          'assay gate: this session was first seen at 2026-11-24 09:00:00 '
+          'UTC, by the turn-end hook,',
+        ),
+      ]);
+      expect(second.toPerson, isEmpty);
+    });
+
+    test('hands the list of changes from the session ledger where the mark '
+        'was taken in no repository', () async {
+      final root = temporaryDirectory();
+      writeFile(root, 'lib/a.dart', 'int a() => 2;\n');
+      final means = ObservationMeans(
+        marker: _NoRepositoryMarker(),
+        now: () => _started,
+      );
+      await recordFileTouch(
+        projectRoot: root,
+        touch: const FileTouch(
+          session: _session,
+          file: 'lib/a.dart',
+          change: TextReplaced(before: '1', after: '2'),
+        ),
+        means: means,
+      );
+      final gate = FakeGate.finding(_passesWithNews);
+
+      await _turnEnd(
+        root,
+        gate,
+        marker: _NoRepositoryMarker(),
+      ).answer(_session);
+
+      expect(gate.requests.single.changes, {
+        'changed': [
+          {
+            'path': 'lib/a.dart',
+            'before': {'text': 'int a() => 1;\n'},
+          },
+        ],
+      });
+    });
+  });
+
+  group('the turn end where the gate could not run', () {
+    Future<void> expectCouldNotRun(GateOutcome outcome, Matcher reason) async {
+      final root = await _projectWithSession();
+      final before = SessionStore(root).read(_session);
+
+      final answer = await _answered(_turnEnd(root, FakeGate(outcome)));
+
+      expect(answer.kind, TurnEndKind.couldNotRun);
+      expect(answer.toAgent, isNull);
+      expect(answer.toPerson, [
+        allOf(startsWith('assay gate: COULD NOT RUN - '), reason),
+      ]);
+      expect(
+        jsonEncode(SessionStore(root).read(_session)[DeliveredRecord.entry]),
+        jsonEncode(before[DeliveredRecord.entry]),
+      );
+      expect(BlockedState.of(SessionStore(root).read(_session)), isNull);
+    }
+
+    test('releases the agent and says why, on exit code 3', () async {
+      await expectCouldNotRun(
+        const GateFinished(
+          exitCode: 3,
+          result: null,
+          errors: 'the standard analysis command did not end',
+        ),
+        contains('the standard analysis command did not end'),
+      );
+    });
+
+    test('releases the agent where assay wrote no result', () async {
+      await expectCouldNotRun(
+        const GateFinished(exitCode: 2, result: null),
+        contains('exit code 2 and wrote no result'),
+      );
+    });
+
+    test('releases the agent where the result cannot be read', () async {
+      await expectCouldNotRun(
+        const GateFinished(exitCode: 0, result: '{"schema": "assay.result/1"}'),
+        contains('cannot be read'),
+      );
+    });
+
+    test('tells the person once in a session that assay is missing', () async {
+      final root = await _projectWithSession();
+      final turnEnd = _turnEnd(
+        root,
+        FakeGate(const AssayNotStarted('`assay` could not be started')),
+      );
+
+      final first = await _answered(turnEnd);
+      final second = await _answered(turnEnd);
+
+      expect(first.kind, TurnEndKind.couldNotRun);
+      expect(first.toPerson, [contains('`assay` could not be started')]);
+      expect(second.kind, TurnEndKind.couldNotRun);
+      expect(second.toPerson, isEmpty);
+    });
+
+    test('tells the person that assay is missing where no mark could be '
+        'taken for a session it sees first', () async {
+      final root = temporaryDirectory();
+      final turnEnd = _turnEnd(
+        root,
+        FakeGate.finding(_passesWithNews),
+        marker: FakeMarker(
+          failure: const MarkFailure('`assay` gone', assayMissing: true),
+        ),
+      );
+
+      final first = await _answered(turnEnd);
+      final second = await _answered(turnEnd);
+
+      expect(first.toPerson, [contains('`assay` gone')]);
+      expect(second.toPerson, isEmpty);
+    });
+
+    test('answers that it ended where the plugin was asked to end', () async {
+      final root = await _projectWithSession();
+
+      final answer = await _answered(
+        _turnEnd(root, FakeGate(const GateEnded(ProcessSignal.sigterm))),
+      );
+
+      expect(answer.kind, TurnEndKind.ended);
+      expect(answer.endedBy, ProcessSignal.sigterm);
+    });
+  });
+}
+
+extension on GateOutcome {
+  String get resultText => (this as GateFinished).result ?? '';
+}

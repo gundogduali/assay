@@ -99,3 +99,14 @@ String afterEditFailuresNotice(int failures) =>
     'assay gate: the hook after an edit failed $failures '
     "${failures == 1 ? 'time' : 'times'} since this session was first "
     'seen; see `${HookLog.path}`.';
+
+/// The notice of a gate that could not run at turn end because the
+/// program assay could not be started, for [reason]: a notice that could
+/// not run, which says what to do and that it is said once in a session.
+String assayMissingNotice(String reason) => couldNotRunNotice(
+  reason,
+  next:
+      'install assay, or set the command that runs it in the settings of '
+      'the agent plugin. This is said once in a session; the agent is not '
+      'held while assay is missing.',
+);

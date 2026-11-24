@@ -1,3 +1,5 @@
+import 'package:assay_agent/src/session/session_store.dart';
+
 /// The session's record of what the gate has handed to the agent: the
 /// fingerprints of the violations, and the identities of what else it
 /// delivered.
@@ -5,12 +7,29 @@
 /// A gate that passes hands over only what is not in the record. The record
 /// only grows: what was delivered once in a session is not delivered again
 /// by a passing gate, also when it was gone in between.
+///
+/// It is one entry of the per-session store, a list of the keys in their
+/// order.
 final class DeliveredRecord {
   /// Creates the record of the [keys] delivered.
   DeliveredRecord(Iterable<String> keys) : keys = Set.unmodifiable(keys);
 
+  /// The record that the per-session store keeps in [state], the state of
+  /// a session; empty for a session in which nothing was delivered yet.
+  ///
+  /// Throws a [SessionStoreException] when the entry is not a record.
+  factory DeliveredRecord.of(SessionState state) => switch (state[entry]) {
+    null => empty,
+    final List<Object?> keys when keys.every((key) => key is String) =>
+      DeliveredRecord(keys.cast<String>()),
+    _ => throw state.notA(entry, 'a record of what was delivered'),
+  };
+
   /// The record of a session in which nothing was delivered yet.
   static final DeliveredRecord empty = DeliveredRecord(const []);
+
+  /// The name of the entry of the per-session store that holds the record.
+  static const entry = 'delivered';
 
   /// What was delivered: the published form of the fingerprint of a
   /// violation, and for anything else the kind and the identity of it.
@@ -22,6 +41,16 @@ final class DeliveredRecord {
   /// This record with [delivered] added.
   DeliveredRecord adding(Iterable<String> delivered) =>
       DeliveredRecord({...keys, ...delivered});
+
+  /// [state], the state of a session in the per-session store, with this
+  /// record added to the record it holds. What another gate run of the
+  /// session stored in the meantime stays: the record only grows.
+  ///
+  /// It is what a gate run hands to [SessionStore.update].
+  SessionState storedIn(SessionState state) => state.withEntry(
+    entry,
+    {...DeliveredRecord.of(state).keys, ...keys}.toList()..sort(),
+  );
 
   @override
   String toString() => 'DeliveredRecord(${keys.length} delivered)';

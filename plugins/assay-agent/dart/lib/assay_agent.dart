@@ -2,7 +2,10 @@
 /// an AI coding agent in the project, under `.dart_tool/assay_agent/`, and
 /// how it takes the mark of the project when it first observes a session;
 /// how it reads the JSON result of `assay gate`, and the message to the
-/// agent and the notices to the person that it composes from it.
+/// agent and the notices to the person that it composes from it; and the
+/// turn end, which runs `assay gate` on the change of a session and says
+/// whether the agent is held, what it is handed and what the person is
+/// told.
 library;
 
 export 'src/ledger/file_touch.dart';
@@ -24,3 +27,10 @@ export 'src/session/session_observation.dart';
 export 'src/session/session_reports.dart';
 export 'src/session/session_store.dart'
     show SessionState, SessionStore, SessionStoreException;
+export 'src/turn_end/assay_gate.dart';
+export 'src/turn_end/blocked_state.dart';
+export 'src/turn_end/gate_program.dart';
+export 'src/turn_end/ledger_changes.dart';
+export 'src/turn_end/told_record.dart';
+export 'src/turn_end/turn_end.dart';
+export 'src/turn_end/turn_end_answer.dart';
