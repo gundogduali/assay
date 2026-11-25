@@ -42,7 +42,12 @@ void main() {
         'complete_error_without_stack_trace, tear_off_in_string, '
         'overwritten_before_read, doubled_slash_in_uri, '
         'duplicate_test_assertion, call_method_written_out, one_element_collection_read_back, compare_to_for_equality, continue_at_loop_end, empty_enum_constant_arguments, extends_object_written_out, local_variable_only_copied, foldable_negation, return_at_function_end, super_call_written_out, cast_to_own_type, catch_only_rethrows, '
+        'mixin_applied_again, spread_of_empty_collection, '
+        'keyword_on_wildcard, contains_on_map_keys, '
+        'inline_pragma_without_body, '
         'ambiguous_if_null_grouping, else_after_leaving_branch, '
+        'inferable_type_arguments_written_out, '
+        'named_positional_record_field, '
         'setstate_after_await, '
         'dispose_owned_resources, lifecycle_super_call_order, '
         'gesture_detector_without_handler and '
@@ -78,8 +83,15 @@ void main() {
         'super_call_written_out',
         'cast_to_own_type',
         'catch_only_rethrows',
+        'mixin_applied_again',
+        'spread_of_empty_collection',
+        'keyword_on_wildcard',
+        'contains_on_map_keys',
+        'inline_pragma_without_body',
         'ambiguous_if_null_grouping',
         'else_after_leaving_branch',
+        'inferable_type_arguments_written_out',
+        'named_positional_record_field',
         'setstate_after_await',
         'dispose_owned_resources',
         'lifecycle_super_call_order',

@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 98 rules of assay, one
+/// The fixture has one violation of each of the 112 rules of assay, one
 /// result of each of the four cross-file checks and one of each of the three
 /// asset checks: every rule and check that the program has. The places of
 /// the violations are read off the fixture's source by hand.
@@ -51,7 +51,7 @@ const _ofCoreRules = [
 
 /// The violations of every rule, one of each, in the order of the files and
 /// of the places in each, which the strict preset reports, and the
-/// recommended preset but for the seventeen rules that wait in strict. The
+/// recommended preset but for the twenty-six rules that wait in strict. The
 /// limits of the fixture's own options file and the limits of both presets
 /// put the same functions over them.
 const _ofEveryRule = [
@@ -80,6 +80,7 @@ const _ofEveryRule = [
   'empty_block lib/flow.dart:33:14',
   'recursive_to_string lib/futures.dart:6:32',
   'return_unawaited_in_try lib/futures.dart:22:12',
+  'inferable_type_arguments_written_out lib/futures.dart:29:44',
   'null_into_non_nullable_future lib/futures.dart:29:56',
   'complete_error_without_stack_trace lib/futures.dart:36:5',
   'stringified_async_value lib/futures.dart:41:52',
@@ -94,10 +95,10 @@ const _ofEveryRule = [
   'max_cyclomatic_complexity lib/limits.dart:30:6',
   'max_file_length lib/long_function.dart:1:1',
   'max_function_length lib/long_function.dart:2:8',
-  'for_loop_updates_wrong_variable lib/loops.dart:9:38',
-  'loop_exits_on_first_pass lib/loops.dart:19:5',
-  'loop_over_known_empty lib/loops.dart:27:5',
-  'constant_index_in_indexed_loop lib/loops.dart:37:14',
+  'for_loop_updates_wrong_variable lib/loops.dart:10:38',
+  'loop_exits_on_first_pass lib/loops.dart:20:5',
+  'loop_over_known_empty lib/loops.dart:28:5',
+  'constant_index_in_indexed_loop lib/loops.dart:38:14',
   'empty_enum_constant_arguments lib/needless.dart:2:17',
   'extends_object_written_out lib/needless.dart:5:13',
   'super_call_written_out lib/needless.dart:7:13',
@@ -125,6 +126,19 @@ const _ofEveryRule = [
   'top_level_shadows_inherited_member lib/src/members.dart:25:31',
   'private_field_never_assigned lib/src/members.dart:30:8',
   'unreachable_extension_member lib/src/members.dart:39:12',
+  'mixin_applied_again lib/style.dart:10:31',
+  'inline_pragma_without_body lib/style.dart:15:3',
+  'spread_of_empty_collection lib/style.dart:24:33',
+  'keyword_on_wildcard lib/style.dart:28:3',
+  'contains_on_map_keys lib/style.dart:33:54',
+  'mergeable_switch_cases lib/style.dart:40:5',
+  'uneven_digit_groups lib/tidy.dart:2:15',
+  'chained_assignment lib/tidy.dart:11:3',
+  'record_inside_record lib/tidy.dart:16:1',
+  'named_positional_record_field lib/tidy.dart:19:6',
+  'shorthand_inside_shorthand lib/tidy.dart:46:29',
+  'getter_renames_representation lib/tidy.dart:51:11',
+  'local_declared_outside_its_block lib/tidy.dart:56:9',
   'unencodable_value_in_to_json lib/types.dart:21:64',
   'impossible_type_test lib/types.dart:25:27',
   'json_cast_to_typed_collection lib/types.dart:28:37',
@@ -155,7 +169,7 @@ const _ofEveryRule = [
   'empty_test_group test/app_tests.dart:26:3',
 ];
 
-/// The violations of the 27 rules that have a fix there under the
+/// The violations of the 32 rules that have a fix there under the
 /// recommended preset.
 const _fixable = [
   'duplicate_pattern_alternative lib/checks.dart:50:17',
@@ -180,6 +194,11 @@ const _fixable = [
   'catch_only_rethrows lib/needless.dart:53:5',
   'dispose_owned_resources lib/search.dart:13:9',
   'setstate_after_await lib/search.dart:18:5',
+  'mixin_applied_again lib/style.dart:10:31',
+  'inline_pragma_without_body lib/style.dart:15:3',
+  'spread_of_empty_collection lib/style.dart:24:33',
+  'keyword_on_wildcard lib/style.dart:28:3',
+  'contains_on_map_keys lib/style.dart:33:54',
   'cast_to_extension_type lib/types.dart:31:32',
   'media_query_of_for_one_property lib/widgets.dart:15:23',
   'gesture_detector_without_handler lib/widgets.dart:17:7',
@@ -206,7 +225,7 @@ const _ofEveryAssetCheck = [
 /// How many entries the baseline of the fixture has: one for each violation
 /// of a rule and one for each cross-file result. The recommended preset
 /// reports no SDK lint in the fixture.
-const _entriesOfTheFixture = 85;
+const _entriesOfTheFixture = 90;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -289,7 +308,7 @@ void main() {
     test('under each of the three presets, both hosts report the same '
         'violations of the rules of assay, by rule, file, line and '
         'column: under core one of each rule of core, under recommended one '
-        'of each rule but the seventeen that wait in strict, and under strict '
+        'of each rule but the twenty-six that wait in strict, and under strict '
         'one of each rule; neither host warns of the options file or the '
         'pubspec, and both fail', () async {
       final project = await runs.setUpProject();
@@ -358,13 +377,13 @@ void main() {
       final judged = await runs.assay(project, ['gate', '--scope', 'project']);
 
       expect(before.exitCode, 1, reason: before.err);
-      expect(before.out, contains('\nx FAIL  24 blocking * 57 advisory * '));
+      expect(before.out, contains('\nx FAIL  24 blocking * 62 advisory * '));
       expect(adopting.exitCode, 0, reason: adopting.err);
       expect(adopted.entries, hasLength(_entriesOfTheFixture));
       expect(known.exitCode, 0, reason: known.err);
       expect(known.out, contains('\nok PASS  0 blocking * 0 advisory * '));
       expect(everything.exitCode, 1, reason: everything.err);
-      expect(everything.out, contains('\nx FAIL  24 blocking * 57 advisory'));
+      expect(everything.out, contains('\nx FAIL  24 blocking * 62 advisory'));
       expect(config.exitCode, 0, reason: config.err);
       expect(
         config.out,
@@ -377,7 +396,7 @@ void main() {
             '  Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok\n',
           ),
-          contains('Rules  [81 on * 0 off * 17 not in the rule map]\n'),
+          contains('Rules  [86 on * 0 off * 26 not in the rule map]\n'),
           contains(
             '  + max_file_length                              advisory\n'
             '      exclude: ["test/**","integration_test/**",'
@@ -520,7 +539,7 @@ void main() {
         measured.out,
         allOf(
           startsWith(
-            'assay metrics * recommended (development variant) * 21 files\n',
+            'assay metrics * recommended (development variant) * 23 files\n',
           ),
           contains('  ! 16  lib/limits.dart:30:6  isEarly\n'),
           contains('  ! 64  lib/long_function.dart:2:8  song\n'),
@@ -538,8 +557,8 @@ void main() {
       );
     });
 
-    test('`fix --dry-run` prints the edits of the 27 fixes and writes '
-        'nothing; `fix` repairs the one violation of each of the 27 '
+    test('`fix --dry-run` prints the edits of the 32 fixes and writes '
+        'nothing; `fix` repairs the one violation of each of the 32 '
         'rules that have a fix there, and both hosts then report every other '
         'violation and nothing that does not compile', () async {
       final project = await runs.setUpProject();
@@ -552,6 +571,7 @@ void main() {
           'lib/futures.dart',
           'lib/needless.dart',
           'lib/search.dart',
+          'lib/style.dart',
           'lib/types.dart',
           'lib/widgets.dart',
           'test/app_tests.dart',
@@ -580,7 +600,7 @@ void main() {
           contains('  + 13:9  dispose_owned_resources: '),
           contains('  + 18:5  setstate_after_await: '),
           contains('  + 31:32  cast_to_extension_type: '),
-          contains('Would fix 27 violations in 10 files. Nothing was written.'),
+          contains('Would fix 32 violations in 11 files. Nothing was written.'),
         ),
       );
       expect(
@@ -611,9 +631,17 @@ void main() {
           contains('  + 53:5   catch_only_rethrows: '),
         ),
       );
+      expect(
+        dryRun.out,
+        allOf(
+          contains('  + 10:31  mixin_applied_again: '),
+          contains('  + 15:3   inline_pragma_without_body: '),
+          contains('  + 33:54  contains_on_map_keys: '),
+        ),
+      );
       expect(unchanged, before);
       expect(fixed.exitCode, 0, reason: fixed.err);
-      expect(fixed.out, contains('Fixed 27 violations in 10 files.'));
+      expect(fixed.out, contains('Fixed 32 violations in 11 files.'));
       expect(
         project.read('test/app_tests.dart'),
         contains('      expect(length, 0);\n    });'),
@@ -663,6 +691,16 @@ void main() {
           contains('bool differ(int a, int b) => a != b;'),
           contains('names) => names;\n'),
           contains('async {\n  await load();\n}'),
+        ),
+      );
+      expect(
+        project.read('lib/style.dart'),
+        allOf(
+          contains('class Panel extends Base {}'),
+          contains('  /// The area of the shape.\n  double get area;'),
+          contains('into.addAll(<int>[...items]);'),
+          contains('  int _ => 1,'),
+          contains('=> prices.containsKey(name);'),
         ),
       );
       expect(

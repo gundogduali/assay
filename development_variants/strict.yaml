@@ -75,6 +75,11 @@ plugins:
       type_filter_keeps_everything: true
       cast_to_own_type: true
       catch_only_rethrows: true
+      mixin_applied_again: true
+      spread_of_empty_collection: true
+      keyword_on_wildcard: true
+      contains_on_map_keys: true
+      inline_pragma_without_body: true
       ambiguous_if_null_grouping: true
       catch_all_case_on_closed_type: true
       unused_type_parameter: true
@@ -91,6 +96,15 @@ plugins:
       top_level_shadows_inherited_member: true
       copy_with_misses_field: true
       else_after_leaving_branch: true
+      uneven_digit_groups: true
+      inferable_type_arguments_written_out: true
+      chained_assignment: true
+      record_inside_record: true
+      shorthand_inside_shorthand: true
+      named_positional_record_field: true
+      getter_renames_representation: true
+      local_declared_outside_its_block: true
+      mergeable_switch_cases: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true

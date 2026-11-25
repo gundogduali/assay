@@ -295,6 +295,48 @@ classes:
   needless_else: >-
     An else follows a branch that always leaves, so it only adds a level
     of nesting.
+  mixin_applied_again: >-
+    A mixin is applied again where it is applied already below, and
+    nothing between overrides it, so the second application changes
+    nothing.
+  empty_spread: >-
+    A collection literal without elements is spread into another, which
+    adds nothing to it.
+  keyword_on_wildcard: >-
+    A var or final stands before a wildcard of a pattern, which binds
+    nothing for it to apply to.
+  search_of_map_keys: >-
+    The keys of a map are searched for one key, which containsKey asks the
+    map directly.
+  inline_pragma_without_body: >-
+    A pragma asks to inline a body where the annotated declaration has
+    none.
+  uneven_digit_groups: >-
+    The digit separators of a number cut it into groups of different
+    sizes, which misleads the reader.
+  repeated_type_arguments: >-
+    Type arguments are written where the place gives the same type, so the
+    type is written twice.
+  chained_assignment: >-
+    One expression assigns to two places, the value of an inner assignment
+    passed to the outer one.
+  record_inside_record: >-
+    A record type holds another record type as a field, whose values have
+    no name to read them by.
+  nested_shorthand: >-
+    A shorthand call is an argument of another shorthand call, so neither
+    names its type.
+  name_of_positional_field: >-
+    A positional field of a record type has a name that nothing can read
+    the field by.
+  renamed_representation: >-
+    A getter of an extension type gives back the representation field
+    under another public name.
+  declaration_far_from_use: >-
+    A local variable is declared in a block of which one inner block alone
+    uses it.
+  repeated_case_body: >-
+    Two cases of a switch have the same body and could be one case.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -397,3 +439,17 @@ rules:
   cast_to_own_type: [cast_to_own_type]
   catch_only_rethrows: [catch_that_only_rethrows]
   else_after_leaving_branch: [needless_else]
+  mixin_applied_again: [mixin_applied_again]
+  spread_of_empty_collection: [empty_spread]
+  keyword_on_wildcard: [keyword_on_wildcard]
+  contains_on_map_keys: [search_of_map_keys]
+  inline_pragma_without_body: [inline_pragma_without_body]
+  uneven_digit_groups: [uneven_digit_groups]
+  inferable_type_arguments_written_out: [repeated_type_arguments]
+  chained_assignment: [chained_assignment]
+  record_inside_record: [record_inside_record]
+  shorthand_inside_shorthand: [nested_shorthand]
+  named_positional_record_field: [name_of_positional_field]
+  getter_renames_representation: [renamed_representation]
+  local_declared_outside_its_block: [declaration_far_from_use]
+  mergeable_switch_cases: [repeated_case_body]

@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 98 rules of assay, each with its tier, the kind of '
+    test('lists the 112 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -366,6 +366,36 @@ void main() {
             Preset.recommended,
           ),
           (
+            'mixin_applied_again',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'spread_of_empty_collection',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'keyword_on_wildcard',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'contains_on_map_keys',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'inline_pragma_without_body',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
             'ambiguous_if_null_grouping',
             Tier.advisory,
             RuleScope.dart,
@@ -437,6 +467,50 @@ void main() {
           ),
           (
             'else_after_leaving_branch',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          ('uneven_digit_groups', Tier.advisory, RuleScope.dart, Preset.strict),
+          (
+            'inferable_type_arguments_written_out',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          ('chained_assignment', Tier.advisory, RuleScope.dart, Preset.strict),
+          (
+            'record_inside_record',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'shorthand_inside_shorthand',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'named_positional_record_field',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'getter_renames_representation',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'local_declared_outside_its_block',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'mergeable_switch_cases',
             Tier.advisory,
             RuleScope.dart,
             Preset.strict,
@@ -553,16 +627,16 @@ void main() {
       );
     });
 
-    test('holds 80 rules for any Dart code and 18 for code that uses '
-        'Flutter, 24 of them blocking and 74 advisory', () {
+    test('holds 94 rules for any Dart code and 18 for code that uses '
+        'Flutter, 24 of them blocking and 88 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(98));
-      expect(count((rule) => rule.scope == RuleScope.dart), 80);
+      expect(ruleRegistry.rules, hasLength(112));
+      expect(count((rule) => rule.scope == RuleScope.dart), 94);
       expect(count((rule) => rule.scope == RuleScope.flutter), 18);
       expect(count((rule) => rule.tier == Tier.blocking), 24);
-      expect(count((rule) => rule.tier == Tier.advisory), 74);
+      expect(count((rule) => rule.tier == Tier.advisory), 88);
     });
 
     test('gives a limit rule no limit of its own: each of the six has the '

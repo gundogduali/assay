@@ -26,7 +26,7 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay fix * recommended (development variant) * 81 rules * 4 files
+assay fix * recommended (development variant) * 86 rules * 4 files
 
 lib/names.dart                           [3 to fix]
   + 3:3   no_commented_out_code: Delete the commented-out code
@@ -62,7 +62,7 @@ Dry run  Would fix 4 violations in 2 files. Nothing was written.
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay fix * recommended (development variant) * 81 rules * 4 files
+assay fix * recommended (development variant) * 86 rules * 4 files
 
 lib/names.dart                           [3 fixed]
   + 3:3   no_commented_out_code: Delete the commented-out code
@@ -125,7 +125,7 @@ int total(List<int> prices) {
 
       expect(again.exitCode, 0);
       expect(again.out, '''
-assay fix * recommended (development variant) * 81 rules * 4 files
+assay fix * recommended (development variant) * 86 rules * 4 files
 
 Done  Nothing was fixed.
 ''');
@@ -309,7 +309,12 @@ Dry run  Would fix 1 violation in 1 file. Nothing was written.
             'complete_error_without_stack_trace, tear_off_in_string, '
             'overwritten_before_read, doubled_slash_in_uri, '
             'duplicate_test_assertion, call_method_written_out, one_element_collection_read_back, compare_to_for_equality, continue_at_loop_end, empty_enum_constant_arguments, extends_object_written_out, local_variable_only_copied, foldable_negation, return_at_function_end, super_call_written_out, cast_to_own_type, catch_only_rethrows, '
+            'mixin_applied_again, spread_of_empty_collection, '
+            'keyword_on_wildcard, contains_on_map_keys, '
+            'inline_pragma_without_body, '
             'ambiguous_if_null_grouping, else_after_leaving_branch, '
+            'inferable_type_arguments_written_out, '
+            'named_positional_record_field, '
             'setstate_after_await, dispose_owned_resources, '
             'lifecycle_super_call_order, gesture_detector_without_handler, '
             'media_query_of_for_one_property.\n',
