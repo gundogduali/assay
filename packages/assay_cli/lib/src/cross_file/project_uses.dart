@@ -1,6 +1,8 @@
+import 'package:assay/assay.dart';
 import 'package:assay_cli/src/cross_file/cross_file_pass.dart';
 import 'package:assay_cli/src/cross_file/declaration_fact.dart';
 import 'package:assay_cli/src/cross_file/file_facts.dart';
+import 'package:assay_cli/src/cross_file/sdk_unused_code.dart';
 
 /// What the whole project uses, as a cross-file check asks it of one
 /// declaration, and what may reach a declaration from where the pass
@@ -13,6 +15,7 @@ final class ProjectUses {
       _branches.addAll(file.branches);
       final code = file.code;
       _uses.addAll(code.uses);
+      _usesSeenBySdk.addAll(code.usesSeenBySdk);
       _namesWithoutElement.addAll(code.namesWithoutElement);
       _enumsUsedWhole.addAll(code.enumsUsedWhole);
       _linkedMembers.addAll(code.linkedMembers);
@@ -38,6 +41,7 @@ final class ProjectUses {
 
   final ProjectFacts _project;
   final _uses = <String>{};
+  final _usesSeenBySdk = <String>{};
   final _namesWithoutElement = <String>{};
   final _enumsUsedWhole = <String>{};
   final _linkedMembers = <String>{};
@@ -71,6 +75,15 @@ final class ProjectUses {
     final container = _declarations[declaration.container];
     return container == null || _isUsed(container, file);
   }
+
+  /// The warning of the analyzer that reports [declaration] at its name,
+  /// where it is a result of `unused_code`: the warning that reports a
+  /// declaration of its kind and place, unless the analyzer's own count of
+  /// uses, unlike the pass, sees a use of it.
+  SdkDiagnostic? sdkDiagnosticOf(DeclarationFact declaration) =>
+      _usesSeenBySdk.contains(sdkKeyOf(declaration))
+      ? null
+      : declaration.reportedBySdk;
 
   /// Whether [file] is named only by a condition of an import or an
   /// export: what the project uses goes to the file the analyzer resolves

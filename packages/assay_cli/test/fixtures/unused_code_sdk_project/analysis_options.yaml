@@ -1,0 +1,2 @@
+# No preset and no plugin: the standard analysis reports the SDK's own
+# diagnostics alone, and nothing switches a warning off.

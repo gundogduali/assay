@@ -66,6 +66,7 @@ final class DeclarationFact {
     required this.range,
     this.container,
     this.isKeptAlive = false,
+    this.reportedBySdk,
   });
 
   /// The key by which every file of the project knows the declaration.
@@ -98,6 +99,12 @@ final class DeclarationFact {
   /// which is there to keep a class from being made or extended outside
   /// its library.
   final bool isKeptAlive;
+
+  /// The warning of the analyzer that reports the declaration where
+  /// nothing in its library uses it, `unused_element` or `unused_field`,
+  /// or `null` where the analyzer judges no declaration of its kind and
+  /// place (see `SdkUnusedCode`).
+  final SdkDiagnostic? reportedBySdk;
 
   /// Whether the declaration's own name is public. An extension without a
   /// name is not: nothing outside its library can name it.

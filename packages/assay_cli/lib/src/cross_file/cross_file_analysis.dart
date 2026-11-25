@@ -12,6 +12,8 @@ final class CrossFileFinding {
   /// unused file has none: its fingerprint is made of the empty text.
   /// [evenWhereExcluded] says that it is placed in a Dart file that
   /// `assay.exclude` or `analyzer.exclude` covers all the same.
+  /// [reportedBySdk] is the diagnostic of the SDK that reports the same
+  /// defect at the same place.
   const CrossFileFinding({
     required this.path,
     required this.range,
@@ -19,6 +21,7 @@ final class CrossFileFinding {
     required this.howToFix,
     this.ofTheWholeFile = false,
     this.evenWhereExcluded = false,
+    this.reportedBySdk,
   });
 
   /// The absolute path of the file the result is in: a Dart file of the
@@ -44,6 +47,13 @@ final class CrossFileFinding {
   /// default `assay.exclude` covers. The check's own `exclude` still
   /// leaves it out.
   final bool evenWhereExcluded;
+
+  /// The diagnostic of the SDK that reports the same defect at the same
+  /// place, or `null` where none does. The run of the checks leaves the
+  /// place to it where the SDK that runs beside assay's engine reports it
+  /// under the configuration, so that one defect at one place is one
+  /// violation.
+  final SdkDiagnostic? reportedBySdk;
 }
 
 /// The implementation of one cross-file check: what it finds in the facts
@@ -53,7 +63,8 @@ final class CrossFileFinding {
 /// advisory, and the place of a result in an excluded path, or in a path
 /// that the check's own `exclude` covers, is left out by the run of the
 /// checks and not by the check (see [CrossFileFinding.evenWhereExcluded]
-/// for the one exception).
+/// for the one exception); so is a result whose place the SDK's own
+/// diagnostic reports (see [CrossFileFinding.reportedBySdk]).
 abstract interface class CrossFileAnalysis {
   /// The check, by which the configuration names it and switches it.
   CrossFileCheck get check;

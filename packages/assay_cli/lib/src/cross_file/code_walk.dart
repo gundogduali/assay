@@ -11,6 +11,7 @@ import 'package:assay_cli/src/cross_file/declaration_fact.dart';
 import 'package:assay_cli/src/cross_file/declaration_syntax.dart';
 import 'package:assay_cli/src/cross_file/element_keys.dart';
 import 'package:assay_cli/src/cross_file/localization_notes.dart';
+import 'package:assay_cli/src/cross_file/sdk_unused_code.dart';
 
 /// The one walk over a file's syntax tree that collects what the
 /// cross-file checks know of its code (see `CodeFacts`).
@@ -41,6 +42,10 @@ final class CodeWalk extends GeneralizingAstVisitor<void> {
   /// What the walk notes for the localization check.
   final LocalizationNotes localization;
 
+  /// What the walk notes of the uses that the analyzer counts and the walk
+  /// does not.
+  final sdkUses = SdkUseNotes();
+
   /// The declarations found, in source order.
   final declarations = <DeclarationFact>[];
 
@@ -65,6 +70,30 @@ final class CodeWalk extends GeneralizingAstVisitor<void> {
   @override
   void visitDeclaration(Declaration node) {
     final element = node.declaredFragment?.element;
+    sdkUses.within(node, element, () => _visitDeclaration(node, element));
+  }
+
+  @override
+  void visitFunctionDeclaration(FunctionDeclaration node) {
+    // A function declared inside another is no declaration of the pass's,
+    // and the analyzer tells a reference from it all the same.
+    if (node.parent is! FunctionDeclarationStatement) {
+      super.visitFunctionDeclaration(node);
+      return;
+    }
+    sdkUses.within(
+      node,
+      node.declaredFragment?.element,
+      () => super.visitFunctionDeclaration(node),
+    );
+  }
+
+  @override
+  void visitComment(Comment node) {
+    sdkUses.inComment(() => super.visitComment(node));
+  }
+
+  void _visitDeclaration(Declaration node, Element? element) {
     final keyed = isScopeOfUses(node) ? keyOf(element) : null;
     if (keyed == null) {
       super.visitDeclaration(node);
@@ -164,12 +193,19 @@ final class CodeWalk extends GeneralizingAstVisitor<void> {
   }
 
   /// Notes a reference to [element], unless it is made from inside the
-  /// declaration itself; and to the type or extension it is a member of,
-  /// unless it is made from inside that.
+  /// declaration itself, where it may be one that the analyzer counts; and
+  /// to the type or extension it is a member of, unless it is made from
+  /// inside that.
   void _use(Element? element) {
+    if (element == null) return;
+    sdkUses.noteUse(element);
     final keyed = keyOf(element);
     if (keyed == null) return;
-    if (!_within.contains(keyed.key)) uses.add(keyed.key);
+    if (!_within.contains(keyed.key)) {
+      uses.add(keyed.key);
+    } else {
+      sdkUses.noteFromInside(element, keyed.key);
+    }
     final container = keyed.container;
     if (container != null && !_within.contains(container)) {
       uses.add(container);
@@ -243,6 +279,7 @@ final class CodeWalk extends GeneralizingAstVisitor<void> {
       ),
       container: keyed.container,
       isKeptAlive: metadataOf(node).any(keepsAlive) || isPrivateGuard(node),
+      reportedBySdk: SdkUnusedCode.of(element),
     );
   }
 

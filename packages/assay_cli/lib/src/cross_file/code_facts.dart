@@ -20,6 +20,7 @@ final class CodeFacts {
   const CodeFacts({
     this.declarations = const [],
     this.uses = const {},
+    this.usesSeenBySdk = const {},
     this.namesWithoutElement = const {},
     this.enumsUsedWhole = const {},
     this.linkedMembers = const {},
@@ -46,6 +47,7 @@ final class CodeFacts {
     return CodeFacts(
       declarations: List.unmodifiable(walk.declarations),
       uses: walk.uses,
+      usesSeenBySdk: walk.sdkUses.keys,
       namesWithoutElement: walk.namesWithoutElement,
       enumsUsedWhole: walk.enumsUsedWhole,
       linkedMembers: walk.linkedMembers,
@@ -78,6 +80,12 @@ final class CodeFacts {
   /// inside its own body does not count. A reference to a member is a use
   /// of its type or extension as well, again from outside it.
   final Set<String> uses;
+
+  /// The declarations that the analyzer's own count of uses, which its
+  /// warnings of unused code rest on, counts as used by the file where
+  /// [uses] does not hold them, each by its key as `sdkKeyOf` makes it (see
+  /// `SdkUseNotes.keys`).
+  final Set<String> usesSeenBySdk;
 
   /// The names that the file uses without the analyzer knowing what they
   /// name: a member called on a value of the type `dynamic`, a name that

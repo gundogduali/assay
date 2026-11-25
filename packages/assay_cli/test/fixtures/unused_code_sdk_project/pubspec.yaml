@@ -1,0 +1,18 @@
+name: unused_code_sdk_project
+description: >-
+  A fixture project whose options file adopts no preset and loads no
+  plugin: an application that holds a declaration of each form that the
+  cross-file check unused_code reports, one to a line, those that a warning
+  of the analyzer reports as well where nothing uses them, unused_element
+  or unused_field, and those it does not, so that a test can hold what the
+  check leaves to the SDK against what the standard analysis of the SDK
+  that runs it reports. Like every fixture project it names assay_lints, of
+  which it includes nothing.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

@@ -4,6 +4,7 @@ import 'package:assay_cli/src/cross_file/cross_file_pass.dart';
 import 'package:assay_cli/src/cross_file/declaration_fact.dart';
 import 'package:assay_cli/src/cross_file/entry_points.dart';
 import 'package:assay_cli/src/cross_file/project_uses.dart';
+import 'package:assay_cli/src/cross_file/sdk_unused_code.dart';
 
 /// `unused_code`: a declaration that nothing in the project refers to.
 ///
@@ -36,7 +37,15 @@ import 'package:assay_cli/src/cross_file/project_uses.dart';
 ///   or an export names (what the project uses goes to the file the
 ///   analyzer resolves the import to, and the file of the condition
 ///   stands in for it on another platform), and a member of a type or an
-///   extension that is reported itself.
+///   extension that is reported itself;
+/// - a declaration that a warning of the analyzer reports at its name,
+///   `unused_element` or `unused_field`, where the SDK that runs reports it
+///   and the configuration does not ignore the warning under
+///   `analyzer.errors`: a private one of the top level, a member that
+///   cannot be reached from outside its library, and such a constructor
+///   with a name beside another (see [SdkUnusedCode]), unless the
+///   analyzer counts a use of it that the pass does not
+///   (see [SdkUseNotes.keys]). The place is the SDK's.
 final class UnusedCode implements CrossFileAnalysis {
   /// Creates the check.
   const UnusedCode();
@@ -67,6 +76,7 @@ final class UnusedCode implements CrossFileAnalysis {
                 range: declaration.range,
                 message: messageOf(declaration),
                 howToFix: howToFix,
+                reportedBySdk: uses.sdkDiagnosticOf(declaration),
               ),
     ];
   }

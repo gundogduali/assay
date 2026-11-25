@@ -5,6 +5,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
@@ -22,16 +23,21 @@ void main() {
       unused = _unusedIn(result);
     });
 
-    test('reports an unused public class, an unused private function and '
-        'an unused member of a used class', () {
+    test('reports an unused public class and an unused member of a used '
+        'class', () {
       expect(
         unused,
-        containsAll([
-          'class `UnusedWidget`',
-          'function `_unusedHelper`',
-          'method `Cart.unusedMember`',
-        ]),
+        containsAll(['class `UnusedWidget`', 'method `Cart.unusedMember`']),
       );
+    });
+
+    test('finds an unused private function, and leaves it to the warning '
+        'unused_element of the SDK that runs, which reports it', () async {
+      expect(
+        await _foundBesideNoSdk(_application),
+        containsAll([...unused, 'function `_unusedHelper`']),
+      );
+      expect(unused, isNot(contains('function `_unusedHelper`')));
     });
 
     test('covers every kind of declaration it names on its page', () {
@@ -60,7 +66,6 @@ void main() {
     test('reports nothing else', () {
       expect(unused, {
         'class `UnusedWidget`',
-        'function `_unusedHelper`',
         'method `Cart.unusedMember`',
         'variable `unusedSetting`',
         'getter `unusedGetter`',
@@ -173,14 +178,15 @@ void main() {
 
   group('unused_code, in a publishable package,', () {
     test('leaves out what its public libraries export and the public '
-        'members of its public types, and reports the rest', () async {
+        'members of its public types, and reports the rest but a private '
+        'member, which the warning unused_element reports', () async {
       final unused = _unusedIn(await _crossFile(_package('')));
 
-      expect(unused, {
-        'class `NotShared`',
-        'function `unexported`',
-        'method `Exported._unusedPrivate`',
-      });
+      expect(unused, {'class `NotShared`', 'function `unexported`'});
+      expect(
+        await _foundBesideNoSdk(_package('')),
+        containsAll([...unused, 'method `Exported._unusedPrivate`']),
+      );
     });
 
     test('leaves out what a library of lib/src exports of other libraries, '
@@ -197,11 +203,7 @@ void main() {
         await _crossFile(_package('publish_to: none\nresolution: workspace\n')),
       );
 
-      expect(unused, {
-        'class `NotShared`',
-        'function `unexported`',
-        'method `Exported._unusedPrivate`',
-      });
+      expect(unused, {'class `NotShared`', 'function `unexported`'});
     });
 
     test('counts a package with no publish_to line as publishable, and '
@@ -475,6 +477,36 @@ Future<Map<String, Object?>> _crossFile(Map<String, String> files) async {
   ], CommandEnvironment(workingDirectory: project, out: out, err: err));
   expect(exitCode, 0, reason: '$err');
   return jsonObject(jsonDecode('$out'));
+}
+
+/// What `unused_code` finds in a project made of [files], judged as
+/// [_crossFile] judges it but beside no SDK, so that it leaves no result to
+/// a warning of the analyzer; each as the kind and the name that its
+/// message gives.
+Future<Set<String>> _foundBesideNoSdk(Map<String, String> files) async {
+  final project = Project(
+    await temporaryProject({
+      'analysis_options.yaml':
+          'include: ${developmentVariantAddress('strict')}\n',
+      ...files,
+    }),
+  );
+  try {
+    final result = await CrossFileChecks(Engine(rules: ruleRegistry, sdk: null))
+        .run(
+          project,
+          project.readConfiguration(ruleRegistry),
+          only: {'unused_code'},
+        );
+    return {
+      for (final violation in result.violations)
+        violation.message
+            .replaceFirst('Nothing in the project refers to the ', '')
+            .replaceAll(RegExp(r'\.$'), ''),
+    };
+  } finally {
+    await project.dispose();
+  }
 }
 
 /// What `unused_code` reports in [result], each as the kind and the name

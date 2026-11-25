@@ -33,10 +33,15 @@ const List<CrossFileAnalysis> crossFileAnalyses = [
 /// name as its rule, the advisory tier and a fingerprint. No result is
 /// placed in a file that `assay.exclude` or `analyzer.exclude` covers,
 /// except a result of `unused_l10n` in a generated localization class, nor
-/// in one that the check's own `exclude` covers. The files of the result
-/// are the files `check` judges, each judged, or not judged with why not;
-/// the pass reads the files in excluded paths as well, and they are not
-/// among them.
+/// in one that the check's own `exclude` covers. Nor is a result kept whose
+/// defect a diagnostic of the SDK reports itself at the same place, the
+/// one the result names by its `reportedBySdk`, where the engine's `sdk`,
+/// the release whose standard analysis runs beside it, reports that
+/// diagnostic under the configuration: the place is left to the SDK, so
+/// that the gate, which runs both, reports one violation there. The files
+/// of the result are the files `check` judges, each judged, or not judged
+/// with why not; the pass reads the files in excluded paths as well, and
+/// they are not among them.
 ///
 /// A check that throws ends nothing: it is reported as failed, with what
 /// it threw, and the other checks run all the same. The run judges
@@ -98,7 +103,7 @@ final class CrossFileChecks {
       );
     }
     final facts = await pass.read(project, configuration);
-    final ran = _Ran(project, configuration, facts);
+    final ran = _Ran(project, configuration, facts, engine.sdk);
     asked.forEach(ran.run);
     return ran.resultOf(resultConfiguration, watch);
   }
@@ -107,13 +112,14 @@ final class CrossFileChecks {
 /// The checks of one run while they run: what each became, and what they
 /// found where a result may be placed.
 final class _Ran {
-  _Ran(this._project, this._configuration, this._facts)
+  _Ran(this._project, this._configuration, this._facts, this._sdk)
     : _exclusions = _project.exclusionsOf(_configuration),
       _isSource = _project.sourceUnder(_configuration);
 
   final Project _project;
   final Configuration _configuration;
   final ProjectFacts _facts;
+  final SdkRelease? _sdk;
   final Exclusions _exclusions;
   final bool Function(String file) _isSource;
 
@@ -207,9 +213,17 @@ final class _Ran {
     _outcomes.add(CrossFileCheckOutcome(check.key, CrossFileCheckStatus.ran));
     _found.addAll([
       for (final finding in findings)
-        if (_isPlaceOfAResult(check, finding)) (check, finding),
+        if (_isPlaceOfAResult(check, finding) && !_isLeftToSdk(finding))
+          (check, finding),
     ]);
   }
+
+  /// Whether the SDK whose standard analysis runs beside the engine
+  /// reports [finding] itself, by the diagnostic it names, under the
+  /// configuration.
+  bool _isLeftToSdk(CrossFileFinding finding) =>
+      finding.reportedBySdk?.isReportedUnder(_configuration, sdk: _sdk) ??
+      false;
 
   /// Whether [finding], a result of [check], may be placed where it is: in
   /// no path that the check's own `exclude` covers, and in a Dart file of
