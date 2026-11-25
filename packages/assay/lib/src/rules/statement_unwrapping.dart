@@ -86,7 +86,10 @@ String? liftedStatements(Statement body, Statement owner, String content) {
   final lineBreak = lineBreakOf(content);
   return [
     for (final line in inner.lines)
-      line.isEmpty ? '' : '$indentation${line.substring(inner.indent.length)}',
+      if (line.isEmpty)
+        ''
+      else
+        '$indentation${line.substring(inner.indent.length)}',
   ].join(lineBreak).substring(indentation.length);
 }
 
@@ -135,7 +138,10 @@ List<String>? _linesIndentedBy(String text, String indent) {
   if (lines.any((line) => line.trim().isNotEmpty && !line.startsWith(indent))) {
     return null;
   }
-  return [for (final line in lines) line.trim().isEmpty ? '' : line];
+  return [
+    for (final line in lines)
+      if (line.trim().isEmpty) '' else line,
+  ];
 }
 
 /// Whether [statement] declares a name in the block it stands in.

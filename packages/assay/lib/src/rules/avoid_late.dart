@@ -91,9 +91,10 @@ final class AvoidLate extends Rule {
         : unassignedLateVariablesOf(unit);
     return [
       for (final name in names)
-        privateFields.contains(name) && unassigned.containsKey(name)
-            ? _unassigned(violationAt(unit, name))
-            : violationAt(unit, name),
+        if (privateFields.contains(name) && unassigned.containsKey(name))
+          _unassigned(violationAt(unit, name))
+        else
+          violationAt(unit, name),
     ];
   }
 
