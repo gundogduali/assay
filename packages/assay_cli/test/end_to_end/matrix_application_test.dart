@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 80 rules of assay, one
+/// The fixture has one violation of each of the 84 rules of assay, one
 /// result of each of the four cross-file checks and one of each of the three
 /// asset checks: every rule and check that the program has. The places of
 /// the violations are read off the fixture's source by hand.
@@ -77,7 +77,7 @@ const _ofEveryRule = [
   'overwritten_before_read lib/flow.dart:10:7',
   'always_returns_null lib/flow.dart:16:9',
   'always_returns_same_constant lib/flow.dart:22:6',
-  'empty_block lib/flow.dart:29:14',
+  'empty_block lib/flow.dart:33:14',
   'recursive_to_string lib/futures.dart:6:32',
   'return_unawaited_in_try lib/futures.dart:22:12',
   'null_into_non_nullable_future lib/futures.dart:29:56',
@@ -133,11 +133,15 @@ const _ofEveryRule = [
   'widget_access_in_state_constructor lib/widgets.dart:38:14',
   'listener_never_removed lib/widgets.dart:45:5',
   'lifecycle_super_call_order lib/widgets.dart:46:5',
+  'test_file_not_collected test/app_tests.dart:4:6',
   'test_requires_assertion test/app_tests.dart:5:3',
   'no_trivial_assertion test/app_tests.dart:11:5',
+  'duplicate_test_assertion test/app_tests.dart:18:7',
+  'duplicate_test_name test/app_tests.dart:21:10',
+  'empty_test_group test/app_tests.dart:26:3',
 ];
 
-/// The violations of the fourteen rules that have a fix there under the
+/// The violations of the fifteen rules that have a fix there under the
 /// recommended preset.
 const _fixable = [
   'duplicate_pattern_alternative lib/checks.dart:50:17',
@@ -154,6 +158,7 @@ const _fixable = [
   'media_query_of_for_one_property lib/widgets.dart:15:23',
   'gesture_detector_without_handler lib/widgets.dart:17:7',
   'lifecycle_super_call_order lib/widgets.dart:46:5',
+  'duplicate_test_assertion test/app_tests.dart:18:7',
 ];
 
 /// The result of each cross-file check, in the order of the files.
@@ -175,7 +180,7 @@ const _ofEveryAssetCheck = [
 /// How many entries the baseline of the fixture has: one for each violation
 /// of a rule and one for each cross-file result. The recommended preset
 /// reports no SDK lint in the fixture.
-const _entriesOfTheFixture = 68;
+const _entriesOfTheFixture = 72;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -327,13 +332,13 @@ void main() {
       final judged = await runs.assay(project, ['gate', '--scope', 'project']);
 
       expect(before.exitCode, 1, reason: before.err);
-      expect(before.out, contains('\nx FAIL  23 blocking * 41 advisory * '));
+      expect(before.out, contains('\nx FAIL  24 blocking * 44 advisory * '));
       expect(adopting.exitCode, 0, reason: adopting.err);
       expect(adopted.entries, hasLength(_entriesOfTheFixture));
       expect(known.exitCode, 0, reason: known.err);
       expect(known.out, contains('\nok PASS  0 blocking * 0 advisory * '));
       expect(everything.exitCode, 1, reason: everything.err);
-      expect(everything.out, contains('\nx FAIL  23 blocking * 41 advisory'));
+      expect(everything.out, contains('\nx FAIL  24 blocking * 44 advisory'));
       expect(config.exitCode, 0, reason: config.err);
       expect(
         config.out,
@@ -346,7 +351,7 @@ void main() {
             '  Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok\n',
           ),
-          contains('Rules  [64 on * 0 off * 16 not in the rule map]\n'),
+          contains('Rules  [68 on * 0 off * 16 not in the rule map]\n'),
           contains(
             '  + max_file_length                              advisory\n'
             '      exclude: ["test/**","integration_test/**",'
@@ -507,8 +512,8 @@ void main() {
       );
     });
 
-    test('`fix --dry-run` prints the edits of the fourteen fixes and writes '
-        'nothing; `fix` repairs the one violation of each of the fourteen '
+    test('`fix --dry-run` prints the edits of the fifteen fixes and writes '
+        'nothing; `fix` repairs the one violation of each of the fifteen '
         'rules that have a fix there, and both hosts then report every other '
         'violation and nothing that does not compile', () async {
       final project = await runs.setUpProject();
@@ -522,6 +527,7 @@ void main() {
           'lib/search.dart',
           'lib/types.dart',
           'lib/widgets.dart',
+          'test/app_tests.dart',
         ])
           file: project.read(file),
       };
@@ -547,7 +553,7 @@ void main() {
           contains('  + 13:9  dispose_owned_resources: '),
           contains('  + 18:5  setstate_after_await: '),
           contains('  + 31:32  cast_to_extension_type: '),
-          contains('Would fix 14 violations in 8 files. Nothing was written.'),
+          contains('Would fix 15 violations in 9 files. Nothing was written.'),
         ),
       );
       expect(
@@ -567,11 +573,16 @@ void main() {
           contains('  + 4:5   missing_throw: '),
           contains('  + 10:7  overwritten_before_read: '),
           contains('  + 1:8  doubled_slash_in_uri: '),
+          contains('  + 18:7  duplicate_test_assertion: '),
         ),
       );
       expect(unchanged, before);
       expect(fixed.exitCode, 0, reason: fixed.err);
-      expect(fixed.out, contains('Fixed 14 violations in 8 files.'));
+      expect(fixed.out, contains('Fixed 15 violations in 9 files.'));
+      expect(
+        project.read('test/app_tests.dart'),
+        contains('      expect(length, 0);\n    });'),
+      );
       expect(
         project.read('lib/flow.dart'),
         allOf(

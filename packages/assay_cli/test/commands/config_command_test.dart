@@ -34,7 +34,7 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [11 on * 0 off * 69 not in the rule map]
+Rules  [11 on * 0 off * 73 not in the rule map]
   + avoid_dynamic                                blocking
       exclude: ["lib/interop/**"]
       allow_json_maps: false
@@ -90,7 +90,7 @@ assay config
   Rule map  ${developmentVariantAddress('core')}
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [11 on * 0 off * 69 not in the rule map]
+Rules  [11 on * 0 off * 73 not in the rule map]
   + avoid_dynamic                                blocking
       exclude: ["lib/interop/**"]  (analysis_options.yaml)
       allow_json_maps: false  (options/shared.yaml)
@@ -174,7 +174,7 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ✓
 
-Rules  [10 on · 1 off · 69 not in the rule map]
+Rules  [10 on · 1 off · 73 not in the rule map]
   ● avoid_non_null_assertion                     blocking
   ● avoid_swallowed_errors                       blocking
   ● no_placeholder_implementation                blocking
@@ -209,7 +209,7 @@ Excluded paths  [6 patterns]
       expect(forced.out, contains('  \x1B[33m○\x1B[0m avoid_dynamic '));
       expect(
         forced.out,
-        contains('\x1B[2m[10 on · 1 off · 69 not in the rule map]\x1B[0m'),
+        contains('\x1B[2m[10 on · 1 off · 73 not in the rule map]\x1B[0m'),
       );
       expect(
         forced.out,
@@ -229,7 +229,7 @@ Excluded paths  [6 patterns]
       expect(
         run.out,
         contains(
-          '\nRules  [10 on * 1 off * 69 not in the rule map]\n'
+          '\nRules  [10 on * 1 off * 73 not in the rule map]\n'
           '  + avoid_non_null_assertion                     blocking\n',
         ),
       );
@@ -460,7 +460,7 @@ analyzer:
       expect(run.out, contains('\n  Preset    recommended\n'));
       expect(
         run.out,
-        contains('\nRules  [64 on * 0 off * 16 not in the rule map]\n'),
+        contains('\nRules  [68 on * 0 off * 16 not in the rule map]\n'),
       );
       expect(
         run.out,
@@ -504,6 +504,9 @@ analyzer:
           '  + unreachable_extension_member                 advisory\n'
           '  + override_changes_default_value               advisory\n'
           '  + doubled_slash_in_uri                         advisory\n'
+          '  + duplicate_test_name                          advisory\n'
+          '  + duplicate_test_assertion                     advisory\n'
+          '  + empty_test_group                             advisory\n'
           '  + setstate_after_await                         blocking\n'
           '  + dispose_owned_resources                      blocking\n'
           '  + no_side_effects_in_build                     blocking\n'
@@ -635,7 +638,7 @@ plugins:
       expect(
         summary.out,
         contains(
-          '\nRules  [1 on * 0 off * 79 not in the rule map]\n'
+          '\nRules  [1 on * 0 off * 83 not in the rule map]\n'
           '  + max_parameters                               advisory\n'
           '  - avoid_dynamic  ',
         ),
@@ -824,7 +827,7 @@ plugins:
         expect(run.out, startsWith('assay config\n\n$head'));
         expect(
           run.out,
-          contains('\nRules  [11 on * 0 off * 69 not in the rule map]\n'),
+          contains('\nRules  [11 on * 0 off * 73 not in the rule map]\n'),
         );
         expect(run.out, contains('\n  + avoid_dynamic  '));
         expect(
@@ -889,7 +892,7 @@ plugins:
         );
         expect(
           run.out,
-          contains('\nRules  [0 on * 0 off * 80 not in the rule map]\n'),
+          contains('\nRules  [0 on * 0 off * 84 not in the rule map]\n'),
         );
         expect(run.out, contains('\n  x $file: plugins.assay\n'));
         expect(
@@ -954,7 +957,7 @@ plugins:
         run.out,
         contains('''
 
-Rules  [0 on * 0 off * 80 not in the rule map]
+Rules  [0 on * 0 off * 84 not in the rule map]
   - avoid_dynamic                                blocking  not in the rule map
   - avoid_non_null_assertion                     blocking  not in the rule map
   - avoid_swallowed_errors                       blocking  not in the rule map
@@ -1024,7 +1027,7 @@ Rules  [0 on * 0 off * 80 not in the rule map]
 const _coreRulesOn =
     '''
 
-Rules  [11 on * 0 off * 69 not in the rule map]
+Rules  [11 on * 0 off * 73 not in the rule map]
   + avoid_dynamic                                blocking
   + avoid_non_null_assertion                     blocking
   + avoid_swallowed_errors                       blocking
@@ -1054,6 +1057,7 @@ const _rulesNotInCore = '''
   - return_unawaited_in_try                      blocking  not in the rule map
   - for_loop_updates_wrong_variable              blocking  not in the rule map
   - missing_throw                                blocking  not in the rule map
+  - test_file_not_collected                      blocking  not in the rule map
   - avoid_late                                   advisory  not in the rule map
   - no_commented_out_code                        advisory  not in the rule map
   - avoid_unused_parameters                      advisory  not in the rule map
@@ -1084,6 +1088,9 @@ const _rulesNotInCore = '''
   - unreachable_extension_member                 advisory  not in the rule map
   - override_changes_default_value               advisory  not in the rule map
   - doubled_slash_in_uri                         advisory  not in the rule map
+  - duplicate_test_name                          advisory  not in the rule map
+  - duplicate_test_assertion                     advisory  not in the rule map
+  - empty_test_group                             advisory  not in the rule map
   - ambiguous_if_null_grouping                   advisory  not in the rule map
   - catch_all_case_on_closed_type                advisory  not in the rule map
   - unused_type_parameter                        advisory  not in the rule map

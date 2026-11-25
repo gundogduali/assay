@@ -34,5 +34,5 @@ List<Object> get classMembers => [
   Cache().hits,
   Words('').isEmpty,
   Narrow().drawn(),
-  const Tag().copyWith().count,
+  const Tag(count: 1).copyWith().count,
 ];

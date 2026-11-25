@@ -12,7 +12,7 @@ void main() {
     expect(rule?.tier, Tier.blocking);
   });
 
-  test('the command-line program knows the 80 rules of the rule registry '
+  test('the command-line program knows the 84 rules of the rule registry '
       'unless it is given others, and names each of them in what `config` '
       'prints', () async {
     final out = StringBuffer();
@@ -29,6 +29,6 @@ void main() {
     for (final rule in ruleRegistry.rules) {
       expect('$out', contains(rule.name));
     }
-    expect(ruleRegistry.rules, hasLength(80));
+    expect(ruleRegistry.rules, hasLength(84));
   });
 }

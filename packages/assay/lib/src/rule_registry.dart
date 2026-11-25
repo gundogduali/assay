@@ -26,7 +26,10 @@ import 'package:assay/src/rules/doubled_slash_in_uri.dart';
 import 'package:assay/src/rules/duplicate_cascade_assignment.dart';
 import 'package:assay/src/rules/duplicate_map_key.dart';
 import 'package:assay/src/rules/duplicate_pattern_alternative.dart';
+import 'package:assay/src/rules/duplicate_test_assertion.dart';
+import 'package:assay/src/rules/duplicate_test_name.dart';
 import 'package:assay/src/rules/empty_block.dart';
+import 'package:assay/src/rules/empty_test_group.dart';
 import 'package:assay/src/rules/enum_value_by_index.dart';
 import 'package:assay/src/rules/flexible_outside_flex.dart';
 import 'package:assay/src/rules/for_loop_updates_wrong_variable.dart';
@@ -68,6 +71,7 @@ import 'package:assay/src/rules/stateful_widget_without_state.dart';
 import 'package:assay/src/rules/stringified_async_value.dart';
 import 'package:assay/src/rules/suppression_requires_justification.dart';
 import 'package:assay/src/rules/tear_off_in_string.dart';
+import 'package:assay/src/rules/test_file_not_collected.dart';
 import 'package:assay/src/rules/test_requires_assertion.dart';
 import 'package:assay/src/rules/text_field_without_value_channel.dart';
 import 'package:assay/src/rules/thrown_object_without_to_string.dart';
@@ -110,6 +114,7 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   ReturnUnawaitedInTry(),
   ForLoopUpdatesWrongVariable(),
   MissingThrow(),
+  TestFileNotCollected(),
   AvoidLate(),
   NoCommentedOutCode(),
   AvoidUnusedParameters(),
@@ -140,6 +145,9 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   UnreachableExtensionMember(),
   OverrideChangesDefaultValue(),
   DoubledSlashInUri(),
+  DuplicateTestName(),
+  DuplicateTestAssertion(),
+  EmptyTestGroup(),
   AmbiguousIfNullGrouping(),
   CatchAllCaseOnClosedType(),
   UnusedTypeParameter(),

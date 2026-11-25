@@ -47,7 +47,7 @@ class App extends StatelessWidget {
       Text('${Size(1, 2).width} ${Size(1, 2).height} ${Size(1, 2).area}'),
       Text('${same(retries)} ${scores('a')} ${marked(true)} ${next(null)}'),
       Text('${unchanged([], [])} ${allowed(true)} ${known('a')}'),
-      Text('${deepened(Box()).depth}'),
+      Text('${deepened(Box()).depth} ${next(1)}'),
       Text('${isName(1)} ${tagsOf('[]')} ${inMeters(1)} ${stageOf(0)}'),
       Text('${labelOfStage(Stage.open)} ${shown<int>(1)}'),
       Text('${Order(Stage.open, DateTime(retries)).toJson()}'),

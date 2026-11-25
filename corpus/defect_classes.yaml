@@ -243,6 +243,18 @@ classes:
   incomplete_copy: >-
     A copyWith leaves out a parameter the constructor stores in a field,
     so the copy gets the default instead of the copied value.
+  uncollected_test_file: >-
+    A file of tests has a name that the test runner does not collect, so
+    its tests never run.
+  duplicate_test_name: >-
+    Two tests or two groups beside each other have one name, so a report
+    or a run by name cannot tell them apart.
+  repeated_test_assertion: >-
+    An assertion repeats an earlier one with only assertions between, so
+    it checks nothing new.
+  empty_test_group: >-
+    A group of tests declares no test, so it reports success while it
+    checks nothing.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -327,3 +339,7 @@ rules:
   getter_hides_super_field: [hidden_super_field]
   top_level_shadows_inherited_member: [shadowed_inherited_member]
   copy_with_misses_field: [incomplete_copy]
+  test_file_not_collected: [uncollected_test_file]
+  duplicate_test_name: [duplicate_test_name]
+  duplicate_test_assertion: [repeated_test_assertion]
+  empty_test_group: [empty_test_group]

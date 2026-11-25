@@ -27,6 +27,7 @@ plugins:
       return_unawaited_in_try: true
       for_loop_updates_wrong_variable: true
       missing_throw: true
+      test_file_not_collected: true
       avoid_late: true
       no_commented_out_code: true
       avoid_unused_parameters: true
@@ -57,6 +58,9 @@ plugins:
       unreachable_extension_member: true
       override_changes_default_value: true
       doubled_slash_in_uri: true
+      duplicate_test_name: true
+      duplicate_test_assertion: true
+      empty_test_group: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true

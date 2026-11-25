@@ -14,13 +14,17 @@ String titled(String title) {
 
 /// The hint for [code], which never comes.
 String? hintOf(int code) {
-  if (code < 0) return null;
+  if (code < 0) throw ArgumentError.value(code);
   return null;
 }
 
 /// Whether [name] is shown, which it always is.
 bool shownName(String name) {
-  if (name.isEmpty) return true;
+  if (name.isEmpty) {
+    return true;
+  } else if (name.length > 1) {
+    return true;
+  }
   return true;
 }
 

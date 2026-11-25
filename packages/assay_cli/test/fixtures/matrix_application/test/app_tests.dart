@@ -10,4 +10,18 @@ void main() {
     final length = lengthOf('text');
     expect(length, length);
   });
+
+  group('lengths', () {
+    test('of an empty text', () {
+      final length = lengthOf('');
+      expect(length, 0);
+      expect(length, 0);
+    });
+
+    test('of an empty text', () {
+      expect(lengthOf(''), 0);
+    });
+  });
+
+  group('widths', () {});
 }
