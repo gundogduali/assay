@@ -26,9 +26,9 @@ class Deep extends StatelessWidget {
 }
 
 /// A list inside a scrollable, which builds every row at once.
-class Rows extends StatelessWidget {
+class _Rows extends StatelessWidget {
   /// Creates the list.
-  const Rows({super.key});
+  const _Rows();
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -39,3 +39,6 @@ class Rows extends StatelessWidget {
     ),
   );
 }
+
+/// The rows, for the application to name.
+Object get rows => _Rows.new;

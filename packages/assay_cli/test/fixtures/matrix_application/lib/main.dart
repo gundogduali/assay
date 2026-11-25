@@ -54,11 +54,10 @@ class App extends StatelessWidget {
       Text('${[safeCountOf, cachedOf, complete, countsText].length}'),
       Text('${[seedText, cartText, pay, greetingOf, flattened].length}'),
       Text('${[recount, Point.new, Shelf<int>.new].length}'),
-      Text('${[Badge.new, Follower.new, Label.new, Dot.new].length}'),
+      Text('${[Badge.new, Follower.new, label, rows, Dot.new].length}'),
       Text('${controlFlow.length}'),
       const Search(),
       const Deep(),
-      const Rows(),
     ],
   );
 }

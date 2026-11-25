@@ -337,6 +337,45 @@ classes:
     uses it.
   repeated_case_body: >-
     Two cases of a switch have the same body and could be one case.
+  filter_tested_for_emptiness: >-
+    The elements of an iterable are filtered only to ask whether any
+    passed, which any or every asks directly.
+  typed_copy_with_from: >-
+    A collection is copied with from out of elements that already have the
+    type it holds, so from casts each of them for nothing.
+  null_guarded_spread: >-
+    A value is tested for null only to spread it, which the null-aware
+    spread does by itself.
+  null_only_pattern: >-
+    The pattern of an if-case only tests its value for null, which a
+    comparison with null says.
+  empty_wildcard_type: >-
+    A wildcard of a pattern has a type that every value matched there has,
+    so the type tests nothing.
+  enum_if_chain: >-
+    A chain of ifs compares one enum value with the values of its enum,
+    which a switch does and checks for missed values.
+  class_name_before_static_field: >-
+    The name of a class stands before its static field where the place
+    already expects that class, which the dot shorthand says.
+  constructor_without_const: >-
+    A constructor only its library can call could be const, and a call of
+    it gives constants only, but it is not const.
+  public_representation_field: >-
+    The representation field of a public extension type is public, so any
+    code can take the wrapped value out.
+  private_exception: >-
+    A private exception class is created and never caught by its type in
+    its library, so outside code cannot catch it by its type.
+  change_before_empty_set_state: >-
+    A field of the state is changed right before a setState whose callback
+    is empty, so the call does not say what changed.
+  second_public_widget: >-
+    A file declares a public widget after another one, which is hard to
+    find under the name of the file.
+  gap_boxes: >-
+    Boxes of one size stand between the children of a flex only to keep
+    them apart, which its spacing does.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -453,3 +492,16 @@ rules:
   getter_renames_representation: [renamed_representation]
   local_declared_outside_its_block: [declaration_far_from_use]
   mergeable_switch_cases: [repeated_case_body]
+  where_tested_for_emptiness: [filter_tested_for_emptiness]
+  typed_source_copied_with_from: [typed_copy_with_from]
+  spread_guarded_by_null_test: [null_guarded_spread]
+  pattern_only_tests_null: [null_only_pattern]
+  wildcard_type_matches_everything: [empty_wildcard_type]
+  enum_compared_in_if_chain: [enum_if_chain]
+  static_field_without_shorthand: [class_name_before_static_field]
+  constructor_could_be_const: [constructor_without_const]
+  public_representation_field: [public_representation_field]
+  private_exception_thrown: [private_exception]
+  state_changed_outside_set_state: [change_before_empty_set_state]
+  several_public_widgets_in_file: [second_public_widget]
+  gap_boxes_instead_of_spacing: [gap_boxes]

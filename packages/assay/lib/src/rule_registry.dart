@@ -24,6 +24,7 @@ import 'package:assay/src/rules/compare_to_for_equality.dart';
 import 'package:assay/src/rules/complete_error_without_stack_trace.dart';
 import 'package:assay/src/rules/constant_condition.dart';
 import 'package:assay/src/rules/constant_index_in_indexed_loop.dart';
+import 'package:assay/src/rules/constructor_could_be_const.dart';
 import 'package:assay/src/rules/contains_on_map_keys.dart';
 import 'package:assay/src/rules/continue_at_loop_end.dart';
 import 'package:assay/src/rules/copy_with_misses_field.dart';
@@ -39,11 +40,13 @@ import 'package:assay/src/rules/else_after_leaving_branch.dart';
 import 'package:assay/src/rules/empty_block.dart';
 import 'package:assay/src/rules/empty_enum_constant_arguments.dart';
 import 'package:assay/src/rules/empty_test_group.dart';
+import 'package:assay/src/rules/enum_compared_in_if_chain.dart';
 import 'package:assay/src/rules/enum_value_by_index.dart';
 import 'package:assay/src/rules/extends_object_written_out.dart';
 import 'package:assay/src/rules/flexible_outside_flex.dart';
 import 'package:assay/src/rules/foldable_negation.dart';
 import 'package:assay/src/rules/for_loop_updates_wrong_variable.dart';
+import 'package:assay/src/rules/gap_boxes_instead_of_spacing.dart';
 import 'package:assay/src/rules/gesture_detector_without_handler.dart';
 import 'package:assay/src/rules/getter_hides_super_field.dart';
 import 'package:assay/src/rules/getter_renames_representation.dart';
@@ -83,16 +86,23 @@ import 'package:assay/src/rules/one_element_collection_read_back.dart';
 import 'package:assay/src/rules/opacity_around_image.dart';
 import 'package:assay/src/rules/override_changes_default_value.dart';
 import 'package:assay/src/rules/overwritten_before_read.dart';
+import 'package:assay/src/rules/pattern_only_tests_null.dart';
+import 'package:assay/src/rules/private_exception_thrown.dart';
 import 'package:assay/src/rules/private_field_never_assigned.dart';
+import 'package:assay/src/rules/public_representation_field.dart';
 import 'package:assay/src/rules/record_inside_record.dart';
 import 'package:assay/src/rules/recursive_to_string.dart';
 import 'package:assay/src/rules/render_object_setter_without_equality_check.dart';
 import 'package:assay/src/rules/return_at_function_end.dart';
 import 'package:assay/src/rules/return_unawaited_in_try.dart';
 import 'package:assay/src/rules/setstate_after_await.dart';
+import 'package:assay/src/rules/several_public_widgets_in_file.dart';
 import 'package:assay/src/rules/shorthand_inside_shorthand.dart';
+import 'package:assay/src/rules/spread_guarded_by_null_test.dart';
 import 'package:assay/src/rules/spread_of_empty_collection.dart';
+import 'package:assay/src/rules/state_changed_outside_set_state.dart';
 import 'package:assay/src/rules/stateful_widget_without_state.dart';
+import 'package:assay/src/rules/static_field_without_shorthand.dart';
 import 'package:assay/src/rules/stringified_async_value.dart';
 import 'package:assay/src/rules/super_call_written_out.dart';
 import 'package:assay/src/rules/suppression_requires_justification.dart';
@@ -104,13 +114,16 @@ import 'package:assay/src/rules/thrown_object_without_to_string.dart';
 import 'package:assay/src/rules/top_level_shadows_inherited_member.dart';
 import 'package:assay/src/rules/type_filter_keeps_everything.dart';
 import 'package:assay/src/rules/type_parameter_shadows_type.dart';
+import 'package:assay/src/rules/typed_source_copied_with_from.dart';
 import 'package:assay/src/rules/unencodable_value_in_to_json.dart';
 import 'package:assay/src/rules/uneven_digit_groups.dart';
 import 'package:assay/src/rules/unreachable_extension_member.dart';
 import 'package:assay/src/rules/unused_type_parameter.dart';
 import 'package:assay/src/rules/update_render_object_misses_property.dart';
+import 'package:assay/src/rules/where_tested_for_emptiness.dart';
 import 'package:assay/src/rules/widget_access_in_state_constructor.dart';
 import 'package:assay/src/rules/widget_builds_itself.dart';
+import 'package:assay/src/rules/wildcard_type_matches_everything.dart';
 
 /// assay's rules: the one place that lists them.
 ///
@@ -194,6 +207,11 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   KeywordOnWildcard(),
   ContainsOnMapKeys(),
   InlinePragmaWithoutBody(),
+  WhereTestedForEmptiness(),
+  TypedSourceCopiedWithFrom(),
+  SpreadGuardedByNullTest(),
+  PatternOnlyTestsNull(),
+  WildcardTypeMatchesEverything(),
   AmbiguousIfNullGrouping(),
   CatchAllCaseOnClosedType(),
   UnusedTypeParameter(),
@@ -219,6 +237,11 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   GetterRenamesRepresentation(),
   LocalDeclaredOutsideItsBlock(),
   MergeableSwitchCases(),
+  EnumComparedInIfChain(),
+  StaticFieldWithoutShorthand(),
+  ConstructorCouldBeConst(),
+  PublicRepresentationField(),
+  PrivateExceptionThrown(),
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),
@@ -237,6 +260,9 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   OpacityAroundImage(),
   StatefulWidgetWithoutState(),
   RenderObjectSetterWithoutEqualityCheck(),
+  StateChangedOutsideSetState(),
+  SeveralPublicWidgetsInFile(),
+  GapBoxesInsteadOfSpacing(),
 ]);
 
 /// A list of rules in which a rule is found by its name.

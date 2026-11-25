@@ -39,7 +39,7 @@ class CounterState extends State {
 
   /// Waits, then counts.
   Future<void> load() async {
-    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(.zero);
     setState(() {
       _count += 1;
     });

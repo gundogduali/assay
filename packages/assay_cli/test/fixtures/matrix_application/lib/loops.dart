@@ -1,6 +1,8 @@
 import 'copies.dart';
 import 'flow.dart';
+import 'layout.dart';
 import 'needless.dart';
+import 'patterns.dart';
 import 'style.dart';
 
 /// The total of [items] up to [count], which never ends.
@@ -54,4 +56,6 @@ List<Object> get controlFlow => [
   classMembers,
   needlessCode,
   styleCode,
+  patternsCode,
+  layoutParts,
 ];

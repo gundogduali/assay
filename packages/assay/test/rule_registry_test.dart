@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 112 rules of assay, each with its tier, the kind of '
+    test('lists the 125 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -396,6 +396,36 @@ void main() {
             Preset.recommended,
           ),
           (
+            'where_tested_for_emptiness',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'typed_source_copied_with_from',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'spread_guarded_by_null_test',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'pattern_only_tests_null',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'wildcard_type_matches_everything',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
             'ambiguous_if_null_grouping',
             Tier.advisory,
             RuleScope.dart,
@@ -516,6 +546,36 @@ void main() {
             Preset.strict,
           ),
           (
+            'enum_compared_in_if_chain',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'static_field_without_shorthand',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'constructor_could_be_const',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'public_representation_field',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'private_exception_thrown',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
             'setstate_after_await',
             Tier.blocking,
             RuleScope.flutter,
@@ -623,20 +683,38 @@ void main() {
             RuleScope.flutter,
             Preset.strict,
           ),
+          (
+            'state_changed_outside_set_state',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.strict,
+          ),
+          (
+            'several_public_widgets_in_file',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.strict,
+          ),
+          (
+            'gap_boxes_instead_of_spacing',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.strict,
+          ),
         ],
       );
     });
 
-    test('holds 94 rules for any Dart code and 18 for code that uses '
-        'Flutter, 24 of them blocking and 88 advisory', () {
+    test('holds 104 rules for any Dart code and 21 for code that uses '
+        'Flutter, 24 of them blocking and 101 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(112));
-      expect(count((rule) => rule.scope == RuleScope.dart), 94);
-      expect(count((rule) => rule.scope == RuleScope.flutter), 18);
+      expect(ruleRegistry.rules, hasLength(125));
+      expect(count((rule) => rule.scope == RuleScope.dart), 104);
+      expect(count((rule) => rule.scope == RuleScope.flutter), 21);
       expect(count((rule) => rule.tier == Tier.blocking), 24);
-      expect(count((rule) => rule.tier == Tier.advisory), 88);
+      expect(count((rule) => rule.tier == Tier.advisory), 101);
     });
 
     test('gives a limit rule no limit of its own: each of the six has the '

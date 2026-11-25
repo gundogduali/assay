@@ -92,6 +92,11 @@ plugins:
       keyword_on_wildcard: true
       contains_on_map_keys: true
       inline_pragma_without_body: true
+      where_tested_for_emptiness: true
+      typed_source_copied_with_from: true
+      spread_guarded_by_null_test: true
+      pattern_only_tests_null: true
+      wildcard_type_matches_everything: true
       ambiguous_if_null_grouping: true
       catch_all_case_on_closed_type: true
       unused_type_parameter: true
@@ -117,6 +122,11 @@ plugins:
       getter_renames_representation: true
       local_declared_outside_its_block: true
       mergeable_switch_cases: true
+      enum_compared_in_if_chain: true
+      static_field_without_shorthand: true
+      constructor_could_be_const: true
+      public_representation_field: true
+      private_exception_thrown: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true
@@ -135,6 +145,9 @@ plugins:
       opacity_around_image: true
       stateful_widget_without_state: true
       render_object_setter_without_equality_check: true
+      state_changed_outside_set_state: true
+      several_public_widgets_in_file: true
+      gap_boxes_instead_of_spacing: true
 
 analyzer:
   language:

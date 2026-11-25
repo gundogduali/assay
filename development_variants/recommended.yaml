@@ -79,6 +79,11 @@ plugins:
       keyword_on_wildcard: true
       contains_on_map_keys: true
       inline_pragma_without_body: true
+      where_tested_for_emptiness: true
+      typed_source_copied_with_from: true
+      spread_guarded_by_null_test: true
+      pattern_only_tests_null: true
+      wildcard_type_matches_everything: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true

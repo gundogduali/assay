@@ -28,15 +28,18 @@ class Dot extends LeafRenderObjectWidget {
 }
 
 /// A label whose state holds nothing.
-class Label extends StatefulWidget {
+class _Label extends StatefulWidget {
   /// Creates the label.
-  const Label({super.key});
+  const _Label();
 
   @override
-  State<Label> createState() => _LabelState();
+  State<_Label> createState() => _LabelState();
 }
 
-class _LabelState extends State<Label> {
+class _LabelState extends State<_Label> {
   @override
   Widget build(BuildContext context) => Text('${RenderDot(color: 0).color}');
 }
+
+/// The label, for the application to name.
+Object get label => _Label.new;

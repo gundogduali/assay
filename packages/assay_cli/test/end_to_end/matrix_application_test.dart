@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 112 rules of assay, one
+/// The fixture has one violation of each of the 125 rules of assay, one
 /// result of each of the four cross-file checks and one of each of the three
 /// asset checks: every rule and check that the program has. The places of
 /// the violations are read off the fixture's source by hand.
@@ -51,7 +51,7 @@ const _ofCoreRules = [
 
 /// The violations of every rule, one of each, in the order of the files and
 /// of the places in each, which the strict preset reports, and the
-/// recommended preset but for the twenty-six rules that wait in strict. The
+/// recommended preset but for the thirty-four rules that wait in strict. The
 /// limits of the fixture's own options file and the limits of both presets
 /// put the same functions over them.
 const _ofEveryRule = [
@@ -90,15 +90,17 @@ const _ofEveryRule = [
   'nullable_to_string lib/futures.dart:56:45',
   'nested_future lib/futures.dart:59:23',
   'async_callback_to_void_parameter lib/futures.dart:62:47',
+  'state_changed_outside_set_state lib/layout.dart:15:5',
+  'gap_boxes_instead_of_spacing lib/layout.dart:19:41',
   'max_parameters lib/limits.dart:2:8',
   'max_nesting_depth lib/limits.dart:13:5',
   'max_cyclomatic_complexity lib/limits.dart:30:6',
   'max_file_length lib/long_function.dart:1:1',
   'max_function_length lib/long_function.dart:2:8',
-  'for_loop_updates_wrong_variable lib/loops.dart:10:38',
-  'loop_exits_on_first_pass lib/loops.dart:20:5',
-  'loop_over_known_empty lib/loops.dart:28:5',
-  'constant_index_in_indexed_loop lib/loops.dart:38:14',
+  'for_loop_updates_wrong_variable lib/loops.dart:12:38',
+  'loop_exits_on_first_pass lib/loops.dart:22:5',
+  'loop_over_known_empty lib/loops.dart:30:5',
+  'constant_index_in_indexed_loop lib/loops.dart:40:14',
   'empty_enum_constant_arguments lib/needless.dart:2:17',
   'extends_object_written_out lib/needless.dart:5:13',
   'super_call_written_out lib/needless.dart:7:13',
@@ -113,12 +115,21 @@ const _ofEveryRule = [
   'return_at_function_end lib/needless.dart:37:3',
   'else_after_leaving_branch lib/needless.dart:44:5',
   'catch_only_rethrows lib/needless.dart:53:5',
+  'where_tested_for_emptiness lib/patterns.dart:5:35',
+  'typed_source_copied_with_from lib/patterns.dart:8:38',
+  'spread_guarded_by_null_test lib/patterns.dart:13:3',
+  'pattern_only_tests_null lib/patterns.dart:18:12',
+  'wildcard_type_matches_everything lib/patterns.dart:25:3',
+  'enum_compared_in_if_chain lib/patterns.dart:31:3',
+  'constructor_could_be_const lib/patterns.dart:40:3',
+  'private_exception_thrown lib/patterns.dart:46:7',
   'render_object_setter_without_equality_check lib/render.dart:12:7',
   'update_render_object_misses_property lib/render.dart:27:67',
   'stateful_widget_without_state lib/render.dart:31:7',
   'max_widget_nesting lib/screens.dart:9:47',
   'avoid_shrink_wrap_in_scrollables lib/screens.dart:37:18',
   'dispose_owned_resources lib/search.dart:13:9',
+  'static_field_without_shorthand lib/search.dart:17:32',
   'setstate_after_await lib/search.dart:18:5',
   'avoid_widget_returning_methods lib/search.dart:23:10',
   'no_side_effects_in_build lib/search.dart:27:18',
@@ -137,6 +148,7 @@ const _ofEveryRule = [
   'record_inside_record lib/tidy.dart:16:1',
   'named_positional_record_field lib/tidy.dart:19:6',
   'shorthand_inside_shorthand lib/tidy.dart:46:29',
+  'public_representation_field lib/tidy.dart:49:27',
   'getter_renames_representation lib/tidy.dart:51:11',
   'local_declared_outside_its_block lib/tidy.dart:56:9',
   'unencodable_value_in_to_json lib/types.dart:21:64',
@@ -158,6 +170,7 @@ const _ofEveryRule = [
   'gesture_detector_without_handler lib/widgets.dart:17:7',
   'text_field_without_value_channel lib/widgets.dart:18:7',
   'widget_builds_itself lib/widgets.dart:19:7',
+  'several_public_widgets_in_file lib/widgets.dart:25:7',
   'widget_access_in_state_constructor lib/widgets.dart:38:14',
   'listener_never_removed lib/widgets.dart:45:5',
   'lifecycle_super_call_order lib/widgets.dart:46:5',
@@ -169,7 +182,7 @@ const _ofEveryRule = [
   'empty_test_group test/app_tests.dart:26:3',
 ];
 
-/// The violations of the 32 rules that have a fix there under the
+/// The violations of the 37 rules that have a fix there under the
 /// recommended preset.
 const _fixable = [
   'duplicate_pattern_alternative lib/checks.dart:50:17',
@@ -192,6 +205,11 @@ const _fixable = [
   'local_variable_only_copied lib/needless.dart:34:9',
   'return_at_function_end lib/needless.dart:37:3',
   'catch_only_rethrows lib/needless.dart:53:5',
+  'where_tested_for_emptiness lib/patterns.dart:5:35',
+  'typed_source_copied_with_from lib/patterns.dart:8:38',
+  'spread_guarded_by_null_test lib/patterns.dart:13:3',
+  'pattern_only_tests_null lib/patterns.dart:18:12',
+  'wildcard_type_matches_everything lib/patterns.dart:25:3',
   'dispose_owned_resources lib/search.dart:13:9',
   'setstate_after_await lib/search.dart:18:5',
   'mixin_applied_again lib/style.dart:10:31',
@@ -225,7 +243,7 @@ const _ofEveryAssetCheck = [
 /// How many entries the baseline of the fixture has: one for each violation
 /// of a rule and one for each cross-file result. The recommended preset
 /// reports no SDK lint in the fixture.
-const _entriesOfTheFixture = 90;
+const _entriesOfTheFixture = 95;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -308,7 +326,7 @@ void main() {
     test('under each of the three presets, both hosts report the same '
         'violations of the rules of assay, by rule, file, line and '
         'column: under core one of each rule of core, under recommended one '
-        'of each rule but the twenty-six that wait in strict, and under strict '
+        'of each rule but the thirty-four that wait in strict, and under strict '
         'one of each rule; neither host warns of the options file or the '
         'pubspec, and both fail', () async {
       final project = await runs.setUpProject();
@@ -377,13 +395,13 @@ void main() {
       final judged = await runs.assay(project, ['gate', '--scope', 'project']);
 
       expect(before.exitCode, 1, reason: before.err);
-      expect(before.out, contains('\nx FAIL  24 blocking * 62 advisory * '));
+      expect(before.out, contains('\nx FAIL  24 blocking * 67 advisory * '));
       expect(adopting.exitCode, 0, reason: adopting.err);
       expect(adopted.entries, hasLength(_entriesOfTheFixture));
       expect(known.exitCode, 0, reason: known.err);
       expect(known.out, contains('\nok PASS  0 blocking * 0 advisory * '));
       expect(everything.exitCode, 1, reason: everything.err);
-      expect(everything.out, contains('\nx FAIL  24 blocking * 62 advisory'));
+      expect(everything.out, contains('\nx FAIL  24 blocking * 67 advisory'));
       expect(config.exitCode, 0, reason: config.err);
       expect(
         config.out,
@@ -396,7 +414,7 @@ void main() {
             '  Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok\n',
           ),
-          contains('Rules  [86 on * 0 off * 26 not in the rule map]\n'),
+          contains('Rules  [91 on * 0 off * 34 not in the rule map]\n'),
           contains(
             '  + max_file_length                              advisory\n'
             '      exclude: ["test/**","integration_test/**",'
@@ -539,7 +557,7 @@ void main() {
         measured.out,
         allOf(
           startsWith(
-            'assay metrics * recommended (development variant) * 23 files\n',
+            'assay metrics * recommended (development variant) * 25 files\n',
           ),
           contains('  ! 16  lib/limits.dart:30:6  isEarly\n'),
           contains('  ! 64  lib/long_function.dart:2:8  song\n'),
@@ -557,8 +575,8 @@ void main() {
       );
     });
 
-    test('`fix --dry-run` prints the edits of the 32 fixes and writes '
-        'nothing; `fix` repairs the one violation of each of the 32 '
+    test('`fix --dry-run` prints the edits of the 37 fixes and writes '
+        'nothing; `fix` repairs the one violation of each of the 37 '
         'rules that have a fix there, and both hosts then report every other '
         'violation and nothing that does not compile', () async {
       final project = await runs.setUpProject();
@@ -570,6 +588,7 @@ void main() {
           'lib/flow.dart',
           'lib/futures.dart',
           'lib/needless.dart',
+          'lib/patterns.dart',
           'lib/search.dart',
           'lib/style.dart',
           'lib/types.dart',
@@ -600,7 +619,7 @@ void main() {
           contains('  + 13:9  dispose_owned_resources: '),
           contains('  + 18:5  setstate_after_await: '),
           contains('  + 31:32  cast_to_extension_type: '),
-          contains('Would fix 32 violations in 11 files. Nothing was written.'),
+          contains('Would fix 37 violations in 12 files. Nothing was written.'),
         ),
       );
       expect(
@@ -639,9 +658,17 @@ void main() {
           contains('  + 33:54  contains_on_map_keys: '),
         ),
       );
+      expect(
+        dryRun.out,
+        allOf(
+          contains('  + 5:35   where_tested_for_emptiness: '),
+          contains('  + 13:3   spread_guarded_by_null_test: '),
+          contains('  + 25:3   wildcard_type_matches_everything: '),
+        ),
+      );
       expect(unchanged, before);
       expect(fixed.exitCode, 0, reason: fixed.err);
-      expect(fixed.out, contains('Fixed 32 violations in 11 files.'));
+      expect(fixed.out, contains('Fixed 37 violations in 12 files.'));
       expect(
         project.read('test/app_tests.dart'),
         contains('      expect(length, 0);\n    });'),
@@ -701,6 +728,16 @@ void main() {
           contains('into.addAll(<int>[...items]);'),
           contains('  int _ => 1,'),
           contains('=> prices.containsKey(name);'),
+        ),
+      );
+      expect(
+        project.read('lib/patterns.dart'),
+        allOf(
+          contains('=> sizes.any((size) => size > 1);'),
+          contains('=> List.of(sizes);'),
+          contains('  ...sizes,\n  ...?extra,\n];'),
+          contains('  if (name != null) return name.length;'),
+          contains('  int() => 1,\n  _ => 0,'),
         ),
       );
       expect(

@@ -44,14 +44,17 @@ void main() {
         'duplicate_test_assertion, call_method_written_out, one_element_collection_read_back, compare_to_for_equality, continue_at_loop_end, empty_enum_constant_arguments, extends_object_written_out, local_variable_only_copied, foldable_negation, return_at_function_end, super_call_written_out, cast_to_own_type, catch_only_rethrows, '
         'mixin_applied_again, spread_of_empty_collection, '
         'keyword_on_wildcard, contains_on_map_keys, '
-        'inline_pragma_without_body, '
+        'inline_pragma_without_body, where_tested_for_emptiness, '
+        'typed_source_copied_with_from, spread_guarded_by_null_test, '
+        'pattern_only_tests_null, wildcard_type_matches_everything, '
         'ambiguous_if_null_grouping, else_after_leaving_branch, '
         'inferable_type_arguments_written_out, '
-        'named_positional_record_field, '
-        'setstate_after_await, '
+        'named_positional_record_field, static_field_without_shorthand, '
+        'constructor_could_be_const, setstate_after_await, '
         'dispose_owned_resources, lifecycle_super_call_order, '
-        'gesture_detector_without_handler and '
-        'media_query_of_for_one_property, in the order of the registry, and '
+        'gesture_detector_without_handler, '
+        'media_query_of_for_one_property and gap_boxes_instead_of_spacing, '
+        'in the order of the registry, and '
         'a fix '
         'for no rule that has none', () {
       final registered = _RecordingRegistry();
@@ -88,15 +91,23 @@ void main() {
         'keyword_on_wildcard',
         'contains_on_map_keys',
         'inline_pragma_without_body',
+        'where_tested_for_emptiness',
+        'typed_source_copied_with_from',
+        'spread_guarded_by_null_test',
+        'pattern_only_tests_null',
+        'wildcard_type_matches_everything',
         'ambiguous_if_null_grouping',
         'else_after_leaving_branch',
         'inferable_type_arguments_written_out',
         'named_positional_record_field',
+        'static_field_without_shorthand',
+        'constructor_could_be_const',
         'setstate_after_await',
         'dispose_owned_resources',
         'lifecycle_super_call_order',
         'gesture_detector_without_handler',
         'media_query_of_for_one_property',
+        'gap_boxes_instead_of_spacing',
       ];
       expect(registered.fixesFor, withFix);
       final adapters = registered.switchedOnByOptions.whereType<RuleAdapter>();

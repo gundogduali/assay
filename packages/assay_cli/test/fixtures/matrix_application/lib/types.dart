@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 /// A length in meters.
-extension type Meters(int value) {}
+extension type Meters(int _value) {}
 
 /// The state of an order.
 enum Stage { open, paid, sent }
