@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
@@ -280,10 +281,12 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
         resultAgainstBaseline(),
         gateResultAgainstBaseline(ResultScope.project),
         gateResultAgainstBaseline(ResultScope.changed),
+        _failingConditions(compiles: true),
       ];
       final totals = RegExp(
         r' (\d+) blocking \* (\d+) advisory \* \d+ of \d+ files?'
-        r'(?: \* (\d+) in the baseline)?$',
+        r'(?: \* \d+ not judged)?(?: \* (\d+) in the baseline)?'
+        r'(?: \* (\d+) failed gate conditions?)?$',
       );
 
       for (final result in results) {
@@ -295,13 +298,56 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
             lines.where((line) => line.startsWith('::$command ')).length;
         int counted(int group) => int.parse(total[group] ?? '0');
 
-        expect(written('error'), counted(1));
+        expect(written('error'), counted(1) + counted(4));
         expect(written('notice'), counted(2) + counted(3));
         expect(
           lines.where((line) => line.contains(' (in the baseline)::')).length,
           counted(3),
         );
       }
+    });
+
+    test('writes an error for each gate condition that failed, with the '
+        'title gate condition and no file, before the compile errors and '
+        'the violations, and counts them in the closing line', () {
+      final lines = _lines(_failingConditions());
+
+      expect(lines, [
+        '::error title=gate condition::coverage on the new lines is '
+            '62.5%25, below the 80%25 the condition asks for: raise the '
+            'coverage of the new lines to 80%25 (3 more lines covered).',
+        '::error title=gate condition::coverage overall is 69.9%25, below '
+            'the 70%25 the condition asks for: raise the coverage of the '
+            'project to 70%25 (1 more line covered).',
+        '::error file=lib/broken.dart,line=3,col=15,'
+            "title=invalid_assignment::A value of type 'String' can't be "
+            "assigned to 'int'.",
+        '::error file=lib/a.dart,line=12,col=9,title=avoid_dynamic::'
+            'The type is dynamic.%0AName the type.',
+        'x FAIL  1 blocking * 0 advisory * 1 of 1 file * 1 not judged * '
+            '2 failed gate conditions',
+      ]);
+    });
+
+    test('writes nothing for a gate condition that passed or was not '
+        'judged', () {
+      final lines = _lines(
+        decideGate(
+          InputParts(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            conditions: [
+              conditionOn(ConditionTarget.overall, lines: (90, 100)),
+              notJudgedOn(
+                ConditionTarget.newLines,
+                'no coverage report was given (`--coverage`)',
+              ),
+            ],
+          ).input,
+        ).result,
+      );
+
+      expect(lines, ['ok PASS  0 blocking * 0 advisory * 0 of 1 file']);
     });
 
     test('writes a configuration error as an error on its options file, '
@@ -478,3 +524,28 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
     });
   });
 }
+
+/// A result of the gate on a change that fails on two gate conditions, a
+/// blocking violation and, unless [compiles] says otherwise, a changed file
+/// that does not compile.
+AssayResult _failingConditions({bool compiles = false}) => decideGate(
+  InputParts(
+    files: [judged('lib/a.dart'), if (!compiles) notJudged('lib/broken.dart')],
+    changedFiles: ['lib/a.dart', 'lib/broken.dart'],
+    compileErrors: [if (!compiles) compileErrorIn('lib/broken.dart')],
+    violations: [violationIn('lib/a.dart')],
+    conditions: [
+      conditionOn(
+        ConditionTarget.newLines,
+        status: ConditionStatus.failed,
+        lines: (10, 16),
+      ),
+      conditionOn(
+        ConditionTarget.overall,
+        least: 70,
+        status: ConditionStatus.failed,
+        lines: (699, 1000),
+      ),
+    ],
+  ).input,
+).result;

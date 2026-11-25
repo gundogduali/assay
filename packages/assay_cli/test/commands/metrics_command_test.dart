@@ -141,9 +141,9 @@ Function length                          [limit 40 * 1 over * 15 functions]
           run.err,
           contains(
             '`$command` does not write with the reporter `html`. Its '
-            'reporters are: console, json, sarif, gitlab, github. The '
-            'reporter `html` writes the metric report only: `assay metrics '
-            '--reporter html:<file>`.',
+            'reporters are: console, json, sarif, gitlab, github, markdown. '
+            'The reporter `html` writes the metric report only: `assay '
+            'metrics --reporter html:<file>`.',
           ),
         );
         expect(run.out, isEmpty);

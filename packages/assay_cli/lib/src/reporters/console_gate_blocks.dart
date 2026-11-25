@@ -159,7 +159,17 @@ final class ConsoleGateBlocks {
 
   /// The one line that says what to do about a judgement that fails, or
   /// `null` for one that passes.
-  List<String>? next(AssayResult result) {
+  List<String>? next(AssayResult result) => switch (nextOf(result)) {
+    null => null,
+    (:final what, :final command) => style.wrapped(
+      '$what, then run `$command` again.',
+      first: '  Next: ',
+    ),
+  };
+
+  /// What to do about [result], a judgement that fails, and the command
+  /// that judges again once it is done, or `null` for one that passes.
+  static ({String what, String command})? nextOf(AssayResult result) {
     final reasons = result.failedBecause;
     if (reasons.isEmpty) return null;
     final what = switch (reasons.contains(FailureReason.configurationError)) {
@@ -179,10 +189,7 @@ final class ConsoleGateBlocks {
       ...?result.gate?.run.sinceOptions.map(_asWord),
       if (report != null) '--coverage ${_asWord(report)}',
     ].join(' ');
-    return style.wrapped(
-      '$what, then run `$command` again.',
-      first: '  Next: ',
-    );
+    return (what: what, command: command);
   }
 
   /// What is to be done about the ways in which [result] fails under a

@@ -4,6 +4,7 @@ import 'package:assay_cli/src/reporters/github_reporter.dart';
 import 'package:assay_cli/src/reporters/gitlab_reporter.dart';
 import 'package:assay_cli/src/reporters/html_reporter.dart';
 import 'package:assay_cli/src/reporters/json_reporter.dart';
+import 'package:assay_cli/src/reporters/markdown_reporter.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/reporters/sarif_reporter.dart';
 
@@ -18,6 +19,7 @@ final Map<String, Reporter Function(ConsoleStyle style)> reporters = {
   'sarif': (style) => const SarifReporter(),
   'gitlab': (style) => const GitlabReporter(),
   'github': (style) => const GithubReporter(),
+  'markdown': (style) => const MarkdownReporter(),
   'html': (style) => HtmlReporter(),
 };
 
@@ -37,9 +39,17 @@ const defaultReporter = 'console';
 
 /// The reporters whose report is one document of a format. What reads such
 /// a report takes all it is given for that one document, so a stream holds
-/// one of them at most. The other reporters write lines, for a person or
-/// for the log of a workflow, and lines stand beside other lines.
-const Set<String> documentReporters = {'json', 'sarif', 'gitlab', 'html'};
+/// one of them at most: a Markdown document beside the console report
+/// would be read as one document with it. The other reporters write
+/// lines, for a person or for the log of a workflow, and lines stand
+/// beside other lines.
+const Set<String> documentReporters = {
+  'json',
+  'sarif',
+  'gitlab',
+  'markdown',
+  'html',
+};
 
 /// One value of the `--reporter` option: a reporter, and the file its report
 /// goes to.

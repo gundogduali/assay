@@ -1,8 +1,12 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/printable.dart';
+import 'package:assay_cli/src/reporters/console_conditions.dart';
+import 'package:assay_cli/src/reporters/console_coverage.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
+import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 
@@ -11,12 +15,18 @@ import 'package:assay_cli/src/result/result_violation.dart';
 /// them to its standard output.
 ///
 /// It writes one workflow command on one line for each configuration
-/// error, each compile error and each violation of the result, and closes
-/// with one line that is no command: the verdict and the totals, as the
-/// console reporter words them.
+/// error, each gate condition that failed, each compile error and each
+/// violation of the result, and closes with one line that is no command:
+/// the verdict and the totals, as the console reporter words them, and the
+/// number of the gate conditions that failed, where one did.
 ///
 /// - A configuration error is an `error` on its options file, with the
 ///   title `configuration error`.
+/// - A gate condition that failed is an `error` of no file, with the title
+///   `gate condition`: what it measured, its threshold and how far to raise
+///   what it measures. GitHub shows such an annotation on the run of the
+///   workflow. A condition that passed or was not judged fails nothing, and
+///   is not written.
 /// - A compile error is an `error` at its file, line and column, with its
 ///   code as the title. On a change the gate does not fail by a file that
 ///   is not a changed file: a compile error in such a file is a `notice`,
@@ -37,14 +47,15 @@ import 'package:assay_cli/src/result/result_violation.dart';
 ///
 /// An `error` is therefore what makes a judgement fail, and nothing else.
 /// The platform shows a limited number of annotations, so that comes
-/// first: the configuration errors, the compile errors that fail the
-/// judgement and the violations of blocking rules, then the compile errors
-/// that do not fail it, and then the violations of advisory rules. The
-/// format has no place for what the baseline says of a violation, so every
-/// violation is written, one the baseline knows after the others of its
-/// tier. A violation that a suppression hides is left out, and so is what
-/// only the gate finds besides: a new suppression, a configuration change
-/// and the growth of the baseline.
+/// first: the configuration errors, the gate conditions that failed, the
+/// compile errors that fail the judgement and the violations of blocking
+/// rules, then the compile errors that do not fail it, and then the
+/// violations of advisory rules. The format has no place for what the
+/// baseline says of a violation, so every violation is written, one the
+/// baseline knows after the others of its tier. A violation that a
+/// suppression hides is left out, and so is what only the gate finds
+/// besides: a new suppression, a configuration change and the growth of
+/// the baseline.
 ///
 /// A path is the one of the result: relative to the project root, with
 /// forward slashes. Every text is escaped as a workflow command requires,
@@ -64,6 +75,9 @@ final class GithubReporter implements Reporter {
 
   /// The title of the annotation of a configuration error.
   static const configurationErrorTitle = 'configuration error';
+
+  /// The title of the annotation of a gate condition that failed.
+  static const gateConditionTitle = 'gate condition';
 
   /// The command of what makes a judgement fail.
   static const _error = 'error';
@@ -85,15 +99,51 @@ final class GithubReporter implements Reporter {
           title: configurationErrorTitle,
           text: [?error.key, error.message].join(': '),
         ).command,
+      for (final condition in _failedConditions(result))
+        _Annotation(
+          _error,
+          title: gateConditionTitle,
+          text: _conditionText(condition),
+        ).command,
       ..._compileErrors(result, failing: true),
       ..._violations(result, Tier.blocking, known: false),
       ..._compileErrors(result, failing: false),
       ..._violations(result, Tier.blocking, known: true),
       for (final known in const [false, true])
         ..._violations(result, Tier.advisory, known: known),
-      const ConsoleReporter().verdict(result),
+      _closing(result),
     ];
     return '${lines.join('\n')}\n';
+  }
+
+  /// The line the report closes with: the verdict and the totals of
+  /// [result], as the console reporter words them, and how many gate
+  /// conditions failed, where one did, so that it counts every `error`.
+  static String _closing(AssayResult result) {
+    final failed = _failedConditions(result).length;
+    return [
+      const ConsoleReporter().verdict(result),
+      if (failed > 0) ConsoleStyle.count(failed, 'failed gate condition'),
+    ].join(ConsoleStyle.plain.separator);
+  }
+
+  /// The gate conditions of [result] that failed, in their order.
+  static List<ConditionOutcome> _failedConditions(AssayResult result) => [
+    for (final condition
+        in result.gate?.conditions ?? const <ConditionOutcome>[])
+      if (condition.status == ConditionStatus.failed) condition,
+  ];
+
+  /// What the annotation of [condition], one that failed, says: what it
+  /// measured, its threshold, and how far to raise what it measures.
+  static String _conditionText(ConditionOutcome condition) {
+    final measured = switch (condition.value) {
+      final value? => ' is ${CoverageBlock.percentText(value)}',
+      null => '',
+    };
+    return '${ConditionsBlock.nameOf(condition)}$measured, below the '
+        '${condition.least}% the condition asks for: '
+        '${ConditionsBlock.stepOf(condition)}.';
   }
 
   /// The commands of the compile errors of [result] in the files the
@@ -155,28 +205,32 @@ final class GithubReporter implements Reporter {
 /// An annotation of a file, as one workflow command writes it.
 final class _Annotation {
   /// Creates the annotation of the kind [kind] with [title] and [text], on
-  /// [file] and, when [range] is given, at the place where the range
-  /// starts.
+  /// [file] where it is given and, when [range] is given, at the place
+  /// where the range starts.
   const _Annotation(
     this.kind, {
-    required this.file,
     required this.title,
     required this.text,
+    this.file,
     this.range,
   });
 
   /// The name of the workflow command: what kind of annotation it is.
   final String kind;
-  final String file;
+
+  /// The file the annotation is on, or `null` for one of the run as a
+  /// whole.
+  final String? file;
   final String title;
   final String text;
   final ViolationRange? range;
 
   /// The workflow command, on one line.
   String get command {
+    final file = this.file;
     final range = this.range;
     final properties = [
-      'file=${_path(file)}',
+      if (file != null) 'file=${_path(file)}',
       if (range != null) ...[
         'line=${range.startLine}',
         'col=${range.startColumn}',

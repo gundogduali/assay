@@ -52,7 +52,11 @@ import 'package:assay_cli/src/version.dart';
 /// code, a backslash and a percent sign of a file name among them. A
 /// violation that a suppression hides is left out, and so is what
 /// only the gate finds besides: the format has no place for a new
-/// suppression, a configuration change or the growth of the baseline.
+/// suppression, a configuration change or the growth of the baseline. A
+/// gate condition is left out as well, one that failed among them: a
+/// result of the format is a finding at a place in the code, and a
+/// condition measures the project or a change as a whole. The console
+/// report, the GitHub reporter and the Markdown reporter name it.
 ///
 /// The document is JSON, and every character of a text that a terminal
 /// would act on is an escape of that format in it.

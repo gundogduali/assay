@@ -126,6 +126,7 @@ void main() {
       ),
       'the full report of the gate': const ConsoleReporter.fullReport(),
       'the GitHub reporter': const GithubReporter(),
+      'the Markdown reporter': const MarkdownReporter(),
       'the JSON reporter': const JsonReporter(),
       'the SARIF reporter': const SarifReporter(),
       'the GitLab reporter': const GitlabReporter(),

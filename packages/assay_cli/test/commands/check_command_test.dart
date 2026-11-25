@@ -543,7 +543,8 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
     });
 
     test('knows of every reporter whether its report is one document: one '
-        'that writes a JSON value is one, and so is refused beside '
+        'that writes a JSON value is one, and so is the Markdown report, '
+        'which starts with its heading, and each is refused beside '
         'another on standard output', () async {
       for (final name in judgementReporters) {
         final report = (await _check(
@@ -554,7 +555,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
         try {
           decoded = jsonDecode(report);
         } on FormatException {
-          decoded = null;
+          decoded = report.startsWith('## assay check: ') ? report : null;
         }
 
         expect(

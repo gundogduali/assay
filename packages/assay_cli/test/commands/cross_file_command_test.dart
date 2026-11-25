@@ -130,6 +130,19 @@ void main() {
       expect(run.out, contains('::notice file=lib/unused.dart,line=1,col=1,'));
     });
 
+    test('writes the Markdown report of check, with the checks that ran in '
+        'the place of the rules', () async {
+      final run = await _run(['cross-file', '--reporter', 'markdown'], project);
+
+      expect(run.exitCode, 0);
+      expect(run.out, startsWith('## assay cross-file: PASS\n'));
+      expect(run.out, contains(' - 4 checks - '));
+      expect(
+        run.out,
+        contains('| lib/unused.dart:1 | advisory | unused_files |'),
+      );
+    });
+
     test('is listed among the commands of the program', () async {
       final run = await _run(['--help'], project);
 

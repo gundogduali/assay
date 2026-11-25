@@ -40,7 +40,10 @@ import 'package:crypto/crypto.dart';
 /// violation that is in both is not new to it. A violation that a
 /// suppression hides is left out, and so is what only the gate finds: a new
 /// suppression, a configuration change and the growth of the baseline are
-/// no code quality violations.
+/// no code quality violations. Nor is a gate condition, one that failed
+/// among them: an entry is a finding at a line of a file, and a condition
+/// measures the project or a change as a whole. The console report and the
+/// Markdown reporter name it.
 final class GitlabReporter implements Reporter {
   /// Creates the reporter.
   const GitlabReporter();

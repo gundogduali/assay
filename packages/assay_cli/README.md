@@ -123,10 +123,10 @@ option and the directory `packages/assay_cli` of the checkout.
 
 `check`, `gate`, `metrics`, `cross-file` and `assets` take
 `--reporter <name>[:<file>]`, repeatable: `console` by default, and `json`,
-`sarif`, `gitlab`, `github`, or for `metrics` `json` and `html`. `check` and
-`gate` exit with 0 when they pass, 1 when they fail, 2 on a configuration or
-usage error and 3 when assay could not run. The `--help` of each command
-lists every option it has.
+`sarif`, `gitlab`, `github`, `markdown`, or for `metrics` `json` and
+`html`. `check` and `gate` exit with 0 when they pass, 1 when they fail, 2
+on a configuration or usage error and 3 when assay could not run. The
+`--help` of each command lists every option it has.
 
 ## The gate of a change
 
@@ -178,10 +178,13 @@ assay gate --reporter console --reporter github
 ```
 
 `--reporter github` writes workflow annotations of GitHub Actions,
-`--reporter sarif:<file>` a SARIF file for code scanning, and
-`--reporter gitlab:<file>` a code quality report of GitLab. A project that
-already has violations records them once, and
-commits `assay_baseline.json`:
+`--reporter sarif:<file>` a SARIF file for code scanning,
+`--reporter gitlab:<file>` a code quality report of GitLab, and
+`--reporter markdown:<file>` a summary in Markdown for the summary of a
+step or a comment on a pull request: the verdict, the counts, the gate
+conditions and the first 50 violations, in 60,000 characters at most. A
+project that already has violations records them once, and commits
+`assay_baseline.json`:
 
 ```sh
 assay baseline update --add
@@ -198,8 +201,6 @@ project's tests wrote and that it is given; assay runs no test:
 ```sh
 flutter test --coverage                     # writes coverage/lcov.info
 assay gate --coverage=coverage/lcov.info    # the whole project: min_overall
-BASE=$(git merge-base HEAD origin/main)     # where the branch left main
-assay gate --scope changed --base="$BASE" --coverage=coverage/lcov.info
 ```
 
 A failed condition fails the gate. One that cannot be judged fails nothing
@@ -208,6 +209,24 @@ the new lines the project judgement, which judges no change. Without
 `--coverage` every condition is listed as not judged, so the gate at the end
 of an agent's turn never fails on coverage. A file under `lib/` that no test
 loaded counts as not run.
+
+### A pull request
+
+A job for a pull request judges the change of its branch: the changed
+files against the commit where the branch left its target, and the
+condition on the new lines. The commit of the target itself would count
+every later commit of the target as part of the change. The checkout needs
+the history of both branches (`fetch-depth: 0` on GitHub Actions):
+
+```sh
+flutter test --coverage
+BASE=$(git merge-base HEAD "origin/$GITHUB_BASE_REF")   # on GitLab: $CI_MERGE_REQUEST_DIFF_BASE_SHA
+assay gate --scope changed --base="$BASE" --coverage=coverage/lcov.info --reporter=console --reporter=github --reporter=markdown:"$GITHUB_STEP_SUMMARY"
+```
+
+A report file is written whole, so `markdown:"$GITHUB_STEP_SUMMARY"` takes
+the place of what the same step wrote to its summary before; the step that
+runs the gate writes nothing else there.
 
 ## Suppressions
 

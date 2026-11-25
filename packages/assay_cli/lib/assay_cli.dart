@@ -75,6 +75,7 @@ export 'src/reporters/github_reporter.dart';
 export 'src/reporters/gitlab_reporter.dart';
 export 'src/reporters/html_reporter.dart';
 export 'src/reporters/json_reporter.dart';
+export 'src/reporters/markdown_reporter.dart';
 export 'src/reporters/report_target.dart';
 export 'src/reporters/reporter.dart';
 export 'src/reporters/sarif_reporter.dart';

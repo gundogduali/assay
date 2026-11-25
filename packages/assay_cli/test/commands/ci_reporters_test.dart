@@ -10,6 +10,8 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/gate_runs.dart';
+import '../support/listed_change.dart';
+import '../support/markdown_tables.dart';
 import '../support/sarif_structure.dart';
 import '../support/temporary_project.dart';
 
@@ -77,7 +79,31 @@ final _reporters = <String, void Function(String report)>{
     "use '??', '?.' or a null-check pattern.\n"
     'x FAIL  1 blocking * 0 advisory * 1 of 2 files\n',
   ),
+  'markdown': (report) {
+    expect(report, matches(RegExp(r'^## assay (check|gate): FAIL\n')));
+    expect(report, contains('| All | 1 | 0 |\n'));
+    expect(report, contains(_markdownRow));
+    _expectWholeTables(report);
+  },
 };
+
+/// The row of the violation of the project of [_project] in the Markdown
+/// report.
+const _markdownRow =
+    '| lib/violating.dart:1 | blocking | avoid_non_null_assertion | '
+    "The '!' operator throws at run time when the value is null. |\n";
+
+/// Checks that every row of each table of [report], a Markdown report, has
+/// as many cells as the heading of its table.
+void _expectWholeTables(String report) {
+  final tables = tablesOf(report);
+  expect(tables, isNotEmpty);
+  for (final table in tables) {
+    for (final row in table) {
+      expect(row, hasLength(table.first.length), reason: '$row');
+    }
+  }
+}
 
 void main() {
   for (final command in ['check', 'gate']) {
@@ -93,7 +119,7 @@ void main() {
         run.err,
         startsWith(
           'No reporter is named `teletype`. The reporters are: console, '
-          'json, sarif, gitlab, github.',
+          'json, sarif, gitlab, github, markdown.',
         ),
       );
     });
@@ -132,5 +158,53 @@ void main() {
         });
       });
     }
+
+    test('$command writes the Markdown report to the file the option names '
+        'beside the console report on standard output, which stays as it '
+        'is', () async {
+      final root = await _project();
+
+      final alone = await runProgram(root, [command]);
+      final beside = await runProgram(root, [
+        command,
+        '--reporter',
+        'console',
+        '--reporter',
+        'markdown:build/summary.md',
+      ]);
+
+      expect(beside.exitCode, 1);
+      expect(beside.out, alone.out);
+      _reporters['markdown']?.call(
+        File(p.join(root, 'build', 'summary.md')).readAsStringSync(),
+      );
+    });
   }
+
+  test('gate on a change writes the Markdown report of the changed files, '
+      'their violations apart from those of the whole project', () async {
+    final root = await _project();
+    await startChange(root);
+    File(p.join(root, 'lib', 'clean.dart')).writeAsStringSync(assertion);
+    touched(root, 'lib/clean.dart');
+
+    final run = await runProgram(root, [
+      'gate',
+      '--scope',
+      'changed',
+      ...changeOptions(root),
+      '--reporter',
+      'markdown',
+    ]);
+
+    expect(run.exitCode, 1);
+    expect(run.out, startsWith('## assay gate: FAIL\n'));
+    expect(run.out, contains('Scope: changed files - '));
+    expect(run.out, contains('| In the changed files | 1 | 0 |\n'));
+    expect(
+      run.out,
+      contains(_markdownRow.replaceFirst('violating.dart', 'clean.dart')),
+    );
+    _expectWholeTables(run.out);
+  });
 }

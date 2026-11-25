@@ -37,7 +37,7 @@ final class ConditionsBlock {
       ..._rows(),
       if (coverage != null)
         ...style.wrapped(
-          'Line coverage: ${_coverageLine(coverage)}',
+          'Line coverage: ${coverageLine(coverage)}',
           first: '  ',
           rest: '    ',
         ),
@@ -49,10 +49,12 @@ final class ConditionsBlock {
   /// coverage, and by how many more covered lines.
   static List<String> stepsOf(GateDetails gate) => [
     for (final condition in gate.conditions)
-      if (condition.status == ConditionStatus.failed) _stepOf(condition),
+      if (condition.status == ConditionStatus.failed) stepOf(condition),
   ];
 
-  static String _stepOf(ConditionOutcome condition) {
+  /// The step that a person takes about [condition], one that failed: how
+  /// far to raise what it measures, and by how many more covered lines.
+  static String stepOf(ConditionOutcome condition) {
     final of = switch (condition.on) {
       ConditionTarget.newLines => 'the new lines',
       ConditionTarget.overall => 'the project',
@@ -84,7 +86,7 @@ final class ConditionsBlock {
   /// it was not judged below it.
   List<String> _rows() {
     final conditions = gate.conditions;
-    final names = [for (final condition in conditions) _nameOf(condition)];
+    final names = [for (final condition in conditions) nameOf(condition)];
     final values = [
       for (final condition in conditions)
         switch (condition.value) {
@@ -110,7 +112,7 @@ final class ConditionsBlock {
   }
 
   /// What [condition] measures and counts, as `coverage on the new lines`.
-  static String _nameOf(ConditionOutcome condition) =>
+  static String nameOf(ConditionOutcome condition) =>
       ConsoleStyle.shown(switch (condition.on) {
         ConditionTarget.newLines => '${condition.metric} on the new lines',
         ConditionTarget.overall => '${condition.metric} overall',
@@ -124,7 +126,7 @@ final class ConditionsBlock {
 
   /// The line coverage by the report, and on a change that of the new
   /// lines.
-  static String _coverageLine(GateCoverage coverage) {
+  static String coverageLine(GateCoverage coverage) {
     String share(CoverageCount count) => switch (count.percent) {
       final percent? => ' (${CoverageBlock.percentText(percent)})',
       null => '',
