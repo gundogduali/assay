@@ -23,7 +23,7 @@ import 'package:assay_cli/src/version.dart';
 /// It writes the result unchanged, as indented JSON, with every character
 /// that a terminal would act on as an escape of the format: whatever reads
 /// the text as JSON reads the same result. The schema is described
-/// in `lib/schema/assay_result_2.schema.json`, and a test checks what this
+/// in `lib/schema/assay_result_3.schema.json`, and a test checks what this
 /// reporter writes against that description. A field may be added within a
 /// schema version; removing one, or changing what one means, takes a new
 /// version.
@@ -32,7 +32,7 @@ final class JsonReporter implements Reporter {
   const JsonReporter();
 
   /// The name and the version of the result schema the reporter writes.
-  static const schema = 'assay.result/2';
+  static const schema = 'assay.result/3';
 
   /// The name the reporter gives the tool.
   static const toolName = 'assay';

@@ -1,0 +1,10 @@
+assay gate: PASS - blocked: new coverage-ignore comments (3) - scope: changed files - 0 blocking, 0 advisory, 3 new coverage-ignore comments, 1 changed file
+Next: cover what each new coverage-ignore comment hides and delete the comment. The gate judges again when the turn ends.
+
+New coverage-ignore comments (3) - they block the turn end. Cover the code each one hides with a test and delete it; do not add coverage-ignore comments to pass a coverage condition. If the person asked for one, tell the person so and leave it
+lib/logging.dart
+  1 coverage:ignore-line
+  3 coverage:ignore-start
+  5 coverage:ignore-end
+
+Full report: .dart_tool/assay/reports/gate-changed.txt

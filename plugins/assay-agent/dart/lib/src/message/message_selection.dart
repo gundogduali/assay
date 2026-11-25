@@ -80,6 +80,16 @@ final class MessageSelection {
         return byLine != 0 ? byLine : a.column.compareTo(b.column);
       });
 
+  /// The new coverage-ignore comments, in the order of their files and in
+  /// source order in each.
+  List<NewCoverageIgnore> sortedCoverageIgnores() =>
+      result.newCoverageIgnores.toList()..sort((a, b) {
+        final byFile = a.file.compareTo(b.file);
+        if (byFile != 0) return byFile;
+        final byLine = a.line.compareTo(b.line);
+        return byLine != 0 ? byLine : a.column.compareTo(b.column);
+      });
+
   /// [violations] in the order of their files, and in source order in
   /// each.
   static List<ResultViolation> sortedViolations(

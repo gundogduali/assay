@@ -11,7 +11,7 @@ import '../support/results.dart';
 
 void main() {
   group('the JSON reporter', () {
-    test('writes a result as indented JSON in schema version 2, every field '
+    test('writes a result as indented JSON in schema version 3, every field '
         'in the order of the schema', () {
       final text = const JsonReporter().report(
         const ResultParts(
@@ -21,7 +21,7 @@ void main() {
 
       expect(text, '''
 {
-  "schema": "assay.result/2",
+  "schema": "assay.result/3",
   "tool": {
     "name": "assay",
     "version": "${_versionInPubspec()}"

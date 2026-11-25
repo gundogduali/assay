@@ -114,6 +114,33 @@ void main() {
       expect(news.configurationChanges.single.before, isTrue);
     });
 
+    test('holds the new coverage-ignore comments, with their count, and a '
+        'gate that fails by a condition of the gate', () {
+      final ignores = GateResult.of(_decoded('new_coverage_ignores'));
+      final condition = GateResult.of(
+        _with(
+          _decoded('new_coverage_ignores'),
+          ['failedBecause'],
+          ['gate_condition'],
+        ),
+      );
+
+      expect(
+        [
+          for (final added in ignores.newCoverageIgnores)
+            (added.file, added.line, added.column, added.kind),
+        ],
+        [
+          ('lib/logging.dart', 1, 39, CoverageIgnoreKind.line),
+          ('lib/logging.dart', 3, 1, CoverageIgnoreKind.start),
+          ('lib/logging.dart', 5, 1, CoverageIgnoreKind.end),
+        ],
+      );
+      expect(ignores.newCoverageIgnores.first.identity, hasLength(64));
+      expect(ignores.summary.newCoverageIgnores, 3);
+      expect(condition.failedBecause, [FailureReason.gateCondition]);
+    });
+
     test('lets a field be that it does not know, as a later release of the '
         'same schema may add one', () {
       final more = _with(
@@ -142,16 +169,17 @@ void main() {
       expect(GateResult.of(unknown).change?.files.first.sha256, isNull);
     });
 
-    test('is refused where it is of another schema', () {
+    test('is refused where it is of another schema, as one of the version '
+        'before, which holds no new coverage-ignore comment', () {
       final older = _with(_decoded('blocking_violations'), [
         'schema',
-      ], 'assay.result/1');
+      ], 'assay.result/2');
 
       expect(
         () => GateResult.of(older),
         _refusedWith(
-          'The result is of the schema `assay.result/1`; the agent plugin '
-          'reads `assay.result/2`.',
+          'The result is of the schema `assay.result/2`; the agent plugin '
+          'reads `assay.result/3`.',
         ),
       );
     });
@@ -174,6 +202,23 @@ void main() {
       expect(
         () => GateResult.of(_with(decoded, ['report'], _absent)),
         _refusedWith('`report` is missing.'),
+      );
+      expect(
+        () => GateResult.of(_with(decoded, ['newCoverageIgnores'], _absent)),
+        _refusedWith('`newCoverageIgnores` is missing.'),
+      );
+      expect(
+        () => GateResult.of(
+          _with(_decoded('new_coverage_ignores'), [
+            'newCoverageIgnores',
+            0,
+            'kind',
+          ], 'region'),
+        ),
+        _refusedWith(
+          '`newCoverageIgnores[0].kind` is `region`, which is none of '
+          '`line`, `start`, `end`, `file`.',
+        ),
       );
       expect(
         () => GateResult.of(

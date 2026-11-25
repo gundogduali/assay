@@ -1,0 +1,17 @@
+assay gate: FAIL - blocked: new suppressions (1), new coverage-ignore comments (1) - scope: changed files - 1 blocking, 0 advisory, 1 new suppression, 1 new coverage-ignore comment, 2 changed files
+Next: fix the blocking violations, fix what each new suppression hides and delete the suppression, and cover what each new coverage-ignore comment hides and delete the comment. The gate judges again when the turn ends.
+
+Blocking violations (1)
+lib/feature.dart
+  1:34 avoid_non_null_assertion: The '!' operator throws at run time when the value is null.
+    fix: Handle the null case: test for null, or use '??', '?.' or a null-check pattern.
+
+New suppressions (1) - they block the turn end, justified or not. Fix what each one hides and delete it; do not add suppressions to pass the gate. If the person asked for a suppression, tell the person so and leave it
+lib/clean.dart
+  4 ignore: assay/avoid_non_null_assertion - justified
+
+New coverage-ignore comments (1) - they block the turn end. Cover the code each one hides with a test and delete it; do not add coverage-ignore comments to pass a coverage condition. If the person asked for one, tell the person so and leave it
+lib/feature.dart
+  3 coverage:ignore-file
+
+Full report: .dart_tool/assay/reports/gate-changed.txt

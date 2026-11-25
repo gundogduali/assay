@@ -12,7 +12,7 @@ import 'package:path/path.dart' as p;
 import 'fixtures.dart';
 import 'json_values.dart';
 
-/// The description of result schema version 2 that `assay_cli` ships.
+/// The description of result schema version 3 that `assay_cli` ships.
 Map<String, Object?> readResultSchema() =>
     jsonDecode(
           File(
@@ -20,7 +20,7 @@ Map<String, Object?> readResultSchema() =>
               packageRoot(),
               'lib',
               'schema',
-              'assay_result_2.schema.json',
+              'assay_result_3.schema.json',
             ),
           ).readAsStringSync(),
         )
@@ -48,7 +48,9 @@ Map<String, String> describedFields(Map<String, Object?> schema) {
   return fields;
 }
 
-const _annotations = {r'$schema', 'title', 'description', r'$defs'};
+/// The keywords the check does not apply by themselves: those that say
+/// nothing of a document, and `then`, which `if` applies.
+const _notApplied = {r'$schema', 'title', 'description', r'$defs', 'then'};
 
 /// The check of one document against a description: what does not match is
 /// kept in [found], each mismatch as one line that starts with its place.
@@ -66,7 +68,7 @@ final class _Check {
   void check(Object? value, Map<String, Object?> schema, String place) {
     for (final MapEntry(key: keyword, value: argument) in schema.entries) {
       switch (keyword) {
-        case _ when _annotations.contains(keyword):
+        case _ when _notApplied.contains(keyword):
           break;
         case r'$ref':
           check(value, _resolve(argument, _root), place);
@@ -78,12 +80,29 @@ final class _Check {
           _items(value, argument, place);
         case 'additionalProperties':
           _noOtherProperties(value, argument, schema['properties'], place);
+        case 'if':
+          _conditional(value, argument, schema['then'], place);
         default:
           if (_mismatchOf(keyword, argument, value) case final mismatch?) {
             found.add('$place: $mismatch');
           }
       }
     }
+  }
+
+  /// Checks [value] against [then] where it matches [condition], as the
+  /// keywords `if` and `then` say: a mismatch of [condition] is no mismatch
+  /// of the document.
+  void _conditional(
+    Object? value,
+    Object? condition,
+    Object? then,
+    String place,
+  ) {
+    final matches = (_Check(
+      _root,
+    )..check(value, jsonObject(condition), place)).found.isEmpty;
+    if (matches && then != null) check(value, jsonObject(then), place);
   }
 
   void _required(Object? value, Object? names, String place) {

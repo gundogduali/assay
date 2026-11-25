@@ -1,0 +1,87 @@
+{
+  "schema": "assay.result/3",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "pass",
+  "failedBecause": [],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 1,
+    "filesNotJudged": 0,
+    "blocking": 0,
+    "advisory": 0,
+    "newSuppressions": 0,
+    "newCoverageIgnores": 3,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [
+    {
+      "path": "lib/logging.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": {
+    "from": "from git, compared with the commit 6e52be2c3c20 of the mark at `.dart_tool/assay/test-mark.json`",
+    "files": [
+      {
+        "path": "lib/logging.dart",
+        "sha256": "0372013e4f7a620f557996edc9028d066e8b16290b2f5e7f8463dcd700dd00b9"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [],
+  "newCoverageIgnores": [
+    {
+      "file": "lib/logging.dart",
+      "line": 1,
+      "column": 39,
+      "kind": "line",
+      "identity": "90da719da6e7fe4f43e2e9a8e83c5737c8701162e418075dfe022f63c7518990"
+    },
+    {
+      "file": "lib/logging.dart",
+      "line": 3,
+      "column": 1,
+      "kind": "start",
+      "identity": "dd928c225dd8df03b65fb039c6671f9a4a4f0b9928147f0d12cd6202dd320953"
+    },
+    {
+      "file": "lib/logging.dart",
+      "line": 5,
+      "column": 1,
+      "kind": "end",
+      "identity": "a140de8df6006a31bcda55af3595e29e4dd94e7b58a0f5aa194a08db004b0f6e"
+    }
+  ],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the commit 6e52be2c3c20 of the mark at `.dart_tool/assay/test-mark.json`. 1 changed file, 1 judged: the Dart files that the configuration does not exclude. The other files of the change: 1 that is no Dart file."
+  ],
+  "warnings": []
+}

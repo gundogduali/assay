@@ -76,6 +76,18 @@ const suppressionsBlock =
     'and delete it; do not add suppressions to pass the gate. If the '
     'person asked for a suppression, tell the person so and leave it';
 
+/// A Dart file whose one line a comment takes out of the line coverage, at
+/// 1:49.
+const coverageIgnored =
+    'int thrice(int value) => value + value + value; // coverage:ignore-line\n';
+
+/// What the heading of the part of the new coverage-ignore comments says
+/// after its count: they block the turn end of an agent session.
+const coverageIgnoresBlock =
+    'they block the turn end. Cover the code each one hides with a test and '
+    'delete it; do not add coverage-ignore comments to pass a coverage '
+    'condition. If the person asked for one, tell the person so and leave it';
+
 /// What a line of a message says of a violation that the baseline knows,
 /// in a changed file.
 const knownButBlocking =
@@ -187,6 +199,7 @@ void sessionsAlike(PluginRuns runs, {required bool inRepository}) {
   _blockAndFix(runs, inRepository: inRepository);
   _sameState(runs, inRepository: inRepository);
   _suppressions(runs, inRepository: inRepository);
+  _coverageIgnores(runs, inRepository: inRepository);
   _configurationChanges(runs, inRepository: inRepository);
   _baseline(runs, inRepository: inRepository);
   _seenLate(runs, inRepository: inRepository);
@@ -402,6 +415,62 @@ void _suppressions(PluginRuns runs, {required bool inRepository}) {
         ),
       ),
     );
+  });
+}
+
+void _coverageIgnores(PluginRuns runs, {required bool inRepository}) {
+  test('a new coverage-ignore comment blocks the turn end, although the '
+      'gate passes and judges no coverage at turn end; the next turn end in '
+      'the same state lets the agent stop and shows the person that the '
+      'gate still fails, and deleting the comment lets the agent stop '
+      'without a word', () async {
+    final project = await setUpHookedProject(runs, inRepository: inRepository);
+    final session = project.session('coverage-ignores');
+    const counts =
+        '0 blocking, 0 advisory, 1 new coverage-ignore comment, 1 changed '
+        'file';
+
+    await session.start();
+    await session.write('lib/feature.dart', coverageIgnored);
+    final blocked = await session.turnEnd();
+    final unchanged = await session.turnEnd(alreadyContinuing: true);
+    await session.edit(
+      'lib/feature.dart',
+      replace: ' // coverage:ignore-line',
+      by: '',
+    );
+    final deleted = await session.turnEnd();
+
+    expect(
+      blocked,
+      blocksWith(
+        allOf(
+          startsWith(
+            gateHead(
+              'PASS - blocked: new coverage-ignore comments (1)',
+              counts,
+            ),
+          ),
+          contains(
+            'Next: cover what each new coverage-ignore comment hides and '
+            'delete the comment. ',
+          ),
+          contains(
+            'New coverage-ignore comments (1) - $coverageIgnoresBlock\n'
+            'lib/feature.dart\n'
+            '  1 coverage:ignore-line\n',
+          ),
+        ),
+      ),
+    );
+    expect(
+      unchanged,
+      letsTheAgentStopAndShowsThePerson(
+        stillFailing(counts, session: 'coverage-ignores'),
+      ),
+    );
+    expect(project.read('lib/feature.dart'), isNot(contains('coverage:')));
+    expect(deleted, letsTheAgentStopWithoutAWord);
   });
 }
 

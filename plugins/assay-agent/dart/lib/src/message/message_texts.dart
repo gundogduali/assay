@@ -20,6 +20,13 @@ const suppressionsBlockNote =
     'and delete it; do not add suppressions to pass the gate. If the '
     'person asked for a suppression, tell the person so and leave it';
 
+/// What the part of the new coverage-ignore comments says after its count
+/// where they block the turn end of an agent session.
+const coverageIgnoresBlockNote =
+    'they block the turn end. Cover the code each one hides with a test and '
+    'delete it; do not add coverage-ignore comments to pass a coverage '
+    'condition. If the person asked for one, tell the person so and leave it';
+
 /// What is said of a violation that a fix removes.
 const fixAvailable = 'fix available';
 
@@ -28,6 +35,11 @@ const fixAvailable = 'fix available';
 const projectJudgementClosing =
     'Files that no turn touched are judged only here, in the project '
     'judgement: the gate at turn end judges the changed files.';
+
+/// [count] of what [one] names, as `1 file` or `3 files`; [many] is the
+/// plural where it is not [one] with an s.
+String countOf(int count, String one, [String? many]) =>
+    count == 1 ? '1 $one' : '$count ${many ?? '${one}s'}';
 
 /// [suppression] in one line: the line it is on, its form, the codes it
 /// names and whether it has a justification.
@@ -41,6 +53,11 @@ String suppressionText(NewSuppression suppression) {
     '${suppression.line} $form: ${suppression.codes.join(', ')} - $justified',
   );
 }
+
+/// [comment], a new coverage-ignore comment, in one line: the line it is
+/// on and its form.
+String coverageIgnoreText(NewCoverageIgnore comment) =>
+    printable('${comment.line} coverage:ignore-${comment.kind.key}');
 
 /// [change] in one line: its key, and its value before and after.
 String configurationChangeText(ConfigurationChange change) => printable(

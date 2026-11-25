@@ -34,7 +34,8 @@ void main() {
     );
   });
 
-  test('names the setting of the manifest and how assay is found', () {
+  test('names the setting of the manifest, how assay is found and the '
+      'result schema it reads', () {
     final manifest = _json(pluginRoot(), '.claude-plugin/plugin.json');
     final settings = manifest['userConfig'] as Map<String, Object?>? ?? {};
 
@@ -42,6 +43,7 @@ void main() {
       expect(readme, contains('`$setting`'));
     }
     expect(readme, contains('assay version --json'));
+    expect(readme, contains('`${GateResult.schema}`'));
   });
 
   test('names the hooks it has, where it keeps its state and how long', () {

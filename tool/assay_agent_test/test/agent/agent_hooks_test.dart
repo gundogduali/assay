@@ -201,8 +201,8 @@ void main() {
         check: (_) async {
           checks++;
           return const UnusableAssay(
-            'assay 9.0.0 writes the result schemas `assay.result/3`, and '
-            'the agent plugin reads `assay.result/2`.',
+            'assay 0.1.0-dev writes the result schemas `assay.result/2`, '
+            'and the agent plugin reads `assay.result/3`.',
           );
         },
         marker: marker,
@@ -217,7 +217,7 @@ void main() {
       expect(marker.calls, isEmpty);
       expect(jsonDecode(first.answer.out), {
         'systemMessage': allOf(
-          startsWith('assay gate: COULD NOT RUN - assay 9.0.0 writes'),
+          startsWith('assay gate: COULD NOT RUN - assay 0.1.0-dev writes'),
           contains('install a version of assay that writes it'),
         ),
       });

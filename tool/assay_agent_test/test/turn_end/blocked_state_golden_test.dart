@@ -7,7 +7,11 @@
 /// turn-end hook of the same gate stored in its per-session store when it
 /// blocked in that state (`.digest.txt`). They were written by the gate of
 /// `assay_cli` before the turn end moved into the plugin, each in a
-/// throwaway repository of its own.
+/// throwaway repository of its own, but `new_coverage_ignore`: its result
+/// was written by the gate of `assay_cli` later, in the same way, and its
+/// digest by the plugin, in the form of the others, for a state whose
+/// change holds a new coverage-ignore comment, which blocks where the gate
+/// passes.
 library;
 
 import 'dart:io';
@@ -22,6 +26,7 @@ const _states = [
   'compile_error_and_deleted',
   'configuration_error',
   'unjustified_suppression',
+  'new_coverage_ignore',
 ];
 
 String _golden(String name) => File(

@@ -10,20 +10,23 @@ import '../support/metric_reports.dart';
 import '../support/results.dart';
 import '../support/violations.dart';
 
-/// The fields of result schema version 2: those of version 1, as the spec
-/// gave them, and those added for a caller that composes what to say of a
-/// result of the gate by itself. Each is given by
-/// its place, with its type or its allowed values. See [describedFields] for
-/// the notation.
+/// The fields of result schema version 3: those of version 2, with the
+/// way in which a judgement fails by a condition of the gate among the
+/// values of `failedBecause`. Version 2 held those of version 1, as the
+/// spec gave them, those added for a caller that composes what to say of a
+/// result of the gate by itself, and the line coverage and the new
+/// coverage-ignore comments. Each is given by its place, with its type or
+/// its allowed values. See [describedFields] for the notation; a field that
+/// only a result of the gate has is optional in it, as every other result
+/// leaves it out, and [_requiredOfAResultOfTheGate] names those that a
+/// result of the gate may not leave out.
 ///
 /// This table is frozen. A field may be added to the description of the
 /// schema, and then to this table. No entry of this table is removed or
 /// changed: that takes a new schema version, with a description and a table
-/// of its own. The one removal within the version, before any release, was
-/// that of the message of the gate, which a caller composes by itself from
-/// the other fields.
-const Map<String, String> _fieldsOfVersion2 = {
-  'schema': '="assay.result/2"',
+/// of its own.
+const Map<String, String> _fieldsOfVersion3 = {
+  'schema': '="assay.result/3"',
   'tool': 'object',
   'tool.name': '="assay"',
   'tool.version': 'string',
@@ -33,7 +36,7 @@ const Map<String, String> _fieldsOfVersion2 = {
   'failedBecause': 'array',
   'failedBecause[]':
       'blocking_violation | compile_error | baseline_growth | '
-      'configuration_error',
+      'configuration_error | gate_condition',
   'config': 'object',
   'config.optionsFile': 'string',
   'config.preset': 'core | recommended | strict | null',
@@ -172,9 +175,39 @@ const Map<String, String> _fieldsOfVersion2 = {
   'metrics.files[].functions[].parameterCount.limit': 'integer | null >= 0',
   'metrics.files[].functions[].parameterCount.overLimit': 'boolean',
   'metrics.files[].functions[].parameterCount.suppressed': 'boolean',
+  'metrics.coverage': 'optional object',
+  'metrics.coverage.report': 'string',
+  'metrics.coverage.files': 'array',
+  'metrics.coverage.files[].path': 'string',
+  'metrics.coverage.files[].coverableLines': 'integer >= 0',
+  'metrics.coverage.files[].coveredLines': 'integer >= 0',
+  'metrics.coverage.files[].ignoredLines': 'integer >= 0',
+  'metrics.coverage.files[].inReport': 'boolean',
+  'metrics.coverage.files[].stale': 'boolean',
+  'metrics.coverage.total': 'object',
+  'metrics.coverage.total.coverableLines': 'integer >= 0',
+  'metrics.coverage.total.coveredLines': 'integer >= 0',
+  'metrics.coverage.total.percent': 'number | null >= 0 <= 100',
+  'metrics.coverage.notInReport': 'integer >= 0',
+  'metrics.coverage.leftOut': 'integer >= 0',
+  'metrics.coverage.outsideProject': 'integer >= 0',
 };
 
-/// The fields of version 2 that only a result of the gate has, beside the
+/// The fields that a result of the gate may not leave out: every field
+/// that only a result of the gate has, which the description requires of a
+/// document whose `command` is `gate`. Frozen as [_fieldsOfVersion3] is.
+const _requiredOfAResultOfTheGate = [
+  'report',
+  'change',
+  'newSuppressions',
+  'newCoverageIgnores',
+  'baselineGrowth',
+  'crossFilePass',
+  'notes',
+  'warnings',
+];
+
+/// The fields of version 3 that only a result of the gate has, beside the
 /// report.
 const Map<String, String> _gateFields = {
   'change': 'optional object | null',
@@ -228,16 +261,16 @@ void main() {
 
   group('the description of the result schema', () {
     test('is of the version the JSON reporter writes', () {
-      expect(JsonReporter.schema, 'assay.result/2');
+      expect(JsonReporter.schema, 'assay.result/3');
       expect(schema['title'], JsonReporter.schema);
     });
 
-    test('has every field of schema version 2, each with the type or the '
+    test('has every field of schema version 3, each with the type or the '
         'values it had when the version was fixed', () {
       final described = describedFields(schema);
 
       for (final MapEntry(key: field, value: said)
-          in _fieldsOfVersion2.entries) {
+          in _fieldsOfVersion3.entries) {
         expect(
           described[field],
           said,
@@ -250,7 +283,7 @@ void main() {
     });
   });
 
-  group('the comparison with the fields of schema version 2', () {
+  group('the comparison with the fields of schema version 3', () {
     Map<String, Object?> copyOfSchema() =>
         jsonDecode(jsonEncode(schema)) as Map<String, Object?>;
 
@@ -292,7 +325,7 @@ void main() {
 
       expect(
         describedFields(changed)['violations[].tier'],
-        isNot(_fieldsOfVersion2['violations[].tier']),
+        isNot(_fieldsOfVersion3['violations[].tier']),
       );
     });
   });
@@ -355,11 +388,11 @@ void main() {
       }
     });
 
-    test('holds every field of the baseline of schema version 2 when a '
+    test('holds every field of the baseline of schema version 3 when a '
         'baseline was consulted', () {
       final written = _placesIn(_written(resultAgainstBaseline())).toSet();
       final owed = {
-        for (final field in _fieldsOfVersion2.keys)
+        for (final field in _fieldsOfVersion3.keys)
           if (field.startsWith('baseline.')) field,
       };
 
@@ -367,15 +400,18 @@ void main() {
       expect(owed.difference(written), isEmpty);
     });
 
-    test('holds every field of the metric report of schema version 2 in a '
-        'result of the metric report', () {
-      final written = _placesIn(_written(metricReportResult())).toSet();
+    test('holds every field of the metric report of schema version 3 in a '
+        'result of the metric report with coverage', () {
+      final written = _placesIn(
+        _written(metricReportResult(coverage: cartCoverage())),
+      ).toSet();
       final owed = {
-        for (final field in _fieldsOfVersion2.keys)
+        for (final field in _fieldsOfVersion3.keys)
           if (field.startsWith('metrics.') && !field.endsWith('[]')) field,
       };
 
       expect(owed, contains('metrics.files[].functions[].nestingDepth.limit'));
+      expect(owed, contains('metrics.coverage.total.percent'));
       expect(owed.difference(written), isEmpty);
     });
 
@@ -390,7 +426,34 @@ void main() {
       expect(owed.difference(written), isEmpty);
     });
 
-    test('holds every field of schema version 2 that a document may not '
+    test('requires of a result of the gate every field that only a result '
+        'of the gate has, the new coverage-ignore comments among them, and '
+        'of no other result', () {
+      final ofGate = _written(_gateWithRun());
+      final ofProject = _written(
+        decideGate(
+          InputParts(
+            scope: ResultScope.project,
+            files: [judged('lib/a.dart')],
+          ).input,
+        ).result,
+      );
+      final ofCheck = _written(resultWithEverything());
+
+      for (final field in _requiredOfAResultOfTheGate) {
+        expect(
+          mismatches(_changed(ofGate, field, remove: true), schema),
+          ['\$: has no `$field`'],
+          reason: 'A result of the gate without `$field` matched.',
+        );
+        expect(ofProject, contains(field));
+        expect(ofCheck, isNot(contains(field)));
+      }
+      expect(ofProject['newCoverageIgnores'], isEmpty);
+      expect(mismatches(ofCheck, schema), isEmpty);
+    });
+
+    test('holds every field of schema version 3 that a document may not '
         'leave out, the fields of a configuration change in a result of the '
         'gate, which alone finds one', () {
       final written = {
@@ -405,7 +468,7 @@ void main() {
       };
       final owed = {
         for (final MapEntry(key: field, value: said)
-            in _fieldsOfVersion2.entries)
+            in _fieldsOfVersion3.entries)
           if (!said.startsWith('optional ') &&
               !_isUnderOptional(field) &&
               !field.endsWith('[]'))
@@ -422,10 +485,10 @@ void main() {
     final againstBaseline = _written(resultAgainstBaseline());
     final ofMetrics = _written(metricReportResult(coverage: cartCoverage()));
     final ofGate = _written(_gateWithRun());
-    // Every field of a result that has everything, and every field of the
+    // Every field of a result that has everything, every field of the
     // baseline and of the metric report, which a document may leave out
-    // as a whole, as may the metric report its coverage, and those of a
-    // new coverage-ignore comment of a result of the gate.
+    // as a whole, as may the metric report its coverage, and every field
+    // that only a result of the gate has, which it may not leave out.
     final fields = [
       for (final place in _placesIn(written)) (written, place),
       for (final place in _placesIn(againstBaseline))
@@ -434,7 +497,7 @@ void main() {
         if (place.startsWith('metrics.') && place != 'metrics.coverage')
           (ofMetrics, place),
       for (final place in _placesIn(ofGate))
-        if (place.startsWith('newCoverageIgnores[].')) (ofGate, place),
+        if (_isOfAResultOfTheGate(place)) (ofGate, place),
     ];
 
     test('checks the fields of the baseline as well', () {
@@ -480,7 +543,7 @@ void main() {
       Map<String, Object?> violationIn(Map<String, Object?> result) =>
           jsonObject(jsonList(result['violations']).first);
       final changes = <void Function(Map<String, Object?> result)>[
-        (result) => result['schema'] = 'assay.result/3',
+        (result) => result['schema'] = 'assay.result/2',
         (result) => result['verdict'] = 'passed',
         (result) => result['scope'] = 'everything',
         (result) => result['command'] = 'inspect',
@@ -503,6 +566,13 @@ void main() {
           reason: 'Change $index was not noticed.',
         );
       }
+    });
+
+    test('takes a judgement that fails by a condition of the gate', () {
+      final changed = _written(_gateWithRun());
+      jsonList(changed['failedBecause']).add('gate_condition');
+
+      expect(mismatches(changed, schema), isEmpty);
     });
 
     test('fails when a new coverage-ignore comment is of a kind the schema '
@@ -531,6 +601,32 @@ void main() {
           'https://assay.invalid/rules/avoid_dynamic';
 
       expect(mismatches(added, schema), isEmpty);
+    });
+
+    test('applies what `then` says only to a document that matches what '
+        '`if` says', () {
+      const conditional = <String, Object?>{
+        'if': {
+          'properties': {
+            'command': {'const': 'gate'},
+          },
+        },
+        'then': {
+          'required': ['report'],
+        },
+      };
+
+      expect(mismatches({'command': 'gate'}, conditional), [
+        r'$: has no `report`',
+      ]);
+      expect(mismatches({'command': 'check'}, conditional), isEmpty);
+      expect(
+        mismatches({
+          'command': 'gate',
+          'report': <String, Object?>{},
+        }, conditional),
+        isEmpty,
+      );
     });
 
     test('refuses a description with a keyword it does not check', () {
@@ -599,8 +695,17 @@ Iterable<String> _placesIn(Object? document, [String place = '']) sync* {
   }
 }
 
+/// Whether [place] is that of a field that only a result of the gate has,
+/// or inside one.
+bool _isOfAResultOfTheGate(String place) => _requiredOfAResultOfTheGate.any(
+  (field) =>
+      place == field ||
+      place.startsWith('$field.') ||
+      place.startsWith('$field[]'),
+);
+
 /// Whether [field] is inside a field that a document may leave out.
-bool _isUnderOptional(String field) => _fieldsOfVersion2.entries.any(
+bool _isUnderOptional(String field) => _fieldsOfVersion3.entries.any(
   (entry) =>
       entry.value.startsWith('optional ') &&
       field.startsWith(entry.key) &&

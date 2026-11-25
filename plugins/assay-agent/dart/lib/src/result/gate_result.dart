@@ -45,6 +45,10 @@ final class GateResult {
         for (final added in fields.objects('newSuppressions'))
           NewSuppression.read(added),
       ],
+      newCoverageIgnores = [
+        for (final added in fields.objects('newCoverageIgnores'))
+          NewCoverageIgnore.read(added),
+      ],
       baselineGrowth = [
         for (final entry in fields.object('baselineGrowth').objects('entries'))
           GrowthEntry.read(entry),
@@ -92,7 +96,7 @@ final class GateResult {
   }
 
   /// The name and the version of the result schema that is read.
-  static const schema = 'assay.result/2';
+  static const schema = 'assay.result/3';
 
   /// Whether the gate passes.
   final Verdict verdict;
@@ -132,6 +136,9 @@ final class GateResult {
 
   /// The suppressions the change added.
   final List<NewSuppression> newSuppressions;
+
+  /// The coverage-ignore comments the change added.
+  final List<NewCoverageIgnore> newCoverageIgnores;
 
   /// The entries the change added to the baseline.
   final List<GrowthEntry> baselineGrowth;

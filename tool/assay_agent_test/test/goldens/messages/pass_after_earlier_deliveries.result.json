@@ -1,5 +1,5 @@
 {
-  "schema": "assay.result/2",
+  "schema": "assay.result/3",
   "tool": {
     "name": "assay",
     "version": "0.1.0-dev"
@@ -21,6 +21,7 @@
     "blocking": 0,
     "advisory": 2,
     "newSuppressions": 1,
+    "newCoverageIgnores": 0,
     "inBaseline": 0,
     "crossFile": 0
   },
@@ -92,6 +93,7 @@
       "identity": "the suppression of assay/avoid_dynamic on line 20 of lib/a.dart"
     }
   ],
+  "newCoverageIgnores": [],
   "baselineGrowth": {
     "entries": [],
     "records": []

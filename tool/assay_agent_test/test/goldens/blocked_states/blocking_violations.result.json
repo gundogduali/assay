@@ -1,5 +1,5 @@
 {
-  "schema": "assay.result/2",
+  "schema": "assay.result/3",
   "tool": {
     "name": "assay",
     "version": "0.1.0-dev"
@@ -23,6 +23,7 @@
     "blocking": 3,
     "advisory": 3,
     "newSuppressions": 0,
+    "newCoverageIgnores": 0,
     "inBaseline": 0,
     "crossFile": 3
   },
@@ -184,6 +185,7 @@
     "separateRepositories": []
   },
   "newSuppressions": [],
+  "newCoverageIgnores": [],
   "baselineGrowth": {
     "entries": [],
     "records": []

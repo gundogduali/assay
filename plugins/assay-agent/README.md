@@ -30,11 +30,21 @@ The plugin has three hooks:
   - The change adds a suppression, justified or not: the turn is blocked as
     well, and the agent is told to fix what the suppression hides and to
     delete it, or to tell the person where the person asked for it.
+  - The change adds a coverage-ignore comment (`// coverage:ignore-line`,
+    `-start`, `-end` or `-file`): the turn is blocked as well, although the
+    gate judges no coverage at turn end, and the agent is told to cover
+    what the comment hides with a test and to delete it, or to tell the
+    person where the person asked for it.
   - The gate passes with something new (advisory violations, configuration
     changes, dead code the change left behind in other files): it is
     handed to the agent once in the session, and the turn ends.
   - The agent stops again without changing anything since it was blocked:
-    it is let go, and the person is told that the gate still fails.
+    it is let go, and the person is told that the gate still fails. This
+    holds for a block on a suppression or a coverage-ignore comment too, so
+    one that the person wants stays at the cost of one round.
+
+The gate itself never fails on a suppression or a coverage-ignore comment:
+a run of `assay gate` in CI or by hand is not held by them.
 
 A result of the cross-file checks that stood when the session began is
 never handed over. The gate never fails on what the cross-file checks find.
@@ -73,6 +83,9 @@ The plugin judges a project that has adopted assay: a preset included in
   The plugin asks `assay version --json` once in a session. Where no
   `assay` is found, or one that does not write the result the plugin reads,
   the person is told once in the session. The agent is never held for it.
+  This version of the plugin reads the result schema `assay.result/3`, and
+  an `assay_cli` that writes an earlier one is such a program: update the
+  program and the plugin together.
 
 ## The setting `assay_command`
 

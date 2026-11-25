@@ -158,16 +158,6 @@ final class ConsoleGateBlocks {
   List<String>? next(AssayResult result) {
     final reasons = result.failedBecause;
     if (reasons.isEmpty) return null;
-    final toFix = [
-      if (reasons.contains(FailureReason.compileError)) 'the compile errors',
-      if (reasons.contains(FailureReason.blockingViolation))
-        'the blocking violations',
-    ];
-    final steps = [
-      if (toFix.isNotEmpty) 'fix ${toFix.join(' and ')}',
-      if (reasons.contains(FailureReason.baselineGrowth))
-        'remove the entries added to the baseline',
-    ];
     final what = switch (reasons.contains(FailureReason.configurationError)) {
       // Nothing was judged, so there is nothing else to name; and nothing in
       // a file of the project is wrong when its packages were not fetched.
@@ -176,7 +166,7 @@ final class ConsoleGateBlocks {
             'pub get` (the package `${Preset.package}`, which holds the '
             'presets, cannot be resolved)',
       true => 'correct the configuration errors',
-      false => steps.join(' and '),
+      false => _steps(reasons).join(' and '),
     };
     final command = [
       'assay ${result.command}',
@@ -187,6 +177,24 @@ final class ConsoleGateBlocks {
       '$what, then run `$command` again.',
       first: '  Next: ',
     );
+  }
+
+  /// What is to be done about [reasons], the ways in which a judgement
+  /// fails under a configuration that is not in error, in the order it is
+  /// done in.
+  static List<String> _steps(List<FailureReason> reasons) {
+    final toFix = [
+      if (reasons.contains(FailureReason.compileError)) 'the compile errors',
+      if (reasons.contains(FailureReason.blockingViolation))
+        'the blocking violations',
+    ];
+    return [
+      if (toFix.isNotEmpty) 'fix ${toFix.join(' and ')}',
+      if (reasons.contains(FailureReason.baselineGrowth))
+        'remove the entries added to the baseline',
+      if (reasons.contains(FailureReason.gateCondition))
+        'meet the gate conditions',
+    ];
   }
 
   /// [word], a word of a command, as a shell takes it as one word: in

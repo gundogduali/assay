@@ -348,7 +348,7 @@ void main() {
         'resultSchemas': [JsonReporter.schema],
         'markSchemas': ['${MarkFile.format}/${MarkFile.schema}'],
       });
-      expect(JsonReporter.schema, 'assay.result/2');
+      expect(JsonReporter.schema, 'assay.result/3');
       expect(plain.out, 'assay $assayVersion\n');
     });
   });

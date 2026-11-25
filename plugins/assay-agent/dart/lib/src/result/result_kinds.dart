@@ -45,7 +45,12 @@ enum FailureReason {
   baselineGrowth('baseline_growth'),
 
   /// The configuration is in error, so nothing is judged.
-  configurationError('configuration_error');
+  configurationError('configuration_error'),
+
+  /// A condition of the gate under `assay.gate` is not met, as a minimum of
+  /// the line coverage. The gate judges one only where it is asked to, as
+  /// in continuous integration, and never at turn end.
+  gateCondition('gate_condition');
 
   const FailureReason(this.key);
 
@@ -114,6 +119,27 @@ enum SuppressionScope {
   const SuppressionScope(this.key);
 
   /// The name of the scope in the result schema.
+  final String key;
+}
+
+/// What a coverage-ignore comment takes out of the line coverage: the word
+/// after `coverage:ignore-` in it.
+enum CoverageIgnoreKind {
+  /// The line it is on.
+  line('line'),
+
+  /// The lines from it to the comment that ends the region.
+  start('start'),
+
+  /// The end of a region that a `start` comment began.
+  end('end'),
+
+  /// The whole file.
+  file('file');
+
+  const CoverageIgnoreKind(this.key);
+
+  /// The name of the kind in the result schema.
   final String key;
 }
 

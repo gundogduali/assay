@@ -1,6 +1,6 @@
 {
   "name": "assay-agent",
-  "version": "0.1.0-dev.7",
+  "version": "0.1.0-dev.8",
   "description": "Runs the gate of assay on the Dart files a Claude Code session changed, at the end of each turn, and hands what it finds back to the agent.",
   "author": {
     "name": "gundogduali"

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "assay.result/2",
-  "description": "What one judgement of assay found: the result that the JSON reporter writes. Within schema version 2 a field may be added, so a reader accepts fields it does not know. Removing a field, or changing what a field means, takes a new schema version.",
+  "title": "assay.result/3",
+  "description": "What one judgement of assay found: the result that the JSON reporter writes. Schema version 3 is version 2 with one more way in which a judgement fails, `gate_condition`, and with every field that only a result of the gate has, the new coverage-ignore comments among them, required in every result of the gate. Within schema version 3 a field may be added, so a reader accepts fields it does not know. Removing a field, or changing what a field means, takes a new schema version.",
   "type": "object",
   "required": [
     "schema",
@@ -18,10 +18,27 @@
     "suppressions",
     "configurationChanges"
   ],
+  "if": {
+    "required": ["command"],
+    "properties": {"command": {"const": "gate"}}
+  },
+  "then": {
+    "description": "What a result of the gate always holds: the fields that only it has.",
+    "required": [
+      "report",
+      "change",
+      "newSuppressions",
+      "newCoverageIgnores",
+      "baselineGrowth",
+      "crossFilePass",
+      "notes",
+      "warnings"
+    ]
+  },
   "properties": {
     "schema": {
       "description": "The name and the version of this schema.",
-      "const": "assay.result/2"
+      "const": "assay.result/3"
     },
     "tool": {
       "description": "The tool that wrote the result.",
@@ -48,14 +65,15 @@
       "enum": ["pass", "fail"]
     },
     "failedBecause": {
-      "description": "The ways in which the judgement fails. Empty when it passes.",
+      "description": "The ways in which the judgement fails. Empty when it passes. `gate_condition`: a condition of the gate under `assay.gate` is not met; only the gate judges one.",
       "type": "array",
       "items": {
         "enum": [
           "blocking_violation",
           "compile_error",
           "baseline_growth",
-          "configuration_error"
+          "configuration_error",
+          "gate_condition"
         ]
       }
     },

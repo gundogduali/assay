@@ -16,6 +16,7 @@ const _failsOtherwise = 'blocked_states/compile_error_and_deleted.result.json';
 const _passesWithNews = 'answers/pass_with_news.result.json';
 const _passesWithSuppression = 'messages/pass_with_news.result.json';
 const _failsWithSuppressions = 'messages/new_suppressions.result.json';
+const _passesWithCoverageIgnores = 'messages/new_coverage_ignores.result.json';
 
 /// The result of [golden] with every new suppression in it as one without
 /// a justification, as a gate passes it in a project that asks for none.
@@ -28,6 +29,15 @@ String _unjustified(String golden) {
 }
 
 String _resultOf(String golden) => FakeGate.finished(golden).result ?? '';
+
+/// The result of [golden] without its new coverage-ignore comments, as the
+/// gate gives it once they are deleted.
+String _withoutCoverageIgnores(String golden) {
+  final result = jsonObject(jsonDecode(_resultOf(golden)));
+  result['newCoverageIgnores'] = <Object?>[];
+  jsonObject(result['summary'])['newCoverageIgnores'] = 0;
+  return jsonEncode(result);
+}
 
 final _started = DateTime.utc(2026, 11, 24, 9);
 
@@ -393,6 +403,85 @@ void main() {
     });
   });
 
+  group('the turn end where the change of the session holds a new '
+      'coverage-ignore comment', () {
+    test('blocks where the gate passes, with the comments and what to do '
+        'about them', () async {
+      final root = await _projectWithSession();
+      final gate = FakeGate.finding(_passesWithCoverageIgnores);
+
+      final answer = await _answered(_turnEnd(root, gate));
+
+      expect(answer.kind, TurnEndKind.block);
+      expect(
+        answer.toAgent,
+        allOf(
+          startsWith(
+            'assay gate: PASS - blocked: new coverage-ignore comments (3) - '
+            'scope: changed files - 0 blocking, 0 advisory, 3 new '
+            'coverage-ignore comments, 1 changed file\n',
+          ),
+          contains(
+            '\nNext: cover what each new coverage-ignore comment hides and '
+            'delete the comment. ',
+          ),
+          contains(
+            'lib/logging.dart\n'
+            '  1 coverage:ignore-line\n'
+            '  3 coverage:ignore-start\n'
+            '  5 coverage:ignore-end\n',
+          ),
+        ),
+      );
+      expect(answer.toPerson, isEmpty);
+      expect(
+        BlockedState.of(SessionStore(root).read(_session))?.digest,
+        BlockedState.blocking(
+          GateResult.parse(_resultOf(_passesWithCoverageIgnores)),
+        )?.digest,
+      );
+    });
+
+    test('releases the agent with the notice that the gate still fails, in '
+        'the state it was last blocked in, and the person is told', () async {
+      final root = await _projectWithSession();
+      final turnEnd = _turnEnd(
+        root,
+        FakeGate.finding(_passesWithCoverageIgnores),
+      );
+      await _answered(turnEnd);
+
+      final again = await _answered(turnEnd);
+
+      expect(again.kind, TurnEndKind.stillFailing);
+      expect(again.toAgent, isNull);
+      expect(again.toPerson, [
+        startsWith(
+          'assay gate: STILL FAILING - 0 blocking, 0 advisory, 3 new '
+          'coverage-ignore comments, 1 changed file\n',
+        ),
+      ]);
+    });
+
+    test('lets the agent stop once the comments are deleted, as the gate '
+        'passes without them', () async {
+      final root = await _projectWithSession();
+      final gate = FakeGate.finding(_passesWithCoverageIgnores);
+      final turnEnd = _turnEnd(root, gate);
+      await _answered(turnEnd);
+
+      gate.outcome = GateFinished(
+        exitCode: 0,
+        result: _withoutCoverageIgnores(_passesWithCoverageIgnores),
+      );
+      final deleted = await _answered(turnEnd);
+
+      expect(deleted.kind, TurnEndKind.silentPass);
+      expect(deleted.toAgent, isNull);
+      expect(BlockedState.of(SessionStore(root).read(_session)), isNull);
+    });
+  });
+
   group('the turn end where the gate could not run', () {
     Future<void> expectCouldNotRun(GateOutcome outcome, Matcher reason) async {
       final root = await _projectWithSession();
@@ -432,7 +521,7 @@ void main() {
 
     test('releases the agent where the result cannot be read', () async {
       await expectCouldNotRun(
-        const GateFinished(exitCode: 0, result: '{"schema": "assay.result/1"}'),
+        const GateFinished(exitCode: 0, result: '{"schema": "assay.result/2"}'),
         contains('cannot be read'),
       );
     });

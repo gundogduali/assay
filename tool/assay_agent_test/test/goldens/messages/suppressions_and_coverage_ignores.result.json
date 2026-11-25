@@ -1,0 +1,128 @@
+{
+  "schema": "assay.result/3",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "blocking_violation"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 2,
+    "filesNotJudged": 0,
+    "blocking": 1,
+    "advisory": 0,
+    "newSuppressions": 1,
+    "newCoverageIgnores": 1,
+    "inBaseline": 0,
+    "crossFile": 0
+  },
+  "files": [
+    {
+      "path": "lib/clean.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/feature.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "avoid_non_null_assertion",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/feature.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 34,
+        "endLine": 1,
+        "endColumn": 35
+      },
+      "message": "The '!' operator throws at run time when the value is null.",
+      "howToFix": "Handle the null case: test for null, or use '??', '?.' or a null-check pattern.",
+      "fingerprint": "5a8ead491449105e93398108909d874019ea851134a21da9e375c6f216a1a7c2",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [
+    {
+      "file": "lib/clean.dart",
+      "line": 4,
+      "scope": "line",
+      "codes": [
+        "assay/avoid_non_null_assertion"
+      ],
+      "justified": true,
+      "new": true
+    }
+  ],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": {
+    "from": "from git, compared with the commit cb81394d0382 of the mark at `.dart_tool/assay/test-mark.json`",
+    "files": [
+      {
+        "path": "lib/clean.dart",
+        "sha256": "6b8a48c7576f9fc5627bd614665d05b7ea8c7939f62cc4648d7d9dde38b9e9f1"
+      },
+      {
+        "path": "lib/feature.dart",
+        "sha256": "9df2c58eda0213e796c8b241fe8996219f20e5a6c0fad8518346eef757c25af5"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [
+    {
+      "file": "lib/clean.dart",
+      "line": 4,
+      "column": 1,
+      "scope": "line",
+      "codes": [
+        "assay/avoid_non_null_assertion"
+      ],
+      "justified": true,
+      "identity": "c82acfb80b65062a5916d94bc5edd34024ec3095094e25f6a085e4e4cbc81430"
+    }
+  ],
+  "newCoverageIgnores": [
+    {
+      "file": "lib/feature.dart",
+      "line": 3,
+      "column": 1,
+      "kind": "file",
+      "identity": "d8643c628482065c55c7963b43507424434453720c4073b358febc37d6f4b5de"
+    }
+  ],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the commit cb81394d0382 of the mark at `.dart_tool/assay/test-mark.json`. 2 changed files, 2 judged: the Dart files that the configuration does not exclude. The other files of the change: 1 that is no Dart file."
+  ],
+  "warnings": []
+}

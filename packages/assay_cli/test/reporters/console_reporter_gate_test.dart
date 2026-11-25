@@ -294,6 +294,39 @@ x FAIL  0 blocking * 0 advisory * 0 of 1 file
       );
     });
 
+    test('tells to meet the gate conditions when a condition alone fails '
+        'the gate', () {
+      final decided = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+        ).input,
+      ).result;
+      final gate = decided.gate ?? fail('No result of the gate.');
+      final text = const ConsoleReporter().report(
+        decided.withGate(
+          GateDetails(
+            failedBecause: const [FailureReason.gateCondition],
+            inBaseline: const [],
+            baselineGrowth: const [],
+            growthRecords: const [],
+            newSuppressions: const [],
+            newCoverageIgnores: const [],
+            configurationChanges: const [],
+            reportPath: gate.reportPath,
+          ),
+        ),
+      );
+
+      expect(
+        text,
+        endsWith('''
+x FAIL  0 blocking * 0 advisory * 0 of 1 file
+  Next: meet the gate conditions, then run `assay gate --scope changed` again.
+'''),
+      );
+    });
+
     test('says what the run removed from the baseline, in a line below '
         'the verdict, and prints no block on the baseline', () {
       final known = violationIn('lib/a.dart', line: 3);

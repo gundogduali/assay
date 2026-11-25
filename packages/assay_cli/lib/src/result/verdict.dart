@@ -20,7 +20,11 @@ enum FailureReason {
   baselineGrowth('baseline_growth'),
 
   /// The configuration is in error, so nothing is judged.
-  configurationError('configuration_error');
+  configurationError('configuration_error'),
+
+  /// A condition of the gate under `assay.gate` is not met. Only the gate
+  /// judges one.
+  gateCondition('gate_condition');
 
   const FailureReason(this.key);
 

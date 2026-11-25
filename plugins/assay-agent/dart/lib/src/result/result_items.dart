@@ -191,6 +191,32 @@ final class NewSuppression {
   final String identity;
 }
 
+/// A coverage-ignore comment that the change under judgement added: a
+/// comment that takes lines out of the line coverage, as the `coverage`
+/// package honours it.
+final class NewCoverageIgnore {
+  /// Reads the new coverage-ignore comment in [fields].
+  NewCoverageIgnore.read(JsonFields fields)
+    : file = fields.text('file'),
+      line = fields.whole('line'),
+      column = fields.whole('column'),
+      kind = fields.oneOf('kind', CoverageIgnoreKind.values, (it) => it.key),
+      identity = fields.text('identity');
+
+  /// The path of its file relative to the project root.
+  final String file;
+
+  /// The line and the column of the comment.
+  final int line;
+  final int column;
+
+  /// What it takes out of the line coverage.
+  final CoverageIgnoreKind kind;
+
+  /// What it is recognised by again after the code around it has moved.
+  final String identity;
+}
+
 /// An entry that the change added to the baseline.
 final class GrowthEntry {
   /// Reads the entry in [fields].
@@ -272,6 +298,7 @@ final class ResultSummary {
       blocking = fields.whole('blocking'),
       advisory = fields.whole('advisory'),
       newSuppressions = fields.whole('newSuppressions'),
+      newCoverageIgnores = fields.whole('newCoverageIgnores'),
       inBaseline = fields.whole('inBaseline'),
       crossFile = fields.whole('crossFile');
 
@@ -285,6 +312,9 @@ final class ResultSummary {
 
   /// How many suppressions the change added.
   final int newSuppressions;
+
+  /// How many coverage-ignore comments the change added.
+  final int newCoverageIgnores;
 
   /// How many violations the baseline holds.
   final int inBaseline;

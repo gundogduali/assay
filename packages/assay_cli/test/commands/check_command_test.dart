@@ -751,8 +751,8 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
     });
 
     test('writes a result that matches the description of schema version '
-        '1', () {
-      expect(result['schema'], 'assay.result/2');
+        '3', () {
+      expect(result['schema'], 'assay.result/3');
       expect(mismatches(result, readResultSchema()), isEmpty);
     });
 

@@ -1,0 +1,7 @@
+{
+  "deliver": true,
+  "deliveredAfter": [
+    "coverage_ignore:d8643c628482065c55c7963b43507424434453720c4073b358febc37d6f4b5de",
+    "suppression:c82acfb80b65062a5916d94bc5edd34024ec3095094e25f6a085e4e4cbc81430"
+  ]
+}

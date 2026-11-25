@@ -20,6 +20,14 @@
 /// `assay_cli` by intent: in the plugin a new suppression blocks the turn
 /// end of an agent session, justified or not, and the message says so.
 /// Their texts were written by the plugin from the same results.
+///
+/// The two states whose change holds a new coverage-ignore comment came
+/// after the message moved into the plugin: `new_coverage_ignores`, where
+/// the gate passes, and `suppressions_and_coverage_ignores`, where it fails
+/// and the change holds a new suppression too. Their results were written
+/// by the gate of `assay_cli` in a throwaway repository, with assay's own
+/// engine, and their messages by the plugin: a new coverage-ignore comment
+/// blocks the turn end as a new suppression does.
 library;
 
 import 'dart:convert';
@@ -45,6 +53,8 @@ const _states = [
   'pass_after_earlier_deliveries',
   'pass_with_nothing_new',
   'project_judgement',
+  'new_coverage_ignores',
+  'suppressions_and_coverage_ignores',
 ];
 
 String _golden(String name) => File(

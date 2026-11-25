@@ -1,5 +1,4 @@
-import 'dart:convert';
-
+import 'package:assay_agent/src/message/change_sections.dart';
 import 'package:assay_agent/src/message/delivered_record.dart';
 import 'package:assay_agent/src/message/message_sections.dart';
 import 'package:assay_agent/src/message/message_selection.dart';
@@ -39,8 +38,8 @@ final class GateMessage {
   final String counts;
 
   /// Whether the message is one that holds the agent: the gate fails, or
-  /// the change of the session holds a new suppression; see
-  /// [composeGateMessage].
+  /// the change of the session holds a new suppression or a new
+  /// coverage-ignore comment; see [composeGateMessage].
   final bool blocks;
 }
 
@@ -51,11 +50,12 @@ final class GateMessage {
 /// The message is plain text in a fixed order: a head line with the verdict,
 /// the scope and the counts, and below it what to do next; the compile
 /// errors of the files that are not judged; the blocking violations by
-/// file; baseline growth; the new suppressions and the configuration
-/// changes; the advisory violations; the whole-project results; and a foot
-/// line with the path of the full report. A part with nothing in it is left
-/// out. The message and the how-to-fix text of a rule are said once, with
-/// the first violation of the rule, and again only where they differ.
+/// file; baseline growth; the new suppressions, the new coverage-ignore
+/// comments and the configuration changes; the advisory violations; the
+/// whole-project results; and a foot line with the path of the full report.
+/// A part with nothing in it is left out. The message and the how-to-fix
+/// text of a rule are said once, with the first violation of the rule, and
+/// again only where they differ.
 ///
 /// The text is never longer than [GateMessage.budget]. The head and the
 /// foot are always there. The parts between them take the budget in their
@@ -64,18 +64,20 @@ final class GateMessage {
 ///
 /// A new suppression in the change under judgement at turn end blocks the
 /// turn end, whether or not it has a justification and whatever the
-/// options of the project say of justifications, and the message says so:
-/// its head line, after the verdict, says that the new suppressions block,
-/// what to do next is to fix what each hides and delete it, and the part of
-/// the new suppressions says so too, and that a suppression the person
-/// asked for is told to the person and left. The verdict of the gate stays
-/// what the gate said: a continuous integration run is not held by it.
+/// options of the project say of justifications, and so does a new
+/// coverage-ignore comment (see [ChangeSections]). The message says so:
+/// its head line, after the verdict, says which of them block and how
+/// many, what to do next is to fix what each suppression hides, or to
+/// cover what each comment hides with a test, and to delete it, and the
+/// part of each says so too, and that one the person asked for is told to
+/// the person and left. The verdict of the gate stays what the gate said:
+/// a continuous integration run is not held by them.
 ///
 /// A message that blocks says everything, whether or not it was delivered
 /// before. A gate that passes says only what [delivered] does not hold: the
-/// advisory violations, new suppressions, configuration changes and
-/// whole-project results that are new in the session. When there is none,
-/// the message is not to be handed over.
+/// advisory violations, new suppressions, new coverage-ignore comments,
+/// configuration changes and whole-project results that are new in the
+/// session. When there is none, the message is not to be handed over.
 ///
 /// What the message covered is recorded as delivered, also what it covered
 /// only by a count of what was left out: the count and the path of the full
@@ -92,6 +94,9 @@ final class _Composer {
   final DeliveredRecord delivered;
   final MessageSelection _selected;
 
+  /// What the message says of what the change added besides violations.
+  late final _change = ChangeSections(_selected);
+
   /// The messages and the how-to-fix texts already said, each with its
   /// rule.
   final Set<(String, String, String)> _said = {};
@@ -100,12 +105,8 @@ final class _Composer {
 
   bool get _passes => parts.failedBecause.isEmpty;
 
-  /// Whether the new suppressions block: they do in the change under
-  /// judgement at turn end, the change of an agent session.
-  bool get _suppressionsBlock => _atTurnEnd && parts.newSuppressions.isNotEmpty;
-
   /// Whether the message holds the agent.
-  bool get _blocks => !_passes || _suppressionsBlock;
+  bool get _blocks => !_passes || _change.blocks;
 
   ({GateMessage message, DeliveredRecord delivered}) compose() {
     final sections = [
@@ -155,15 +156,13 @@ final class _Composer {
   /// The length of what stands between two parts of the text.
   static const _blankLine = 2;
 
-  /// The first line: the verdict, that the new suppressions block where
-  /// they do, the scope and [counts].
+  /// The first line: the verdict, what the change added that blocks where
+  /// something does, the scope and [counts].
   String _headLine(String counts) {
     final verdict = _passes ? 'PASS' : 'FAIL';
-    final blocked = _suppressionsBlock
-        ? ' - blocked: new suppressions (${parts.newSuppressions.length})'
-        : '';
     final scope = _atTurnEnd ? 'changed files' : 'project';
-    return 'assay gate: $verdict$blocked - scope: $scope - $counts';
+    return 'assay gate: $verdict${_change.blockedBy} - scope: $scope - '
+        '$counts';
   }
 
   /// What was judged and what was found, each as a count, in one line.
@@ -171,21 +170,18 @@ final class _Composer {
     final errors = parts.configurationErrors.length;
     final notJudged = parts.files.where(_selected.failsWhenNotCompiling).length;
     final counts = errors > 0
-        ? [_count(errors, 'configuration error'), 'nothing is judged reliably']
+        ? [countOf(errors, 'configuration error'), 'nothing is judged reliably']
         : [
             '${_selected.blocking.length} blocking',
             '${_selected.advisory.length} advisory',
-            if (notJudged > 0) '${_count(notJudged, 'file')} not judged',
+            if (notJudged > 0) '${countOf(notJudged, 'file')} not judged',
             if (!_atTurnEnd && _inBaseline > 0) '$_inBaseline in the baseline',
             if (_atTurnEnd && parts.baselineGrowth.isNotEmpty)
-              '${_count(parts.baselineGrowth.length, 'baseline entry', 'baseline entries')} '
+              '${countOf(parts.baselineGrowth.length, 'baseline entry', 'baseline entries')} '
                   'added',
-            if (parts.newSuppressions.isNotEmpty)
-              _count(parts.newSuppressions.length, 'new suppression'),
-            if (parts.configurationChanges.isNotEmpty)
-              _count(parts.configurationChanges.length, 'configuration change'),
+            ..._change.counts,
             if (_selected.wholeProjectCount > 0)
-              _count(_selected.wholeProjectCount, 'whole-project result'),
+              countOf(_selected.wholeProjectCount, 'whole-project result'),
             _filesCount,
           ];
     return counts.join(', ');
@@ -198,8 +194,11 @@ final class _Composer {
   /// How many files the result holds: the changed files at turn end, every
   /// file in the project judgement.
   String get _filesCount => _atTurnEnd
-      ? _count(parts.files.where((file) => file.changed).length, 'changed file')
-      : _count(parts.files.length, 'file');
+      ? countOf(
+          parts.files.where((file) => file.changed).length,
+          'changed file',
+        )
+      : countOf(parts.files.length, 'file');
 
   /// The one statement of what to do next.
   String _next({required bool anythingNew}) {
@@ -241,8 +240,9 @@ final class _Composer {
       if (toFix.isNotEmpty) 'fix ${toFix.join(' and ')}',
       if (reasons.contains(FailureReason.baselineGrowth))
         'remove the entries added to the baseline',
-      if (_suppressionsBlock)
-        'fix what each new suppression hides and delete the suppression',
+      if (reasons.contains(FailureReason.gateCondition))
+        'meet the gate conditions',
+      ..._change.steps,
     ];
   }
 
@@ -252,8 +252,7 @@ final class _Composer {
     _compileErrors(),
     _blockingViolations(),
     if (_atTurnEnd) _baselineGrowth(),
-    _newSuppressions(),
-    _configurationChanges(),
+    ..._change.sections(),
     _advisoryViolations(),
     _wholeProject(),
   ];
@@ -274,7 +273,7 @@ final class _Composer {
     return MessageSection(
       'Compile errors',
       note:
-          '${_count(notJudged, 'file')} not judged; rules are applied to a '
+          '${countOf(notJudged, 'file')} not judged; rules are applied to a '
           'file once it compiles',
       items: [
         for (final error in MessageSelection.sortedErrors(
@@ -306,34 +305,6 @@ final class _Composer {
         'only a person adds entries to the baseline; remove them from '
         'the baseline file and fix the violations',
     items: _growthItems(),
-  );
-
-  MessageSection _newSuppressions() => MessageSection(
-    'New suppressions',
-    note: _suppressionsBlock ? suppressionsBlockNote : null,
-    deliverable: true,
-    items: [
-      for (final added in _selected.sortedSuppressions())
-        MessageItem.of(
-          ['  ${suppressionText(added)}'],
-          group: added.file,
-          key: 'suppression:${added.identity}',
-        ),
-    ],
-  );
-
-  MessageSection _configurationChanges() => MessageSection(
-    'Configuration changes',
-    deliverable: true,
-    items: [
-      for (final change in parts.configurationChanges)
-        MessageItem.of(
-          ['  ${configurationChangeText(change)}'],
-          key:
-              'configuration:${change.key}:${jsonEncode(change.before)}:'
-              '${jsonEncode(change.after)}',
-        ),
-    ],
   );
 
   MessageSection _advisoryViolations() => MessageSection(
@@ -389,8 +360,3 @@ final class _Composer {
 /// The package that holds the presets, which cannot be resolved where the
 /// packages of the project are not fetched.
 const _presetPackage = 'assay_lints';
-
-/// [count] of what [one] names, as `1 file` or `3 files`; [many] is the
-/// plural where it is not [one] with an s.
-String _count(int count, String one, [String? many]) =>
-    count == 1 ? '1 $one' : '$count ${many ?? '${one}s'}';

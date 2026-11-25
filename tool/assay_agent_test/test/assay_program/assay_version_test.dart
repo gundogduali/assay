@@ -28,7 +28,7 @@ void main() {
         'a program that writes the result schema the plugin reads', () async {
       final program = _program(
         r'echo "{\"version\":\"1.2.3\",\"args\":\"$*\",'
-        r'\"resultSchemas\":[\"assay.result/2\"],\"markSchemas\":[]}"',
+        r'\"resultSchemas\":[\"assay.result/3\"],\"markSchemas\":[]}"',
       );
 
       final check = await checkAssay([program, 'before']);
@@ -38,11 +38,12 @@ void main() {
       expect(check.command, [program, 'before']);
     });
 
-    test('does not take a program that writes other result schemas, and '
-        'says which it writes and which the plugin reads', () async {
+    test('does not take a program that writes other result schemas, as an '
+        'assay of the version before, and says which it writes and which '
+        'the plugin reads', () async {
       final program = _saying(
-        '{"version":"9.0.0","resultSchemas":["assay.result/3"],'
-        '"markSchemas":[]}',
+        '{"version":"0.1.0-dev","resultSchemas":["assay.result/2"],'
+        '"markSchemas":["assay-mark/2"]}',
       );
 
       final check = await checkAssay([program]);
@@ -52,8 +53,8 @@ void main() {
         isA<UnusableAssay>().having(
           (it) => it.reason,
           'reason',
-          'assay 9.0.0 writes the result schemas `assay.result/3`, and the '
-              'agent plugin reads `assay.result/2`.',
+          'assay 0.1.0-dev writes the result schemas `assay.result/2`, and '
+              'the agent plugin reads `assay.result/3`.',
         ),
       );
     });
@@ -74,7 +75,7 @@ void main() {
           'reason',
           allOf(
             contains('ended with exit code 64'),
-            contains('assay.result/2'),
+            contains('assay.result/3'),
           ),
         ),
       );
@@ -94,7 +95,7 @@ void main() {
       final program = _program(
         "echo 'Resolving dependencies...'\n"
         "echo 'No dependencies would change in `../workspace`.'\n"
-        'echo \'{"version":"1.2.3","resultSchemas":["assay.result/2"],'
+        'echo \'{"version":"1.2.3","resultSchemas":["assay.result/3"],'
         '"markSchemas":[]}\'',
       );
 
