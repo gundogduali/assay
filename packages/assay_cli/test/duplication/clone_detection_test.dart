@@ -11,6 +11,12 @@ import '../support/duplication_texts.dart';
 /// The thresholds of the detection by default.
 const _settings = CloneSettings(minTokens: 100, minLines: 10);
 
+/// The thresholds by default but the floor of distinct shapes, for the
+/// tests of how blocks are found in the texts of [statementsText] and
+/// [repeatedText]: their statements are all of one shape, which the floor
+/// leaves out.
+const _oneShape = CloneSettings(minTokens: 100, minLines: 10, minShapes: 0);
+
 /// The blocks found in the files [texts], each text by the name of its
 /// file, under [settings]: each block as the places of its copies, each
 /// place as `<name>:<first line>-<last line>`.
@@ -86,7 +92,7 @@ void main() {
         _blocksIn({
           'a': statementsText(30),
           'b': statementsText(30, renamed: 15),
-        }),
+        }, settings: _oneShape),
         [
           ['a:1-17', 'b:1-17'],
           ['a:17-32', 'b:17-32'],
@@ -103,7 +109,7 @@ void main() {
           'a': statementsText(30),
           'b': statementsText(30, name: 'g'),
           'c': statementsText(15, from: 8, name: 'h'),
-        }),
+        }, settings: _oneShape),
         [
           ['a:1-32', 'b:1-32'],
           ['a:10-24', 'b:10-24', 'c:2-16'],
@@ -115,14 +121,22 @@ void main() {
   group('code that repeats itself', () {
     test('at a shift of fewer tokens than the threshold is no block, so '
         'that no two copies overlap', () {
-      expect(_blocksIn({'a': repeatedText(times: 6, count: 7)}), isEmpty);
+      expect(
+        _blocksIn({'a': repeatedText(times: 6, count: 7)}, settings: _oneShape),
+        isEmpty,
+      );
     });
 
     test('three times in a row, each time longer than the threshold, is one '
         'block of three copies that do not overlap', () {
-      expect(_blocksIn({'a': repeatedText(times: 3, count: 15)}), [
-        ['a:2-16', 'a:17-31', 'a:32-46'],
-      ]);
+      expect(
+        _blocksIn({
+          'a': repeatedText(times: 3, count: 15),
+        }, settings: _oneShape),
+        [
+          ['a:2-16', 'a:17-31', 'a:32-46'],
+        ],
+      );
     });
   });
 
@@ -143,6 +157,7 @@ void main() {
         minTokens: 100,
         minLines: 10,
         minDistinct: 0,
+        minShapes: 0,
       );
       expect(
         _blocksIn({
@@ -151,6 +166,49 @@ void main() {
         }, settings: noFloor),
         anyElement(equals(['a:1-52', 'b:1-52'])),
         reason: 'without the floor',
+      );
+    });
+
+    test('in code that repeats one short pattern with other names, for it '
+        'holds fewer distinct shapes than the floor: a run of calls, and two '
+        'classes of the same fields with what copies a value field by '
+        'field', () {
+      final calls = {
+        'a': statementsText(30),
+        'b': statementsText(30, name: 'g'),
+      };
+      final values = {
+        'a': valueClassText('UserModel'),
+        'b': valueClassText('UserEntity'),
+      };
+      expect(_blocksIn(calls), isEmpty);
+      expect(_blocksIn(values), isEmpty);
+      expect(
+        _blocksIn(calls, settings: _oneShape),
+        isNotEmpty,
+        reason: 'without the floor',
+      );
+      expect(
+        _blocksIn(values, settings: _oneShape),
+        hasLength(greaterThanOrEqualTo(4)),
+        reason: 'without the floor',
+      );
+    });
+
+    test('in sections of generated code, whose tokens are left out', () {
+      expect(
+        _blocksIn({
+          'a': generatedSectionText(const CardText().text),
+          'b': generatedSectionText(const CardText(name: 'other').text),
+        }),
+        isEmpty,
+      );
+      expect(
+        _blocksIn({
+          'a': generatedSectionText(const CardText().text),
+          'b': const CardText(name: 'other').text,
+        }),
+        isEmpty,
       );
     });
 
@@ -175,7 +233,7 @@ void main() {
         _blocksIn({
           'a': statementsText(13),
           'b': statementsText(13, name: 'g'),
-        }),
+        }, settings: _oneShape),
         isEmpty,
       );
     });
@@ -193,12 +251,12 @@ void main() {
       };
       final reversed = Map.fromEntries(texts.entries.toList().reversed);
 
-      expect(_blocksIn(reversed), [
+      expect(_blocksIn(reversed, settings: _oneShape), [
         ['e:1-21', 'd:1-21'],
         ['c:2-16', 'b:10-24', 'a:10-24'],
         ['b:1-32', 'a:1-32'],
       ]);
-      expect(_blocksIn(texts), [
+      expect(_blocksIn(texts, settings: _oneShape), [
         ['a:1-32', 'b:1-32'],
         ['a:10-24', 'b:10-24', 'c:2-16'],
         ['d:1-21', 'e:1-21'],

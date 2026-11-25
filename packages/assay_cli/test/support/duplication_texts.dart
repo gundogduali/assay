@@ -173,3 +173,52 @@ String spacedTextsList() => linesText([
   ],
   '];',
 ]);
+
+/// A class [name] of 20 fields of text, `f0` on, with what copies a
+/// value field by field, in the order such a class is often written in:
+/// its constructor, its fields, `copyWith`, `toJson`, `fromJson`, `==` and
+/// `hashCode`, each part of them on a line of its own. Two such classes of
+/// other names hold the same tokens between their names, all of a few
+/// shapes.
+String valueClassText(String name) {
+  final all = [for (var i = 0; i < _valueFields; i++) 'f$i'];
+  return linesText([
+    'class $name {',
+    '  const $name({',
+    for (final field in all) '    required this.$field,',
+    '  });',
+    for (final field in all) '  final String $field;',
+    '  $name copyWith({',
+    for (final field in all) '    String? $field,',
+    '  }) => $name(',
+    for (final field in all) '    $field: $field ?? this.$field,',
+    '  );',
+    '  Map<String, Object?> toJson() => {',
+    for (final field in all) "    '$field': $field,",
+    '  };',
+    '  factory $name.fromJson(Map<String, Object?> json) => $name(',
+    for (final field in all) "    $field: json['$field'] as String,",
+    '  );',
+    '  @override',
+    '  bool operator ==(Object other) =>',
+    '      other is $name',
+    for (final field in all) '      && other.$field == $field',
+    '      ;',
+    '  @override',
+    '  int get hashCode => Object.hashAll([',
+    for (final field in all) '    $field,',
+    '  ]);',
+    '}',
+  ]);
+}
+
+/// [text] as a section of generated code, between the comments that begin
+/// and end one.
+String generatedSectionText(String text) => linesText([
+  '// BEGIN GENERATED TOKEN PROPERTIES - Card',
+  text,
+  '// END GENERATED TOKEN PROPERTIES - Card',
+]);
+
+/// The number of fields of the class of [valueClassText].
+const int _valueFields = 20;

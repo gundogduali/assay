@@ -19,10 +19,17 @@ final class AllTokens {
         if (id >= words) words = id + 1;
       }
     }
-    return AllTokens._(files, ids, starts, words);
+    final names = Uint8List(words);
+    if (files.isNotEmpty) {
+      final dictionary = files.first.words;
+      for (var id = 0; id < words; id++) {
+        if (dictionary.isName(id)) names[id] = 1;
+      }
+    }
+    return AllTokens._(files, ids, starts, words, names);
   }
 
-  AllTokens._(this.files, this.ids, this.fileStarts, this.words);
+  AllTokens._(this.files, this.ids, this.fileStarts, this.words, this._names);
 
   /// The files.
   final List<CodeTokens> files;
@@ -36,6 +43,12 @@ final class AllTokens {
 
   /// A number above that of every word.
   final int words;
+
+  /// Of each word, 1 where it is a name ([TokenDictionary.isName]).
+  final Uint8List _names;
+
+  /// Whether the word whose number is [id] is a name.
+  bool isName(int id) => _names[id] == 1;
 
   /// The number of all tokens.
   int get length => ids.length;

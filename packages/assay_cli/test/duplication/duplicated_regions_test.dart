@@ -10,8 +10,11 @@ import 'package:test/test.dart';
 
 import '../support/duplication_texts.dart';
 
-/// The thresholds of the detection by default.
-const _settings = CloneSettings(minTokens: 100, minLines: 10);
+/// The thresholds of the detection by default but the floor of distinct
+/// shapes: the statements of the texts of [statementsText] and
+/// [repeatedText] that these tests copy are all of one shape, which the
+/// floor leaves out.
+const _settings = CloneSettings(minTokens: 100, minLines: 10, minShapes: 0);
 
 /// The regions of the files [texts], each text by the name of its file:
 /// for each file that has any, each region as `<lines> at <places>`.

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/source/line_info.dart';
+import 'package:assay_cli/src/duplication/generated_code.dart';
 
 /// The words that the tokens of the code are normalised to, each by a small
 /// number of its own.
@@ -20,6 +21,7 @@ final class TokenDictionary {
 
   final Map<String, int> _numbers = {};
   final List<String> _words = [];
+  final List<bool> _names = [];
 
   /// The number of [word]: the one it was given when it was first asked
   /// for, the next free one then.
@@ -27,11 +29,25 @@ final class TokenDictionary {
 
   int _added(String word) {
     _words.add(word);
+    _names.add(_isName(word));
     return _words.length - 1;
   }
 
   /// The word whose number is [id].
   String wordOf(int id) => _words[id];
+
+  /// Whether the word whose number is [id] is a name: of a class, a
+  /// function, a variable, a field or a named argument, and not a keyword,
+  /// a literal or punctuation. A keyword that the language lets a name be,
+  /// as `get` or `required`, counts as a keyword wherever it stands, so
+  /// that the same word is always the same.
+  bool isName(int id) => _names[id];
+
+  static bool _isName(String word) =>
+      _nameStart.hasMatch(word) && Keyword.keywords[word] == null;
+
+  /// The first character of a name.
+  static final RegExp _nameStart = RegExp(r'^[A-Za-z_$]');
 
   /// The number of words in the dictionary: every number is below it.
   int get length => _words.length;
@@ -46,11 +62,12 @@ final class TokenDictionary {
 /// (`library`, `import`, `export`, `part` and `part of`, with their
 /// annotations), the script tag, a comma directly before a closing
 /// parenthesis, bracket, brace or angle bracket (the trailing comma, which
-/// the formatter adds and removes), and a token the parser made up where
-/// the code is incomplete. Every string literal, and every part of an
-/// interpolated one, raw and multi-line ones too, is the word
-/// [TokenDictionary.stringLiteral]; every numeric literal is
-/// [TokenDictionary.numberLiteral]. Every other token, an identifier, a
+/// the formatter adds and removes), a token the parser made up where the
+/// code is incomplete, and every token of a section of generated code
+/// ([GeneratedSections]), whose lines are still code lines. Every string
+/// literal, and every part of an interpolated one, raw and multi-line ones
+/// too, is the word [TokenDictionary.stringLiteral]; every numeric literal
+/// is [TokenDictionary.numberLiteral]. Every other token, an identifier, a
 /// keyword (`const` and `new` among them), an operator or punctuation, is
 /// its text as written.
 ///
@@ -59,6 +76,7 @@ final class TokenDictionary {
 /// trailing comma, have the same tokens; two that differ in a name do not.
 final class CodeTokens {
   CodeTokens._({
+    required this.words,
     required this.ids,
     required this.starts,
     required this.ends,
@@ -78,6 +96,7 @@ final class CodeTokens {
     final ends = <int>[];
     final codeLines = _CodeLines(lines);
     final directives = _Directives(unit);
+    final generated = GeneratedSections();
     for (
       Token? token = unit.beginToken;
       token != null && !token.isEof;
@@ -85,12 +104,16 @@ final class CodeTokens {
     ) {
       if (token.isSynthetic) continue;
       codeLines.add(token);
-      if (directives.hold(token) || _isLeftOut(token)) continue;
+      final inGenerated = generated.hold(token);
+      if (directives.hold(token) || inGenerated || _isLeftOut(token)) {
+        continue;
+      }
       ids.add(words.idOf(_wordOf(token)));
       starts.add(token.offset);
       ends.add(token.end);
     }
     return CodeTokens._(
+      words: words,
       ids: Int32List.fromList(ids),
       starts: Int32List.fromList(starts),
       ends: Int32List.fromList(ends),
@@ -98,6 +121,10 @@ final class CodeTokens {
       codeLines: Int32List.fromList(codeLines.found),
     );
   }
+
+  /// The dictionary of the words of [ids], which the tokens of every other
+  /// file of the same detection share.
+  final TokenDictionary words;
 
   /// The number of the normalised word of each token, in the order of the
   /// tokens in the file.

@@ -11,11 +11,12 @@ import 'package:meta/meta.dart';
 final class CloneSettings {
   /// Creates the thresholds: a block of at least [minTokens] tokens whose
   /// copies each span at least [minLines] lines and whose run holds at least
-  /// [minDistinct] distinct words.
+  /// [minDistinct] distinct words and [minShapes] distinct shapes.
   const CloneSettings({
     required this.minTokens,
     required this.minLines,
     this.minDistinct = defaultMinDistinct,
+    this.minShapes = defaultMinShapes,
   });
 
   /// The thresholds that [configuration] sets for the check
@@ -36,6 +37,21 @@ final class CloneSettings {
   /// same few words over and over.
   static const int defaultMinDistinct = 20;
 
+  /// The number of distinct shapes a block holds at least, unless a caller
+  /// says otherwise: a project does not configure it. A shape is a run of
+  /// [shapeLength] tokens with every name read as one and the same word, so
+  /// that code which repeats one short pattern with other names holds few:
+  /// a list of parameters, of fields or of cases, the arguments of a
+  /// constructor call that pass on fields of the same names, and what
+  /// copies a value field by field, as a `copyWith`, an `==`, a `hashCode`
+  /// or a `toJson` does. Two classes of the same fields hold the same such
+  /// code, which no function, widget or class can share; real code of a
+  /// hundred tokens holds more shapes than that.
+  static const int defaultMinShapes = 40;
+
+  /// The number of tokens of a shape.
+  static const int shapeLength = 4;
+
   /// The number of normalised tokens a block holds at least.
   final int minTokens;
 
@@ -47,20 +63,25 @@ final class CloneSettings {
   /// least.
   final int minDistinct;
 
+  /// The number of distinct shapes, runs of [shapeLength] tokens with every
+  /// name read alike, the run of a block holds at least.
+  final int minShapes;
+
   @override
   bool operator ==(Object other) =>
       other is CloneSettings &&
       other.minTokens == minTokens &&
       other.minLines == minLines &&
-      other.minDistinct == minDistinct;
+      other.minDistinct == minDistinct &&
+      other.minShapes == minShapes;
 
   @override
-  int get hashCode => Object.hash(minTokens, minLines, minDistinct);
+  int get hashCode => Object.hash(minTokens, minLines, minDistinct, minShapes);
 
   @override
   String toString() =>
-      'at least $minTokens tokens, $minLines lines and $minDistinct '
-      'distinct words';
+      'at least $minTokens tokens, $minLines lines, $minDistinct distinct '
+      'words and $minShapes distinct shapes';
 }
 
 /// One copy of a duplicated block: a run of tokens of one file.
@@ -138,8 +159,9 @@ final class DuplicatedBlock {
 ///
 /// Left out is a copy that spans fewer than [CloneSettings.minLines] lines,
 /// a block whose run holds fewer than [CloneSettings.minDistinct] distinct
-/// words, and a block left with fewer than two copies. The blocks found do
-/// not depend on the order of [files], which only orders them.
+/// words or fewer than [CloneSettings.minShapes] distinct shapes, and a
+/// block left with fewer than two copies. The blocks found do not depend on
+/// the order of [files], which only orders them.
 List<DuplicatedBlock> duplicatedBlocksIn(
   List<CodeTokens> files,
   CloneSettings settings,
@@ -243,7 +265,9 @@ final class _Finding {
         length = min(length, places[at] - places[at - 1]);
       }
     }
-    if (length <= around || !_holdsDistinctWords(places.first, length)) {
+    if (length <= around ||
+        !_holdsDistinctWords(places.first, length) ||
+        !_holdsDistinctShapes(places.first, length)) {
       return;
     }
     final copies = [for (final place in places) ?_copyAt(place, length)];
@@ -276,6 +300,30 @@ final class _Finding {
       if (++distinct >= _settings.minDistinct) return true;
     }
     return distinct >= _settings.minDistinct;
+  }
+
+  /// Whether the [length] tokens at [place] hold at least the threshold of
+  /// distinct shapes: each shape the words of [CloneSettings.shapeLength]
+  /// tokens in a row, as [_shape] reads them.
+  bool _holdsDistinctShapes(int place, int length) {
+    if (_settings.minShapes == 0) return true;
+    if (length < CloneSettings.shapeLength) return false;
+    final shapes = <(int, int, int, int)>{};
+    var shape = (0, _shape(place), _shape(place + 1), _shape(place + 2));
+    final end = place + length;
+    for (var at = place + CloneSettings.shapeLength - 1; at < end; at++) {
+      shape = (shape.$2, shape.$3, shape.$4, _shape(at));
+      shapes.add(shape);
+      if (shapes.length >= _settings.minShapes) return true;
+    }
+    return shapes.length >= _settings.minShapes;
+  }
+
+  /// The word of the token at [place] as a shape reads it: every name the
+  /// same, `-1`, and every other word its own number.
+  int _shape(int place) {
+    final id = _tokens.ids[place];
+    return _tokens.isName(id) ? -1 : id;
   }
 }
 

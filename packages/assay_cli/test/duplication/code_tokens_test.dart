@@ -138,6 +138,56 @@ void main() {
       expect(second.ids[0], isNot(first.ids[0]), reason: 'final and var');
     });
 
+    test('leave out every token of a section of generated code, from the '
+        'comment that begins it to the one that ends it, in any case', () {
+      final words = _wordsOf(
+        _textOf([
+          'int a = 1;',
+          '',
+          '// BEGIN GENERATED TOKEN PROPERTIES - Chip',
+          '',
+          '// Do not edit by hand. The code between the "BEGIN GENERATED" and',
+          '// "END GENERATED" comments is generated.',
+          '',
+          'class B {}',
+          '',
+          '// END GENERATED TOKEN PROPERTIES - Chip',
+          'int c = 2;',
+          '/* begin generated icons */',
+          'int d = 3;',
+        ]),
+      );
+      expect(words, [
+        ...['int', 'a', '=', '<number>', ';'],
+        ...['int', 'c', '=', '<number>', ';'],
+      ]);
+    });
+
+    test('keep a section of generated code among the code lines', () {
+      final lines = _textOf([
+        '// BEGIN GENERATED ICONS',
+        'int a = 1;',
+        '// END GENERATED ICONS',
+        'int b = 2;',
+      ]);
+      final tokens = _tokensOf(lines);
+      expect(tokens.length, 5);
+      expect(tokens.codeLines.toList(), [2, 4]);
+    });
+
+    test('keep a comment that names the marks of generated code without '
+        'beginning with one', () {
+      expect(
+        _wordsOf(
+          _textOf([
+            '// The code between "BEGIN GENERATED" and "END GENERATED" is new.',
+            'int a = 1;',
+          ]),
+        ),
+        ['int', 'a', '=', '<number>', ';'],
+      );
+    });
+
     test('give the offsets of each token and the lines it lies on', () {
       const source = "int a =\n    '''\nb\n''';\n";
       final tokens = _tokensOf(source);
@@ -148,6 +198,23 @@ void main() {
       expect(tokens.firstLineOf(3), 2);
       expect(tokens.lastLineOf(3), 4);
       expect(tokens.firstLineOf(4), 4);
+    });
+  });
+
+  group('the dictionary of the words', () {
+    test('knows a name of a class, a function, a variable, a field or a '
+        'named argument, and no keyword, literal or punctuation', () {
+      final words = TokenDictionary();
+      final tokens = _tokensOf(
+        "final user = User(name: 'a', age: 1); var get = required;",
+        words,
+      );
+      final names = [
+        for (final id in tokens.ids)
+          if (words.isName(id)) words.wordOf(id),
+      ];
+
+      expect(names, ['user', 'User', 'name', 'age']);
     });
   });
 
