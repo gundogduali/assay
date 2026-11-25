@@ -1,9 +1,6 @@
 import 'package:assay/src/metrics/function_length.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
-import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
-import 'package:assay/src/rule_core/tier.dart';
-import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/limits.dart';
 
 /// Reports each function that has more lines of code than the limit.
@@ -21,9 +18,9 @@ import 'package:assay/src/rules/limits.dart';
 ///
 /// Each violation covers the name of the function, and for a closure its
 /// parameter list.
-final class MaxFunctionLength extends Rule {
+final class MaxFunctionLength extends FunctionLimitRule {
   /// Creates the rule.
-  const MaxFunctionLength();
+  const MaxFunctionLength() : super(max);
 
   /// The rule parameter that is the limit: the largest number of lines of
   /// code a function may have.
@@ -38,12 +35,6 @@ final class MaxFunctionLength extends Rule {
   String get name => 'max_function_length';
 
   @override
-  Tier get tier => Tier.advisory;
-
-  @override
-  RuleScope get scope => RuleScope.dart;
-
-  @override
   String get message =>
       'This function has more lines of code than the limit allows.';
 
@@ -53,19 +44,10 @@ final class MaxFunctionLength extends Rule {
       'its own and call it here.';
 
   @override
-  RuleParameterSchema get parameterSchema => const RuleParameterSchema([max]);
-
-  @override
-  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
-      functionsOverLimit(
-        rule: this,
-        unit: unit,
-        limit: parameters.valueOf(max),
-        metric: FunctionMetric(
-          valueOf: (function) => functionLengthOf(function, unit.lineInfo),
-          messageFor: (value, max) =>
-              'This function has ${counted(value, 'line', 'lines')} of code, '
-              'which is over the limit of $max.',
-        ),
-      );
+  FunctionMetric metricIn(ResolvedUnit unit) => FunctionMetric(
+    valueOf: (function) => functionLengthOf(function, unit.lineInfo),
+    messageFor: (value, max) =>
+        'This function has ${counted(value, 'line', 'lines')} of code, '
+        'which is over the limit of $max.',
+  );
 }

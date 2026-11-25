@@ -3,6 +3,7 @@ import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/configuration/configuration_error.dart';
 import 'package:assay/src/configuration/cross_file_check.dart';
 import 'package:assay/src/configuration/read_errors.dart';
+import 'package:assay/src/configuration/written_values.dart';
 import 'package:assay/src/configuration/yaml_content.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:yaml/yaml.dart';
@@ -43,7 +44,7 @@ final class CrossFileKey {
   /// Applies [checks], the `assay.cross_file` key of [file], over what the
   /// files before it set.
   void apply(Uri file, YamlNode checks) {
-    final section = _mapAt(file, 'assay.cross_file', checks);
+    final section = _errors.mapAt(file, 'assay.cross_file', checks);
     if (section == null) return;
     for (final (name, value) in entriesOf(section)) {
       final key = 'assay.cross_file.$name';
@@ -62,7 +63,7 @@ final class CrossFileKey {
             ConfiguredValue(enabled, file);
         continue;
       }
-      final entries = _entryAt(file, key, value);
+      final entries = _errors.entryAt(file, key, value);
       if (entries == null) continue;
       for (final (entry, raw) in entriesOf(entries)) {
         _applyEntry(file, check, entry, raw);
@@ -82,7 +83,7 @@ final class CrossFileKey {
       );
       return;
     }
-    final value = _valueAt(file, key, raw, parameter);
+    final value = _errors.valueAt(file, key, raw, parameter);
     if (value != null) (_values[check] ??= {})[parameter.name] = value;
   }
 
@@ -99,38 +100,5 @@ final class CrossFileKey {
         : 'The cross-file check `${check.key}`';
     return '$head has no key `$entry`. Its keys are ${others.join(', ')} '
         'and $last.';
-  }
-
-  /// The value written at [key] of [file] as [kind] takes it, or `null`
-  /// when it is of the wrong type, which is an error.
-  ConfiguredValue<T>? _valueAt<T extends Object>(
-    Uri file,
-    String key,
-    YamlNode raw,
-    RuleParameter<T> kind,
-  ) {
-    final value = kind.parse(plain(raw));
-    if (value != null) return ConfiguredValue(value, file);
-    _errors.wrongType(file, key, kind.valueKind);
-    return null;
-  }
-
-  /// The map written at [key] of [file], or `null` when nothing is written
-  /// there, or when what is written there is not a map, which is an error.
-  YamlMap? _mapAt(Uri file, String key, YamlNode node) {
-    if (node.value == null) return null;
-    if (node is YamlMap) return node;
-    _errors.wrongType(file, key, 'a map');
-    return null;
-  }
-
-  /// The map written for one cross-file check at [key] of [file]. Such an
-  /// entry is a map, or the short form `true` or `false`, which the caller
-  /// has already taken; anything else is an error.
-  YamlMap? _entryAt(Uri file, String key, YamlNode node) {
-    if (node.value == null) return null;
-    if (node is YamlMap) return node;
-    _errors.wrongType(file, key, 'a map, `true` or `false`');
-    return null;
   }
 }

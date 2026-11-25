@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:assay/assay.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/commands/environment.dart';
@@ -185,6 +186,45 @@ abstract class AssayCommand extends Command<int> {
   ({Baseline? baseline, List<ResultConfigurationError> errors}) readBaseline(
     BaselineFile file,
   ) => file.readOrError();
+
+  /// Runs the checks that the arguments of the command name, or every one
+  /// of them where they name none, through [run] on the project of the
+  /// working directory, and writes the result with the reporters asked for.
+  ///
+  /// [names] are the checks that can run, each a [kind] of check, such as
+  /// `cross-file check`: a name that is not one of them ends the command
+  /// with a usage error.
+  Future<int> runNamedChecks({
+    required String kind,
+    required List<String> names,
+    required Future<AssayResult> Function(
+      Project project,
+      Configuration configuration, {
+      Set<String> only,
+    })
+    run,
+  }) async {
+    final targets = reportTargets;
+    final named = {...?argResults?.rest};
+    for (final unknown in named.difference(names.toSet())) {
+      usageException(
+        'assay has no $kind named `$unknown`. The checks are: '
+        "${names.join(', ')}.",
+      );
+    }
+    final project = Project(environment.workingDirectory);
+    try {
+      versionAgreementWith(project);
+      final result = await run(
+        project,
+        project.readConfiguration(environment.rules),
+        only: named,
+      );
+      return writeReports(result, targets, project);
+    } finally {
+      await project.dispose();
+    }
+  }
 
   /// Writes [result] with each of [targets], the values of a `--reporter`
   /// option, and returns the exit code of the command that judged.

@@ -3,6 +3,7 @@ import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/configuration/configuration_error.dart';
 import 'package:assay/src/configuration/gate_conditions.dart';
 import 'package:assay/src/configuration/read_errors.dart';
+import 'package:assay/src/configuration/written_values.dart';
 import 'package:assay/src/configuration/yaml_content.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:yaml/yaml.dart';
@@ -58,7 +59,7 @@ final class GateKey {
   /// Applies [gate], the `assay.gate` key of [file], over what the files
   /// before it set.
   void apply(Uri file, YamlNode gate) {
-    final section = _mapAt(file, 'assay.gate', gate);
+    final section = _errors.mapAt(file, 'assay.gate', gate);
     if (section == null) return;
     for (final (name, value) in entriesOf(section)) {
       final keys = _keysOf[name];
@@ -84,7 +85,7 @@ final class GateKey {
     List<RuleParameter<Object>> keys,
   ) {
     final under = 'assay.gate.$measure';
-    final section = _mapAt(file, under, conditions);
+    final section = _errors.mapAt(file, under, conditions);
     if (section == null) return;
     for (final (name, raw) in entriesOf(section)) {
       final key = '$under.$name';
@@ -102,7 +103,7 @@ final class GateKey {
         );
         continue;
       }
-      final value = _valueAt(file, key, raw, kind);
+      final value = _errors.valueAt(file, key, raw, kind);
       if (value != null) (_values[measure] ??= {})[name] = value;
     }
   }
@@ -120,28 +121,5 @@ final class GateKey {
       }
     }
     return ConfiguredValue(key.defaultValue, null);
-  }
-
-  /// The value written at [key] of [file] as [kind] takes it, or `null`
-  /// when it is not one [kind] takes, which is an error.
-  ConfiguredValue<T>? _valueAt<T extends Object>(
-    Uri file,
-    String key,
-    YamlNode raw,
-    RuleParameter<T> kind,
-  ) {
-    final value = kind.parse(plain(raw));
-    if (value != null) return ConfiguredValue(value, file);
-    _errors.wrongType(file, key, kind.valueKind);
-    return null;
-  }
-
-  /// The map written at [key] of [file], or `null` when nothing is written
-  /// there, or when what is written there is not a map, which is an error.
-  YamlMap? _mapAt(Uri file, String key, YamlNode node) {
-    if (node.value == null) return null;
-    if (node is YamlMap) return node;
-    _errors.wrongType(file, key, 'a map');
-    return null;
   }
 }

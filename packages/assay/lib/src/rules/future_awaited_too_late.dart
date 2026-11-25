@@ -73,7 +73,7 @@ final class FutureAwaitedTooLate extends Rule {
 
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
-    if (TestSide(unit.unit.declaredFragment).holds(unit.libraryElement)) {
+    if (TestSide.holdsLibraryOf(unit)) {
       return const [];
     }
     final names = <VariableDeclaration>[];

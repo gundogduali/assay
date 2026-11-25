@@ -3,6 +3,7 @@ import 'package:assay/src/metrics/function_syntax.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
+import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:meta/meta.dart';
 
@@ -19,6 +20,38 @@ final class FunctionMetric {
   /// What a violation says: it names the measured value and the limit,
   /// `max`.
   final String Function(int value, int max) messageFor;
+}
+
+/// A rule that limits a metric of each function: advisory, of Dart source,
+/// with one rule parameter, [limit], to which a preset gives its number.
+/// Its violations are those of [functionsOverLimit].
+abstract base class FunctionLimitRule extends Rule {
+  /// Creates the rule whose rule parameter [limit] is the limit.
+  const FunctionLimitRule(this.limit);
+
+  /// The rule parameter that is the limit.
+  final LimitRuleParameter limit;
+
+  /// The metric that the rule limits, of the functions of [unit].
+  FunctionMetric metricIn(ResolvedUnit unit);
+
+  @override
+  Tier get tier => Tier.advisory;
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  RuleParameterSchema get parameterSchema => RuleParameterSchema([limit]);
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
+      functionsOverLimit(
+        rule: this,
+        unit: unit,
+        limit: parameters.valueOf(limit),
+        metric: metricIn(unit),
+      );
 }
 
 /// The violations of [rule], a rule that limits [metric], in [unit]: one

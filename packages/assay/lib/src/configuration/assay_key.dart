@@ -8,6 +8,7 @@ import 'package:assay/src/configuration/gate_conditions.dart';
 import 'package:assay/src/configuration/gate_key.dart';
 import 'package:assay/src/configuration/plugin_entries.dart';
 import 'package:assay/src/configuration/read_errors.dart';
+import 'package:assay/src/configuration/written_values.dart';
 import 'package:assay/src/configuration/yaml_content.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
@@ -84,13 +85,14 @@ final class AssayKey {
   /// Applies the `assay:` key of [file] key by key over what the files
   /// before it set. An entry in error is reported and not applied.
   void apply(Uri file, YamlNode? assay) {
-    final section = _sectionAt(file, 'assay', assay);
+    final section = _errors.mapAt(file, 'assay', assay);
     if (section == null) return;
     for (final (key, value) in entriesOf(section)) {
       switch (key) {
         case 'exclude':
           _exclude =
-              _valueAt(file, 'assay.exclude', value, _excludeList) ?? _exclude;
+              _errors.valueAt(file, 'assay.exclude', value, _excludeList) ??
+              _exclude;
         case 'rules':
           _applyRules(file, value);
         case 'cross_file':
@@ -112,7 +114,7 @@ final class AssayKey {
   }
 
   void _applyRules(Uri file, YamlNode rules) {
-    final section = _sectionAt(file, 'assay.rules', rules);
+    final section = _errors.mapAt(file, 'assay.rules', rules);
     if (section == null) return;
     for (final (name, value) in entriesOf(section)) {
       final key = 'assay.rules.$name';
@@ -133,7 +135,7 @@ final class AssayKey {
         );
         continue;
       }
-      final parameters = _entryAt(file, key, value);
+      final parameters = _errors.entryAt(file, key, value);
       if (parameters == null) continue;
       for (final (parameterName, raw) in entriesOf(parameters)) {
         _applyRuleParameter(file, rule, parameterName, raw);
@@ -153,12 +155,12 @@ final class AssayKey {
       );
       return;
     }
-    final value = _valueAt(file, key, raw, parameter);
+    final value = _errors.valueAt(file, key, raw, parameter);
     if (value != null) _setIn(_ruleValues[rule.name] ??= {}, parameter, value);
   }
 
   void _applyAssets(Uri file, YamlNode checks) {
-    final section = _sectionAt(file, 'assay.assets', checks);
+    final section = _errors.mapAt(file, 'assay.assets', checks);
     if (section == null) return;
     for (final (name, value) in entriesOf(section)) {
       final key = 'assay.assets.$name';
@@ -179,7 +181,7 @@ final class AssayKey {
         );
         continue;
       }
-      final entries = _entryAt(file, key, value);
+      final entries = _errors.entryAt(file, key, value);
       if (entries == null) continue;
       for (final (entry, raw) in entriesOf(entries)) {
         _applyAssetEntry(file, check, entry, raw);
@@ -209,7 +211,7 @@ final class AssayKey {
       );
       return;
     }
-    final value = _valueAt(file, key, raw, parameter);
+    final value = _errors.valueAt(file, key, raw, parameter);
     if (value != null) _setIn(_assetValues[check] ??= {}, parameter, value);
   }
 
@@ -232,39 +234,6 @@ final class AssayKey {
         for (final part in parts) part: ?written.file,
       }),
     );
-  }
-
-  /// The value written at [key] of [file] as [kind] takes it, or `null`
-  /// when it is of the wrong type, which is an error.
-  ConfiguredValue<T>? _valueAt<T extends Object>(
-    Uri file,
-    String key,
-    YamlNode raw,
-    RuleParameter<T> kind,
-  ) {
-    final value = kind.parse(plain(raw));
-    if (value != null) return ConfiguredValue(value, file);
-    _errors.wrongType(file, key, kind.valueKind);
-    return null;
-  }
-
-  /// The map written at [key] of [file], or `null` when nothing is written
-  /// there, or when what is written there is not a map, which is an error.
-  YamlMap? _sectionAt(Uri file, String key, YamlNode? node) {
-    if (node == null || node.value == null) return null;
-    if (node is YamlMap) return node;
-    _errors.wrongType(file, key, 'a map');
-    return null;
-  }
-
-  /// The map written for one rule or one asset check at [key] of [file]. Such an entry is a map, or the short form `true`
-  /// or `false`, which the caller has already taken; anything else is an
-  /// error.
-  YamlMap? _entryAt(Uri file, String key, YamlNode node) {
-    if (node.value == null) return null;
-    if (node is YamlMap) return node;
-    _errors.wrongType(file, key, 'a map, `true` or `false`');
-    return null;
   }
 
   /// The configuration of [rule] as the files set it, under [entry], the

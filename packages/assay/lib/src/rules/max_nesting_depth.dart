@@ -1,9 +1,6 @@
 import 'package:assay/src/metrics/nesting_depth.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
-import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
-import 'package:assay/src/rule_core/tier.dart';
-import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/limits.dart';
 
 /// Reports each function that nests its control flow deeper than the limit.
@@ -23,9 +20,9 @@ import 'package:assay/src/rules/limits.dart';
 ///
 /// Each violation covers the name of the function, and for a closure its
 /// parameter list.
-final class MaxNestingDepth extends Rule {
+final class MaxNestingDepth extends FunctionLimitRule {
   /// Creates the rule.
-  const MaxNestingDepth();
+  const MaxNestingDepth() : super(max);
 
   /// The rule parameter that is the limit: the largest nesting depth a
   /// function may have.
@@ -41,12 +38,6 @@ final class MaxNestingDepth extends Rule {
   String get name => 'max_nesting_depth';
 
   @override
-  Tier get tier => Tier.advisory;
-
-  @override
-  RuleScope get scope => RuleScope.dart;
-
-  @override
   String get message =>
       'This function nests its control flow deeper than the limit allows.';
 
@@ -56,20 +47,11 @@ final class MaxNestingDepth extends Rule {
       'inside it, or move the inner statements into a function of their own.';
 
   @override
-  RuleParameterSchema get parameterSchema => const RuleParameterSchema([max]);
-
-  @override
-  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
-      functionsOverLimit(
-        rule: this,
-        unit: unit,
-        limit: parameters.valueOf(max),
-        metric: FunctionMetric(
-          valueOf: nestingDepthOf,
-          messageFor: (value, max) =>
-              'This function nests its control flow '
-              '${counted(value, 'level', 'levels')} deep, which is over the '
-              'limit of $max.',
-        ),
-      );
+  FunctionMetric metricIn(ResolvedUnit unit) => FunctionMetric(
+    valueOf: nestingDepthOf,
+    messageFor: (value, max) =>
+        'This function nests its control flow '
+        '${counted(value, 'level', 'levels')} deep, which is over the '
+        'limit of $max.',
+  );
 }

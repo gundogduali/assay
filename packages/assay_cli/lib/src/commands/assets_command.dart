@@ -1,7 +1,6 @@
 import 'package:assay_cli/src/assets/asset_checks.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/engine/engine.dart';
-import 'package:assay_cli/src/project/project.dart';
 
 /// `assets [checks…]`: runs the asset checks that exist, or the named
 /// ones, on the assets that the package at the project root declares,
@@ -31,27 +30,12 @@ final class AssetsCommand extends AssayCommand {
   String get invocation => '$programName $name [checks…]';
 
   @override
-  Future<int> run() async {
-    final targets = reportTargets;
+  Future<int> run() {
     final checks = AssetChecks(Engine(rules: environment.rules));
-    final named = {...?argResults?.rest};
-    for (final unknown in named.difference(checks.names.toSet())) {
-      usageException(
-        'assay has no asset check named `$unknown`. The checks are: '
-        "${checks.names.join(', ')}.",
-      );
-    }
-    final project = Project(environment.workingDirectory);
-    try {
-      versionAgreementWith(project);
-      final result = await checks.run(
-        project,
-        project.readConfiguration(environment.rules),
-        only: named,
-      );
-      return writeReports(result, targets, project);
-    } finally {
-      await project.dispose();
-    }
+    return runNamedChecks(
+      kind: 'asset check',
+      names: checks.names,
+      run: checks.run,
+    );
   }
 }

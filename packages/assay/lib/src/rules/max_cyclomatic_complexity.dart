@@ -1,9 +1,6 @@
 import 'package:assay/src/metrics/cyclomatic_complexity.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
-import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
-import 'package:assay/src/rule_core/tier.dart';
-import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/limits.dart';
 
 /// Reports each function whose cyclomatic complexity is over the limit.
@@ -22,9 +19,9 @@ import 'package:assay/src/rules/limits.dart';
 ///
 /// Each violation covers the name of the function, and for a closure its
 /// parameter list.
-final class MaxCyclomaticComplexity extends Rule {
+final class MaxCyclomaticComplexity extends FunctionLimitRule {
   /// Creates the rule.
-  const MaxCyclomaticComplexity();
+  const MaxCyclomaticComplexity() : super(max);
 
   /// The rule parameter that is the limit: the highest cyclomatic
   /// complexity a function may have.
@@ -39,12 +36,6 @@ final class MaxCyclomaticComplexity extends Rule {
   String get name => 'max_cyclomatic_complexity';
 
   @override
-  Tier get tier => Tier.advisory;
-
-  @override
-  RuleScope get scope => RuleScope.dart;
-
-  @override
   String get message =>
       'This function has a higher cyclomatic complexity than the limit '
       'allows.';
@@ -55,19 +46,10 @@ final class MaxCyclomaticComplexity extends Rule {
       'each function decides less.';
 
   @override
-  RuleParameterSchema get parameterSchema => const RuleParameterSchema([max]);
-
-  @override
-  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
-      functionsOverLimit(
-        rule: this,
-        unit: unit,
-        limit: parameters.valueOf(max),
-        metric: FunctionMetric(
-          valueOf: cyclomaticComplexityOf,
-          messageFor: (value, max) =>
-              'This function has a cyclomatic complexity of $value, which is '
-              'over the limit of $max.',
-        ),
-      );
+  FunctionMetric metricIn(ResolvedUnit unit) => FunctionMetric(
+    valueOf: cyclomaticComplexityOf,
+    messageFor: (value, max) =>
+        'This function has a cyclomatic complexity of $value, which is '
+        'over the limit of $max.',
+  );
 }

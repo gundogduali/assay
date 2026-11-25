@@ -1,4 +1,5 @@
 import 'package:analyzer/dart/element/element.dart';
+import 'package:assay/src/rule_core/resolved_unit.dart';
 
 /// Tells the libraries on the test side of a project from all others, as far
 /// as resolved code shows it.
@@ -51,6 +52,11 @@ final class TestSide {
         library != null &&
         (isOfFramework(library) || holds(library));
   }
+
+  /// Whether the library of [unit] is on the test side, as its own file
+  /// sees it.
+  static bool holdsLibraryOf(ResolvedUnit unit) =>
+      TestSide(unit.unit.declaredFragment).holds(unit.libraryElement);
 
   /// Whether [library] is on the test side.
   bool holds(LibraryElement library) {
