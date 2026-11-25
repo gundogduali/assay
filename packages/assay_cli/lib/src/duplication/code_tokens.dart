@@ -33,6 +33,11 @@ final class TokenDictionary {
     return _words.length - 1;
   }
 
+  /// The number of a word that no token has, and that no other call
+  /// gives: what stands for a section of generated code, so that no copy
+  /// is found across it.
+  int idOfNoOtherPlace() => _added('<generated code ${_words.length}>');
+
   /// The word whose number is [id].
   String wordOf(int id) => _words[id];
 
@@ -64,7 +69,11 @@ final class TokenDictionary {
 /// parenthesis, bracket, brace or angle bracket (the trailing comma, which
 /// the formatter adds and removes), a token the parser made up where the
 /// code is incomplete, and every token of a section of generated code
-/// ([GeneratedSections]), whose lines are still code lines. Every string
+/// ([GeneratedSections]), whose lines are still code lines: a section is
+/// one token in their place, of a word that no other token has
+/// ([TokenDictionary.idOfNoOtherPlace]), so that the code before it and
+/// the code after it are never read as one, and no copy is found across
+/// it. Every string
 /// literal, and every part of an interpolated one, raw and multi-line ones
 /// too, is the word [TokenDictionary.stringLiteral]; every numeric literal
 /// is [TokenDictionary.numberLiteral]. Every other token, an identifier, a
@@ -94,9 +103,16 @@ final class CodeTokens {
     final ids = <int>[];
     final starts = <int>[];
     final ends = <int>[];
+    void add(Token token, int id) {
+      ids.add(id);
+      starts.add(token.offset);
+      ends.add(token.end);
+    }
+
     final codeLines = _CodeLines(lines);
     final directives = _Directives(unit);
     final generated = GeneratedSections();
+    var inGenerated = false;
     for (
       Token? token = unit.beginToken;
       token != null && !token.isEof;
@@ -104,13 +120,15 @@ final class CodeTokens {
     ) {
       if (token.isSynthetic) continue;
       codeLines.add(token);
-      final inGenerated = generated.hold(token);
+      final wasInGenerated = inGenerated;
+      inGenerated = generated.hold(token);
+      if (inGenerated && !wasInGenerated) {
+        add(token, words.idOfNoOtherPlace());
+      }
       if (directives.hold(token) || inGenerated || _isLeftOut(token)) {
         continue;
       }
-      ids.add(words.idOf(_wordOf(token)));
-      starts.add(token.offset);
-      ends.add(token.end);
+      add(token, words.idOf(_wordOf(token)));
     }
     return CodeTokens._(
       words: words,

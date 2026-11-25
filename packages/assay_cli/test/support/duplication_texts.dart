@@ -220,5 +220,19 @@ String generatedSectionText(String text) => linesText([
   '// END GENERATED TOKEN PROPERTIES - Card',
 ]);
 
+/// [text], the text of a [CardText], with a section of generated code of
+/// three lines put into its list of children after its tenth line, so that
+/// its first ten lines and its last eleven are those of [text].
+String cardWithGeneratedSection(String text) {
+  final lines = text.split('\n');
+  return linesText([
+    ...lines.take(10),
+    '          // BEGIN GENERATED ICONS',
+    '          Icon(Icons.star),',
+    '          // END GENERATED ICONS',
+    ...lines.skip(10).take(11),
+  ]);
+}
+
 /// The number of fields of the class of [valueClassText].
 const int _valueFields = 20;

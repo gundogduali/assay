@@ -139,7 +139,9 @@ void main() {
     });
 
     test('leave out every token of a section of generated code, from the '
-        'comment that begins it to the one that ends it, in any case', () {
+        'comment that begins it to the one that ends it, in any case, and '
+        'make the section one word that no other token and no other '
+        'section has', () {
       final words = _wordsOf(
         _textOf([
           'int a = 1;',
@@ -159,8 +161,27 @@ void main() {
       );
       expect(words, [
         ...['int', 'a', '=', '<number>', ';'],
+        '<generated code 5>',
         ...['int', 'c', '=', '<number>', ';'],
+        '<generated code 7>',
       ]);
+    });
+
+    test('make each section of generated code a word of its own, also in '
+        'another file read with the same dictionary', () {
+      final words = TokenDictionary();
+      final section = _textOf([
+        '// BEGIN GENERATED ICONS',
+        'int a = 1;',
+        '// END GENERATED ICONS',
+      ]);
+      final first = _tokensOf('${section}int b = 2;\n$section', words);
+      final second = _tokensOf(section, words);
+
+      final sections = [first.ids.first, first.ids.last, second.ids.single];
+      expect(first.ids, hasLength(7));
+      expect(sections.toSet(), hasLength(3));
+      expect(sections.map(words.isName), everyElement(isFalse));
     });
 
     test('keep a section of generated code among the code lines', () {
@@ -171,7 +192,8 @@ void main() {
         'int b = 2;',
       ]);
       final tokens = _tokensOf(lines);
-      expect(tokens.length, 5);
+      expect(tokens.length, 6);
+      expect(tokens.firstLineOf(0), 2, reason: 'the section');
       expect(tokens.codeLines.toList(), [2, 4]);
     });
 

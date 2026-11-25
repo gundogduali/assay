@@ -212,6 +212,31 @@ void main() {
       );
     });
 
+    test('across a section of generated code, which parts the code before '
+        'it from the code after it', () {
+      final texts = {
+        'a': cardWithGeneratedSection(const CardText().text),
+        'b': const CardText(name: 'other').text,
+      };
+
+      expect(_blocksIn(texts), isEmpty);
+      expect(
+        _blocksIn(
+          texts,
+          settings: const CloneSettings(
+            minTokens: 30,
+            minLines: 5,
+            minDistinct: 10,
+            minShapes: 0,
+          ),
+        ),
+        [
+          ['a:1-10', 'b:1-10'],
+          ['a:14-24', 'b:11-21'],
+        ],
+      );
+    });
+
     test('where a copy spans fewer lines than the threshold, and the block '
         'keeps the copies that span enough', () {
       final compact = const CardText(name: 'compact').compact;
