@@ -120,3 +120,19 @@ class Builder extends StatelessWidget {
   @override
   external Widget build(BuildContext context);
 }
+
+class Semantics extends SingleChildRenderObjectWidget {
+  const Semantics({super.key, super.child, this.label});
+
+  final String? label;
+
+  @override
+  external RenderObject createRenderObject(BuildContext context);
+}
+
+class ExcludeSemantics extends SingleChildRenderObjectWidget {
+  const ExcludeSemantics({super.key, super.child});
+
+  @override
+  external RenderObject createRenderObject(BuildContext context);
+}

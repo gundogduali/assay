@@ -52,6 +52,8 @@ abstract class BuildContext {
   Widget get widget;
 
   bool get mounted;
+
+  T? dependOnInheritedWidgetOfExactType<T extends InheritedWidget>();
 }
 
 class GlobalKey<T extends State<StatefulWidget>> extends Key {

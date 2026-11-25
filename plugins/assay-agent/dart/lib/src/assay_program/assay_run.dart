@@ -95,11 +95,17 @@ Future<AssayRunEnd> runAssay(
   final output = process.stdout.transform(_text).join();
   final errors = process.stderr.transform(_text).join();
   try {
-    final exitCode = await process.exitCode;
+    // Waited for together, so that nothing a stream reports goes uncaught
+    // while the exit code is awaited.
+    final (exitCode, said, complained) = await (
+      process.exitCode,
+      output,
+      errors,
+    ).wait;
     return (
       exitCode: exitCode,
-      output: await output,
-      errors: await errors,
+      output: said,
+      errors: complained,
       endedBy: endedBy,
     );
   } finally {

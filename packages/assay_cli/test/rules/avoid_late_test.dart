@@ -50,9 +50,11 @@ void main() {
   });
 
   group('avoid_late reports', () {
-    test('a private field that nothing in its library assigns with the '
-        'message that says so, and a private field assigned in a part and a '
-        'public field with the message of the rule', () async {
+    test('a private field that nothing in its library assigns and nothing '
+        'reads with the message that says so, and a private field assigned '
+        'in a part and a public field with the message of the rule; a '
+        'private field that nothing assigns and something reads is left to '
+        'late_field_never_assigned', () async {
       final violations = await violationsOf(
         rule,
         r'''
@@ -62,8 +64,9 @@ class Session {
   late String _token;
   late String _user;
   late String name;
+  late String _read;
 
-  String describe() => '$_token $_user $name';
+  String describe() => '$_user $name $_read';
 }
 ''',
         placed: const Placed(

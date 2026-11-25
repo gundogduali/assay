@@ -19,6 +19,7 @@ class Image extends StatefulWidget {
     this.width,
     this.opacity,
     this.semanticLabel,
+    this.excludeFromSemantics = false,
   });
 
   external Image.asset(
@@ -27,6 +28,7 @@ class Image extends StatefulWidget {
     double? width,
     Animation<double>? opacity,
     String? semanticLabel,
+    bool excludeFromSemantics,
   });
 
   external Image.network(
@@ -35,6 +37,7 @@ class Image extends StatefulWidget {
     double? width,
     Animation<double>? opacity,
     String? semanticLabel,
+    bool excludeFromSemantics,
   });
 
   final ImageProvider image;
@@ -44,6 +47,8 @@ class Image extends StatefulWidget {
   final Animation<double>? opacity;
 
   final String? semanticLabel;
+
+  final bool excludeFromSemantics;
 
   @override
   external State<Image> createState();

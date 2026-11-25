@@ -8,7 +8,7 @@ import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/init_state_assignments.dart';
-import 'package:assay/src/rules/library_writes.dart';
+import 'package:assay/src/rules/unassigned_late_variables.dart';
 
 /// Reports each `late` variable that has no initializer.
 ///
@@ -30,7 +30,9 @@ import 'package:assay/src/rules/library_writes.dart';
 ///
 /// Each violation covers the name of the variable. Where the variable is a
 /// private field that nothing in any file of its library assigns, its
-/// message says so: the first read of it throws.
+/// message says so: the first read of it throws. Where such a private
+/// field or top-level variable is also read, it is not reported here:
+/// `late_field_never_assigned`, which blocks, reports it.
 final class AvoidLate extends Rule {
   /// Creates the rule.
   const AvoidLate();
@@ -84,14 +86,16 @@ final class AvoidLate extends Rule {
         allowFinal: parameters.valueOf(allowFinal),
       ),
     );
-    final writes = privateFields.isEmpty ? null : LibraryWrites.of(unit);
+    final unassigned = names.any((name) => name.lexeme.startsWith('_'))
+        ? unassignedLateVariablesOf(unit)
+        : const <Token, bool>{};
+    // One that is read and never assigned is late_field_never_assigned's.
     return [
       for (final name in names)
-        if (privateFields.contains(name) &&
-            writes?.mayWrite(name.lexeme) == false)
-          _unassigned(violationAt(unit, name))
-        else
-          violationAt(unit, name),
+        if (!(unassigned[name] ?? false))
+          privateFields.contains(name) && unassigned.containsKey(name)
+              ? _unassigned(violationAt(unit, name))
+              : violationAt(unit, name),
     ];
   }
 
