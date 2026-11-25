@@ -25,7 +25,10 @@ import 'package:meta/meta.dart';
 /// report honoured them or not.
 @immutable
 final class ProjectCoverage {
-  ProjectCoverage._({
+  /// Creates the coverage of [files] by the report [report], which lists
+  /// [leftOut] files of the project that are not measured and
+  /// [outsideProject] files that are not in the project.
+  ProjectCoverage({
     required this.report,
     required List<FileCoverage> files,
     required this.leftOut,
@@ -61,7 +64,7 @@ final class ProjectCoverage {
               if (_isMeasured(project.relativePath(path))) path,
           ];
     final known = {for (final path in all) project.relativePath(path)};
-    return ProjectCoverage._(
+    return ProjectCoverage(
       report: reportPath,
       files: [
         for (final path in measured) _FileReading(project, path, read).coverage,

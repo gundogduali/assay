@@ -1,4 +1,5 @@
 import 'package:assay_cli/src/printable.dart';
+import 'package:assay_cli/src/reporters/html_coverage.dart';
 import 'package:assay_cli/src/reporters/json_metrics.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
@@ -20,19 +21,39 @@ import 'package:assay_cli/src/result/metric_values.dart';
 ///
 /// The kind of a class is the key the result schema gives it, such as
 /// `extension_type`. A file's `over` is the number of its values over their
-/// limit, suppressed or not.
+/// limit, suppressed or not. Where a coverage report was given, a file's
+/// `coverage` is the share of its coverable lines that ran, in percent to
+/// one decimal as the page shows it, and `null` for a file that has no
+/// coverable line or whose coverage is not measured.
 Map<String, Object?> htmlData(MetricReport report) => {
   'paths': [for (final file in report.files) printable(file.path)],
   'functions': _functions(report),
   'classes': _classes(report),
-  'files': {
-    'columns': ['file', Metric.fileLength.name, 'functions', 'over'],
+  'files': _files(report),
+};
+
+Map<String, Object?> _files(MetricReport report) {
+  final coverage = coverageByPath(report);
+  return {
+    'columns': [
+      'file',
+      Metric.fileLength.name,
+      'functions',
+      'over',
+      if (coverage != null) 'coverage',
+    ],
     'rows': [
       for (final (index, file) in report.files.indexed)
-        [index, file.fileLength.value, file.functions.length, overIn(file)],
+        [
+          index,
+          file.fileLength.value,
+          file.functions.length,
+          overIn(file),
+          if (coverage != null) coverage[file.path]?.count.percent,
+        ],
     ],
-  },
-};
+  };
+}
 
 Map<String, Object?> _functions(MetricReport report) => {
   'columns': [

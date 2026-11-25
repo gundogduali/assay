@@ -1,4 +1,6 @@
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/coverage/file_coverage.dart';
+import 'package:assay_cli/src/coverage/project_coverage.dart';
 import 'package:test/test.dart';
 
 import '../support/console_text.dart';
@@ -124,6 +126,81 @@ File length                              [limit 400 * 0 over * 2 files]
       expect(text, isNot(contains('\x1B')));
     });
 
+    test('prints the line coverage last, where a coverage report was '
+        'given: the total, the files the report does not list, the stale '
+        'ones, and the files with the lowest share first', () {
+      final text = const ConsoleReporter().report(
+        metricReportResult(coverage: cartCoverage()),
+      );
+
+      expect(
+        text,
+        contains('''
+File length                              [limit 400 * 0 over * 2 files]
+  No limit in test/**
+    420  test/cart_test.dart  [no limit here]
+    120  lib/cart.dart
+
+Line coverage                            [68.2% * 2 files]
+  30 of 44 coverable lines ran, by the report coverage/lcov.info
+  1 file not in the report, counted as not run * 1 stale * 2 lines ignored
+  Listed in the report and not measured: 1 file of the project, 2 outside it
+     0.0%   0/4   lib/broken.dart  [not in the report]
+    75.0%  30/40  lib/cart.dart  [stale]
+
+2 files measured * 1 not measured * 2 values over their limit
+'''),
+      );
+      expect(nonAsciiIn(text), isEmpty);
+      expect(widestLine(text), lessThanOrEqualTo(80));
+    });
+
+    test('lists the ten files with the lowest share and counts the others, '
+        'and leaves out a file with no coverable line', () {
+      final text = const ConsoleReporter().report(
+        _withCoverage([
+          for (var index = 1; index <= 12; index++)
+            fileCoverage(
+              'lib/f$index.dart',
+              coverable: 10,
+              covered: index % 11,
+            ),
+          fileCoverage('lib/constants.dart', coverable: 0, covered: 0),
+        ]),
+      );
+      final listed = _rowsUnder(text, 'Line coverage');
+
+      expect(
+        listed.first,
+        '  56 of 120 coverable lines ran, by the report lcov.info',
+      );
+      expect(listed.skip(1).take(4), [
+        '     0.0%  0/10  lib/f11.dart',
+        '    10.0%  1/10  lib/f1.dart',
+        '    10.0%  1/10  lib/f12.dart',
+        '    20.0%  2/10  lib/f2.dart',
+      ]);
+      expect(listed[10], '    80.0%  8/10  lib/f8.dart');
+      expect(
+        listed.last,
+        '  2 more files, listed by `assay metrics --reporter json`',
+      );
+      expect(text, isNot(contains('lib/constants.dart')));
+    });
+
+    test('says so where no file under lib/ was measured', () {
+      final text = const ConsoleReporter().report(_withCoverage(const []));
+
+      expect(
+        text,
+        contains(
+          'Line coverage                            '
+          '[no coverable line * 0 files]\n'
+          '  No file under lib/ was measured, by the report lcov.info\n',
+        ),
+      );
+    });
+
     test('says under a configuration error that nothing was measured', () {
       final text = const ConsoleReporter().report(
         metricResultOf(
@@ -179,6 +256,21 @@ AssayResult _manyFunctions(List<int> parameters, {String? name}) {
     files: const [ResultFile(path: 'lib/many.dart', status: FileStatus.judged)],
   );
 }
+
+/// A metric report of no file, with the coverage of [files] by the report
+/// `lcov.info`.
+AssayResult _withCoverage(List<FileCoverage> files) => metricResultOf(
+  MetricReport(
+    limits: strictLimits,
+    files: const [],
+    coverage: ProjectCoverage(
+      report: 'lcov.info',
+      files: files,
+      leftOut: 0,
+      outsideProject: 0,
+    ),
+  ),
+);
 
 /// The lines of the block of [metric] in [text], below its heading.
 List<String> _rowsUnder(String text, String metric) => text

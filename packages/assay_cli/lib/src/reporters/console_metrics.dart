@@ -1,3 +1,4 @@
+import 'package:assay_cli/src/reporters/console_coverage.dart';
 import 'package:assay_cli/src/reporters/console_metric_items.dart';
 import 'package:assay_cli/src/reporters/console_rows.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
@@ -21,6 +22,8 @@ import 'package:assay_cli/src/result/verdict.dart';
 ///   their limit, with how many of them a suppression silences;
 /// - for each metric its values, the highest first: every value over its
 ///   limit, and as many more as make ten, see [MetricItems];
+/// - where a coverage report was given, the line coverage: the total and
+///   the files with the lowest share, see [CoverageBlock];
 /// - one line with the counts.
 ///
 /// A block with nothing in it is left out. Under a configuration error
@@ -55,6 +58,8 @@ final class ConsoleMetrics {
         _summary(metrics),
         for (final metric in Metric.values)
           MetricItems(style, metrics, metric).block(),
+        if (metrics.coverage case final coverage?)
+          CoverageBlock(style, coverage).block(),
       ],
       closing(result, metrics),
     ];

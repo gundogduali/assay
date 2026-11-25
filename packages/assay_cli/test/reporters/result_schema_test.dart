@@ -317,6 +317,9 @@ void main() {
         ).input,
       ).result,
       'a result of the metric report': metricReportResult(),
+      'a result of the metric report with coverage': metricReportResult(
+        coverage: cartCoverage(),
+      ),
       'a result of a project that passes': const ResultParts(
         preset: 'strict',
         files: [ResultFile(path: 'lib/a.dart', status: FileStatus.judged)],
@@ -335,7 +338,7 @@ void main() {
       for (final result in [
         resultWithEverything(),
         resultAgainstBaseline(),
-        metricReportResult(),
+        metricReportResult(coverage: cartCoverage()),
       ]) {
         expect(
           _placesIn(_written(result)).toSet().difference(described),
@@ -409,16 +412,17 @@ void main() {
   group('the schema test', () {
     final written = _written(resultWithEverything());
     final againstBaseline = _written(resultAgainstBaseline());
-    final ofMetrics = _written(metricReportResult());
+    final ofMetrics = _written(metricReportResult(coverage: cartCoverage()));
     // Every field of a result that has everything, and every field of the
     // baseline and of the metric report, which a document may leave out
-    // as a whole.
+    // as a whole, as may the metric report its coverage.
     final fields = [
       for (final place in _placesIn(written)) (written, place),
       for (final place in _placesIn(againstBaseline))
         if (place.startsWith('baseline.')) (againstBaseline, place),
       for (final place in _placesIn(ofMetrics))
-        if (place.startsWith('metrics.')) (ofMetrics, place),
+        if (place.startsWith('metrics.') && place != 'metrics.coverage')
+          (ofMetrics, place),
     ];
 
     test('checks the fields of the baseline as well', () {
@@ -487,6 +491,16 @@ void main() {
           reason: 'Change $index was not noticed.',
         );
       }
+    });
+
+    test('fails when a share of the coverage is over a whole', () {
+      final changed = _written(metricReportResult(coverage: cartCoverage()));
+      final coverage = jsonObject(jsonObject(changed['metrics'])['coverage']);
+      jsonObject(coverage['total'])['percent'] = 100.5;
+
+      expect(mismatches(changed, schema), [
+        r'$.metrics.coverage.total.percent: is more than 100',
+      ]);
     });
 
     test('allows a field that is added within the version', () {
@@ -571,7 +585,8 @@ bool _isUnderOptional(String field) => _fieldsOfVersion2.entries.any(
 );
 
 /// A copy of [document] in which the field at [place] is removed, or is a
-/// fraction, which is a value no field of the schema takes.
+/// fraction, which is a value of no other field of the schema than one of
+/// a fraction, which becomes a text.
 Map<String, Object?> _changed(
   Map<String, Object?> document,
   String place, {
@@ -588,7 +603,7 @@ Map<String, Object?> _changed(
   if (remove) {
     holder.remove(last);
   } else {
-    holder[last] = 3.5;
+    holder[last] = holder[last] is double ? 'a fraction' : 3.5;
   }
   return copy;
 }

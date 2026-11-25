@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:assay_cli/src/reporters/html_coverage.dart';
 import 'package:assay_cli/src/reporters/html_data.dart';
 import 'package:assay_cli/src/reporters/html_script.dart';
 import 'package:assay_cli/src/reporters/html_sections.dart';
@@ -25,7 +26,9 @@ import 'package:crypto/crypto.dart';
 /// the files, each the worst first, with every value and a mark on each
 /// value over its limit; the files that were not measured; and how each
 /// metric is counted. Under a configuration error nothing was measured, and
-/// the page says so in the place of the summary and the tables.
+/// the page says so in the place of the summary and the tables. Where
+/// `metrics` was given a coverage report, the summary ends with the line
+/// coverage, and the table of the files has a column of it.
 ///
 /// The values stand twice in the page, apart from each other: as the
 /// markup of the tables, which a reader sees with scripts switched off as
@@ -94,6 +97,7 @@ final class HtmlReporter implements Reporter {
     if (result.configuration.errors.isNotEmpty) {
       return [head, configurationErrorsSection(result), footSection()];
     }
+    final withCoverage = metrics.coverage != null;
     final tables = [
       functionsTable(metrics),
       classesTable(metrics),
@@ -104,10 +108,10 @@ final class HtmlReporter implements Reporter {
       head,
       summarySection(metrics),
       _jumps(tables, notMeasured: result.filesNotJudged),
-      _legend,
+      _legendOf(withCoverage: withCoverage),
       for (final table in tables) table.markup,
       ?notMeasured,
-      footSection(),
+      footSection(withCoverage: withCoverage),
     ];
   }
 
@@ -123,7 +127,8 @@ final class HtmlReporter implements Reporter {
     ].join('\n');
   }
 
-  static const _legend =
+  /// The legend of the marks, with those of coverage [withCoverage].
+  static String _legendOf({required bool withCoverage}) =>
       '<p class="legend">'
       '<span><span class="sample over">$_overSample</span> over its limit'
       '</span>'
@@ -131,6 +136,7 @@ final class HtmlReporter implements Reporter {
       'limit, silenced by a suppression</span>'
       '<span><span class="tag">no limit here</span> the limit rule '
       'excludes the file</span>'
+      '${withCoverage ? coverageLegend : ''}'
       '</p>';
 
   static const _overSample = '&#9650; 72 / 60';

@@ -1,10 +1,12 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/reporters/json_coverage.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
 
 /// [report] as the `metrics` field of the result schema holds it: the
 /// limit and the summary of each metric, and every value by file, class and
-/// function.
+/// function; and the line coverage where a coverage report was given, see
+/// [coverageJson].
 ///
 /// A metric is named by its key, the name of the field that holds its
 /// value: `cyclomaticComplexity`, `functionLength`, `nestingDepth`,
@@ -34,6 +36,7 @@ Map<String, Object?> metricsJson(MetricReport report) => {
       },
   ],
   'files': [for (final file in report.files) _file(file)],
+  if (report.coverage case final coverage?) 'coverage': coverageJson(coverage),
 };
 
 const Map<MetricUnit, String> _unitKeys = {

@@ -1,3 +1,4 @@
+import 'package:assay_cli/src/coverage/project_coverage.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
 import 'package:meta/meta.dart';
 
@@ -42,18 +43,21 @@ final class MetricSummary {
 }
 
 /// The metric report: every metric value of the project, by file, class
-/// and function, with the limits the configuration sets.
+/// and function, with the limits the configuration sets, and the line
+/// coverage of its files by a coverage report where one was given.
 ///
 /// It is collected once and handed to every reporter of the metric report
 /// unchanged.
 @immutable
 final class MetricReport {
   /// Creates the report of [files] under [limits], one limit for each
-  /// metric, measured in [package].
+  /// metric, measured in [package], with the line [coverage] where a
+  /// coverage report was given.
   MetricReport({
     required Iterable<MetricLimit> limits,
     required Iterable<FileMetrics> files,
     this.package,
+    this.coverage,
   }) : limits = List.unmodifiable(limits),
        files = List.unmodifiable(files);
 
@@ -63,6 +67,11 @@ final class MetricReport {
 
   /// The limit of each metric, in the order of the metrics.
   final List<MetricLimit> limits;
+
+  /// The line coverage of the files asked for that are under `lib/`, by
+  /// the coverage report `metrics --coverage` was given; `null` when it
+  /// was given none. Coverage is a measurement as well: it judges nothing.
+  final ProjectCoverage? coverage;
 
   /// The values of each file that was measured, in the order of their
   /// paths.

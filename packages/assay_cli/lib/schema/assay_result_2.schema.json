@@ -656,11 +656,93 @@
               }
             }
           }
+        },
+        "coverage": {
+          "description": "The line coverage of the files measured that are under `lib/`, by the coverage report `metrics --coverage` was given. Present only where one was given.",
+          "$ref": "#/$defs/coverage"
         }
       }
     }
   },
   "$defs": {
+    "coverage": {
+      "description": "The line coverage of the Dart files under `lib/` that assay judges, by a coverage report in the lcov format that the project's own tests wrote: assay reads it and runs no test. A file the report does not list, which no test loaded, counts as not run, with the coverable lines assay counts itself. The lines that coverage-ignore comments take out are coverable in no file, whether the program that wrote the report honoured the comments or not. A decision compares the counts; `percent` is for showing.",
+      "type": "object",
+      "required": ["report", "files", "total", "notInReport", "leftOut", "outsideProject"],
+      "properties": {
+        "report": {
+          "description": "The coverage report, by the path it was given by.",
+          "type": "string"
+        },
+        "files": {
+          "description": "Each file measured, in the order of their paths.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "coverableLines", "coveredLines", "ignoredLines", "inReport", "stale"],
+            "properties": {
+              "path": {
+                "description": "Relative to the project root, with forward slashes.",
+                "type": "string"
+              },
+              "coverableLines": {
+                "description": "The coverable lines: those the report counts, or for a file it does not list those assay counts itself, without the lines that coverage-ignore comments take out.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "coveredLines": {
+                "description": "The coverable lines the report counts a hit of. None of a file it does not list.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "ignoredLines": {
+                "description": "The coverable lines that coverage-ignore comments take out.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "inReport": {
+                "description": "Whether the report lists the file. One it does not list was loaded by no test, or taken out whole by a coverage-ignore comment.",
+                "type": "boolean"
+              },
+              "stale": {
+                "description": "Whether the report is older than the file: the file was modified after the report was written, or the report counts a line past its end.",
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "total": {
+          "description": "The coverable lines of every file measured, and how many of them ran.",
+          "type": "object",
+          "required": ["coverableLines", "coveredLines", "percent"],
+          "properties": {
+            "coverableLines": {"type": "integer", "minimum": 0},
+            "coveredLines": {"type": "integer", "minimum": 0},
+            "percent": {
+              "description": "The share of the coverable lines that ran, in percent rounded to one decimal; null where no line is coverable.",
+              "type": ["number", "null"],
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        "notInReport": {
+          "description": "How many files measured the report does not list.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "leftOut": {
+          "description": "How many files of the project the report lists that are not measured: tests, files outside `lib/` and files in excluded paths. Counted in the whole project, whatever paths were asked for.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "outsideProject": {
+          "description": "How many files the report lists that are not in the project, such as files of another package.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "metric": {
       "description": "A metric, by its key.",
       "enum": ["cyclomaticComplexity", "functionLength", "nestingDepth", "parameterCount", "methodsPerClass", "fileLength"]

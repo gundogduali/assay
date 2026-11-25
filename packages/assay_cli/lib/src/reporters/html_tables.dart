@@ -1,5 +1,7 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/coverage/file_coverage.dart';
 import 'package:assay_cli/src/reporters/html_cells.dart';
+import 'package:assay_cli/src/reporters/html_coverage.dart';
 import 'package:assay_cli/src/reporters/html_data.dart';
 import 'package:assay_cli/src/reporters/html_text.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
@@ -140,8 +142,10 @@ HtmlTable classesTable(MetricReport report) {
 }
 
 /// The table of the files of [report], the most values over their limit
-/// first, then the longest.
+/// first, then the longest; with a column of the share of the coverable
+/// lines of each file that ran where a coverage report was given.
 HtmlTable filesTable(MetricReport report) {
+  final coverage = coverageByPath(report);
   final files = report.files.indexed.toList()
     ..sort((a, b) {
       final byOver = overIn(b.$2).compareTo(overIn(a.$2));
@@ -162,19 +166,36 @@ HtmlTable filesTable(MetricReport report) {
       ),
       (heading: 'Functions', key: 'functions', numeric: true, note: null),
       (heading: 'Over limit', key: 'over', numeric: true, note: 'values'),
+      if (coverage != null)
+        (
+          heading: 'Coverage',
+          key: 'coverage',
+          numeric: true,
+          note: 'lines run',
+        ),
     ],
-    rows: [for (final (index, file) in files) _fileRow(index, file)],
+    rows: [
+      for (final (index, file) in files)
+        _fileRow(index, file, coverage: coverage),
+    ],
   );
 }
 
-String _fileRow(int index, FileMetrics file) {
+/// The row of [file] at [index], with its cell of [coverage] where a
+/// coverage report was given.
+String _fileRow(
+  int index,
+  FileMetrics file, {
+  required Map<String, FileCoverage>? coverage,
+}) {
   final length = valueCell(
     file.fileLength,
     limitExcluded: file.limitsExcluded.contains(Metric.fileLength),
   );
   return '<tr data-i="$index"><td class="path">${breakable(file.path)}</td>'
       '$length<td class="n">${grouped(file.functions.length)}</td>'
-      '${overCountCell(overIn(file), suppressedIn(file))}</tr>';
+      '${overCountCell(overIn(file), suppressedIn(file))}'
+      '${coverage == null ? '' : coverageCell(coverage[file.path])}</tr>';
 }
 
 String _valuesOf(_Entry entry, List<Metric> metrics) => [

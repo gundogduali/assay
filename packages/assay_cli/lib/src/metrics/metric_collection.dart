@@ -1,4 +1,6 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/coverage/lcov_report.dart';
+import 'package:assay_cli/src/coverage/project_coverage.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/engine/opened_file.dart';
 import 'package:assay_cli/src/engine/rule_pass.dart';
@@ -29,6 +31,10 @@ import 'package:yaml/yaml.dart';
 /// is still over it, and is marked as suppressed: a metric is a
 /// measurement, and the suppression a judgement about it.
 ///
+/// Given a coverage report, the collection adds the line coverage of the
+/// files it measures that are under `lib/`, by that report: a measurement
+/// as well, which judges nothing (see [ProjectCoverage]).
+///
 /// The collection judges nothing: its result holds no violation, and
 /// nothing but a configuration error fails it.
 final class MetricCollection {
@@ -48,13 +54,21 @@ final class MetricCollection {
   /// project. When there are any, only the files at and below them are
   /// measured, and the scope of the result is the paths.
   ///
-  /// When [configuration] is in error nothing is measured: the result names
-  /// the configuration errors, holds the limits as far as they can be read
-  /// and no file, and fails.
+  /// [coverageReport] is the path of a coverage report in the lcov format,
+  /// absolute or relative to the project root; with it, the result holds
+  /// the line coverage of the files asked for that are under `lib/`. The
+  /// report is read before anything is measured, and one that cannot be
+  /// read, is not lcov or names no file of the project throws a
+  /// [CoverageReportException].
+  ///
+  /// When [configuration] is in error nothing is measured, and no coverage
+  /// report is read: the result names the configuration errors, holds the
+  /// limits as far as they can be read and no file, and fails.
   Future<AssayResult> collect(
     Project project,
     Configuration configuration, {
     List<String> paths = const [],
+    String? coverageReport,
   }) async {
     final scope = paths.isEmpty ? ResultScope.project : ResultScope.paths;
     final resultConfiguration = engine.configurationOf(project, configuration);
@@ -77,6 +91,14 @@ final class MetricCollection {
       project,
       pass: engine.rulePassOf(project, configuration),
       limits: limits,
+      coverage: coverageReport == null
+          ? null
+          : ProjectCoverage.of(
+              project,
+              configuration,
+              reportPath: coverageReport,
+              paths: paths,
+            ),
     );
     for (final path in filesAskedFor(project, configuration, paths: paths)) {
       await collected.measure(path);
@@ -147,8 +169,10 @@ final class _Collected {
     this._project, {
     required RulePass pass,
     required List<MetricLimit> limits,
+    required ProjectCoverage? coverage,
   }) : _pass = pass,
        _limits = limits,
+       _coverage = coverage,
        _withNumber = [
          for (final limit in limits)
            if (limit.max.max != null) limit,
@@ -166,6 +190,9 @@ final class _Collected {
 
   /// The limits that have a number.
   final List<MetricLimit> _withNumber;
+
+  /// The line coverage by the report given, or `null` without one.
+  final ProjectCoverage? _coverage;
 
   final files = <ResultFile>[];
   final compileErrors = <CompileError>[];
@@ -186,7 +213,12 @@ final class _Collected {
     violations: const [],
     hiddenViolations: const [],
     suppressions: const [],
-    metrics: MetricReport(limits: _limits, files: measured, package: package),
+    metrics: MetricReport(
+      limits: _limits,
+      files: measured,
+      package: package,
+      coverage: _coverage,
+    ),
   );
 
   /// Measures the file at the absolute path [path], or notes why it is not

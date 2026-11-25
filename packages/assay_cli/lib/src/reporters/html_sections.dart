@@ -1,4 +1,5 @@
 import 'package:assay_cli/src/reporters/html_cells.dart';
+import 'package:assay_cli/src/reporters/html_coverage.dart';
 import 'package:assay_cli/src/reporters/html_text.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
@@ -92,11 +93,13 @@ String configurationErrorsSection(AssayResult result) => [
 
 /// The summary of [metrics]: a block for each metric with its limit, the
 /// paths where the limit is not in effect, the highest value with its
-/// place, how many were measured, and how many values are over the limit.
+/// place, how many were measured, and how many values are over the limit;
+/// and a block of the line coverage where a coverage report was given.
 String summarySection(MetricReport metrics) => [
   '<section class="cards" aria-label="Summary">',
   for (final summary in metrics.summaries)
     _card(summary, metrics.limitOf(summary.metric)),
+  if (metrics.coverage case final coverage?) coverageCard(coverage),
   '</section>',
 ].join('\n');
 
@@ -181,8 +184,9 @@ String _errorsOf(String file, List<CompileError> errors) {
 }
 
 /// The foot of the report: how each metric is counted, with the rule that
-/// limits it, and what a value over its limit is.
-String footSection() => [
+/// limits it, and what a value over its limit is; and how line coverage is
+/// counted, where the report holds it, [withCoverage].
+String footSection({bool withCoverage = false}) => [
   '<footer>',
   '<h2>How each metric is counted</h2>',
   '<dl>',
@@ -192,6 +196,7 @@ String footSection() => [
           final rule? => ' <code>$rule</code>',
           null => ' (no limit rule)',
         }}</dt><dd>${_counted[metric] ?? ''}</dd></div>',
+  if (withCoverage) coverageCounted,
   '</dl>',
   '<p>A value over its limit is a violation of the limit rule, which '
       '<code>assay check</code> and <code>assay gate</code> report, unless a '

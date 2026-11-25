@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/coverage/project_coverage.dart';
 import 'package:test/test.dart';
 
 import '../support/json_values.dart';
@@ -150,6 +151,76 @@ void main() {
       expect(test['limitsExcluded'], ['functionLength', 'fileLength']);
       expect(jsonObject(test['fileLength'])['limit'], isNull);
     });
+  });
+
+  group('the JSON reporter, given a metric report with the coverage of a '
+      'coverage report,', () {
+    final coverage = jsonObject(
+      jsonObject(
+        _written(metricReportResult(coverage: cartCoverage()))['metrics'],
+      )['coverage'],
+    );
+
+    test('writes the line coverage of each file measured, with the lines '
+        'that coverage-ignore comments take out and whether the report lists '
+        'it and is older than it', () {
+      expect(coverage['report'], 'coverage/lcov.info');
+      expect(coverage['files'], [
+        {
+          'path': 'lib/broken.dart',
+          'coverableLines': 4,
+          'coveredLines': 0,
+          'ignoredLines': 0,
+          'inReport': false,
+          'stale': false,
+        },
+        {
+          'path': 'lib/cart.dart',
+          'coverableLines': 40,
+          'coveredLines': 30,
+          'ignoredLines': 2,
+          'inReport': true,
+          'stale': true,
+        },
+      ]);
+    });
+
+    test('writes the total with its share in percent to one decimal, and '
+        'counts the files not in the report and the records left out', () {
+      expect(coverage['total'], {
+        'coverableLines': 44,
+        'coveredLines': 30,
+        'percent': 68.2,
+      });
+      expect(coverage['notInReport'], 1);
+      expect(coverage['leftOut'], 1);
+      expect(coverage['outsideProject'], 2);
+    });
+
+    test('writes a share of null where no line is coverable', () {
+      final written = _written(
+        metricReportResult(
+          coverage: ProjectCoverage(
+            report: 'lcov.info',
+            files: [fileCoverage('lib/a.dart', coverable: 0, covered: 0)],
+            leftOut: 0,
+            outsideProject: 0,
+          ),
+        ),
+      );
+      final total = jsonObject(
+        jsonObject(jsonObject(written['metrics'])['coverage'])['total'],
+      );
+
+      expect(total, {'coverableLines': 0, 'coveredLines': 0, 'percent': null});
+    });
+  });
+
+  test('the JSON reporter writes no coverage field in a metric report '
+      'without a coverage report', () {
+    final metrics = jsonObject(_written(metricReportResult())['metrics']);
+
+    expect(metrics, isNot(contains('coverage')));
   });
 
   test('the JSON reporter writes no metrics field for a result of another '

@@ -4,6 +4,8 @@ library;
 
 import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/coverage/file_coverage.dart';
+import 'package:assay_cli/src/coverage/project_coverage.dart';
 
 import 'violations.dart';
 
@@ -65,10 +67,12 @@ MeasuredDeclaration classWith(String name, int line, int methods) =>
 /// and two functions, one over the complexity limit and one over the
 /// parameter limit with a suppression; `test/cart_test.dart`, where the two
 /// length limits are not in effect, with a long `main`; and
-/// `lib/broken.dart`, which does not compile.
-AssayResult metricReportResult() => metricResultOf(
+/// `lib/broken.dart`, which does not compile. With [coverage] the report
+/// holds that line coverage, such as [cartCoverage].
+AssayResult metricReportResult({ProjectCoverage? coverage}) => metricResultOf(
   MetricReport(
     limits: strictLimits,
+    coverage: coverage,
     files: [
       FileMetrics(
         path: 'lib/cart.dart',
@@ -139,4 +143,62 @@ AssayResult metricResultOf(
   hiddenViolations: const [],
   suppressions: const [],
   metrics: metrics,
+);
+
+/// The coverage of the file [path], which the report lists, by a coverage
+/// report: [covered] of its [coverable] lines ran, the first ones, and
+/// coverage-ignore comments took [ignored] more out.
+FileCoverage fileCoverage(
+  String path, {
+  required int coverable,
+  required int covered,
+  int ignored = 0,
+}) => FileCoverage(
+  path: path,
+  coverable: {for (var line = 1; line <= coverable; line++) line},
+  covered: {for (var line = 1; line <= covered; line++) line},
+  ignored: {
+    for (var line = coverable + 1; line <= coverable + ignored; line++) line,
+  },
+  inReport: true,
+  stale: false,
+);
+
+/// The coverage of the file [path], which the report does not list: none
+/// of its [coverable] lines ran.
+FileCoverage unlistedFile(String path, {required int coverable}) =>
+    FileCoverage(
+      path: path,
+      coverable: {for (var line = 1; line <= coverable; line++) line},
+      covered: const {},
+      ignored: const {},
+      inReport: false,
+      stale: false,
+    );
+
+/// [file] as the coverage of a file modified after the report was written.
+FileCoverage staleFile(FileCoverage file) => FileCoverage(
+  path: file.path,
+  coverable: file.coverable,
+  covered: file.covered,
+  ignored: file.ignored,
+  inReport: file.inReport,
+  stale: true,
+);
+
+/// The line coverage of the files under `lib/` of [metricReportResult] by
+/// the report `coverage/lcov.info`: `lib/broken.dart`, which no test
+/// loaded, none of 4 lines; `lib/cart.dart`, stale, 30 of 40 lines, with 2
+/// lines a coverage-ignore comment takes out; and one file of the project
+/// that is not measured and two outside it, which the report lists.
+ProjectCoverage cartCoverage() => ProjectCoverage(
+  report: 'coverage/lcov.info',
+  files: [
+    unlistedFile('lib/broken.dart', coverable: 4),
+    staleFile(
+      fileCoverage('lib/cart.dart', coverable: 40, covered: 30, ignored: 2),
+    ),
+  ],
+  leftOut: 1,
+  outsideProject: 2,
 );

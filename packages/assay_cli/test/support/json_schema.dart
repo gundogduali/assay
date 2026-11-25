@@ -39,8 +39,8 @@ List<String> mismatches(Object? document, Map<String, Object?> schema) =>
 ///
 /// A place is written like `violations[].range.startLine`. What is said of a
 /// field is its type, or its allowed values joined by ` | `, or `=` and its
-/// one value; then ` >= ` and its minimum, and ` ~ ` and its pattern, where
-/// it has one. `optional ` stands in front when a document may leave the
+/// one value; then ` >= ` and its minimum, ` <= ` and its maximum, and ` ~ `
+/// and its pattern, where it has one. `optional ` stands in front when a document may leave the
 /// field out.
 Map<String, String> describedFields(Map<String, Object?> schema) {
   final fields = <String, String>{};
@@ -172,6 +172,10 @@ final class _Check {
       mismatches: (value, least) => value is num && value < jsonNumber(least),
       said: (least) => 'is less than $least',
     ),
+    'maximum': (
+      mismatches: (value, most) => value is num && value > jsonNumber(most),
+      said: (most) => 'is more than $most',
+    ),
     'format': (
       mismatches: (value, format) =>
           value is String && !_isOfFormat(value, format),
@@ -223,6 +227,7 @@ bool _isOfType(Object? value, Object? type) => switch (type) {
   'array' => value is List,
   'string' => value is String,
   'integer' => value is int,
+  'number' => value is num,
   'boolean' => value is bool,
   'null' => value == null,
   _ => throw UnsupportedError('The check does not know the type `$type`.'),
@@ -286,6 +291,7 @@ String _said(Map<String, Object?> schema) {
   return [
     kind,
     if (schema['minimum'] case final Object minimum) '>= $minimum',
+    if (schema['maximum'] case final Object maximum) '<= $maximum',
     if (schema['pattern'] case final Object pattern) '~ $pattern',
   ].join(' ');
 }
