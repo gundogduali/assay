@@ -30,7 +30,7 @@ class Label extends Widget {
 /// widget from a method.
 class CounterState extends State {
   /// The controller that the state creates and never closes.
-  final StreamController<int> controller = StreamController<int>();
+  final StreamController<int> controller = StreamController();
 
   int _count = 0;
 
