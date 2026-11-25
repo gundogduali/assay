@@ -5,12 +5,12 @@ import 'package:analyzer/file_system/file_system.dart';
 import 'package:analyzer/file_system/overlay_file_system.dart';
 import 'package:analyzer/file_system/physical_file_system.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/project/assay_lints_version.dart';
 import 'package:assay_cli/src/project/dart_files.dart';
 import 'package:assay_cli/src/project/resolved_libraries.dart';
 import 'package:assay_cli/src/project/unreadable_file.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:path/path.dart' as p;
-import 'package:yaml/yaml.dart';
 
 /// The project a command works on: one analysis root, the directory the
 /// command runs in, with the analyzer library's view of it.
@@ -153,31 +153,11 @@ final class Project {
   /// packages, or when the pubspec of the package cannot be read or states
   /// no version. An `assay` package among the project's packages says
   /// nothing here: a project does not adopt its preset from it.
-  String? get resolvedAssayLintsVersion {
-    final library = pathOf(Preset.core.address);
-    if (library == null) return null;
-    // The file is in the package's library directory, directly below the
-    // package root.
-    final packageRoot = pathContext.dirname(pathContext.dirname(library));
-    final pubspec = _provider.getFile(
-      pathContext.join(packageRoot, 'pubspec.yaml'),
-    );
-    try {
-      return switch (loadYaml(pubspec.readAsStringSync())) {
-        YamlMap(
-          value: {'name': Preset.package, 'version': final String version},
-        ) =>
-          version,
-        _ => null,
+  String? get resolvedAssayLintsVersion =>
+      switch (pathOf(Preset.core.address)) {
+        final library? => assayLintsVersionAt(library, _provider),
+        null => null,
       };
-    } on FileSystemException {
-      // No pubspec to read a version from.
-      return null;
-    } on YamlException {
-      // A pubspec that is not YAML states no version.
-      return null;
-    }
-  }
 
   /// The path of the file at [address], or `null` when the address is of no
   /// file: a `package:` address of a package the project does not have, or an
@@ -298,6 +278,16 @@ final class Project {
   /// Throws a [StateError] when the analyzer cannot resolve the file.
   Future<ResolvedUnitResult> resolve(String path) =>
       _libraries.resolve(_contextOf(path).currentSession, path);
+
+  /// The compilation unit of the Dart file at the absolute [path], parsed
+  /// and not resolved, in the language version of the file, as the
+  /// analyzer resolves it: that of its package, or the one a comment of
+  /// the file names. `null` where the analyzer does not parse the file.
+  ParsedUnitResult? parse(String path) =>
+      switch (_contextOf(path).currentSession.getParsedUnit(path)) {
+        final ParsedUnitResult parsed => parsed,
+        _ => null,
+      };
 
   /// The analyzer's context for the file at the absolute [path]: the one
   /// whose root is nearest above the file.

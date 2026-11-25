@@ -1,4 +1,5 @@
-import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/analysis/results.dart';
+import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/cross_file/packages.dart';
 import 'package:assay_cli/src/duplication/clone_detection.dart';
@@ -20,9 +21,11 @@ import 'package:assay_cli/src/project/project.dart';
 /// is read twice. A file asked for that is not measured, as one that does
 /// not compile, pairs with nothing, as in the cross-file pass. Where the
 /// paths asked for leave files of the detection out, those are read
-/// through the parser alone, without resolving them: such a file that does
-/// not parse pairs with nothing, and one that parses counts though it
-/// might not compile, which the pass would not count.
+/// through the parser alone, without resolving them, each in its own
+/// language version as the analyzer reads it: such a file that does not
+/// parse pairs with nothing, and one that parses counts though it might
+/// not compile, which the pass would not count. Where no file asked for is
+/// one the detection reads, nothing is read for it.
 ///
 /// The report shows the files measured that the detection read, by their
 /// paths relative to the project root, with the copies of their code in
@@ -77,6 +80,9 @@ final class DuplicationCollection {
   /// The files measured whose tokens were read, by their relative paths.
   final Set<String> _measured = {};
 
+  /// How many files the detection read so far, those measured among them.
+  int get filesRead => _tokens.length;
+
   /// Reads the tokens of [unit], the file measured that a result names
   /// [file], where the detection reads it.
   void addMeasured(ResolvedUnit unit, {required String file}) {
@@ -87,8 +93,16 @@ final class DuplicationCollection {
 
   /// The duplication the report shows, found once the files measured are
   /// added: every file of the detection that was not asked for is read
-  /// here.
+  /// here. Where no file measured is one the detection reads, the report
+  /// shows no file, and nothing is read or detected for it.
   ReportedDuplication report() {
+    if (_measured.isEmpty) {
+      return ReportedDuplication(
+        settings: _settings,
+        files: const {},
+        blocks: 0,
+      );
+    }
     for (final path in _universe.files()) {
       if (!_asked.contains(path)) _addOther(path);
     }
@@ -99,16 +113,20 @@ final class DuplicationCollection {
   }
 
   /// Reads the tokens of the file at the absolute [path], which was not
-  /// asked for, where it can be read, parses and does not look generated.
+  /// asked for, where it can be read, parses in its own language version
+  /// and does not look generated.
   void _addOther(String path) {
     final file = _project.relativePath(path);
     if (_project.whyNotRead(path, file: file) != null) return;
-    final parsed = parseString(
-      content: _project.textOf(path),
-      path: path,
-      throwIfDiagnostics: false,
-    );
-    if (parsed.errors.isNotEmpty || looksGenerated(parsed.unit)) return;
+    final parsed = _project.parse(path);
+    if (parsed == null || _hasErrors(parsed) || looksGenerated(parsed.unit)) {
+      return;
+    }
     _tokens[file] = CodeTokens.of(parsed.unit, parsed.lineInfo, _words);
   }
+
+  /// Whether [parsed] holds an error of the parser.
+  static bool _hasErrors(ParsedUnitResult parsed) => parsed.diagnostics.any(
+    (diagnostic) => diagnostic.severity == Severity.error,
+  );
 }
