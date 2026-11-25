@@ -80,6 +80,7 @@ import 'package:assay/src/rules/no_magic_number.dart';
 import 'package:assay/src/rules/no_placeholder_implementation.dart';
 import 'package:assay/src/rules/no_side_effects_in_build.dart';
 import 'package:assay/src/rules/no_trivial_assertion.dart';
+import 'package:assay/src/rules/null_guarded_spread.dart';
 import 'package:assay/src/rules/null_into_non_nullable_future.dart';
 import 'package:assay/src/rules/nullable_to_string.dart';
 import 'package:assay/src/rules/one_element_collection_read_back.dart';
@@ -98,7 +99,6 @@ import 'package:assay/src/rules/return_unawaited_in_try.dart';
 import 'package:assay/src/rules/setstate_after_await.dart';
 import 'package:assay/src/rules/several_public_widgets_in_file.dart';
 import 'package:assay/src/rules/shorthand_inside_shorthand.dart';
-import 'package:assay/src/rules/spread_guarded_by_null_test.dart';
 import 'package:assay/src/rules/spread_of_empty_collection.dart';
 import 'package:assay/src/rules/state_changed_outside_set_state.dart';
 import 'package:assay/src/rules/stateful_widget_without_state.dart';
@@ -209,7 +209,7 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   InlinePragmaWithoutBody(),
   WhereTestedForEmptiness(),
   TypedSourceCopiedWithFrom(),
-  SpreadGuardedByNullTest(),
+  NullGuardedSpread(),
   PatternOnlyTestsNull(),
   WildcardTypeMatchesEverything(),
   AmbiguousIfNullGrouping(),

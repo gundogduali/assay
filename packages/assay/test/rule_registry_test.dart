@@ -408,7 +408,7 @@ void main() {
             Preset.recommended,
           ),
           (
-            'spread_guarded_by_null_test',
+            'null_guarded_spread',
             Tier.advisory,
             RuleScope.dart,
             Preset.recommended,

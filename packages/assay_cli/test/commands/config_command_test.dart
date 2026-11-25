@@ -527,7 +527,7 @@ analyzer:
           '  + inline_pragma_without_body                   advisory\n'
           '  + where_tested_for_emptiness                   advisory\n'
           '  + typed_source_copied_with_from                advisory\n'
-          '  + spread_guarded_by_null_test                  advisory\n'
+          '  + null_guarded_spread                          advisory\n'
           '  + pattern_only_tests_null                      advisory\n'
           '  + wildcard_type_matches_everything             advisory\n'
           '  + setstate_after_await                         blocking\n'
@@ -1170,7 +1170,7 @@ const _rulesNotInCore = '''
   - inline_pragma_without_body                   advisory  not in the rule map
   - where_tested_for_emptiness                   advisory  not in the rule map
   - typed_source_copied_with_from                advisory  not in the rule map
-  - spread_guarded_by_null_test                  advisory  not in the rule map
+  - null_guarded_spread                          advisory  not in the rule map
   - pattern_only_tests_null                      advisory  not in the rule map
   - wildcard_type_matches_everything             advisory  not in the rule map
   - ambiguous_if_null_grouping                   advisory  not in the rule map

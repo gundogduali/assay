@@ -4,16 +4,16 @@ import 'package:test/test.dart';
 import '../support/analyzer_host.dart';
 import '../support/text_places.dart';
 
-/// The analyzer-host tests of `spread_guarded_by_null_test`: a part of the places of its
+/// The analyzer-host tests of `null_guarded_spread`: a part of the places of its
 /// own-harness tests in the `assay_cli` package.
 void main() {
-  const rule = SpreadGuardedByNullTest();
+  const rule = NullGuardedSpread();
 
   const source = '''
 List<int> all(List<int>? extra) => [1, if (extra != null) ...extra];
 ''';
 
-  group('spread_guarded_by_null_test in the analyzer host', () {
+  group('null_guarded_spread in the analyzer host', () {
     test('reports its violation', () async {
       await inAnalyzerHost(
         rule,

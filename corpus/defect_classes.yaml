@@ -494,7 +494,7 @@ rules:
   mergeable_switch_cases: [repeated_case_body]
   where_tested_for_emptiness: [filter_tested_for_emptiness]
   typed_source_copied_with_from: [typed_copy_with_from]
-  spread_guarded_by_null_test: [null_guarded_spread]
+  null_guarded_spread: [null_guarded_spread]
   pattern_only_tests_null: [null_only_pattern]
   wildcard_type_matches_everything: [empty_wildcard_type]
   enum_compared_in_if_chain: [enum_if_chain]

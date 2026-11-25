@@ -117,7 +117,7 @@ const _ofEveryRule = [
   'catch_only_rethrows lib/needless.dart:53:5',
   'where_tested_for_emptiness lib/patterns.dart:5:35',
   'typed_source_copied_with_from lib/patterns.dart:8:38',
-  'spread_guarded_by_null_test lib/patterns.dart:13:3',
+  'null_guarded_spread lib/patterns.dart:13:3',
   'pattern_only_tests_null lib/patterns.dart:18:12',
   'wildcard_type_matches_everything lib/patterns.dart:25:3',
   'enum_compared_in_if_chain lib/patterns.dart:31:3',
@@ -207,7 +207,7 @@ const _fixable = [
   'catch_only_rethrows lib/needless.dart:53:5',
   'where_tested_for_emptiness lib/patterns.dart:5:35',
   'typed_source_copied_with_from lib/patterns.dart:8:38',
-  'spread_guarded_by_null_test lib/patterns.dart:13:3',
+  'null_guarded_spread lib/patterns.dart:13:3',
   'pattern_only_tests_null lib/patterns.dart:18:12',
   'wildcard_type_matches_everything lib/patterns.dart:25:3',
   'dispose_owned_resources lib/search.dart:13:9',
@@ -662,7 +662,7 @@ void main() {
         dryRun.out,
         allOf(
           contains('  + 5:35   where_tested_for_emptiness: '),
-          contains('  + 13:3   spread_guarded_by_null_test: '),
+          contains('  + 13:3   null_guarded_spread: '),
           contains('  + 25:3   wildcard_type_matches_everything: '),
         ),
       );

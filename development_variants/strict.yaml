@@ -82,7 +82,7 @@ plugins:
       inline_pragma_without_body: true
       where_tested_for_emptiness: true
       typed_source_copied_with_from: true
-      spread_guarded_by_null_test: true
+      null_guarded_spread: true
       pattern_only_tests_null: true
       wildcard_type_matches_everything: true
       ambiguous_if_null_grouping: true

@@ -29,12 +29,12 @@ import 'package:assay/src/rules/same_code.dart';
 ///
 /// A violation covers the `if` element. Its fix writes the null-aware
 /// spread in its place, where no comment stands in it.
-final class SpreadGuardedByNullTest extends Rule {
+final class NullGuardedSpread extends Rule {
   /// Creates the rule.
-  const SpreadGuardedByNullTest();
+  const NullGuardedSpread();
 
   @override
-  String get name => 'spread_guarded_by_null_test';
+  String get name => 'null_guarded_spread';
 
   @override
   Tier get tier => Tier.advisory;

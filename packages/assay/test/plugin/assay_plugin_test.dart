@@ -45,7 +45,7 @@ void main() {
         'mixin_applied_again, spread_of_empty_collection, '
         'keyword_on_wildcard, contains_on_map_keys, '
         'inline_pragma_without_body, where_tested_for_emptiness, '
-        'typed_source_copied_with_from, spread_guarded_by_null_test, '
+        'typed_source_copied_with_from, null_guarded_spread, '
         'pattern_only_tests_null, wildcard_type_matches_everything, '
         'ambiguous_if_null_grouping, else_after_leaving_branch, '
         'inferable_type_arguments_written_out, '
@@ -93,7 +93,7 @@ void main() {
         'inline_pragma_without_body',
         'where_tested_for_emptiness',
         'typed_source_copied_with_from',
-        'spread_guarded_by_null_test',
+        'null_guarded_spread',
         'pattern_only_tests_null',
         'wildcard_type_matches_everything',
         'ambiguous_if_null_grouping',

@@ -5,7 +5,7 @@ import '../support/rule_harness.dart';
 import '../support/text_places.dart';
 
 void main() {
-  const rule = SpreadGuardedByNullTest();
+  const rule = NullGuardedSpread();
 
   /// Asserts that the rule reports [source] exactly at [places], each a
   /// text with the text around it that tells it apart.
@@ -19,10 +19,10 @@ void main() {
     ]);
   }
 
-  group('spread_guarded_by_null_test declares', () {
+  group('null_guarded_spread declares', () {
     test('that it is an advisory Dart rule whose lowest preset is '
         'recommended, with a fix and without rule parameters of its own', () {
-      expect(rule.name, 'spread_guarded_by_null_test');
+      expect(rule.name, 'null_guarded_spread');
       expect(rule.tier, Tier.advisory);
       expect(rule.scope, RuleScope.dart);
       expect(rule.lowestPreset, Preset.recommended);
@@ -38,7 +38,7 @@ void main() {
     });
   });
 
-  group('spread_guarded_by_null_test reports', () {
+  group('null_guarded_spread reports', () {
     test(
       'an if element that spreads a parameter it tests for null, at the '
       'element, with the message and the how-to-fix text of the rule',
@@ -83,7 +83,7 @@ class Tags {
     });
   });
 
-  group('spread_guarded_by_null_test is silent for', () {
+  group('null_guarded_spread is silent for', () {
     test('an if with an else, a null-aware spread already, an if-case, a '
         'test of another value and a test of more than null', () async {
       await expectReported('''
@@ -115,7 +115,7 @@ List<int> all(Source source) => [
     });
   });
 
-  group("the fix of spread_guarded_by_null_test in assay's engine", () {
+  group("the fix of null_guarded_spread in assay's engine", () {
     test('writes the null-aware spread of the value, dropping a !', () async {
       expect(
         await fixedSource(rule, '''
