@@ -1,6 +1,7 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/coverage/gate_coverage.dart';
+import 'package:assay_cli/src/duplication/gate_duplication.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
@@ -78,7 +79,8 @@ final class ConfigurationChange {
 
 /// What only the gate knows of a result: why it fails, what the baseline
 /// says, what the change added besides violations, and what became of the
-/// gate conditions.
+/// gate conditions, with the coverage and the duplication they were judged
+/// by.
 @immutable
 final class GateDetails {
   /// Creates the gate's part of a result. Its lists are kept in the order
@@ -94,6 +96,7 @@ final class GateDetails {
     required this.reportPath,
     Iterable<ConditionOutcome> conditions = const [],
     this.coverage,
+    this.duplication,
     CrossFileMark? standing,
     GateRunFacts? run,
   }) : standing = standing ?? CrossFileMark.empty,
@@ -144,6 +147,10 @@ final class GateDetails {
   /// `null` where it was given none.
   final GateCoverage? coverage;
 
+  /// The duplicated code the gate was asked to judge, or `null` where it
+  /// was not asked or the check `duplicated_code` did not run.
+  final GateDuplication? duplication;
+
   /// The results of the cross-file checks that stood at the start of the
   /// change: those of the mark the change is the change since. Empty in the project judgement.
   final CrossFileMark standing;
@@ -163,6 +170,7 @@ final class GateDetails {
     reportPath: reportPath,
     conditions: conditions,
     coverage: coverage,
+    duplication: duplication,
     standing: standing,
     run: run,
   );

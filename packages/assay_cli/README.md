@@ -110,7 +110,7 @@ option and the directory `packages/assay_cli` of the checkout.
 | Command | What it does |
 |---|---|
 | `check [paths…]` | Judges the project, or the given paths, with assay's rules. `--no-baseline` shows every violation. |
-| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files; `--coverage <lcov file>` judges the gate conditions on coverage. |
+| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files; `--coverage <lcov file>` judges the gate conditions on coverage, `--duplication` those on duplicated code. |
 | `mark --out <file>` | Writes the state of the project now to a file, for a later `gate --since`; `--cross-file` keeps the cross-file results that stand. |
 | `init` | Adopts a preset (`--preset`). |
 | `baseline status`, `baseline update` | Show and maintain the record of the violations a project already had; `baseline update --add` records every violation that is not in it. |
@@ -136,8 +136,8 @@ violation in a changed file, on a changed file that does not compile, on
 entries the change added to the baseline, and on a configuration error;
 advisory violations, new suppressions, new coverage-ignore comments and
 configuration changes are reported and fail nothing; with `--coverage` it
-fails on a gate condition on coverage as well (see below). What the change
-is:
+fails on a gate condition on coverage as well, and with `--duplication` on
+one on duplicated code (see below). What the change is:
 
 ```sh
 assay gate --scope changed                          # what differs from the commit checked out
@@ -210,18 +210,33 @@ the new lines the project judgement, which judges no change. Without
 of an agent's turn never fails on coverage. A file under `lib/` that no test
 loaded counts as not run.
 
+Conditions under `assay.gate.duplication` are ceilings on the duplicated code
+that the cross-file check `duplicated_code` finds under `lib/`:
+`max_overall: 5` asks that at most 5% of all its code lines are duplicated,
+`max_on_new_lines: 3` that at most 3% of the new code lines of a change are,
+and a change of fewer new code lines than `small_change` (20 unless written)
+is too small to be judged on them. No preset writes one either. The gate
+judges them only with `--duplication`, and runs the checks across files for
+them on a change whatever the change holds; without it every one is listed
+as not judged, so the gate at the end of an agent's turn never fails on
+duplication either:
+
+```sh
+assay gate --duplication                    # the whole project: max_overall
+```
+
 ### A pull request
 
 A job for a pull request judges the change of its branch: the changed
 files against the commit where the branch left its target, and the
-condition on the new lines. The commit of the target itself would count
+conditions on the new lines. The commit of the target itself would count
 every later commit of the target as part of the change. The checkout needs
 the history of both branches (`fetch-depth: 0` on GitHub Actions):
 
 ```sh
 flutter test --coverage
 BASE=$(git merge-base HEAD "origin/$GITHUB_BASE_REF")   # on GitLab: $CI_MERGE_REQUEST_DIFF_BASE_SHA
-assay gate --scope changed --base="$BASE" --coverage=coverage/lcov.info --reporter=console --reporter=github --reporter=markdown:"$GITHUB_STEP_SUMMARY"
+assay gate --scope changed --base="$BASE" --coverage=coverage/lcov.info --duplication --reporter=console --reporter=github --reporter=markdown:"$GITHUB_STEP_SUMMARY"
 ```
 
 A report file is written whole, so `markdown:"$GITHUB_STEP_SUMMARY"` takes

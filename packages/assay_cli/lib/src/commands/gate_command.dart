@@ -45,6 +45,13 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// none it is not given, so that without the option a condition is never
 /// judged and fails nothing. A report that cannot be read, is not lcov or
 /// names no file of the project is a usage error.
+///
+/// With `--duplication` it judges the gate conditions under
+/// `assay.gate.duplication` by the duplicated code that the cross-file
+/// check `duplicated_code` finds, and runs the cross-file pass for them on
+/// a change whatever the change holds. Without the flag, as at the turn
+/// end of an agent, a condition on duplication is never judged and fails
+/// nothing.
 final class GateCommand extends AssayCommand {
   /// Creates the command.
   GateCommand(super.environment) {
@@ -65,18 +72,28 @@ final class GateCommand extends AssayCommand {
     ChangeSinceOptions.addTo(argParser);
     addReporterOption();
     _addFullReportOption(argParser);
-    argParser.addOption(
-      _coverageOption,
-      valueHelp: 'lcov file',
-      help:
-          'A coverage report in the lcov format that the tests of the '
-          'project wrote, by a path absolute or relative to the project root: '
-          'the gate conditions under assay.gate are judged by it. assay runs '
-          'no test.',
-    );
+    argParser
+      ..addOption(
+        _coverageOption,
+        valueHelp: 'lcov file',
+        help:
+            'A coverage report in the lcov format that the tests of the '
+            'project wrote, by a path absolute or relative to the project '
+            'root: the gate conditions under assay.gate.coverage are judged '
+            'by it. assay runs no test.',
+      )
+      ..addFlag(
+        _duplicationFlag,
+        negatable: false,
+        help:
+            'Judge the gate conditions under assay.gate.duplication by the '
+            'duplicated code that the cross-file check duplicated_code finds.',
+      );
   }
 
   static const _coverageOption = 'coverage';
+
+  static const _duplicationFlag = 'duplication';
 
   static const _scopeOption = 'scope';
 
@@ -154,6 +171,7 @@ final class GateCommand extends AssayCommand {
           git: environment.git,
           fullReport: argResults?.option(_fullReportOption),
           coverageReport: argResults?.option(_coverageOption),
+          judgeDuplication: argResults?.flag(_duplicationFlag) ?? false,
         ),
       );
     } finally {

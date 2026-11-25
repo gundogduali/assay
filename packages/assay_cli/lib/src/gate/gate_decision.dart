@@ -1,4 +1,6 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/coverage/gate_coverage.dart';
+import 'package:assay_cli/src/duplication/gate_duplication.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
@@ -49,8 +51,8 @@ final class GateOutcome {
 /// compile and on a configuration error.
 ///
 /// In either it fails on a gate condition that failed. Under a
-/// configuration in error, where nothing is judged, it lists no condition
-/// and no coverage.
+/// configuration in error, where nothing is judged, it lists no condition,
+/// no coverage and no duplication.
 ///
 /// Advisory violations, new suppressions, new coverage-ignore comments,
 /// configuration changes, whole-project results and conditions that were
@@ -83,13 +85,12 @@ GateOutcome decideGate(GateInput input) {
         baselineGrowth: parts.baselineGrowth,
         growthRecords: parts.growthRecords,
         newSuppressions: input.newSuppressions,
-        newCoverageIgnores: input.scope == ResultScope.changed
-            ? input.newCoverageIgnores
-            : const [],
+        newCoverageIgnores: parts.listed.newCoverageIgnores,
         configurationChanges: input.configurationChanges,
         reportPath: input.reportPath,
-        conditions: parts.conditions,
-        coverage: parts.configurationErrors.isEmpty ? input.coverage : null,
+        conditions: parts.listed.conditions,
+        coverage: parts.listed.coverage,
+        duplication: parts.listed.duplication,
         standing: input.scope == ResultScope.changed ? input.standing : null,
       ),
     ),
@@ -97,9 +98,9 @@ GateOutcome decideGate(GateInput input) {
 }
 
 /// What the gate decides for [input], whose analysis [judged] holds tidied:
-/// the ways in which the gate fails, the configuration errors, the gate
-/// conditions it lists, the violations the baseline knows and how the
-/// baseline grew.
+/// the ways in which the gate fails, the configuration errors, what it
+/// lists besides what it judged, the violations the baseline knows and how
+/// the baseline grew.
 _Decided _partsOf(GateInput input, _Judged judged) {
   final baseline = input.baseline;
   final configurationErrors = [
@@ -112,20 +113,18 @@ _Decided _partsOf(GateInput input, _Judged judged) {
       if (baseline?.known.contains(violation.fingerprint) ?? false)
         violation.fingerprint,
   };
-  final conditions = configurationErrors.isEmpty
-      ? input.conditions
-      : const <ConditionOutcome>[];
+  final listed = _listedOf(input, judgedAll: configurationErrors.isEmpty);
   return (
     failedBecause: [
       ..._failuresOf(input, judged, inBaseline),
       if (configurationErrors.isNotEmpty) FailureReason.configurationError,
-      if (conditions.any(
+      if (listed.conditions.any(
         (condition) => condition.status == ConditionStatus.failed,
       ))
         FailureReason.gateCondition,
     ],
     configurationErrors: configurationErrors,
-    conditions: conditions,
+    listed: listed,
     inBaseline: inBaseline,
     baselineGrowth: growth,
     growthRecords: baseline?.growthRecords ?? const <BaselineGrowthRecord>[],
@@ -136,10 +135,33 @@ _Decided _partsOf(GateInput input, _Judged judged) {
 typedef _Decided = ({
   List<FailureReason> failedBecause,
   List<ResultConfigurationError> configurationErrors,
-  List<ConditionOutcome> conditions,
+  _Listed listed,
   Set<Fingerprint> inBaseline,
   List<BaselineGrowthEntry> baselineGrowth,
   List<BaselineGrowthRecord> growthRecords,
+});
+
+/// What the gate lists of [input] besides what it judged: the
+/// coverage-ignore comments the change added, none in the project
+/// judgement, which judges no change; and the gate conditions with the
+/// coverage and the duplication they were judged by, none of them where
+/// [judgedAll] says that the configuration is in error and nothing was
+/// judged.
+_Listed _listedOf(GateInput input, {required bool judgedAll}) => (
+  newCoverageIgnores: input.scope == ResultScope.changed
+      ? input.newCoverageIgnores
+      : const <NewCoverageIgnore>[],
+  conditions: judgedAll ? input.conditions : const <ConditionOutcome>[],
+  coverage: judgedAll ? input.coverage : null,
+  duplication: judgedAll ? input.duplication : null,
+);
+
+/// What the gate lists of an input besides what it judged.
+typedef _Listed = ({
+  List<NewCoverageIgnore> newCoverageIgnores,
+  List<ConditionOutcome> conditions,
+  GateCoverage? coverage,
+  GateDuplication? duplication,
 });
 
 /// The ways in which the gate fails for [input] by what was judged: a

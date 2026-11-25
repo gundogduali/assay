@@ -509,5 +509,46 @@ void main() {
       expect(outcome.result.gate?.conditions, isEmpty);
       expect(outcome.result.gate?.coverage, isNull);
     });
+
+    test('fail the gate where a ceiling on duplication failed, in either '
+        'judgement, with the one reason of every condition, and pass the '
+        'duplication through', () {
+      final duplication = changedDuplication();
+      for (final scope in [ResultScope.changed, ResultScope.project]) {
+        final outcome = decideGate(
+          InputParts(
+            scope: scope,
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            conditions: [
+              conditionOn(ConditionTarget.overall, lines: (9, 10)),
+              ...failedDuplicationConditions().skip(1),
+            ],
+            duplication: duplication,
+          ).input,
+        );
+
+        expect(outcome.result.failedBecause, [FailureReason.gateCondition]);
+        expect(outcome.result.gate?.conditions, hasLength(2));
+        expect(outcome.result.gate?.duplication, same(duplication));
+      }
+    });
+
+    test('drop the duplication under a configuration in error with the '
+        'conditions', () {
+      final outcome = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+          configurationErrors: [configurationError],
+          conditions: failedDuplicationConditions(),
+          duplication: changedDuplication(),
+        ).input,
+      );
+
+      expect(outcome.result.failedBecause, [FailureReason.configurationError]);
+      expect(outcome.result.gate?.conditions, isEmpty);
+      expect(outcome.result.gate?.duplication, isNull);
+    });
   });
 }

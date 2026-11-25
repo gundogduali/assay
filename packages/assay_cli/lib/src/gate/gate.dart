@@ -1,5 +1,4 @@
 import 'package:assay/assay.dart';
-import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/coverage/lcov_report.dart';
 import 'package:assay_cli/src/engine/engine.dart';
@@ -8,8 +7,8 @@ import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/change_since.dart';
 import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/changed_files_origin.dart';
-import 'package:assay_cli/src/gate/consulted_baseline.dart';
 import 'package:assay_cli/src/gate/coverage_of_run.dart';
+import 'package:assay_cli/src/gate/duplication_of_run.dart';
 import 'package:assay_cli/src/gate/gate_conditions.dart';
 import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
@@ -20,7 +19,6 @@ import 'package:assay_cli/src/gate/recorded_change.dart';
 import 'package:assay_cli/src/gate/whole_project_pass.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/gate_run_facts.dart';
-import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
@@ -50,10 +48,12 @@ import 'package:assay_cli/src/second_engine/second_engine.dart';
 /// command, with every process it started, before it ends.
 ///
 /// Given a coverage report, a run judges the gate conditions under
-/// `assay.gate` by the line coverage the report gives (see
+/// `assay.gate.coverage` by the line coverage the report gives (see
 /// [judgeConditions]); without one it lists each condition as not judged.
 /// It reads the report before either engine runs, and none under a
-/// configuration in error.
+/// configuration in error. Asked to judge duplication, it judges those
+/// under `assay.gate.duplication` by the duplicated code the cross-file
+/// pass found, see [DuplicationOfRun]; else it lists each as not judged.
 ///
 /// A run that could not judge never passes. It throws the
 /// `SecondEngineFailure` of a standard analysis command that could not be
@@ -69,13 +69,16 @@ final class Gate {
   /// `.dart_tool/assay/reports/` unless given. [coverageReport] is the path
   /// of a coverage report in the lcov format that the project's tests
   /// wrote, absolute or relative to the project root, or `null` for none.
+  /// With [judgeDuplication] it judges the conditions on duplication.
   Gate({
     required this.rules,
     required SecondEngine Function(RuleRegistry rules) secondEngine,
     this.git = const GitProgram(),
     this.fullReport,
     this.coverageReport,
-  }) : _engines = BothEngines(rules: rules, secondEngine: secondEngine);
+    bool judgeDuplication = false,
+  }) : _engines = BothEngines(rules: rules, secondEngine: secondEngine),
+       _duplication = DuplicationJudge(asked: judgeDuplication);
 
   /// The name of the command a result of the gate names.
   static const command = 'gate';
@@ -96,6 +99,10 @@ final class Gate {
   /// the caller gave it, or `null` where none was given.
   final String? coverageReport;
 
+  /// The judge of the conditions on duplication, asked to judge them or
+  /// not, as `--duplication` says.
+  final DuplicationJudge _duplication;
+
   /// The project judgement: judges every file of [project] with both
   /// engines, against the baseline. It is the judgement of CI.
   ///
@@ -112,27 +119,19 @@ final class Gate {
   /// commit and in a clone that holds no earlier one, it is the growth
   /// records of the baseline file.
   ///
-  /// Of the gate conditions it judges the one on all coverable lines; the
-  /// one on the new lines is not judged, as it judges no change.
+  /// Of the gate conditions it judges those on all coverable lines and on
+  /// all code lines; those on the new lines are not judged, as it judges no
+  /// change.
   Future<GateRun> judgeProject(Project project) async {
-    final run = OpenGateRun(project, fullReport: fullReport);
+    final run = OpenGateRun(project, git: git, fullReport: fullReport);
     final configuration = project.readConfiguration(rules);
     final (:baseline, :errors) = run.baselineFile.readOrError();
     final report = errors.isEmpty ? coverageReport : null;
     final coverage = CoverageOfRun.ofProject(project, configuration, report);
-    final judged = await _engines.judge(
-      project,
-      configuration,
-      command: JudgingCommand(
-        command,
-        otherConfigurationErrors: errors,
-        crossFile: true,
-      ),
-    );
+    final judged = await _judgedWhole(project, configuration, errors);
     final analysis = judged.merged();
-    final consulted = baseline == null || !judged.ran
-        ? null
-        : _consultedInTheProject(run, baseline, judged, analysis);
+    final duplication = _duplication.ofProject(project, configuration, judged);
+    final consulted = run.consultedInTheProject(baseline, judged, analysis);
     final input = GateInput(
       scope: ResultScope.project,
       analysis: analysis,
@@ -142,32 +141,39 @@ final class Gate {
       packagesNotFetched: run.packagesNotFetched(configuration),
       baseline: consulted?.forTheDecision,
       wholeProject: judged.wholeProject?.resultsOfTheProject,
-      conditions: coverage.conditions,
+      conditions: [...coverage.conditions, ...duplication.conditions],
       coverage: coverage.coverage,
+      duplication: duplication.duplication,
     );
     return run.reported(
       run.decided(judged, input, consulted: consulted),
       GateRunFacts(
         crossFilePass: WholeProjectRun.statusOf(judged.wholeProject),
-        notes: [...?judged.wholeProject?.notes, ...coverage.notes],
+        notes: [
+          ...?judged.wholeProject?.notes,
+          ...coverage.notes,
+          ...duplication.notes,
+        ],
+        askedForDuplication: _duplication.asked,
       ),
     );
   }
 
-  /// What the project judgement of the run [run] makes of [baseline], which
-  /// the baseline file of the project holds, for the run [judged] of both
-  /// engines and its merged [analysis]: its growth is counted since the
-  /// commit before the one that is checked out.
-  ConsultedBaseline _consultedInTheProject(
-    OpenGateRun run,
-    Baseline baseline,
-    BothEnginesRun judged,
-    AssayResult analysis,
-  ) => run.consulted(
-    baseline,
-    judged,
-    analysis,
-    grownSince: baselineAtThePreviousCommit(run.project, git: git),
+  /// The run of both engines on every file of [project] under
+  /// [configuration], with the cross-file checks, for the gate, which found
+  /// [errors] itself.
+  Future<BothEnginesRun> _judgedWhole(
+    Project project,
+    Configuration configuration,
+    List<ResultConfigurationError> errors,
+  ) => _engines.judge(
+    project,
+    configuration,
+    command: JudgingCommand(
+      command,
+      otherConfigurationErrors: errors,
+      crossFile: true,
+    ),
   );
 
   /// The judgement of a change: judges the changed files of [project] with
@@ -214,7 +220,10 @@ final class Gate {
   /// Given a coverage report, the new lines of each changed file it
   /// measures are found as well, by comparing the file with its
   /// before-state, and the gate conditions are judged by them and by the
-  /// coverage of the whole project.
+  /// coverage of the whole project. Asked to judge duplication, the gate
+  /// finds those of each changed file the check of duplicated code reads,
+  /// and judges the conditions on duplication by them and by the
+  /// duplication of the whole project.
   ///
   /// [since] says what the change is the change since: a mark of the
   /// project or a commit, see [ChangeSince], which also gives the
@@ -224,7 +233,7 @@ final class Gate {
   ///
   /// Throws a [NoChangeToJudge] when nothing says what the change is.
   Future<GateRun> judgeChanges(Project project, {ChangeSince? since}) async {
-    final run = OpenGateRun(project, fullReport: fullReport);
+    final run = OpenGateRun(project, git: git, fullReport: fullReport);
     ChangedFilesOrigin originUnder(Configuration configuration) =>
         since?.originIn(project, git: git, configuration: configuration) ??
         changedFilesOriginOf(project, git: git);
@@ -268,17 +277,13 @@ final class Gate {
       newCoverageIgnores: added?.coverageIgnores ?? const [],
       configurationBefore: changes?.configurationBefore(project, rules),
       coverageOfRun: coverage,
-      consulted: changes == null || baseline == null
-          ? null
-          : run.consulted(
-              baseline,
-              engines,
-              analysis,
-              grownSince: (
-                before: changes.source.baselineBefore(),
-                commit: null,
-              ),
-            ),
+      duplicationOfRun: _duplication.ofChange(
+        project,
+        configuration,
+        changes,
+        engines,
+      ),
+      consulted: run.consultedOnChange(baseline, changes, engines, analysis),
     );
   }
 
@@ -299,7 +304,8 @@ final class Gate {
   /// gate judges in [project] under [configuration], none under a
   /// configuration in error, where there are no changes. The command they
   /// judge for, which found [errors] itself, is the gate, with the
-  /// cross-file checks where they read a file of the change.
+  /// cross-file checks where they read a file of the change, and where the
+  /// conditions on duplication need them.
   Future<BothEnginesRun> _judgedBy(
     Project project,
     Configuration configuration,
@@ -311,7 +317,7 @@ final class Gate {
     command: JudgingCommand(
       command,
       otherConfigurationErrors: errors,
-      crossFile: changes?.holdsWhatTheCrossFileChecksRead ?? false,
+      crossFile: _duplication.runsThePassOn(changes, configuration),
     ),
     only: changes?.toJudge ?? const FilesToJudge([]),
   );
@@ -343,8 +349,9 @@ final class Gate {
       baseline: judged.consulted?.forTheDecision,
       wholeProject: judged.engines.wholeProject?.resultsBeside(changedFiles),
       standing: since?.standing,
-      conditions: judged.coverageOfRun.conditions,
+      conditions: judged.conditions,
       coverage: judged.coverageOfRun.coverage,
+      duplication: judged.duplicationOfRun.duplication,
     );
     final decided = run.decided(
       judged.engines,
@@ -359,6 +366,7 @@ final class Gate {
         notes: judged.notesOf(decided.outcome.result),
         warnings: [?changes?.warning],
         sinceOptions: [...?since?.options],
+        askedForDuplication: _duplication.asked,
       ),
     );
   }

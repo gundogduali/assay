@@ -1,4 +1,5 @@
 import 'package:assay_cli/src/coverage/gate_coverage.dart';
+import 'package:assay_cli/src/duplication/gate_duplication.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
@@ -85,6 +86,7 @@ final class GateInput {
     CrossFileMark? standing,
     Iterable<ConditionOutcome> conditions = const [],
     this.coverage,
+    this.duplication,
   }) : scope = _ofTheGate(scope),
        changedFiles = Set.unmodifiable(changedFiles),
        newSuppressions = List.unmodifiable(newSuppressions),
@@ -161,13 +163,19 @@ final class GateInput {
   /// read in the project judgement.
   final CrossFileMark standing;
 
-  /// What became of each gate condition the configuration writes. A failed
-  /// one fails the gate; under a configuration in error, where nothing is
-  /// judged, none is read.
+  /// What became of each gate condition the configuration writes: those
+  /// on coverage, then those on duplication. A failed one fails the gate;
+  /// under a configuration in error, where nothing is judged, none is
+  /// read.
   final List<ConditionOutcome> conditions;
 
   /// The line coverage by the coverage report the gate was given, or
   /// `null` where it was given none. Under a configuration in error it is
   /// not read.
   final GateCoverage? coverage;
+
+  /// The duplicated code the gate was asked to judge, or `null` where it
+  /// was not asked or the check `duplicated_code` did not run. Under a
+  /// configuration in error it is not read.
+  final GateDuplication? duplication;
 }

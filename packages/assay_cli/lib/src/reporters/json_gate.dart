@@ -5,6 +5,7 @@ library;
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/reporters/json_coverage.dart';
+import 'package:assay_cli/src/reporters/json_duplication.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/gate_run_facts.dart';
@@ -13,7 +14,8 @@ import 'package:assay_cli/src/result/result_baseline.dart';
 /// The fields of [gate], what only the gate knows of a result: the full
 /// report, the change it judged, the new suppressions, the new
 /// coverage-ignore comments, what became of the gate conditions, the line
-/// coverage where the gate was given a coverage report, the growth of the
+/// coverage where the gate was given a coverage report, the duplicated
+/// code where it was asked to judge duplication, the growth of the
 /// baseline in detail, what became of the cross-file pass, and what the
 /// person is told of the run.
 ///
@@ -41,6 +43,11 @@ Map<String, Object?> gateFieldsOf(GateDetails gate) {
       'coverage': coverageJson(
         coverage.project,
         newLines: coverage.newLinesByFile,
+      ),
+    if (gate.duplication case final duplication?)
+      'duplication': duplicationJson(
+        duplication.project,
+        newLines: duplication.newLinesByFile,
       ),
     'baselineGrowth': _baselineGrowth(gate),
     'crossFilePass': run.crossFilePass.key,
@@ -101,7 +108,8 @@ Map<String, Object?> _newCoverageIgnore(NewCoverageIgnore added) => {
 Map<String, Object?> _condition(ConditionOutcome condition) => {
   'metric': condition.metric,
   'on': condition.on.key,
-  'least': condition.least,
+  'least': condition.bound == ConditionBound.least ? condition.threshold : null,
+  'most': condition.bound == ConditionBound.most ? condition.threshold : null,
   'value': condition.value,
   'status': condition.status.key,
   'why': condition.why,

@@ -1,16 +1,18 @@
 import 'package:assay_cli/src/coverage/file_coverage.dart';
 import 'package:assay_cli/src/coverage/gate_coverage.dart';
-import 'package:assay_cli/src/gate/gate_conditions.dart';
+import 'package:assay_cli/src/duplication/gate_duplication.dart';
+import 'package:assay_cli/src/duplication/project_duplication.dart';
 import 'package:assay_cli/src/reporters/console_coverage.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 
 /// The block of the gate conditions in the console report of the gate,
-/// where the configuration writes one or the gate was given a coverage
-/// report: a heading with how many conditions passed, failed and were not
-/// judged, a row for each condition, and a line with the line coverage by
-/// the report.
+/// where the configuration writes one, the gate was given a coverage report
+/// or it measured the duplicated code: a heading with how many conditions
+/// passed, failed and were not judged, a row for each condition, a line
+/// with the line coverage by the report, and a line with the duplicated
+/// code.
 ///
 /// A row names what the condition measures and counts, the share measured,
 /// its threshold and its status, and below it why it was not judged, where
@@ -25,15 +27,19 @@ final class ConditionsBlock {
   /// The gate's part of the result the block is of.
   final GateDetails gate;
 
-  /// The block, or `null` where there is no condition and no coverage.
+  /// The block, or `null` where there is no condition, no coverage and no
+  /// duplication.
   String? block() {
     final conditions = gate.conditions;
     final coverage = gate.coverage;
-    if (conditions.isEmpty && coverage == null) return null;
+    final duplication = gate.duplication;
+    if (conditions.isEmpty && coverage == null && duplication == null) {
+      return null;
+    }
     return [
       '${style.bold('Gate conditions')}  ${style.chip(_chip())}',
       if (conditions.isEmpty)
-        style.dim('  No condition is written under `assay.gate.coverage`.'),
+        style.dim('  No condition is written under `assay.gate`.'),
       ..._rows(),
       if (coverage != null)
         ...style.wrapped(
@@ -41,29 +47,42 @@ final class ConditionsBlock {
           first: '  ',
           rest: '    ',
         ),
+      if (duplication != null)
+        ...style.wrapped(
+          'Duplication: ${duplicationLine(duplication)}',
+          first: '  ',
+          rest: '    ',
+        ),
     ].join('\n');
   }
 
   /// The steps that a person takes about the conditions that failed, one
-  /// for each, in the order of the conditions: how far to raise the
-  /// coverage, and by how many more covered lines.
+  /// for each, in the order of the conditions: how far to raise or to
+  /// lower what each measures, and by how many lines.
   static List<String> stepsOf(GateDetails gate) => [
     for (final condition in gate.conditions)
       if (condition.status == ConditionStatus.failed) stepOf(condition),
   ];
 
   /// The step that a person takes about [condition], one that failed: how
-  /// far to raise what it measures, and by how many more covered lines.
+  /// far to raise what it measures, by how many more covered lines, for a
+  /// floor, and how far to lower it, by how many fewer duplicated lines,
+  /// for a ceiling.
   static String stepOf(ConditionOutcome condition) {
     final of = switch (condition.on) {
       ConditionTarget.newLines => 'the new lines',
       ConditionTarget.overall => 'the project',
     };
-    final count = condition.count;
-    final short = count == null ? 0 : linesShortOf(count, condition.least);
-    final more = short == 1 ? '1 more line' : '$short more lines';
-    return 'raise the ${condition.metric} of $of to ${condition.least}% '
-        '($more covered)';
+    final lines = condition.linesToChange ?? 0;
+    final to = '${condition.metric} of $of to ${condition.threshold}%';
+    return switch (condition.bound) {
+      ConditionBound.least =>
+        'raise the $to '
+            '(${lines == 1 ? '1 more line' : '$lines more lines'} covered)',
+      ConditionBound.most =>
+        'lower the $to '
+            '(${lines == 1 ? '1 fewer duplicated line' : '$lines fewer duplicated lines'})',
+    };
   }
 
   /// What the heading says: how many conditions are of each status, or
@@ -95,7 +114,8 @@ final class ConditionsBlock {
         },
     ];
     final thresholds = [
-      for (final condition in conditions) 'least ${condition.least}%',
+      for (final condition in conditions)
+        '${condition.bound.key} ${condition.threshold}%',
     ];
     int widest(List<String> texts) =>
         texts.fold(0, (wide, text) => text.length > wide ? text.length : wide);
@@ -140,6 +160,27 @@ final class ConditionsBlock {
         '${newLines.covered} of ${newLines.coverable} new ones'
             '${share(newLines)}',
       'by the report ${ConsoleStyle.shown(coverage.project.report)}',
+    ].join(', ');
+  }
+
+  /// The duplicated code of the files the check read, on a change that of
+  /// the new lines, and the thresholds of a block.
+  static String duplicationLine(GateDuplication duplication) {
+    String share(DuplicationCount count) => switch (count.percent) {
+      final percent? => ' (${CoverageBlock.percentText(percent)})',
+      null => '',
+    };
+    final total = duplication.project.total;
+    final newLines = duplication.newLines;
+    final settings = duplication.project.settings;
+    return [
+      '${total.duplicatedLines} of ${total.codeLines} code lines duplicated'
+          '${share(total)}',
+      if (newLines != null)
+        '${newLines.duplicatedLines} of ${newLines.codeLines} new ones'
+            '${share(newLines)}',
+      'in blocks of at least ${settings.minTokens} tokens and '
+          '${settings.minLines} lines',
     ].join(', ');
   }
 }

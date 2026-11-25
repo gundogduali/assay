@@ -228,7 +228,7 @@ FileDuplication fileDuplication({
   int duplicated = 0,
   int regions = 1,
 }) => FileDuplication(
-  codeLines: codeLines,
+  codeLineNumbers: [for (var line = 1; line <= codeLines; line++) line],
   duplicatedLines: {for (var line = 1; line <= duplicated; line++) line},
   regions: [
     if (duplicated > 0)

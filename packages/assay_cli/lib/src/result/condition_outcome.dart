@@ -1,4 +1,3 @@
-import 'package:assay_cli/src/coverage/file_coverage.dart';
 import 'package:meta/meta.dart';
 
 /// What a condition of the gate counts: the new lines of the change under
@@ -17,12 +16,30 @@ enum ConditionTarget {
   final String key;
 }
 
+/// Which side of its threshold a condition of the gate passes on.
+enum ConditionBound {
+  /// A floor: the measure passes where it reaches the threshold, as the
+  /// line coverage does.
+  least('least'),
+
+  /// A ceiling: the measure passes where it stays within the threshold, as
+  /// the share of duplicated code does.
+  most('most');
+
+  const ConditionBound(this.key);
+
+  /// The name of the bound in the result schema: the field that holds the
+  /// threshold.
+  final String key;
+}
+
 /// What became of a condition of the gate.
 enum ConditionStatus {
-  /// The measure reaches the threshold.
+  /// The measure is on the side of the threshold that passes: at least a
+  /// floor, at most a ceiling.
   passed('passed'),
 
-  /// The measure is below the threshold: the gate fails.
+  /// The measure is on the other side of the threshold: the gate fails.
   failed('failed'),
 
   /// The condition was not judged, for the reason the outcome gives: it
@@ -40,13 +57,16 @@ enum ConditionStatus {
 @immutable
 final class ConditionOutcome {
   /// Creates the outcome of the condition on [metric] over [on], whose
-  /// threshold is [least] percent.
+  /// threshold is [threshold] percent, a floor or a ceiling as [bound]
+  /// says.
   const ConditionOutcome({
     required this.metric,
     required this.on,
-    required this.least,
+    required this.bound,
+    required this.threshold,
     required this.status,
-    this.count,
+    this.value,
+    this.linesToChange,
     this.why,
   });
 
@@ -57,25 +77,29 @@ final class ConditionOutcome {
   /// What the condition counts.
   final ConditionTarget on;
 
-  /// The least percent the measure must reach, as the configuration
-  /// writes it.
-  final num least;
+  /// Whether [threshold] is the least share the measure must reach or the
+  /// largest it may reach.
+  final ConditionBound bound;
+
+  /// The threshold, in percent, as the configuration writes it.
+  final num threshold;
 
   /// What became of the condition.
   final ConditionStatus status;
 
-  /// The lines the condition counted and how many of them ran, or `null`
-  /// where nothing could be counted: no coverage report was given, or the
-  /// report is older than a file it would count.
-  final CoverageCount? count;
+  /// The share that was measured, in percent rounded to one decimal away
+  /// from the side that passes: down for a floor, up for a ceiling; `null`
+  /// where nothing was counted or no line was there to count. It is for
+  /// showing: the status compares the counts themselves, so a condition
+  /// that failed never shows its threshold met.
+  final double? value;
+
+  /// How many lines would have to change for the condition to pass: more
+  /// lines covered for a floor, fewer lines duplicated for a ceiling; none
+  /// where it passes, and `null` where nothing was counted.
+  final int? linesToChange;
 
   /// Why the condition was not judged, in a phrase; `null` for one that
   /// was.
   final String? why;
-
-  /// The share that was measured, in percent rounded down to one decimal,
-  /// or `null` where nothing was counted or no counted line is coverable.
-  /// It is for showing: the status compares the counts themselves, and a
-  /// condition that failed never shows its threshold reached.
-  double? get value => count?.percent;
 }

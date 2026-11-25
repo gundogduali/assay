@@ -265,7 +265,8 @@ const Map<String, String> _gateFields = {
   'conditions': 'optional array',
   'conditions[].metric': 'string',
   'conditions[].on': 'new_lines | overall',
-  'conditions[].least': 'number >= 0 <= 100',
+  'conditions[].least': 'number | null >= 0 <= 100',
+  'conditions[].most': 'number | null >= 0 <= 100',
   'conditions[].value': 'number | null >= 0 <= 100',
   'conditions[].status': 'passed | failed | not_judged',
   'conditions[].why': 'string | null',
@@ -292,6 +293,25 @@ const Map<String, String> _gateFields = {
   'coverage.leftOut': 'integer >= 0',
   'coverage.outsideProject': 'integer >= 0',
   'coverage.gone': 'integer >= 0',
+  'duplication': 'optional object',
+  'duplication.minTokens': 'integer >= 20',
+  'duplication.minLines': 'integer >= 1',
+  'duplication.files': 'array',
+  'duplication.files[].path': 'string',
+  'duplication.files[].codeLines': 'integer >= 0',
+  'duplication.files[].duplicatedLines': 'integer >= 0',
+  'duplication.files[].regions': 'integer >= 0',
+  'duplication.files[].newCodeLines': 'optional integer >= 0',
+  'duplication.files[].newDuplicatedLines': 'optional integer >= 0',
+  'duplication.total': 'object',
+  'duplication.total.codeLines': 'integer >= 0',
+  'duplication.total.duplicatedLines': 'integer >= 0',
+  'duplication.total.percent': 'number | null >= 0 <= 100',
+  'duplication.newLines': 'optional object',
+  'duplication.newLines.codeLines': 'integer >= 0',
+  'duplication.newLines.duplicatedLines': 'integer >= 0',
+  'duplication.newLines.percent': 'number | null >= 0 <= 100',
+  'duplication.blocks': 'integer >= 0',
   'baselineGrowth': 'optional object',
   'baselineGrowth.entries': 'array',
   'baselineGrowth.entries[].fingerprint': r'string ~ ^[0-9a-f]{64}$',
@@ -738,6 +758,25 @@ void main() {
       );
     });
 
+    test('refuses a condition with a number as both its least and its most, '
+        'or as neither, and takes one of a ceiling', () {
+      Map<String, Object?> withBounds(Object? least, Object? most) {
+        final changed = jsonDecode(jsonEncode(ofGate)) as Map<String, Object?>;
+        jsonObject(jsonList(changed['conditions']).first)
+          ..['least'] = least
+          ..['most'] = most;
+        return changed;
+      }
+
+      expect(mismatches(withBounds(80, 3), schema), [
+        r'$.conditions[0].most: is not of type null',
+      ]);
+      expect(mismatches(withBounds(null, null), schema), [
+        r'$.conditions[0].most: is not of type number',
+      ]);
+      expect(mismatches(withBounds(null, 3), schema), isEmpty);
+    });
+
     test('refuses a description with a keyword it does not check', () {
       expect(
         () => mismatches(<String, Object?>{}, {'maxProperties': 3}),
@@ -750,9 +789,10 @@ void main() {
 /// A result of the gate that fails, with a new suppression, a new
 /// coverage-ignore comment, an entry added to the baseline, a result of a
 /// cross-file check, a failed condition on the new lines, of a threshold
-/// that is no whole number, one that was not judged, and the coverage of
-/// its new lines, whose run says of itself what a run can: the change, the
-/// pass, a note and a warning.
+/// that is no whole number, one that was not judged, two ceilings on
+/// duplication that failed, the coverage and the duplication of its new
+/// lines, whose run says of itself what a run can: the change, the pass, a
+/// note and a warning.
 AssayResult _gateWithRun() {
   final decided = decideGate(
     InputParts(
@@ -777,7 +817,9 @@ AssayResult _gateWithRun() {
           'the coverage report is older than lib/cart.dart',
           least: 70,
         ),
+        ...failedDuplicationConditions(),
       ],
+      duplication: changedDuplication(),
       coverage: GateCoverage(
         cartCoverage(),
         newLines: {

@@ -46,15 +46,17 @@ GateCoverage _coverage(
   newLines: newLines,
 );
 
-/// Each of [outcomes] in one line: what it counts, its threshold, its
-/// status, its counts and why it was not judged.
+/// Each of [outcomes] in one line: what it counts, its bound and
+/// threshold, its status, the share measured, how many lines would have to
+/// change for it to pass, and why it was not judged.
 List<String> _shown(List<ConditionOutcome> outcomes) => [
   for (final outcome in outcomes)
     [
-      '${outcome.metric} ${outcome.on.key} ${outcome.least}',
+      '${outcome.metric} ${outcome.on.key} ${outcome.bound.key} '
+          '${outcome.threshold}',
       outcome.status.key,
-      ?outcome.count?.toString(),
       ?outcome.value?.toString(),
+      if (outcome.linesToChange case final lines?) '$lines to change',
       ?outcome.why,
     ].join(' | '),
 ];
@@ -89,10 +91,10 @@ void main() {
           ),
         ),
         [
-          'coverage new_lines 80 | not_judged | no coverage report was given '
-              '(`--coverage`)',
-          'coverage overall 70 | not_judged | no coverage report was given '
-              '(`--coverage`)',
+          'coverage new_lines least 80 | not_judged | no coverage report was '
+              'given (`--coverage`)',
+          'coverage overall least 70 | not_judged | no coverage report was '
+              'given (`--coverage`)',
         ],
       );
     });
@@ -111,14 +113,14 @@ void main() {
 
     test('fails at 69.9 % of a threshold of 70 %', () {
       expect(_shown([overall(699)]), [
-        'coverage overall 70 | failed | 699 of 1000 | 69.9',
+        'coverage overall least 70 | failed | 69.9 | 1 to change',
       ]);
     });
 
     test('passes at 70 %, and above it', () {
       expect(_shown([overall(700), overall(701)]), [
-        'coverage overall 70 | passed | 700 of 1000 | 70.0',
-        'coverage overall 70 | passed | 701 of 1000 | 70.1',
+        'coverage overall least 70 | passed | 70.0 | 0 to change',
+        'coverage overall least 70 | passed | 70.1 | 0 to change',
       ]);
     });
 
@@ -140,8 +142,8 @@ void main() {
       ).single;
 
       expect(_shown([failed, nearlyAll]), [
-        'coverage overall 80 | failed | 1599 of 2000 | 79.9',
-        'coverage overall 100 | failed | 1999 of 2000 | 99.9',
+        'coverage overall least 80 | failed | 79.9 | 1 to change',
+        'coverage overall least 100 | failed | 99.9 | 1 to change',
       ]);
     });
 
@@ -169,7 +171,7 @@ void main() {
       );
 
       expect(_shown(outcome), [
-        'coverage overall 50 | failed | 6 of 20 | 30.0',
+        'coverage overall least 50 | failed | 30.0 | 4 to change',
       ]);
     });
 
@@ -186,7 +188,7 @@ void main() {
       );
 
       expect(_shown(outcome), [
-        'coverage overall 70 | not_judged | the coverage report is older '
+        'coverage overall least 70 | not_judged | the coverage report is older '
             'than 2 files: lib/a.dart and lib/c.dart',
       ]);
     });
@@ -209,7 +211,7 @@ void main() {
       ).single;
 
       expect(_shown([outcome]), [
-        'coverage overall 70 | not_judged | the coverage report lists '
+        'coverage overall least 70 | not_judged | the coverage report lists '
             'lib/old.dart, which is no longer there',
       ]);
     });
@@ -239,8 +241,8 @@ void main() {
       );
 
       expect(_shown(outcome), [
-        'coverage overall 70 | not_judged | 0 of 0 | no file under lib/ has a '
-            'coverable line',
+        'coverage overall least 70 | not_judged | 0 to change | no file under '
+            'lib/ has a coverable line',
       ]);
     });
   });
@@ -263,7 +265,7 @@ void main() {
       );
 
       expect(_shown(outcome), [
-        'coverage new_lines 80 | failed | 2 of 5 | 40.0',
+        'coverage new_lines least 80 | failed | 40.0 | 2 to change',
       ]);
     });
 
@@ -285,7 +287,7 @@ void main() {
       );
 
       expect(_shown(outcome), [
-        'coverage new_lines 80 | failed | 30 of 60 | 50.0',
+        'coverage new_lines least 80 | failed | 50.0 | 18 to change',
       ]);
     });
 
@@ -301,7 +303,7 @@ void main() {
       );
 
       expect(_shown(outcome), [
-        'coverage new_lines 80 | passed | 20 of 25 | 80.0',
+        'coverage new_lines least 80 | passed | 80.0 | 0 to change',
       ]);
     });
 
@@ -318,10 +320,12 @@ void main() {
           ).single;
 
       expect(_shown([withNew(19), withNew(1, smallChange: 2)]), [
-        'coverage new_lines 80 | not_judged | 0 of 19 | 0.0 | the change has '
-            '19 new coverable lines, fewer than the small change of 20',
-        'coverage new_lines 80 | not_judged | 0 of 1 | 0.0 | the change has '
-            '1 new coverable line, fewer than the small change of 2',
+        'coverage new_lines least 80 | not_judged | 0.0 | 16 to change | the '
+            'change has 19 new coverable lines, fewer than the small change of '
+            '20',
+        'coverage new_lines least 80 | not_judged | 0.0 | 1 to change | the '
+            'change has 1 new coverable line, fewer than the small change of '
+            '2',
       ]);
       expect(withNew(20).status, ConditionStatus.failed);
       expect(withNew(1, smallChange: 1).status, ConditionStatus.failed);
@@ -341,8 +345,8 @@ void main() {
       );
 
       expect(_shown(outcome), [
-        'coverage new_lines 80 | not_judged | 0 of 0 | the change has no new '
-            'coverable line',
+        'coverage new_lines least 80 | not_judged | 0 to change | the change '
+            'has no new coverable line',
       ]);
     });
 
@@ -366,8 +370,8 @@ void main() {
       );
 
       expect(_shown(outcome), [
-        'coverage new_lines 80 | not_judged | the coverage report is older '
-            'than lib/a.dart',
+        'coverage new_lines least 80 | not_judged | the coverage report is '
+            'older than lib/a.dart',
       ]);
     });
 
@@ -389,7 +393,7 @@ void main() {
       );
 
       expect(_shown(outcome), [
-        'coverage new_lines 80 | passed | 10 of 10 | 100.0',
+        'coverage new_lines least 80 | passed | 100.0 | 0 to change',
       ]);
     });
 
@@ -408,7 +412,7 @@ void main() {
             ),
           ),
           [
-            'coverage new_lines 80 | not_judged | the project judgement '
+            'coverage new_lines least 80 | not_judged | the project judgement '
                 'judges no change; the gate on a change judges it',
           ],
         );

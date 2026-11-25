@@ -141,6 +141,61 @@ void main() {
       expect(condition.failedBecause, [FailureReason.gateCondition]);
     });
 
+    test('holds a gate that fails by a ceiling on duplication, which the '
+        'gate judges only where it is asked to, and tells the agent to meet '
+        'the gate conditions', () {
+      final ceiling = _with(
+        _with(
+          _with(
+            _decoded('new_coverage_ignores'),
+            ['failedBecause'],
+            ['gate_condition'],
+          ),
+          ['verdict'],
+          'fail',
+        ),
+        ['conditions'],
+        [
+          {
+            'metric': 'duplication',
+            'on': 'new_lines',
+            'least': null,
+            'most': 3,
+            'value': 23.1,
+            'status': 'failed',
+            'why': null,
+          },
+        ],
+      );
+      final withDuplication = _with(
+        ceiling,
+        ['duplication'],
+        {
+          'minTokens': 100,
+          'minLines': 10,
+          'files': [
+            {
+              'path': 'lib/logging.dart',
+              'codeLines': 26,
+              'duplicatedLines': 6,
+              'regions': 1,
+              'newCodeLines': 26,
+              'newDuplicatedLines': 6,
+            },
+          ],
+          'total': {'codeLines': 26, 'duplicatedLines': 6, 'percent': 23.1},
+          'newLines': {'codeLines': 26, 'duplicatedLines': 6, 'percent': 23.1},
+          'blocks': 1,
+        },
+      );
+
+      final result = GateResult.of(withDuplication);
+      final (:message, delivered: _) = composeGateMessage(result, .empty);
+
+      expect(result.failedBecause, [FailureReason.gateCondition]);
+      expect(message.text, contains('meet the gate conditions'));
+    });
+
     test('lets a field be that it does not know, as a later release of the '
         'same schema may add one', () {
       final more = _with(

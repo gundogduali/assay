@@ -188,6 +188,7 @@ final class ConsoleGateBlocks {
       if (result.scope == ResultScope.changed) '--scope changed',
       ...?result.gate?.run.sinceOptions.map(_asWord),
       if (report != null) '--coverage ${_asWord(report)}',
+      if (result.gate?.run.askedForDuplication ?? false) '--duplication',
     ].join(' ');
     return (what: what, command: command);
   }

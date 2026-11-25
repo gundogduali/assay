@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:assay_cli/src/duplication/clone_detection.dart';
 import 'package:assay_cli/src/duplication/code_tokens.dart';
 import 'package:assay_cli/src/duplication/duplicated_regions.dart';
@@ -35,7 +37,7 @@ final class ProjectDuplication {
       files: {
         for (final (index, path) in paths.indexed)
           path: FileDuplication(
-            codeLines: tokens[index].codeLines.length,
+            codeLineNumbers: tokens[index].codeLines,
             duplicatedLines: {
               for (final region in regions[index]) ...region.codeLines,
             },
@@ -63,17 +65,22 @@ final class ProjectDuplication {
 /// The duplicated code of one file.
 @immutable
 final class FileDuplication {
-  /// Creates the duplication of a file of [codeLines] code lines, of which
-  /// [duplicatedLines] are in its [regions].
+  /// Creates the duplication of a file whose code lines are
+  /// [codeLineNumbers], of which [duplicatedLines] are in its [regions].
   FileDuplication({
-    required this.codeLines,
+    required List<int> codeLineNumbers,
     required Set<int> duplicatedLines,
     required List<DuplicatedRegion> regions,
-  }) : duplicatedLines = Set.unmodifiable(duplicatedLines),
+  }) : codeLineNumbers = UnmodifiableListView(codeLineNumbers),
+       duplicatedLines = Set.unmodifiable(duplicatedLines),
        regions = List.unmodifiable(regions);
 
+  /// The code lines of the file, each by its number counted from one, in
+  /// order: those the gate counts among the new lines of a change.
+  final List<int> codeLineNumbers;
+
   /// The number of code lines of the file.
-  final int codeLines;
+  int get codeLines => codeLineNumbers.length;
 
   /// The code lines that lie in a duplicated region, each by its number
   /// counted from one.

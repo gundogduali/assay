@@ -80,20 +80,24 @@ final class MarkdownGate {
   ];
 
   /// The block of the gate conditions, or `null` where there is no
-  /// condition and the gate was given no coverage report: a row for each
-  /// condition with what it measured, its threshold and its status, why it
-  /// was not judged where it was not, and the line coverage by the report.
+  /// condition, the gate was given no coverage report and measured no
+  /// duplicated code: a row for each condition with what it measured, its
+  /// threshold and its status, why it was not judged where it was not, the
+  /// line coverage by the report and the duplicated code.
   String? conditions() {
     final coverage = gate.coverage;
-    if (gate.conditions.isEmpty && coverage == null) return null;
+    final duplication = gate.duplication;
+    if (gate.conditions.isEmpty && coverage == null && duplication == null) {
+      return null;
+    }
     return [
       '### Gate conditions',
       '',
       if (gate.conditions.isEmpty)
-        'No condition is written under `assay.gate.coverage`.'
+        'No condition is written under `assay.gate`.'
       else
         markdownTable(
-          const ['Condition', 'Measured', 'Least', 'Status'],
+          const ['Condition', 'Measured', 'Threshold', 'Status'],
           [for (final condition in gate.conditions) _rowOf(condition)],
           alignedRight: const {1, 2},
         ),
@@ -101,6 +105,11 @@ final class MarkdownGate {
         '',
         'Line coverage: '
             '${markdownText(ConditionsBlock.coverageLine(coverage))}.',
+      ],
+      if (duplication != null) ...[
+        '',
+        'Duplication: '
+            '${markdownText(ConditionsBlock.duplicationLine(duplication))}.',
       ],
     ].join('\n');
   }
@@ -111,7 +120,7 @@ final class MarkdownGate {
       final value? => CoverageBlock.percentText(value),
       null => '-',
     },
-    '${condition.least}%',
+    'at ${condition.bound.key} ${condition.threshold}%',
     markdownText(switch (condition.status) {
       ConditionStatus.passed => 'passed',
       ConditionStatus.failed => 'failed',

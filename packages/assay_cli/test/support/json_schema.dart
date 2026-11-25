@@ -49,8 +49,15 @@ Map<String, String> describedFields(Map<String, Object?> schema) {
 }
 
 /// The keywords the check does not apply by themselves: those that say
-/// nothing of a document, and `then`, which `if` applies.
-const _notApplied = {r'$schema', 'title', 'description', r'$defs', 'then'};
+/// nothing of a document, and `then` and `else`, which `if` applies.
+const _notApplied = {
+  r'$schema',
+  'title',
+  'description',
+  r'$defs',
+  'then',
+  'else',
+};
 
 /// The check of one document against a description: what does not match is
 /// kept in [found], each mismatch as one line that starts with its place.
@@ -81,7 +88,7 @@ final class _Check {
         case 'additionalProperties':
           _noOtherProperties(value, argument, schema['properties'], place);
         case 'if':
-          _conditional(value, argument, schema['then'], place);
+          _conditional(value, argument, schema, place);
         default:
           if (_mismatchOf(keyword, argument, value) case final mismatch?) {
             found.add('$place: $mismatch');
@@ -90,19 +97,22 @@ final class _Check {
     }
   }
 
-  /// Checks [value] against [then] where it matches [condition], as the
-  /// keywords `if` and `then` say: a mismatch of [condition] is no mismatch
-  /// of the document.
+  /// Checks [value] against what the `then` of [schema] says where it
+  /// matches [condition], its `if`, and against what its `else` says where
+  /// it does not, as the three keywords say: a mismatch of [condition] is
+  /// no mismatch of the document.
   void _conditional(
     Object? value,
     Object? condition,
-    Object? then,
+    Map<String, Object?> schema,
     String place,
   ) {
     final matches = (_Check(
       _root,
     )..check(value, jsonObject(condition), place)).found.isEmpty;
-    if (matches && then != null) check(value, jsonObject(then), place);
+    if (schema[matches ? 'then' : 'else'] case final Object applies) {
+      check(value, jsonObject(applies), place);
+    }
   }
 
   void _required(Object? value, Object? names, String place) {

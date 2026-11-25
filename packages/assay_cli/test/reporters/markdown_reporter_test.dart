@@ -199,10 +199,10 @@ Next: raise the coverage of the new lines to 80% (3 more lines covered), then ru
         contains('''
 ### Gate conditions
 
-| Condition | Measured | Least | Status |
+| Condition | Measured | Threshold | Status |
 |:--|--:|--:|:--|
-| coverage on the new lines | 62.5% | 80% | failed |
-| coverage overall | - | 70% | not judged: the coverage report is older than lib/b.dart |
+| coverage on the new lines | 62.5% | at least 80% | failed |
+| coverage overall | - | at least 70% | not judged: the coverage report is older than lib/b.dart |
 
 Line coverage: 72 of 100 coverable lines ran (72.0%), 10 of 16 new ones (62.5%), by the report coverage/lcov.info.
 '''),
@@ -228,12 +228,49 @@ Line coverage: 72 of 100 coverable lines ran (72.0%), 10 of 16 new ones (62.5%),
         contains('''
 ### Gate conditions
 
-No condition is written under `assay.gate.coverage`.
+No condition is written under `assay.gate`.
 
 Line coverage: 30 of 44 coverable lines ran (68.1%), by the report coverage/lcov.info.
 '''),
       );
       expect(without, isNot(contains('Gate conditions')));
+    });
+
+    test('lists a ceiling with the most its share may reach, the '
+        'duplicated code, and what to lower to pass', () {
+      final text = _report(
+        _gate(
+          InputParts(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            conditions: failedDuplicationConditions(),
+            duplication: changedDuplication(),
+          ),
+        ),
+      );
+
+      expect(
+        text,
+        contains(
+          'Next: lower the duplication of the new lines to 2.5% (2 fewer '
+          'duplicated lines) and lower the duplication of the project to 5% '
+          '(7 fewer duplicated lines), then run `assay gate --scope changed` '
+          'again.\n',
+        ),
+      );
+      expect(
+        text,
+        contains('''
+### Gate conditions
+
+| Condition | Measured | Threshold | Status |
+|:--|--:|--:|:--|
+| duplication on the new lines | 3.0% | at most 2.5% | failed |
+| duplication overall | 5.7% | at most 5% | failed |
+
+Duplication: 57 of 1000 code lines duplicated (5.7%), 12 of 400 new ones (3.0%), in blocks of at least 100 tokens and 10 lines.
+'''),
+      );
     });
 
     test('lists the first ten new suppressions and new coverage-ignore '

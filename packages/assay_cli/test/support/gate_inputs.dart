@@ -3,11 +3,18 @@ library;
 
 import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/changes/new_lines.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/coverage/file_coverage.dart';
 import 'package:assay_cli/src/coverage/gate_coverage.dart';
+import 'package:assay_cli/src/duplication/gate_duplication.dart';
+import 'package:assay_cli/src/duplication/project_duplication.dart';
+import 'package:assay_cli/src/duplication/reported_duplication.dart';
+import 'package:assay_cli/src/gate/condition_arithmetic.dart';
+import 'package:assay_cli/src/gate/gate_conditions.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
 
+import 'metric_reports.dart';
 import 'results.dart';
 import 'violations.dart';
 
@@ -36,6 +43,7 @@ final class InputParts {
     this.standing,
     this.conditions = const [],
     this.coverage,
+    this.duplication,
   });
 
   /// What the gate judges.
@@ -70,10 +78,11 @@ final class InputParts {
   /// The cross-file mark the change is judged against.
   final CrossFileMark? standing;
 
-  /// What became of the gate conditions, and the coverage the gate was
-  /// given.
+  /// What became of the gate conditions, the coverage the gate was given
+  /// and the duplication it was asked to judge.
   final List<ConditionOutcome> conditions;
   final GateCoverage? coverage;
+  final GateDuplication? duplication;
 
   /// The input of a gate decision with these parts, and nothing else.
   GateInput get input => GateInput(
@@ -98,6 +107,7 @@ final class InputParts {
     standing: standing,
     conditions: conditions,
     coverage: coverage,
+    duplication: duplication,
     reportPath: reportPath,
   );
 }
@@ -166,13 +176,18 @@ ConditionOutcome conditionOn(
   required (int, int) lines,
   num least = 80,
   ConditionStatus status = ConditionStatus.passed,
-}) => ConditionOutcome(
-  metric: 'coverage',
-  on: on,
-  least: least,
-  status: status,
-  count: CoverageCount(coverable: lines.$2, covered: lines.$1),
-);
+}) {
+  final count = CoverageCount(coverable: lines.$2, covered: lines.$1);
+  return ConditionOutcome(
+    metric: 'coverage',
+    on: on,
+    bound: ConditionBound.least,
+    threshold: least,
+    status: status,
+    value: count.percent,
+    linesToChange: linesShortOf(count, least),
+  );
+}
 
 /// The outcome of a condition on coverage over [on] with the threshold
 /// [least] that was not judged, for the reason [why], with nothing
@@ -184,10 +199,70 @@ ConditionOutcome notJudgedOn(
 }) => ConditionOutcome(
   metric: 'coverage',
   on: on,
-  least: least,
+  bound: ConditionBound.least,
+  threshold: least,
   status: ConditionStatus.notJudged,
   why: why,
 );
+
+/// The outcome of a condition on duplication over [on] with the ceiling
+/// [most], judged: of [status], with [lines] counted, the duplicated ones
+/// of the code lines.
+ConditionOutcome ceilingOn(
+  ConditionTarget on, {
+  required (int, int) lines,
+  num most = 3,
+  ConditionStatus status = ConditionStatus.passed,
+}) {
+  final (duplicated, codeLines) = lines;
+  final count = DuplicationCount(
+    codeLines: codeLines,
+    duplicatedLines: duplicated,
+  );
+  return ConditionOutcome(
+    metric: 'duplication',
+    on: on,
+    bound: ConditionBound.most,
+    threshold: most,
+    status: status,
+    value: count.percent,
+    linesToChange: linesOverShare(duplicated, codeLines, most),
+  );
+}
+
+/// The duplicated code of a change that the gate was asked to judge, under
+/// the default thresholds: 57 of the 1000 code lines of two files are
+/// duplicated (5.7%), and `lib/a.dart`, a new file, holds 12 of them in
+/// its 400 new code lines (3.0%).
+GateDuplication changedDuplication() => GateDuplication(
+  ReportedDuplication(
+    settings: defaultCloneSettings,
+    files: {
+      'lib/a.dart': fileDuplication(codeLines: 400, duplicated: 12),
+      'lib/b.dart': fileDuplication(codeLines: 600, duplicated: 45, regions: 2),
+    },
+    blocks: 2,
+  ),
+  newLines: const {'lib/a.dart': AllLinesNew()},
+);
+
+/// The conditions on duplication of [changedDuplication] that failed: the
+/// new lines over a ceiling of 2.5% by 2 lines, and the project over one of
+/// 5% by 7 lines.
+List<ConditionOutcome> failedDuplicationConditions() => [
+  ceilingOn(
+    ConditionTarget.newLines,
+    most: 2.5,
+    status: ConditionStatus.failed,
+    lines: (12, 400),
+  ),
+  ceilingOn(
+    ConditionTarget.overall,
+    most: 5,
+    status: ConditionStatus.failed,
+    lines: (57, 1000),
+  ),
+];
 
 /// [added], a suppression the change added, as the analysis result records
 /// it among the suppressions of its file.

@@ -4,9 +4,11 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/baseline/baseline_file.dart';
 import 'package:assay_cli/src/baseline/baseline_run.dart';
+import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/engine/engine.dart' as engine;
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
+import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/consulted_baseline.dart';
 import 'package:assay_cli/src/gate/gate_decision.dart';
 import 'package:assay_cli/src/gate/gate_input.dart';
@@ -24,14 +26,18 @@ final class OpenGateRun {
   /// Starts a run of the gate on [project]. Nothing is read yet.
   ///
   /// [fullReport] is the path the full report is written to, absolute or
-  /// relative to the project root, where the caller chose one.
-  OpenGateRun(this.project, {String? fullReport})
+  /// relative to the project root, where the caller chose one. [git] is how
+  /// git is run.
+  OpenGateRun(this.project, {required this.git, String? fullReport})
     : _total = Stopwatch()..start(),
       baselineFile = BaselineFile(project.root),
       _fullReport = fullReport == null ? null : _named(project, fullReport);
 
   /// The project the run judges.
   final Project project;
+
+  /// How the run runs git.
+  final GitProgram git;
 
   /// The path of the full report that the caller chose, as a result names
   /// it, or `null` where the gate writes it to its own path.
@@ -74,6 +80,43 @@ final class OpenGateRun {
     ),
     grownSince: grownSince,
   );
+
+  /// What the project judgement makes of [baseline], which the baseline
+  /// file of [project] holds, for the run [judged] of both engines and its
+  /// merged [analysis]: none where there is no baseline or the engines did
+  /// not run, and else its growth is counted since the commit before the
+  /// one that is checked out.
+  ConsultedBaseline? consultedInTheProject(
+    Baseline? baseline,
+    BothEnginesRun judged,
+    AssayResult analysis,
+  ) => baseline == null || !judged.ran
+      ? null
+      : consulted(
+          baseline,
+          judged,
+          analysis,
+          grownSince: baselineAtThePreviousCommit(project, git: git),
+        );
+
+  /// What the judgement of [changes] makes of [baseline], for the run
+  /// [engines] of both engines and its merged [analysis]: none where there
+  /// is no baseline, and none under a configuration in error, where there
+  /// are no changes; and else its growth is counted since the baseline
+  /// before the change.
+  ConsultedBaseline? consultedOnChange(
+    Baseline? baseline,
+    ChangeUnderJudgement? changes,
+    BothEnginesRun engines,
+    AssayResult analysis,
+  ) => changes == null || baseline == null
+      ? null
+      : consulted(
+          baseline,
+          engines,
+          analysis,
+          grownSince: (before: changes.source.baselineBefore(), commit: null),
+        );
 
   /// Whether [configuration], the configuration of [project], is in error
   /// because the packages of the project are not fetched (see

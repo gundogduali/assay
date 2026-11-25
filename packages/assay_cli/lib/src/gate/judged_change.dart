@@ -4,6 +4,8 @@ import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/consulted_baseline.dart';
 import 'package:assay_cli/src/gate/coverage_of_run.dart';
+import 'package:assay_cli/src/gate/duplication_of_run.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
 
@@ -22,6 +24,7 @@ final class JudgedChange {
     required this.newCoverageIgnores,
     required this.consulted,
     required this.coverageOfRun,
+    required this.duplicationOfRun,
   });
 
   /// The configuration the change was judged under.
@@ -65,6 +68,17 @@ final class JudgedChange {
   /// error, and what became of the gate conditions.
   final CoverageOfRun coverageOfRun;
 
+  /// The duplicated code of the change, none where the gate was not asked
+  /// to judge it, and what became of the conditions on it.
+  final DuplicationOfRun duplicationOfRun;
+
+  /// What became of each gate condition the configuration writes: those
+  /// on coverage, then those on duplication.
+  List<ConditionOutcome> get conditions => [
+    ...coverageOfRun.conditions,
+    ...duplicationOfRun.conditions,
+  ];
+
   /// The paths of the change, or `null` where they have to be asked for
   /// again. Under a configuration in error the changed files were not
   /// asked for. So they have to be when this run removed entries from the
@@ -81,8 +95,9 @@ final class JudgedChange {
   /// baseline, where it is not, that it is not known what the change did to
   /// the configuration, where the root options file could not be read
   /// before it, what kept the cross-file checks from running, where the
-  /// change holds a file, or from running whole, and what the coverage
-  /// report leaves aside, where the gate was given one.
+  /// change holds a file, or from running whole, what the coverage report
+  /// leaves aside, where the gate was given one, and that the check of
+  /// duplicated code is off, where the gate was asked to judge it.
   List<String> notesOf(AssayResult result) {
     final consulted = this.consulted;
     final changes = this.changes;
@@ -93,11 +108,13 @@ final class JudgedChange {
       if (changes != null && configurationBefore == null)
         _configurationBeforeNotRead,
       if (changes != null &&
+          engines.wholeProject == null &&
           !changes.holdsWhatTheCrossFileChecksRead &&
           [...changes.changed, ...changes.deleted].isNotEmpty)
         _nothingForTheCrossFileChecks,
       ...?engines.wholeProject?.notes,
       ...coverageOfRun.notes,
+      ...duplicationOfRun.notes,
     ];
   }
 

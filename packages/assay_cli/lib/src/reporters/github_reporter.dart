@@ -27,7 +27,7 @@ import 'package:assay_cli/src/result/verdict.dart';
 ///   title `configuration error`.
 /// - A gate condition that failed is an `error` of no file, with the title
 ///   `gate condition`: what it measured, its threshold and how far to raise
-///   what it measures. GitHub shows such an annotation on the run of the
+///   or to lower what it measures. GitHub shows such an annotation on the run of the
 ///   workflow. A condition that passed or was not judged fails nothing, and
 ///   is not written.
 /// - Entries added to the baseline fail the gate, and are one `error` of no
@@ -167,14 +167,20 @@ final class GithubReporter implements Reporter {
   ];
 
   /// What the annotation of [condition], one that failed, says: what it
-  /// measured, its threshold, and how far to raise what it measures.
+  /// measured, its threshold, and how far to raise or to lower what it
+  /// measures.
   static String _conditionText(ConditionOutcome condition) {
     final measured = switch (condition.value) {
       final value? => ' is ${CoverageBlock.percentText(value)}',
       null => '',
     };
-    return '${ConditionsBlock.nameOf(condition)}$measured, below the '
-        '${condition.least}% the condition asks for: '
+    final threshold = switch (condition.bound) {
+      ConditionBound.least =>
+        'below the ${condition.threshold}% the condition asks for',
+      ConditionBound.most =>
+        'above the ${condition.threshold}% the condition allows',
+    };
+    return '${ConditionsBlock.nameOf(condition)}$measured, $threshold: '
         '${ConditionsBlock.stepOf(condition)}.';
   }
 

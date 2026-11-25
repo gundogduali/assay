@@ -470,14 +470,14 @@
       }
     },
     "conditions": {
-      "description": "Present in a result of the gate: what became of each gate condition the configuration writes under `assay.gate`, in the order of the conditions; empty where it writes none, and under a configuration error. A condition is judged only where the gate was given a coverage report (`--coverage`); a failed one fails the judgement with `gate_condition`, one that was not judged fails nothing.",
+      "description": "Present in a result of the gate: what became of each gate condition the configuration writes under `assay.gate`, in the order of the conditions, those on coverage first and those on duplication after them, each measure's condition on the new lines first; empty where it writes none, and under a configuration error. A condition on coverage is judged only where the gate was given a coverage report (`--coverage`), one on duplication only where it was asked to judge duplication (`--duplication`); a failed one fails the judgement with `gate_condition`, one that was not judged fails nothing.",
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["metric", "on", "least", "value", "status", "why"],
+        "required": ["metric", "on", "least", "most", "value", "status", "why"],
         "properties": {
           "metric": {
-            "description": "What the condition measures: `coverage`, the line coverage. A later version of assay may add a metric within this schema version, so a reader accepts one it does not know.",
+            "description": "What the condition measures: `coverage`, the line coverage, or `duplication`, the share of the code lines that are duplicated. A later version of assay may add a metric within this schema version, so a reader accepts one it does not know.",
             "type": "string"
           },
           "on": {
@@ -485,31 +485,44 @@
             "enum": ["new_lines", "overall"]
           },
           "least": {
-            "description": "The threshold: the least share, in percent, that the measure must reach, as the configuration writes it.",
-            "type": "number",
+            "description": "The threshold of a floor, as for coverage: the least share, in percent, that the measure must reach, as the configuration writes it. Null for a ceiling. Exactly one of `least` and `most` is a number.",
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "most": {
+            "description": "The threshold of a ceiling, as for duplication: the largest share, in percent, that the measure may reach, as the configuration writes it. Null for a floor.",
+            "type": ["number", "null"],
             "minimum": 0,
             "maximum": 100
           },
           "value": {
-            "description": "The share measured, in percent rounded down to one decimal, for showing: the status compares the counts, and a share that failed never shows its threshold reached. Null where nothing could be counted or no counted line is coverable.",
+            "description": "The share measured, in percent rounded to one decimal away from the side that passes, for showing: down for a floor, up for a ceiling. The status compares the counts, and a share that failed never shows its threshold met. Null where nothing could be counted or no line was there to count.",
             "type": ["number", "null"],
             "minimum": 0,
             "maximum": 100
           },
           "status": {
-            "description": "Whether the measure reaches the threshold, or why the condition was not judged.",
+            "description": "Whether the measure is on the side of the threshold that passes, at least a floor or at most a ceiling, or why the condition was not judged.",
             "enum": ["passed", "failed", "not_judged"]
           },
           "why": {
-            "description": "Why the condition was not judged, in a phrase: no coverage report was given, the report is older than a file it counts, too few new coverable lines, no coverable line, or no change in the project judgement. Null for one that was judged.",
+            "description": "Why the condition was not judged, in a phrase: no coverage report was given or the gate was not asked to judge duplication, the report is older than a file it counts, the check `duplicated_code` is off or did not run, too few new lines, no line to count, or no change in the project judgement. Null for one that was judged.",
             "type": ["string", "null"]
           }
-        }
+        },
+        "if": {"properties": {"least": {"type": "null"}}},
+        "then": {"properties": {"most": {"type": "number"}}},
+        "else": {"properties": {"most": {"type": "null"}}}
       }
     },
     "coverage": {
       "description": "Present in a result of the gate that was given a coverage report (`--coverage`): the line coverage of the files measured, and on a change of their new lines.",
       "$ref": "#/$defs/coverage"
+    },
+    "duplication": {
+      "description": "Present in a result of the gate that was asked to judge duplication (`--duplication`), where the check `duplicated_code` ran: the duplicated code of the files it reads, and on a change of their new lines.",
+      "$ref": "#/$defs/duplication"
     },
     "baselineGrowth": {
       "description": "Present in a result of the gate: the entries that are in the baseline now and were not before the change under judgement, which fail the judgement of the changed files; in the project judgement those added since the commit before the one that is checked out, which fail nothing. With the growth records they belong to.",
@@ -931,6 +944,16 @@
                 "description": "The duplicated regions of the file, each a result of the check `duplicated_code`.",
                 "type": "integer",
                 "minimum": 0
+              },
+              "newCodeLines": {
+                "description": "Present for a changed file in a result of the gate on a change: its code lines that are new, which its before-state does not hold.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "newDuplicatedLines": {
+                "description": "Present for a changed file in a result of the gate on a change: its new code lines that lie in a duplicated region.",
+                "type": "integer",
+                "minimum": 0
               }
             }
           }
@@ -944,6 +967,21 @@
             "duplicatedLines": {"type": "integer", "minimum": 0},
             "percent": {
               "description": "The share of the code lines that are duplicated, in percent rounded up to one decimal; null where there is no code line.",
+              "type": ["number", "null"],
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        "newLines": {
+          "description": "Present in a result of the gate on a change: the new code lines of the changed files, and how many of them are duplicated.",
+          "type": "object",
+          "required": ["codeLines", "duplicatedLines", "percent"],
+          "properties": {
+            "codeLines": {"type": "integer", "minimum": 0},
+            "duplicatedLines": {"type": "integer", "minimum": 0},
+            "percent": {
+              "description": "The share of the new code lines that are duplicated, in percent rounded up to one decimal; null where there is no new code line.",
               "type": ["number", "null"],
               "minimum": 0,
               "maximum": 100

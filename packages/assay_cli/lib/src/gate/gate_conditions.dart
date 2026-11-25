@@ -6,6 +6,7 @@ library;
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/coverage/file_coverage.dart';
 import 'package:assay_cli/src/coverage/gate_coverage.dart';
+import 'package:assay_cli/src/gate/condition_arithmetic.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 
@@ -51,49 +52,8 @@ List<ConditionOutcome> judgeConditions(
 
 /// How many more of the coverable lines of [count] would have to run for
 /// it to reach [least] percent: none where it reaches it.
-int linesShortOf(CoverageCount count, num least) {
-  final (:numerator, :denominator) = _exactly(least);
-  // The fewest covered lines that reach it, rounded up.
-  final hundredths = denominator * BigInt.from(_whole);
-  final needed =
-      (numerator * BigInt.from(count.coverable) + hundredths - BigInt.one) ~/
-      hundredths;
-  final short = needed.toInt() - count.covered;
-  return short > 0 ? short : 0;
-}
-
-/// Whether [count] reaches [least] percent: covered×100 ≥ least×coverable,
-/// computed exactly.
-bool _reaches(CoverageCount count, num least) {
-  final (:numerator, :denominator) = _exactly(least);
-  return BigInt.from(count.covered) * BigInt.from(_whole) * denominator >=
-      numerator * BigInt.from(count.coverable);
-}
-
-/// A whole in percent.
-const _whole = 100;
-
-/// [least], a number from 0 to 100, as the fraction its decimal form
-/// writes: 69.9 is 699/10, which no double holds.
-({BigInt numerator, BigInt denominator}) _exactly(num least) {
-  if (least is int) {
-    return (numerator: BigInt.from(least), denominator: BigInt.one);
-  }
-  final [mantissa, ...exponent] = least.toString().split('e');
-  final [whole, ...fraction] = mantissa.split('.');
-  final digits = fraction.isEmpty ? '' : fraction.single;
-  final scale =
-      digits.length - (exponent.isEmpty ? 0 : int.parse(exponent.single));
-  final numerator = BigInt.parse('$whole$digits');
-  return scale >= 0
-      ? (numerator: numerator, denominator: _ten.pow(scale))
-      : (numerator: numerator * _ten.pow(-scale), denominator: BigInt.one);
-}
-
-/// The base of the decimal form of a number.
-final _ten = BigInt.from(_decimal);
-
-const _decimal = 10;
+int linesShortOf(CoverageCount count, num least) =>
+    linesShortOfShare(count.covered, count.coverable, least);
 
 ConditionOutcome _onNewLines(
   num least,
@@ -149,13 +109,16 @@ final class _Outcome {
     return ConditionOutcome(
       metric: coverageMetric,
       on: on,
-      least: least,
+      bound: ConditionBound.least,
+      threshold: least,
       status: switch (count) {
         _ when why != null => ConditionStatus.notJudged,
-        final count? when _reaches(count, least) => ConditionStatus.passed,
+        final count? when reachesShare(count.covered, count.coverable, least) =>
+          ConditionStatus.passed,
         _ => ConditionStatus.failed,
       },
-      count: count,
+      value: count?.percent,
+      linesToChange: count == null ? null : linesShortOf(count, least),
       why: why,
     );
   }

@@ -5,7 +5,9 @@ import 'package:assay_cli/src/changes/new_lines.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/coverage/gate_coverage.dart';
 import 'package:assay_cli/src/coverage/project_coverage.dart';
+import 'package:assay_cli/src/duplication/gate_duplication.dart';
 import 'package:assay_cli/src/reporters/json_coverage.dart';
+import 'package:assay_cli/src/reporters/json_duplication.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:test/test.dart';
 
@@ -374,6 +376,7 @@ void main() {
     Map<String, Object?> written(
       ResultScope scope, {
       GateCoverage? coverage,
+      GateDuplication? duplication,
       List<ConditionOutcome> conditions = const [],
     }) => _decoded(
       decideGate(
@@ -383,6 +386,7 @@ void main() {
           changedFiles: ['lib/a.dart'],
           conditions: conditions,
           coverage: coverage,
+          duplication: duplication,
         ).input,
       ).result,
     );
@@ -397,6 +401,7 @@ void main() {
           'metric': 'coverage',
           'on': 'new_lines',
           'least': 80,
+          'most': null,
           'value': 20.0,
           'status': 'failed',
           'why': null,
@@ -405,6 +410,7 @@ void main() {
           'metric': 'coverage',
           'on': 'overall',
           'least': 72.5,
+          'most': null,
           'value': null,
           'status': 'not_judged',
           'why': 'the coverage report is older than lib/a.dart',
@@ -502,6 +508,90 @@ void main() {
         jsonDecode(jsonEncode(coverageJson(coverage))),
       );
       expect(jsonObject(project['coverage']).keys, isNot(contains('newLines')));
+    });
+
+    test('writes a ceiling, a condition on duplication, with the most its '
+        'share may reach and no least, after the conditions on coverage', () {
+      final changed = written(
+        ResultScope.changed,
+        conditions: [...conditions, ...failedDuplicationConditions()],
+      );
+
+      expect(jsonList(changed['conditions']).skip(2), [
+        {
+          'metric': 'duplication',
+          'on': 'new_lines',
+          'least': null,
+          'most': 2.5,
+          'value': 3.0,
+          'status': 'failed',
+          'why': null,
+        },
+        {
+          'metric': 'duplication',
+          'on': 'overall',
+          'least': null,
+          'most': 5,
+          'value': 5.7,
+          'status': 'failed',
+          'why': null,
+        },
+      ]);
+    });
+
+    test('writes the duplication on a change after the coverage, with the '
+        'new lines of each changed file the check read, and their sum after '
+        'the total', () {
+      final changed = written(
+        ResultScope.changed,
+        coverage: GateCoverage(coverage),
+        duplication: changedDuplication(),
+      );
+      final duplicationWritten = jsonObject(changed['duplication']);
+
+      expect(changed.keys.skipWhile((key) => key != 'coverage').take(2), [
+        'coverage',
+        'duplication',
+      ]);
+      expect(duplicationWritten, {
+        'minTokens': 100,
+        'minLines': 10,
+        'files': [
+          {
+            'path': 'lib/a.dart',
+            'codeLines': 400,
+            'duplicatedLines': 12,
+            'regions': 1,
+            'newCodeLines': 400,
+            'newDuplicatedLines': 12,
+          },
+          {
+            'path': 'lib/b.dart',
+            'codeLines': 600,
+            'duplicatedLines': 45,
+            'regions': 2,
+          },
+        ],
+        'total': {'codeLines': 1000, 'duplicatedLines': 57, 'percent': 5.7},
+        'newLines': {'codeLines': 400, 'duplicatedLines': 12, 'percent': 3.0},
+        'blocks': 2,
+      });
+    });
+
+    test('writes the duplication of the project judgement as the metric '
+        'report does, with no new lines, and none where the gate was not '
+        'asked to judge it', () {
+      final duplication = changedDuplication().project;
+      final project = written(
+        ResultScope.project,
+        duplication: GateDuplication(duplication),
+      );
+
+      expect(
+        project['duplication'],
+        jsonDecode(jsonEncode(duplicationJson(duplication))),
+      );
+      expect(written(ResultScope.changed).keys, isNot(contains('duplication')));
     });
   });
 }

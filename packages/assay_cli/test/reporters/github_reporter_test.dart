@@ -350,6 +350,32 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
       ]);
     });
 
+    test('writes an error for a ceiling that failed, with the share above '
+        'what the condition allows and how far to lower it', () {
+      final lines = _lines(
+        decideGate(
+          InputParts(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            conditions: failedDuplicationConditions(),
+            duplication: changedDuplication(),
+          ).input,
+        ).result,
+      );
+
+      expect(lines, [
+        '::error title=gate condition::duplication on the new lines is '
+            '3.0%25, above the 2.5%25 the condition allows: lower the '
+            'duplication of the new lines to 2.5%25 (2 fewer duplicated '
+            'lines).',
+        '::error title=gate condition::duplication overall is 5.7%25, above '
+            'the 5%25 the condition allows: lower the duplication of the '
+            'project to 5%25 (7 fewer duplicated lines).',
+        'x FAIL  0 blocking * 0 advisory * 0 of 1 file * 2 failed gate '
+            'conditions',
+      ]);
+    });
+
     test('writes nothing for a gate condition that passed or was not '
         'judged', () {
       final lines = _lines(

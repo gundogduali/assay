@@ -78,6 +78,7 @@ final class GateRunFacts {
     Iterable<String> notes = const [],
     Iterable<String> warnings = const [],
     Iterable<String> sinceOptions = const [],
+    this.askedForDuplication = false,
   }) : notes = List.unmodifiable(notes),
        warnings = List.unmodifiable(warnings),
        sinceOptions = List.unmodifiable(sinceOptions);
@@ -109,6 +110,7 @@ final class GateRunFacts {
     notes: notes,
     warnings: [...warnings, ...more],
     sinceOptions: sinceOptions,
+    askedForDuplication: askedForDuplication,
   );
 
   /// The options that said what the change is the change since, each word
@@ -117,4 +119,8 @@ final class GateRunFacts {
   /// judgement. What a
   /// person is told to run again repeats them.
   final List<String> sinceOptions;
+
+  /// Whether the run was asked to judge the duplicated code
+  /// (`--duplication`), which what a person is told to run again repeats.
+  final bool askedForDuplication;
 }

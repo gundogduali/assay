@@ -6,6 +6,7 @@ import 'package:assay_cli/src/changes/new_lines.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/coverage/gate_coverage.dart';
 import 'package:assay_cli/src/coverage/project_coverage.dart';
+import 'package:assay_cli/src/duplication/gate_duplication.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:test/test.dart';
 
@@ -753,7 +754,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 1 file
         text,
         contains('''
 Gate conditions  [none]
-  No condition is written under `assay.gate.coverage`.
+  No condition is written under `assay.gate`.
   Line coverage: 72 of 100 coverable lines ran (72.0%), by the report
     coverage/lcov.info
 '''),
@@ -787,6 +788,78 @@ Gate conditions  [none]
           '        72.5% (1 more line covered), then run\n'
           '        `assay gate --coverage coverage/lcov.info` again.\n',
         ),
+      );
+    });
+
+    test('lists a ceiling with the most its share may reach, then the '
+        'duplicated code, and says how far to lower the duplication, by how '
+        'many fewer duplicated lines, repeating `--duplication`', () {
+      final decided = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+          conditions: failedDuplicationConditions(),
+          duplication: changedDuplication(),
+        ).input,
+      ).result;
+      final gate = decided.gate ?? (throw StateError('No result of the gate.'));
+      final asked = decided.withGate(
+        gate.withRun(GateRunFacts(askedForDuplication: true)),
+      );
+
+      expect(const ConsoleReporter().report(asked), '''
+assay gate * core * 1 rule * 1 changed file
+
+Gate conditions  [2 failed]
+  duplication on the new lines  3.0%  most 2.5%  failed
+  duplication overall           5.7%  most 5%    failed
+  Duplication: 57 of 1000 code lines duplicated (5.7%), 12 of 400 new ones
+    (3.0%), in blocks of at least 100 tokens and 10 lines
+
+x FAIL  0 blocking * 0 advisory * 0 of 1 file
+  Next: lower the duplication of the new lines to 2.5% (2 fewer duplicated
+        lines) and lower the duplication of the project to 5% (7 fewer
+        duplicated lines), then run `assay gate --scope changed --duplication`
+        again.
+''');
+    });
+
+    test('says one fewer duplicated line, and lists the duplicated code of '
+        'the project judgement without new lines, where no condition is '
+        'written', () {
+      final project = changedDuplication().project;
+      final failed = _reportOf(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+          conditions: [
+            ceilingOn(
+              ConditionTarget.overall,
+              most: 5.6,
+              status: ConditionStatus.failed,
+              lines: (57, 1000),
+            ),
+          ],
+          duplication: GateDuplication(project),
+        ).input,
+      );
+      final none = _reportOf(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+          duplication: GateDuplication(project),
+        ).input,
+      );
+
+      expect(failed, contains('(1 fewer duplicated line)'));
+      expect(
+        none,
+        contains('''
+Gate conditions  [none]
+  No condition is written under `assay.gate`.
+  Duplication: 57 of 1000 code lines duplicated (5.7%), in blocks of at least
+    100 tokens and 10 lines
+'''),
       );
     });
 
