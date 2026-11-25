@@ -47,8 +47,8 @@ final class GateOutcome {
 /// violation that the baseline does not know, on a file that does not
 /// compile and on a configuration error.
 ///
-/// Advisory violations, new suppressions, configuration changes and
-/// whole-project results never fail it.
+/// Advisory violations, new suppressions, new coverage-ignore comments,
+/// configuration changes and whole-project results never fail it.
 GateOutcome decideGate(GateInput input) {
   final judged = _Judged.of(input);
   final parts = _partsOf(input, judged);
@@ -77,6 +77,9 @@ GateOutcome decideGate(GateInput input) {
         baselineGrowth: parts.baselineGrowth,
         growthRecords: parts.growthRecords,
         newSuppressions: input.newSuppressions,
+        newCoverageIgnores: input.scope == ResultScope.changed
+            ? input.newCoverageIgnores
+            : const [],
         configurationChanges: input.configurationChanges,
         reportPath: input.reportPath,
         standing: input.scope == ResultScope.changed ? input.standing : null,

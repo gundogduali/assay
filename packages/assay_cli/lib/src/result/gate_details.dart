@@ -1,4 +1,5 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/result/gate_run_facts.dart';
@@ -24,6 +25,28 @@ final class NewSuppression {
 
   /// The identity by which the suppression is recognised again after the
   /// code around it has moved, as the comparison with the state before the
+  /// change made it.
+  final String identity;
+}
+
+/// A coverage-ignore comment that the change under judgement added.
+@immutable
+final class NewCoverageIgnore {
+  /// Creates the record of [ignore], which the change added to [file].
+  const NewCoverageIgnore({
+    required this.file,
+    required this.ignore,
+    required this.identity,
+  });
+
+  /// The path of the file relative to the project root, with forward slashes.
+  final String file;
+
+  /// The comment as the text of the file holds it now.
+  final CoverageIgnore ignore;
+
+  /// The identity by which the comment is recognised again after the code
+  /// around it has moved, as the comparison with the state before the
   /// change made it.
   final String identity;
 }
@@ -63,6 +86,7 @@ final class GateDetails {
     required Iterable<BaselineGrowthEntry> baselineGrowth,
     required Iterable<BaselineGrowthRecord> growthRecords,
     required Iterable<NewSuppression> newSuppressions,
+    required Iterable<NewCoverageIgnore> newCoverageIgnores,
     required Iterable<ConfigurationChange> configurationChanges,
     required this.reportPath,
     CrossFileMark? standing,
@@ -74,6 +98,7 @@ final class GateDetails {
        baselineGrowth = List.unmodifiable(baselineGrowth),
        growthRecords = List.unmodifiable(growthRecords),
        newSuppressions = List.unmodifiable(newSuppressions),
+       newCoverageIgnores = List.unmodifiable(newCoverageIgnores),
        configurationChanges = List.unmodifiable(configurationChanges);
 
   /// The ways in which the gate fails; empty when it passes.
@@ -93,6 +118,9 @@ final class GateDetails {
 
   /// The suppressions the change added.
   final List<NewSuppression> newSuppressions;
+
+  /// The coverage-ignore comments the change added. They fail nothing.
+  final List<NewCoverageIgnore> newCoverageIgnores;
 
   /// The changes the change made to the configuration.
   final List<ConfigurationChange> configurationChanges;
@@ -116,6 +144,7 @@ final class GateDetails {
     baselineGrowth: baselineGrowth,
     growthRecords: growthRecords,
     newSuppressions: newSuppressions,
+    newCoverageIgnores: newCoverageIgnores,
     configurationChanges: configurationChanges,
     reportPath: reportPath,
     standing: standing,

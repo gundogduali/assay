@@ -39,6 +39,7 @@ void main() {
         changedFiles: ['lib/a.dart'],
         violations: many,
         newSuppressions: [newSuppressionIn('lib/a.dart')],
+        newCoverageIgnores: [newCoverageIgnoreIn('lib/a.dart')],
       ).input,
     );
 
@@ -56,6 +57,14 @@ void main() {
         startsWith('assay gate * core * 1 rule * 1 changed file\n'),
       );
       expect(outcome.fullReport, contains('New suppressions  [1]'));
+      expect(
+        outcome.fullReport,
+        contains(
+          'New coverage-ignore comments  [1]\n'
+          '  lib/a.dart\n'
+          '    30 coverage:ignore-line\n',
+        ),
+      );
       expect(outcome.fullReport, contains('x FAIL  400 blocking'));
     });
 

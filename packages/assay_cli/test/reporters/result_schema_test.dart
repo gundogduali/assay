@@ -50,6 +50,7 @@ const Map<String, String> _fieldsOfVersion2 = {
   'summary.blocking': 'integer >= 0',
   'summary.advisory': 'integer >= 0',
   'summary.newSuppressions': 'integer >= 0',
+  'summary.newCoverageIgnores': 'integer >= 0',
   'summary.inBaseline': 'integer >= 0',
   'summary.crossFile': 'integer >= 0',
   'files': 'array',
@@ -194,6 +195,12 @@ const Map<String, String> _gateFields = {
   'newSuppressions[].codes[]': 'string',
   'newSuppressions[].justified': 'boolean',
   'newSuppressions[].identity': 'string',
+  'newCoverageIgnores': 'optional array',
+  'newCoverageIgnores[].file': 'string',
+  'newCoverageIgnores[].line': 'integer >= 1',
+  'newCoverageIgnores[].column': 'integer >= 1',
+  'newCoverageIgnores[].kind': 'line | start | end | file',
+  'newCoverageIgnores[].identity': 'string',
   'baselineGrowth': 'optional object',
   'baselineGrowth.entries': 'array',
   'baselineGrowth.entries[].fingerprint': r'string ~ ^[0-9a-f]{64}$',
@@ -303,6 +310,7 @@ void main() {
           violations: [violationIn('lib/a.dart'), advisoryIn('lib/a.dart')],
           baseline: baselineWith(added: 1),
           newSuppressions: [newSuppressionIn('lib/a.dart')],
+          newCoverageIgnores: [newCoverageIgnoreIn('lib/a.dart')],
           configurationChanges: const [ruleSwitchedOff],
           wholeProject: WholeProjectResults(
             violations: [crossFileIn('lib/untouched.dart')],
@@ -413,9 +421,11 @@ void main() {
     final written = _written(resultWithEverything());
     final againstBaseline = _written(resultAgainstBaseline());
     final ofMetrics = _written(metricReportResult(coverage: cartCoverage()));
+    final ofGate = _written(_gateWithRun());
     // Every field of a result that has everything, and every field of the
     // baseline and of the metric report, which a document may leave out
-    // as a whole, as may the metric report its coverage.
+    // as a whole, as may the metric report its coverage, and those of a
+    // new coverage-ignore comment of a result of the gate.
     final fields = [
       for (final place in _placesIn(written)) (written, place),
       for (final place in _placesIn(againstBaseline))
@@ -423,6 +433,8 @@ void main() {
       for (final place in _placesIn(ofMetrics))
         if (place.startsWith('metrics.') && place != 'metrics.coverage')
           (ofMetrics, place),
+      for (final place in _placesIn(ofGate))
+        if (place.startsWith('newCoverageIgnores[].')) (ofGate, place),
     ];
 
     test('checks the fields of the baseline as well', () {
@@ -493,6 +505,15 @@ void main() {
       }
     });
 
+    test('fails when a new coverage-ignore comment is of a kind the schema '
+        'does not name', () {
+      final changed = _written(_gateWithRun());
+      jsonObject(jsonList(changed['newCoverageIgnores']).first)['kind'] =
+          'region';
+
+      expect(mismatches(changed, schema), hasLength(1));
+    });
+
     test('fails when a share of the coverage is over a whole', () {
       final changed = _written(metricReportResult(coverage: cartCoverage()));
       final coverage = jsonObject(jsonObject(changed['metrics'])['coverage']);
@@ -521,8 +542,9 @@ void main() {
   });
 }
 
-/// A result of the gate that fails, with a new suppression, an entry added
-/// to the baseline and a result of a cross-file check, whose run says of
+/// A result of the gate that fails, with a new suppression, a new
+/// coverage-ignore comment, an entry added to the baseline and a result of
+/// a cross-file check, whose run says of
 /// itself what a run can: the change, the pass, a note and a warning.
 AssayResult _gateWithRun() {
   final decided = decideGate(
@@ -532,6 +554,7 @@ AssayResult _gateWithRun() {
       violations: [violationIn('lib/a.dart')],
       baseline: baselineWith(added: 1),
       newSuppressions: [newSuppressionIn('lib/a.dart')],
+      newCoverageIgnores: [newCoverageIgnoreIn('lib/a.dart')],
       wholeProject: WholeProjectResults(
         violations: [crossFileIn('lib/untouched.dart')],
       ),

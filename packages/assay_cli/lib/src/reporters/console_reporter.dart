@@ -35,8 +35,9 @@ import 'package:assay_cli/src/result/verdict.dart';
 ///   checked out, and the growth records of the baseline file where there
 ///   is no such commit;
 /// - for a result of the gate: the entries added to the baseline under
-///   their growth records, the suppressions the change added, and the
-///   changes it made to the configuration;
+///   their growth records, the suppressions and the coverage-ignore
+///   comments the change added, and the changes it made to the
+///   configuration;
 /// - the verdict with the counts, one line that says what to do next when
 ///   the judgement fails, and one that says what the run removed from the
 ///   baseline when it removed anything and no block above says it.
@@ -117,12 +118,7 @@ final class ConsoleReporter implements Reporter {
         _violationsIn(file, inFile, legend, result),
       ?_knownNotListed(result),
       ?_rules(legend, result),
-      if (result.gate case final gate?) ...[
-        ?ofGate.baselineOfTheProject(result),
-        ?ofGate.baselineGrowth(gate),
-        ?ofGate.newSuppressions(gate),
-        ?ofGate.configurationChanges(gate),
-      ],
+      ...ofGate.blocksOf(result),
       if (result.checksRun case final report?)
         ...ConsoleCrossFile(style).blocksOf(report),
       _closing(result, ofGate),

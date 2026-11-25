@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
@@ -29,6 +30,10 @@ void main() {
         ],
         baseline: baselineWith(known: [known], added: 2),
         newSuppressions: [newSuppressionIn('lib/a.dart')],
+        newCoverageIgnores: [
+          newCoverageIgnoreIn('lib/a.dart', line: 8),
+          newCoverageIgnoreIn('lib/broken.dart', kind: CoverageIgnoreKind.file),
+        ],
         wholeProject: WholeProjectResults(
           violations: [crossFileIn('lib/untouched.dart')],
           compileErrors: [compileErrorIn('lib/elsewhere.dart')],
@@ -56,9 +61,52 @@ void main() {
         'blocking': 2,
         'advisory': 2,
         'newSuppressions': 1,
+        'newCoverageIgnores': 2,
         'inBaseline': 1,
         'crossFile': 1,
       });
+    });
+
+    test('lists the coverage-ignore comments the change added, each with '
+        'its place, its kind and its identity, also in a file that does '
+        'not compile, and fails on none of them', () {
+      expect(written['newCoverageIgnores'], [
+        {
+          'file': 'lib/a.dart',
+          'line': 8,
+          'column': 3,
+          'kind': 'line',
+          'identity': 'the coverage:ignore-line on line 8 of lib/a.dart',
+        },
+        {
+          'file': 'lib/broken.dart',
+          'line': 30,
+          'column': 3,
+          'kind': 'file',
+          'identity': 'the coverage:ignore-file on line 30 of lib/broken.dart',
+        },
+      ]);
+      final passing = _decoded(
+        decideGate(
+          InputParts(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            newCoverageIgnores: [
+              for (final kind in CoverageIgnoreKind.values)
+                newCoverageIgnoreIn('lib/a.dart', kind: kind),
+            ],
+          ).input,
+        ).result,
+      );
+      expect(passing['verdict'], 'pass');
+      expect(
+        [
+          for (final added in jsonList(passing['newCoverageIgnores']))
+            jsonObject(added)['kind'],
+        ],
+        ['line', 'start', 'end', 'file'],
+      );
+      expect(passing['summary'], containsPair('newCoverageIgnores', 4));
     });
 
     test('says of each file whether it is a changed file', () {
@@ -183,12 +231,42 @@ void main() {
         'report',
         'change',
         'newSuppressions',
+        'newCoverageIgnores',
         'baselineGrowth',
         'crossFilePass',
         'notes',
         'warnings',
       ]);
     });
+  });
+
+  test('the JSON reporter lists no coverage-ignore comment for the project '
+      'judgement of the gate, and counts none for any other result', () {
+    final project = _decoded(
+      decideGate(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+        ).input,
+      ).result,
+    );
+    final check = _decoded(
+      AssayResult(
+        command: 'check',
+        scope: ResultScope.project,
+        configuration: const InputParts().input.analysis.configuration,
+        files: const [],
+        compileErrors: const [],
+        violations: const [],
+        hiddenViolations: const [],
+        suppressions: const [],
+      ),
+    );
+
+    expect(project['newCoverageIgnores'], isEmpty);
+    expect(project['summary'], containsPair('newCoverageIgnores', 0));
+    expect(check.keys, isNot(contains('newCoverageIgnores')));
+    expect(check['summary'], containsPair('newCoverageIgnores', 0));
   });
 
   group('the JSON reporter, for a result of the gate judged against a '

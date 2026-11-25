@@ -111,6 +111,7 @@
         "blocking",
         "advisory",
         "newSuppressions",
+        "newCoverageIgnores",
         "inBaseline",
         "crossFile"
       ],
@@ -133,6 +134,11 @@
         },
         "newSuppressions": {
           "description": "The suppressions the change under judgement added. Only the judgement of the changed files finds one. One in a changed file that is not judged is counted here and has no entry in `suppressions`.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "newCoverageIgnores": {
+          "description": "The coverage-ignore comments the change under judgement added, which fail nothing. Only the judgement of the changed files finds one.",
           "type": "integer",
           "minimum": 0
         },
@@ -397,6 +403,31 @@
           "justified": {"type": "boolean"},
           "identity": {
             "description": "The identity by which the suppression is recognised again after the code around it has moved.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "newCoverageIgnores": {
+      "description": "Present in a result of the gate: the coverage-ignore comments the change under judgement added, also those in a changed file that is not judged, in every changed Dart file the gate judges and not only under `lib/`. Each is found in the text of its line, by the grammar of the `coverage` package, so also in the text of a string. They fail nothing, whether the gate judges coverage or not; empty in the project judgement, which judges no change.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "line", "column", "kind", "identity"],
+        "properties": {
+          "file": {"type": "string"},
+          "line": {"type": "integer", "minimum": 1},
+          "column": {
+            "description": "The column of the two slashes that start the comment.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "kind": {
+            "description": "The word after `coverage:ignore-`: a line, the start or the end of a region, or the whole file.",
+            "enum": ["line", "start", "end", "file"]
+          },
+          "identity": {
+            "description": "The identity by which the comment is recognised again after the code around it has moved.",
             "type": "string"
           }
         }

@@ -144,8 +144,9 @@ final class JsonReporter implements Reporter {
     'filesNotJudged': result.filesNotJudged,
     'blocking': result.blocking,
     'advisory': result.advisory,
-    // Only the gate finds a new suppression.
+    // Only the gate finds a new suppression or coverage-ignore comment.
     'newSuppressions': result.gate?.newSuppressions.length ?? 0,
+    'newCoverageIgnores': result.gate?.newCoverageIgnores.length ?? 0,
     'inBaseline': result.inBaseline.length,
     'crossFile': result.violations
         .where((violation) => violation.source == ViolationSource.crossFile)

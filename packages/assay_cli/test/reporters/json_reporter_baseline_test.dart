@@ -38,6 +38,7 @@ void main() {
         'blocking': 2,
         'advisory': 1,
         'newSuppressions': 0,
+        'newCoverageIgnores': 0,
         'inBaseline': 2,
         'crossFile': 0,
       });

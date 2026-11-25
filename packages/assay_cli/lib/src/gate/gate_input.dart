@@ -74,6 +74,7 @@ final class GateInput {
     required this.reportPath,
     Iterable<String> changedFiles = const [],
     Iterable<NewSuppression> newSuppressions = const [],
+    Iterable<NewCoverageIgnore> newCoverageIgnores = const [],
     Iterable<ConfigurationChange> configurationChanges = const [],
     this.baseline,
     WholeProjectResults? wholeProject,
@@ -83,6 +84,7 @@ final class GateInput {
   }) : scope = _ofTheGate(scope),
        changedFiles = Set.unmodifiable(changedFiles),
        newSuppressions = List.unmodifiable(newSuppressions),
+       newCoverageIgnores = List.unmodifiable(newCoverageIgnores),
        configurationChanges = List.unmodifiable(configurationChanges),
        wholeProject = wholeProject ?? WholeProjectResults.none,
        configurationErrors = List.unmodifiable(configurationErrors),
@@ -123,6 +125,10 @@ final class GateInput {
 
   /// The suppressions the change added.
   final List<NewSuppression> newSuppressions;
+
+  /// The coverage-ignore comments the change added. Not read in the project
+  /// judgement, which judges no change.
+  final List<NewCoverageIgnore> newCoverageIgnores;
 
   /// The changes the change made to the configuration.
   final List<ConfigurationChange> configurationChanges;

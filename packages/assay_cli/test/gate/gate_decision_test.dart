@@ -1,4 +1,5 @@
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
@@ -174,6 +175,25 @@ void main() {
 
       expect(outcome.result.verdict, Verdict.pass);
       expect(outcome.result.failedBecause, isEmpty);
+    });
+
+    test('passes the coverage-ignore comments the change added through, '
+        'and fails on none of them, whatever their kind', () {
+      final added = [
+        for (final kind in CoverageIgnoreKind.values)
+          newCoverageIgnoreIn('lib/a.dart', kind: kind),
+        newCoverageIgnoreIn('test/a_test.dart'),
+      ];
+      final outcome = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart'), judged('test/a_test.dart')],
+          changedFiles: ['lib/a.dart', 'test/a_test.dart'],
+          newCoverageIgnores: added,
+        ).input,
+      );
+
+      expect(outcome.result.verdict, Verdict.pass);
+      expect(outcome.result.gate?.newCoverageIgnores, added);
     });
 
     test('ignores the baseline for a changed file: a blocking violation '
@@ -374,6 +394,19 @@ void main() {
       );
 
       expect(outcome.result.verdict, Verdict.pass);
+    });
+
+    test('lists no coverage-ignore comment, as it judges no change', () {
+      final outcome = decideGate(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+          newCoverageIgnores: [newCoverageIgnoreIn('lib/a.dart')],
+        ).input,
+      );
+
+      expect(outcome.result.verdict, Verdict.pass);
+      expect(outcome.result.gate?.newCoverageIgnores, isEmpty);
     });
 
     test('is not a judgement of given paths', () {

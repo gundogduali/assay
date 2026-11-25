@@ -9,8 +9,8 @@ import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 
 /// The fields of [gate], what only the gate knows of a result: the full
-/// report, the change it judged, the new suppressions and the
-/// growth of the baseline in detail, what became of the cross-file pass,
+/// report, the change it judged, the new suppressions, the new
+/// coverage-ignore comments and the growth of the baseline in detail, what became of the cross-file pass,
 /// and what the person is told of the run.
 ///
 /// Each is what a caller needs to say what the gate found without reading
@@ -26,6 +26,9 @@ Map<String, Object?> gateFieldsOf(GateDetails gate) {
     },
     'newSuppressions': [
       for (final added in gate.newSuppressions) _newSuppression(added),
+    ],
+    'newCoverageIgnores': [
+      for (final added in gate.newCoverageIgnores) _newCoverageIgnore(added),
     ],
     'baselineGrowth': {
       'entries': [
@@ -69,6 +72,15 @@ Map<String, Object?> _newSuppression(NewSuppression added) {
     'identity': added.identity,
   };
 }
+
+Map<String, Object?> _newCoverageIgnore(NewCoverageIgnore added) => {
+  'file': added.file,
+  'line': added.ignore.line,
+  'column': added.ignore.column,
+  // The word after `coverage:ignore-` in the comment.
+  'kind': added.ignore.kind.name,
+  'identity': added.identity,
+};
 
 /// The name of [scope] in the result schema.
 String suppressionScopeKey(SuppressionScope scope) => switch (scope) {

@@ -3,6 +3,7 @@ library;
 
 import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 
 import 'results.dart';
 import 'violations.dart';
@@ -23,6 +24,7 @@ final class InputParts {
     this.analysisConfigurationErrors = const [],
     this.changedFiles = const [],
     this.newSuppressions = const [],
+    this.newCoverageIgnores = const [],
     this.configurationChanges = const [],
     this.baseline,
     this.wholeProject,
@@ -43,10 +45,12 @@ final class InputParts {
   final List<ResultSuppression> suppressions;
   final List<ResultConfigurationError> analysisConfigurationErrors;
 
-  /// The change under judgement: its changed files, the suppressions it
-  /// added and what it changed of the configuration.
+  /// The change under judgement: its changed files, the suppressions and
+  /// the coverage-ignore comments it added and what it changed of the
+  /// configuration.
   final List<String> changedFiles;
   final List<NewSuppression> newSuppressions;
+  final List<NewCoverageIgnore> newCoverageIgnores;
   final List<ConfigurationChange> configurationChanges;
 
   /// What the baseline says, and the whole-project results.
@@ -75,6 +79,7 @@ final class InputParts {
     ).result,
     changedFiles: changedFiles,
     newSuppressions: newSuppressions,
+    newCoverageIgnores: newCoverageIgnores,
     configurationChanges: configurationChanges,
     baseline: baseline,
     wholeProject: wholeProject ?? WholeProjectResults.none,
@@ -120,6 +125,25 @@ NewSuppression newSuppressionIn(
     codes: [code],
     isJustified: justified,
   ),
+);
+
+/// A coverage-ignore comment of [kind] that the change added on [line] of
+/// [file], at column 3.
+NewCoverageIgnore newCoverageIgnoreIn(
+  String file, {
+  int line = 30,
+  CoverageIgnoreKind kind = CoverageIgnoreKind.line,
+}) => NewCoverageIgnore(
+  file: file,
+  ignore: CoverageIgnore(
+    kind: kind,
+    line: line,
+    column: 3,
+    takesOut: kind == CoverageIgnoreKind.line
+        ? (first: line, last: line)
+        : null,
+  ),
+  identity: 'the coverage:ignore-${kind.name} on line $line of $file',
 );
 
 /// [added], a suppression the change added, as the analysis result records

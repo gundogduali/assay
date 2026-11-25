@@ -134,8 +134,8 @@ lists every option it has.
 assay's rules, the SDK lints and the compiler. It fails on a blocking
 violation in a changed file, on a changed file that does not compile, on
 entries the change added to the baseline, and on a configuration error;
-advisory violations, new suppressions and configuration changes are
-reported and fail nothing. What the change is:
+advisory violations, new suppressions, new coverage-ignore comments and
+configuration changes are reported and fail nothing. What the change is:
 
 ```sh
 assay gate --scope changed                          # what differs from the commit checked out
@@ -203,3 +203,9 @@ const timeoutSeconds = 37;
 A suppression without that line is a violation of the blocking rule
 `suppression_requires_justification`, which no suppression silences. The
 gate lists every suppression the change added.
+
+A coverage-ignore comment (`// coverage:ignore-line`, `-start`, `-end` or
+`-file`) takes lines out of the line coverage, as the `coverage` package
+honours it. The gate lists every one the change added, in any changed Dart
+file, by the same comparison with the state before the change; they fail
+nothing.

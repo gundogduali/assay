@@ -95,8 +95,7 @@ final class CoverageIgnore {
 /// is not looked through.
 List<CoverageIgnore> coverageIgnoresOf(String source) {
   if (!source.contains(_words)) return const [];
-  final lines = source.split(_lineBreak);
-  if (lines.last.isEmpty) lines.removeLast();
+  final lines = sourceLinesOf(source);
   final found = <CoverageIgnore>[];
   // The place in [found] of the start that no end has closed yet.
   int? open;
@@ -112,6 +111,15 @@ List<CoverageIgnore> coverageIgnoresOf(String source) {
     found.add(ignore);
   }
   return found;
+}
+
+/// The lines of the Dart source text [source], each without its line
+/// break, as [coverageIgnoresOf] counts them: a line ends at `\r\n`, `\n`
+/// or `\r`, and a break at the end of the text starts no line.
+List<String> sourceLinesOf(String source) {
+  final lines = source.split(_lineBreak);
+  if (lines.last.isEmpty) lines.removeLast();
+  return lines;
 }
 
 /// The coverage-ignore comment on the line [line], which holds [text], of

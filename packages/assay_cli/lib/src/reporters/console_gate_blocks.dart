@@ -1,5 +1,6 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
+import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/reporters/console_rows.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
@@ -11,15 +12,31 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// The blocks and the lines of the console report that only a result of
 /// the gate has, or a result judged against a baseline: the baseline of
 /// the project judgement, what the change added to the baseline, the new
-/// suppressions and the configuration changes, and below the verdict what
-/// to do next, what the run removed from the baseline and the closing line
-/// of the project judgement.
+/// suppressions, the new coverage-ignore comments and the configuration
+/// changes, and below the verdict what to do next, what the run removed
+/// from the baseline and the closing line of the project judgement.
 final class ConsoleGateBlocks {
   /// Creates the blocks, drawn in [style].
   const ConsoleGateBlocks(this.style);
 
   /// The marks and the colour the text is drawn with.
   final ConsoleStyle style;
+
+  /// The blocks of [result] that only a result of the gate has, above the
+  /// verdict, in this order: the baseline of the project judgement, the
+  /// entries added to the baseline, the new suppressions, the new
+  /// coverage-ignore comments and the configuration changes. None for any
+  /// other result, and none that would be empty.
+  List<String> blocksOf(AssayResult result) => switch (result.gate) {
+    null => const [],
+    final gate => [
+      ?baselineOfTheProject(result),
+      ?baselineGrowth(gate),
+      ?newSuppressions(gate),
+      ?newCoverageIgnores(gate),
+      ?configurationChanges(gate),
+    ],
+  };
 
   /// The block on the baseline of the project judgement of the gate, or
   /// `null` for any other result and where no baseline was consulted: the
@@ -96,6 +113,27 @@ final class ConsoleGateBlocks {
         for (final suppression
             in inFile..sort((a, b) => a.line.compareTo(b.line)))
           '    ${suppressionText(suppression)}',
+      ],
+    ].join('\n');
+  }
+
+  /// The block of the coverage-ignore comments the change added, by file,
+  /// or `null` when there is none. They fail nothing.
+  String? newCoverageIgnores(GateDetails gate) {
+    if (gate.newCoverageIgnores.isEmpty) return null;
+    final byFile = <String, List<CoverageIgnore>>{};
+    for (final added in sortedByKey(
+      gate.newCoverageIgnores,
+      (added) => added.file,
+    )) {
+      (byFile[added.file] ??= []).add(added.ignore);
+    }
+    return [
+      _titled('New coverage-ignore comments', gate.newCoverageIgnores.length),
+      for (final MapEntry(key: file, value: inFile) in byFile.entries) ...[
+        '  ${ConsoleStyle.shown(file)}',
+        for (final ignore in inFile..sort((a, b) => a.line.compareTo(b.line)))
+          '    ${coverageIgnoreText(ignore)}',
       ],
     ].join('\n');
   }

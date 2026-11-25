@@ -10,6 +10,7 @@ import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/gate/judged_change.dart';
+import 'package:assay_cli/src/gate/new_coverage_ignores_of_change.dart';
 import 'package:assay_cli/src/gate/open_gate_run.dart';
 import 'package:assay_cli/src/gate/recorded_change.dart';
 import 'package:assay_cli/src/gate/whole_project_pass.dart';
@@ -139,8 +140,9 @@ final class Gate {
   /// exclude are kept. The two engines run on those and what they found is
   /// merged. A changed Dart file that should be among them and is not is
   /// never left out: it is not judged, and fails the gate with the reason.
-  /// The new suppressions are found, by comparing the changed files with
-  /// their before-state. The baseline is checked for growth. The
+  /// The new suppressions and the new coverage-ignore comments are found,
+  /// by comparing the changed files with their before-state; neither fails
+  /// the gate. The baseline is checked for growth. The
   /// cross-file checks run on the whole project where the change holds a
   /// file they read (see [ChangeUnderJudgement]), and their results pass
   /// through the baseline and are marked where they stood at the start of
@@ -221,6 +223,7 @@ final class Gate {
       engines: engines,
       analysis: analysis,
       newSuppressions: changes?.newSuppressionsIn(project) ?? const [],
+      newCoverageIgnores: changes?.newCoverageIgnoresIn(project) ?? const [],
       configurationBefore: changes?.configurationBefore(project, rules),
       consulted: changes == null || baseline == null
           ? null
@@ -269,6 +272,7 @@ final class Gate {
       ),
       changedFiles: changedFiles,
       newSuppressions: judged.newSuppressions,
+      newCoverageIgnores: judged.newCoverageIgnores,
       packagesNotFetched: run.packagesNotFetched(judged.configuration),
       configurationChanges: judged.configurationChanges,
       baseline: judged.consulted?.forTheDecision,

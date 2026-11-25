@@ -779,6 +779,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
         'blocking': 5,
         'advisory': 0,
         'newSuppressions': 0,
+        'newCoverageIgnores': 0,
         'inBaseline': 0,
         'crossFile': 0,
       });

@@ -43,6 +43,7 @@ void main() {
     "blocking": 0,
     "advisory": 0,
     "newSuppressions": 0,
+    "newCoverageIgnores": 0,
     "inBaseline": 0,
     "crossFile": 0
   },
@@ -158,6 +159,7 @@ void main() {
         'blocking': 1,
         'advisory': 1,
         'newSuppressions': 0,
+        'newCoverageIgnores': 0,
         'inBaseline': 0,
         'crossFile': 0,
       });

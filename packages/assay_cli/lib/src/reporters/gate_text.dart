@@ -6,6 +6,7 @@ library;
 import 'dart:convert';
 
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
@@ -40,6 +41,11 @@ String suppressionText(Suppression suppression) {
     '${suppression.line} $form: ${suppression.codes.join(', ')} - $justified',
   );
 }
+
+/// [ignore], a coverage-ignore comment, in one line: the line it is on and
+/// its form.
+String coverageIgnoreText(CoverageIgnore ignore) =>
+    '${ignore.line} coverage:ignore-${ignore.kind.name}';
 
 /// [change] in one line: its key, and its value before and after with
 /// [arrow] between them.

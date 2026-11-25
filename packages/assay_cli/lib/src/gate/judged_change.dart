@@ -18,6 +18,7 @@ final class JudgedChange {
     required this.engines,
     required this.analysis,
     required this.newSuppressions,
+    required this.newCoverageIgnores,
     required this.consulted,
   });
 
@@ -50,6 +51,9 @@ final class JudgedChange {
 
   /// The suppressions the change added.
   final List<NewSuppression> newSuppressions;
+
+  /// The coverage-ignore comments the change added.
+  final List<NewCoverageIgnore> newCoverageIgnores;
 
   /// What the run made of the baseline, or `null` when it consulted none.
   final ConsultedBaseline? consulted;

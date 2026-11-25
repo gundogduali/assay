@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:test/test.dart';
 
 import '../support/console_text.dart';
@@ -35,6 +36,20 @@ void main() {
         ),
         newSuppressionIn('lib/broken.dart', line: 7),
       ],
+      newCoverageIgnores: [
+        newCoverageIgnoreIn('lib/broken.dart', kind: CoverageIgnoreKind.file),
+        newCoverageIgnoreIn('lib/a.dart'),
+        newCoverageIgnoreIn(
+          'lib/a.dart',
+          line: 8,
+          kind: CoverageIgnoreKind.start,
+        ),
+        newCoverageIgnoreIn(
+          'lib/a.dart',
+          line: 12,
+          kind: CoverageIgnoreKind.end,
+        ),
+      ],
       configurationChanges: const [
         ruleSwitchedOff,
         ConfigurationChange(
@@ -51,8 +66,9 @@ void main() {
 
     test('prints everything the gate judged and reports: the scope in '
         'the first line, the files that are not judged, the violations, '
-        'the rules, baseline growth, the new suppressions, the '
-        'configuration changes, the verdict and what to do next', () {
+        'the rules, baseline growth, the new suppressions, the new '
+        'coverage-ignore comments, the configuration changes, the verdict '
+        'and what to do next', () {
       expect(_reportOf(everything), '''
 assay gate * core * 1 rule * 2 changed files
 
@@ -93,6 +109,14 @@ New suppressions  [3]
     20 ignore: assay/avoid_dynamic - justified
   lib/broken.dart
     7 ignore: assay/avoid_dynamic - justified
+
+New coverage-ignore comments  [4]
+  lib/a.dart
+    8 coverage:ignore-start
+    12 coverage:ignore-end
+    30 coverage:ignore-line
+  lib/broken.dart
+    30 coverage:ignore-file
 
 Configuration changes  [2]
   assay.rules.avoid_dynamic.enabled: true -> false

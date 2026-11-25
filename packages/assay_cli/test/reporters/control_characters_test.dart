@@ -72,6 +72,7 @@ AssayResult _gateResult(String text) {
       newSuppressions: [
         newSuppressionIn('lib/$text.dart', code: 'assay/$text'),
       ],
+      newCoverageIgnores: [newCoverageIgnoreIn('lib/$text.dart')],
       configurationChanges: [
         ConfigurationChange(
           key: 'assay.rules.$text.enabled',
