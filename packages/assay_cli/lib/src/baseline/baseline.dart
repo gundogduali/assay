@@ -328,7 +328,7 @@ int _numberOf(
   int least = 0,
 }) => switch (object[name]) {
   final int number when number >= least => number,
-  final int _ => _unreadable('the `$name` of $place is less than $least'),
+  int _ => _unreadable('the `$name` of $place is less than $least'),
   null => _unreadable('$place has no `$name`'),
   _ => _unreadable('the `$name` of $place is not a whole number'),
 };

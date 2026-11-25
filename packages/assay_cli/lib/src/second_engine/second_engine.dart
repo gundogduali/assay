@@ -337,7 +337,7 @@ final class SecondEngineRun {
 
 /// The request to stop a run of the second engine.
 final class _Stop {
-  final Completer<void> _asked = Completer<void>();
+  final Completer<void> _asked = Completer();
 
   /// Whether the run is to stop.
   bool get isAskedFor => _asked.isCompleted;
