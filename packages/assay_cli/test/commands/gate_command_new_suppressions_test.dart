@@ -313,8 +313,8 @@ void main() {
     });
 
     test('counts every suppression as new in a file git does not track '
-        'yet, and in a file the change renamed: at its new path it has no '
-        'before-state', () async {
+        'yet, and none in a file the change only renamed: its before-state '
+        'is that of the file it was renamed from', () async {
       final repository = await _repository({
         'lib/old_name.dart': '$_justification$_suppression$assertion',
       });
@@ -328,9 +328,9 @@ void main() {
       expect(run.exitCode, 0);
       expect(_suppressionsOf(run.result), [
         'lib/added.dart:2 assay/avoid_non_null_assertion justified new',
-        'lib/new_name.dart:2 assay/avoid_non_null_assertion justified new',
+        'lib/new_name.dart:2 assay/avoid_non_null_assertion justified',
       ]);
-      expect(_countOf(run.result), 2);
+      expect(_countOf(run.result), 1);
     });
 
     test('asks git for the before-state only of a changed file that holds '

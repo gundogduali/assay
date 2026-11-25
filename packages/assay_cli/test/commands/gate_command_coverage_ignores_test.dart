@@ -224,9 +224,40 @@ void main() {
       ]);
     });
 
+    test('lists both ends of a region the change wrote a line into, and a '
+        'comment for the whole file of a file it added a line to, so that '
+        'no new line is hidden unlisted', () async {
+      final repository = await _repository({
+        'lib/region.dart': _region,
+        'lib/generated.dart': '// coverage:ignore-file\n$_plain',
+      });
+      await startChange(repository.root);
+      repository
+        ..write(
+          'lib/region.dart',
+          _region.replaceFirst(
+            '// coverage:ignore-end',
+            "void more() => print('more');\n// coverage:ignore-end",
+          ),
+        )
+        ..write(
+          'lib/generated.dart',
+          '// coverage:ignore-file\n${_plain}int two() => 2;\n',
+        );
+
+      final run = await runGate(repository.root, _ofChange(repository.root));
+
+      expect(run.exitCode, 0);
+      expect(_newIn(run.result), [
+        'lib/generated.dart:1:1 file',
+        'lib/region.dart:1:1 start',
+        'lib/region.dart:4:1 end',
+      ]);
+    });
+
     test('counts every comment as new in a file git does not track yet, '
-        'and in a file the change renamed: at its new path it has no '
-        'before-state', () async {
+        'and none in a file the change only renamed: its before-state is '
+        'that of the file it was renamed from', () async {
       final repository = await _repository({'lib/old_name.dart': _region});
       await startChange(repository.root);
       repository
@@ -236,12 +267,8 @@ void main() {
       final run = await runGate(repository.root, _ofChange(repository.root));
 
       expect(run.exitCode, 0);
-      expect(_newIn(run.result), [
-        'lib/added.dart:1:29 line',
-        'lib/new_name.dart:1:1 start',
-        'lib/new_name.dart:3:1 end',
-      ]);
-      expect(_countOf(run.result), 3);
+      expect(_newIn(run.result), ['lib/added.dart:1:29 line']);
+      expect(_countOf(run.result), 1);
     });
 
     test('asks git for the before-state of no changed file that holds no '
@@ -271,6 +298,46 @@ void main() {
       expect(asked, [endsWith('-- analysis_options.yaml')]);
     }, testOn: '!windows');
   });
+
+  test('gate --scope changed reads the before-states of the changed files '
+      'that hold a suppression or a coverage-ignore comment at once, and '
+      'once for both: one run of git that names their objects and one that '
+      'writes them', () async {
+    const suppressed =
+        '// The text is set by then.\n'
+        '// ignore: avoid_non_null_assertion\n'
+        'int lengthOf(String? text) => text!.length;\n';
+    final repository = await _repository({
+      for (var index = 1; index <= 3; index++)
+        'lib/f$index.dart': '$suppressed$_region',
+    });
+    for (var index = 1; index <= 3; index++) {
+      repository.write('lib/f$index.dart', '$suppressed$_region$_plain');
+    }
+    final log = p.join(temporaryDirectory(), 'git.log');
+
+    final run = await runGate(
+      repository.root,
+      _changed,
+      setup: RunSetup(git: loggedGit(log)),
+    );
+
+    expect(run.exitCode, 0, reason: run.err);
+    final asked = [
+      for (final call in File(log).readAsLinesSync())
+        // The options file is read on its own, by `cat-file`.
+        if ((call.contains('ls-tree') && call.contains('lib/f')) ||
+            call.startsWith('show '))
+          call,
+    ];
+    expect(asked, [
+      allOf(
+        contains('ls-tree -z --long'),
+        endsWith('-- lib/f1.dart lib/f2.dart lib/f3.dart'),
+      ),
+      startsWith('show --no-textconv '),
+    ]);
+  }, testOn: '!windows');
 
   test('the project judgement of the gate lists no coverage-ignore comment, '
       'as it judges no change', () async {

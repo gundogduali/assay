@@ -306,21 +306,22 @@ final class GitChangedFiles implements ChangedFilesSource {
       ignoredDartFilesOf(_git, isSource: isSource);
 
   /// What the file at [file] held at the change base, and none for a file
-  /// that did not exist there.
+  /// that did not exist there. A file that git takes for renamed since then
+  /// held what the file it was renamed from held there (see
+  /// [GitBaseFiles.textsOf]): a file that only moved holds nothing new.
   @override
   BeforeState beforeStateOf(String file) =>
-      _atTheBase.textOf(pathInsideProject(file)) ?? const NoBeforeState();
+      beforeStatesOf([file])[file] ?? const NoBeforeState();
 
-  /// What each file at [files] held at the change base, and none for a
-  /// file that did not exist there: read for every hundred files at once.
+  /// What each file at [files] held at the change base, as [beforeStateOf]
+  /// gives it: read for every hundred files at once.
   @override
   Map<String, BeforeState> beforeStatesOf(List<String> files) {
-    final texts = _atTheBase.textsOf([
-      for (final file in files) pathInsideProject(file),
-    ]);
+    final paths = {for (final file in files) file: pathInsideProject(file)};
+    final texts = _atTheBase.textsOf({...paths.values}.toList());
     return {
-      for (final file in files)
-        file: texts[pathInsideProject(file)] ?? const NoBeforeState(),
+      for (final MapEntry(key: file, value: path) in paths.entries)
+        file: texts[path] ?? const NoBeforeState(),
     };
   }
 
@@ -328,9 +329,11 @@ final class GitChangedFiles implements ChangedFilesSource {
   late final GitBaseFiles _atTheBase = GitBaseFiles(_git, base);
 
   /// The baseline file at the change base, and none where there was no
-  /// baseline file.
+  /// baseline file. A file renamed to the baseline file's name was no
+  /// baseline then.
   @override
-  BeforeState baselineBefore() => beforeStateOf(Baseline.fileName);
+  BeforeState baselineBefore() =>
+      _atTheBase.textOf(Baseline.fileName) ?? const NoBeforeState();
 
   /// What the options file held at the change base where the repository
   /// holds it: a file of the project, or one above the project and inside

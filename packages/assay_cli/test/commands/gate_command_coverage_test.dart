@@ -373,6 +373,42 @@ void main() {
       ]);
     });
 
+    test('counts no new line in a file the change only moved by git, so '
+        'that a move fails no condition on the new lines', () async {
+      final repository = ThrowawayRepository.at(
+        await temporaryProject({
+          ...publishablePackage,
+          'analysis_options.yaml': _options({
+            'min_on_new_lines': 80,
+            'small_change': 0,
+          }),
+          'lib/a.dart': _five,
+          'lib/src/b.dart': _five,
+        }),
+      );
+      final base = repository.commit();
+      repository.git(['mv', 'lib/a.dart', 'lib/src/moved.dart']);
+      _writeReport(
+        repository.root,
+        _record('lib/src/moved.dart', notRun: [1, 2, 3, 5, 6]) +
+            _record('lib/src/b.dart', notRun: [1, 2, 3, 5, 6]),
+      );
+
+      final run = await runGate(repository.root, [
+        '--scope',
+        'changed',
+        '--base',
+        base,
+        ..._withCoverage,
+      ]);
+
+      expect(run.err, isEmpty);
+      expect(run.exitCode, 0);
+      expect(_conditionsOf(run.result), [
+        _onNewLines('not_judged', why: 'the change has no new coverable line'),
+      ]);
+    });
+
     test('does not judge the new lines where the report is older than a '
         'changed file, and names it', () async {
       final (:repository, :base) = await _changedRepository({

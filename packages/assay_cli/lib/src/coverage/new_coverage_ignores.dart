@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay_cli/src/changes/changed_files_source.dart';
+import 'package:assay_cli/src/changes/new_lines.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
@@ -20,7 +21,8 @@ import 'package:meta/meta.dart';
 /// the whole file; and so do changing its kind, and moving or renaming the
 /// file. Moving the end of a region does not, nor adding lines inside it:
 /// the identity of a start and of an end is made of its own line, as that
-/// of a suppression is made of the line it applies to.
+/// of a suppression is made of the line it applies to. Such a comment is
+/// new all the same, by what it takes out: see [newCoverageIgnoresOf].
 @immutable
 final class CoverageIgnoreIdentity {
   /// Creates the identity of the parts given.
@@ -129,6 +131,16 @@ List<IdentifiedCoverageIgnore> identifiedCoverageIgnoresOf(
 /// so one that the text of a string holds is listed as well: it takes
 /// lines out of the count all the same.
 ///
+/// A region and a comment for the whole file are new besides wherever the
+/// lines they take out hold a new line of the change, a line of [now] that
+/// a line diff with the before-text marks inserted (see [newLinesOf]):
+/// both ends of a region that the change widened, moved or wrote a line
+/// into, and a comment for the whole file in a file the change added a
+/// line to. So no new line is hidden from the coverage without a new
+/// comment to show for it. Such a comment keeps its identity, so that the
+/// same text gives the same new comments. A comment of one line is new by
+/// its identity alone: its identity is made of the line it takes out.
+///
 /// Every comment is new in a file that did not exist before, in one whose
 /// before-state is not known and in one whose before-state could not be
 /// read: that over-reports and never under-reports.
@@ -139,27 +151,60 @@ List<NewCoverageIgnore> newCoverageIgnoresOf({
 }) {
   final found = identifiedCoverageIgnoresOf(file, now);
   if (found.isEmpty) return const [];
-  final held = switch (before) {
-    BeforeText(:final text) => {
-      for (final (:identity, ignore: _) in identifiedCoverageIgnoresOf(
-        file,
-        text,
-      ))
-        identity,
-    },
-    NoBeforeState() ||
-    UnknownBeforeState() ||
-    UnreadableBeforeState() => const <CoverageIgnoreIdentity>{},
+  final (held, overNewLines) = switch (before) {
+    BeforeText(:final text) => (
+      {
+        for (final (:identity, ignore: _) in identifiedCoverageIgnoresOf(
+          file,
+          text,
+        ))
+          identity,
+      },
+      _overNewLines(found, newLinesOf(before: before, now: now)),
+    ),
+    NoBeforeState() || UnknownBeforeState() || UnreadableBeforeState() => (
+      const <CoverageIgnoreIdentity>{},
+      const <int>{},
+    ),
   };
   return [
     for (final (:ignore, :identity) in found)
-      if (!held.contains(identity))
+      if (!held.contains(identity) || overNewLines.contains(ignore.line))
         NewCoverageIgnore(
           file: file,
           ignore: ignore,
           identity: identity.published,
         ),
   ];
+}
+
+/// The lines of the comments of [found], the comments of one file, that
+/// take out a line [newLines] holds: both ends of each such region, and
+/// each such comment for the whole file. A comment of one line is none of
+/// them.
+Set<int> _overNewLines(
+  List<IdentifiedCoverageIgnore> found,
+  NewLines newLines,
+) {
+  bool holdsANewLine(int first, int last) {
+    for (var line = first; line <= last; line++) {
+      if (newLines.contains(line)) return true;
+    }
+    return false;
+  }
+
+  return {
+    for (final (:ignore, identity: _) in found)
+      if (ignore.kind != CoverageIgnoreKind.line)
+        if (ignore.takesOut case (
+          :final first,
+          :final last,
+        ) when holdsANewLine(first, last)) ...[
+          ignore.line,
+          // The end that closes a region stands on its last line.
+          if (ignore.kind == CoverageIgnoreKind.start) last,
+        ],
+  };
 }
 
 String _digestOf(List<String> parts) =>

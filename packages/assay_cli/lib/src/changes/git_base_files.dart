@@ -33,23 +33,86 @@ final class GitBaseFiles {
   };
 
   /// What each file at [paths] held at the change base, by its path, and
-  /// none for a path where the change base holds no file: what [textOf]
-  /// gives of each, read for many files at once.
+  /// none for a path where the change base holds no file and no file that
+  /// was renamed to it since: what [textOf] gives of each, read for many
+  /// files at once, and for a file that git takes for renamed since the
+  /// change base what the file it was renamed from held, so that a file
+  /// that only moved holds nothing new.
   ///
   /// Git is run twice for every hundred paths, and not twice for each: it
   /// names the object and the size of each file, and then writes the
-  /// objects one after another, which their sizes split.
+  /// objects one after another, which their sizes split. It is asked for
+  /// the renames since the change base once, and only where the change
+  /// base holds no file at a path asked for (see [_renameSources]).
   Map<String, BeforeText> textsOf(List<String> paths) {
     final commit = _base.commit;
     if (commit == null) return const {};
+    final texts = _textsIn(commit, paths);
+    final sources = {
+      for (final path in paths)
+        if (!texts.containsKey(path)) path: ?_renameSources[path],
+    };
+    if (sources.isEmpty) return texts;
+    final renamed = _textsIn(commit, {...sources.values}.toList());
     return {
-      for (var start = 0; start < paths.length; start += _paths)
-        ..._textsAt(
-          commit,
-          paths.sublist(start, min(start + _paths, paths.length)),
-        ),
+      ...texts,
+      for (final MapEntry(key: path, value: source) in sources.entries)
+        path: ?renamed[source],
     };
   }
+
+  /// What each file at [paths] held at [commit], by its path, for every
+  /// hundred paths at once.
+  Map<String, BeforeText> _textsIn(String commit, List<String> paths) => {
+    for (var start = 0; start < paths.length; start += _paths)
+      ..._textsAt(
+        commit,
+        paths.sublist(start, min(start + _paths, paths.length)),
+      ),
+  };
+
+  /// By the path each has now, the file that git takes each file of the
+  /// working tree to be renamed from since the change base: one the index
+  /// holds at a path the change base does not, whose content is alike
+  /// enough to that of a file the change base holds and the working tree
+  /// does not. A file moved by `git mv`, or by a commit since the change
+  /// base, is renamed so, also where it was edited besides; one moved
+  /// without git, which git does not track yet, is not.
+  ///
+  /// Git is asked once, by the comparison of its own that finds renames,
+  /// the first time a path is asked for that the change base does not
+  /// hold.
+  late final Map<String, String> _renameSources = _renamesSince(_base.commit);
+
+  Map<String, String> _renamesSince(String? commit) {
+    if (commit == null) return const {};
+    final records = _git.records([
+      'diff-index',
+      '-z',
+      '-M',
+      '--diff-filter=R',
+      '--name-status',
+      '--relative',
+      '--ignore-submodules=all',
+      commit,
+      '--',
+    ]);
+    // Each rename is its status, the path before and the path now.
+    return {
+      for (
+        var index = 0;
+        index + _now < records.length;
+        index += _recordsOfARename
+      )
+        records[index + _now]: records[index + _before],
+    };
+  }
+
+  /// Where the path before and the path now are among the records git
+  /// writes of a rename, after its status, and how many records it writes.
+  static const _before = 1;
+  static const _now = 2;
+  static const _recordsOfARename = 3;
 
   /// How many paths one run of git is given, so that its command line
   /// stays short on every system.

@@ -3,6 +3,7 @@ import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/coverage/lcov_report.dart';
 import 'package:assay_cli/src/engine/engine.dart';
+import 'package:assay_cli/src/gate/added_comments_of_change.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/change_since.dart';
 import 'package:assay_cli/src/gate/change_under_judgement.dart';
@@ -14,7 +15,6 @@ import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/gate/judged_change.dart';
-import 'package:assay_cli/src/gate/new_coverage_ignores_of_change.dart';
 import 'package:assay_cli/src/gate/open_gate_run.dart';
 import 'package:assay_cli/src/gate/recorded_change.dart';
 import 'package:assay_cli/src/gate/whole_project_pass.dart';
@@ -188,7 +188,9 @@ final class Gate {
   /// the change: they and the files the change did not touch that do not
   /// compile are whole-project results, which fail nothing. Then the gate
   /// decides and writes the full report. With no changed file to judge
-  /// neither engine is run, and the gate passes unless the baseline grew.
+  /// neither engine is run, and the gate passes unless the baseline grew
+  /// or, given a coverage report, the condition on all coverable lines,
+  /// which is judged over the whole project all the same, fails.
   ///
   /// The baseline does not apply to a changed file: a blocking violation
   /// in one fails the gate also when the baseline knows it, and is marked
@@ -256,13 +258,14 @@ final class Gate {
     final coverage = _coverageOfChange(project, configuration, changes);
     final engines = await _judgedBy(project, configuration, changes, errors);
     final analysis = engines.merged();
+    final added = changes?.addedCommentsIn(project);
     return JudgedChange(
       configuration: configuration,
       changes: changes,
       engines: engines,
       analysis: analysis,
-      newSuppressions: changes?.newSuppressionsIn(project) ?? const [],
-      newCoverageIgnores: changes?.newCoverageIgnoresIn(project) ?? const [],
+      newSuppressions: added?.suppressions ?? const [],
+      newCoverageIgnores: added?.coverageIgnores ?? const [],
       configurationBefore: changes?.configurationBefore(project, rules),
       coverageOfRun: coverage,
       consulted: changes == null || baseline == null

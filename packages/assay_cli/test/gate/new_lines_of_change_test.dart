@@ -148,14 +148,36 @@ void main() {
       });
     });
 
-    test('are every line of a file the change renamed, which git gives as '
-        'a file the change added', () async {
+    test('are none of a file the change only renamed, and only those it '
+        'edited of one it renamed and edited: its before-state is that of '
+        'the file it was renamed from', () async {
       final repository = ThrowawayRepository.at(await temporaryProject(_files));
       final base = repository.commit();
-      repository.git(['mv', 'lib/untouched.dart', 'lib/renamed.dart']);
+      Directory(p.join(repository.root, 'lib', 'src')).createSync();
+      repository
+        ..git(['mv', 'lib/untouched.dart', 'lib/src/renamed.dart'])
+        ..git(['mv', 'lib/edited.dart', 'lib/src/edited.dart'])
+        ..write(
+          'lib/src/edited.dart',
+          _edited.replaceFirst('\n', '\nint inserted = 0;\n'),
+        );
 
       expect(_newLinesIn(repository.root, _sinceCommit(base)), {
-        'lib/renamed.dart': const AllLinesNew(),
+        'lib/src/edited.dart': SomeLinesNew(const [2]),
+        'lib/src/renamed.dart': SomeLinesNew(const []),
+      });
+    });
+
+    test('are every line of a file moved without git, which git does not '
+        'track and gives as a file the change added', () async {
+      final repository = ThrowawayRepository.at(await temporaryProject(_files));
+      final base = repository.commit();
+      File(
+        p.join(repository.root, 'lib', 'untouched.dart'),
+      ).renameSync(p.join(repository.root, 'lib', 'moved.dart'));
+
+      expect(_newLinesIn(repository.root, _sinceCommit(base)), {
+        'lib/moved.dart': const AllLinesNew(),
       });
     });
 

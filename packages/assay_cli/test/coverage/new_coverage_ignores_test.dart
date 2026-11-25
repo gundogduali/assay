@@ -59,7 +59,7 @@ void main() {
     });
 
     test('is not new when it only moved: lines were added and removed '
-        'around it', () {
+        'around it, and none among the lines it takes out', () {
       final before = [
         'int zero = 0;',
         'void log() {',
@@ -68,19 +68,24 @@ void main() {
         '  // coverage:ignore-end',
         '}',
         'int a() => f(); // coverage:ignore-line',
-        '// coverage:ignore-file',
       ];
       final now = [
-        '// coverage:ignore-file',
         'int a()   =>  f(); // coverage:ignore-line',
         'void log() {',
-        '  print(0);',
-        '    // coverage:ignore-start',
+        '  // coverage:ignore-start',
         '  print(1);',
-        '  print(2);',
         '  // coverage:ignore-end',
+        '  print(2);',
         '}',
       ];
+
+      expect(_newIn(now, before: before), isEmpty);
+    });
+
+    test('for the whole file is not new where the change only took lines '
+        'out of the file', () {
+      final before = ['// coverage:ignore-file', 'int a = 1;', 'int b = 2;'];
+      final now = ['// coverage:ignore-file', 'int b = 2;'];
 
       expect(_newIn(now, before: before), isEmpty);
     });
@@ -110,6 +115,122 @@ void main() {
       ];
 
       expect(_newIn(now, before: before), ['start 2:3', 'end 4:3']);
+    });
+
+    test('of a region is new at both ends where the change added a line '
+        'inside it, so that the region hides no new line unlisted', () {
+      final before = [
+        'void a() {',
+        '  // coverage:ignore-start',
+        "  print('old');",
+        '  // coverage:ignore-end',
+        '}',
+      ];
+      final now = [
+        'void a() {',
+        '  // coverage:ignore-start',
+        "  print('old');",
+        "  if (DateTime.now().isUtc) throw StateError('new');",
+        "  print('new');",
+        '  // coverage:ignore-end',
+        '}',
+      ];
+
+      expect(_newIn(now, before: before), ['start 2:3', 'end 6:3']);
+    });
+
+    test('of a region is new at both ends where the change moved its end '
+        'below new lines, or the whole region around them', () {
+      final before = [
+        'void debugDump() {',
+        '  // coverage:ignore-start',
+        "  print('debug');",
+        '  // coverage:ignore-end',
+        '}',
+        'int feature(int x) {',
+        '  return x;',
+        '}',
+      ];
+      final widened = [
+        'void debugDump() {',
+        '  // coverage:ignore-start',
+        "  print('debug');",
+        '}',
+        'int feature(int x) {',
+        '  if (x < 0) return -x;',
+        '  return x;',
+        '  // coverage:ignore-end',
+        '}',
+      ];
+      final moved = [
+        'void debugDump() {',
+        "  print('debug');",
+        '}',
+        'int feature(int x) {',
+        '  // coverage:ignore-start',
+        '  if (x < 0) return -x;',
+        '  return x;',
+        '  // coverage:ignore-end',
+        '}',
+      ];
+
+      expect(_newIn(widened, before: before), ['start 2:3', 'end 8:3']);
+      expect(_newIn(moved, before: before), ['start 5:3', 'end 8:3']);
+    });
+
+    test('of a region is new where a line of it was edited, and not where '
+        'only a line after it was', () {
+      final before = [
+        '// coverage:ignore-start',
+        'f();',
+        '// coverage:ignore-end',
+        'g();',
+      ];
+
+      expect(
+        _newIn([before[0], 'f(1);', before[2], before[3]], before: before),
+        ['start 1:1', 'end 3:1'],
+      );
+      expect(_newIn([...before.take(3), 'g(1);'], before: before), isEmpty);
+    });
+
+    test('for the whole file is new where the change added a line anywhere '
+        'in the file, as every line of it is taken out', () {
+      final before = ['// coverage:ignore-file', 'int a = 1;'];
+      final now = ['// coverage:ignore-file', 'int a = 1;', 'int b() => 2;'];
+
+      expect(_newIn(now, before: before), ['file 1:1']);
+    });
+
+    test('of a region that is new because of what it takes out keeps its '
+        'identity, so that the same state gives the same comments', () {
+      final before = [
+        '// coverage:ignore-start',
+        'f();',
+        '// coverage:ignore-end',
+      ];
+      final now = [before[0], 'f();', 'g();', before[2]];
+      final found = newCoverageIgnoresOf(
+        file: _file,
+        now: _textOf(now),
+        before: BeforeText(_textOf(before)),
+      );
+
+      expect(
+        [for (final added in found) added.identity],
+        [
+          for (final identity in _identitiesIn(_file, before))
+            identity.published,
+        ],
+      );
+    });
+
+    test('of one line is not new where only its own line moved, as the '
+        'line it applies to is what it is', () {
+      final before = ['f(); // coverage:ignore-line', 'g();'];
+      final now = ['g();', 'f(); // coverage:ignore-line'];
+
+      expect(_newIn(now, before: before), isEmpty);
     });
 
     test('is told from an identical one by its position among them: of '

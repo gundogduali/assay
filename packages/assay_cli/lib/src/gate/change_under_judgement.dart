@@ -1,13 +1,10 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/changes/changed_files_source.dart';
-import 'package:assay_cli/src/changes/new_suppressions.dart';
 import 'package:assay_cli/src/changes/paths_on_disk.dart';
-import 'package:assay_cli/src/changes/placed_suppression.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/changed_files_origin.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
-import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:path/path.dart' as p;
@@ -173,46 +170,40 @@ final class ChangeUnderJudgement {
       ),
   ];
 
-  /// The before-state of [file], one of [judged] and [couldNotBeJudged]:
-  /// what [source] holds of it under one of the paths it names it by.
-  BeforeState beforeStateOf(String file) {
-    for (final named in _namedAs[file] ?? [file]) {
-      final before = source.beforeStateOf(named);
-      if (before is! NoBeforeState) return before;
-    }
-    return const NoBeforeState();
-  }
-
-  /// The before-state of each file of [files], as [beforeStateOf] gives
-  /// it, by the file: asked of [source] for all of them at once.
+  /// The before-state of each file of [files], each one of [judged] and
+  /// [couldNotBeJudged], by the file: what [source] holds of it under one
+  /// of the paths it names it by.
+  ///
+  /// [source] is asked for all of them at once, and only for those that no
+  /// earlier call of the same judgement asked for: each before-state is
+  /// read once, for whatever needs it, the new lines, the new suppressions
+  /// and the new coverage-ignore comments.
   Map<String, BeforeState> beforeStatesOf(List<String> files) {
-    final asked = source.beforeStatesOf([
-      for (final file in files) ...(_namedAs[file] ?? [file]),
-    ]);
-    return {
-      for (final file in files)
-        file: (_namedAs[file] ?? [file])
+    final toAsk = [
+      for (final file in {...files})
+        if (!_before.containsKey(file)) file,
+    ];
+    if (toAsk.isNotEmpty) {
+      final asked = source.beforeStatesOf([
+        for (final file in toAsk) ...(_namedAs[file] ?? [file]),
+      ]);
+      for (final file in toAsk) {
+        _before[file] = (_namedAs[file] ?? [file])
             .map((named) => asked[named] ?? const NoBeforeState())
             .firstWhere(
               (before) => before is! NoBeforeState,
               orElse: () => const NoBeforeState(),
-            ),
+            );
+      }
+    }
+    return {
+      for (final file in files) file: _before[file] ?? const NoBeforeState(),
     };
   }
 
-  /// The new suppressions of the change in [project]: the suppressions in
-  /// the changed files the gate judges that the before-state of their file
-  /// does not hold, and those in the changed files it could not judge.
-  ///
-  /// They are read from the text of each file, so also from one that does
-  /// not compile. The before-state is asked only for a file that holds a
-  /// suppression now: no other file can hold a new one.
-  List<NewSuppression> newSuppressionsIn(Project project) => [
-    for (final file in [...judged, ...couldNotBeJudged])
-      if (placedSuppressionsOf(project.textOf(project.absolutePath(file)))
-          case final now when now.isNotEmpty)
-        ...newSuppressionsOf(file: file, now: now, before: beforeStateOf(file)),
-  ];
+  /// The before-state of each changed file that [beforeStatesOf] read, by
+  /// the file.
+  final Map<String, BeforeState> _before = {};
 
   /// The configuration of [project] as it was before the change under
   /// judgement: what the configuration reader makes of the options files

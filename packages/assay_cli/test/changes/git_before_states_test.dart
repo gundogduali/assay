@@ -1,7 +1,8 @@
 /// The before-states of many files from git, read at once: the same as the
-/// before-state of each, with git run twice for every hundred files. Each
-/// repository is a throwaway one in a temporary directory outside the
-/// project.
+/// before-state of each, with git run twice for every hundred files; and
+/// the before-state of a file the change renamed, which is what its rename
+/// source held. Each repository is a throwaway one in a temporary directory
+/// outside the project.
 library;
 
 import 'dart:io';
@@ -107,6 +108,98 @@ void main() {
       final calls = File(log).readAsLinesSync();
       expect(calls.where((call) => call.contains('ls-tree')), hasLength(3));
       expect(calls.where((call) => call.startsWith('show ')), hasLength(3));
+    }, testOn: '!windows');
+  });
+
+  group('the before-state of a file the change renamed', () {
+    // A file of ten lines, so that an edit of one keeps it alike enough
+    // for git to take the pair for a rename.
+    final text = [
+      for (var line = 1; line <= 10; line++) 'int v$line = $line;\n',
+    ].join();
+
+    test('is what the file it was renamed from held, by git mv and by a '
+        'commit, also where the change edited it besides', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/old.dart', text)
+        ..write('lib/src/other.dart', 'int other = 1;\n')
+        ..write('lib/committed.dart', text.replaceAll('v', 'w'))
+        ..write('lib/edited.dart', text.replaceAll('v', 'x'));
+      final base = ChangeBase.commit(repository.commit());
+      repository
+        ..git(['mv', 'lib/committed.dart', 'lib/src/committed.dart'])
+        ..commit()
+        ..git(['mv', 'lib/old.dart', 'lib/src/moved.dart'])
+        ..git(['mv', 'lib/edited.dart', 'lib/src/edited.dart'])
+        ..write(
+          'lib/src/edited.dart',
+          text.replaceAll('v', 'x').replaceFirst('= 1;', '= 0;'),
+        );
+      final source = _sourceOf(repository, base);
+      final files = [
+        'lib/src/moved.dart',
+        'lib/src/committed.dart',
+        'lib/src/edited.dart',
+      ];
+
+      final states = source.beforeStatesOf(files);
+
+      expect(states, {
+        'lib/src/moved.dart': BeforeText(text),
+        'lib/src/committed.dart': BeforeText(text.replaceAll('v', 'w')),
+        'lib/src/edited.dart': BeforeText(text.replaceAll('v', 'x')),
+      });
+      expect({
+        for (final file in files) file: source.beforeStateOf(file),
+      }, states);
+    });
+
+    test('is none where git knows of no rename: a file moved and not added '
+        'to git is a file git does not track, and a new file is new', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/old.dart', text);
+      final base = ChangeBase.commit(repository.commit());
+      File(
+        p.join(repository.root, 'lib', 'old.dart'),
+      ).renameSync(p.join(repository.root, 'lib', 'untracked.dart'));
+      repository.write('lib/created.dart', 'int created = 1;\n');
+      final source = _sourceOf(repository, base);
+
+      expect(
+        source.beforeStatesOf(['lib/untracked.dart', 'lib/created.dart']),
+        {
+          'lib/untracked.dart': const NoBeforeState(),
+          'lib/created.dart': const NoBeforeState(),
+        },
+      );
+    });
+
+    test('is asked of git once for the whole change, and not at all where '
+        'every file asked for was there before', () {
+      final repository = ThrowawayRepository.create()
+        ..write('lib/a.dart', text)
+        ..write('lib/src/other.dart', 'int other = 1;\n')
+        ..write('lib/b.dart', text.replaceAll('v', 'w'))
+        ..write('lib/kept.dart', 'int kept = 1;\n');
+      final base = ChangeBase.commit(repository.commit());
+      repository
+        ..git(['mv', 'lib/a.dart', 'lib/src/a.dart'])
+        ..git(['mv', 'lib/b.dart', 'lib/src/b.dart'])
+        ..write('lib/kept.dart', 'int kept = 2;\n');
+      final log = p.join(temporaryDirectory(), 'git.log');
+      final source = _sourceOf(repository, base, git: loggedGit(log));
+      List<String> renamesAsked() => [
+        for (final call in File(log).readAsLinesSync())
+          if (call.contains(' -M ')) call,
+      ];
+
+      source.beforeStatesOf(['lib/kept.dart']);
+      expect(renamesAsked(), isEmpty);
+
+      source
+        ..beforeStatesOf(['lib/src/a.dart'])
+        ..beforeStateOf('lib/src/b.dart');
+      expect(renamesAsked(), hasLength(1));
     }, testOn: '!windows');
   });
 }
