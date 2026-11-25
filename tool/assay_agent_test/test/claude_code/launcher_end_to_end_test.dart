@@ -55,7 +55,7 @@ String _project(String workspace) {
     root,
     'bin/main.dart',
     "import 'package:launched_project/one.dart';\n\n"
-        'void main() => print(one());\n',
+        'void main() => print(one() + one(2));\n',
   );
   writeFile(root, '.gitignore', '.dart_tool/\n');
   for (final command in [
