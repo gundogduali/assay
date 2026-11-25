@@ -31,8 +31,8 @@ import 'package:assay/src/rules/unassigned_late_variables.dart';
 /// Each violation covers the name of the variable. Where the variable is a
 /// private field that nothing in any file of its library assigns, its
 /// message says so: the first read of it throws. Where such a private
-/// field or top-level variable is also read, it is not reported here:
-/// `late_field_never_assigned`, which blocks, reports it.
+/// field or top-level variable is also read, `late_field_never_assigned`,
+/// which blocks, takes the violation over where it judges the file.
 final class AvoidLate extends Rule {
   /// Creates the rule.
   const AvoidLate();
@@ -86,16 +86,14 @@ final class AvoidLate extends Rule {
         allowFinal: parameters.valueOf(allowFinal),
       ),
     );
-    final unassigned = names.any((name) => name.lexeme.startsWith('_'))
-        ? unassignedLateVariablesOf(unit)
-        : const <Token, bool>{};
-    // One that is read and never assigned is late_field_never_assigned's.
+    final unassigned = privateFields.isEmpty
+        ? const <Token, bool>{}
+        : unassignedLateVariablesOf(unit);
     return [
       for (final name in names)
-        if (!(unassigned[name] ?? false))
-          privateFields.contains(name) && unassigned.containsKey(name)
-              ? _unassigned(violationAt(unit, name))
-              : violationAt(unit, name),
+        privateFields.contains(name) && unassigned.containsKey(name)
+            ? _unassigned(violationAt(unit, name))
+            : violationAt(unit, name),
     ];
   }
 

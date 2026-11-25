@@ -50,6 +50,13 @@ typedef RuleFailure = ({
 /// also reports in a file that does not compile. assay's engine does not judge
 /// such a file; here the two hosts differ.
 ///
+/// A rule that takes over the violations of the adapter's rule, by its
+/// `takesOver`, is run here as well where it judges the file, since the
+/// analyzer tells no rule what another one found: a violation it takes over
+/// is not reported, so that the place carries one violation, as in assay's
+/// engine. Whether it judges the file is the provider's to say, the rule map
+/// included, which the analyzer otherwise applies itself.
+///
 /// They differ on a rule that fails as well. Whatever a rule throws for one
 /// file ends here: the rule reports nothing in that file, every other rule
 /// reports there as usual, and nothing reaches the analysis server, which
@@ -61,13 +68,16 @@ final class RuleAdapter extends AnalysisRule {
   ///
   /// [parameters] is where the adapter learns whether [rule] judges a file
   /// and under which rule parameters. [onFailure] is told of every file in
-  /// which [rule] threw; nobody is unless it is given.
+  /// which [rule] threw; nobody is unless it is given. [takenOverBy] are the
+  /// rules that take over the violations of [rule]; none unless given.
   RuleAdapter(
     this.rule, {
     RuleParameterProvider parameters = const DefaultRuleParameters(),
     void Function(RuleFailure failure) onFailure = _tellNobody,
+    Iterable<Rule> takenOverBy = const [],
   }) : _parameters = parameters,
        _onFailure = onFailure,
+       takenOverBy = List.unmodifiable(takenOverBy),
        diagnosticCode = LintCode(
          rule.name,
          _messagePlaceholder,
@@ -86,6 +96,10 @@ final class RuleAdapter extends AnalysisRule {
 
   /// The rule this adapter presents.
   final Rule rule;
+
+  /// The rules that take over the violations of [rule], by their
+  /// `takesOver`.
+  final List<Rule> takenOverBy;
 
   final RuleParameterProvider _parameters;
 
@@ -106,8 +120,13 @@ final class RuleAdapter extends AnalysisRule {
   /// the provider says that it does not judge it. A provider that hands on
   /// rule parameters which say the rule is off is honoured as well: only
   /// `false` has an effect.
-  RuleParameters? parametersFor(ResolvedUnit unit) {
-    final parameters = _parameters.parametersFor(rule, unit);
+  RuleParameters? parametersFor(ResolvedUnit unit) =>
+      _judgingParametersOf(rule, unit);
+
+  /// The rule parameters under which [judging] judges [unit], or `null`
+  /// where the provider says that it does not.
+  RuleParameters? _judgingParametersOf(Rule judging, ResolvedUnit unit) {
+    final parameters = _parameters.parametersFor(judging, unit);
     return parameters == null || !parameters.enabled ? null : parameters;
   }
 
@@ -116,7 +135,10 @@ final class RuleAdapter extends AnalysisRule {
   void _judge(ResolvedUnit unit) {
     final parameters = parametersFor(unit);
     if (parameters == null) return;
-    final violations = _violationsIn(unit, parameters);
+    final violations = _withoutTakenOver(
+      unit,
+      _violationsOf(rule, unit, parameters),
+    );
     // A file is read for its suppressions only where the rule found
     // something they could hide.
     final suppressions = violations.isEmpty
@@ -153,15 +175,43 @@ final class RuleAdapter extends AnalysisRule {
         ),
       );
 
-  /// The violations of [rule] in [unit] under [parameters], or none when
-  /// the rule throws: an exception, or an error such as a stack overflow on
-  /// source it was not written for.
-  List<Violation> _violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+  /// [violations], the violations of [rule] in [unit], without each that a
+  /// violation of a rule which takes over [rule] and judges [unit] takes
+  /// over.
+  List<Violation> _withoutTakenOver(
+    ResolvedUnit unit,
+    List<Violation> violations,
+  ) {
+    if (violations.isEmpty) return violations;
+    final taking = [
+      for (final taker in takenOverBy)
+        if (_parameters.switchesOn(taker, unit))
+          if (_judgingParametersOf(taker, unit) case final parameters?)
+            for (final violation in _violationsOf(taker, unit, parameters))
+              (rule: taker, violation: violation),
+    ];
+    return [
+      for (final violation in violations)
+        if (!taking.any(
+          (taker) => taker.rule.takesOverViolation(taker.violation, violation),
+        ))
+          violation,
+    ];
+  }
+
+  /// The violations of [judging], [rule] or a rule that takes it over, in
+  /// [unit] under [parameters], or none when the rule throws: an exception,
+  /// or an error such as a stack overflow on source it was not written for.
+  List<Violation> _violationsOf(
+    Rule judging,
+    ResolvedUnit unit,
+    RuleParameters parameters,
+  ) {
     try {
-      return rule.violationsIn(unit, parameters);
+      return judging.violationsIn(unit, parameters);
     } on Object catch (error, stackTrace) {
       _onFailure((
-        rule: rule,
+        rule: judging,
         path: unit.path,
         error: error,
         stackTrace: stackTrace,

@@ -818,6 +818,35 @@ void main() {
       expect(ruleRegistry.find('AVOID_NON_NULL_ASSERTION'), isNull);
     });
 
+    test('has two rules that take over the violations of another, each of a '
+        'broader rule at the same place: incomplete_enum_map_lookup those of '
+        'avoid_non_null_assertion, late_field_never_assigned those of '
+        'avoid_late', () {
+      expect(
+        {
+          for (final rule in ruleRegistry.rules)
+            if (rule.takesOver.isNotEmpty) rule.name: rule.takesOver,
+        },
+        {
+          'incomplete_enum_map_lookup': {'avoid_non_null_assertion'},
+          'late_field_never_assigned': {'avoid_late'},
+        },
+      );
+    });
+
+    test('names in what a rule takes over only rules of the registry other '
+        'than itself, none of which takes over a rule that takes it over', () {
+      for (final rule in ruleRegistry.rules) {
+        for (final name in rule.takesOver) {
+          final taken = ruleRegistry.find(name);
+
+          expect(taken, isNotNull, reason: '${rule.name} takes over $name');
+          expect(name, isNot(rule.name));
+          expect(taken?.takesOver, isNot(contains(rule.name)));
+        }
+      }
+    });
+
     test('builds every documentation address from the rule name and the one '
         'base address', () {
       for (final rule in ruleRegistry.rules) {
@@ -835,6 +864,23 @@ void main() {
 
       expect(registry.rules.map((rule) => rule.name), ['second', 'first']);
       expect(registry.find('first')?.name, 'first');
+    });
+
+    test('finds the rules that take over the violations of a rule, in the '
+        'order given', () {
+      const taken = _Named('taken');
+      final registry = RuleRegistry(const [
+        _Named('other'),
+        _TakingOver('second', {'taken'}),
+        taken,
+        _TakingOver('first', {'taken', 'other'}),
+      ]);
+
+      expect(registry.rulesTakingOver(taken).map((rule) => rule.name), [
+        'second',
+        'first',
+      ]);
+      expect(registry.rulesTakingOver(const _Named('second')), isEmpty);
     });
 
     test('refuses two rules of one name', () {
@@ -879,4 +925,11 @@ final class _Named extends Rule {
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
       const [];
+}
+
+final class _TakingOver extends _Named {
+  const _TakingOver(super.name, this.takesOver);
+
+  @override
+  final Set<String> takesOver;
 }

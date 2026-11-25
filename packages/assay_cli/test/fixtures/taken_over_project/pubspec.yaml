@@ -1,0 +1,15 @@
+name: taken_over_project
+description: >-
+  A fixture project that does not use Flutter, with places that two rules
+  report: a lookup in a map keyed by an enum that leaves a constant out,
+  asserted with a !, and a private late field that nothing assigns and
+  something reads. It adopts the core preset; the tests judge copies of it
+  under each preset, which differ in the one word of the include line.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints

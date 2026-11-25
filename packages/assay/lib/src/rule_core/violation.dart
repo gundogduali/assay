@@ -4,6 +4,9 @@ import 'package:meta/meta.dart';
 @immutable
 final class Violation {
   /// Creates a violation of the rule named [rule] at [range] in [file].
+  ///
+  /// [takesOverAt] is the range of the violation of another rule that this
+  /// one takes over, where that is not [range].
   const Violation({
     required this.rule,
     required this.file,
@@ -11,7 +14,8 @@ final class Violation {
     required this.message,
     required this.howToFix,
     this.isOfWholeFile = false,
-  });
+    ViolationRange? takesOverAt,
+  }) : _takesOverAt = takesOverAt;
 
   /// The name of the rule that is violated.
   final String rule;
@@ -35,6 +39,15 @@ final class Violation {
   /// violation uses the empty text in place of a line.
   final bool isOfWholeFile;
 
+  /// Where in [file] this violation takes over a violation of a rule that
+  /// its rule takes over, by the `takesOver` of its rule: a violation of
+  /// such a rule whose range is this one is not reported where [rule]
+  /// judges the file. It is [range] unless the violation says otherwise, as
+  /// one that covers a lookup takes over the violation of the `!` after it.
+  ViolationRange get takesOverAt => _takesOverAt ?? range;
+
+  final ViolationRange? _takesOverAt;
+
   @override
   bool operator ==(Object other) =>
       other is Violation &&
@@ -43,11 +56,19 @@ final class Violation {
       other.range == range &&
       other.message == message &&
       other.howToFix == howToFix &&
-      other.isOfWholeFile == isOfWholeFile;
+      other.isOfWholeFile == isOfWholeFile &&
+      other.takesOverAt == takesOverAt;
 
   @override
-  int get hashCode =>
-      Object.hash(rule, file, range, message, howToFix, isOfWholeFile);
+  int get hashCode => Object.hash(
+    rule,
+    file,
+    range,
+    message,
+    howToFix,
+    isOfWholeFile,
+    takesOverAt,
+  );
 
   @override
   String toString() => '$rule at $file:$range: $message';

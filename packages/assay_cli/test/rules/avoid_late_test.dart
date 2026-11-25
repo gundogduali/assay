@@ -50,11 +50,10 @@ void main() {
   });
 
   group('avoid_late reports', () {
-    test('a private field that nothing in its library assigns and nothing '
-        'reads with the message that says so, and a private field assigned '
-        'in a part and a public field with the message of the rule; a '
-        'private field that nothing assigns and something reads is left to '
-        'late_field_never_assigned', () async {
+    test('a private field that nothing in its library assigns with the '
+        'message that says so, whether something reads it or not, and a '
+        'private field assigned in a part and a public field with the '
+        'message of the rule', () async {
       final violations = await violationsOf(
         rule,
         r'''
@@ -84,11 +83,13 @@ void setUp(Session session) => session._user = 'me';
         reportedAt(4, 15, '_token'),
         reportedAt(5, 15, '_user'),
         reportedAt(6, 15, 'name'),
+        reportedAt(7, 15, '_read'),
       ]);
       expect(violations.map((violation) => violation.message), [
         AvoidLate.unassignedMessage,
         rule.message,
         rule.message,
+        AvoidLate.unassignedMessage,
       ]);
       expect(AvoidLate.unassignedMessage, isNot(contains('\n')));
     });

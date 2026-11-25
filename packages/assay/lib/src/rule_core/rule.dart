@@ -69,6 +69,30 @@ abstract base class Rule {
   /// says it is not available for that violation.
   RuleFix? get fix => null;
 
+  /// The names of the rules whose violations this rule takes over, so that
+  /// one defect at one place is one violation: a rule that reports a defect
+  /// more precisely than a broader rule, at a place where that rule reports
+  /// as well, takes that rule's violation over.
+  ///
+  /// Where this rule judges a file, a violation of one of these rules there
+  /// is not reported when a violation of this rule takes it over: its range
+  /// is the place the violation of this rule takes over, its
+  /// [Violation.takesOverAt]. Where this rule does not judge the file,
+  /// because the rule map in effect does not switch it on, `enabled: false`
+  /// switches it off or its own `exclude` covers the file, the other rule
+  /// reports there as it always does. Both hosts apply this before any
+  /// suppression: a suppression of the violation of this rule hides the
+  /// defect at that place, and the violation taken over stays taken over.
+  Set<String> get takesOver => const {};
+
+  /// Whether [own], a violation of this rule, takes over [other], a
+  /// violation of another rule in the same file, by [takesOver].
+  @nonVirtual
+  bool takesOverViolation(Violation own, Violation other) =>
+      takesOver.contains(other.rule) &&
+      own.file == other.file &&
+      own.takesOverAt == other.range;
+
   /// A violation of this rule that covers [entity], a node or a token of
   /// [unit].
   @protected

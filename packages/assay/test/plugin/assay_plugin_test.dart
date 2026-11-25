@@ -121,6 +121,53 @@ void main() {
   });
 
   group('the plugin', () {
+    test('gives the adapter of avoid_non_null_assertion the rule '
+        'incomplete_enum_map_lookup and the adapter of avoid_late the rule '
+        'late_field_never_assigned, which take their violations over, and '
+        'every other adapter no rule', () {
+      final registered = _RecordingRegistry();
+
+      entry_point.plugin.register(registered);
+
+      expect(
+        {
+          for (final adapter
+              in registered.switchedOnByOptions.whereType<RuleAdapter>())
+            if (adapter.takenOverBy.isNotEmpty)
+              adapter.name: [for (final rule in adapter.takenOverBy) rule.name],
+        },
+        {
+          'avoid_non_null_assertion': ['incomplete_enum_map_lookup'],
+          'avoid_late': ['late_field_never_assigned'],
+        },
+      );
+    });
+
+    test('gives each adapter whatever rules of its registry take over its '
+        'rule, so a later such rule needs no change to it', () {
+      final registered = _RecordingRegistry();
+      AssayPlugin(
+        rules: RuleRegistry(const [
+          _Named('taken_over', Tier.advisory),
+          _TakingOver(),
+          _Named('other', Tier.blocking),
+        ]),
+      ).register(registered);
+
+      expect(
+        [
+          for (final adapter
+              in registered.switchedOnByOptions.whereType<RuleAdapter>())
+            [for (final rule in adapter.takenOverBy) rule.name],
+        ],
+        [
+          ['taking_over'],
+          <String>[],
+          <String>[],
+        ],
+      );
+    });
+
     test('registers whatever rules its registry lists, in their order, so a '
         'later rule needs no change to it', () {
       final registered = _RecordingRegistry();
@@ -207,6 +254,14 @@ final class _Named extends Rule {
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
       const [];
+}
+
+/// A rule that takes over the violations of the rule named `taken_over`.
+final class _TakingOver extends _Named {
+  const _TakingOver() : super('taking_over', Tier.blocking);
+
+  @override
+  Set<String> get takesOver => const {'taken_over'};
 }
 
 /// A rule with a fix, which writes nothing.

@@ -42,7 +42,10 @@ import 'package:assay/src/rules/same_code.dart';
 /// names it, is not reported: the condition may leave out the missing
 /// constants.
 ///
-/// A violation covers the lookup and names the missing constants.
+/// A violation covers the lookup and names the missing constants. Where
+/// the lookup is asserted with a `!`, it takes over the violation of
+/// `avoid_non_null_assertion` at that `!`, so that the place carries one
+/// violation: this one, which says why the `!` throws.
 final class IncompleteEnumMapLookup extends Rule {
   /// Creates the rule.
   const IncompleteEnumMapLookup();
@@ -70,6 +73,9 @@ final class IncompleteEnumMapLookup extends Rule {
       'switch on the value instead of the map.';
 
   @override
+  Set<String> get takesOver => const {'avoid_non_null_assertion'};
+
+  @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final maps = incompleteEnumMapsOf(unit);
     if (maps.isEmpty) return const [];
@@ -77,12 +83,24 @@ final class IncompleteEnumMapLookup extends Rule {
     unit.unit.accept(_AssertedLookups(maps, lookups));
     return [
       for (final (lookup, map) in lookups)
-        _naming(violationAt(unit, lookup), map),
+        _naming(
+          violationAt(unit, lookup),
+          map,
+          takesOverAt: switch (_bangAfter(lookup)) {
+            final bang? => violationAt(unit, bang).range,
+            null => null,
+          },
+        ),
     ];
   }
 
-  /// [general] with a message that names the map and its missing keys.
-  Violation _naming(Violation general, EnumKeyedMap map) {
+  /// [general] with a message that names the map and its missing keys, and
+  /// that takes over the violation at [takesOverAt].
+  Violation _naming(
+    Violation general,
+    EnumKeyedMap map, {
+    required ViolationRange? takesOverAt,
+  }) {
     final enumName = map.enumeration.name ?? '';
     final names = [
       for (final constant in map.missing.take(_namedAtMost))
@@ -98,6 +116,7 @@ final class IncompleteEnumMapLookup extends Rule {
           "'${map.name}' has no entry for ${names.join(', ')}$more, so this "
           'lookup throws for them.',
       howToFix: howToFix,
+      takesOverAt: takesOverAt,
     );
   }
 }
@@ -131,18 +150,30 @@ final class _AssertedLookups extends RecursiveAstVisitor<void> {
 
 /// Whether the value of [lookup] is asserted to be there: a `!` follows
 /// it, or a cast to a type that is not nullable.
-bool _isAsserted(IndexExpression lookup) {
+bool _isAsserted(IndexExpression lookup) =>
+    switch (_outsideParentheses(lookup)) {
+      PostfixExpression(:final operator) => operator.type == TokenType.BANG,
+      AsExpression(:final type) =>
+        type.type?.nullabilitySuffix == NullabilitySuffix.none &&
+            type.type is! DynamicType,
+      _ => false,
+    };
+
+/// The `!` that follows [lookup], or `null` where none does.
+Token? _bangAfter(IndexExpression lookup) =>
+    switch (_outsideParentheses(lookup)) {
+      PostfixExpression(:final operator) when operator.type == TokenType.BANG =>
+        operator,
+      _ => null,
+    };
+
+/// What [lookup] stands in, outside the parentheses around it.
+AstNode? _outsideParentheses(IndexExpression lookup) {
   var parent = lookup.parent;
   while (parent is ParenthesizedExpression) {
     parent = parent.parent;
   }
-  return switch (parent) {
-    PostfixExpression(:final operator) => operator.type == TokenType.BANG,
-    AsExpression(:final type) =>
-      type.type?.nullabilitySuffix == NullabilitySuffix.none &&
-          type.type is! DynamicType,
-    _ => false,
-  };
+  return parent;
 }
 
 /// Whether [key] may be a constant that [map] leaves out.

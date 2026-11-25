@@ -54,12 +54,14 @@ final class JudgingCommand {
 /// It resolves each file through the analyzer library, runs every rule that
 /// the configuration switches on with that rule's parameters, and applies
 /// excluded paths and suppressions itself, and gives every violation its
-/// fingerprint. A file that does not compile is not judged: its compile
-/// errors are reported and no rule is applied to it. No suppression changes
-/// that: a compile error fails the file also where a suppression names it.
-/// Neither is a file judged that cannot be read, or that is not valid
-/// UTF-8: the analyzer would read it as empty, and the engine says why it
-/// is not judged where the compile errors stand.
+/// fingerprint. Where a rule that is on takes over the violation of another
+/// at one place, by its `takesOver`, that place carries its violation alone,
+/// before any suppression is applied. A file that does not compile is not
+/// judged: its compile errors are reported and no rule is applied to it.
+/// No suppression changes that: a compile error fails the file also where
+/// a suppression names it. Neither is a file judged that cannot be read,
+/// or that is not valid UTF-8: the analyzer would read it as empty, and
+/// the engine says why it is not judged where the compile errors stand.
 ///
 /// A rule that throws while it judges a file does not end the run. The
 /// file is not judged, and the reason names the rule and what it threw;
@@ -297,10 +299,12 @@ final class RulePass {
   /// and apart from them why the file is not judged, for each rule that
   /// threw while it judged the file, or whose fix threw while it said
   /// whether it is available for a violation; with each violation, whether
-  /// a fix is available for it. Whatever a rule throws is caught, an
-  /// error like a stack that overflowed as well, and the other rules still
-  /// judge the file, so that each rule that fails on it is named. What
-  /// they found is not reported then: the file was not judged.
+  /// a fix is available for it. A violation that a violation of another
+  /// rule among them takes over is not among them, by the `takesOver` of
+  /// that rule. Whatever a rule throws is caught, an error like a stack
+  /// that overflowed as well, and the other rules still judge the file, so
+  /// that each rule that fails on it is named. What they found is not
+  /// reported then: the file was not judged.
   ({List<FoundViolation> found, List<CompileError> failed}) foundIn(
     ResolvedUnit unit,
     String path,
@@ -339,8 +343,26 @@ final class RulePass {
         );
       }
     }
-    return (found: found, failed: failed);
+    return (found: _withoutTakenOver(found), failed: failed);
   }
+}
+
+/// [found], the violations of the rules that judge one file, without each
+/// that another one of them takes over.
+List<FoundViolation> _withoutTakenOver(List<FoundViolation> found) {
+  final taking = [
+    for (final one in found)
+      if (one.rule.takesOver.isNotEmpty) one,
+  ];
+  if (taking.isEmpty) return found;
+  return [
+    for (final one in found)
+      if (!taking.any(
+        (taker) =>
+            taker.rule.takesOverViolation(taker.violation, one.violation),
+      ))
+        one,
+  ];
 }
 
 /// Whether [configuration], the configuration of [project], is in error

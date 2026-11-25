@@ -11,7 +11,17 @@ abstract interface class RuleParameterProvider {
   /// The rule parameters under which [rule] judges [unit], or `null` when
   /// [rule] does not judge it: the rule is switched off for the project, or
   /// the file is in an excluded path.
+  ///
+  /// The analyzer runs a rule only where its own reading of the rule map
+  /// switches the rule on, so this need not say whether the rule map does.
   RuleParameters? parametersFor(Rule rule, ResolvedUnit unit);
+
+  /// Whether the rule map in effect for [unit] switches [rule] on.
+  ///
+  /// The analyzer does not tell one rule whether it runs another. The plugin
+  /// adapter asks this of a rule that takes over the violations of the rule
+  /// it presents, and runs that rule itself where it judges the file.
+  bool switchesOn(Rule rule, ResolvedUnit unit);
 }
 
 /// Gives every rule its default rule parameters: every rule is on, and no
@@ -23,4 +33,7 @@ final class DefaultRuleParameters implements RuleParameterProvider {
   @override
   RuleParameters? parametersFor(Rule rule, ResolvedUnit unit) =>
       RuleParameters(rule.parameterSchema);
+
+  @override
+  bool switchesOn(Rule rule, ResolvedUnit unit) => true;
 }

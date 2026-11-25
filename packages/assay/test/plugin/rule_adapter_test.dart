@@ -180,6 +180,64 @@ void other() {}
     });
   });
 
+  group('the plugin adapter, for a rule that another rule takes over,', () {
+    const source = '''
+void target() {}
+
+void target2() {}
+''';
+
+    test('leaves out the violation at the place a violation of that rule '
+        'takes over, where the provider says it judges the file, and keeps '
+        'the one at another place', () async {
+      await inAnalyzerHostTakenOverBy(const [_TakesOverTarget()], advisory, (
+        host,
+      ) async {
+        expect(
+          host
+              .violationsAmong(await host.diagnosticsOf(source))
+              .map((diagnostic) => diagnostic.message),
+          ['The function target2 has a reported name.'],
+        );
+      });
+    });
+
+    test('reports every violation where the rule map does not switch that '
+        'rule on', () async {
+      await inAnalyzerHostTakenOverBy(
+        const [_TakesOverTarget()],
+        advisory,
+        parameters: const SetRuleParameters(
+          rulesOn: {'report_named_functions'},
+        ),
+        (host) async {
+          expect(
+            host.violationsAmong(await host.diagnosticsOf(source)),
+            hasLength(2),
+          );
+        },
+      );
+    });
+
+    test('reports every violation where that rule throws, and whoever '
+        'listens is told of it', () async {
+      await inAnalyzerHostTakenOverBy(
+        const [_TakesOverTarget(throwsHere: true)],
+        advisory,
+        (host) async {
+          expect(
+            host.violationsAmong(await host.diagnosticsOf(source)),
+            hasLength(2),
+          );
+          expect(host.failures, isNotEmpty);
+          expect(host.failures.map((failure) => failure.rule.name).toSet(), {
+            'takes_over_target',
+          });
+        },
+      );
+    });
+  });
+
   group('in a file that does not compile', () {
     // assay's engine does not judge such a file. The analyzer host shows a
     // plugin rule no diagnostic of its compilation unit, so the adapter
@@ -294,6 +352,44 @@ final class _ThrowsWhereAsked extends Rule {
     }
     return [
       for (final function in functions)
+        if (function.name.lexeme == 'target') violationAt(unit, function),
+    ];
+  }
+}
+
+/// A test rule that reports the top-level function named `target`, where
+/// `report_named_functions` reports it as well, and takes that rule's
+/// violation over; or throws for every file.
+final class _TakesOverTarget extends Rule {
+  const _TakesOverTarget({this.throwsHere = false});
+
+  /// Whether the rule throws for every file.
+  final bool throwsHere;
+
+  @override
+  Tier get tier => Tier.blocking;
+
+  @override
+  String get name => 'takes_over_target';
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  String get message => 'A function is named target.';
+
+  @override
+  String get howToFix => 'Rename the function.';
+
+  @override
+  Set<String> get takesOver => const {'report_named_functions'};
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+    if (throwsHere) throw const FormatException('no such syntax');
+    return [
+      for (final function
+          in unit.unit.declarations.whereType<FunctionDeclaration>())
         if (function.name.lexeme == 'target') violationAt(unit, function),
     ];
   }

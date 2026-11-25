@@ -13,8 +13,10 @@ import 'package:assay/src/rule_registry.dart';
 /// it on, which a preset's rule map does. What the project tunes under the
 /// `assay:` key reaches each plugin adapter through one provider. The fix
 /// of a rule that has one is registered for the rule's diagnostic, through
-/// the one wrapper for fixes. A rule added to the registry, or a fix added
-/// to a rule, needs no change here.
+/// the one wrapper for fixes. Each plugin adapter is given the rules of the
+/// registry that take over the violations of its rule. A rule added to the
+/// registry, or a fix or a rule taken over added to a rule, needs no change
+/// here.
 final class AssayPlugin extends Plugin {
   /// Creates the plugin for [rules].
   ///
@@ -35,7 +37,11 @@ final class AssayPlugin extends Plugin {
   @override
   void register(PluginRegistry registry) {
     for (final rule in _rules.rules) {
-      final adapter = RuleAdapter(rule, parameters: _parameters);
+      final adapter = RuleAdapter(
+        rule,
+        parameters: _parameters,
+        takenOverBy: _rules.rulesTakingOver(rule),
+      );
       registry.registerLintRule(adapter);
       if (rule.fix case final fix?) {
         registry.registerFixForRule(

@@ -28,6 +28,12 @@ import 'package:assay/src/rule_registry.dart';
 /// analyzer host cannot show the error, and every rule the analyzer runs
 /// still judges.
 ///
+/// Whether the rule map switches a rule on is said only of a rule that
+/// takes over the violations of another: the rule map as the reader reads
+/// it, which is the analyzer's reading of a preset. A configuration in
+/// error switches no rule on there, so that no violation is taken over by
+/// a rule the analyzer may not run.
+///
 /// The configuration is read once for each analysis session. The analyzer
 /// starts a new session whenever a file it analyzes changes, and builds its
 /// analysis roots anew when an options file changes, so a changed options
@@ -44,13 +50,18 @@ final class ConfiguredRuleParameters implements RuleParameterProvider {
   final Expando<_ProjectConfiguration> _bySession = Expando();
 
   @override
-  RuleParameters? parametersFor(Rule rule, ResolvedUnit unit) {
+  RuleParameters? parametersFor(Rule rule, ResolvedUnit unit) =>
+      _projectOf(unit).parametersFor(rule, unit.path);
+
+  @override
+  bool switchesOn(Rule rule, ResolvedUnit unit) =>
+      _projectOf(unit).switchesOn(rule);
+
+  /// The configuration of the project that [unit] is analyzed in, read once
+  /// for its analysis session.
+  _ProjectConfiguration _projectOf(ResolvedUnit unit) {
     final session = unit.libraryElement.session;
-    final project = _bySession[session] ??= _ProjectConfiguration.read(
-      session,
-      _rules,
-    );
-    return project.parametersFor(rule, unit.path);
+    return _bySession[session] ??= _ProjectConfiguration.read(session, _rules);
   }
 }
 
@@ -110,4 +121,12 @@ final class _ProjectConfiguration {
     }
     return configured.parameters;
   }
+
+  /// Whether the rule map in effect switches [rule] on. A configuration in
+  /// error switches no rule on here: where the reader and the analyzer may
+  /// read the rule map apart, no rule takes over another's violations, and
+  /// the analyzer host reports them both rather than neither.
+  bool switchesOn(Rule rule) =>
+      !_configuration.hasErrors &&
+      (_configuration.rule(rule.name)?.isOn ?? false);
 }

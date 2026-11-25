@@ -17,8 +17,10 @@ import 'package:assay/src/rules/unassigned_late_variables.dart';
 /// declaration of the same name counts: an assignment, an increment, a
 /// field formal parameter or a field initializer of a constructor; a part
 /// that cannot be read may assign it. One that is not read is left to
-/// `avoid_late`, which says that nothing assigns it, and that rule leaves
-/// this one to this rule. An abstract or an external variable is not
+/// `avoid_late`, which says that nothing assigns it. One that is read
+/// `avoid_late` reports as well, and this rule takes that violation over,
+/// so that the place carries one violation, the blocking one, where this
+/// rule judges the file. An abstract or an external variable is not
 /// reported, nor a field of a class that declares a `noSuchMethod`. A
 /// local `late` variable read before it is assigned is the analyzer's
 /// error.
@@ -49,6 +51,9 @@ final class LateFieldNeverAssigned extends Rule {
   String get howToFix =>
       'Assign it where its value comes from, give it an initializer, or '
       'remove it and the code that reads it.';
+
+  @override
+  Set<String> get takesOver => const {'avoid_late'};
 
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {

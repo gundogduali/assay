@@ -313,4 +313,11 @@ final class RuleRegistry {
   /// The rule named [name], or `null` when the registry has no rule of that
   /// name.
   Rule? find(String name) => _byName[name];
+
+  /// The rules of the registry that take over the violations of [rule], by
+  /// their `takesOver`, in the order of the registry.
+  List<Rule> rulesTakingOver(Rule rule) => [
+    for (final other in rules)
+      if (other.takesOver.contains(rule.name)) other,
+  ];
 }

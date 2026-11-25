@@ -37,6 +37,11 @@ const _labels = {Status.draft: 'Draft', Status.active: 'Active'};
       expect(rule.parameterSchema.own, isEmpty);
     });
 
+    test('that it takes over the violations of avoid_non_null_assertion, '
+        'which reports the ! after the lookup', () {
+      expect(rule.takesOver, {'avoid_non_null_assertion'});
+    });
+
     test('a message and a how-to-fix text of one line each, and the address '
         'of its documentation page', () {
       expect(rule.message, isNot(contains('\n')));

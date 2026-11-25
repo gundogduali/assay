@@ -32,6 +32,11 @@ void main() {
       expect(rule.parameterSchema.own, isEmpty);
     });
 
+    test('that it takes over the violations of avoid_late, which reports '
+        'the same field at the same place', () {
+      expect(rule.takesOver, {'avoid_late'});
+    });
+
     test('a message and a how-to-fix text of one line each, and the address '
         'of its documentation page', () {
       expect(rule.message, isNot(contains('\n')));

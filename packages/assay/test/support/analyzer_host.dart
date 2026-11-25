@@ -51,16 +51,54 @@ final class ResolvedAgainst {
 /// [parameters] is the provider the plugin adapter takes the rule parameters
 /// from; without one the rule has its defaults. [against] is what the
 /// project of the test resolves against: the mock SDK as it is, with
-/// Flutter for a rule of Flutter scope, unless given.
+/// Flutter for a rule of Flutter scope, unless given. No rule takes over
+/// the violations of [rule]: it is judged alone.
 Future<void> inAnalyzerHost(
   Rule rule,
   Future<void> Function(AnalyzerHost host) body, {
   RuleParameterProvider parameters = const DefaultRuleParameters(),
   ResolvedAgainst against = const ResolvedAgainst(),
-}) async {
+}) => _inAnalyzerHost(
+  rule,
+  (parameters: parameters, takenOverBy: const []),
+  against,
+  body,
+);
+
+/// Runs [body] against [rule] in the analyzer host, with [takenOverBy], the
+/// rules that take over the violations of [rule], given to its plugin
+/// adapter as the plugin gives it those of its registry.
+///
+/// [parameters] is as for [inAnalyzerHost]; the project resolves against
+/// the mock SDK as it is, with Flutter for a rule of Flutter scope.
+Future<void> inAnalyzerHostTakenOverBy(
+  List<Rule> takenOverBy,
+  Rule rule,
+  Future<void> Function(AnalyzerHost host) body, {
+  RuleParameterProvider parameters = const DefaultRuleParameters(),
+}) => _inAnalyzerHost(
+  rule,
+  (parameters: parameters, takenOverBy: takenOverBy),
+  const ResolvedAgainst(),
+  body,
+);
+
+/// What the plugin gives the adapter of the rule under test besides the
+/// rule.
+typedef _AdapterInputs = ({
+  RuleParameterProvider parameters,
+  List<Rule> takenOverBy,
+});
+
+Future<void> _inAnalyzerHost(
+  Rule rule,
+  _AdapterInputs adapter,
+  ResolvedAgainst against,
+  Future<void> Function(AnalyzerHost host) body,
+) async {
   final host = AnalyzerHost._(
     rule,
-    parameters,
+    adapter,
     against.coreDeclarations,
     usesFlutter: against.usesFlutter ?? rule.scope == RuleScope.flutter,
   )..setUp();
@@ -79,21 +117,24 @@ Future<void> inAnalyzerHost(
 final class AnalyzerHost extends AnalysisRuleTest {
   AnalyzerHost._(
     this._rule,
-    RuleParameterProvider parameters,
+    _AdapterInputs adapter,
     this._coreDeclarations, {
     required bool usesFlutter,
   }) : _usesFlutter = usesFlutter,
-       _parameters = parameters {
+       _parameters = adapter.parameters,
+       _takenOverBy = adapter.takenOverBy {
     rule = _adapter;
   }
 
   final Rule _rule;
   final RuleParameterProvider _parameters;
+  final List<Rule> _takenOverBy;
 
   late final RuleAdapter _adapter = RuleAdapter(
     _rule,
     parameters: _parameters,
     onFailure: failures.add,
+    takenOverBy: _takenOverBy,
   );
 
   /// What the plugin adapter told of the rule under test: every file in
@@ -303,12 +344,18 @@ final class _FixesOf implements PluginRegistry {
   Object? noSuchMethod(Invocation invocation) => null;
 }
 
-/// A provider that a test sets: the rule parameters every rule gets, and the
-/// files that are in an excluded path.
+/// A provider that a test sets: the rule parameters every rule gets, the
+/// files that are in an excluded path, and the rules the rule map switches
+/// on.
 final class SetRuleParameters implements RuleParameterProvider {
   /// Creates a provider that gives every rule its defaults with [values] over
-  /// them, and judges no file whose path [isExcluded] accepts.
-  const SetRuleParameters({this.values = const {}, this.isExcluded});
+  /// them, judges no file whose path [isExcluded] accepts, and has the rule
+  /// map switch on the rules named [rulesOn].
+  const SetRuleParameters({
+    this.values = const {},
+    this.isExcluded,
+    this.rulesOn,
+  });
 
   /// The rule parameters of the test, by name.
   final Map<String, Object?> values;
@@ -317,9 +364,17 @@ final class SetRuleParameters implements RuleParameterProvider {
   /// is.
   final bool Function(String path)? isExcluded;
 
+  /// The names of the rules the rule map switches on. Without them, it
+  /// switches on every rule.
+  final Set<String>? rulesOn;
+
   @override
   RuleParameters? parametersFor(Rule rule, ResolvedUnit unit) =>
       (isExcluded?.call(unit.path) ?? false)
       ? null
       : RuleParameters(rule.parameterSchema, values);
+
+  @override
+  bool switchesOn(Rule rule, ResolvedUnit unit) =>
+      rulesOn?.contains(rule.name) ?? true;
 }
