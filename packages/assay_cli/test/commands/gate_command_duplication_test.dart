@@ -320,6 +320,55 @@ void main() {
     });
   });
 
+  group('gate --duplication on a change that holds no file the cross-file '
+      'checks read, with duplicated_code switched off,', () {
+    late ThrowawayRepository repository;
+    late String base;
+
+    setUp(() async {
+      repository = ThrowawayRepository.at(
+        await projectWithCopies(
+          _pair({'lib/src/unused.dart': 'const unused = 1;\n'}),
+          options: _options(
+            {'max_on_new_lines': 3, 'max_overall': 5},
+            more:
+                '  cross_file:\n'
+                '    duplicated_code:\n'
+                '      enabled: false\n',
+          ),
+        ),
+      );
+      base = repository.commit();
+      repository.write('README.md', '# A project\n');
+    });
+
+    test('runs no cross-file pass, lists no result of the other checks and '
+        'says why they did not run, as without the flag', () async {
+      final run = await _gate(repository.root, [
+        '--scope',
+        'changed',
+        '--base',
+        base,
+        '--duplication',
+      ]);
+
+      expect(run.exitCode, 0, reason: run.out);
+      expect(run.result?['crossFilePass'], 'not_run');
+      for (final on in ['overall', 'new_lines']) {
+        expect(_shown(run.result, on), [
+          'not_judged',
+          null,
+          'the check `duplicated_code` is switched off',
+        ]);
+      }
+      expect(violationsOf(run.result), isEmpty);
+      expect(
+        jsonList(run.result?['notes']),
+        contains(startsWith('Cross-file checks: not run')),
+      );
+    });
+  });
+
   group('gate --duplication on a change in no repository, by a list of '
       'changes,', () {
     test('counts the new code lines of a copy the change made', () async {

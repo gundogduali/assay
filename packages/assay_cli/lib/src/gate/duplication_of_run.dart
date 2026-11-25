@@ -87,9 +87,11 @@ final class DuplicationJudge {
 
   /// Whether the gate runs the cross-file pass on [changes], under
   /// [configuration]: where the change holds a file the checks read, and
-  /// else where the judge is asked and the configuration writes a
-  /// condition on duplication, so that the duplication of the whole
-  /// project is measured whatever the change holds. Never under a
+  /// else where the judge is asked, the check `duplicated_code` is on and
+  /// the configuration writes a condition on duplication, so that the
+  /// duplication of the whole project is measured whatever the change
+  /// holds. With the check off the conditions are not judged, and the
+  /// flag runs no pass that would not run without it. Never under a
   /// configuration in error, where there are no [changes].
   bool runsThePassOn(
     ChangeUnderJudgement? changes,
@@ -99,6 +101,7 @@ final class DuplicationJudge {
     return changes != null &&
         (changes.holdsWhatTheCrossFileChecksRead ||
             asked &&
+                _isOn(configuration) &&
                 (conditions.maxDuplicationOnNewLines.value.most != null ||
                     conditions.maxDuplicationOverall.value.most != null));
   }
