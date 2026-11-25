@@ -36,8 +36,8 @@ import 'package:assay_cli/src/result/verdict.dart';
 ///   is no such commit;
 /// - for a result of the gate: the entries added to the baseline under
 ///   their growth records, the suppressions and the coverage-ignore
-///   comments the change added, and the changes it made to the
-///   configuration;
+///   comments the change added, the changes it made to the configuration,
+///   and the gate conditions with the line coverage;
 /// - the verdict with the counts, one line that says what to do next when
 ///   the judgement fails, and one that says what the run removed from the
 ///   baseline when it removed anything and no block above says it.

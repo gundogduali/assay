@@ -1,11 +1,17 @@
 import 'dart:convert';
 
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/changes/new_lines.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
+import 'package:assay_cli/src/coverage/gate_coverage.dart';
+import 'package:assay_cli/src/coverage/project_coverage.dart';
+import 'package:assay_cli/src/reporters/json_coverage.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
 import '../support/json_values.dart';
+import '../support/metric_reports.dart';
 import '../support/violations.dart';
 
 Map<String, Object?> _decoded(AssayResult result) =>
@@ -232,6 +238,7 @@ void main() {
         'change',
         'newSuppressions',
         'newCoverageIgnores',
+        'conditions',
         'baselineGrowth',
         'crossFilePass',
         'notes',
@@ -339,5 +346,161 @@ void main() {
 
     expect(written.keys, isNot(contains('message')));
     expect(written.keys, isNot(contains('report')));
+  });
+
+  group('the JSON reporter, for the gate conditions,', () {
+    final coverage = ProjectCoverage(
+      report: 'coverage/lcov.info',
+      files: [
+        fileCoverage('lib/a.dart', coverable: 10, covered: 4),
+        unlistedFile('lib/new.dart', coverable: 6),
+        fileCoverage('lib/old.dart', coverable: 20, covered: 20),
+      ],
+      leftOut: 1,
+      outsideProject: 0,
+    );
+    final conditions = [
+      conditionOn(
+        ConditionTarget.newLines,
+        status: ConditionStatus.failed,
+        lines: (2, 10),
+      ),
+      notJudgedOn(
+        ConditionTarget.overall,
+        'the coverage report is older than lib/a.dart',
+        least: 72.5,
+      ),
+    ];
+    Map<String, Object?> written(
+      ResultScope scope, {
+      GateCoverage? coverage,
+      List<ConditionOutcome> conditions = const [],
+    }) => _decoded(
+      decideGate(
+        InputParts(
+          scope: scope,
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+          conditions: conditions,
+          coverage: coverage,
+        ).input,
+      ).result,
+    );
+
+    test('writes each condition with what it counts, its threshold, the '
+        'share measured, its status and why it was not judged, and fails '
+        'by a failed one', () {
+      final changed = written(ResultScope.changed, conditions: conditions);
+
+      expect(changed['conditions'], [
+        {
+          'metric': 'coverage',
+          'on': 'new_lines',
+          'least': 80,
+          'value': 20.0,
+          'status': 'failed',
+          'why': null,
+        },
+        {
+          'metric': 'coverage',
+          'on': 'overall',
+          'least': 72.5,
+          'value': null,
+          'status': 'not_judged',
+          'why': 'the coverage report is older than lib/a.dart',
+        },
+      ]);
+      expect(changed['failedBecause'], ['gate_condition']);
+    });
+
+    test('writes no condition where the configuration writes none, and no '
+        'coverage where the gate was given no report', () {
+      for (final scope in [ResultScope.changed, ResultScope.project]) {
+        final result = written(scope);
+
+        expect(result['conditions'], isEmpty);
+        expect(result.keys, isNot(contains('coverage')));
+      }
+    });
+
+    test('writes the coverage on a change with the new lines of each changed '
+        'file measured, and their sum after the total', () {
+      final changed = written(
+        ResultScope.changed,
+        coverage: GateCoverage(
+          coverage,
+          newLines: {
+            'lib/a.dart': SomeLinesNew(const [1, 2, 3, 9, 10, 11]),
+            'lib/new.dart': const AllLinesNew(),
+            'test/a_test.dart': const AllLinesNew(),
+          },
+        ),
+      );
+      final coverageWritten = jsonObject(changed['coverage']);
+
+      expect(coverageWritten.keys, [
+        'report',
+        'files',
+        'total',
+        'newLines',
+        'notInReport',
+        'leftOut',
+        'outsideProject',
+      ]);
+      expect(coverageWritten['files'], [
+        {
+          'path': 'lib/a.dart',
+          'coverableLines': 10,
+          'coveredLines': 4,
+          'ignoredLines': 0,
+          'inReport': true,
+          'stale': false,
+          'newCoverableLines': 5,
+          'newCoveredLines': 3,
+        },
+        {
+          'path': 'lib/new.dart',
+          'coverableLines': 6,
+          'coveredLines': 0,
+          'ignoredLines': 0,
+          'inReport': false,
+          'stale': false,
+          'newCoverableLines': 6,
+          'newCoveredLines': 0,
+        },
+        {
+          'path': 'lib/old.dart',
+          'coverableLines': 20,
+          'coveredLines': 20,
+          'ignoredLines': 0,
+          'inReport': true,
+          'stale': false,
+        },
+      ]);
+      expect(coverageWritten['total'], {
+        'coverableLines': 36,
+        'coveredLines': 24,
+        'percent': 66.7,
+      });
+      expect(coverageWritten['newLines'], {
+        'coverableLines': 11,
+        'coveredLines': 3,
+        'percent': 27.3,
+      });
+    });
+
+    test('writes the coverage of the project judgement as the metric report '
+        'does, with no new lines', () {
+      final project = written(
+        ResultScope.project,
+        coverage: GateCoverage(coverage),
+      );
+
+      expect(
+        project['coverage'],
+        jsonDecode(jsonEncode(coverageJson(coverage))),
+      );
+      expect(jsonObject(project['coverage']).keys, isNot(contains('newLines')));
+    });
   });
 }

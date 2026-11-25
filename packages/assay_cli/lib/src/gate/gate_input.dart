@@ -1,5 +1,7 @@
+import 'package:assay_cli/src/coverage/gate_coverage.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
@@ -81,6 +83,8 @@ final class GateInput {
     Iterable<ResultConfigurationError> configurationErrors = const [],
     this.packagesNotFetched = false,
     CrossFileMark? standing,
+    Iterable<ConditionOutcome> conditions = const [],
+    this.coverage,
   }) : scope = _ofTheGate(scope),
        changedFiles = Set.unmodifiable(changedFiles),
        newSuppressions = List.unmodifiable(newSuppressions),
@@ -88,7 +92,8 @@ final class GateInput {
        configurationChanges = List.unmodifiable(configurationChanges),
        wholeProject = wholeProject ?? WholeProjectResults.none,
        configurationErrors = List.unmodifiable(configurationErrors),
-       standing = standing ?? CrossFileMark.empty;
+       standing = standing ?? CrossFileMark.empty,
+       conditions = List.unmodifiable(conditions);
 
   /// [scope], which is one the gate judges: the changed files or the
   /// project.
@@ -155,4 +160,14 @@ final class GateInput {
   /// change: the result marks them, and the full report lists them. Not
   /// read in the project judgement.
   final CrossFileMark standing;
+
+  /// What became of each gate condition the configuration writes. A failed
+  /// one fails the gate; under a configuration in error, where nothing is
+  /// judged, none is read.
+  final List<ConditionOutcome> conditions;
+
+  /// The line coverage by the coverage report the gate was given, or
+  /// `null` where it was given none. Under a configuration in error it is
+  /// not read.
+  final GateCoverage? coverage;
 }

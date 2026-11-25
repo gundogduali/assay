@@ -183,6 +183,23 @@ final class ChangeUnderJudgement {
     return const NoBeforeState();
   }
 
+  /// The before-state of each file of [files], as [beforeStateOf] gives
+  /// it, by the file: asked of [source] for all of them at once.
+  Map<String, BeforeState> beforeStatesOf(List<String> files) {
+    final asked = source.beforeStatesOf([
+      for (final file in files) ...(_namedAs[file] ?? [file]),
+    ]);
+    return {
+      for (final file in files)
+        file: (_namedAs[file] ?? [file])
+            .map((named) => asked[named] ?? const NoBeforeState())
+            .firstWhere(
+              (before) => before is! NoBeforeState,
+              orElse: () => const NoBeforeState(),
+            ),
+    };
+  }
+
   /// The new suppressions of the change in [project]: the suppressions in
   /// the changed files the gate judges that the before-state of their file
   /// does not hold, and those in the changed files it could not judge.

@@ -1,7 +1,9 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
+import 'package:assay_cli/src/coverage/gate_coverage.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 import 'package:assay_cli/src/result/verdict.dart';
@@ -75,7 +77,8 @@ final class ConfigurationChange {
 }
 
 /// What only the gate knows of a result: why it fails, what the baseline
-/// says, and what the change added besides violations.
+/// says, what the change added besides violations, and what became of the
+/// gate conditions.
 @immutable
 final class GateDetails {
   /// Creates the gate's part of a result. Its lists are kept in the order
@@ -89,6 +92,8 @@ final class GateDetails {
     required Iterable<NewCoverageIgnore> newCoverageIgnores,
     required Iterable<ConfigurationChange> configurationChanges,
     required this.reportPath,
+    Iterable<ConditionOutcome> conditions = const [],
+    this.coverage,
     CrossFileMark? standing,
     GateRunFacts? run,
   }) : standing = standing ?? CrossFileMark.empty,
@@ -99,7 +104,8 @@ final class GateDetails {
        growthRecords = List.unmodifiable(growthRecords),
        newSuppressions = List.unmodifiable(newSuppressions),
        newCoverageIgnores = List.unmodifiable(newCoverageIgnores),
-       configurationChanges = List.unmodifiable(configurationChanges);
+       configurationChanges = List.unmodifiable(configurationChanges),
+       conditions = List.unmodifiable(conditions);
 
   /// The ways in which the gate fails; empty when it passes.
   final List<FailureReason> failedBecause;
@@ -130,6 +136,14 @@ final class GateDetails {
   /// console form of the result, with nothing cut.
   final String reportPath;
 
+  /// What became of each gate condition the configuration writes, in the
+  /// order of the conditions. A failed one fails the gate.
+  final List<ConditionOutcome> conditions;
+
+  /// The line coverage by the coverage report the gate was given, or
+  /// `null` where it was given none.
+  final GateCoverage? coverage;
+
   /// The results of the cross-file checks that stood at the start of the
   /// change: those of the mark the change is the change since. Empty in the project judgement.
   final CrossFileMark standing;
@@ -147,6 +161,8 @@ final class GateDetails {
     newCoverageIgnores: newCoverageIgnores,
     configurationChanges: configurationChanges,
     reportPath: reportPath,
+    conditions: conditions,
+    coverage: coverage,
     standing: standing,
     run: run,
   );

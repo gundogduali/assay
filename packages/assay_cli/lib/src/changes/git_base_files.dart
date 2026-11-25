@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/git.dart';
 import 'package:assay_cli/src/changes/git_differences.dart';
@@ -28,6 +31,82 @@ final class GitBaseFiles {
       BeforeText(_git.text(['cat-file', 'blob', name])),
     _ => null,
   };
+
+  /// What each file at [paths] held at the change base, by its path, and
+  /// none for a path where the change base holds no file: what [textOf]
+  /// gives of each, read for many files at once.
+  ///
+  /// Git is run twice for every hundred paths, and not twice for each: it
+  /// names the object and the size of each file, and then writes the
+  /// objects one after another, which their sizes split.
+  Map<String, BeforeText> textsOf(List<String> paths) {
+    final commit = _base.commit;
+    if (commit == null) return const {};
+    return {
+      for (var start = 0; start < paths.length; start += _paths)
+        ..._textsAt(
+          commit,
+          paths.sublist(start, min(start + _paths, paths.length)),
+        ),
+    };
+  }
+
+  /// How many paths one run of git is given, so that its command line
+  /// stays short on every system.
+  static const _paths = 100;
+
+  /// What each file at [paths] held at [commit], as [textsOf] gives it.
+  Map<String, BeforeText> _textsAt(String commit, List<String> paths) {
+    final wanted = paths.toSet();
+    final files = [
+      for (final entry in _git.records([
+        '--literal-pathspecs',
+        'ls-tree',
+        '-z',
+        '--long',
+        commit,
+        '--',
+        ...paths,
+      ]))
+        ?_fileOf(entry),
+    ].where((file) => wanted.contains(file.path)).toList();
+    if (files.isEmpty) return const {};
+    final written = _git.bytes([
+      'show',
+      '--no-textconv',
+      for (final file in files) file.name,
+    ]);
+    final sizes = files.fold(0, (sum, file) => sum + file.size);
+    // Git wrote something else than the files one after another.
+    if (written.length != sizes) {
+      return {for (final file in files) file.path: ?textOf(file.path)};
+    }
+    var start = 0;
+    return {
+      for (final file in files)
+        file.path: BeforeText(
+          utf8.decode(
+            written.sublist(start, start += file.size),
+            allowMalformed: true,
+          ),
+        ),
+    };
+  }
+
+  /// The file that [entry], an entry of `ls-tree --long`, names, or `null`
+  /// for an entry of anything else: its path, the name of its object and
+  /// its size in bytes.
+  static ({String path, String name, int size})? _fileOf(String entry) {
+    final tab = entry.indexOf('\t');
+    final [mode, kind, name, size] = entry
+        .substring(0, tab)
+        .split(' ')
+        .where((part) => part.isNotEmpty)
+        .toList();
+    return kind == 'blob' && GitDifferences.isFileMode(mode)
+        ? (path: entry.substring(tab + 1), name: name, size: int.parse(size))
+        : null;
+  }
 
   /// What the options file at [path] was at the change base, or `null`
   /// when the change base holds nothing there: its text; or that it could

@@ -42,6 +42,14 @@ abstract interface class ChangedFilesSource {
   /// project.
   BeforeState beforeStateOf(String file);
 
+  /// The before-state of each file of the project at [files], by the path
+  /// it is asked by: what [beforeStateOf] gives of each, asked together, so
+  /// that a source can read many at once.
+  ///
+  /// Throws an [ArgumentError] when a file is not a path inside the
+  /// project.
+  Map<String, BeforeState> beforeStatesOf(List<String> files);
+
   /// The before-state of the baseline: what the baseline was before the
   /// change under judgement, or that there was no baseline. Its text is
   /// the text of the baseline file as it was, to be read with

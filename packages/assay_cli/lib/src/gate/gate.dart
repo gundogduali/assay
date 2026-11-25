@@ -1,11 +1,15 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
+import 'package:assay_cli/src/coverage/lcov_report.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/change_since.dart';
 import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/changed_files_origin.dart';
 import 'package:assay_cli/src/gate/consulted_baseline.dart';
+import 'package:assay_cli/src/gate/coverage_of_run.dart';
+import 'package:assay_cli/src/gate/gate_conditions.dart';
 import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
@@ -16,6 +20,7 @@ import 'package:assay_cli/src/gate/recorded_change.dart';
 import 'package:assay_cli/src/gate/whole_project_pass.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/gate_run_facts.dart';
+import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/second_engine/second_engine.dart';
@@ -44,20 +49,32 @@ import 'package:assay_cli/src/second_engine/second_engine.dart';
 /// A run that fails while the standard analysis command runs stops that
 /// command, with every process it started, before it ends.
 ///
+/// Given a coverage report, a run judges the gate conditions under
+/// `assay.gate` by the line coverage the report gives (see
+/// [judgeConditions]); without one it lists each condition as not judged.
+/// It reads the report before either engine runs, and none under a
+/// configuration in error.
+///
 /// A run that could not judge never passes. It throws the
 /// `SecondEngineFailure` of a standard analysis command that could not be
 /// run or did not end within its time limit, the [GitFailure] of a git that
-/// did not say which files changed.
+/// did not say which files changed, and the [CoverageReportException] of a
+/// coverage report that cannot be read, is not lcov or names no file of
+/// the project, before it has judged anything.
 final class Gate {
   /// Creates the gate that judges with [rules] and with the second engine
-  /// that [secondEngine] makes for them. [git] is how git is run. [fullReport] is the path the full report is written
-  /// to, absolute or relative to the project root; it is the gate's own
-  /// path under `.dart_tool/assay/reports/` unless given.
+  /// that [secondEngine] makes for them. [git] is how git is run.
+  /// [fullReport] is the path the full report is written to, absolute or
+  /// relative to the project root; it is the gate's own path under
+  /// `.dart_tool/assay/reports/` unless given. [coverageReport] is the path
+  /// of a coverage report in the lcov format that the project's tests
+  /// wrote, absolute or relative to the project root, or `null` for none.
   Gate({
     required this.rules,
     required SecondEngine Function(RuleRegistry rules) secondEngine,
     this.git = const GitProgram(),
     this.fullReport,
+    this.coverageReport,
   }) : _engines = BothEngines(rules: rules, secondEngine: secondEngine);
 
   /// The name of the command a result of the gate names.
@@ -75,6 +92,10 @@ final class Gate {
   /// `null` for the gate's own path.
   final String? fullReport;
 
+  /// The path of the coverage report the gate conditions are judged by, as
+  /// the caller gave it, or `null` where none was given.
+  final String? coverageReport;
+
   /// The project judgement: judges every file of [project] with both
   /// engines, against the baseline. It is the judgement of CI.
   ///
@@ -90,10 +111,15 @@ final class Gate {
   /// no such commit to read, in a project in no repository, at the first
   /// commit and in a clone that holds no earlier one, it is the growth
   /// records of the baseline file.
+  ///
+  /// Of the gate conditions it judges the one on all coverable lines; the
+  /// one on the new lines is not judged, as it judges no change.
   Future<GateRun> judgeProject(Project project) async {
     final run = OpenGateRun(project, fullReport: fullReport);
     final configuration = project.readConfiguration(rules);
     final (:baseline, :errors) = run.baselineFile.readOrError();
+    final report = errors.isEmpty ? coverageReport : null;
+    final coverage = CoverageOfRun.ofProject(project, configuration, report);
     final judged = await _engines.judge(
       project,
       configuration,
@@ -106,12 +132,7 @@ final class Gate {
     final analysis = judged.merged();
     final consulted = baseline == null || !judged.ran
         ? null
-        : run.consulted(
-            baseline,
-            judged,
-            analysis,
-            grownSince: baselineAtThePreviousCommit(project, git: git),
-          );
+        : _consultedInTheProject(run, baseline, judged, analysis);
     final input = GateInput(
       scope: ResultScope.project,
       analysis: analysis,
@@ -121,15 +142,33 @@ final class Gate {
       packagesNotFetched: run.packagesNotFetched(configuration),
       baseline: consulted?.forTheDecision,
       wholeProject: judged.wholeProject?.resultsOfTheProject,
+      conditions: coverage.conditions,
+      coverage: coverage.coverage,
     );
     return run.reported(
       run.decided(judged, input, consulted: consulted),
       GateRunFacts(
         crossFilePass: WholeProjectRun.statusOf(judged.wholeProject),
-        notes: [...?judged.wholeProject?.notes],
+        notes: [...?judged.wholeProject?.notes, ...coverage.notes],
       ),
     );
   }
+
+  /// What the project judgement of the run [run] makes of [baseline], which
+  /// the baseline file of the project holds, for the run [judged] of both
+  /// engines and its merged [analysis]: its growth is counted since the
+  /// commit before the one that is checked out.
+  ConsultedBaseline _consultedInTheProject(
+    OpenGateRun run,
+    Baseline baseline,
+    BothEnginesRun judged,
+    AssayResult analysis,
+  ) => run.consulted(
+    baseline,
+    judged,
+    analysis,
+    grownSince: baselineAtThePreviousCommit(run.project, git: git),
+  );
 
   /// The judgement of a change: judges the changed files of [project] with
   /// both engines.
@@ -170,6 +209,11 @@ final class Gate {
   /// known what the change did to the configuration, and none is listed;
   /// the run says so among its notes.
   ///
+  /// Given a coverage report, the new lines of each changed file it
+  /// measures are found as well, by comparing the file with its
+  /// before-state, and the gate conditions are judged by them and by the
+  /// coverage of the whole project.
+  ///
   /// [since] says what the change is the change since: a mark of the
   /// project or a commit, see [ChangeSince], which also gives the
   /// baseline, the configuration and the cross-file results before the
@@ -209,13 +253,8 @@ final class Gate {
             originUnder(configuration),
           )
         : null;
-    final engines = await _engines.judge(
-      project,
-      configuration,
-      command: _commandFor(changes, errors),
-      // None under a configuration in error, where there are no changes.
-      only: changes?.toJudge ?? const FilesToJudge([]),
-    );
+    final coverage = _coverageOfChange(project, configuration, changes);
+    final engines = await _judgedBy(project, configuration, changes, errors);
     final analysis = engines.merged();
     return JudgedChange(
       configuration: configuration,
@@ -225,6 +264,7 @@ final class Gate {
       newSuppressions: changes?.newSuppressionsIn(project) ?? const [],
       newCoverageIgnores: changes?.newCoverageIgnoresIn(project) ?? const [],
       configurationBefore: changes?.configurationBefore(project, rules),
+      coverageOfRun: coverage,
       consulted: changes == null || baseline == null
           ? null
           : run.consulted(
@@ -239,16 +279,38 @@ final class Gate {
     );
   }
 
-  /// The command the engines judge [changes] for, which found [errors]
-  /// itself: the gate, with the cross-file checks where they read a file of
-  /// the change.
-  static JudgingCommand _commandFor(
+  /// The coverage of [changes] in [project] under [configuration] by the
+  /// coverage report the gate was given, see [CoverageOfRun.ofChange].
+  CoverageOfRun _coverageOfChange(
+    Project project,
+    Configuration configuration,
+    ChangeUnderJudgement? changes,
+  ) => CoverageOfRun.ofChange(
+    project,
+    configuration,
+    changes,
+    report: coverageReport,
+  );
+
+  /// The run of both engines on the changed files of [changes] that the
+  /// gate judges in [project] under [configuration], none under a
+  /// configuration in error, where there are no changes. The command they
+  /// judge for, which found [errors] itself, is the gate, with the
+  /// cross-file checks where they read a file of the change.
+  Future<BothEnginesRun> _judgedBy(
+    Project project,
+    Configuration configuration,
     ChangeUnderJudgement? changes,
     List<ResultConfigurationError> errors,
-  ) => JudgingCommand(
-    command,
-    otherConfigurationErrors: errors,
-    crossFile: changes?.holdsWhatTheCrossFileChecksRead ?? false,
+  ) => _engines.judge(
+    project,
+    configuration,
+    command: JudgingCommand(
+      command,
+      otherConfigurationErrors: errors,
+      crossFile: changes?.holdsWhatTheCrossFileChecksRead ?? false,
+    ),
+    only: changes?.toJudge ?? const FilesToJudge([]),
   );
 
   /// Decides the gate for [judged], the change since what [since] names, as
@@ -278,6 +340,8 @@ final class Gate {
       baseline: judged.consulted?.forTheDecision,
       wholeProject: judged.engines.wholeProject?.resultsBeside(changedFiles),
       standing: since?.standing,
+      conditions: judged.coverageOfRun.conditions,
+      coverage: judged.coverageOfRun.coverage,
     );
     final decided = run.decided(
       judged.engines,

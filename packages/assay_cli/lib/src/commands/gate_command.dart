@@ -2,6 +2,7 @@ import 'package:args/args.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/change_since_options.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/coverage/lcov_report.dart';
 import 'package:assay_cli/src/gate/gate.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/project/project.dart';
@@ -37,6 +38,13 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// With `--full-report <path>` the full report, the console form of the
 /// result with nothing cut, is written there in place of the gate's own
 /// path under `.dart_tool/assay/reports/`, and the result names it.
+///
+/// With `--coverage <lcov file>` it judges the gate conditions under
+/// `assay.gate` by the line coverage of that coverage report, which the
+/// project's own tests wrote: assay reads it and runs no test, and reads
+/// none it is not given, so that without the option a condition is never
+/// judged and fails nothing. A report that cannot be read, is not lcov or
+/// names no file of the project is a usage error.
 final class GateCommand extends AssayCommand {
   /// Creates the command.
   GateCommand(super.environment) {
@@ -57,7 +65,18 @@ final class GateCommand extends AssayCommand {
     ChangeSinceOptions.addTo(argParser);
     addReporterOption();
     _addFullReportOption(argParser);
+    argParser.addOption(
+      _coverageOption,
+      valueHelp: 'lcov file',
+      help:
+          'A coverage report in the lcov format that the tests of the '
+          'project wrote, by a path absolute or relative to the project root: '
+          'the gate conditions under assay.gate are judged by it. assay runs '
+          'no test.',
+    );
   }
+
+  static const _coverageOption = 'coverage';
 
   static const _scopeOption = 'scope';
 
@@ -103,6 +122,8 @@ final class GateCommand extends AssayCommand {
             : await gate.judgeProject(project);
       } on NoChangeToJudge catch (exception) {
         usageException(_noChange(exception));
+      } on CoverageReportException catch (exception) {
+        usageException(exception.message);
       }
       return _answer(run, targets, project);
     });
@@ -132,6 +153,7 @@ final class GateCommand extends AssayCommand {
           secondEngine: environment.secondEngine,
           git: environment.git,
           fullReport: argResults?.option(_fullReportOption),
+          coverageReport: argResults?.option(_coverageOption),
         ),
       );
     } finally {

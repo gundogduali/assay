@@ -4,6 +4,9 @@ library;
 import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
+import 'package:assay_cli/src/coverage/file_coverage.dart';
+import 'package:assay_cli/src/coverage/gate_coverage.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 
 import 'results.dart';
 import 'violations.dart';
@@ -31,6 +34,8 @@ final class InputParts {
     this.configurationErrors = const [],
     this.packagesNotFetched = false,
     this.standing,
+    this.conditions = const [],
+    this.coverage,
   });
 
   /// What the gate judges.
@@ -65,6 +70,11 @@ final class InputParts {
   /// The cross-file mark the change is judged against.
   final CrossFileMark? standing;
 
+  /// What became of the gate conditions, and the coverage the gate was
+  /// given.
+  final List<ConditionOutcome> conditions;
+  final GateCoverage? coverage;
+
   /// The input of a gate decision with these parts, and nothing else.
   GateInput get input => GateInput(
     scope: scope,
@@ -86,6 +96,8 @@ final class InputParts {
     configurationErrors: configurationErrors,
     packagesNotFetched: packagesNotFetched,
     standing: standing,
+    conditions: conditions,
+    coverage: coverage,
     reportPath: reportPath,
   );
 }
@@ -144,6 +156,37 @@ NewCoverageIgnore newCoverageIgnoreIn(
         : null,
   ),
   identity: 'the coverage:ignore-${kind.name} on line $line of $file',
+);
+
+/// The outcome of a condition on coverage over [on] with the threshold
+/// [least], judged: of [status], with [lines] counted, the covered ones of
+/// the coverable ones.
+ConditionOutcome conditionOn(
+  ConditionTarget on, {
+  required (int, int) lines,
+  num least = 80,
+  ConditionStatus status = ConditionStatus.passed,
+}) => ConditionOutcome(
+  metric: 'coverage',
+  on: on,
+  least: least,
+  status: status,
+  count: CoverageCount(coverable: lines.$2, covered: lines.$1),
+);
+
+/// The outcome of a condition on coverage over [on] with the threshold
+/// [least] that was not judged, for the reason [why], with nothing
+/// counted.
+ConditionOutcome notJudgedOn(
+  ConditionTarget on,
+  String why, {
+  num least = 80,
+}) => ConditionOutcome(
+  metric: 'coverage',
+  on: on,
+  least: least,
+  status: ConditionStatus.notJudged,
+  why: why,
 );
 
 /// [added], a suppression the change added, as the analysis result records

@@ -57,6 +57,11 @@ final class ListedChangedFiles implements ChangedFilesSource {
         : _asItIs(path);
   }
 
+  @override
+  Map<String, BeforeState> beforeStatesOf(List<String> files) => {
+    for (final file in files) file: beforeStateOf(file),
+  };
+
   /// The baseline as the mark holds it.
   @override
   BeforeState baselineBefore() => mark.baseline.before;

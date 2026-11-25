@@ -79,6 +79,12 @@ final class Git {
   /// Throws a [GitFailure] when git does not do it.
   String text(List<String> arguments) => _decoded(_written(arguments));
 
+  /// The bytes git wrote when run with [arguments], as they are: what
+  /// several files hold one after another, to be split by their sizes.
+  ///
+  /// Throws a [GitFailure] when git does not do it.
+  List<int> bytes(List<String> arguments) => _written(arguments);
+
   /// What git wrote when run with [arguments], or `null` when that is not
   /// text in UTF-8: what a file holds that is read as text or not at all.
   ///

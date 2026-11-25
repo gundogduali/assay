@@ -1,8 +1,11 @@
 import 'package:assay_cli/assay_cli.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
+import 'package:assay_cli/src/coverage/gate_coverage.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
+import '../support/metric_reports.dart';
 import '../support/violations.dart';
 
 void main() {
@@ -414,6 +417,97 @@ void main() {
         () => const InputParts(scope: ResultScope.paths).input,
         throwsArgumentError,
       );
+    });
+  });
+
+  group('the gate conditions', () {
+    final failed = conditionOn(
+      ConditionTarget.newLines,
+      status: ConditionStatus.failed,
+      lines: (10, 16),
+    );
+    final coverage = GateCoverage(cartCoverage());
+
+    test('fail the gate on a change where one failed, whatever else '
+        'passes', () {
+      final outcome = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+          conditions: [
+            failed,
+            conditionOn(ConditionTarget.overall, lines: (9, 10)),
+          ],
+          coverage: coverage,
+        ).input,
+      );
+
+      expect(outcome.result.verdict, Verdict.fail);
+      expect(outcome.result.failedBecause, [FailureReason.gateCondition]);
+      expect(outcome.result.gate?.conditions, hasLength(2));
+      expect(outcome.result.gate?.coverage, same(coverage));
+    });
+
+    test('fail the project judgement where one failed, after the other '
+        'reasons', () {
+      final outcome = decideGate(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+          violations: [violationIn('lib/a.dart')],
+          conditions: [
+            conditionOn(
+              ConditionTarget.overall,
+              status: ConditionStatus.failed,
+              lines: (1, 10),
+            ),
+          ],
+        ).input,
+      );
+
+      expect(outcome.result.failedBecause, [
+        FailureReason.blockingViolation,
+        FailureReason.gateCondition,
+      ]);
+    });
+
+    test('do not fail the gate where each passed or was not judged, and '
+        'are listed all the same', () {
+      final conditions = [
+        notJudgedOn(
+          ConditionTarget.newLines,
+          'no coverage report was given (`--coverage`)',
+        ),
+        conditionOn(ConditionTarget.overall, lines: (8, 10)),
+      ];
+      final outcome = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+          conditions: conditions,
+        ).input,
+      );
+
+      expect(outcome.result.verdict, Verdict.pass);
+      expect(outcome.result.gate?.conditions, conditions);
+      expect(outcome.result.gate?.coverage, isNull);
+    });
+
+    test('are not listed under a configuration in error, where nothing is '
+        'judged, and neither is the coverage', () {
+      final outcome = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+          configurationErrors: [configurationError],
+          conditions: [failed],
+          coverage: coverage,
+        ).input,
+      );
+
+      expect(outcome.result.failedBecause, [FailureReason.configurationError]);
+      expect(outcome.result.gate?.conditions, isEmpty);
+      expect(outcome.result.gate?.coverage, isNull);
     });
   });
 }

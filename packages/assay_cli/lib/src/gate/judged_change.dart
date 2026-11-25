@@ -3,6 +3,7 @@ import 'package:assay_cli/src/changes/configuration_changes.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/consulted_baseline.dart';
+import 'package:assay_cli/src/gate/coverage_of_run.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
 
@@ -20,6 +21,7 @@ final class JudgedChange {
     required this.newSuppressions,
     required this.newCoverageIgnores,
     required this.consulted,
+    required this.coverageOfRun,
   });
 
   /// The configuration the change was judged under.
@@ -58,6 +60,11 @@ final class JudgedChange {
   /// What the run made of the baseline, or `null` when it consulted none.
   final ConsultedBaseline? consulted;
 
+  /// The line coverage of the change by the coverage report the gate was
+  /// given, none where it was given none and under a configuration in
+  /// error, and what became of the gate conditions.
+  final CoverageOfRun coverageOfRun;
+
   /// The paths of the change, or `null` where they have to be asked for
   /// again. Under a configuration in error the changed files were not
   /// asked for. So they have to be when this run removed entries from the
@@ -73,8 +80,9 @@ final class JudgedChange {
   /// them are judged, that it is not known what the change added to the
   /// baseline, where it is not, that it is not known what the change did to
   /// the configuration, where the root options file could not be read
-  /// before it, and what kept the cross-file checks from running, where
-  /// the change holds a file, or from running whole.
+  /// before it, what kept the cross-file checks from running, where the
+  /// change holds a file, or from running whole, and what the coverage
+  /// report leaves aside, where the gate was given one.
   List<String> notesOf(AssayResult result) {
     final consulted = this.consulted;
     final changes = this.changes;
@@ -89,6 +97,7 @@ final class JudgedChange {
           [...changes.changed, ...changes.deleted].isNotEmpty)
         _nothingForTheCrossFileChecks,
       ...?engines.wholeProject?.notes,
+      ...coverageOfRun.notes,
     ];
   }
 

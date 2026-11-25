@@ -4,14 +4,18 @@ library;
 
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
+import 'package:assay_cli/src/reporters/json_coverage.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 
 /// The fields of [gate], what only the gate knows of a result: the full
 /// report, the change it judged, the new suppressions, the new
-/// coverage-ignore comments and the growth of the baseline in detail, what became of the cross-file pass,
-/// and what the person is told of the run.
+/// coverage-ignore comments, what became of the gate conditions, the line
+/// coverage where the gate was given a coverage report, the growth of the
+/// baseline in detail, what became of the cross-file pass, and what the
+/// person is told of the run.
 ///
 /// Each is what a caller needs to say what the gate found without reading
 /// anything else: to compose its own message, and to tell one state of a
@@ -30,25 +34,37 @@ Map<String, Object?> gateFieldsOf(GateDetails gate) {
     'newCoverageIgnores': [
       for (final added in gate.newCoverageIgnores) _newCoverageIgnore(added),
     ],
-    'baselineGrowth': {
-      'entries': [
-        for (final entry in gate.baselineGrowth)
-          {
-            'fingerprint': entry.fingerprint.published,
-            'rule': entry.rule,
-            'file': entry.file,
-            'addedIn': entry.addedIn,
-          },
-      ],
-      'records': [
-        for (final record in gate.growthRecords) growthRecordJson(record),
-      ],
-    },
+    'conditions': [
+      for (final condition in gate.conditions) _condition(condition),
+    ],
+    if (gate.coverage case final coverage?)
+      'coverage': coverageJson(
+        coverage.project,
+        newLines: coverage.newLinesByFile,
+      ),
+    'baselineGrowth': _baselineGrowth(gate),
     'crossFilePass': run.crossFilePass.key,
     'notes': run.notes,
     'warnings': run.warnings,
   };
 }
+
+/// The entries the change added to the baseline, with the growth records
+/// they belong to.
+Map<String, Object?> _baselineGrowth(GateDetails gate) => {
+  'entries': [
+    for (final entry in gate.baselineGrowth)
+      {
+        'fingerprint': entry.fingerprint.published,
+        'rule': entry.rule,
+        'file': entry.file,
+        'addedIn': entry.addedIn,
+      },
+  ],
+  'records': [
+    for (final record in gate.growthRecords) growthRecordJson(record),
+  ],
+};
 
 Map<String, Object?> _change(ChangeRecord change) => {
   'from': change.from,
@@ -80,6 +96,15 @@ Map<String, Object?> _newCoverageIgnore(NewCoverageIgnore added) => {
   // The word after `coverage:ignore-` in the comment.
   'kind': added.ignore.kind.name,
   'identity': added.identity,
+};
+
+Map<String, Object?> _condition(ConditionOutcome condition) => {
+  'metric': condition.metric,
+  'on': condition.on.key,
+  'least': condition.least,
+  'value': condition.value,
+  'status': condition.status.key,
+  'why': condition.why,
 };
 
 /// The name of [scope] in the result schema.

@@ -2,11 +2,16 @@ import 'dart:convert';
 
 import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/changes/new_lines.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
+import 'package:assay_cli/src/coverage/gate_coverage.dart';
+import 'package:assay_cli/src/coverage/project_coverage.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:test/test.dart';
 
 import '../support/console_text.dart';
 import '../support/gate_inputs.dart';
+import '../support/metric_reports.dart';
 import '../support/violations.dart';
 
 /// The console report of [input] as the gate decides it, in the plain form.
@@ -651,6 +656,149 @@ ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
   Files that no change touched are judged only here, in the project judgement:
   the gate on a change judges the changed files.
 '''),
+      );
+    });
+  });
+
+  group('the console report of the gate conditions', () {
+    // 72 of 100 lines ran, 10 of the 16 of lib/a.dart, all new.
+    final coverage = GateCoverage(
+      ProjectCoverage(
+        report: 'coverage/lcov.info',
+        files: [
+          fileCoverage('lib/a.dart', coverable: 16, covered: 10),
+          fileCoverage('lib/b.dart', coverable: 84, covered: 62),
+        ],
+        leftOut: 0,
+        outsideProject: 0,
+      ),
+      newLines: const {'lib/a.dart': AllLinesNew()},
+    );
+    final failedOnNewLines = conditionOn(
+      ConditionTarget.newLines,
+      status: ConditionStatus.failed,
+      lines: (10, 16),
+    );
+    final passedOverall = conditionOn(
+      ConditionTarget.overall,
+      least: 70,
+      lines: (72, 100),
+    );
+
+    test('lists each condition with the share, the threshold and the '
+        'status, then the line coverage, and says how far to raise the '
+        'coverage of the new lines', () {
+      final text = _reportOf(
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+          conditions: [failedOnNewLines, passedOverall],
+          coverage: coverage,
+        ).input,
+      );
+
+      expect(text, '''
+assay gate * core * 1 rule * 1 changed file
+
+Gate conditions  [1 failed * 1 passed]
+  coverage on the new lines  62.5%  least 80%  failed
+  coverage overall           72.0%  least 70%  passed
+  Line coverage: 72 of 100 coverable lines ran (72.0%), 10 of 16 new ones
+    (62.5%), by the report coverage/lcov.info
+
+x FAIL  0 blocking * 0 advisory * 0 of 1 file
+  Next: raise the coverage of the new lines to 80% (3 more lines covered), then
+        run `assay gate --scope changed --coverage coverage/lcov.info` again.
+''');
+    });
+
+    test('says why a condition was not judged below it, and has no line of '
+        'coverage without a report', () {
+      final text = _reportOf(
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+          conditions: [
+            notJudgedOn(
+              ConditionTarget.newLines,
+              'no coverage report was given (`--coverage`)',
+            ),
+          ],
+        ).input,
+      );
+
+      expect(
+        text,
+        contains('''
+Gate conditions  [1 not judged]
+  coverage on the new lines  -  least 80%  not judged
+    no coverage report was given (`--coverage`)
+
+ok PASS  0 blocking * 0 advisory * 0 of 1 file
+'''),
+      );
+    });
+
+    test('says that no condition is written where the gate was given a '
+        'report and the configuration writes none', () {
+      final text = _reportOf(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+          coverage: GateCoverage(coverage.project),
+        ).input,
+      );
+
+      expect(
+        text,
+        contains('''
+Gate conditions  [none]
+  No condition is written under `assay.gate.coverage`.
+  Line coverage: 72 of 100 coverable lines ran (72.0%), by the report
+    coverage/lcov.info
+'''),
+      );
+    });
+
+    test('says how far to raise the coverage of the project, and by one '
+        'line, after the other steps', () {
+      final text = _reportOf(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+          violations: [violationIn('lib/a.dart')],
+          conditions: [
+            conditionOn(
+              ConditionTarget.overall,
+              least: 72.5,
+              status: ConditionStatus.failed,
+              lines: (72, 100),
+            ),
+          ],
+          coverage: GateCoverage(coverage.project),
+        ).input,
+      );
+
+      expect(
+        text,
+        contains(
+          '  Next: fix the blocking violations and raise the coverage of the '
+          'project to\n'
+          '        72.5% (1 more line covered), then run\n'
+          '        `assay gate --coverage coverage/lcov.info` again.\n',
+        ),
+      );
+    });
+
+    test('has no block where there is no condition and no report', () {
+      expect(
+        _reportOf(
+          InputParts(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+          ).input,
+        ),
+        isNot(contains('Gate conditions')),
       );
     });
   });

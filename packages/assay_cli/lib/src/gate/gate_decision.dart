@@ -2,6 +2,7 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
@@ -47,8 +48,13 @@ final class GateOutcome {
 /// violation that the baseline does not know, on a file that does not
 /// compile and on a configuration error.
 ///
+/// In either it fails on a gate condition that failed. Under a
+/// configuration in error, where nothing is judged, it lists no condition
+/// and no coverage.
+///
 /// Advisory violations, new suppressions, new coverage-ignore comments,
-/// configuration changes and whole-project results never fail it.
+/// configuration changes, whole-project results and conditions that were
+/// not judged never fail it.
 GateOutcome decideGate(GateInput input) {
   final judged = _Judged.of(input);
   final parts = _partsOf(input, judged);
@@ -82,6 +88,8 @@ GateOutcome decideGate(GateInput input) {
             : const [],
         configurationChanges: input.configurationChanges,
         reportPath: input.reportPath,
+        conditions: parts.conditions,
+        coverage: parts.configurationErrors.isEmpty ? input.coverage : null,
         standing: input.scope == ResultScope.changed ? input.standing : null,
       ),
     ),
@@ -89,8 +97,9 @@ GateOutcome decideGate(GateInput input) {
 }
 
 /// What the gate decides for [input], whose analysis [judged] holds tidied:
-/// the ways in which the gate fails, the configuration errors, the
-/// violations the baseline knows and how the baseline grew.
+/// the ways in which the gate fails, the configuration errors, the gate
+/// conditions it lists, the violations the baseline knows and how the
+/// baseline grew.
 _Decided _partsOf(GateInput input, _Judged judged) {
   final baseline = input.baseline;
   final configurationErrors = [
@@ -103,12 +112,20 @@ _Decided _partsOf(GateInput input, _Judged judged) {
       if (baseline?.known.contains(violation.fingerprint) ?? false)
         violation.fingerprint,
   };
+  final conditions = configurationErrors.isEmpty
+      ? input.conditions
+      : const <ConditionOutcome>[];
   return (
     failedBecause: [
       ..._failuresOf(input, judged, inBaseline),
       if (configurationErrors.isNotEmpty) FailureReason.configurationError,
+      if (conditions.any(
+        (condition) => condition.status == ConditionStatus.failed,
+      ))
+        FailureReason.gateCondition,
     ],
     configurationErrors: configurationErrors,
+    conditions: conditions,
     inBaseline: inBaseline,
     baselineGrowth: growth,
     growthRecords: baseline?.growthRecords ?? const <BaselineGrowthRecord>[],
@@ -119,6 +136,7 @@ _Decided _partsOf(GateInput input, _Judged judged) {
 typedef _Decided = ({
   List<FailureReason> failedBecause,
   List<ResultConfigurationError> configurationErrors,
+  List<ConditionOutcome> conditions,
   Set<Fingerprint> inBaseline,
   List<BaselineGrowthEntry> baselineGrowth,
   List<BaselineGrowthRecord> growthRecords,

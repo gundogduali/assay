@@ -110,7 +110,7 @@ option and the directory `packages/assay_cli` of the checkout.
 | Command | What it does |
 |---|---|
 | `check [paths…]` | Judges the project, or the given paths, with assay's rules. `--no-baseline` shows every violation. |
-| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files. |
+| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files; `--coverage <lcov file>` judges the gate conditions on coverage. |
 | `mark --out <file>` | Writes the state of the project now to a file, for a later `gate --since`; `--cross-file` keeps the cross-file results that stand. |
 | `init` | Adopts a preset (`--preset`). |
 | `baseline status`, `baseline update` | Show and maintain the record of the violations a project already had; `baseline update --add` records every violation that is not in it. |
@@ -135,7 +135,9 @@ assay's rules, the SDK lints and the compiler. It fails on a blocking
 violation in a changed file, on a changed file that does not compile, on
 entries the change added to the baseline, and on a configuration error;
 advisory violations, new suppressions, new coverage-ignore comments and
-configuration changes are reported and fail nothing. What the change is:
+configuration changes are reported and fail nothing; with `--coverage` it
+fails on a gate condition on coverage as well (see below). What the change
+is:
 
 ```sh
 assay gate --scope changed                          # what differs from the commit checked out
@@ -184,6 +186,28 @@ commits `assay_baseline.json`:
 ```sh
 assay baseline update --add
 ```
+
+A project can make the gate fail on its line coverage, by conditions under
+`assay.gate.coverage`: `min_overall: 70` asks that 70% of all coverable lines
+under `lib/` ran, `min_on_new_lines: 80` that 80% of the new coverable lines
+of a change did, and a change of fewer new coverable lines than
+`small_change` (20 unless written) is too small to be judged on them. No
+preset writes one. The gate judges them only by a coverage report that the
+project's tests wrote and that it is given; assay runs no test:
+
+```sh
+flutter test --coverage                     # writes coverage/lcov.info
+assay gate --coverage=coverage/lcov.info    # the whole project: min_overall
+BASE=$(git merge-base HEAD origin/main)     # where the branch left main
+assay gate --scope changed --base="$BASE" --coverage=coverage/lcov.info
+```
+
+A failed condition fails the gate. One that cannot be judged fails nothing
+and says why: a report older than a file it counts, a small change, and for
+the new lines the project judgement, which judges no change. Without
+`--coverage` every condition is listed as not judged, so the gate at the end
+of an agent's turn never fails on coverage. A file under `lib/` that no test
+loaded counts as not run.
 
 ## Suppressions
 

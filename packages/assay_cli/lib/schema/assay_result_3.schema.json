@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "assay.result/3",
-  "description": "What one judgement of assay found: the result that the JSON reporter writes. Schema version 3 is version 2 with one more way in which a judgement fails, `gate_condition`, and with every field that only a result of the gate has, the new coverage-ignore comments among them, required in every result of the gate. Within schema version 3 a field may be added, so a reader accepts fields it does not know. Removing a field, or changing what a field means, takes a new schema version.",
+  "description": "What one judgement of assay found: the result that the JSON reporter writes. Schema version 3 is version 2 with one more way in which a judgement fails, `gate_condition`, and with every field that only a result of the gate has, the new coverage-ignore comments and the gate conditions among them, required in every result of the gate. Within schema version 3 a field may be added, so a reader accepts fields it does not know. Removing a field, or changing what a field means, takes a new schema version.",
   "type": "object",
   "required": [
     "schema",
@@ -29,6 +29,7 @@
       "change",
       "newSuppressions",
       "newCoverageIgnores",
+      "conditions",
       "baselineGrowth",
       "crossFilePass",
       "notes",
@@ -451,6 +452,48 @@
         }
       }
     },
+    "conditions": {
+      "description": "Present in a result of the gate: what became of each gate condition the configuration writes under `assay.gate`, in the order of the conditions; empty where it writes none, and under a configuration error. A condition is judged only where the gate was given a coverage report (`--coverage`); a failed one fails the judgement with `gate_condition`, one that was not judged fails nothing.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["metric", "on", "least", "value", "status", "why"],
+        "properties": {
+          "metric": {
+            "description": "What the condition measures: `coverage`, the line coverage. A later version of assay may add a metric within this schema version, so a reader accepts one it does not know.",
+            "type": "string"
+          },
+          "on": {
+            "description": "What the condition counts: the new lines of the change, which only the judgement of the changed files judges, or every line measured.",
+            "enum": ["new_lines", "overall"]
+          },
+          "least": {
+            "description": "The threshold: the least share, in percent, that the measure must reach, as the configuration writes it.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "value": {
+            "description": "The share measured, in percent rounded to one decimal, for showing: the status compares the counts. Null where nothing could be counted or no counted line is coverable.",
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "status": {
+            "description": "Whether the measure reaches the threshold, or why the condition was not judged.",
+            "enum": ["passed", "failed", "not_judged"]
+          },
+          "why": {
+            "description": "Why the condition was not judged, in a phrase: no coverage report was given, the report is older than a file it counts, too few new coverable lines, no coverable line, or no change in the project judgement. Null for one that was judged.",
+            "type": ["string", "null"]
+          }
+        }
+      }
+    },
+    "coverage": {
+      "description": "Present in a result of the gate that was given a coverage report (`--coverage`): the line coverage of the files measured, and on a change of their new lines.",
+      "$ref": "#/$defs/coverage"
+    },
     "baselineGrowth": {
       "description": "Present in a result of the gate: the entries that are in the baseline now and were not before the change under judgement, which fail the judgement of the changed files; in the project judgement those added since the commit before the one that is checked out, which fail nothing. With the growth records they belong to.",
       "type": "object",
@@ -756,6 +799,16 @@
               "stale": {
                 "description": "Whether the report is older than the file: the file was modified after the report was written, or the report counts a line past its end.",
                 "type": "boolean"
+              },
+              "newCoverableLines": {
+                "description": "Present for a changed file in a result of the gate on a change: its coverable lines that are new, which its before-state does not hold.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "newCoveredLines": {
+                "description": "Present for a changed file in a result of the gate on a change: its new coverable lines that ran.",
+                "type": "integer",
+                "minimum": 0
               }
             }
           }
@@ -769,6 +822,21 @@
             "coveredLines": {"type": "integer", "minimum": 0},
             "percent": {
               "description": "The share of the coverable lines that ran, in percent rounded to one decimal; null where no line is coverable.",
+              "type": ["number", "null"],
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        "newLines": {
+          "description": "Present in a result of the gate on a change: the new coverable lines of the changed files measured, and how many of them ran.",
+          "type": "object",
+          "required": ["coverableLines", "coveredLines", "percent"],
+          "properties": {
+            "coverableLines": {"type": "integer", "minimum": 0},
+            "coveredLines": {"type": "integer", "minimum": 0},
+            "percent": {
+              "description": "The share of the new coverable lines that ran, in percent rounded to one decimal; null where none is coverable.",
               "type": ["number", "null"],
               "minimum": 0,
               "maximum": 100

@@ -311,6 +311,19 @@ final class GitChangedFiles implements ChangedFilesSource {
   BeforeState beforeStateOf(String file) =>
       _atTheBase.textOf(pathInsideProject(file)) ?? const NoBeforeState();
 
+  /// What each file at [files] held at the change base, and none for a
+  /// file that did not exist there: read for every hundred files at once.
+  @override
+  Map<String, BeforeState> beforeStatesOf(List<String> files) {
+    final texts = _atTheBase.textsOf([
+      for (final file in files) pathInsideProject(file),
+    ]);
+    return {
+      for (final file in files)
+        file: texts[pathInsideProject(file)] ?? const NoBeforeState(),
+    };
+  }
+
   /// What the change base holds, at a path relative to the project root.
   late final GitBaseFiles _atTheBase = GitBaseFiles(_git, base);
 

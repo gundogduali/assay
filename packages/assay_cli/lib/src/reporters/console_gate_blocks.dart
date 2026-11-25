@@ -1,6 +1,7 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/baseline/baseline.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
+import 'package:assay_cli/src/reporters/console_conditions.dart';
 import 'package:assay_cli/src/reporters/console_rows.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
@@ -12,9 +13,10 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// The blocks and the lines of the console report that only a result of
 /// the gate has, or a result judged against a baseline: the baseline of
 /// the project judgement, what the change added to the baseline, the new
-/// suppressions, the new coverage-ignore comments and the configuration
-/// changes, and below the verdict what to do next, what the run removed
-/// from the baseline and the closing line of the project judgement.
+/// suppressions, the new coverage-ignore comments, the configuration
+/// changes and the gate conditions, and below the verdict what to do next,
+/// what the run removed from the baseline and the closing line of the
+/// project judgement.
 final class ConsoleGateBlocks {
   /// Creates the blocks, drawn in [style].
   const ConsoleGateBlocks(this.style);
@@ -25,8 +27,9 @@ final class ConsoleGateBlocks {
   /// The blocks of [result] that only a result of the gate has, above the
   /// verdict, in this order: the baseline of the project judgement, the
   /// entries added to the baseline, the new suppressions, the new
-  /// coverage-ignore comments and the configuration changes. None for any
-  /// other result, and none that would be empty.
+  /// coverage-ignore comments, the configuration changes and the gate
+  /// conditions with the line coverage. None for any other result, and
+  /// none that would be empty.
   List<String> blocksOf(AssayResult result) => switch (result.gate) {
     null => const [],
     final gate => [
@@ -35,6 +38,7 @@ final class ConsoleGateBlocks {
       ?newSuppressions(gate),
       ?newCoverageIgnores(gate),
       ?configurationChanges(gate),
+      ?ConditionsBlock(style, gate).block(),
     ],
   };
 
@@ -166,12 +170,14 @@ final class ConsoleGateBlocks {
             'pub get` (the package `${Preset.package}`, which holds the '
             'presets, cannot be resolved)',
       true => 'correct the configuration errors',
-      false => _steps(reasons).join(' and '),
+      false => _steps(result).join(' and '),
     };
+    final report = result.gate?.coverage?.project.report;
     final command = [
       'assay ${result.command}',
       if (result.scope == ResultScope.changed) '--scope changed',
       ...?result.gate?.run.sinceOptions.map(_asWord),
+      if (report != null) '--coverage ${_asWord(report)}',
     ].join(' ');
     return style.wrapped(
       '$what, then run `$command` again.',
@@ -179,10 +185,15 @@ final class ConsoleGateBlocks {
     );
   }
 
-  /// What is to be done about [reasons], the ways in which a judgement
-  /// fails under a configuration that is not in error, in the order it is
-  /// done in.
-  static List<String> _steps(List<FailureReason> reasons) {
+  /// What is to be done about the ways in which [result] fails under a
+  /// configuration that is not in error, in the order it is done in. A
+  /// failed gate condition says how far to raise what it measures.
+  static List<String> _steps(AssayResult result) {
+    final reasons = result.failedBecause;
+    final conditionSteps = switch (result.gate) {
+      final gate? => ConditionsBlock.stepsOf(gate),
+      null => const <String>[],
+    };
     final toFix = [
       if (reasons.contains(FailureReason.compileError)) 'the compile errors',
       if (reasons.contains(FailureReason.blockingViolation))
@@ -193,7 +204,9 @@ final class ConsoleGateBlocks {
       if (reasons.contains(FailureReason.baselineGrowth))
         'remove the entries added to the baseline',
       if (reasons.contains(FailureReason.gateCondition))
-        'meet the gate conditions',
+        ...conditionSteps.isEmpty
+            ? const ['meet the gate conditions']
+            : conditionSteps,
     ];
   }
 

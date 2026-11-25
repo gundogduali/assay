@@ -7,24 +7,39 @@ import 'package:assay_cli/src/coverage/project_coverage.dart';
 /// counts of the files measured that the report does not list and of the
 /// files it lists that are not measured.
 ///
+/// With [newLines], the new coverable lines of each changed file measured
+/// and how many of them ran, by the file's path, as the gate on a change
+/// counts them: each of those files holds its new counts as well, and the
+/// sum of them stands after the total.
+///
 /// A count is a number of lines; the share in percent, rounded to one
 /// decimal, is for showing, and `null` where no line is coverable.
-Map<String, Object?> coverageJson(ProjectCoverage coverage) => {
+Map<String, Object?> coverageJson(
+  ProjectCoverage coverage, {
+  Map<String, CoverageCount>? newLines,
+}) => {
   'report': coverage.report,
-  'files': [for (final file in coverage.files) _file(file)],
+  'files': [
+    for (final file in coverage.files) _file(file, newLines?[file.path]),
+  ],
   'total': _count(coverage.total),
+  if (newLines != null) 'newLines': _count(CoverageCount.sum(newLines.values)),
   'notInReport': coverage.notInReport,
   'leftOut': coverage.leftOut,
   'outsideProject': coverage.outsideProject,
 };
 
-Map<String, Object?> _file(FileCoverage file) => {
+Map<String, Object?> _file(FileCoverage file, CoverageCount? newLines) => {
   'path': file.path,
   'coverableLines': file.coverable.length,
   'coveredLines': file.covered.length,
   'ignoredLines': file.ignored.length,
   'inReport': file.inReport,
   'stale': file.stale,
+  if (newLines != null) ...{
+    'newCoverableLines': newLines.coverable,
+    'newCoveredLines': newLines.covered,
+  },
 };
 
 Map<String, Object?> _count(CoverageCount count) => {

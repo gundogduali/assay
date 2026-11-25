@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/changes/new_lines.dart';
+import 'package:assay_cli/src/coverage/gate_coverage.dart';
+import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:test/test.dart';
 
 import '../support/gate_inputs.dart';
@@ -201,6 +204,7 @@ const _requiredOfAResultOfTheGate = [
   'change',
   'newSuppressions',
   'newCoverageIgnores',
+  'conditions',
   'baselineGrowth',
   'crossFilePass',
   'notes',
@@ -234,6 +238,35 @@ const Map<String, String> _gateFields = {
   'newCoverageIgnores[].column': 'integer >= 1',
   'newCoverageIgnores[].kind': 'line | start | end | file',
   'newCoverageIgnores[].identity': 'string',
+  'conditions': 'optional array',
+  'conditions[].metric': 'string',
+  'conditions[].on': 'new_lines | overall',
+  'conditions[].least': 'number >= 0 <= 100',
+  'conditions[].value': 'number | null >= 0 <= 100',
+  'conditions[].status': 'passed | failed | not_judged',
+  'conditions[].why': 'string | null',
+  'coverage': 'optional object',
+  'coverage.report': 'string',
+  'coverage.files': 'array',
+  'coverage.files[].path': 'string',
+  'coverage.files[].coverableLines': 'integer >= 0',
+  'coverage.files[].coveredLines': 'integer >= 0',
+  'coverage.files[].ignoredLines': 'integer >= 0',
+  'coverage.files[].inReport': 'boolean',
+  'coverage.files[].stale': 'boolean',
+  'coverage.files[].newCoverableLines': 'optional integer >= 0',
+  'coverage.files[].newCoveredLines': 'optional integer >= 0',
+  'coverage.total': 'object',
+  'coverage.total.coverableLines': 'integer >= 0',
+  'coverage.total.coveredLines': 'integer >= 0',
+  'coverage.total.percent': 'number | null >= 0 <= 100',
+  'coverage.newLines': 'optional object',
+  'coverage.newLines.coverableLines': 'integer >= 0',
+  'coverage.newLines.coveredLines': 'integer >= 0',
+  'coverage.newLines.percent': 'number | null >= 0 <= 100',
+  'coverage.notInReport': 'integer >= 0',
+  'coverage.leftOut': 'integer >= 0',
+  'coverage.outsideProject': 'integer >= 0',
   'baselineGrowth': 'optional object',
   'baselineGrowth.entries': 'array',
   'baselineGrowth.entries[].fingerprint': r'string ~ ^[0-9a-f]{64}$',
@@ -639,9 +672,11 @@ void main() {
 }
 
 /// A result of the gate that fails, with a new suppression, a new
-/// coverage-ignore comment, an entry added to the baseline and a result of
-/// a cross-file check, whose run says of
-/// itself what a run can: the change, the pass, a note and a warning.
+/// coverage-ignore comment, an entry added to the baseline, a result of a
+/// cross-file check, a failed condition on the new lines, of a threshold
+/// that is no whole number, one that was not judged, and the coverage of
+/// its new lines, whose run says of itself what a run can: the change, the
+/// pass, a note and a warning.
 AssayResult _gateWithRun() {
   final decided = decideGate(
     InputParts(
@@ -653,6 +688,26 @@ AssayResult _gateWithRun() {
       newCoverageIgnores: [newCoverageIgnoreIn('lib/a.dart')],
       wholeProject: WholeProjectResults(
         violations: [crossFileIn('lib/untouched.dart')],
+      ),
+      conditions: [
+        conditionOn(
+          ConditionTarget.newLines,
+          least: 72.5,
+          status: ConditionStatus.failed,
+          lines: (10, 16),
+        ),
+        notJudgedOn(
+          ConditionTarget.overall,
+          'the coverage report is older than lib/cart.dart',
+          least: 70,
+        ),
+      ],
+      coverage: GateCoverage(
+        cartCoverage(),
+        newLines: {
+          'lib/broken.dart': const AllLinesNew(),
+          'lib/cart.dart': SomeLinesNew(const [1, 2, 3]),
+        },
       ),
     ).input,
   ).result;

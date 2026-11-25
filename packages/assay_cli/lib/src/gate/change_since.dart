@@ -363,6 +363,10 @@ final class _MarkedChangedFiles implements ChangedFilesSource {
   @override
   BeforeState beforeStateOf(String file) => _git.beforeStateOf(file);
 
+  @override
+  Map<String, BeforeState> beforeStatesOf(List<String> files) =>
+      _git.beforeStatesOf(files);
+
   /// The baseline as the mark holds it.
   @override
   BeforeState baselineBefore() => _mark.baseline.before;
