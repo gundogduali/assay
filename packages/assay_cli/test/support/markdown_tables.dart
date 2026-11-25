@@ -64,12 +64,14 @@ List<String> cellsOf(String row) {
 const _markup = r'\`*_[<&~$|@#';
 
 /// The character reference of the zero-width space, which keeps an `@` and
-/// a `#` before it from starting a mention or a reference.
+/// a `#` before it from starting a mention or a reference, and a reference
+/// to an issue of another form from being one.
 const _zeroWidthSpace = '&#8203;';
 
 /// The text GitHub shows of [text], a cell or a line that a reporter wrote
 /// as plain text: each backslash escape as the character it escapes, and
-/// the reference of the zero-width space after an `@` or a `#` as nothing.
+/// the reference of the zero-width space as nothing, after an `@` or a `#`
+/// and wherever else it stands.
 ///
 /// Fails the test where [text] holds markup: a character of [_markup] that
 /// nothing escapes. An underscore between two letters or digits is none,
@@ -84,6 +86,8 @@ String shownText(String text) {
         text.startsWith(_zeroWidthSpace, index + 1)) {
       shown.write(character);
       index += _zeroWidthSpace.length;
+    } else if (text.startsWith(_zeroWidthSpace, index)) {
+      index += _zeroWidthSpace.length - 1;
     } else if (character == '_' && _isInsideAWord(text, index)) {
       shown.write(character);
     } else if (_markup.contains(character)) {

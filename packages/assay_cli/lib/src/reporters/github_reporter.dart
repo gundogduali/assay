@@ -9,16 +9,19 @@ import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 
 /// The GitHub reporter: a result as workflow commands, which GitHub turns
 /// into annotations on a pull request when a step of a workflow prints
 /// them to its standard output.
 ///
 /// It writes one workflow command on one line for each configuration
-/// error, each gate condition that failed, each compile error and each
-/// violation of the result, and closes with one line that is no command:
-/// the verdict and the totals, as the console reporter words them, and the
-/// number of the gate conditions that failed, where one did.
+/// error, each gate condition that failed, the growth of the baseline,
+/// each compile error and each violation of the result, and closes with
+/// one line that is no command: the verdict and the totals, as the console
+/// reporter words them, the number of the gate conditions that failed,
+/// where one did, and the number of the entries added to the baseline,
+/// where any were.
 ///
 /// - A configuration error is an `error` on its options file, with the
 ///   title `configuration error`.
@@ -27,6 +30,10 @@ import 'package:assay_cli/src/result/result_violation.dart';
 ///   what it measures. GitHub shows such an annotation on the run of the
 ///   workflow. A condition that passed or was not judged fails nothing, and
 ///   is not written.
+/// - Entries added to the baseline fail the gate, and are one `error` of no
+///   file, with the title `baseline growth`: how many there are and what to
+///   do about them. Each entry is in the console report and the full
+///   report.
 /// - A compile error is an `error` at its file, line and column, with its
 ///   code as the title. On a change the gate does not fail by a file that
 ///   is not a changed file: a compile error in such a file is a `notice`,
@@ -48,14 +55,14 @@ import 'package:assay_cli/src/result/result_violation.dart';
 /// An `error` is therefore what makes a judgement fail, and nothing else.
 /// The platform shows a limited number of annotations, so that comes
 /// first: the configuration errors, the gate conditions that failed, the
-/// compile errors that fail the judgement and the violations of blocking
-/// rules, then the compile errors that do not fail it, and then the
-/// violations of advisory rules. The format has no place for what the
-/// baseline says of a violation, so every violation is written, one the
-/// baseline knows after the others of its tier. A violation that a
-/// suppression hides is left out, and so is what only the gate finds
-/// besides: a new suppression, a configuration change and the growth of
-/// the baseline.
+/// growth of the baseline, the compile errors that fail the judgement and
+/// the violations of blocking rules, then the compile errors that do not
+/// fail it, and then the violations of advisory rules. The format has no
+/// place for what the baseline says of a violation, so every violation is
+/// written, one the baseline knows after the others of its tier. A
+/// violation that a suppression hides is left out, and so is what only the
+/// gate finds besides that fails nothing: a new suppression, a new
+/// coverage-ignore comment and a configuration change.
 ///
 /// A path is the one of the result: relative to the project root, with
 /// forward slashes. Every text is escaped as a workflow command requires,
@@ -78,6 +85,9 @@ final class GithubReporter implements Reporter {
 
   /// The title of the annotation of a gate condition that failed.
   static const gateConditionTitle = 'gate condition';
+
+  /// The title of the annotation of the entries added to the baseline.
+  static const baselineGrowthTitle = 'baseline growth';
 
   /// The command of what makes a judgement fail.
   static const _error = 'error';
@@ -105,6 +115,16 @@ final class GithubReporter implements Reporter {
           title: gateConditionTitle,
           text: _conditionText(condition),
         ).command,
+      if (_grownBy(result) case final added when added > 0)
+        _Annotation(
+          _error,
+          title: baselineGrowthTitle,
+          text:
+              '${added == 1 ? '1 entry was' : '$added entries were'} added '
+              'to the baseline: remove ${added == 1 ? 'it' : 'them'}, and fix '
+              'the violation${added == 1 ? ' it stands' : 's they stand'} '
+              'for.',
+        ).command,
       ..._compileErrors(result, failing: true),
       ..._violations(result, Tier.blocking, known: false),
       ..._compileErrors(result, failing: false),
@@ -121,11 +141,21 @@ final class GithubReporter implements Reporter {
   /// conditions failed, where one did, so that it counts every `error`.
   static String _closing(AssayResult result) {
     final failed = _failedConditions(result).length;
+    final added = _grownBy(result);
     return [
       const ConsoleReporter().verdict(result),
       if (failed > 0) ConsoleStyle.count(failed, 'failed gate condition'),
+      if (added > 0)
+        '${added == 1 ? '1 entry' : '$added entries'} added to the baseline',
     ].join(ConsoleStyle.plain.separator);
   }
+
+  /// How many entries were added to the baseline, which fail the gate of
+  /// [result]: none for a result of another command.
+  static int _grownBy(AssayResult result) =>
+      result.failedBecause.contains(FailureReason.baselineGrowth)
+      ? result.gate?.baselineGrowth.length ?? 0
+      : 0;
 
   /// The gate conditions of [result] that failed, in their order.
   static List<ConditionOutcome> _failedConditions(AssayResult result) => [

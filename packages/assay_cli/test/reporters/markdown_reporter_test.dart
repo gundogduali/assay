@@ -483,7 +483,8 @@ Line coverage: 30 of 44 coverable lines ran (68.1%), by the report coverage/lcov
 
   group('a text of a project in the Markdown report', () {
     const hostile =
-        r'a|b\|c`d<b>e</b>*f*_g_[h](i)~j~$k$ @someone #12 l_m &amp; ';
+        r'a|b\|c`d<b>e</b>*f*_g_[h](i)~j~$k$ @someone #12 l_m &amp; GH-34 '
+        'gh-5 https://github.com/o/r/issues/6 www.github.com/o/r/pull/7 ';
     const everywhere = '$hostile\x1B[2J\nend';
 
     AssayResult hostileResult() {
@@ -548,6 +549,9 @@ Line coverage: 30 of 44 coverable lines ran (68.1%), by the report coverage/lcov
       expect(shownText(note.substring(2)), seen);
       expect(text, isNot(contains('@someone')));
       expect(text, isNot(contains('#12')));
+      expect(text, isNot(contains(RegExp('gh-[0-9]', caseSensitive: false))));
+      expect(text, isNot(contains('://github.com/o/r/issues/6')));
+      expect(text, isNot(contains('www.github.com/o/r/pull/7')));
       expect(text, isNot(contains(RegExp(r'(?<!\\)<'))));
     });
 

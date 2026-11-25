@@ -329,6 +329,27 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
       ]);
     });
 
+    test('writes an error of no file where the baseline grew, also where '
+        'nothing else fails the gate, and counts the entries in the closing '
+        'line', () {
+      final result = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart')],
+          changedFiles: ['lib/a.dart'],
+          baseline: baselineWith(added: 2),
+        ).input,
+      ).result;
+
+      expect(result.failedBecause, [FailureReason.baselineGrowth]);
+      expect(_lines(result), [
+        '::error title=baseline growth::2 '
+            'entries were added to the baseline: remove them, and fix the '
+            'violations they stand for.',
+        'x FAIL  0 blocking * 0 advisory * 0 of 1 file * 2 entries added to '
+            'the baseline',
+      ]);
+    });
+
     test('writes nothing for a gate condition that passed or was not '
         'judged', () {
       final lines = _lines(

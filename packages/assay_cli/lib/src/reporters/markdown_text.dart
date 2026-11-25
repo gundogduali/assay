@@ -6,9 +6,11 @@
 /// a meaning to many of them: a pipe ends a cell of a table, a backtick
 /// opens code, `<` opens markup, `*`, `_` and `~` emphasis, `[` a link and
 /// `$` mathematics. GitHub besides turns `@name` into a mention, which
-/// notifies the person of that name where the text is a comment, and `#12`
-/// into a reference to an issue. None of them may do so in a report: each
-/// is written so that GitHub shows it as the character it is.
+/// notifies the person of that name where the text is a comment, and `#12`,
+/// `GH-12` and the address of an issue, a pull request or a discussion
+/// into a reference to it, which the item referred to shows. None of them
+/// may do so in a report: each is written so that GitHub shows it as the
+/// character it is, and no address of such an item is a link.
 library;
 
 import 'package:assay_cli/src/printable.dart';
@@ -35,6 +37,17 @@ const _referring = '@#';
 /// The character reference of the zero-width space.
 const _zeroWidthSpace = '&#8203;';
 
+/// The references to an issue that GitHub reads besides `#12`, each up to
+/// the character after which a zero-width space keeps it from being one:
+/// `GH-12`, in letters of either case, to its hyphen; and the address of
+/// an issue, a pull request or a discussion, to the colon after its scheme
+/// or to the `www` it starts with, so that it is no link.
+final RegExp _otherReferences = RegExp(
+  r'\bgh-(?=[0-9])|'
+  r'\b(?:https?:|www)(?=(?://|\.)\S*/(?:issues|pull|discussions)/[0-9])',
+  caseSensitive: false,
+);
+
 /// A letter or a digit of ASCII.
 final RegExp _letterOrDigit = RegExp('[A-Za-z0-9]');
 
@@ -53,16 +66,21 @@ final RegExp _startsABlock = RegExp(r'^(?:[>+=-]|\d+[.)])');
 /// stays as it is: there it neither opens nor closes emphasis.
 String markdownText(String text) {
   final shown = _cut(printable(text));
+  final breaks = {
+    for (final reference in _otherReferences.allMatches(shown))
+      reference.end - 1,
+  };
   final written = StringBuffer();
   for (var index = 0; index < shown.length; index++) {
     final character = shown[index];
     if (_escaped.contains(character) ||
         (character == '_' && !_isInsideAWord(shown, index))) {
       written.write('\\$character');
-    } else if (_referring.contains(character)) {
-      written.write('$character$_zeroWidthSpace');
     } else {
       written.write(character);
+    }
+    if (_referring.contains(character) || breaks.contains(index)) {
+      written.write(_zeroWidthSpace);
     }
   }
   return '$written';
