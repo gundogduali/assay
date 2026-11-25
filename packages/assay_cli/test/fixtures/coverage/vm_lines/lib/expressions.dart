@@ -6,8 +6,10 @@ int documented(int x) {
   return x;
 }
 
+// dart format off
 final named =
     DateTime.now();
+// dart format on
 
 final folded = 1 + 2;
 
@@ -15,10 +17,12 @@ final listed = [1, 2];
 
 final interpolatedTop = 'a${math.pi}';
 
+// dart format off
 int
     splitDeclaration() {
   return 1;
 }
+// dart format on
 
 class Base {
   int value = 1;
@@ -72,12 +76,15 @@ int probes(int? x, bool flag, Base b, List<int> list) {
   void local() {
     print('local');
   }
+
   local();
+  // dart format off
   list.forEach(
     (e) {
       print(e);
     },
   );
+  // dart format on
   try {
     print(1);
   } catch (e) {

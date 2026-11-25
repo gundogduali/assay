@@ -1,7 +1,9 @@
 int a(int x) {
   print(x); // coverage:ignore-line
   print(x); //coverage:ignore-line
+  // dart format off
   print(x); /// coverage:ignore-line
+  // dart format on
   print(x); // coverage:ignore-line because it is a log
   print(x); // coverage:ignore-line, because
   print(x); // coverage: ignore-line

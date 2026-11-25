@@ -6,9 +6,11 @@ const limit = 3;
 final started = DateTime.now();
 var counter = 0;
 late final lazy = compute(2);
+// dart format off
 int untouched = compute(
   4,
 );
+// dart format on
 
 int compute(int x) {
   var y = x * 2;
@@ -25,11 +27,13 @@ int compute(int x) {
 
 int arrow(int x) => x + 1;
 
+// dart format off
 int arrowLong(int x) =>
     x +
     compute(
       x,
     );
+// dart format on
 
 String describe(Object o) {
   switch (o) {
@@ -65,10 +69,12 @@ Iterable<int> lazyNumbers() sync* {
 
 void neverCalled() {
   print('never');
+  // dart format off
   final list = [
     1,
     2,
   ];
+  // dart format on
   list.forEach((e) {
     print(e);
   });
@@ -87,9 +93,11 @@ int withTry(int x) {
 }
 
 String interpolated(String name) {
+  // dart format off
   final text = 'Hello, '
       '$name, '
       'welcome';
+  // dart format on
   assert(name.isNotEmpty, 'name must not be empty');
   return text;
 }
@@ -123,9 +131,11 @@ void closures() {
 void emptyFunction() {}
 
 void multilineCall() {
+  // dart format off
   compute(
     1,
   );
+  // dart format on
   print(
     'a'
     'b',

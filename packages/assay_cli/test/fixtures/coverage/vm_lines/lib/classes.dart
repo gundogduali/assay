@@ -17,8 +17,8 @@ class Square extends Shape {
 
 class Rectangle extends Shape {
   Rectangle(this.width, this.height)
-      : assert(width >= 0),
-        diagonal = width + height;
+    : assert(width >= 0),
+      diagonal = width + height;
 
   Rectangle.square(double side) : this(side, side);
 
@@ -34,10 +34,12 @@ class Rectangle extends Shape {
   final double diagonal;
   var label = 'rect';
   late var lazyLabel = label.toUpperCase();
+  // dart format off
   final List<int> sizes = [
     1,
     2,
   ];
+  // dart format on
   static int count = 0;
   static final registry = <String>[];
   static const kind = 'rectangle';
@@ -80,10 +82,12 @@ class WithBody {
 
 class Sub extends Counter {
   Sub() : super.named(value: 1);
+  // dart format off
   Sub.other(int v)
       : super.named(
           value: v,
         );
+  // dart format on
 }
 
 mixin Greeter {

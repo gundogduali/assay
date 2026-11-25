@@ -14,8 +14,10 @@ var twelve = #symbol;
 int counter = 0;
 
 int readsTopLevel() {
+  // dart format off
   return counter +
       one;
+  // dart format on
 }
 
 class Box {
@@ -41,6 +43,7 @@ class Holder {
       flag = false;
     }
     final tornOff = stores;
+    // dart format off
     final result = flag
         ? describe()
         : other;
@@ -50,6 +53,7 @@ class Holder {
     assert(
       flag,
     );
+    // dart format on
     print([asMap, notInt, tornOff, result, forced, box]);
   }
 
@@ -61,9 +65,11 @@ class Holder {
   }
 
   int readsOnOwnLine() {
+    // dart format off
     return [
       value,
       other,
     ].length;
+    // dart format on
   }
 }

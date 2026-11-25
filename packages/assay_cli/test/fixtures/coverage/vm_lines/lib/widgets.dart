@@ -59,6 +59,7 @@ class CounterState extends State<Counter> {
     return Column(
       key: widget.key,
       children: [
+        // dart format off
         Text(
           '${widget.title}: $_count',
           style: theme.textTheme.bodyLarge,
@@ -79,6 +80,7 @@ class CounterState extends State<Counter> {
             _expanded ? 'less' : 'more',
           ),
         ),
+        // dart format on
       ],
     );
   }
@@ -89,6 +91,7 @@ class Plain extends Widget {
   final String label;
 
   Widget build(Object context) {
+    // dart format off
     return Column(
       children: [
         Text(label),
@@ -97,5 +100,6 @@ class Plain extends Widget {
         ),
       ],
     );
+    // dart format on
   }
 }

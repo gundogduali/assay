@@ -11,6 +11,7 @@ String one<E>(String name, int n) {
         'y ${name.length}',
     '-$n',
   );
+  // dart format off
   if (n > 5) {
     throw ArgumentError(
         'The length '
@@ -23,5 +24,6 @@ String one<E>(String name, int n) {
   }
   final t = 'a'
       'b $E';
+  // dart format on
   return t;
 }

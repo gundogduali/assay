@@ -23,7 +23,10 @@ List<int> _coverableIn(List<String> lines) =>
 
 /// The directory of the measured table: Dart files written for it, and the
 /// report `dart test --coverage-path` wrote of them with Dart 3.11.3, the
-/// paths in it made relative to the directory.
+/// paths in it made relative to the directory. The files are formatted, but
+/// for the constructs written over several lines on purpose, which
+/// `// dart format off` keeps as they are: where such a construct breaks
+/// its lines is what the table measures.
 final String _measured = p.join(fixtureProject('coverage'), 'vm_lines');
 
 void main() {
@@ -299,7 +302,7 @@ void main() {
     // class: the syntax tree does not tell it from one that is not.
     expect(deviations, {
       'lib/members.dart': {
-        'only the VM': [60],
+        'only the VM': [65],
       },
     });
   });

@@ -3,7 +3,9 @@ const limit = 3;
 final negative = -1;
 final aliased = limit;
 final constant = const Holder(1);
+// dart format off
 final adjacent = 'a' 'b';
+// dart format on
 final typedConst = const <int>[1];
 
 external int fromOutside();
@@ -21,14 +23,17 @@ class Widgetish {
   final callback = () {
     print('closure in a field');
   };
+  // dart format off
   late final arrow = () =>
       print('arrow');
 
   int
       get multilineGetter =>
           title.length;
+  // dart format on
 
   void build(List<int> list, bool flag, bool other, int? n) {
+    // dart format off
     final chained = title
         .trim()
         .toUpperCase();
@@ -68,6 +73,7 @@ class Widgetish {
       if (e < 0) break;
     }
     print([isInt, cast, same, negated, inverted, maybe, reg, text, lazy, local]);
+    // dart format on
     return;
   }
 
@@ -88,10 +94,12 @@ class Widgetish {
   }
 
   void passesField() {
+    // dart format off
     describe(
       title,
       count: 1,
       other: const [],
     );
+    // dart format on
   }
 }
