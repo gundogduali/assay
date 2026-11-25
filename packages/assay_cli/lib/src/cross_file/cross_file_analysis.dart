@@ -1,5 +1,6 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/cross_file/cross_file_pass.dart';
+import 'package:assay_cli/src/duplication/duplicated_regions.dart';
 import 'package:meta/meta.dart';
 
 /// One result of a cross-file check, as the check finds it in what the
@@ -13,7 +14,8 @@ final class CrossFileFinding {
   /// [evenWhereExcluded] says that it is placed in a Dart file that
   /// `assay.exclude` or `analyzer.exclude` covers all the same.
   /// [reportedBySdk] is the diagnostic of the SDK that reports the same
-  /// defect at the same place.
+  /// defect at the same place. [related] are the other places the result
+  /// is about.
   const CrossFileFinding({
     required this.path,
     required this.range,
@@ -22,6 +24,7 @@ final class CrossFileFinding {
     this.ofTheWholeFile = false,
     this.evenWhereExcluded = false,
     this.reportedBySdk,
+    this.related = const [],
   });
 
   /// The absolute path of the file the result is in: a Dart file of the
@@ -54,6 +57,14 @@ final class CrossFileFinding {
   /// under the configuration, so that one defect at one place is one
   /// violation.
   final SdkDiagnostic? reportedBySdk;
+
+  /// The other places of Dart files of the project that the result is
+  /// about, each by the absolute path of its file, in the order of their
+  /// relative paths and of their places in a file: of a duplicated region,
+  /// the other copies of its code. The violation of the result relates the
+  /// first of them, as many as a violation holds. Empty for a result of
+  /// any other check.
+  final List<CodePlace> related;
 }
 
 /// The implementation of one cross-file check: what it finds in the facts

@@ -2,6 +2,7 @@ import 'package:analyzer/source/line_info.dart';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/cross_file/cross_file_analysis.dart';
 import 'package:assay_cli/src/cross_file/cross_file_pass.dart';
+import 'package:assay_cli/src/cross_file/duplicated_code.dart';
 import 'package:assay_cli/src/cross_file/unnecessary_nullable.dart';
 import 'package:assay_cli/src/cross_file/unused_code.dart';
 import 'package:assay_cli/src/cross_file/unused_files.dart';
@@ -24,6 +25,7 @@ const List<CrossFileAnalysis> crossFileAnalyses = [
   UnusedFiles(),
   UnusedL10n(),
   UnnecessaryNullable(),
+  DuplicatedCode(),
 ];
 
 /// A run of the cross-file checks on the whole project: the one pass that
@@ -102,7 +104,15 @@ final class CrossFileChecks {
         ),
       );
     }
-    final facts = await pass.read(project, configuration);
+    final facts = await pass.read(
+      project,
+      configuration,
+      forChecks: {
+        for (final analysis in asked)
+          if (configuration.crossFileCheck(analysis.check).enabled.value)
+            analysis.check,
+      },
+    );
     final ran = _Ran(project, configuration, facts, engine.sdk);
     asked.forEach(ran.run);
     return ran.resultOf(resultConfiguration, watch);
@@ -175,7 +185,13 @@ final class _Ran {
           package.whyTypeIsNotKnown ?? '',
         ),
     ],
+    duplication: _outcomes.any(_isDuplicationFound) ? _facts.duplication : null,
   );
+
+  /// Whether [outcome] is that of `duplicated_code`, which ran.
+  static bool _isDuplicationFound(CrossFileCheckOutcome outcome) =>
+      outcome.name == CrossFileCheck.duplicatedCode.key &&
+      outcome.status == CrossFileCheckStatus.ran;
 
   /// Why no cross-file check judged a Dart file of the package whose
   /// pubspec is [pubspec], a path relative to the project root, which
@@ -264,9 +280,17 @@ final class _Ran {
           message: finding.message,
           howToFix: finding.howToFix,
           fingerprint: fingerprints[index],
+          relatedPlaces: _relatedOf(finding),
         ),
     ];
   }
+
+  /// The related places of the violation of [finding]: the first of the
+  /// places it is about, in their order, as many as a violation holds.
+  List<RelatedPlace> _relatedOf(CrossFileFinding finding) => [
+    for (final place in finding.related.take(ResultViolation.mostRelatedPlaces))
+      RelatedPlace(file: _project.relativePath(place.path), range: place.range),
+  ];
 
   /// The text of the line [finding] starts on, as its fingerprint is made
   /// of: the empty text for a result of the whole file.

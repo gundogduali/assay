@@ -117,7 +117,7 @@ option and the directory `packages/assay_cli` of the checkout.
 | `config` | Prints the configuration in effect; `--verbose` says where each value came from. |
 | `metrics [paths…]` | The metric report; `--coverage <lcov file>` adds the line coverage that a test run wrote. |
 | `fix [paths…]` | Applies every available fix; `--dry-run` prints the edits. |
-| `cross-file [checks…]` | The checks across files (`unused_code`, `unused_files`, `unused_l10n`, `unnecessary_nullable`): advisory, it exits with 0 whatever it finds. |
+| `cross-file [checks…]` | The checks across files (`unused_code`, `unused_files`, `unused_l10n`, `unnecessary_nullable`, `duplicated_code`): advisory, it exits with 0 whatever it finds. |
 | `assets [checks…]` | The checks of the declared assets: advisory, it exits with 0 whatever it finds. |
 | `version` | The version of the program; `--json` names it with the result schemas and the mark formats it writes. |
 

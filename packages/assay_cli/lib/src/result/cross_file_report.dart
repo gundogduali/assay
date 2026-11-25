@@ -1,3 +1,4 @@
+import 'package:assay_cli/src/duplication/project_duplication.dart';
 import 'package:assay_cli/src/result/checks_run.dart';
 import 'package:meta/meta.dart';
 
@@ -48,13 +49,15 @@ final class CrossFileReport implements ChecksRun {
   ///
   /// [notChecked] are the files beside the files of the result in which the
   /// checks could not judge, and [whyNotChecked] says why, where a person
-  /// is told.
+  /// is told. [duplication] is the duplicated code that `duplicated_code`
+  /// found, where it ran.
   CrossFileReport({
     required Iterable<CrossFileCheckOutcome> checks,
     required this.filesRead,
     required this.took,
     Iterable<String> notChecked = const [],
     Iterable<String> whyNotChecked = const [],
+    this.duplication,
   }) : checks = List.unmodifiable(checks),
        notChecked = Set.unmodifiable(notChecked),
        whyNotChecked = List.unmodifiable(whyNotChecked);
@@ -82,6 +85,11 @@ final class CrossFileReport implements ChecksRun {
 
   @override
   final List<String> whyNotChecked;
+
+  /// The duplicated code of the files that the detection read, each by its
+  /// absolute path, where the check `duplicated_code` ran; `null` where it
+  /// did not run or failed. The result schema does not carry it.
+  final ProjectDuplication? duplication;
 
   @override
   List<String> namesWith(CrossFileCheckStatus status) => [

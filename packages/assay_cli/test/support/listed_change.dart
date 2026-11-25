@@ -25,16 +25,19 @@ final class ListedChange {
   ListedChange._(this.root, this._before);
 
   /// Starts a change of the project at [root]: takes its mark with `assay
-  /// mark`, without the cross-file checks, under [setup], and keeps what
+  /// mark`, with the results of the cross-file checks that stand where
+  /// [crossFile] says so and else without, under [setup], and keeps what
   /// each of its files holds now.
   static Future<ListedChange> start(
     String root, {
     RunSetup setup = const RunSetup(),
+    bool crossFile = false,
   }) async {
     final run = await runProgram(root, [
       'mark',
       '--out',
       listedChangeMark,
+      if (crossFile) '--cross-file',
     ], setup: setup);
     expect(run.exitCode, 0, reason: run.err);
     return ListedChange._(root, _textsBelow(root));
@@ -131,7 +134,12 @@ final _started = <String, ListedChange>{};
 Future<ListedChange> startChange(
   String root, {
   RunSetup setup = const RunSetup(),
-}) async => _started[root] = await ListedChange.start(root, setup: setup);
+  bool crossFile = false,
+}) async => _started[root] = await ListedChange.start(
+  root,
+  setup: setup,
+  crossFile: crossFile,
+);
 
 /// Records that the change of the project at [root] touched the file at
 /// [path], a path relative to the root with forward slashes.

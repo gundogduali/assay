@@ -633,6 +633,7 @@ List<String> counts(int count, String name) => [
         {'name': 'unused_files', 'status': 'ran'},
         {'name': 'unused_l10n', 'status': 'ran'},
         {'name': 'unnecessary_nullable', 'status': 'ran'},
+        {'name': 'duplicated_code', 'status': 'ran'},
       ]);
       expect(_entriesIn(all), ['unusedEntry', 'greeting']);
       expect(jsonObject(alone['crossFileChecks'])['checks'], [

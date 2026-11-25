@@ -36,8 +36,9 @@ The plugin has three hooks:
     what the comment hides with a test and to delete it, or to tell the
     person where the person asked for it.
   - The gate passes with something new (advisory violations, configuration
-    changes, dead code the change left behind in other files): it is
-    handed to the agent once in the session, and the turn ends.
+    changes, dead code the change left behind in other files, code the
+    change copied, with the places of the other copies): it is handed to
+    the agent once in the session, and the turn ends.
   - The agent stops again without changing anything since it was blocked:
     it is let go, and the person is told that the gate still fails. This
     holds for a block on a suppression or a coverage-ignore comment too, so
@@ -47,7 +48,9 @@ The gate itself never fails on a suppression or a coverage-ignore comment:
 a run of `assay gate` in CI or by hand is not held by them.
 
 A result of the cross-file checks that stood when the session began is
-never handed over. The gate never fails on what the cross-file checks find.
+never handed over: a copy that stood keeps its place when the session copies
+the same code once more, and only the new copy is handed over. The gate
+never fails on what the cross-file checks find.
 
 ## Install
 

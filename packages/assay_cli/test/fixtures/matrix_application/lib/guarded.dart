@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'order_card.dart';
 import 'precise.dart';
+import 'return_card.dart';
 
 class _Box {
   late int _size;
@@ -43,4 +45,5 @@ class _Menu extends StatelessWidget {
 List<Object> get guardedCode => [
   [spanLength, firstAbove, _Box.new, (_Box box) => box.size, _Menu.new],
   preciseCode,
+  [OrderCard.new, ReturnCard.new],
 ];

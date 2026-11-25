@@ -36,6 +36,47 @@ void main() {
       );
     });
 
+    test('holds a duplicated region that stood as such when the change adds '
+        'a copy of its code, and the result keeps the places of each '
+        'region', () {
+      final standing = duplicatedIn(
+        'lib/a.dart',
+        copies: [placeIn('lib/b.dart'), placeIn('lib/c.dart', line: 30)],
+      );
+      final copied = duplicatedIn(
+        'lib/c.dart',
+        line: 30,
+        copies: [placeIn('lib/a.dart', line: 5), placeIn('lib/b.dart')],
+      );
+
+      final outcome = decideGate(
+        InputParts(
+          files: [judged('lib/c.dart')],
+          changedFiles: ['lib/c.dart'],
+          wholeProject: WholeProjectResults(violations: [standing, copied]),
+          standing: CrossFileMark.ofResults([standing.fingerprint]),
+        ).input,
+      );
+
+      expect(outcome.result.verdict, Verdict.pass);
+      final held = outcome.result.gate?.standing;
+      expect(held?.contains(standing.fingerprint), isTrue);
+      expect(held?.contains(copied.fingerprint), isFalse);
+      expect(
+        {
+          for (final violation in outcome.result.violations)
+            violation.file: violation.relatedPlaces,
+        },
+        {
+          'lib/a.dart': [
+            placeIn('lib/b.dart'),
+            placeIn('lib/c.dart', line: 30),
+          ],
+          'lib/c.dart': [placeIn('lib/a.dart', line: 5), placeIn('lib/b.dart')],
+        },
+      );
+    });
+
     test('is not read in the project judgement', () {
       final outcome = decideGate(
         InputParts(

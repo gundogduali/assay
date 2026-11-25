@@ -111,9 +111,10 @@ void main() {
       }
     });
 
-    test('`cross-file` runs the four checks and reports one result of each '
-        'check that judges code; `assets` finds no asset and reports '
-        'nothing; both exit with 0', () async {
+    test('`cross-file` runs the five checks and reports one result of each '
+        'check that judges code but duplicated_code, which finds no copy; '
+        '`assets` finds no asset and reports nothing; both exit with '
+        '0', () async {
       final project = await runs.setUpProject();
 
       final crossFile = await runs.assay(project, [

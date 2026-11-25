@@ -28,6 +28,13 @@
 /// by the gate of `assay_cli` in a throwaway repository, with assay's own
 /// engine, and their messages by the plugin: a new coverage-ignore comment
 /// blocks the turn end as a new suppression does.
+///
+/// The state `duplicated_code` came after them too: its result was written
+/// by the gate of `assay_cli` in a throwaway repository, with assay's own
+/// engine, on a change that copies the middle of a function copied in two
+/// screens since a mark that holds the regions of the two copies, and its
+/// message by the plugin. Only the region of the new copy is handed over,
+/// with the places of the two copies it repeats.
 library;
 
 import 'dart:convert';
@@ -55,6 +62,7 @@ const _states = [
   'project_judgement',
   'new_coverage_ignores',
   'suppressions_and_coverage_ignores',
+  'duplicated_code',
 ];
 
 String _golden(String name) => File(

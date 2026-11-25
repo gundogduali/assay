@@ -5,6 +5,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
 import '../support/console_text.dart';
+import '../support/copied_code.dart';
 import '../support/fixtures.dart';
 import '../support/json_schema.dart';
 import '../support/json_values.dart';
@@ -28,7 +29,7 @@ void main() {
       expect(
         run.out,
         startsWith(
-          'assay cross-file * strict (development variant) * 4 checks * '
+          'assay cross-file * strict (development variant) * 5 checks * '
           '3 files\n'
           '\n'
           'lib/broken.dart                          '
@@ -83,6 +84,7 @@ void main() {
           {'name': 'unused_files', 'status': 'ran'},
           {'name': 'unused_l10n', 'status': 'ran'},
           {'name': 'unnecessary_nullable', 'status': 'ran'},
+          {'name': 'duplicated_code', 'status': 'ran'},
         ]);
         expect(report['filesRead'], 4);
         expect(jsonInt(report['milliseconds']), greaterThanOrEqualTo(0));
@@ -118,7 +120,8 @@ void main() {
         run.err,
         startsWith(
           'assay has no cross-file check named `unused_filez`. The checks '
-          'are: unused_code, unused_files, unused_l10n, unnecessary_nullable.\n',
+          'are: unused_code, unused_files, unused_l10n, unnecessary_nullable, '
+          'duplicated_code.\n',
         ),
       );
     });
@@ -136,7 +139,7 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.out, startsWith('## assay cross-file: PASS\n'));
-      expect(run.out, contains(' - 4 checks - '));
+      expect(run.out, contains(' - 5 checks - '));
       expect(
         run.out,
         contains('| lib/unused.dart:1 | advisory | unused_files |'),
@@ -185,7 +188,7 @@ void main() {
       expect(
         console.out,
         startsWith(
-          'assay cross-file * strict (development variant) * 3 checks * '
+          'assay cross-file * strict (development variant) * 4 checks * '
           '3 files\n'
           '  Checks switched off: unused_files\n',
         ),
@@ -252,6 +255,7 @@ void main() {
           {'name': 'unused_files', 'status': 'ran'},
           {'name': 'unused_l10n', 'status': 'ran'},
           {'name': 'unnecessary_nullable', 'status': 'ran'},
+          {'name': 'duplicated_code', 'status': 'ran'},
         ],
         'rules': {'unused_files'},
       });
@@ -263,6 +267,7 @@ void main() {
             {'name': 'unused_files', 'status': 'ran'},
             {'name': 'unused_l10n', 'status': 'ran'},
             {'name': 'unnecessary_nullable', 'status': 'ran'},
+            {'name': 'duplicated_code', 'status': 'ran'},
           ],
           'rules': {'unused_files'},
         },
@@ -331,6 +336,7 @@ void main() {
           {'name': 'unused_files', 'status': 'ran'},
           {'name': 'unused_l10n', 'status': 'ran'},
           {'name': 'unnecessary_nullable', 'status': 'off'},
+          {'name': 'duplicated_code', 'status': 'ran'},
         ],
         'rules': {'unused_files'},
       });
@@ -344,9 +350,47 @@ void main() {
             {'name': 'unused_files', 'status': 'ran'},
             {'name': 'unused_l10n', 'status': 'ran'},
             {'name': 'unnecessary_nullable', 'status': 'ran'},
+            {'name': 'duplicated_code', 'status': 'ran'},
           ],
           'rules': {'unused_files'},
         },
+      );
+    });
+
+    test('runs duplicated_code alone when it is named, and prints each '
+        'region with the places of the other copies', () async {
+      final project = await projectWithCopies({
+        'lib/screens/home.dart': summaryLibrary('homeSummary'),
+        'lib/screens/detail.dart': summaryLibrary('detailSummary'),
+      });
+
+      final run = await _run(['cross-file', 'duplicated_code'], project);
+
+      expect(run.exitCode, 0, reason: run.err);
+      expect(
+        run.out,
+        startsWith(
+          'assay cross-file * strict (development variant) * 1 check * '
+          '3 files\n'
+          '\n'
+          'lib/screens/detail.dart                  [1]\n'
+          '  ! 4:21  duplicated_code\n'
+          '          This block of 29 lines is duplicated at '
+          'lib/screens/home.dart:4-32.\n'
+          '\n'
+          'lib/screens/home.dart                    [1]\n'
+          '  ! 4:19  duplicated_code\n'
+          '          This block of 29 lines is duplicated at '
+          'lib/screens/detail.dart:4-32.\n'
+          '\n'
+          'Checks\n'
+          '  duplicated_code  [x2 advisory]\n'
+          '    -> Move the shared code into one function, widget or class, '
+          'and use it from\n'
+          '       each place.\n'
+          '\n'
+          'ok PASS  0 blocking * 2 advisory * 2 of 3 files\n',
+        ),
       );
     });
 

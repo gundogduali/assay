@@ -3,8 +3,9 @@ description: >-
   A fixture project of the end-to-end matrix of the program: an application
   that uses Flutter, through its stand-in package, and is not published. It
   has one violation of each rule of assay, three of them rules that have a
-  fix, one result of each cross-file check and one of each asset check, and
-  it localizes with easy_localization. It reaches assay as a user's project
+  fix, a result of each cross-file check (of duplicated_code one in each of
+  two cards that copy one another) and one of each asset check, and it
+  localizes with easy_localization. It reaches assay as a user's project
   does: assay_lints is its one development dependency, and it names neither
   the rules and the plugin nor the command-line program. The test framework
   its tests use is a dependency, so that it stays so. Its test file is named

@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/copied_code.dart';
 import '../support/fixtures.dart';
+import '../support/json_values.dart';
 import '../support/temporary_project.dart';
 import '../support/throwaway_repository.dart';
 
@@ -100,6 +103,40 @@ void main() {
       expect(run.exitCode, 0, reason: run.err);
       expect(run.out, contains('1 cross-file results standing'));
       expect(_markAt(root, 'mark.json').crossFile?.fingerprints, hasLength(1));
+    });
+
+    test('with --cross-file, keeps the duplicated regions that stand, by '
+        'the fingerprints that their results have', () async {
+      final root = await projectWithCopies({
+        'lib/screens/home.dart': summaryLibrary('homeSummary'),
+        'lib/screens/detail.dart': summaryLibrary('detailSummary'),
+      });
+
+      final run = await _run([
+        'mark',
+        '--out',
+        'mark.json',
+        '--cross-file',
+      ], root);
+      final checked = await _run([
+        'cross-file',
+        'duplicated_code',
+        '--reporter',
+        'json',
+      ], root);
+
+      expect(run.exitCode, 0, reason: run.err);
+      final regions = [
+        for (final violation in jsonObjects(
+          jsonObject(jsonDecode(checked.out))['violations'],
+        ))
+          jsonText(violation['fingerprint']),
+      ];
+      expect(regions, hasLength(2));
+      expect(
+        _markAt(root, 'mark.json').crossFile?.fingerprints,
+        containsAll(regions),
+      );
     });
 
     test('writes the mark under a configuration in error, and says so on '

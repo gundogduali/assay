@@ -6,9 +6,10 @@
 /// share the program and the analysis servers.
 ///
 /// The fixture has one violation of each of the 136 rules of assay, one
-/// result of each of the four cross-file checks and one of each of the three
-/// asset checks: every rule and check that the program has. The places of
-/// the violations are read off the fixture's source by hand.
+/// result of each of the five cross-file checks (two of `duplicated_code`,
+/// one in each of two cards that copy one another) and one of each of the
+/// three asset checks: every rule and check that the program has. The
+/// places of the violations are read off the fixture's source by hand.
 ///
 /// Where the SDK that runs the tests reports the defect of a rule itself,
 /// under the preset in effect, by the diagnostic the rule names, both hosts
@@ -98,10 +99,10 @@ const _ofEveryRule = [
   'nullable_to_string lib/futures.dart:56:45',
   'nested_future lib/futures.dart:59:23',
   'async_callback_to_void_parameter lib/futures.dart:62:47',
-  'late_field_never_assigned lib/guarded.dart:6:12',
-  'duplicate_local_value lib/guarded.dart:26:9',
-  'element_read_from_filter lib/guarded.dart:31:72',
-  'lookup_through_outer_context lib/guarded.dart:38:40',
+  'late_field_never_assigned lib/guarded.dart:8:12',
+  'duplicate_local_value lib/guarded.dart:28:9',
+  'element_read_from_filter lib/guarded.dart:33:72',
+  'lookup_through_outer_context lib/guarded.dart:40:40',
   'state_changed_outside_set_state lib/layout.dart:15:5',
   'gap_boxes_instead_of_spacing lib/layout.dart:19:41',
   'max_parameters lib/limits.dart:2:8',
@@ -243,12 +244,15 @@ const _fixable = [
   'duplicate_test_assertion test/app_tests.dart:18:7',
 ];
 
-/// The result of each cross-file check, in the order of the files.
+/// The results of each cross-file check, in the order of the files: one of
+/// each, but `duplicated_code`, which reports the region of each copy.
 const _ofEveryCrossFileCheck = [
   'unused_l10n assets/translations/en.json:3:3',
   'unnecessary_nullable lib/greetings.dart:2:22',
   'unused_code lib/greetings.dart:8:8',
   'unused_files lib/leftover.dart:1:1',
+  'duplicated_code lib/order_card.dart:6:18',
+  'duplicated_code lib/return_card.dart:6:19',
 ];
 
 /// The result of each asset check, which has no line, in the order of the
@@ -263,7 +267,7 @@ const _ofEveryAssetCheck = [
 /// of a rule, or of the diagnostic of the SDK that the rule leaves its place
 /// to, and one for each cross-file result. The recommended preset reports
 /// no other SDK lint in the fixture.
-const _entriesOfTheFixture = 103;
+const _entriesOfTheFixture = 105;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -378,7 +382,7 @@ void main() {
       );
     });
 
-    test('holds one violation of each rule of assay, one result of each '
+    test('holds one violation of each rule of assay, a result of each '
         'cross-file check and one of each asset check', () {
       expect(_rulesOf(_ofEveryRule), {
         for (final rule in ruleRegistry.rules) rule.name,
@@ -649,7 +653,7 @@ void main() {
         measured.out,
         allOf(
           startsWith(
-            'assay metrics * recommended (development variant) * 27 files\n',
+            'assay metrics * recommended (development variant) * 29 files\n',
           ),
           contains('  ! 16  lib/limits.dart:30:6  isEarly\n'),
           contains('  ! 64  lib/long_function.dart:2:8  song\n'),
@@ -901,8 +905,8 @@ void main() {
       expect(analyzed.diagnostics, everyElement(isNot(startsWith('ERROR '))));
     });
 
-    test('`cross-file` runs the four cross-file checks and reports one '
-        'result of each, and exits with 0; `assets` runs the three asset '
+    test('`cross-file` runs the five cross-file checks and reports the '
+        'results of each, and exits with 0; `assets` runs the three asset '
         'checks and reports one result of each, and exits with 0', () async {
       final project = await runs.setUpProject();
 

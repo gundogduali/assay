@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:assay/assay.dart';
 import 'package:assay_cli/src/duplication/code_tokens.dart';
 import 'package:assay_cli/src/duplication/token_windows.dart';
 import 'package:meta/meta.dart';
@@ -16,6 +17,18 @@ final class CloneSettings {
     required this.minLines,
     this.minDistinct = defaultMinDistinct,
   });
+
+  /// The thresholds that [configuration] sets for the check
+  /// `duplicated_code`: its `min_tokens` and `min_lines`.
+  factory CloneSettings.under(Configuration configuration) {
+    final parameters = configuration
+        .crossFileCheck(CrossFileCheck.duplicatedCode)
+        .parameters;
+    return CloneSettings(
+      minTokens: parameters.valueOf(CrossFileCheck.minTokens),
+      minLines: parameters.valueOf(CrossFileCheck.minLines),
+    );
+  }
 
   /// The number of distinct words a block holds at least, unless a caller
   /// says otherwise: a project does not configure it. It keeps out a long

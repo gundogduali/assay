@@ -1,0 +1,253 @@
+{
+  "schema": "assay.result/3",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "pass",
+  "failedBecause": [],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "strict",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 3,
+    "filesNotJudged": 0,
+    "blocking": 0,
+    "advisory": 6,
+    "newSuppressions": 0,
+    "newCoverageIgnores": 0,
+    "inBaseline": 0,
+    "crossFile": 3
+  },
+  "files": [
+    {
+      "path": "lib/screens/tally.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/screens/detail.dart",
+      "changed": false,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/screens/home.dart",
+      "changed": false,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "no_magic_number",
+      "source": "assay",
+      "tier": "advisory",
+      "file": "lib/screens/tally.dart",
+      "range": {
+        "startLine": 16,
+        "startColumn": 15,
+        "endLine": 16,
+        "endColumn": 19
+      },
+      "message": "This number has no name: the code does not say what the value stands for.",
+      "howToFix": "Declare a constant whose name says what the number is and use the constant here.",
+      "fingerprint": "9b6cecf7eee3bad7152d0216ea980d0b9b8ecf8d306c2b2b7917303c05179d8a",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "no_magic_number",
+      "source": "assay",
+      "tier": "advisory",
+      "file": "lib/screens/tally.dart",
+      "range": {
+        "startLine": 18,
+        "startColumn": 22,
+        "endLine": 18,
+        "endColumn": 25
+      },
+      "message": "This number has no name: the code does not say what the value stands for.",
+      "howToFix": "Declare a constant whose name says what the number is and use the constant here.",
+      "fingerprint": "38d1501bca2a6e19b12e0d087a69ad8ecd9f338c3ef63975feef6995e3f70107",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "no_magic_number",
+      "source": "assay",
+      "tier": "advisory",
+      "file": "lib/screens/tally.dart",
+      "range": {
+        "startLine": 21,
+        "startColumn": 15,
+        "endLine": 21,
+        "endColumn": 17
+      },
+      "message": "This number has no name: the code does not say what the value stands for.",
+      "howToFix": "Declare a constant whose name says what the number is and use the constant here.",
+      "fingerprint": "abd49f3bfc33de92d2a87ea39e592ca16f7a544ef7c243267ecee7e54ad03a54",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "duplicated_code",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/screens/detail.dart",
+      "range": {
+        "startLine": 4,
+        "startColumn": 21,
+        "endLine": 32,
+        "endColumn": 2
+      },
+      "relatedLocations": [
+        {
+          "file": "lib/screens/home.dart",
+          "range": {
+            "startLine": 4,
+            "startColumn": 19,
+            "endLine": 32,
+            "endColumn": 2
+          }
+        },
+        {
+          "file": "lib/screens/tally.dart",
+          "range": {
+            "startLine": 5,
+            "startColumn": 3,
+            "endLine": 23,
+            "endColumn": 4
+          }
+        }
+      ],
+      "message": "This block of 29 lines is duplicated at lib/screens/home.dart:4-32 and lib/screens/tally.dart:5-23.",
+      "howToFix": "Move the shared code into one function, widget or class, and use it from each place.",
+      "fingerprint": "bc8020a90a4f5fb625ac976f8f12a41dc86c304b47f2d3ad80814a57dc986498",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": true,
+      "fixAvailable": false
+    },
+    {
+      "rule": "duplicated_code",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/screens/home.dart",
+      "range": {
+        "startLine": 4,
+        "startColumn": 19,
+        "endLine": 32,
+        "endColumn": 2
+      },
+      "relatedLocations": [
+        {
+          "file": "lib/screens/detail.dart",
+          "range": {
+            "startLine": 4,
+            "startColumn": 21,
+            "endLine": 32,
+            "endColumn": 2
+          }
+        },
+        {
+          "file": "lib/screens/tally.dart",
+          "range": {
+            "startLine": 5,
+            "startColumn": 3,
+            "endLine": 23,
+            "endColumn": 4
+          }
+        }
+      ],
+      "message": "This block of 29 lines is duplicated at lib/screens/detail.dart:4-32 and lib/screens/tally.dart:5-23.",
+      "howToFix": "Move the shared code into one function, widget or class, and use it from each place.",
+      "fingerprint": "7b710bc6022c3572ca63094eb459a25cb9acf67f5836f4a651d97fda85d5d609",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": true,
+      "fixAvailable": false
+    },
+    {
+      "rule": "duplicated_code",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/screens/tally.dart",
+      "range": {
+        "startLine": 5,
+        "startColumn": 3,
+        "endLine": 23,
+        "endColumn": 4
+      },
+      "relatedLocations": [
+        {
+          "file": "lib/screens/detail.dart",
+          "range": {
+            "startLine": 8,
+            "startColumn": 3,
+            "endLine": 26,
+            "endColumn": 4
+          }
+        },
+        {
+          "file": "lib/screens/home.dart",
+          "range": {
+            "startLine": 8,
+            "startColumn": 3,
+            "endLine": 26,
+            "endColumn": 4
+          }
+        }
+      ],
+      "message": "This block of 19 lines is duplicated at lib/screens/detail.dart:8-26 and lib/screens/home.dart:8-26.",
+      "howToFix": "Move the shared code into one function, widget or class, and use it from each place.",
+      "fingerprint": "dd2035e0777e74568e321626cbb2386d5445c3fdc985bab14a575a1ab51701c4",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": {
+    "from": "from git, compared with the commit e126b515cbe1 of the mark at `.dart_tool/assay/mark.json`",
+    "files": [
+      {
+        "path": "lib/screens/tally.dart",
+        "sha256": "0d512ec25344143941eefcf64d6707b631d79d12265720ea8f6da2f8ec7091ba"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [],
+  "newCoverageIgnores": [],
+  "conditions": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the commit e126b515cbe1 of the mark at `.dart_tool/assay/mark.json`. 1 changed file, 1 judged: the Dart files that the configuration does not exclude."
+  ],
+  "warnings": []
+}

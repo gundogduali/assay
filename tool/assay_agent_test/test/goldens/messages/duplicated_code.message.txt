@@ -1,0 +1,16 @@
+assay gate: PASS - scope: changed files - 0 blocking, 3 advisory, 1 whole-project result, 1 changed file
+Next: nothing is required. What follows is new in this session and does not fail the gate.
+
+Advisory violations in changed files (3 new) - they do not fail the gate
+lib/screens/tally.dart
+  16:15 no_magic_number: This number has no name: the code does not say what the value stands for.
+    fix: Declare a constant whose name says what the number is and use the constant here.
+  18:22 no_magic_number
+  21:15 no_magic_number
+
+Whole project (1 new) - also in files the change did not touch; they do not fail the gate
+lib/screens/tally.dart
+  5:3 duplicated_code: This block of 19 lines is duplicated at lib/screens/detail.dart:8-26 and lib/screens/home.dart:8-26.
+    fix: Move the shared code into one function, widget or class, and use it from each place.
+
+Full report: .dart_tool/assay/reports/gate-changed.txt
