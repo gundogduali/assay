@@ -2,6 +2,8 @@ import 'package:assay/src/configuration/asset_check.dart';
 import 'package:assay/src/configuration/closest_name.dart';
 import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/configuration/configuration_error.dart';
+import 'package:assay/src/configuration/cross_file_check.dart';
+import 'package:assay/src/configuration/cross_file_key.dart';
 import 'package:assay/src/configuration/gate_conditions.dart';
 import 'package:assay/src/configuration/gate_key.dart';
 import 'package:assay/src/configuration/plugin_entries.dart';
@@ -13,7 +15,7 @@ import 'package:assay/src/rule_registry.dart';
 import 'package:yaml/yaml.dart';
 
 /// The two kinds of value that `enabled` and `exclude` take wherever the
-/// `assay:` key has them: for a rule, for a cross-file check, and
+/// `assay:` key has them: for a rule, for an asset check, and
 /// `assay.exclude` itself.
 const BoolRuleParameter _enabled = RuleParameterSchema.enabled;
 const StringListRuleParameter _excludeList = RuleParameterSchema.exclude;
@@ -27,10 +29,15 @@ const StringListRuleParameter _excludeList = RuleParameterSchema.exclude;
 final class AssayKey {
   /// Creates the reading of the `assay:` keys of a project. [_rules] holds
   /// the known rules, and what is wrong goes to [_errors].
-  AssayKey(this._rules, this._errors) : _gate = GateKey(_errors);
+  AssayKey(this._rules, this._errors)
+    : _crossFile = CrossFileKey(_errors),
+      _gate = GateKey(_errors);
 
   final RuleRegistry _rules;
   final ReadErrors _errors;
+
+  /// What the files set under `assay.cross_file`.
+  final CrossFileKey _crossFile;
 
   /// What the files set under `assay.gate`.
   final GateKey _gate;
@@ -44,10 +51,6 @@ final class AssayKey {
     null,
   );
 
-  /// What the files set for the cross-file checks.
-  final Map<CrossFileCheck, ConfiguredValue<bool>> _checkEnabled = {};
-  final Map<CrossFileCheck, ConfiguredValue<List<String>>> _checkExclude = {};
-
   /// What the files set for the asset checks, by check and then by the
   /// name of the key. An entry in error is never among them.
   final Map<AssetCheck, Map<String, ConfiguredValue<Object>>> _assetValues = {};
@@ -58,18 +61,7 @@ final class AssayKey {
 
   /// The configuration of every cross-file check, in the order of the
   /// checks.
-  List<CrossFileCheckConfiguration> get crossFileChecks => List.unmodifiable([
-    for (final check in CrossFileCheck.values)
-      CrossFileCheckConfiguration(
-        check: check,
-        enabled:
-            _checkEnabled[check] ??
-            ConfiguredValue(_enabled.defaultValue, null),
-        exclude:
-            _checkExclude[check] ??
-            ConfiguredValue(_excludeList.defaultValue, null),
-      ),
-  ]);
+  List<CrossFileCheckConfiguration> get crossFileChecks => _crossFile.checks;
 
   /// The configuration of every asset check, in the order of the checks:
   /// each key of a check as a file sets it, or its default.
@@ -102,7 +94,7 @@ final class AssayKey {
         case 'rules':
           _applyRules(file, value);
         case 'cross_file':
-          _applyCrossFile(file, value);
+          _crossFile.apply(file, value);
         case 'assets':
           _applyAssets(file, value);
         case 'gate':
@@ -163,59 +155,6 @@ final class AssayKey {
     }
     final value = _valueAt(file, key, raw, parameter);
     if (value != null) _setIn(_ruleValues[rule.name] ??= {}, parameter, value);
-  }
-
-  void _applyCrossFile(Uri file, YamlNode checks) {
-    final section = _sectionAt(file, 'assay.cross_file', checks);
-    if (section == null) return;
-    for (final (name, value) in entriesOf(section)) {
-      final key = 'assay.cross_file.$name';
-      final check = CrossFileCheck.values
-          .where((check) => check.key == name)
-          .firstOrNull;
-      if (check == null) {
-        _errors.report(
-          ConfigurationErrorKind.unknownCrossFileCheck,
-          file,
-          key,
-          noCrossFileCheckNamed(name),
-        );
-        continue;
-      }
-      if (value case YamlScalar(value: final bool enabled)) {
-        _checkEnabled[check] = ConfiguredValue(enabled, file);
-        continue;
-      }
-      final entries = _entryAt(file, key, value);
-      if (entries == null) continue;
-      for (final (entry, raw) in entriesOf(entries)) {
-        _applyCrossFileEntry(file, check, entry, raw);
-      }
-    }
-  }
-
-  void _applyCrossFileEntry(
-    Uri file,
-    CrossFileCheck check,
-    String entry,
-    YamlNode raw,
-  ) {
-    final key = 'assay.cross_file.${check.key}.$entry';
-    if (entry == _enabled.name) {
-      final enabled = _valueAt(file, key, raw, _enabled);
-      if (enabled != null) _checkEnabled[check] = enabled;
-    } else if (entry == _excludeList.name) {
-      final exclude = _valueAt(file, key, raw, _excludeList);
-      if (exclude != null) _checkExclude[check] = exclude;
-    } else {
-      _errors.report(
-        ConfigurationErrorKind.unknownKey,
-        file,
-        key,
-        'A cross-file check has no key `$entry`. Its keys are `enabled` and '
-        '`exclude`.',
-      );
-    }
   }
 
   void _applyAssets(Uri file, YamlNode checks) {
@@ -318,8 +257,7 @@ final class AssayKey {
     return null;
   }
 
-  /// The map written for one rule, one cross-file check or one asset check
-  /// at [key] of [file]. Such an entry is a map, or the short form `true`
+  /// The map written for one rule or one asset check at [key] of [file]. Such an entry is a map, or the short form `true`
   /// or `false`, which the caller has already taken; anything else is an
   /// error.
   YamlMap? _entryAt(Uri file, String key, YamlNode node) {

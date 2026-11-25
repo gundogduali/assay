@@ -1,0 +1,45 @@
+import 'package:assay/src/configuration/configuration.dart';
+import 'package:meta/meta.dart';
+
+/// One of the four cross-file checks.
+enum CrossFileCheck {
+  /// Reports a declaration nothing in the project refers to.
+  unusedCode('unused_code'),
+
+  /// Reports a Dart file no entry point reaches.
+  unusedFiles('unused_files'),
+
+  /// Reports a member of a generated localization class that nothing refers
+  /// to.
+  unusedL10n('unused_l10n'),
+
+  /// Reports a parameter declared nullable to which every call passes a
+  /// non-null value.
+  unnecessaryNullable('unnecessary_nullable');
+
+  const CrossFileCheck(this.key);
+
+  /// The name of the cross-file check under `assay.cross_file`.
+  final String key;
+}
+
+/// The configuration in effect for one cross-file check.
+@immutable
+final class CrossFileCheckConfiguration {
+  /// Creates the configuration of [check].
+  const CrossFileCheckConfiguration({
+    required this.check,
+    required this.enabled,
+    required this.exclude,
+  });
+
+  /// The cross-file check.
+  final CrossFileCheck check;
+
+  /// Whether the cross-file check is on. It is on unless an options file
+  /// switches it off.
+  final ConfiguredValue<bool> enabled;
+
+  /// The path globs where the cross-file check places no result.
+  final ConfiguredValue<List<String>> exclude;
+}

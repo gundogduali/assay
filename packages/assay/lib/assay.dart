@@ -15,6 +15,7 @@ export 'src/configuration/asset_check.dart';
 export 'src/configuration/configuration.dart';
 export 'src/configuration/configuration_error.dart';
 export 'src/configuration/configuration_reader.dart';
+export 'src/configuration/cross_file_check.dart';
 export 'src/configuration/exclusions.dart';
 export 'src/configuration/gate_conditions.dart';
 export 'src/configuration/options_files.dart';

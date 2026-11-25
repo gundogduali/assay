@@ -1,5 +1,5 @@
 import 'package:assay/src/configuration/asset_check.dart';
-import 'package:assay/src/configuration/configuration.dart';
+import 'package:assay/src/configuration/cross_file_check.dart';
 import 'package:assay/src/rule_registry.dart';
 
 /// What is said of [name], which none of [rules] has: with the rule it is

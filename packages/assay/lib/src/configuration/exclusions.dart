@@ -1,5 +1,6 @@
 import 'package:assay/src/configuration/asset_check.dart';
 import 'package:assay/src/configuration/configuration.dart';
+import 'package:assay/src/configuration/cross_file_check.dart';
 import 'package:assay/src/configuration/path_globs.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:path/path.dart' as p;
