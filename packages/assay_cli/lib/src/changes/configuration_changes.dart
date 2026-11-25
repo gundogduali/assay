@@ -35,13 +35,17 @@ import 'package:path/path.dart' as p;
 ///   every rule, the two common ones among them: `enabled`, the switch
 ///   that turns a single rule off, and `exclude`. The switch of a rule that
 ///   the adopted preset does not hold switches nothing and is not listed.
-/// - `assay.cross_file.<check>.enabled` and `.exclude` for every cross-file
-///   check.
+/// - `assay.cross_file.<check>.<key>` for every key of every cross-file
+///   check: `enabled`, `exclude` and the check's own, such as `min_tokens`
+///   of `duplicated_code`.
 /// - `assay.assets.<check>.<key>` for every key of every asset check:
 ///   `enabled`, `exclude` and the check's own.
 /// - `assay.gate.coverage.<key>` for every key of the gate conditions on
 ///   coverage: `min_on_new_lines`, `min_overall` and `small_change`, so
 ///   that a threshold lowered or taken away is a change like any other.
+/// - `assay.gate.duplication.<key>` for every key of the gate conditions on
+///   duplication: `max_on_new_lines`, `max_overall` and `small_change`, so
+///   that a ceiling raised or taken away is a change like any other.
 ///
 /// A value is the one in effect, whichever options file sets it and in
 /// whichever form: the default where none does, and for an entry in error
@@ -61,7 +65,8 @@ import 'package:path/path.dart' as p;
 /// when it holds the same entries, in whatever order; so is a map, which is
 /// the same as another when it holds the same value at the same keys. A
 /// limit is given as its number, and as no value where there is no limit,
-/// and so is a threshold of a gate condition, which is a percent.
+/// and so is a threshold or a ceiling of a gate condition, which is a
+/// percent.
 /// A rule that only one of the two configurations knows is not compared.
 ///
 /// The changes are in the order of the keys above: the severities, the
@@ -151,12 +156,12 @@ Map<String, Object?> _settingsOf(
     for (final MapEntry(key: parameter, value: configured)
         in rule.parameterValues.entries)
       'assay.rules.${rule.name}.$parameter': _asJsonHolds(configured.value),
-  for (final configured in configuration.crossFileChecks) ...{
-    'assay.cross_file.${configured.check.key}.enabled':
-        configured.enabled.value,
-    'assay.cross_file.${configured.check.key}.exclude':
-        configured.exclude.value,
-  },
+  for (final configured in configuration.crossFileChecks)
+    for (final MapEntry(key: parameter, value: set)
+        in configured.parameterValues.entries)
+      'assay.cross_file.${configured.check.key}.$parameter': _asJsonHolds(
+        set.value,
+      ),
   for (final configured in configuration.assetChecks)
     for (final MapEntry(key: parameter, value: set)
         in configured.parameterValues.entries)
@@ -166,6 +171,9 @@ Map<String, Object?> _settingsOf(
   for (final MapEntry(key: name, value: set)
       in configuration.gateConditions.coverageValues.entries)
     'assay.gate.coverage.$name': _asJsonHolds(set.value),
+  for (final MapEntry(key: name, value: set)
+      in configuration.gateConditions.duplicationValues.entries)
+    'assay.gate.duplication.$name': _asJsonHolds(set.value),
 };
 
 /// Whether the rule map of the preset that [configuration] adopts switches
@@ -205,12 +213,13 @@ Map<String, Object?> _ofTheStandardAnalysis(
 };
 
 /// The [value] of a rule parameter as JSON holds it: a limit is its number,
-/// and nothing where there is no limit, and so is a threshold; limits by
-/// resolution are a map from each resolution, written as `2.0x`, to its
-/// number. Every other value is held as it is.
+/// and nothing where there is no limit, and so is a threshold and a
+/// ceiling; limits by resolution are a map from each resolution, written
+/// as `2.0x`, to its number. Every other value is held as it is.
 Object? _asJsonHolds(Object value) => switch (value) {
   Limit() => value.toJson(),
   Threshold() => value.toJson(),
+  Ceiling() => value.toJson(),
   ResolutionLimits() => value.toJson(),
   _ => value,
 };

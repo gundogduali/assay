@@ -1657,7 +1657,7 @@ analyzer:
   group('assay.cross_file', () {
     const preset = {'package:assay_lints/core.yaml': _core};
 
-    test('has the four cross-file checks, each on and excluding nothing '
+    test('has the five cross-file checks, each on and excluding nothing '
         'unless a file says otherwise', () {
       final configuration = _read(
         'include: package:assay_lints/core.yaml',
@@ -1666,13 +1666,239 @@ analyzer:
 
       expect(
         configuration.crossFileChecks.map((configured) => configured.check.key),
-        ['unused_code', 'unused_files', 'unused_l10n', 'unnecessary_nullable'],
+        [
+          'unused_code',
+          'unused_files',
+          'unused_l10n',
+          'unnecessary_nullable',
+          'duplicated_code',
+        ],
       );
       for (final configured in configuration.crossFileChecks) {
         expect(configured.enabled.value, isTrue);
         expect(configured.enabled.file, isNull);
         expect(configured.exclude.value, isEmpty);
         expect(configured.exclude.file, isNull);
+      }
+    });
+
+    test('has the keys enabled and exclude for each check, and for '
+        'duplicated_code min_tokens 100 and min_lines 10 besides, each from '
+        'no file', () {
+      final configuration = _read(
+        'include: package:assay_lints/core.yaml',
+        files: preset,
+      );
+
+      for (final configured in configuration.crossFileChecks) {
+        expect(configured.parameterValues.keys, [
+          'enabled',
+          'exclude',
+          if (configured.check == CrossFileCheck.duplicatedCode) ...[
+            'min_tokens',
+            'min_lines',
+          ],
+        ], reason: configured.check.key);
+        for (final value in configured.parameterValues.values) {
+          expect(value.isDefault, isTrue, reason: configured.check.key);
+        }
+      }
+      final duplicatedCode = configuration.crossFileCheck(
+        CrossFileCheck.duplicatedCode,
+      );
+      expect(duplicatedCode.parameters.valueOf(CrossFileCheck.minTokens), 100);
+      expect(duplicatedCode.parameters.valueOf(CrossFileCheck.minLines), 10);
+      expect(duplicatedCode.parameterValues['min_tokens']?.value, 100);
+      expect(duplicatedCode.parameterValues['min_lines']?.value, 10);
+    });
+
+    test('takes min_tokens and min_lines for duplicated_code at their least '
+        'and over it, each with the file it came from, merged key by key '
+        'along the chain', () {
+      final configuration = _read(
+        '''
+include: [package:assay_lints/core.yaml, config/team.yaml]
+assay:
+  cross_file:
+    duplicated_code:
+      min_tokens: 150
+''',
+        files: {
+          ...preset,
+          'config/team.yaml': '''
+assay:
+  cross_file:
+    duplicated_code: {min_tokens: 20, min_lines: 1, exclude: ["lib/legacy/**"]}
+''',
+        },
+      );
+      final team = Uri.parse('config/team.yaml');
+
+      expect(configuration.errors, isEmpty);
+      final duplicatedCode = configuration.crossFileCheck(
+        CrossFileCheck.duplicatedCode,
+      );
+      expect(duplicatedCode.parameters.valueOf(CrossFileCheck.minTokens), 150);
+      expect(duplicatedCode.parameterValues['min_tokens']?.file, _root);
+      expect(duplicatedCode.parameters.valueOf(CrossFileCheck.minLines), 1);
+      expect(duplicatedCode.parameterValues['min_lines']?.file, team);
+      expect(duplicatedCode.exclude.value, ['lib/legacy/**']);
+      expect(duplicatedCode.exclude.file, team);
+      expect(duplicatedCode.enabled.value, isTrue);
+      expect(duplicatedCode.enabled.isDefault, isTrue);
+    });
+
+    test('reports min_tokens under 20, min_lines under 1, a text and a '
+        'number that is not whole, each at its key as a value of the wrong '
+        'type, and keeps the value in effect before it', () {
+      final configuration = _read(
+        '''
+include: [package:assay_lints/core.yaml, config/team.yaml]
+assay:
+  cross_file:
+    duplicated_code:
+      min_tokens: 10
+      min_lines: 0
+''',
+        files: {
+          ...preset,
+          'config/team.yaml': '''
+assay:
+  cross_file:
+    duplicated_code: {min_tokens: 120}
+''',
+        },
+      );
+      List<String> errorsOf(String entries) => [
+        for (final error in _read('''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    duplicated_code: $entries
+''', files: preset).errors)
+          '${error.key} ${error.kind.name}',
+      ];
+
+      expect(
+        [
+          for (final error in configuration.errors)
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        [
+          'analysis_options.yaml assay.cross_file.duplicated_code.min_tokens '
+              'wrongType',
+          'analysis_options.yaml assay.cross_file.duplicated_code.min_lines '
+              'wrongType',
+        ],
+      );
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'The value has the wrong type: expected a whole number, 20 or '
+              'more.',
+          'The value has the wrong type: expected a whole number, 1 or more.',
+        ],
+      );
+      final duplicatedCode = configuration.crossFileCheck(
+        CrossFileCheck.duplicatedCode,
+      );
+      expect(duplicatedCode.parameters.valueOf(CrossFileCheck.minTokens), 120);
+      expect(
+        duplicatedCode.parameterValues['min_tokens']?.file,
+        Uri.parse('config/team.yaml'),
+      );
+      expect(duplicatedCode.parameters.valueOf(CrossFileCheck.minLines), 10);
+      expect(duplicatedCode.parameterValues['min_lines']?.isDefault, isTrue);
+      expect(errorsOf('{min_tokens: "100"}'), [
+        'assay.cross_file.duplicated_code.min_tokens wrongType',
+      ]);
+      expect(errorsOf('{min_lines: 2.5}'), [
+        'assay.cross_file.duplicated_code.min_lines wrongType',
+      ]);
+      expect(errorsOf('{min_tokens: 100.0}'), [
+        'assay.cross_file.duplicated_code.min_tokens wrongType',
+      ]);
+      expect(errorsOf('{min_tokens: }'), [
+        'assay.cross_file.duplicated_code.min_tokens wrongType',
+      ]);
+      expect(errorsOf('{min_tokens: 20, min_lines: 1}'), isEmpty);
+    });
+
+    test('reports a key that duplicated_code does not have with the four '
+        'keys it has, and a key of another check with the two every check '
+        'has', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    duplicated_code: {max_tokens: 50}
+    unused_code: {min_tokens: 50}
+''', files: preset);
+
+      expect(
+        [
+          for (final error in configuration.errors)
+            '${error.key} ${error.kind.name}',
+        ],
+        [
+          'assay.cross_file.duplicated_code.max_tokens unknownKey',
+          'assay.cross_file.unused_code.min_tokens unknownKey',
+        ],
+      );
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'The cross-file check `duplicated_code` has no key `max_tokens`. '
+              'Its keys are `enabled`, `exclude`, `min_tokens` and '
+              '`min_lines`.',
+          'A cross-file check has no key `min_tokens`. Its keys are '
+              '`enabled` and `exclude`.',
+        ],
+      );
+      expect(
+        configuration
+            .crossFileCheck(CrossFileCheck.duplicatedCode)
+            .parameters
+            .valueOf(CrossFileCheck.minTokens),
+        100,
+      );
+    });
+
+    test('switches duplicated_code off in either form, like the other '
+        'checks', () {
+      for (final entry in ['false', '{enabled: false}']) {
+        final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    duplicated_code: $entry
+''', files: preset);
+
+        expect(configuration.errors, isEmpty, reason: entry);
+        final duplicatedCode = configuration.crossFileCheck(
+          CrossFileCheck.duplicatedCode,
+        );
+        expect(duplicatedCode.enabled.value, isFalse, reason: entry);
+        expect(duplicatedCode.enabled.file, _root, reason: entry);
+        expect(duplicatedCode.parameters.enabled, isFalse, reason: entry);
+      }
+    });
+
+    test('gives a check that no options file sets its defaults', () {
+      for (final check in CrossFileCheck.values) {
+        final configured = CrossFileCheckConfiguration.byDefault(check);
+
+        expect(configured.check, check);
+        expect(configured.enabled.value, isTrue);
+        expect(configured.exclude.value, isEmpty);
+        expect(configured.parameterValues.keys, [
+          for (final parameter in check.parameterSchema.parameters)
+            parameter.name,
+        ]);
+        expect(
+          configured.parameterValues.values.every((value) => value.isDefault),
+          isTrue,
+        );
       }
     });
 
@@ -1766,8 +1992,8 @@ assay:
           'assay has no cross-file check named `unused_filez`. Did you mean '
               '`unused_files`?',
           'assay has no cross-file check named `dead_code`. Its checks are '
-              'unused_code, unused_files, unused_l10n and '
-              'unnecessary_nullable.',
+              'unused_code, unused_files, unused_l10n, unnecessary_nullable '
+              'and duplicated_code.',
         ],
       );
     });
@@ -2173,6 +2399,158 @@ $coverage
       }
     });
 
+    test('has no condition on duplication and a small change of fewer than '
+        '20 new code lines unless a file says otherwise, each from no '
+        'file', () {
+      final conditions = _read(
+        'include: package:assay_lints/core.yaml',
+        files: preset,
+      ).gateConditions;
+
+      expect(conditions.maxDuplicationOnNewLines.value, const Ceiling.none());
+      expect(conditions.maxDuplicationOverall.value, const Ceiling.none());
+      expect(conditions.duplicationSmallChange.value, 20);
+      expect(conditions.duplicationValues.keys, [
+        'max_on_new_lines',
+        'max_overall',
+        'small_change',
+      ]);
+      for (final value in conditions.duplicationValues.values) {
+        expect(value.isDefault, isTrue);
+      }
+    });
+
+    test('takes the three keys of the conditions on duplication, each with '
+        'the file it came from, merged key by key along the chain, a '
+        'percent whole or not, apart from those on coverage', () {
+      final configuration = _read(
+        '''
+include: [package:assay_lints/core.yaml, config/team.yaml]
+assay:
+  gate:
+    duplication:
+      max_on_new_lines: 3
+      small_change: 50
+''',
+        files: {
+          ...preset,
+          'config/team.yaml': '''
+assay:
+  gate:
+    duplication: {max_overall: 4.5, small_change: 10, max_on_new_lines: 5}
+    coverage: {small_change: 30}
+''',
+        },
+      );
+      final team = Uri.parse('config/team.yaml');
+
+      expect(configuration.errors, isEmpty);
+      final conditions = configuration.gateConditions;
+      expect(conditions.maxDuplicationOnNewLines.value, const Ceiling(3));
+      expect(conditions.maxDuplicationOnNewLines.file, _root);
+      expect(conditions.maxDuplicationOverall.value, const Ceiling(4.5));
+      expect(conditions.maxDuplicationOverall.file, team);
+      expect(conditions.duplicationSmallChange.value, 50);
+      expect(conditions.duplicationSmallChange.file, _root);
+      expect(conditions.duplicationValues['max_overall']?.file, team);
+      expect(conditions.smallChange.value, 30);
+      expect(conditions.smallChange.file, team);
+      expect(conditions.minOnNewLines.value, const Threshold.none());
+      expect(conditions.minOverall.value, const Threshold.none());
+    });
+
+    test('takes 0 and 100 as ceilings, and 0 as a small change of '
+        'duplication', () {
+      expect(
+        _read('''
+include: package:assay_lints/core.yaml
+assay:
+  gate:
+    duplication: {max_on_new_lines: 0, max_overall: 100, small_change: 0}
+''', files: preset).errors,
+        isEmpty,
+      );
+    });
+
+    test('reports a ceiling over 100, a negative one, one written with no '
+        'number and a text, and a small change of duplication that is not '
+        'whole, each at its key as a value of the wrong type, and keeps the '
+        'value in effect before it', () {
+      final configuration = _read(
+        '''
+include: [package:assay_lints/core.yaml, config/team.yaml]
+assay:
+  gate:
+    duplication:
+      max_on_new_lines: 101
+      max_overall: "5%"
+      small_change: 20.0
+''',
+        files: {
+          ...preset,
+          'config/team.yaml': '''
+assay:
+  gate:
+    duplication: {max_on_new_lines: 3}
+''',
+        },
+      );
+      List<String> errorsOf(String entries) => [
+        for (final error in _read('''
+include: package:assay_lints/core.yaml
+assay:
+  gate:
+    duplication: $entries
+''', files: preset).errors)
+          '${error.key} ${error.kind.name}',
+      ];
+
+      expect(
+        [
+          for (final error in configuration.errors)
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        [
+          'analysis_options.yaml assay.gate.duplication.max_on_new_lines '
+              'wrongType',
+          'analysis_options.yaml assay.gate.duplication.max_overall '
+              'wrongType',
+          'analysis_options.yaml assay.gate.duplication.small_change '
+              'wrongType',
+        ],
+      );
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'The value has the wrong type: expected a number from 0 to 100.',
+          'The value has the wrong type: expected a number from 0 to 100.',
+          'The value has the wrong type: expected a whole number, zero or '
+              'more.',
+        ],
+      );
+      final conditions = configuration.gateConditions;
+      expect(conditions.maxDuplicationOnNewLines.value, const Ceiling(3));
+      expect(
+        conditions.maxDuplicationOnNewLines.file,
+        Uri.parse('config/team.yaml'),
+      );
+      expect(conditions.maxDuplicationOverall.value, const Ceiling.none());
+      expect(conditions.duplicationSmallChange.value, 20);
+      expect(conditions.duplicationSmallChange.isDefault, isTrue);
+      expect(errorsOf('{max_overall: -1}'), [
+        'assay.gate.duplication.max_overall wrongType',
+      ]);
+      expect(errorsOf('{max_overall: ~}'), [
+        'assay.gate.duplication.max_overall wrongType',
+      ]);
+      expect(errorsOf('{max_on_new_lines: }'), [
+        'assay.gate.duplication.max_on_new_lines wrongType',
+      ]);
+      expect(errorsOf('{small_change: -1}'), [
+        'assay.gate.duplication.small_change wrongType',
+      ]);
+    });
+
     test('takes the three keys of the conditions on coverage, each with the '
         'file it came from, merged key by key along the chain, a percent '
         'whole or not', () {
@@ -2285,10 +2663,13 @@ include: package:assay_lints/core.yaml
 assay:
   gate:
     coverge: {min_overall: 70}
-    duplication: {min_overall: 3}
+    complexity: {max_overall: 3}
     coverage:
       min_overal: 70
       enabled: false
+    duplication:
+      min_overall: 3
+      threshold: 3
 ''', files: preset);
 
       expect(
@@ -2298,9 +2679,11 @@ assay:
         ],
         [
           'assay.gate.coverge unknownKey',
-          'assay.gate.duplication unknownKey',
+          'assay.gate.complexity unknownKey',
           'assay.gate.coverage.min_overal unknownKey',
           'assay.gate.coverage.enabled unknownKey',
+          'assay.gate.duplication.min_overall unknownKey',
+          'assay.gate.duplication.threshold unknownKey',
         ],
       );
       expect(
@@ -2308,21 +2691,30 @@ assay:
         [
           'The `assay.gate` key has no key `coverge`. Did you mean '
               '`coverage`?',
-          'The `assay.gate` key has no key `duplication`. Its only key is '
-              '`coverage`.',
+          'The `assay.gate` key has no key `complexity`. Its keys are '
+              '`coverage` and `duplication`.',
           'The `assay.gate.coverage` key has no key `min_overal`. Did you mean '
               '`min_overall`?',
           'The `assay.gate.coverage` key has no key `enabled`. Its keys are '
               '`min_on_new_lines`, `min_overall` and `small_change`.',
+          'The `assay.gate.duplication` key has no key `min_overall`. Did you '
+              'mean `max_overall`?',
+          'The `assay.gate.duplication` key has no key `threshold`. Its keys '
+              'are `max_on_new_lines`, `max_overall` and `small_change`.',
         ],
       );
       expect(
         configuration.gateConditions.minOverall.value,
         const Threshold.none(),
       );
+      expect(
+        configuration.gateConditions.maxDuplicationOverall.value,
+        const Ceiling.none(),
+      );
     });
 
-    test('reports an assay.gate and an assay.gate.coverage that is no map, '
+    test('reports an assay.gate, an assay.gate.coverage and an '
+        'assay.gate.duplication that is no map, '
         'and reads one that holds nothing as nothing written', () {
       List<String> errorsOf(String gate) => [
         for (final error in _read('''
@@ -2336,6 +2728,10 @@ assay:
       expect(errorsOf('80'), ['assay.gate wrongType']);
       expect(errorsOf('{coverage: 80}'), ['assay.gate.coverage wrongType']);
       expect(errorsOf('{coverage: [80]}'), ['assay.gate.coverage wrongType']);
+      expect(errorsOf('{duplication: 3}'), [
+        'assay.gate.duplication wrongType',
+      ]);
+      expect(errorsOf('{duplication: }'), isEmpty);
       expect(errorsOf(''), isEmpty);
       expect(errorsOf('{coverage: }'), isEmpty);
       expect(errorsOf('{}'), isEmpty);

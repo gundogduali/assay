@@ -101,6 +101,52 @@ void main() {
     });
   });
 
+  group('a rule parameter that is a whole number with a minimum', () {
+    const tokens = WholeNumberRuleParameter(
+      name: 'min_tokens',
+      defaultValue: 100,
+      minimum: 20,
+      description: 'The fewest tokens a block has.',
+    );
+    const lines = WholeNumberRuleParameter(
+      name: 'min_lines',
+      defaultValue: 10,
+      minimum: 1,
+      description: 'The fewest lines a copy spans.',
+    );
+
+    test('takes a whole number at its minimum or over it', () {
+      expect(tokens.parse(20), 20);
+      expect(tokens.parse(100), 100);
+      expect(lines.parse(1), 1);
+    });
+
+    test('takes no whole number under its minimum, and no number that is '
+        'not whole', () {
+      for (final raw in <Object?>[19, 10, 0, -1, 20.0, 25.5, '20', null]) {
+        expect(tokens.parse(raw), isNull, reason: '$raw');
+      }
+      expect(lines.parse(0), isNull);
+    });
+
+    test('says its minimum in words', () {
+      expect(tokens.valueKind, 'a whole number, 20 or more');
+      expect(lines.valueKind, 'a whole number, 1 or more');
+    });
+
+    test('has the minimum 0 unless given one', () {
+      const any = WholeNumberRuleParameter(
+        name: 'any',
+        defaultValue: 0,
+        description: 'Any count.',
+      );
+
+      expect(any.minimum, 0);
+      expect(any.parse(0), 0);
+      expect(any.valueKind, 'a whole number, zero or more');
+    });
+  });
+
   group('a limit', () {
     test('is passed by a value over it, and by no value at it or under '
         'it', () {

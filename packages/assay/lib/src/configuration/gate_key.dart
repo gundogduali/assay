@@ -7,7 +7,8 @@ import 'package:assay/src/configuration/yaml_content.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:yaml/yaml.dart';
 
-/// What the files of one read set under `assay.gate`: the gate conditions.
+/// What the files of one read set under `assay.gate`: the gate conditions,
+/// on coverage and on duplication.
 ///
 /// Each file is applied key by key over what the files before it set. An
 /// entry in error is reported and not applied.
@@ -19,17 +20,40 @@ final class GateKey {
   final ReadErrors _errors;
 
   static const _coverage = 'coverage';
-  static const PercentRuleParameter _minOnNewLinesKey =
-      GateConditionsConfiguration.minOnNewLinesKey;
-  static const PercentRuleParameter _minOverallKey =
-      GateConditionsConfiguration.minOverallKey;
-  static const WholeNumberRuleParameter _smallChangeKey =
-      GateConditionsConfiguration.smallChangeKey;
+  static const _duplication = 'duplication';
 
-  GateConditionsConfiguration _conditions = const GateConditionsConfiguration();
+  /// The keys under `assay.gate`, each a measure, with the keys of the
+  /// conditions on it.
+  static const Map<String, List<RuleParameter<Object>>> _keysOf = {
+    _coverage: GateConditionsConfiguration.coverageKeys,
+    _duplication: GateConditionsConfiguration.duplicationKeys,
+  };
+
+  /// What the files set, by the measure and then by the name of the key.
+  /// An entry in error is never among them.
+  final Map<String, Map<String, ConfiguredValue<Object>>> _values = {};
 
   /// The gate conditions as the files set them, and else at their default.
-  GateConditionsConfiguration get conditions => _conditions;
+  GateConditionsConfiguration get conditions {
+    ConfiguredValue<T> coverage<T extends Object>(RuleParameter<T> key) =>
+        _valueOf(_coverage, key);
+    ConfiguredValue<T> duplication<T extends Object>(RuleParameter<T> key) =>
+        _valueOf(_duplication, key);
+    return GateConditionsConfiguration(
+      minOnNewLines: coverage(GateConditionsConfiguration.minOnNewLinesKey),
+      minOverall: coverage(GateConditionsConfiguration.minOverallKey),
+      smallChange: coverage(GateConditionsConfiguration.smallChangeKey),
+      maxDuplicationOnNewLines: duplication(
+        GateConditionsConfiguration.maxOnNewLinesKey,
+      ),
+      maxDuplicationOverall: duplication(
+        GateConditionsConfiguration.maxOverallKey,
+      ),
+      duplicationSmallChange: duplication(
+        GateConditionsConfiguration.duplicationSmallChangeKey,
+      ),
+    );
+  }
 
   /// Applies [gate], the `assay.gate` key of [file], over what the files
   /// before it set.
@@ -37,63 +61,66 @@ final class GateKey {
     final section = _mapAt(file, 'assay.gate', gate);
     if (section == null) return;
     for (final (name, value) in entriesOf(section)) {
-      if (name == _coverage) {
-        _applyCoverage(file, value);
+      final keys = _keysOf[name];
+      if (keys != null) {
+        _applyConditions(file, name, value, keys);
         continue;
       }
       _errors.report(
         ConfigurationErrorKind.unknownKey,
         file,
         'assay.gate.$name',
-        noKeyNamed(name, under: 'assay.gate', keys: const [_coverage]),
+        noKeyNamed(name, under: 'assay.gate', keys: [..._keysOf.keys]),
       );
     }
   }
 
-  void _applyCoverage(Uri file, YamlNode coverage) {
-    final section = _mapAt(file, 'assay.gate.$_coverage', coverage);
+  /// Applies [conditions], the conditions on [measure] that [file] writes,
+  /// whose keys are [keys].
+  void _applyConditions(
+    Uri file,
+    String measure,
+    YamlNode conditions,
+    List<RuleParameter<Object>> keys,
+  ) {
+    final under = 'assay.gate.$measure';
+    final section = _mapAt(file, under, conditions);
     if (section == null) return;
     for (final (name, raw) in entriesOf(section)) {
-      final key = 'assay.gate.$_coverage.$name';
-      final was = _conditions;
-      if (name == _minOnNewLinesKey.name) {
-        final value = _valueAt(file, key, raw, _minOnNewLinesKey);
-        _conditions = _with(was, minOnNewLines: value);
-      } else if (name == _minOverallKey.name) {
-        final value = _valueAt(file, key, raw, _minOverallKey);
-        _conditions = _with(was, minOverall: value);
-      } else if (name == _smallChangeKey.name) {
-        final value = _valueAt(file, key, raw, _smallChangeKey);
-        _conditions = _with(was, smallChange: value);
-      } else {
+      final key = '$under.$name';
+      final kind = keys.where((known) => known.name == name).firstOrNull;
+      if (kind == null) {
         _errors.report(
           ConfigurationErrorKind.unknownKey,
           file,
           key,
           noKeyNamed(
             name,
-            under: 'assay.gate.$_coverage',
-            keys: [
-              for (final known in GateConditionsConfiguration.coverageKeys)
-                known.name,
-            ],
+            under: under,
+            keys: [for (final known in keys) known.name],
           ),
         );
+        continue;
       }
+      final value = _valueAt(file, key, raw, kind);
+      if (value != null) (_values[measure] ??= {})[name] = value;
     }
   }
 
-  /// [conditions] with each value given in place of its own.
-  static GateConditionsConfiguration _with(
-    GateConditionsConfiguration conditions, {
-    ConfiguredValue<Threshold>? minOnNewLines,
-    ConfiguredValue<Threshold>? minOverall,
-    ConfiguredValue<int>? smallChange,
-  }) => GateConditionsConfiguration(
-    minOnNewLines: minOnNewLines ?? conditions.minOnNewLines,
-    minOverall: minOverall ?? conditions.minOverall,
-    smallChange: smallChange ?? conditions.smallChange,
-  );
+  /// The value of [key] under [measure] as the files set it, or its default
+  /// where none does. A value set is one that [key] took, so it takes it
+  /// again as the kind of value it holds.
+  ConfiguredValue<T> _valueOf<T extends Object>(
+    String measure,
+    RuleParameter<T> key,
+  ) {
+    if (_values[measure]?[key.name] case final set?) {
+      if (key.parse(set.value) case final value?) {
+        return ConfiguredValue(value, set.file);
+      }
+    }
+    return ConfiguredValue(key.defaultValue, null);
+  }
 
   /// The value written at [key] of [file] as [kind] takes it, or `null`
   /// when it is not one [kind] takes, which is an error.

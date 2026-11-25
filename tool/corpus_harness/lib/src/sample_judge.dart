@@ -44,17 +44,7 @@ Configuration measurementConfiguration(
   ],
   crossFileChecks: [
     for (final check in CrossFileCheck.values)
-      CrossFileCheckConfiguration(
-        check: check,
-        enabled: ConfiguredValue(
-          RuleParameterSchema.enabled.defaultValue,
-          null,
-        ),
-        exclude: ConfiguredValue(
-          RuleParameterSchema.exclude.defaultValue,
-          null,
-        ),
-      ),
+      CrossFileCheckConfiguration.byDefault(check),
   ],
   assetChecks: [
     for (final check in AssetCheck.values)

@@ -29,7 +29,7 @@ enum ConfigurationErrorKind {
   /// A name that no known rule has.
   unknownRule,
 
-  /// A name that none of the four cross-file checks has.
+  /// A name that none of the five cross-file checks has.
   unknownCrossFileCheck,
 
   /// A name that none of the three asset checks has.

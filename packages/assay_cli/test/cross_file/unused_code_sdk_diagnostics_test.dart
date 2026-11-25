@@ -45,8 +45,13 @@ Configuration _withUnusedCodeOn(Project project) {
       for (final check in CrossFileCheck.values)
         CrossFileCheckConfiguration(
           check: check,
-          enabled: ConfiguredValue(check == CrossFileCheck.unusedCode, null),
-          exclude: const ConfiguredValue([], null),
+          parameterValues: {
+            ...CrossFileCheckConfiguration.byDefault(check).parameterValues,
+            RuleParameterSchema.enabled.name: ConfiguredValue(
+              check == CrossFileCheck.unusedCode,
+              null,
+            ),
+          },
         ),
     ],
     assetChecks: const [],

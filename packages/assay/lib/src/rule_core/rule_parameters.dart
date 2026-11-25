@@ -1,8 +1,10 @@
+import 'package:assay/src/rule_core/ceiling.dart';
 import 'package:assay/src/rule_core/limit.dart';
 import 'package:assay/src/rule_core/resolution_limits.dart';
 import 'package:assay/src/rule_core/threshold.dart';
 import 'package:meta/meta.dart';
 
+export 'package:assay/src/rule_core/ceiling.dart';
 export 'package:assay/src/rule_core/limit.dart';
 export 'package:assay/src/rule_core/rule_parameter_schema.dart';
 export 'package:assay/src/rule_core/threshold.dart';
@@ -261,20 +263,25 @@ final class LimitRuleParameter extends RuleParameter<Limit> {
 }
 
 /// A rule parameter that is a whole number, zero or more, such as a count
-/// of lines.
+/// of lines, or at least a [minimum] it is given.
 final class WholeNumberRuleParameter extends RuleParameter<int> {
-  /// Creates a rule parameter of a whole number.
+  /// Creates a rule parameter of a whole number of at least [minimum].
   const WholeNumberRuleParameter({
     required super.name,
     required super.defaultValue,
     required super.description,
+    this.minimum = 0,
   });
 
-  @override
-  String get valueKind => 'a whole number, zero or more';
+  /// The least whole number the rule parameter takes.
+  final int minimum;
 
   @override
-  int? parse(Object? raw) => raw is int && raw >= 0 ? raw : null;
+  String get valueKind =>
+      'a whole number, ${minimum == 0 ? 'zero' : '$minimum'} or more';
+
+  @override
+  int? parse(Object? raw) => raw is int && raw >= minimum ? raw : null;
 }
 
 /// A rule parameter that is a percent: a number from 0 to 100, whole or
@@ -301,6 +308,30 @@ final class PercentRuleParameter extends RuleParameter<Threshold> {
   Threshold? parse(Object? raw) => switch (raw) {
     Threshold() => raw,
     num() when raw >= 0 && raw <= _whole => Threshold(raw),
+    _ => null,
+  };
+}
+
+/// A rule parameter that is a ceiling: a number from 0 to 100, whole or
+/// not, that a measured share may reach and not pass.
+///
+/// Like a percent, it is given no number by default: the default is no
+/// ceiling at all, which asks nothing of a share, until a project chooses
+/// one.
+final class CeilingRuleParameter extends RuleParameter<Ceiling> {
+  /// Creates a ceiling rule parameter.
+  const CeilingRuleParameter({required super.name, required super.description})
+    : super(defaultValue: const Ceiling.none());
+
+  @override
+  String get valueKind => 'a number from 0 to ${PercentRuleParameter._whole}';
+
+  /// The ceiling that [raw] is: a number from 0 to 100, as a configuration
+  /// writes it, or a ceiling itself, as rule parameters hold it.
+  @override
+  Ceiling? parse(Object? raw) => switch (raw) {
+    Ceiling() => raw,
+    num() when raw >= 0 && raw <= PercentRuleParameter._whole => Ceiling(raw),
     _ => null,
   };
 }

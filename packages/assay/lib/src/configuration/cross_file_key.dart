@@ -19,26 +19,24 @@ final class CrossFileKey {
 
   final ReadErrors _errors;
 
-  static const BoolRuleParameter _enabled = RuleParameterSchema.enabled;
-  static const StringListRuleParameter _excludeList =
-      RuleParameterSchema.exclude;
-
-  /// What the files set for the cross-file checks.
-  final Map<CrossFileCheck, ConfiguredValue<bool>> _checkEnabled = {};
-  final Map<CrossFileCheck, ConfiguredValue<List<String>>> _checkExclude = {};
+  /// What the files set for the cross-file checks, by check and then by
+  /// the name of the key. An entry in error is never among them. A value
+  /// written takes the place of the one before it as a whole: no key of a
+  /// cross-file check is laid over the one before it part by part.
+  final Map<CrossFileCheck, Map<String, ConfiguredValue<Object>>> _values = {};
 
   /// The configuration of every cross-file check, in the order of the
-  /// checks.
+  /// checks: each key of a check as a file sets it, or its default.
   List<CrossFileCheckConfiguration> get checks => List.unmodifiable([
     for (final check in CrossFileCheck.values)
       CrossFileCheckConfiguration(
         check: check,
-        enabled:
-            _checkEnabled[check] ??
-            ConfiguredValue(_enabled.defaultValue, null),
-        exclude:
-            _checkExclude[check] ??
-            ConfiguredValue(_excludeList.defaultValue, null),
+        parameterValues: {
+          for (final parameter in check.parameterSchema.parameters)
+            parameter.name:
+                _values[check]?[parameter.name] ??
+                ConfiguredValue(parameter.defaultValue, null),
+        },
       ),
   ]);
 
@@ -49,9 +47,7 @@ final class CrossFileKey {
     if (section == null) return;
     for (final (name, value) in entriesOf(section)) {
       final key = 'assay.cross_file.$name';
-      final check = CrossFileCheck.values
-          .where((check) => check.key == name)
-          .firstOrNull;
+      final check = CrossFileCheck.named(name);
       if (check == null) {
         _errors.report(
           ConfigurationErrorKind.unknownCrossFileCheck,
@@ -62,7 +58,8 @@ final class CrossFileKey {
         continue;
       }
       if (value case YamlScalar(value: final bool enabled)) {
-        _checkEnabled[check] = ConfiguredValue(enabled, file);
+        (_values[check] ??= {})[RuleParameterSchema.enabled.name] =
+            ConfiguredValue(enabled, file);
         continue;
       }
       final entries = _entryAt(file, key, value);
@@ -75,21 +72,33 @@ final class CrossFileKey {
 
   void _applyEntry(Uri file, CrossFileCheck check, String entry, YamlNode raw) {
     final key = 'assay.cross_file.${check.key}.$entry';
-    if (entry == _enabled.name) {
-      final enabled = _valueAt(file, key, raw, _enabled);
-      if (enabled != null) _checkEnabled[check] = enabled;
-    } else if (entry == _excludeList.name) {
-      final exclude = _valueAt(file, key, raw, _excludeList);
-      if (exclude != null) _checkExclude[check] = exclude;
-    } else {
+    final parameter = check.parameterSchema.find(entry);
+    if (parameter == null) {
       _errors.report(
         ConfigurationErrorKind.unknownKey,
         file,
         key,
-        'A cross-file check has no key `$entry`. Its keys are `enabled` and '
-        '`exclude`.',
+        _noKeyNamed(entry, check),
       );
+      return;
     }
+    final value = _valueAt(file, key, raw, parameter);
+    if (value != null) (_values[check] ??= {})[parameter.name] = value;
+  }
+
+  /// What is said of [entry], which none of the keys of [check] is: with
+  /// the keys of the check. A check that has only the keys every check has
+  /// is not named, since its keys are those of any check.
+  static String _noKeyNamed(String entry, CrossFileCheck check) {
+    final schema = check.parameterSchema;
+    final [...others, last] = [
+      for (final known in schema.parameters) '`${known.name}`',
+    ];
+    final head = schema.own.isEmpty
+        ? 'A cross-file check'
+        : 'The cross-file check `${check.key}`';
+    return '$head has no key `$entry`. Its keys are ${others.join(', ')} '
+        'and $last.';
   }
 
   /// The value written at [key] of [file] as [kind] takes it, or `null`

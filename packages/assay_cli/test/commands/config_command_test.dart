@@ -121,7 +121,7 @@ Rules  [11 on * 0 off * 125 not in the rule map]
       exclude: []  (default)
 $_rulesNotInCore
 
-Cross-file checks  [4 on * 0 off]
+Cross-file checks  [5 on * 0 off]
   + unused_code
       exclude: []  (default)
   + unused_files
@@ -130,6 +130,10 @@ Cross-file checks  [4 on * 0 off]
       exclude: []  (default)
   + unnecessary_nullable
       exclude: []  (default)
+  + duplicated_code
+      exclude: []  (default)
+      min_tokens: 100  (default)
+      min_lines: 10  (default)
 
 Asset checks  [3 on * 0 off]
   + unused_assets
@@ -150,6 +154,10 @@ Gate conditions  [0 conditions]
   coverage
       min_on_new_lines: no threshold  (default)
       min_overall: no threshold  (default)
+      small_change: 20  (default)
+  duplication
+      max_on_new_lines: no ceiling  (default)
+      max_overall: no ceiling  (default)
       small_change: 20  (default)
 
 Excluded paths  [6 patterns]
@@ -319,12 +327,13 @@ assay:
       expect(
         summary.out,
         contains(
-          '\n\nCross-file checks  [3 on * 1 off]\n'
+          '\n\nCross-file checks  [4 on * 1 off]\n'
           '  + unused_code\n'
           '      exclude: ["lib/legacy/**"]\n'
           '  + unused_files\n'
           '  - unused_l10n  off in analysis_options.yaml\n'
           '  + unnecessary_nullable\n'
+          '  + duplicated_code\n'
           '\nExcluded paths  ',
         ),
       );
@@ -336,6 +345,153 @@ assay:
           '  + unused_files\n'
           '      exclude: []  (default)\n'
           '  - unused_l10n  off in analysis_options.yaml\n',
+        ),
+      );
+    });
+
+    test('names the keys of duplicated_code where the project set one not '
+        'at its default, and with --verbose each with the file it came '
+        'from', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': '''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    duplicated_code:
+      min_tokens: 150
+      min_lines: 10
+''',
+      });
+
+      final summary = await _config(project);
+      final verbose = await _config(project, ['--verbose']);
+
+      expect(summary.exitCode, 0);
+      expect(
+        summary.out,
+        contains(
+          '\n\nCross-file checks  [5 on * 0 off]\n'
+          '  + unused_code\n'
+          '  + unused_files\n'
+          '  + unused_l10n\n'
+          '  + unnecessary_nullable\n'
+          '  + duplicated_code\n'
+          '      min_tokens: 150\n'
+          '\nExcluded paths  ',
+        ),
+      );
+      expect(
+        verbose.out,
+        contains(
+          '\n  + duplicated_code\n'
+          '      exclude: []  (default)\n'
+          '      min_tokens: 150  (analysis_options.yaml)\n'
+          '      min_lines: 10  (analysis_options.yaml)\n'
+          '\nAsset checks  ',
+        ),
+      );
+    });
+
+    test('prints no cross-file check in the summary where the project wrote '
+        'each key of duplicated_code at its default, and names it where it '
+        'switched it off', () async {
+      final atDefault = await temporaryProject({
+        'analysis_options.yaml': '''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    duplicated_code: {min_tokens: 100, min_lines: 10}
+''',
+      });
+      final off = await temporaryProject({
+        'analysis_options.yaml': '''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    duplicated_code: false
+''',
+      });
+
+      expect((await _config(atDefault)).out, isNot(contains('Cross-file')));
+      expect(
+        (await _config(off)).out,
+        contains(
+          '\n\nCross-file checks  [4 on * 1 off]\n'
+          '  + unused_code\n'
+          '  + unused_files\n'
+          '  + unused_l10n\n'
+          '  + unnecessary_nullable\n'
+          '  - duplicated_code  off in analysis_options.yaml\n',
+        ),
+      );
+    });
+
+    test('names the gate conditions on duplication where the project set a '
+        'key of them, counted with those on coverage, and only those on '
+        'coverage that it set', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': '''
+include: [package:assay_lints/core.yaml, options/team.yaml]
+assay:
+  gate:
+    duplication:
+      max_on_new_lines: 3
+      small_change: 20
+''',
+        'options/team.yaml': '''
+assay:
+  gate:
+    duplication: {max_overall: 4.5}
+    coverage: {min_overall: 70}
+''',
+      });
+
+      final summary = await _config(project);
+      final verbose = await _config(project, ['--verbose']);
+      final onlyDuplication = await temporaryProject({
+        'analysis_options.yaml': '''
+include: package:assay_lints/core.yaml
+assay:
+  gate:
+    duplication: {max_overall: 5}
+''',
+      });
+
+      expect(summary.exitCode, 0);
+      expect(
+        summary.out,
+        contains(
+          '\n\nGate conditions  [3 conditions]\n'
+          '  coverage\n'
+          '      min_overall: 70\n'
+          '  duplication\n'
+          '      max_on_new_lines: 3\n'
+          '      max_overall: 4.5\n'
+          '\nExcluded paths  ',
+        ),
+      );
+      expect(
+        verbose.out,
+        contains(
+          '\n\nGate conditions  [3 conditions]\n'
+          '  coverage\n'
+          '      min_on_new_lines: no threshold  (default)\n'
+          '      min_overall: 70  (options/team.yaml)\n'
+          '      small_change: 20  (default)\n'
+          '  duplication\n'
+          '      max_on_new_lines: 3  (analysis_options.yaml)\n'
+          '      max_overall: 4.5  (options/team.yaml)\n'
+          '      small_change: 20  (analysis_options.yaml)\n'
+          '\nExcluded paths  ',
+        ),
+      );
+      expect(
+        (await _config(onlyDuplication)).out,
+        contains(
+          '\n\nGate conditions  [1 condition]\n'
+          '  duplication\n'
+          '      max_overall: 5\n'
+          '\nExcluded paths  ',
         ),
       );
     });
@@ -382,6 +538,10 @@ assay:
           '      min_on_new_lines: 80  (analysis_options.yaml)\n'
           '      min_overall: 72.5  (options/team.yaml)\n'
           '      small_change: 10  (analysis_options.yaml)\n'
+          '  duplication\n'
+          '      max_on_new_lines: no ceiling  (default)\n'
+          '      max_overall: no ceiling  (default)\n'
+          '      small_change: 20  (default)\n'
           '\nExcluded paths  ',
         ),
       );

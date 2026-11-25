@@ -385,7 +385,7 @@ void main() {
       });
       expect(_ofEveryRule, hasLength(ruleRegistry.rules.length));
       expect(_rulesOf(_ofEveryCrossFileCheck), {
-        for (final check in CrossFileCheck.values) check.key,
+        for (final analysis in crossFileAnalyses) analysis.check.key,
       });
       expect(_rulesOf(_ofEveryAssetCheck), {
         for (final check in AssetCheck.values) check.key,
@@ -922,8 +922,8 @@ void main() {
       expect(
         resultOf(crossFile)['crossFileChecks'],
         containsPair('checks', [
-          for (final check in CrossFileCheck.values)
-            {'name': check.key, 'status': 'ran'},
+          for (final analysis in crossFileAnalyses)
+            {'name': analysis.check.key, 'status': 'ran'},
         ]),
       );
       expect(assets.exitCode, 0, reason: assets.err);

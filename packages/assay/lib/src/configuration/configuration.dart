@@ -218,7 +218,8 @@ final class Configuration {
   /// The configuration of every known rule, in the order of the known rules.
   final List<RuleConfiguration> rules;
 
-  /// The configuration of the four cross-file checks.
+  /// The configuration of the five cross-file checks, in the order of the
+  /// checks.
   final List<CrossFileCheckConfiguration> crossFileChecks;
 
   /// The configuration of the three asset checks, in the order of the

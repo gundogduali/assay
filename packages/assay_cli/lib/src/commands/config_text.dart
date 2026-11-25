@@ -155,8 +155,8 @@ final class PrintedConfiguration {
       (
         name: configured.check.key,
         enabled: configured.enabled,
-        values: {RuleParameterSchema.exclude.name: configured.exclude},
-        schema: null,
+        values: configured.parameterValues,
+        schema: configured.check.parameterSchema,
       ),
   ]);
 
@@ -171,21 +171,34 @@ final class PrintedConfiguration {
       ),
   ]);
 
-  /// The block of the gate conditions: how many there are, and the keys of
-  /// those on coverage as [_parametersOf] gives them; `null` in the summary
-  /// when the project left every key of them at its default.
+  /// The block of the gate conditions: how many there are, and under the
+  /// measure they are on, coverage and duplication, their keys as
+  /// [_parametersOf] gives them. In the summary a measure is there only
+  /// where the project set a key of it not at its default, and the block
+  /// is `null` where it set none.
   String? _gateConditionsBlock() {
     final conditions = _configuration.gateConditions;
-    final lines = _parametersOf(conditions.coverageValues, _coverageKeys);
-    if (!verbose && lines.isEmpty) return null;
+    final lines = [
+      for (final (measure, values, keys) in [
+        ('coverage', conditions.coverageValues, _coverageKeys),
+        ('duplication', conditions.duplicationValues, _duplicationKeys),
+      ])
+        if (_parametersOf(values, keys) case final written
+            when verbose || written.isNotEmpty) ...[
+          '  $measure',
+          ...written,
+        ],
+    ];
+    if (lines.isEmpty) return null;
     final count = [
-      conditions.minOnNewLines,
-      conditions.minOverall,
-    ].where((threshold) => threshold.value != const Threshold.none()).length;
+      conditions.minOnNewLines.value != const Threshold.none(),
+      conditions.minOverall.value != const Threshold.none(),
+      conditions.maxDuplicationOnNewLines.value != const Ceiling.none(),
+      conditions.maxDuplicationOverall.value != const Ceiling.none(),
+    ].where((isWritten) => isWritten).length;
     return [
       '${_style.bold('Gate conditions')}  '
           '${_style.chip(ConsoleStyle.count(count, 'condition'))}',
-      '  coverage',
       ...lines,
     ].join('\n');
   }
@@ -193,6 +206,11 @@ final class PrintedConfiguration {
   /// The keys of the gate conditions on coverage, by their names.
   static const _coverageKeys = RuleParameterSchema(
     GateConditionsConfiguration.coverageKeys,
+  );
+
+  /// The keys of the gate conditions on duplication, by their names.
+  static const _duplicationKeys = RuleParameterSchema(
+    GateConditionsConfiguration.duplicationKeys,
   );
 
   /// The block headed [title] of [checks], each with its keys, or `null`
@@ -221,8 +239,9 @@ final class PrintedConfiguration {
     ].join('\n');
   }
 
-  /// The lines of the rule parameters [values] of a rule or an asset check
-  /// that is on, whose schema is [schema]: every one with the file its
+  /// The lines of the rule parameters [values] of a rule, a cross-file check
+  /// or an asset check that is on, or of the gate conditions on a measure,
+  /// whose schema is [schema]: every one with the file its
   /// value came from when nothing is left out, and else those whose value
   /// is not the default.
   List<String> _parametersOf(
@@ -270,14 +289,15 @@ final class PrintedConfiguration {
   }
 
   /// The [value] of a rule parameter as it is printed: as an options file
-  /// writes it, and a limit or a threshold that is none in words, since
-  /// there is nothing an options file writes for it. A character of it that
-  /// a terminal would act on is shown.
-  static String _written(Object value) => ConsoleStyle.shown(
-    value == const Limit.none() || value == const Threshold.none()
-        ? '$value'
-        : jsonEncode(value),
-  );
+  /// writes it, and a limit, a threshold or a ceiling that is none in
+  /// words, since there is nothing an options file writes for it. A
+  /// character of it that a terminal would act on is shown.
+  static String _written(Object value) => ConsoleStyle.shown(switch (value) {
+    Limit(max: null) ||
+    Threshold(least: null) ||
+    Ceiling(most: null) => '$value',
+    _ => jsonEncode(value),
+  });
 
   /// Whether [value] is the value [parameter] has when no project chooses
   /// one. Where the rule parameter is not known, it is whether no options

@@ -353,6 +353,64 @@ assay:
       ]);
     });
 
+    test('name a change of min_tokens and min_lines of duplicated_code, '
+        'each as its number, after the keys of the four other checks, and '
+        'none for a key written at its default', () {
+      const tuned =
+          '''
+$_adoptsCore
+assay:
+  cross_file:
+    duplicated_code:
+      min_tokens: 150
+      min_lines: 10
+      exclude: ["lib/legacy/**"]
+    unused_code: false
+''';
+
+      expect(_changes(before: _adoptsCore, after: tuned), [
+        'assay.cross_file.unused_code.enabled: true -> false',
+        'assay.cross_file.duplicated_code.exclude: [] -> [lib/legacy/**]',
+        'assay.cross_file.duplicated_code.min_tokens: 100 -> 150',
+      ]);
+      expect(_changes(before: tuned, after: tuned.replaceFirst('150', '120')), [
+        'assay.cross_file.duplicated_code.min_tokens: 150 -> 120',
+      ]);
+      expect(
+        _changes(
+          before: _adoptsCore,
+          after:
+              '''
+$_adoptsCore
+assay:
+  cross_file:
+    duplicated_code: {min_tokens: 100, min_lines: 10}
+''',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('name duplicated_code switched off, in either form, as the switch '
+        'of the check alone', () {
+      for (final entry in ['false', '{enabled: false}']) {
+        expect(
+          _changes(
+            before: _adoptsCore,
+            after:
+                '''
+$_adoptsCore
+assay:
+  cross_file:
+    duplicated_code: $entry
+''',
+          ),
+          ['assay.cross_file.duplicated_code.enabled: true -> false'],
+          reason: entry,
+        );
+      }
+    });
+
     test('name an asset check that was switched off or on, in either '
         'form, and a change of its `exclude`', () {
       const off =
@@ -470,6 +528,69 @@ assay:
         'assay.gate.coverage.min_on_new_lines: 80 -> null',
         'assay.gate.coverage.min_overall: 70 -> null',
       ]);
+    });
+
+    test('name a gate condition on duplication that was written, changed or '
+        'taken away, and a change of its small change, each ceiling as its '
+        'number and no condition as no value, after those on coverage', () {
+      const written =
+          '''
+$_adoptsCore
+assay:
+  gate:
+    duplication: {max_on_new_lines: 3, max_overall: 5}
+''';
+      const changed =
+          '''
+$_adoptsCore
+assay:
+  gate:
+    duplication: {max_on_new_lines: 4.5, max_overall: 5.0, small_change: 50}
+    coverage: {min_overall: 70}
+''';
+
+      expect(_changes(before: _adoptsCore, after: written), [
+        'assay.gate.duplication.max_on_new_lines: null -> 3',
+        'assay.gate.duplication.max_overall: null -> 5',
+      ]);
+      expect(_changes(before: written, after: changed), [
+        'assay.gate.coverage.min_overall: null -> 70',
+        'assay.gate.duplication.max_on_new_lines: 3 -> 4.5',
+        'assay.gate.duplication.small_change: 20 -> 50',
+      ]);
+      expect(_changes(before: written, after: _adoptsCore), [
+        'assay.gate.duplication.max_on_new_lines: 3 -> null',
+        'assay.gate.duplication.max_overall: 5 -> null',
+      ]);
+    });
+
+    test('name a raised and a lowered ceiling of the overall duplication '
+        'each as one change, with the number before and the number '
+        'after', () {
+      const three =
+          '''
+$_adoptsCore
+assay:
+  gate:
+    duplication:
+      max_overall: 3
+''';
+      final eight = three.replaceFirst('3', '8');
+
+      for (final (before, after, was, now) in [
+        (three, eight, 3, 8),
+        (eight, three, 8, 3),
+      ]) {
+        final changes = configurationChangesBetween(
+          _read(before),
+          _read(after),
+        );
+
+        expect(changes, hasLength(1));
+        expect(changes.single.key, 'assay.gate.duplication.max_overall');
+        expect(changes.single.before, was);
+        expect(changes.single.after, now);
+      }
     });
 
     test('name a lowered threshold of the new lines as one change, with '

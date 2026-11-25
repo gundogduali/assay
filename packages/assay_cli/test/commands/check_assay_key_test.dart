@@ -123,6 +123,61 @@ void main() {
       expect(jsonObject(conditions.result['config'])['errors'], isEmpty);
     });
 
+    test('reports no configuration error for the conditions on duplication '
+        'and the keys of duplicated_code, and judges as it judges without '
+        'them', () async {
+      final without = await checkProjectAt(await projectSaying(''));
+      final written = await checkProjectAt(
+        await projectSaying(
+          '  cross_file:\n'
+          '    duplicated_code:\n'
+          '      min_tokens: 150\n'
+          '      min_lines: 12\n'
+          '  gate:\n'
+          '    duplication:\n'
+          '      max_on_new_lines: 3\n'
+          '      max_overall: 4.5\n'
+          '      small_change: 30\n',
+        ),
+      );
+
+      expect(written.exitCode, 0);
+      expect(written.exitCode, without.exitCode);
+      expect(written.violations, without.violations);
+      expect(jsonObject(written.result['config'])['errors'], isEmpty);
+    });
+
+    test('exits with 2 on a key that duplicated_code does not have, and '
+        'names its four keys, and on a min_tokens under 20', () async {
+      final run = await checkProjectAt(
+        await projectSaying(
+          '  cross_file:\n'
+          '    duplicated_code:\n'
+          '      max_tokens: 50\n'
+          '      min_tokens: 10\n',
+        ),
+      );
+
+      expect(run.exitCode, 2);
+      expect(jsonObject(run.result['config'])['errors'], [
+        {
+          'file': 'analysis_options.yaml',
+          'key': 'assay.cross_file.duplicated_code.max_tokens',
+          'message':
+              'The cross-file check `duplicated_code` has no key '
+              '`max_tokens`. Its keys are `enabled`, `exclude`, `min_tokens` '
+              'and `min_lines`.',
+        },
+        {
+          'file': 'analysis_options.yaml',
+          'key': 'assay.cross_file.duplicated_code.min_tokens',
+          'message':
+              'The value has the wrong type: expected a whole number, 20 or '
+              'more.',
+        },
+      ]);
+    });
+
     test('exits with 2 on a key that the conditions on coverage do not '
         'have, and names the keys they have', () async {
       final run = await checkProjectAt(

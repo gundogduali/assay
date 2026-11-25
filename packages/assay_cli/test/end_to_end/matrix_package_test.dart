@@ -132,8 +132,8 @@ void main() {
       expect(
         resultOf(crossFile)['crossFileChecks'],
         containsPair('checks', [
-          for (final check in CrossFileCheck.values)
-            {'name': check.key, 'status': 'ran'},
+          for (final analysis in crossFileAnalyses)
+            {'name': analysis.check.key, 'status': 'ran'},
         ]),
       );
       expect(assets.exitCode, 0, reason: assets.err);
