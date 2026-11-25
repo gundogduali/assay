@@ -146,6 +146,12 @@ Asset checks  [3 on * 0 off]
       variants: ["2.0x","3.0x"]  (default)
       image_extensions: ["png","jpg","jpeg","gif","webp","bmp","wbmp"]  (default)
 
+Gate conditions  [0 conditions]
+  coverage
+      min_on_new_lines: no threshold  (default)
+      min_overall: no threshold  (default)
+      small_change: 20  (default)
+
 Excluded paths  [6 patterns]
   assay     (default)
     **/*.g.dart
@@ -332,6 +338,70 @@ assay:
           '  - unused_l10n  off in analysis_options.yaml\n',
         ),
       );
+    });
+
+    test('names the gate conditions where the project set a key of them: '
+        'each key that is not at its default, and with --verbose every key '
+        'with the file it came from', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': '''
+include: [package:assay_lints/core.yaml, options/team.yaml]
+assay:
+  gate:
+    coverage:
+      min_on_new_lines: 80
+      small_change: 10
+''',
+        'options/team.yaml': '''
+assay:
+  gate:
+    coverage: {min_overall: 72.5, min_on_new_lines: 90}
+''',
+      });
+
+      final summary = await _config(project);
+      final verbose = await _config(project, ['--verbose']);
+
+      expect(summary.exitCode, 0);
+      expect(
+        summary.out,
+        contains(
+          '\n\nGate conditions  [2 conditions]\n'
+          '  coverage\n'
+          '      min_on_new_lines: 80\n'
+          '      min_overall: 72.5\n'
+          '      small_change: 10\n'
+          '\nExcluded paths  ',
+        ),
+      );
+      expect(
+        verbose.out,
+        contains(
+          '\n\nGate conditions  [2 conditions]\n'
+          '  coverage\n'
+          '      min_on_new_lines: 80  (analysis_options.yaml)\n'
+          '      min_overall: 72.5  (options/team.yaml)\n'
+          '      small_change: 10  (analysis_options.yaml)\n'
+          '\nExcluded paths  ',
+        ),
+      );
+    });
+
+    test('prints no gate condition in the summary where the project wrote '
+        'each key at its default', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': '''
+include: package:assay_lints/core.yaml
+assay:
+  gate:
+    coverage: {small_change: 20}
+''',
+      });
+
+      final summary = await _config(project);
+
+      expect(summary.exitCode, 0);
+      expect(summary.out, isNot(contains('Gate conditions')));
     });
 
     test('names the excluded paths, and with --verbose the file each '
@@ -726,7 +796,7 @@ plugins:
 Configuration errors  [2]
   x analysis_options.yaml: assay.excluded
     The `assay:` key has no key `excluded`. Its keys are `exclude`, `rules`,
-    `cross_file` and `assets`.
+    `cross_file`, `assets` and `gate`.
   x analysis_options.yaml: assay.rules.avoid_non_null_assertion.max
     The rule `avoid_non_null_assertion` has no rule parameter named `max`.
 '''),

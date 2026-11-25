@@ -104,6 +104,7 @@ final class _Reading {
       rules: rules,
       crossFileChecks: _assay.crossFileChecks,
       assetChecks: _assay.assetChecks,
+      gateConditions: _assay.gateConditions,
       errors: _errors.found,
       sdkLints: _analyzer.sdkLints,
       analyzerErrors: _analyzer.errors,

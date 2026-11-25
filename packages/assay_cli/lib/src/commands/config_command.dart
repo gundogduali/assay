@@ -6,19 +6,20 @@ import 'package:assay_cli/src/project/project.dart';
 /// `config`: prints the configuration in effect, which is the one both hosts
 /// use, as a summary: the preset, the root options file, the version of the
 /// program beside the version of `assay_lints` the project resolves, the
-/// rules with their tier, the cross-file checks, the asset checks, the
-/// excluded paths, and every configuration error.
+/// rules with their tier, the cross-file checks, the asset checks, the gate
+/// conditions, the excluded paths, and every configuration error.
 ///
 /// The summary says what a project chose and leaves out what it left alone:
-/// a rule parameter or a key of a check is printed only where its value is
-/// not the default, the cross-file checks and the asset checks only where
-/// the project changed one of them, and a list of excluded paths is cut
-/// short. With `--verbose` nothing is left out: every rule parameter and
-/// every key of a check is printed with the options file its value came
-/// from, a value laid over its default part by part, such as the limits
-/// of `oversized_assets`, with each part and the file it came from, every
-/// pattern of the excluded paths with the file that declares it, and the
-/// file of the rule map.
+/// a rule parameter, a key of a check or a key of the gate conditions is
+/// printed only where its value is not the default, the cross-file checks,
+/// the asset checks and the gate conditions only where the project changed
+/// one of them, and a list of excluded paths is cut short. With `--verbose`
+/// nothing is left out: every rule parameter, every key of a check and
+/// every key of the gate conditions is printed with the options file its
+/// value came from, a value laid over its default part by part, such as
+/// the limits of `oversized_assets`, with each part and the file it came
+/// from, every pattern of the excluded paths with the file that declares
+/// it, and the file of the rule map.
 ///
 /// It is the authoritative view of what assay judges with. The analyzer
 /// still lists a rule as enabled that the project switched off under the

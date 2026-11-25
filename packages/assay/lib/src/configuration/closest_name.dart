@@ -38,6 +38,23 @@ String noAssetCheckNamed(String name) {
       : 'assay has no asset check named `$name`. Did you mean `$closest`?';
 }
 
+/// What is said of [name], which none of [keys], the keys of the key
+/// [under], is: with the key it is closest to when it reads like a slip of
+/// the pen for one, and else with the keys.
+String noKeyNamed(
+  String name, {
+  required String under,
+  required List<String> keys,
+}) {
+  final head = 'The `$under` key has no key `$name`.';
+  final closest = _closestTo(name, keys);
+  if (closest != null) return '$head Did you mean `$closest`?';
+  final quoted = [for (final key in keys) '`$key`'];
+  if (quoted case [final only]) return '$head Its only key is $only.';
+  final [...others, last] = quoted;
+  return '$head Its keys are ${others.join(', ')} and $last.';
+}
+
 /// The one of [candidates] that [name] is closest to, when it is close enough
 /// to be a misspelling of it: at most a quarter of the candidate's letters
 /// differ, and never fewer than two are allowed. `null` when none is.

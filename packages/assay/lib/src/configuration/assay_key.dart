@@ -2,6 +2,8 @@ import 'package:assay/src/configuration/asset_check.dart';
 import 'package:assay/src/configuration/closest_name.dart';
 import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/configuration/configuration_error.dart';
+import 'package:assay/src/configuration/gate_conditions.dart';
+import 'package:assay/src/configuration/gate_key.dart';
 import 'package:assay/src/configuration/plugin_entries.dart';
 import 'package:assay/src/configuration/read_errors.dart';
 import 'package:assay/src/configuration/yaml_content.dart';
@@ -17,18 +19,21 @@ const BoolRuleParameter _enabled = RuleParameterSchema.enabled;
 const StringListRuleParameter _excludeList = RuleParameterSchema.exclude;
 
 /// What the files of one read set under the top-level `assay:` key: the
-/// excluded paths, the rule parameters of each rule, the cross-file checks
-/// and the asset checks.
+/// excluded paths, the rule parameters of each rule, the cross-file checks,
+/// the asset checks and the gate conditions.
 ///
 /// Each file is applied key by key over what the files before it set. An
 /// entry in error is reported and not applied.
 final class AssayKey {
   /// Creates the reading of the `assay:` keys of a project. [_rules] holds
   /// the known rules, and what is wrong goes to [_errors].
-  AssayKey(this._rules, this._errors);
+  AssayKey(this._rules, this._errors) : _gate = GateKey(_errors);
 
   final RuleRegistry _rules;
   final ReadErrors _errors;
+
+  /// What the files set under `assay.gate`.
+  final GateKey _gate;
 
   /// The rule parameters that the files set, by rule name and then by the
   /// name of the rule parameter. An entry in error is never among them.
@@ -81,6 +86,9 @@ final class AssayKey {
       ),
   ]);
 
+  /// The gate conditions as the files set them, and else at their default.
+  GateConditionsConfiguration get gateConditions => _gate.conditions;
+
   /// Applies the `assay:` key of [file] key by key over what the files
   /// before it set. An entry in error is reported and not applied.
   void apply(Uri file, YamlNode? assay) {
@@ -97,13 +105,15 @@ final class AssayKey {
           _applyCrossFile(file, value);
         case 'assets':
           _applyAssets(file, value);
+        case 'gate':
+          _gate.apply(file, value);
         default:
           _errors.report(
             ConfigurationErrorKind.unknownKey,
             file,
             'assay.$key',
             'The `assay:` key has no key `$key`. Its keys are `exclude`, '
-                '`rules`, `cross_file` and `assets`.',
+                '`rules`, `cross_file`, `assets` and `gate`.',
           );
       }
     }

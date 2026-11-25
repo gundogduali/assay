@@ -51,6 +51,7 @@ final class PrintedConfiguration {
       _rulesBlock(),
       ?_crossFileChecksBlock(),
       ?_assetChecksBlock(),
+      ?_gateConditionsBlock(),
       _excludedPaths(),
       _errors(),
     ];
@@ -170,6 +171,30 @@ final class PrintedConfiguration {
       ),
   ]);
 
+  /// The block of the gate conditions: how many there are, and the keys of
+  /// those on coverage as [_parametersOf] gives them; `null` in the summary
+  /// when the project left every key of them at its default.
+  String? _gateConditionsBlock() {
+    final conditions = _configuration.gateConditions;
+    final lines = _parametersOf(conditions.coverageValues, _coverageKeys);
+    if (!verbose && lines.isEmpty) return null;
+    final count = [
+      conditions.minOnNewLines,
+      conditions.minOverall,
+    ].where((threshold) => threshold.value != const Threshold.none()).length;
+    return [
+      '${_style.bold('Gate conditions')}  '
+          '${_style.chip(ConsoleStyle.count(count, 'condition'))}',
+      '  coverage',
+      ...lines,
+    ].join('\n');
+  }
+
+  /// The keys of the gate conditions on coverage, by their names.
+  static const _coverageKeys = RuleParameterSchema(
+    GateConditionsConfiguration.coverageKeys,
+  );
+
   /// The block headed [title] of [checks], each with its keys, or `null`
   /// in the summary when the project left every key of every check at its
   /// default.
@@ -245,11 +270,13 @@ final class PrintedConfiguration {
   }
 
   /// The [value] of a rule parameter as it is printed: as an options file
-  /// writes it, and a limit that is none in words, since there is nothing
-  /// an options file writes for it. A character of it that a terminal
-  /// would act on is shown.
+  /// writes it, and a limit or a threshold that is none in words, since
+  /// there is nothing an options file writes for it. A character of it that
+  /// a terminal would act on is shown.
   static String _written(Object value) => ConsoleStyle.shown(
-    value == const Limit.none() ? '$value' : jsonEncode(value),
+    value == const Limit.none() || value == const Threshold.none()
+        ? '$value'
+        : jsonEncode(value),
   );
 
   /// Whether [value] is the value [parameter] has when no project chooses

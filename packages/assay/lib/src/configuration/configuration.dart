@@ -1,5 +1,6 @@
 import 'package:assay/src/configuration/asset_check.dart';
 import 'package:assay/src/configuration/configuration_error.dart';
+import 'package:assay/src/configuration/gate_conditions.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:meta/meta.dart';
@@ -229,6 +230,7 @@ final class Configuration {
     required this.crossFileChecks,
     required this.assetChecks,
     required this.errors,
+    this.gateConditions = const GateConditionsConfiguration(),
     this.sdkLints = const {},
     this.analyzerErrors = const {},
     this.languageModes = const {},
@@ -264,6 +266,10 @@ final class Configuration {
   /// The configuration of the three asset checks, in the order of the
   /// checks.
   final List<AssetCheckConfiguration> assetChecks;
+
+  /// The gate conditions under `assay.gate`: none unless an options file
+  /// writes one.
+  final GateConditionsConfiguration gateConditions;
 
   /// Every configuration error, in the order the files were read.
   final List<ConfigurationError> errors;

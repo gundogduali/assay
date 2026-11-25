@@ -2135,6 +2135,227 @@ assay:
       );
     });
   });
+
+  group('assay.gate', () {
+    const preset = {'package:assay_lints/core.yaml': _core};
+
+    /// The errors of reading [coverage] under `assay.gate.coverage`, each
+    /// as `<key> <kind>`.
+    List<String> errorsUnderCoverage(String coverage) => [
+      for (final error in _read('''
+include: package:assay_lints/core.yaml
+assay:
+  gate:
+    coverage:
+$coverage
+''', files: preset).errors)
+        '${error.key} ${error.kind.name}',
+    ];
+
+    test('has no gate condition and a small change of fewer than 20 new '
+        'coverable lines unless a file says otherwise, each from no '
+        'file', () {
+      final conditions = _read(
+        'include: package:assay_lints/core.yaml',
+        files: preset,
+      ).gateConditions;
+
+      expect(conditions.minOnNewLines.value, const Threshold.none());
+      expect(conditions.minOverall.value, const Threshold.none());
+      expect(conditions.smallChange.value, 20);
+      expect(conditions.coverageValues.keys, [
+        'min_on_new_lines',
+        'min_overall',
+        'small_change',
+      ]);
+      for (final value in conditions.coverageValues.values) {
+        expect(value.isDefault, isTrue);
+      }
+    });
+
+    test('takes the three keys of the conditions on coverage, each with the '
+        'file it came from, merged key by key along the chain, a percent '
+        'whole or not', () {
+      final configuration = _read(
+        '''
+include: [package:assay_lints/core.yaml, config/team.yaml]
+assay:
+  gate:
+    coverage:
+      min_on_new_lines: 80
+      small_change: 5
+''',
+        files: {
+          ...preset,
+          'config/team.yaml': '''
+assay:
+  gate:
+    coverage: {min_overall: 72.5, small_change: 10, min_on_new_lines: 90}
+''',
+        },
+      );
+      final team = Uri.parse('config/team.yaml');
+
+      expect(configuration.errors, isEmpty);
+      final conditions = configuration.gateConditions;
+      expect(conditions.minOnNewLines.value, const Threshold(80));
+      expect(conditions.minOnNewLines.file, _root);
+      expect(conditions.minOverall.value, const Threshold(72.5));
+      expect(conditions.minOverall.file, team);
+      expect(conditions.smallChange.value, 5);
+      expect(conditions.smallChange.file, _root);
+      expect(conditions.coverageValues['min_overall']?.file, team);
+    });
+
+    test('takes 0 and 100 as percents, and 0 as a small change', () {
+      expect(
+        errorsUnderCoverage(
+          '      {min_on_new_lines: 0, min_overall: 100, small_change: 0}',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('reports a percent over 100, a negative one and a text, and a '
+        'small change that is negative or not whole, each at its key as a '
+        'value of the wrong type, and keeps the value in effect before '
+        'it', () {
+      final configuration = _read(
+        '''
+include: [package:assay_lints/core.yaml, config/team.yaml]
+assay:
+  gate:
+    coverage:
+      min_on_new_lines: 101
+      min_overall: "80%"
+      small_change: 2.5
+''',
+        files: {
+          ...preset,
+          'config/team.yaml': '''
+assay:
+  gate:
+    coverage: {min_on_new_lines: 75}
+''',
+        },
+      );
+
+      expect(
+        [
+          for (final error in configuration.errors)
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        [
+          'analysis_options.yaml assay.gate.coverage.min_on_new_lines '
+              'wrongType',
+          'analysis_options.yaml assay.gate.coverage.min_overall wrongType',
+          'analysis_options.yaml assay.gate.coverage.small_change wrongType',
+        ],
+      );
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'The value has the wrong type: expected a number from 0 to 100.',
+          'The value has the wrong type: expected a number from 0 to 100.',
+          'The value has the wrong type: expected a whole number, zero or '
+              'more.',
+        ],
+      );
+      final conditions = configuration.gateConditions;
+      expect(conditions.minOnNewLines.value, const Threshold(75));
+      expect(conditions.minOnNewLines.file, Uri.parse('config/team.yaml'));
+      expect(conditions.minOverall.value, const Threshold.none());
+      expect(conditions.smallChange.value, 20);
+      expect(errorsUnderCoverage('      min_overall: -1'), [
+        'assay.gate.coverage.min_overall wrongType',
+      ]);
+      expect(errorsUnderCoverage('      small_change: -1'), [
+        'assay.gate.coverage.small_change wrongType',
+      ]);
+      expect(errorsUnderCoverage('      min_overall:'), [
+        'assay.gate.coverage.min_overall wrongType',
+      ]);
+    });
+
+    test('reports a key it does not have under assay.gate and under '
+        'assay.gate.coverage, with the key a misspelt one is closest to, '
+        'and else with the keys there are', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  gate:
+    coverge: {min_overall: 70}
+    duplication: {min_overall: 3}
+    coverage:
+      min_overal: 70
+      enabled: false
+''', files: preset);
+
+      expect(
+        [
+          for (final error in configuration.errors)
+            '${error.key} ${error.kind.name}',
+        ],
+        [
+          'assay.gate.coverge unknownKey',
+          'assay.gate.duplication unknownKey',
+          'assay.gate.coverage.min_overal unknownKey',
+          'assay.gate.coverage.enabled unknownKey',
+        ],
+      );
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'The `assay.gate` key has no key `coverge`. Did you mean '
+              '`coverage`?',
+          'The `assay.gate` key has no key `duplication`. Its only key is '
+              '`coverage`.',
+          'The `assay.gate.coverage` key has no key `min_overal`. Did you mean '
+              '`min_overall`?',
+          'The `assay.gate.coverage` key has no key `enabled`. Its keys are '
+              '`min_on_new_lines`, `min_overall` and `small_change`.',
+        ],
+      );
+      expect(
+        configuration.gateConditions.minOverall.value,
+        const Threshold.none(),
+      );
+    });
+
+    test('reports an assay.gate and an assay.gate.coverage that is no map, '
+        'and reads one that holds nothing as nothing written', () {
+      List<String> errorsOf(String gate) => [
+        for (final error in _read('''
+include: package:assay_lints/core.yaml
+assay:
+  gate: $gate
+''', files: preset).errors)
+          '${error.key} ${error.kind.name}',
+      ];
+
+      expect(errorsOf('80'), ['assay.gate wrongType']);
+      expect(errorsOf('{coverage: 80}'), ['assay.gate.coverage wrongType']);
+      expect(errorsOf('{coverage: [80]}'), ['assay.gate.coverage wrongType']);
+      expect(errorsOf(''), isEmpty);
+      expect(errorsOf('{coverage: }'), isEmpty);
+      expect(errorsOf('{}'), isEmpty);
+    });
+
+    test('is a key the assay: key names among its keys', () {
+      final error = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  gates: {coverage: {min_overall: 70}}
+''', files: preset).errors.single;
+
+      expect(error.key, 'assay.gates');
+      expect(
+        error.message,
+        'The `assay:` key has no key `gates`. Its keys are `exclude`, '
+        '`rules`, `cross_file`, `assets` and `gate`.',
+      );
+    });
+  });
 }
 
 /// The text of a preset file that switches the three blocking rules on.

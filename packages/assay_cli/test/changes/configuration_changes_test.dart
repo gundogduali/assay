@@ -437,6 +437,89 @@ assay:
       expect(_changes(before: _adoptsCore, after: same), isEmpty);
     });
 
+    test('name a gate condition on coverage that was written, changed or '
+        'taken away, and a change of the small change, each percent as its '
+        'number and no condition as no value, after the asset checks', () {
+      const written =
+          '''
+$_adoptsCore
+assay:
+  gate:
+    coverage: {min_on_new_lines: 80, min_overall: 70}
+''';
+      const changed =
+          '''
+$_adoptsCore
+assay:
+  gate:
+    coverage: {min_on_new_lines: 72.5, min_overall: 70.0, small_change: 50}
+  assets:
+    unused_assets: false
+''';
+
+      expect(_changes(before: _adoptsCore, after: written), [
+        'assay.gate.coverage.min_on_new_lines: null -> 80',
+        'assay.gate.coverage.min_overall: null -> 70',
+      ]);
+      expect(_changes(before: written, after: changed), [
+        'assay.assets.unused_assets.enabled: true -> false',
+        'assay.gate.coverage.min_on_new_lines: 80 -> 72.5',
+        'assay.gate.coverage.small_change: 20 -> 50',
+      ]);
+      expect(_changes(before: written, after: _adoptsCore), [
+        'assay.gate.coverage.min_on_new_lines: 80 -> null',
+        'assay.gate.coverage.min_overall: 70 -> null',
+      ]);
+    });
+
+    test('name a lowered threshold of the new lines as one change, with '
+        'the number before and the number after', () {
+      const before =
+          '''
+$_adoptsCore
+assay:
+  gate:
+    coverage:
+      min_on_new_lines: 80
+''';
+
+      final changes = configurationChangesBetween(
+        _read(before),
+        _read(before.replaceFirst('80', '40')),
+      );
+
+      expect(changes, hasLength(1));
+      expect(changes.single.key, 'assay.gate.coverage.min_on_new_lines');
+      expect(changes.single.before, 80);
+      expect(changes.single.after, 40);
+    });
+
+    test('name no gate condition that a file outside the project writes '
+        'the same way as the project wrote it before', () {
+      final team = {
+        _inProject('team.yaml'): '''
+assay:
+  gate:
+    coverage: {min_overall: 70}
+''',
+      };
+
+      expect(
+        _changes(
+          before:
+              '''
+$_adoptsCore
+assay:
+  gate:
+    coverage: {min_overall: 70}
+''',
+          after: 'include: [package:assay_lints/core.yaml, team.yaml]\n',
+          filesBefore: team,
+        ),
+        isEmpty,
+      );
+    });
+
     test('name another preset that was adopted, first, and with it the '
         'values it gives the rule parameters; not the rules it holds', () {
       const recommended = 'include: package:assay_lints/recommended.yaml\n';

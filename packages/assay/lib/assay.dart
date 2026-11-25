@@ -16,6 +16,7 @@ export 'src/configuration/configuration.dart';
 export 'src/configuration/configuration_error.dart';
 export 'src/configuration/configuration_reader.dart';
 export 'src/configuration/exclusions.dart';
+export 'src/configuration/gate_conditions.dart';
 export 'src/configuration/options_files.dart';
 export 'src/configuration/path_globs.dart';
 export 'src/configuration/preset_content.dart';

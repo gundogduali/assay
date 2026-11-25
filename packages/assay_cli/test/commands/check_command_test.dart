@@ -152,7 +152,7 @@ assay check * core (development variant) * 11 rules * 0 files
 Configuration errors  [2]
   x analysis_options.yaml: assay.excluded
     The `assay:` key has no key `excluded`. Its keys are `exclude`, `rules`,
-    `cross_file` and `assets`.
+    `cross_file`, `assets` and `gate`.
   x analysis_options.yaml: assay.rules.avoid_non_null_assertion.max
     The rule `avoid_non_null_assertion` has no rule parameter named `max`.
 
@@ -1006,7 +1006,7 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
           'key': 'assay.excluded',
           'message':
               'The `assay:` key has no key `excluded`. Its keys are '
-              '`exclude`, `rules`, `cross_file` and `assets`.',
+              '`exclude`, `rules`, `cross_file`, `assets` and `gate`.',
         },
         {
           'file': 'analysis_options.yaml',
