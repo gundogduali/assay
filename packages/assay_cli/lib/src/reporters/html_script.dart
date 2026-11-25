@@ -63,8 +63,11 @@ const htmlScript = '''
       direction = current === th ? -direction : numeric ? -1 : 1;
       current = th;
       var values = cache[name] || (cache[name] = keysOf(list, name));
+      // A missing value, of a file whose coverage is not measured or that
+      // has no coverable line, comes after every other in either order.
       order.sort(function (a, b) {
-        return compare(values[a], values[b]) * direction || a - b;
+        var missing = (values[a] === null) - (values[b] === null);
+        return missing || compare(values[a], values[b]) * direction || a - b;
       });
       // The rows move in a body that is out of the page, which costs a
       // fraction of moving them inside it.

@@ -205,6 +205,22 @@ void main() {
       expect(coverage.notInReport, 1);
     });
 
+    test('counts as not in the report only a file it does not list that '
+        'has a coverable line', () async {
+      final root = await temporaryProject({
+        ..._files,
+        'lib/exports.dart': "export 'listed.dart';\n",
+      });
+      _report(root, _record('lib/listed.dart', _listedHits));
+      final coverage = _coverageOf(root);
+      expect(_linesOf(coverage), [
+        'lib/exports.dart 0/0 -0 unlisted',
+        'lib/listed.dart 4/5 -0',
+        'lib/src/unlisted.dart 0/5 -0 unlisted',
+      ]);
+      expect(coverage.notInReport, 1);
+    });
+
     test('is of the files asked for alone, where any are', () async {
       final root = await temporaryProject(_files);
       _report(root, _record('lib/listed.dart', _listedHits));
@@ -213,15 +229,29 @@ void main() {
       expect(coverage.leftOut, 0);
     });
 
-    test('sums the lines of its files, and gives their share', () async {
-      final root = await temporaryProject(_files);
-      _report(root, _record('lib/listed.dart', _listedHits));
-      final total = _coverageOf(root).total;
-      expect(total, const CoverageCount(coverable: 10, covered: 4));
-      expect(total.percent, 40.0);
-      expect(const CoverageCount(coverable: 3, covered: 2).percent, 66.7);
-      expect(const CoverageCount(coverable: 0, covered: 0).percent, isNull);
-    });
+    test(
+      'sums the lines of its files, and gives their share rounded down',
+      () async {
+        final root = await temporaryProject(_files);
+        _report(root, _record('lib/listed.dart', _listedHits));
+        final total = _coverageOf(root).total;
+        expect(total, const CoverageCount(coverable: 10, covered: 4));
+        expect(total.percent, 40.0);
+        // Rounded down to tenths, so that a share never shows a threshold
+        // reached that it is short of.
+        expect(const CoverageCount(coverable: 3, covered: 2).percent, 66.6);
+        expect(
+          const CoverageCount(coverable: 2000, covered: 1599).percent,
+          79.9,
+        );
+        expect(
+          const CoverageCount(coverable: 2000, covered: 1999).percent,
+          99.9,
+        );
+        expect(const CoverageCount(coverable: 7, covered: 7).percent, 100.0);
+        expect(const CoverageCount(coverable: 0, covered: 0).percent, isNull);
+      },
+    );
   });
 
   group('the coverage-ignore comments', () {
@@ -299,6 +329,58 @@ void main() {
     });
   });
 
+  group('a record of a file of the project that is no longer there', () {
+    test('is no file measured and none left out: it is named apart, and '
+        'apart again where it would be measured, under lib/ and not '
+        'excluded', () async {
+      final root = await temporaryProject(_files);
+      _report(
+        root,
+        [
+          _record('lib/listed.dart', _listedHits),
+          _record('lib/old.dart', {1: 1}),
+          _record('lib/old.g.dart', {1: 1}),
+          _record('test/old_test.dart', {1: 1}),
+          _record('test/listed_test.dart', {1: 1}),
+        ].join(),
+      );
+      final coverage = _coverageOf(root);
+      expect(_linesOf(coverage), [
+        'lib/listed.dart 4/5 -0',
+        'lib/src/unlisted.dart 0/5 -0 unlisted',
+      ]);
+      expect(coverage.gone, [
+        'lib/old.dart',
+        'lib/old.g.dart',
+        'test/old_test.dart',
+      ]);
+      expect(coverage.goneMeasured, ['lib/old.dart']);
+      expect(coverage.leftOut, 1);
+      expect(coverage.outsideProject, 0);
+    });
+
+    test('is the record of a file the change renamed, whose new path the '
+        'report does not list', () async {
+      final root = await temporaryProject(_files);
+      _report(
+        root,
+        _record('lib/listed.dart', _listedHits) +
+            _record('lib/src/unlisted.dart', {1: 1}),
+      );
+      final listed = File(p.join(root, 'lib', 'listed.dart'));
+      final modified = listed.lastModifiedSync();
+      listed.renameSync(p.join(root, 'lib', 'renamed.dart'));
+      // A move keeps the time the file was last modified.
+      File(p.join(root, 'lib', 'renamed.dart')).setLastModifiedSync(modified);
+      final coverage = _coverageOf(root);
+      expect(_linesOf(coverage), [
+        'lib/renamed.dart 0/5 -0 unlisted',
+        'lib/src/unlisted.dart 1/1 -0',
+      ]);
+      expect(coverage.goneMeasured, ['lib/listed.dart']);
+    });
+  });
+
   group('a report is refused', () {
     test('when there is no file at its path', () async {
       final root = await temporaryProject(_files);
@@ -321,6 +403,21 @@ void main() {
       final root = await temporaryProject(_files);
       _report(root, '');
       expect(_whyNot(root), contains('no record'));
+    });
+
+    test('when none of its records names a file that is there, as a report '
+        'written with another base directory names its files from it, '
+        'naming the first record', () async {
+      final root = await temporaryProject(_files);
+      _report(
+        root,
+        _record('listed.dart', _listedHits) +
+            _record('src/unlisted.dart', {1: 1}),
+      );
+      expect(
+        _whyNot(root),
+        allOf(contains('no file of the project'), contains('`listed.dart`')),
+      );
     });
 
     test('when none of its records names a file of the project, as a '

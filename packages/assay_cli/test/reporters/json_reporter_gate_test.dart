@@ -446,6 +446,7 @@ void main() {
         'notInReport',
         'leftOut',
         'outsideProject',
+        'gone',
       ]);
       expect(coverageWritten['files'], [
         {
@@ -480,12 +481,12 @@ void main() {
       expect(coverageWritten['total'], {
         'coverableLines': 36,
         'coveredLines': 24,
-        'percent': 66.7,
+        'percent': 66.6,
       });
       expect(coverageWritten['newLines'], {
         'coverableLines': 11,
         'coveredLines': 3,
-        'percent': 27.3,
+        'percent': 27.2,
       });
     });
 

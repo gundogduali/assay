@@ -122,6 +122,29 @@ void main() {
       ]);
     });
 
+    test('shows the share of one that failed below its threshold, rounded '
+        'down to tenths: never at the threshold or above it', () {
+      final failed = judgeConditions(
+        _conditions(minOverall: 80),
+        scope: ResultScope.project,
+        coverage: _coverage([
+          fileCoverage('lib/a.dart', coverable: 2000, covered: 1599),
+        ]),
+      ).single;
+      final nearlyAll = judgeConditions(
+        _conditions(minOverall: 100),
+        scope: ResultScope.project,
+        coverage: _coverage([
+          fileCoverage('lib/a.dart', coverable: 2000, covered: 1999),
+        ]),
+      ).single;
+
+      expect(_shown([failed, nearlyAll]), [
+        'coverage overall 80 | failed | 1599 of 2000 | 79.9',
+        'coverage overall 100 | failed | 1999 of 2000 | 99.9',
+      ]);
+    });
+
     test('compares the counts with a threshold that is no whole number '
         'exactly, where a product of doubles would not', () {
       // 64.9 × 1000 is 64900.00000000001 in a double.
@@ -165,6 +188,29 @@ void main() {
       expect(_shown(outcome), [
         'coverage overall 70 | not_judged | the coverage report is older '
             'than 2 files: lib/a.dart and lib/c.dart',
+      ]);
+    });
+
+    test('is not judged where the report lists a file under lib/ that is '
+        'no longer there, as after a rename, and names it', () {
+      final outcome = judgeConditions(
+        _conditions(minOverall: 70),
+        scope: ResultScope.project,
+        coverage: GateCoverage(
+          ProjectCoverage(
+            report: 'coverage/lcov.info',
+            files: [unlistedFile('lib/renamed.dart', coverable: 5)],
+            leftOut: 0,
+            outsideProject: 0,
+            gone: const ['lib/old.dart', 'test/old_test.dart'],
+            goneMeasured: const ['lib/old.dart'],
+          ),
+        ),
+      ).single;
+
+      expect(_shown([outcome]), [
+        'coverage overall 70 | not_judged | the coverage report lists '
+            'lib/old.dart, which is no longer there',
       ]);
     });
 

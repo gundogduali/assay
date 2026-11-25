@@ -67,18 +67,21 @@ final class CoverageCount {
   /// The number of coverable lines that ran.
   final int covered;
 
-  /// The share of the coverable lines that ran, in percent rounded to one
-  /// decimal; `null` when there is no coverable line.
+  /// The share of the coverable lines that ran, in percent rounded down to
+  /// one decimal; `null` when there is no coverable line.
   ///
   /// It is for showing: a decision compares the two numbers themselves.
+  /// Rounded down, a share never shows a threshold of at most one decimal
+  /// reached that it falls short of: 1599 of 2000 lines are 79.9%, not
+  /// 80.0%, and only every line run is 100.0%.
   double? get percent => coverable == 0
       ? null
-      : (covered * _whole * _tenths / coverable).round() / _tenths;
+      : (covered * _whole * _tenths ~/ coverable) / _tenths;
 
   /// A whole in percent.
   static const _whole = 100;
 
-  /// The parts of a percent that [percent] is rounded to: tenths.
+  /// The parts of a percent that [percent] is rounded down to: tenths.
   static const _tenths = 10;
 
   @override

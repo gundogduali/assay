@@ -190,7 +190,8 @@ FileCoverage staleFile(FileCoverage file) => FileCoverage(
 /// the report `coverage/lcov.info`: `lib/broken.dart`, which no test
 /// loaded, none of 4 lines; `lib/cart.dart`, stale, 30 of 40 lines, with 2
 /// lines a coverage-ignore comment takes out; and one file of the project
-/// that is not measured and two outside it, which the report lists.
+/// that is not measured, two outside it and one under `lib/` that is no
+/// longer there, which the report lists.
 ProjectCoverage cartCoverage() => ProjectCoverage(
   report: 'coverage/lcov.info',
   files: [
@@ -201,4 +202,6 @@ ProjectCoverage cartCoverage() => ProjectCoverage(
   ],
   leftOut: 1,
   outsideProject: 2,
+  gone: const ['lib/old_cart.dart'],
+  goneMeasured: const ['lib/old_cart.dart'],
 );

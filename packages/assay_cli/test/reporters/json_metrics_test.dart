@@ -185,16 +185,18 @@ void main() {
       ]);
     });
 
-    test('writes the total with its share in percent to one decimal, and '
-        'counts the files not in the report and the records left out', () {
+    test('writes the total with its share in percent rounded down to one '
+        'decimal, and counts the files not in the report, the records left '
+        'out and those of files no longer there', () {
       expect(coverage['total'], {
         'coverableLines': 44,
         'coveredLines': 30,
-        'percent': 68.2,
+        'percent': 68.1,
       });
       expect(coverage['notInReport'], 1);
       expect(coverage['leftOut'], 1);
       expect(coverage['outsideProject'], 2);
+      expect(coverage['gone'], 1);
     });
 
     test('writes a share of null where no line is coverable', () {

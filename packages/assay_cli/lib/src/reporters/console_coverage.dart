@@ -11,7 +11,8 @@ import 'package:assay_cli/src/reporters/console_style.dart';
 /// What it leaves aside is said on a line of its own where there is any:
 /// the files measured that the report does not list, which count as not
 /// run, the stale ones, and the lines coverage-ignore comments take out;
-/// and on another the files the report lists that are not measured. Of the
+/// and on another the files the report lists that are not measured, those
+/// that are no longer there among them. Of the
 /// files that have a coverable line, the [shown] with the lowest share are
 /// listed, the lowest first, each with its share, its covered and coverable
 /// lines and its path, marked where the report does not list it and where
@@ -92,6 +93,7 @@ final class CoverageBlock {
       if (coverage.leftOut > 0)
         '${ConsoleStyle.count(coverage.leftOut, 'file')} of the project',
       if (coverage.outsideProject > 0) '${coverage.outsideProject} outside it',
+      if (coverage.gone.isNotEmpty) '${coverage.gone.length} no longer there',
     ];
     return [
       if (measured.isNotEmpty)

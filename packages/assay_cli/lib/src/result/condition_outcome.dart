@@ -73,8 +73,9 @@ final class ConditionOutcome {
   /// was.
   final String? why;
 
-  /// The share that was measured, in percent rounded to one decimal, or
-  /// `null` where nothing was counted or no counted line is coverable. It
-  /// is for showing: the status compares the counts themselves.
+  /// The share that was measured, in percent rounded down to one decimal,
+  /// or `null` where nothing was counted or no counted line is coverable.
+  /// It is for showing: the status compares the counts themselves, and a
+  /// condition that failed never shows its threshold reached.
   double? get value => count?.percent;
 }

@@ -27,7 +27,7 @@ void main() {
       expect(cards, hasLength(Metric.values.length + 1));
       final card = cards.last;
       expect(card, contains('Line coverage'));
-      expect(card, contains('68.2%30 of 44 lines ran'));
+      expect(card, contains('68.1%30 of 44 lines ran'));
       expect(card, contains('by the reportcoverage/lcov.info'));
       expect(card, contains('Measured2 files'));
       expect(card, contains('Not in the report1'));
@@ -37,7 +37,7 @@ void main() {
         card,
         contains(
           'Listed in the report and not measured: 1 file of the project, 2 '
-          'outside it',
+          'outside it, 1 no longer there',
         ),
       );
     });

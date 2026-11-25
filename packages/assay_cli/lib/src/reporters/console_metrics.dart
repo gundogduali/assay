@@ -57,7 +57,7 @@ final class ConsoleMetrics {
             _notMeasured(file.path, result.compileErrors),
         _summary(metrics),
         for (final metric in Metric.values)
-          MetricItems(style, metrics, metric).block(),
+          ?MetricItems(style, metrics, metric).block(),
         if (metrics.coverage case final coverage?)
           CoverageBlock(style, coverage).block(),
       ],

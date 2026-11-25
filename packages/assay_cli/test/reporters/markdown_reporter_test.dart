@@ -230,7 +230,7 @@ Line coverage: 72 of 100 coverable lines ran (72.0%), 10 of 16 new ones (62.5%),
 
 No condition is written under `assay.gate.coverage`.
 
-Line coverage: 30 of 44 coverable lines ran (68.2%), by the report coverage/lcov.info.
+Line coverage: 30 of 44 coverable lines ran (68.1%), by the report coverage/lcov.info.
 '''),
       );
       expect(without, isNot(contains('Gate conditions')));

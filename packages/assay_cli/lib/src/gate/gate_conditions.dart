@@ -25,9 +25,11 @@ const coverageMetric = 'coverage';
 ///
 /// A condition is not judged, and fails nothing, where [coverage] is
 /// `null`, as the gate was given no coverage report; where the report is
-/// older than a file it counts, a stale file; where it counts no coverable
-/// line; and the one on the new lines where the change has fewer new
-/// coverable lines than the small change.
+/// older than a file it counts, a stale file, and the one on all coverable
+/// lines where the report lists a file under `lib/` that is no longer
+/// there, as it is older than the change that deleted or moved it; where
+/// it counts no coverable line; and the one on the new lines where the
+/// change has fewer new coverable lines than the small change.
 List<ConditionOutcome> judgeConditions(
   GateConditionsConfiguration conditions, {
   required ResultScope scope,
@@ -122,6 +124,8 @@ ConditionOutcome _overall(num least, GateCoverage? coverage) {
   if (coverage == null) return const _Outcome(on, why: _noReport).of(least);
   final stale = coverage.staleFiles;
   if (stale.isNotEmpty) return _Outcome(on, why: _olderThan(stale)).of(least);
+  final gone = coverage.project.goneMeasured;
+  if (gone.isNotEmpty) return _Outcome(on, why: _listsGone(gone)).of(least);
   final count = coverage.project.total;
   return _Outcome(
     on,
@@ -169,6 +173,13 @@ const _noReport = 'no coverage report was given (`--coverage`)';
 String _olderThan(List<String> stale) =>
     'the coverage report is older than '
     '${stale.length == 1 ? stale.single : '${stale.length} files: ${namedFiles(stale)}'}';
+
+/// Why a condition is not judged where the report lists the files [gone]
+/// under `lib/`, which are no longer there.
+String _listsGone(List<String> gone) =>
+    'the coverage report lists '
+    '${gone.length == 1 ? '${gone.single}, which is' : '${gone.length} files that are'} '
+    'no longer there${gone.length == 1 ? '' : ': ${namedFiles(gone)}'}';
 
 /// [files], paths of files, as a sentence names them: three at most, and
 /// how many more there are.

@@ -474,7 +474,7 @@
             "maximum": 100
           },
           "value": {
-            "description": "The share measured, in percent rounded to one decimal, for showing: the status compares the counts. Null where nothing could be counted or no counted line is coverable.",
+            "description": "The share measured, in percent rounded down to one decimal, for showing: the status compares the counts, and a share that failed never shows its threshold reached. Null where nothing could be counted or no counted line is coverable.",
             "type": ["number", "null"],
             "minimum": 0,
             "maximum": 100
@@ -760,7 +760,7 @@
     "coverage": {
       "description": "The line coverage of the Dart files under `lib/` that assay judges, by a coverage report in the lcov format that the project's own tests wrote: assay reads it and runs no test. A file the report does not list, which no test loaded, counts as not run, with the coverable lines assay counts itself. The lines that coverage-ignore comments take out are coverable in no file, whether the program that wrote the report honoured the comments or not. A decision compares the counts; `percent` is for showing.",
       "type": "object",
-      "required": ["report", "files", "total", "notInReport", "leftOut", "outsideProject"],
+      "required": ["report", "files", "total", "notInReport", "leftOut", "outsideProject", "gone"],
       "properties": {
         "report": {
           "description": "The coverage report, by the path it was given by.",
@@ -821,7 +821,7 @@
             "coverableLines": {"type": "integer", "minimum": 0},
             "coveredLines": {"type": "integer", "minimum": 0},
             "percent": {
-              "description": "The share of the coverable lines that ran, in percent rounded to one decimal; null where no line is coverable.",
+              "description": "The share of the coverable lines that ran, in percent rounded down to one decimal; null where no line is coverable.",
               "type": ["number", "null"],
               "minimum": 0,
               "maximum": 100
@@ -836,7 +836,7 @@
             "coverableLines": {"type": "integer", "minimum": 0},
             "coveredLines": {"type": "integer", "minimum": 0},
             "percent": {
-              "description": "The share of the new coverable lines that ran, in percent rounded to one decimal; null where none is coverable.",
+              "description": "The share of the new coverable lines that ran, in percent rounded down to one decimal; null where none is coverable.",
               "type": ["number", "null"],
               "minimum": 0,
               "maximum": 100
@@ -844,7 +844,7 @@
           }
         },
         "notInReport": {
-          "description": "How many files measured the report does not list.",
+          "description": "How many files measured the report does not list that have a coverable line: those that count as not run.",
           "type": "integer",
           "minimum": 0
         },
@@ -855,6 +855,11 @@
         },
         "outsideProject": {
           "description": "How many files the report lists that are not in the project, such as files of another package.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "gone": {
+          "description": "How many files of the project the report lists that are no longer there, deleted or moved since it was written. One under `lib/` that would be measured makes the gate condition on all coverable lines not judged. Counted in the whole project, whatever paths were asked for.",
           "type": "integer",
           "minimum": 0
         }

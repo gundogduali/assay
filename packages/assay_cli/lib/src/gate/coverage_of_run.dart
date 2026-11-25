@@ -100,13 +100,15 @@ final class CoverageOfRun {
   /// What a person is told of the line coverage besides what became of the
   /// conditions: the files under `lib/` that the report does not list,
   /// which count as not run; the stale files, of which the report says what
-  /// they no longer hold; and the files it lists that are not measured.
-  /// None where no report was read.
+  /// they no longer hold; the files it lists that are no longer there; and
+  /// the files it lists that are not measured. None where no report was
+  /// read.
   List<String> get notes => switch (coverage) {
     null => const [],
     final coverage => [
       ?_unlistedNote(coverage.project),
       ?_staleNote(coverage.staleFiles),
+      ?_goneNote(coverage.project.gone),
       ?_notMeasuredNote(coverage.project),
     ],
   };
@@ -131,6 +133,14 @@ final class CoverageOfRun {
             'since it was written: ${namedFiles(stale)}. A condition that '
             'counts such a file is not judged; write the report again after '
             'the last change.';
+
+  static String? _goneNote(List<String> gone) => gone.isEmpty
+      ? null
+      : 'Coverage: the coverage report lists '
+            '${gone.length == 1 ? '1 file of the project that is' : '${gone.length} files of the project that are'} '
+            'no longer there, deleted or moved since it was written: '
+            '${namedFiles(gone)}. A condition that would count such a file is '
+            'not judged; write the report again after the last change.';
 
   static String? _notMeasuredNote(ProjectCoverage project) {
     final parts = [

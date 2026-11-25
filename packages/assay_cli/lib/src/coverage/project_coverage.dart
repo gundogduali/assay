@@ -26,14 +26,20 @@ import 'package:meta/meta.dart';
 @immutable
 final class ProjectCoverage {
   /// Creates the coverage of [files] by the report [report], which lists
-  /// [leftOut] files of the project that are not measured and
-  /// [outsideProject] files that are not in the project.
+  /// [leftOut] files of the project that are not measured,
+  /// [outsideProject] files that are not in the project, and the files
+  /// [gone] of the project that are no longer there, of which those of
+  /// [goneMeasured] would be measured.
   ProjectCoverage({
     required this.report,
     required List<FileCoverage> files,
     required this.leftOut,
     required this.outsideProject,
-  }) : files = List.unmodifiable(files);
+    List<String> gone = const [],
+    List<String> goneMeasured = const [],
+  }) : files = List.unmodifiable(files),
+       gone = List.unmodifiable(gone),
+       goneMeasured = List.unmodifiable(goneMeasured);
 
   /// The coverage of [project] under [configuration] by the report at
   /// [reportPath], a path absolute or relative to the project root.
@@ -42,10 +48,17 @@ final class ProjectCoverage {
   /// project. When there are any, only the files at and below them are
   /// measured.
   ///
+  /// A record counts as one of a file of the project only where a file is
+  /// at the path it names. One of a path in the project where no file is
+  /// any longer, as of a file deleted or moved since the report was
+  /// written, is [gone].
+  ///
   /// Throws a [CoverageReportException] when there is no file at
   /// [reportPath] or it cannot be read, when it is not a report in the lcov
-  /// format, and when it names no file of the project: a report written on
-  /// another machine names its files by the paths there.
+  /// format, and when it names no file of the project that is there: a
+  /// report written on another machine names its files by the paths there,
+  /// and one written with another base directory, such as `lib/`, names
+  /// them from that directory.
   factory ProjectCoverage.of(
     Project project,
     Configuration configuration, {
@@ -71,7 +84,26 @@ final class ProjectCoverage {
       ],
       leftOut: read.hits.keys.where((file) => !known.contains(file)).length,
       outsideProject: read.outsideProject,
+      gone: read.gone,
+      goneMeasured: _wouldBeMeasured(project, configuration, read.gone),
     );
+  }
+
+  /// Those of [files], files of [project] that are no longer there, that
+  /// would be measured under [configuration]: under `lib/` and not in an
+  /// excluded path.
+  static List<String> _wouldBeMeasured(
+    Project project,
+    Configuration configuration,
+    List<String> files,
+  ) {
+    final exclusions = project.exclusionsOf(configuration);
+    return [
+      for (final file in files)
+        if (_isMeasured(file) &&
+            !exclusions.excludesFile(project.absolutePath(file)))
+          file,
+    ];
   }
 
   /// Whether the file [file], by its path relative to the project root, is
@@ -92,8 +124,22 @@ final class ProjectCoverage {
   /// The number of files the report lists that are not in the project.
   final int outsideProject;
 
-  /// The number of files measured that the report does not list.
-  int get notInReport => files.where((file) => !file.inReport).length;
+  /// The files of the project that the report lists and that are no longer
+  /// there, deleted or moved since it was written, by their paths relative
+  /// to the project root, in the order of the paths. What the report says
+  /// of them is of no file of the project now.
+  final List<String> gone;
+
+  /// The files of [gone] that would be measured, under `lib/` and not in an
+  /// excluded path: what the report counts of the whole project is not what
+  /// the project holds now.
+  final List<String> goneMeasured;
+
+  /// The number of files measured that the report does not list and that
+  /// have a coverable line: those that count as not run. One without a
+  /// coverable line, such as a file of exports alone, counts nothing.
+  int get notInReport =>
+      files.where((file) => !file.inReport && file.coverable.isNotEmpty).length;
 
   /// The coverable lines of every file measured, and how many of them ran.
   CoverageCount get total => CoverageCount.sum(files.map((file) => file.count));
@@ -106,6 +152,7 @@ final class _ReadReport {
     required this.hits,
     required this.writtenAt,
     required this.outsideProject,
+    required this.gone,
   });
 
   factory _ReadReport.of(Project project, String named) {
@@ -147,32 +194,40 @@ final class _ReadReport {
     }
     final paths = CoveragePaths(project);
     final hits = <String, Map<int, int>>{};
+    final gone = <String>{};
     var outside = 0;
     for (final record in records) {
       final file = paths.fileOf(record.sourceFile);
       if (file == null) {
         outside++;
-        continue;
-      }
-      final counted = hits.putIfAbsent(file, () => {});
-      for (final MapEntry(key: line, value: count) in record.hits.entries) {
-        counted[line] = (counted[line] ?? 0) + count;
+      } else if (!File(project.absolutePath(file)).existsSync()) {
+        gone.add(file);
+      } else {
+        final counted = hits.putIfAbsent(file, () => {});
+        for (final MapEntry(key: line, value: count) in record.hits.entries) {
+          counted[line] = (counted[line] ?? 0) + count;
+        }
       }
     }
-    if (hits.isEmpty) {
-      throw CoverageReportException(
-        'The coverage report `$named` names no file of the project: its '
-        'first record is of `${records.first.sourceFile}`. A report written '
-        'on another machine names the files by the paths there; write it '
-        'again here.',
-      );
-    }
+    if (hits.isEmpty) throw _namesNoFile(named, records.first.sourceFile);
     return _ReadReport._(
       hits: hits,
       writtenAt: writtenAt,
       outsideProject: outside,
+      gone: gone.toList()..sort(),
     );
   }
+
+  /// Why the report [named], whose first record is of [first], is refused
+  /// where none of its records names a file of the project that is there.
+  static CoverageReportException _namesNoFile(String named, String first) =>
+      CoverageReportException(
+        'The coverage report `$named` names no file of the project: its '
+        'first record is of `$first`. A report written on another machine '
+        'names the files by the paths there, and one written with another '
+        'base directory than the project root names them from that '
+        'directory; write it again here, from the project root.',
+      );
 
   /// The hits of each line of each file of the project the report lists,
   /// by the file's path relative to the project root.
@@ -183,6 +238,10 @@ final class _ReadReport {
 
   /// The number of records of files outside the project.
   final int outsideProject;
+
+  /// The files of the project the report lists that are no longer there,
+  /// in the order of their paths.
+  final List<String> gone;
 }
 
 /// The coverage of one file measured, by the report.

@@ -141,10 +141,11 @@ File length                              [limit 400 * 0 over * 2 files]
     420  test/cart_test.dart  [no limit here]
     120  lib/cart.dart
 
-Line coverage                            [68.2% * 2 files]
+Line coverage                            [68.1% * 2 files]
   30 of 44 coverable lines ran, by the report coverage/lcov.info
   1 file not in the report, counted as not run * 1 stale * 2 lines ignored
-  Listed in the report and not measured: 1 file of the project, 2 outside it
+  Listed in the report and not measured: 1 file of the project, 2 outside it, 1
+  no longer there
      0.0%   0/4   lib/broken.dart  [not in the report]
     75.0%  30/40  lib/cart.dart  [stale]
 
@@ -199,6 +200,34 @@ Line coverage                            [68.2% * 2 files]
           '  No file under lib/ was measured, by the report lcov.info\n',
         ),
       );
+    });
+
+    test('leaves out the block of a metric that measured nothing, such as '
+        'the methods per class of a project without a class', () {
+      final text = const ConsoleReporter().report(
+        metricResultOf(
+          MetricReport(
+            limits: strictLimits,
+            files: [
+              FileMetrics(
+                path: 'lib/functions.dart',
+                fileLength: measured(3, max: 400),
+                classes: const [],
+                functions: [
+                  functionWith('f', 1, [1, 1, 0, 0]),
+                ],
+              ),
+            ],
+          ),
+          files: const [
+            ResultFile(path: 'lib/functions.dart', status: FileStatus.judged),
+          ],
+        ),
+      );
+
+      expect(text, isNot(contains('null')));
+      expect(text, isNot(contains('Methods per class')));
+      expect(text, contains('Cyclomatic complexity'));
     });
 
     test('says under a configuration error that nothing was measured', () {

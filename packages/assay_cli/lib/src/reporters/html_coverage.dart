@@ -57,7 +57,8 @@ String _top(CoverageCount total) {
       '<span class="label">$label</span></div>';
 }
 
-/// The line on the files the report lists that are not measured, or none.
+/// The line on the files the report lists that are not measured, those
+/// that are no longer there among them, or none.
 String? _notMeasured(ProjectCoverage coverage) {
   final parts = [
     if (coverage.leftOut > 0)
@@ -65,6 +66,8 @@ String? _notMeasured(ProjectCoverage coverage) {
           '${coverage.leftOut == 1 ? 'file' : 'files'} of the project',
     if (coverage.outsideProject > 0)
       '${grouped(coverage.outsideProject)} outside it',
+    if (coverage.gone.isNotEmpty)
+      '${grouped(coverage.gone.length)} no longer there',
   ];
   if (parts.isEmpty) return null;
   return '<p class="excluded">Listed in the report and not measured: '

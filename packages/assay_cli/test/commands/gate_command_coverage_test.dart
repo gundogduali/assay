@@ -196,6 +196,53 @@ void main() {
       expect(jsonObject(_conditionsOf(run.result).single)['status'], 'passed');
     });
 
+    test('does not judge the condition where the report lists a file '
+        'under lib/ that is no longer there, as after a rename, and says '
+        'so', () async {
+      final moved = await temporaryProject({
+        ...publishablePackage,
+        'analysis_options.yaml': _options({'min_overall': 70}),
+        'lib/a.dart': _five,
+        'lib/b.dart': _five,
+      });
+      _writeReport(
+        moved,
+        _record('lib/a.dart', ran: [1, 2, 3, 5, 6]) +
+            _record('lib/b.dart', ran: [1, 2, 3, 5, 6]),
+      );
+      File(
+        p.join(moved, 'lib', 'a.dart'),
+      ).renameSync(p.join(moved, 'lib', 'renamed.dart'));
+
+      final run = await runGate(moved, _withCoverage);
+
+      expect(run.err, isEmpty);
+      expect(run.exitCode, 0);
+      expect(_conditionsOf(run.result), [
+        {
+          'metric': 'coverage',
+          'on': 'overall',
+          'least': 70,
+          'value': null,
+          'status': 'not_judged',
+          'why':
+              'the coverage report lists lib/a.dart, which is no longer '
+              'there',
+        },
+      ]);
+      expect(jsonObject(run.result?['coverage'])['gone'], 1);
+      expect(
+        run.result?['notes'],
+        contains(
+          'Coverage: the coverage report lists 1 file of the project that is '
+          'no longer there, deleted or moved since it was written: '
+          'lib/a.dart. A condition that would count such a file is not '
+          'judged; write the report again after the last change.',
+        ),
+      );
+      expect(mismatches(run.result, readResultSchema()), isEmpty);
+    });
+
     test('says in the report for a person and in the full report what the '
         'condition is short of, and what to run again', () async {
       _writeReport(
@@ -440,6 +487,12 @@ void main() {
         'lib/a.dart': _five,
       });
       writeFile(root, 'coverage/other.info', _record('/elsewhere/lib/a.dart'));
+      // As `format_coverage --lcov -b lib` writes it, every line run.
+      writeFile(
+        root,
+        'coverage/from_lib.info',
+        _record('a.dart', ran: [1, 2, 3, 5, 6]),
+      );
     });
 
     test('is a usage error that writes no result, for a report that is not '
@@ -451,6 +504,7 @@ void main() {
               '`coverage/missing.info`',
         ),
         ('coverage/other.info', 'names no file of the project'),
+        ('coverage/from_lib.info', 'names no file of the project'),
       ]) {
         final run = await runGate(root, [
           '--coverage',

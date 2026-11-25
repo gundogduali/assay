@@ -194,6 +194,7 @@ const Map<String, String> _fieldsOfVersion3 = {
   'metrics.coverage.notInReport': 'integer >= 0',
   'metrics.coverage.leftOut': 'integer >= 0',
   'metrics.coverage.outsideProject': 'integer >= 0',
+  'metrics.coverage.gone': 'integer >= 0',
 };
 
 /// The fields that a result of the gate may not leave out: every field
@@ -267,6 +268,7 @@ const Map<String, String> _gateFields = {
   'coverage.notInReport': 'integer >= 0',
   'coverage.leftOut': 'integer >= 0',
   'coverage.outsideProject': 'integer >= 0',
+  'coverage.gone': 'integer >= 0',
   'baselineGrowth': 'optional object',
   'baselineGrowth.entries': 'array',
   'baselineGrowth.entries[].fingerprint': r'string ~ ^[0-9a-f]{64}$',

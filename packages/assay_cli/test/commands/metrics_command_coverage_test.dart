@@ -160,13 +160,20 @@ Line coverage                            [40.0% * 3 files]
     });
 
     test('refuses a report it cannot read, one that is not lcov, and one '
-        'that names no file of the project, as a usage error that writes no '
-        'result', () async {
+        'that names no file of the project that is there, also by paths '
+        'relative to another base directory, as a usage error that writes '
+        'no result', () async {
       _writeReport(project, 'coverage/broken.info', 'SF:lib/listed.dart\n');
       _writeReport(
         project,
         'coverage/elsewhere.info',
         'SF:/home/ci/app/lib/listed.dart\nDA:1,1\nend_of_record\n',
+      );
+      // As `format_coverage --lcov -b lib` writes it.
+      _writeReport(
+        project,
+        'coverage/from_lib.info',
+        'SF:listed.dart\nDA:1,1\nend_of_record\n',
       );
       final refused = {
         'coverage/missing.info':
@@ -179,6 +186,9 @@ Line coverage                            [40.0% * 3 files]
             'The coverage report `coverage/elsewhere.info` names no file of '
             'the project: its first record is of '
             '`/home/ci/app/lib/listed.dart`.',
+        'coverage/from_lib.info':
+            'The coverage report `coverage/from_lib.info` names no file of '
+            'the project: its first record is of `listed.dart`.',
       };
 
       for (final MapEntry(key: report, value: message) in refused.entries) {
