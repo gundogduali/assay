@@ -34,8 +34,10 @@ import 'package:assay_cli/src/result/verdict.dart';
 ///   configuration, and what the person is told of the run besides;
 /// - the first [mostViolations] violations that the console report lists,
 ///   those the baseline does not let pass, blocking ones first, each by its
-///   place, its tier, its rule and its message; then how many more there
-///   are, and for the gate where its full report is.
+///   place, its tier, its rule and its message, which names its related
+///   places, the other copies of a duplicated region, where it has any;
+///   then how many more there are, and for the gate where its full report
+///   is.
 ///
 /// A list of the configuration errors, of the compile errors or of what
 /// the gate found besides shows its first ten, and its heading counts all

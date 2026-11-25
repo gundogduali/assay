@@ -31,6 +31,11 @@ import 'package:assay_cli/src/version.dart';
 ///   the first line alone, with no column and no end. The format reads a
 ///   location without a region as the whole artifact, and GitHub code
 ///   scanning refuses a result whose location has none.
+/// - A violation with related places, a duplicated region with the other
+///   copies of its code, has them as the related locations of its result,
+///   in the same form as its location, each with an id counted from 1 for
+///   each result and the text [relatedText]. GitHub code scanning shows
+///   them with the alert; the text of the violation names them as well.
 /// - The fingerprint of a violation is one of its partial fingerprints,
 ///   under [fingerprintKey].
 /// - What the baseline says of a violation is its baseline state, in the
@@ -83,6 +88,10 @@ final class SarifReporter implements Reporter {
   /// The name that stands for the root of the sources, which the paths of
   /// the document are relative to.
   static const sourceRoot = '%SRCROOT%';
+
+  /// The text of a related location: the one kind of related place a
+  /// result has is another copy of the code of a duplicated region.
+  static const relatedText = 'another copy';
 
   /// The level of what makes a judgement fail.
   static const _error = 'error';
@@ -149,11 +158,26 @@ final class SarifReporter implements Reporter {
             violation.isOfWholeFile ? null : violation.range,
           ),
         ],
+        if (violation.relatedPlaces.isNotEmpty)
+          'relatedLocations': _relatedLocationsOf(violation),
         'partialFingerprints': {
           fingerprintKey: violation.fingerprint.published,
         },
         if (result.baselineStateOf(violation) case final state?)
           'baselineState': _baselineStateOf(state),
+      },
+  ];
+
+  /// The related locations of [violation], one for each of its related
+  /// places, in their order and with their ids counted from 1.
+  static List<Map<String, Object?>> _relatedLocationsOf(
+    ResultViolation violation,
+  ) => [
+    for (final (index, place) in violation.relatedPlaces.indexed)
+      {
+        'id': index + 1,
+        ..._location(place.file, place.range),
+        'message': {'text': relatedText},
       },
   ];
 

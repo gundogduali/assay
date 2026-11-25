@@ -109,6 +109,61 @@ void main() {
       ]);
     });
 
+    test('writes the related places of a violation after its range, each '
+        'with its file and its range, in the order of the violation', () {
+      final violations = jsonObjects(
+        _decoded(resultWithRelatedPlaces())['violations'],
+      );
+
+      expect(violations.first.keys.take(6), [
+        'rule',
+        'source',
+        'tier',
+        'file',
+        'range',
+        'relatedLocations',
+      ]);
+      expect(violations.first['relatedLocations'], [
+        {
+          'file': 'lib/b.dart',
+          'range': {
+            'startLine': 20,
+            'startColumn': 1,
+            'endLine': 31,
+            'endColumn': 4,
+          },
+        },
+        {
+          'file': 'lib/c.dart',
+          'range': {
+            'startLine': 3,
+            'startColumn': 1,
+            'endLine': 14,
+            'endColumn': 4,
+          },
+        },
+      ]);
+      expect(
+        [
+          for (final place in jsonObjects(violations[1]['relatedLocations']))
+            place['file'],
+        ],
+        ['lib/a.dart'],
+      );
+    });
+
+    test('writes no related places of a violation that has none, so that it '
+        'is written as it was before a violation could have any', () {
+      final violations = jsonObjects(
+        _decoded(resultWithRelatedPlaces())['violations'],
+      );
+
+      expect(violations.last, isNot(contains('relatedLocations')));
+      for (final violation in jsonObjects(everything['violations'])) {
+        expect(violation, isNot(contains('relatedLocations')));
+      }
+    });
+
     test('writes no violation that a suppression hides', () {
       expect(resultWithEverything().hiddenViolations, hasLength(1));
       expect(everything['violations'], hasLength(2));

@@ -64,6 +64,8 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// printed once, with the rule, and not with each violation. Where the
 /// violations of one rule differ in either text, each of them carries its
 /// own instead. A how-to-fix text that is empty is not printed at all.
+/// The related places of a violation, the other copies of a duplicated
+/// region, are not printed apart: its message names them.
 ///
 /// The text is drawn in the [style] it is created with. Whatever comes
 /// from what the project holds, a path, a rule, a key or a message, is

@@ -15,7 +15,7 @@ import '../support/violations.dart';
 
 /// The fields of result schema version 3: those of version 2, with the
 /// way in which a judgement fails by a condition of the gate among the
-/// values of `failedBecause`. Version 2 held those of version 1, as the
+/// values of `failedBecause`, and the related places of a violation. Version 2 held those of version 1, as the
 /// spec gave them, those added for a caller that composes what to say of a
 /// result of the gate by itself, and the line coverage and the new
 /// coverage-ignore comments. Each is given by its place, with its type or
@@ -84,6 +84,13 @@ const Map<String, String> _fieldsOfVersion3 = {
   'violations[].range.startColumn': 'integer >= 1',
   'violations[].range.endLine': 'integer >= 1',
   'violations[].range.endColumn': 'integer >= 1',
+  'violations[].relatedLocations': 'optional array',
+  'violations[].relatedLocations[].file': 'string',
+  'violations[].relatedLocations[].range': 'object',
+  'violations[].relatedLocations[].range.startLine': 'integer >= 1',
+  'violations[].relatedLocations[].range.startColumn': 'integer >= 1',
+  'violations[].relatedLocations[].range.endLine': 'integer >= 1',
+  'violations[].relatedLocations[].range.endColumn': 'integer >= 1',
   'violations[].message': 'string',
   'violations[].howToFix': 'string',
   'violations[].fingerprint': r'string ~ ^[0-9a-f]{64}$',
@@ -392,6 +399,8 @@ void main() {
           files: [judged('lib/a.dart')],
         ).input,
       ).result,
+      'a result with violations that have related places':
+          resultWithRelatedPlaces(),
       'a result of the metric report': metricReportResult(),
       'a result of the metric report with coverage': metricReportResult(
         coverage: cartCoverage(),
@@ -414,6 +423,7 @@ void main() {
       for (final result in [
         resultWithEverything(),
         resultAgainstBaseline(),
+        resultWithRelatedPlaces(),
         metricReportResult(coverage: cartCoverage()),
       ]) {
         expect(
@@ -432,6 +442,18 @@ void main() {
       };
 
       expect(owed, isNotEmpty);
+      expect(owed.difference(written), isEmpty);
+    });
+
+    test('holds every field of the related places of a violation in a '
+        'result with violations that have them', () {
+      final written = _placesIn(_written(resultWithRelatedPlaces())).toSet();
+      final owed = {
+        for (final field in _fieldsOfVersion3.keys)
+          if (field.startsWith('violations[].relatedLocations')) field,
+      };
+
+      expect(owed, hasLength(7));
       expect(owed.difference(written), isEmpty);
     });
 
@@ -518,21 +540,26 @@ void main() {
   group('the schema test', () {
     final written = _written(resultWithEverything());
     final againstBaseline = _written(resultAgainstBaseline());
+    final withRelated = _written(resultWithRelatedPlaces());
     final ofMetrics = _written(metricReportResult(coverage: cartCoverage()));
     final ofGate = _written(_gateWithRun());
     // Every field of a result that has everything, every field of the
-    // baseline and of the metric report, which a document may leave out
-    // as a whole, as may the metric report its coverage, and every field
-    // that only a result of the gate has, which it may not leave out.
+    // baseline, of a related place of a violation and of the metric
+    // report, which a document may leave out as a whole, as may the metric
+    // report its coverage, and every field that only a result of the gate
+    // has, which it may not leave out.
     final fields = [
-      for (final place in _placesIn(written)) (written, place),
-      for (final place in _placesIn(againstBaseline))
-        if (place.startsWith('baseline.')) (againstBaseline, place),
-      for (final place in _placesIn(ofMetrics))
-        if (place.startsWith('metrics.') && place != 'metrics.coverage')
-          (ofMetrics, place),
-      for (final place in _placesIn(ofGate))
-        if (_isOfAResultOfTheGate(place)) (ofGate, place),
+      ..._placesWith(written, (_) => true),
+      ..._placesWith(againstBaseline, (place) => place.startsWith('baseline.')),
+      ..._placesWith(
+        withRelated,
+        (place) => place.startsWith('violations[].relatedLocations[]'),
+      ),
+      ..._placesWith(
+        ofMetrics,
+        (place) => place.startsWith('metrics.') && place != 'metrics.coverage',
+      ),
+      ..._placesWith(ofGate, _isOfAResultOfTheGate),
     ];
 
     test('checks the fields of the baseline as well', () {
@@ -617,6 +644,25 @@ void main() {
           'region';
 
       expect(mismatches(changed, schema), hasLength(1));
+    });
+
+    test('fails when a violation has related places but none of them, or '
+        'more than ten', () {
+      Map<String, Object?> withRelated(int count) {
+        final changed = _written(resultWithRelatedPlaces());
+        final violation = jsonObject(jsonList(changed['violations']).first);
+        final place = jsonList(violation['relatedLocations']).first;
+        violation['relatedLocations'] = List.filled(count, place);
+        return changed;
+      }
+
+      expect(mismatches(withRelated(10), schema), isEmpty);
+      expect(mismatches(withRelated(0), schema), [
+        r'$.violations[0].relatedLocations: has fewer than 1 elements',
+      ]);
+      expect(mismatches(withRelated(11), schema), [
+        r'$.violations[0].relatedLocations: has more than 10 elements',
+      ]);
     });
 
     test('fails when a share of the coverage is over a whole', () {
@@ -751,6 +797,15 @@ Iterable<String> _placesIn(Object? document, [String place = '']) sync* {
       }
   }
 }
+
+/// Each place in [document] of a field that [takes], with [document].
+List<(Map<String, Object?>, String)> _placesWith(
+  Map<String, Object?> document,
+  bool Function(String place) takes,
+) => [
+  for (final place in _placesIn(document))
+    if (takes(place)) (document, place),
+];
 
 /// Whether [place] is that of a field that only a result of the gate has,
 /// or inside one.

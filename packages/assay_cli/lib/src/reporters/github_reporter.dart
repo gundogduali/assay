@@ -62,7 +62,9 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// written, one the baseline knows after the others of its tier. A
 /// violation that a suppression hides is left out, and so is what only the
 /// gate finds besides that fails nothing: a new suppression, a new
-/// coverage-ignore comment and a configuration change.
+/// coverage-ignore comment and a configuration change. An annotation has
+/// one place: the related places of a violation, the other copies of a
+/// duplicated region, are named by its message.
 ///
 /// A path is the one of the result: relative to the project root, with
 /// forward slashes. Every text is escaped as a workflow command requires,

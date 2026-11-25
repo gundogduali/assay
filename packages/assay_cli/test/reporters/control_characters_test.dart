@@ -86,6 +86,10 @@ AssayResult _gateResult(String text) {
             'lib/untouched$text.dart',
             of: Reported.crossFile(message: 'Unused: $text.'),
           ),
+          duplicatedIn(
+            'lib/copied$text.dart',
+            copies: [placeIn('lib/copy$text.dart')],
+          ),
         ],
         compileErrors: [compileErrorIn('lib/elsewhere$text.dart')],
       ),
@@ -178,6 +182,20 @@ void main() {
         contains(jsonEncode('$message\nFix $_hostile.')),
       );
       expect(jsonEncode(gitlab), contains(jsonEncode(message)));
+    });
+
+    test('names the path of a related place, in the JSON reporter with each '
+        'character as an escape of the format and in the SARIF reporter in '
+        'an address, which has none of them', () {
+      final result = _gateResult(_hostile);
+      const copy = 'lib/copy$_hostile.dart';
+
+      final own = const JsonReporter().report(result);
+      final sarif = const SarifReporter().report(result);
+
+      expect(jsonEncode(jsonDecode(own)), contains(jsonEncode(copy)));
+      expect(own, contains(r'"file": "lib/copya\u001b[2J'));
+      expect(sarif, contains('"uri": "${Uri(pathSegments: copy.split('/'))}"'));
     });
 
     test('is written by the GitHub reporter with the line feed between a '

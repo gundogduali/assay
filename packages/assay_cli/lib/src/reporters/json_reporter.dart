@@ -172,7 +172,9 @@ final class JsonReporter implements Reporter {
   };
 
   /// [violation], one of [result], which says what the baseline knows of
-  /// it.
+  /// it. Its related places follow its range where it has any, and only
+  /// there, so that a violation without them is written as it was before a
+  /// violation could have them.
   static Map<String, Object?> _violation(
     ResultViolation violation,
     AssayResult result,
@@ -185,6 +187,11 @@ final class JsonReporter implements Reporter {
     },
     'file': violation.file,
     'range': rangeJson(violation.range),
+    if (violation.relatedPlaces.isNotEmpty)
+      'relatedLocations': [
+        for (final place in violation.relatedPlaces)
+          {'file': place.file, 'range': rangeJson(place.range)},
+      ],
     'message': violation.message,
     'howToFix': violation.howToFix,
     'fingerprint': violation.fingerprint.published,

@@ -386,6 +386,92 @@ void main() {
     });
   });
 
+  group('the SARIF reporter, for a violation with related places,', () {
+    final results = _resultsOf(_run(resultWithRelatedPlaces()));
+
+    test('writes them as the related locations of its result, after its '
+        'location, each with an id of its own counted from one, its file and '
+        'its range as a location has them, and the text another copy', () {
+      expect(results.first.keys.take(6), [
+        'ruleId',
+        'ruleIndex',
+        'level',
+        'message',
+        'locations',
+        'relatedLocations',
+      ]);
+      expect(results.first['relatedLocations'], [
+        {
+          'id': 1,
+          'physicalLocation': {
+            'artifactLocation': {'uri': 'lib/b.dart', 'uriBaseId': '%SRCROOT%'},
+            'region': {
+              'startLine': 20,
+              'startColumn': 1,
+              'endLine': 31,
+              'endColumn': 4,
+            },
+          },
+          'message': {'text': 'another copy'},
+        },
+        {
+          'id': 2,
+          'physicalLocation': {
+            'artifactLocation': {'uri': 'lib/c.dart', 'uriBaseId': '%SRCROOT%'},
+            'region': {
+              'startLine': 3,
+              'startColumn': 1,
+              'endLine': 14,
+              'endColumn': 4,
+            },
+          },
+          'message': {'text': 'another copy'},
+        },
+      ]);
+    });
+
+    test('counts the ids of each result from one again', () {
+      expect(
+        [
+          for (final location in jsonObjects(results[1]['relatedLocations']))
+            location['id'],
+        ],
+        [1],
+      );
+    });
+
+    test('writes no related locations for a violation that has none', () {
+      expect(results.last, isNot(contains('relatedLocations')));
+      for (final result in _resultsOf(_run(_resultOfEveryKind()))) {
+        expect(result, isNot(contains('relatedLocations')));
+      }
+    });
+
+    test('writes the path of a related place as it writes that of a '
+        'location, as a relative address with its characters coded', () {
+      final related = _resultsOf(
+        _run(
+          ResultParts(
+            files: [judged('lib/a.dart')],
+            violations: [
+              duplicatedIn(
+                'lib/a.dart',
+                copies: [placeIn(r'lib/my copy #1 100%\.dart')],
+              ),
+            ],
+          ).result,
+        ),
+      ).single;
+      final location = jsonObject(jsonList(related['relatedLocations']).single);
+      final physical = jsonObject(location['physicalLocation']);
+
+      expect(
+        jsonObject(physical['artifactLocation'])['uri'],
+        'lib/my%20copy%20%231%20100%25%5C.dart',
+      );
+    });
+  });
+
   group('the SARIF reporter, for a result judged against a baseline,', () {
     test('says of each violation whether the baseline knows it, in the '
         'words of the format: unchanged for a known one and new for any '
@@ -459,6 +545,8 @@ void main() {
       'for the judgement of the gate on a change': gateResultAgainstBaseline(
         ResultScope.changed,
       ),
+      'for a result with violations that have related places':
+          resultWithRelatedPlaces(),
     };
     for (final MapEntry(key: name, value: result) in results.entries) {
       test(name, () {
@@ -699,6 +787,56 @@ void main() {
           ],
         );
       }
+    });
+
+    test('refuses related locations with no element, a related location '
+        'without its id, its location or its text, two of one result with '
+        'the same id, and one whose region is not of lines and columns', () {
+      final valid = _written(resultWithRelatedPlaces());
+      Map<String, Object?> withRelated(
+        void Function(List<Map<String, Object?>> related) change,
+      ) {
+        final copy = jsonDecode(jsonEncode(valid)) as Map<String, Object?>;
+        change(jsonObjects(_resultsOf(_runOf(copy)).first['relatedLocations']));
+        return copy;
+      }
+
+      expect(sarifMismatches(valid), isEmpty);
+      expect(sarifMismatches(withRelated((related) => related.clear())), [
+        contains('results[0].relatedLocations: has fewer than 1 elements'),
+      ]);
+      for (final field in ['id', 'physicalLocation', 'message']) {
+        expect(
+          sarifMismatches(
+            withRelated((related) => related.first.remove(field)),
+          ),
+          [contains('relatedLocations[0]: has no `$field`')],
+        );
+      }
+      expect(
+        sarifMismatches(withRelated((related) => related.first['id'] = -1)),
+        [contains('relatedLocations[0].id: is less than 0')],
+      );
+      expect(
+        sarifMismatches(withRelated((related) => related.last['id'] = 1)),
+        [
+          r'$.runs[0].results[0].relatedLocations[1].id: is 1, the id of '
+              'another related location of the result',
+        ],
+      );
+      expect(
+        sarifMismatches(
+          withRelated(
+            (related) => jsonObject(
+              jsonObject(related.first['physicalLocation'])['region'],
+            ).remove('endColumn'),
+          ),
+        ),
+        [
+          r'$.runs[0].results[0].relatedLocations[0].physicalLocation.region: '
+              'does not hold startLine, startColumn, endLine, endColumn',
+        ],
+      );
     });
 
     test('refuses an address of a documentation page that is none', () {

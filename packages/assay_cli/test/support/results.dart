@@ -114,6 +114,31 @@ AssayResult resultAgainstBaseline() {
   ).result;
 }
 
+/// A result of `check` with two results of the cross-file check
+/// `duplicated_code`, each with the other copies of its code as its related
+/// places: the one in `lib/a.dart` names two, in `lib/b.dart` and in
+/// `lib/c.dart`, the one in `lib/b.dart` names one, in `lib/a.dart`. A
+/// blocking violation in `lib/c.dart` comes after them, with none.
+AssayResult resultWithRelatedPlaces() => ResultParts(
+  files: const [
+    ResultFile(path: 'lib/a.dart', status: FileStatus.judged),
+    ResultFile(path: 'lib/b.dart', status: FileStatus.judged),
+    ResultFile(path: 'lib/c.dart', status: FileStatus.judged),
+  ],
+  violations: [
+    duplicatedIn(
+      'lib/a.dart',
+      copies: [placeIn('lib/b.dart', line: 20), placeIn('lib/c.dart')],
+    ),
+    duplicatedIn(
+      'lib/b.dart',
+      line: 20,
+      copies: [placeIn('lib/a.dart', line: 5)],
+    ),
+    violationIn('lib/c.dart', line: 40),
+  ],
+).result;
+
 /// A result that has at least one of everything a result can hold: a judged
 /// file and one that is not judged, a compile error, a blocking and an
 /// advisory violation, a violation that a suppression hides, a suppression

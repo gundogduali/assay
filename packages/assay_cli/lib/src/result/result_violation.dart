@@ -53,7 +53,12 @@ final class ResultViolation {
     required this.howToFix,
     required this.fingerprint,
     this.fixAvailable = false,
+    this.relatedPlaces = const [],
   });
+
+  /// The most related places a violation holds, which the result schema
+  /// allows: a check that finds more names the first of them.
+  static const mostRelatedPlaces = 10;
 
   /// The name of the rule that is violated.
   final String rule;
@@ -85,6 +90,16 @@ final class ResultViolation {
   /// Whether a fix removes the violation.
   final bool fixAvailable;
 
+  /// The other places of the code the violation is about, beside its own,
+  /// in the order of their paths and lines: for a result of the cross-file
+  /// check `duplicated_code`, a duplicated region, the other copies of its
+  /// code, at most [mostRelatedPlaces] of them. Empty for every other
+  /// violation.
+  ///
+  /// Its [message] names the places as well, so that a reporter whose
+  /// format has no place for them writes the message and loses nothing.
+  final List<RelatedPlace> relatedPlaces;
+
   /// Whether the violation is of its file as a whole, a file that is not
   /// Dart source and has no line: a result of an asset check, at an image
   /// or another declared asset. Its [range] is then the empty one at the
@@ -101,6 +116,31 @@ final class ResultViolation {
 
   @override
   String toString() => '$rule at $file:$range: $message';
+}
+
+/// Another place of the code a violation is about, which a result names
+/// beside the place of the violation: another copy of the code of a
+/// duplicated region.
+@immutable
+final class RelatedPlace {
+  /// Creates the place of [range] in [file].
+  const RelatedPlace({required this.file, required this.range});
+
+  /// The path of the file relative to the project root, with forward slashes.
+  final String file;
+
+  /// Where in [file] the place is.
+  final ViolationRange range;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RelatedPlace && other.file == file && other.range == range;
+
+  @override
+  int get hashCode => Object.hash(file, range);
+
+  @override
+  String toString() => '$file:$range';
 }
 
 /// One suppression of a judged file.

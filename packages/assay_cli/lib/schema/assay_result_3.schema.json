@@ -250,6 +250,23 @@
             "type": "string"
           },
           "range": {"$ref": "#/$defs/range"},
+          "relatedLocations": {
+            "description": "Present only where the violation has related places, the other places of the code it is about, beside its own: for a result of the cross-file check `duplicated_code`, a duplicated region, the other copies of its code. At most 10, in the order of their paths and lines. The message names them as well.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "required": ["file", "range"],
+              "properties": {
+                "file": {
+                  "description": "Relative to the project root, with forward slashes.",
+                  "type": "string"
+                },
+                "range": {"$ref": "#/$defs/range"}
+              }
+            }
+          },
           "message": {"type": "string"},
           "howToFix": {
             "description": "One line that says how to fix the violation.",

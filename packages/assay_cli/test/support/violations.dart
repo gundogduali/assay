@@ -62,6 +62,18 @@ final class Reported {
        source = ViolationSource.crossFile,
        fixAvailable = false;
 
+  /// What a result of the cross-file check `duplicated_code` reports, with
+  /// the parts given in place of its own.
+  const Reported.duplicatedCode({
+    this.rule = 'duplicated_code',
+    this.message = 'This block of 12 lines is duplicated at lib/b.dart:20-31.',
+    this.howToFix =
+        'Move the shared code into one function, widget or class, and use '
+        'it from each place.',
+  }) : tier = Tier.advisory,
+       source = ViolationSource.crossFile,
+       fixAvailable = false;
+
   /// What a result of the asset check `unused_assets` reports, with the
   /// parts given in place of its own.
   const Reported.asset({
@@ -128,6 +140,47 @@ ResultViolation crossFileIn(
   int line = 5,
   Reported of = const Reported.crossFile(),
 }) => violationIn(file, line: line, column: 1, of: of);
+
+/// A place of 12 lines in [file] from [line] on, from the first column of
+/// its first line to the end of the code on its last, as a related place
+/// of a violation names one.
+RelatedPlace placeIn(String file, {int line = 3}) => RelatedPlace(
+  file: file,
+  range: ViolationRange(
+    startLine: line,
+    startColumn: 1,
+    endLine: line + 11,
+    endColumn: 4,
+  ),
+);
+
+/// A result of the cross-file check `duplicated_code` in [file]: a region
+/// of 12 lines from [line] on, whose code is copied at the places [copies],
+/// its related places. Its fingerprint is its own as long as no other
+/// region in [file] starts on [line].
+ResultViolation duplicatedIn(
+  String file, {
+  required List<RelatedPlace> copies,
+  int line = 5,
+}) {
+  const of = Reported.duplicatedCode();
+  return ResultViolation(
+    rule: of.rule,
+    source: of.source,
+    tier: of.tier,
+    file: file,
+    range: placeIn(file, line: line).range,
+    message: of.message,
+    howToFix: of.howToFix,
+    fingerprint: Fingerprint(
+      rule: of.rule,
+      file: file,
+      lineDigest: 'the line $line',
+      ordinal: 0,
+    ),
+    relatedPlaces: copies,
+  );
+}
 
 /// A result of an asset check at [file], a file that is not Dart source,
 /// placed as the asset checks place one: at the empty range at the start

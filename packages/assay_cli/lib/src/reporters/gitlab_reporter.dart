@@ -24,7 +24,9 @@ import 'package:crypto/crypto.dart';
 ///   `major` for a violation of a blocking rule and `minor` for one of an
 ///   advisory rule;
 /// - `location`: the path of the file, relative to the project root with
-///   forward slashes, and the line the violation begins on.
+///   forward slashes, and the line the violation begins on. GitLab reads
+///   no other place of an entry: the related places of a violation, the
+///   other copies of a duplicated region, are named by its message.
 ///
 /// A compile error and a configuration error have no fingerprint of their
 /// own, and the format asks for one in every entry: theirs is a digest of

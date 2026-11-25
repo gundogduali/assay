@@ -29,6 +29,9 @@ import 'json_values.dart';
 ///   line alone, with no column and no end, as the file has no line;
 /// - a result of a rule: the place of a descriptor of that same rule, and
 ///   the fingerprint among its partial fingerprints;
+/// - a related location of a result, where it has any: an id that no other
+///   related location of the result has, a physical location as that of
+///   the result, with a region of lines and columns, and a text;
 /// - the invocation: whether the run succeeded, and one notification for
 ///   each configuration error exactly when it did not.
 List<String> sarifMismatches(Object? document) {
@@ -44,6 +47,7 @@ List<String> sarifMismatches(Object? document) {
     ..._descriptorsOfOneRule(rules),
     ..._resultsWithoutTheirRule(results, rules),
     ..._regionMismatches(results, descriptors),
+    ..._relatedLocationMismatches(results),
     ..._invocationMismatches(jsonObject(jsonList(run['invocations']).single)),
   ];
 }
@@ -113,6 +117,38 @@ List<String> _regionMismatches(
         );
       } else if (!ofAsset && region.length != _textRegion.length) {
         found.add('$where.region: does not hold ${_textRegion.join(', ')}');
+      }
+    }
+  }
+  return found;
+}
+
+/// The lines on each related location of [results], the results of a
+/// run, whose id another related location of its result has before it, or
+/// whose region is not one of lines and columns: a related place is in
+/// Dart source.
+List<String> _relatedLocationMismatches(List<Map<String, Object?>> results) {
+  final found = <String>[];
+  for (final (place, result) in results.indexed) {
+    final ids = <Object?>{};
+    final related = result['relatedLocations'] ?? const <Object?>[];
+    for (final (at, location) in jsonObjects(related).indexed) {
+      final where = '\$.runs[0].results[$place].relatedLocations[$at]';
+      final id = location['id'];
+      if (!ids.add(id)) {
+        found.add(
+          '$where.id: is $id, the id of another related location of the '
+          'result',
+        );
+      }
+      final region = jsonObject(location['physicalLocation'])['region'];
+      if (region is! Map) {
+        found.add('$where.physicalLocation: has no `region`');
+      } else if (region.length != _textRegion.length) {
+        found.add(
+          '$where.physicalLocation.region: does not hold '
+          '${_textRegion.join(', ')}',
+        );
       }
     }
   }
@@ -248,6 +284,11 @@ const _structure = <String, Object?>{
           'maxItems': 1,
           'items': {r'$ref': r'#/$defs/location'},
         },
+        'relatedLocations': {
+          'type': 'array',
+          'minItems': 1,
+          'items': {r'$ref': r'#/$defs/relatedLocation'},
+        },
         'partialFingerprints': {
           'type': 'object',
           'required': ['assayFingerprint/v1'],
@@ -269,31 +310,42 @@ const _structure = <String, Object?>{
       'required': ['physicalLocation'],
       'additionalProperties': false,
       'properties': {
-        'physicalLocation': {
+        'physicalLocation': {r'$ref': r'#/$defs/physicalLocation'},
+      },
+    },
+    'relatedLocation': {
+      'type': 'object',
+      'required': ['id', 'physicalLocation', 'message'],
+      'additionalProperties': false,
+      'properties': {
+        'id': {'type': 'integer', 'minimum': 0},
+        'physicalLocation': {r'$ref': r'#/$defs/physicalLocation'},
+        'message': {r'$ref': r'#/$defs/message'},
+      },
+    },
+    'physicalLocation': {
+      'type': 'object',
+      'required': ['artifactLocation'],
+      'additionalProperties': false,
+      'properties': {
+        'artifactLocation': {
           'type': 'object',
-          'required': ['artifactLocation'],
+          'required': ['uri', 'uriBaseId'],
           'additionalProperties': false,
           'properties': {
-            'artifactLocation': {
-              'type': 'object',
-              'required': ['uri', 'uriBaseId'],
-              'additionalProperties': false,
-              'properties': {
-                'uri': {'type': 'string', 'format': 'uri-reference'},
-                'uriBaseId': {'type': 'string'},
-              },
-            },
-            'region': {
-              'type': 'object',
-              'required': ['startLine'],
-              'additionalProperties': false,
-              'properties': {
-                'startLine': {'type': 'integer', 'minimum': 1},
-                'startColumn': {'type': 'integer', 'minimum': 1},
-                'endLine': {'type': 'integer', 'minimum': 1},
-                'endColumn': {'type': 'integer', 'minimum': 1},
-              },
-            },
+            'uri': {'type': 'string', 'format': 'uri-reference'},
+            'uriBaseId': {'type': 'string'},
+          },
+        },
+        'region': {
+          'type': 'object',
+          'required': ['startLine'],
+          'additionalProperties': false,
+          'properties': {
+            'startLine': {'type': 'integer', 'minimum': 1},
+            'startColumn': {'type': 'integer', 'minimum': 1},
+            'endLine': {'type': 'integer', 'minimum': 1},
+            'endColumn': {'type': 'integer', 'minimum': 1},
           },
         },
       },
