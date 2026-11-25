@@ -824,6 +824,39 @@ x FAIL  0 blocking * 0 advisory * 0 of 1 file
 ''');
     });
 
+    test('shows the share of a condition with as many decimals as its '
+        'threshold has, on the side of it the condition is on', () {
+      final text = const ConsoleReporter().report(
+        decideGate(
+          InputParts(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            conditions: [
+              ceilingOn(
+                ConditionTarget.overall,
+                most: 5.05,
+                lines: (501, 10000),
+              ),
+              conditionOn(
+                ConditionTarget.overall,
+                least: 80.25,
+                status: ConditionStatus.failed,
+                lines: (8024, 10000),
+              ),
+            ],
+          ).input,
+        ).result,
+      );
+
+      expect(
+        text,
+        allOf(
+          contains('duplication overall  5.01%   most 5.05%    passed'),
+          contains('coverage overall     80.24%  least 80.25%  failed'),
+        ),
+      );
+    });
+
     test('says one fewer duplicated line, and lists the duplicated code of '
         'the project judgement without new lines, where no condition is '
         'written', () {

@@ -164,6 +164,42 @@ void main() {
       ]);
     });
 
+    test('shows the share with as many decimals as its ceiling has, at '
+        'least one, rounded up: never on the other side of it', () {
+      ConditionOutcome ofTenThousand(int duplicated, num most) =>
+          judgeDuplicationConditions(
+            _conditions(maxOverall: most),
+            scope: ResultScope.project,
+            duplication: _duplication({
+              'lib/a.dart': fileDuplication(
+                codeLines: 10000,
+                duplicated: duplicated,
+              ),
+            }),
+          ).single;
+
+      expect(
+        _shown([
+          ofTenThousand(501, 5.05),
+          ofTenThousand(505, 5.05),
+          ofTenThousand(506, 5.05),
+          ofTenThousand(1, 0.125),
+        ]),
+        [
+          'duplication overall most 5.05 | passed | 5.01 | 0 to change',
+          'duplication overall most 5.05 | passed | 5.05 | 0 to change',
+          'duplication overall most 5.05 | failed | 5.06 | 1 to change',
+          'duplication overall most 0.125 | passed | 0.01 | 0 to change',
+        ],
+      );
+      expect(
+        [
+          for (final most in [5, 5.05, 0.125]) ofTenThousand(1, most).decimals,
+        ],
+        [1, 2, 3],
+      );
+    });
+
     test('compares the counts with a ceiling that is no whole number '
         'exactly, where a product of doubles would not', () {
       ConditionOutcome ofFifteenHundred(int duplicated) =>

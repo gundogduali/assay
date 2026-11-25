@@ -8,7 +8,6 @@ import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/coverage/file_coverage.dart';
 import 'package:assay_cli/src/coverage/gate_coverage.dart';
 import 'package:assay_cli/src/duplication/gate_duplication.dart';
-import 'package:assay_cli/src/duplication/project_duplication.dart';
 import 'package:assay_cli/src/duplication/reported_duplication.dart';
 import 'package:assay_cli/src/gate/condition_arithmetic.dart';
 import 'package:assay_cli/src/gate/gate_conditions.dart';
@@ -184,7 +183,13 @@ ConditionOutcome conditionOn(
     bound: ConditionBound.least,
     threshold: least,
     status: status,
-    value: count.percent,
+    value: shownShare(
+      count.covered,
+      count.coverable,
+      decimals: shownDecimalsOf(least),
+      up: false,
+    ),
+    decimals: shownDecimalsOf(least),
     linesToChange: linesShortOf(count, least),
   );
 }
@@ -215,17 +220,19 @@ ConditionOutcome ceilingOn(
   ConditionStatus status = ConditionStatus.passed,
 }) {
   final (duplicated, codeLines) = lines;
-  final count = DuplicationCount(
-    codeLines: codeLines,
-    duplicatedLines: duplicated,
-  );
   return ConditionOutcome(
     metric: 'duplication',
     on: on,
     bound: ConditionBound.most,
     threshold: most,
     status: status,
-    value: count.percent,
+    value: shownShare(
+      duplicated,
+      codeLines,
+      decimals: shownDecimalsOf(most),
+      up: true,
+    ),
+    decimals: shownDecimalsOf(most),
     linesToChange: linesOverShare(duplicated, codeLines, most),
   );
 }

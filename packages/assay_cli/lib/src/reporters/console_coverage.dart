@@ -168,6 +168,8 @@ final class CoverageBlock {
   }
 
   /// [percent], a share in percent, as the console writes it: to one
-  /// decimal, as `72.4%`.
-  static String percentText(double percent) => '${percent.toStringAsFixed(1)}%';
+  /// decimal, as `72.4%`, or to [decimals] decimals, as the share of a
+  /// gate condition is beside a threshold that has more.
+  static String percentText(double percent, {int decimals = 1}) =>
+      '${percent.toStringAsFixed(decimals)}%';
 }

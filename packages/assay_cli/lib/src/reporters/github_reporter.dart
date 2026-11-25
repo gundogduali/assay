@@ -171,7 +171,8 @@ final class GithubReporter implements Reporter {
   /// measures.
   static String _conditionText(ConditionOutcome condition) {
     final measured = switch (condition.value) {
-      final value? => ' is ${CoverageBlock.percentText(value)}',
+      final value? =>
+        ' is ${CoverageBlock.percentText(value, decimals: condition.decimals)}',
       null => '',
     };
     final threshold = switch (condition.bound) {

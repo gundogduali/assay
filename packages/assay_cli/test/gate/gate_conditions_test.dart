@@ -147,6 +147,32 @@ void main() {
       ]);
     });
 
+    test('shows the share with as many decimals as its threshold has, at '
+        'least one, rounded down: never on the other side of it', () {
+      ConditionOutcome ofTenThousand(int covered, num least) => judgeConditions(
+        _conditions(minOverall: least),
+        scope: ResultScope.project,
+        coverage: _coverage([
+          fileCoverage('lib/a.dart', coverable: 10000, covered: covered),
+        ]),
+      ).single;
+
+      expect(
+        _shown([
+          ofTenThousand(8026, 80.25),
+          ofTenThousand(8025, 80.25),
+          ofTenThousand(8024, 80.25),
+        ]),
+        [
+          'coverage overall least 80.25 | passed | 80.26 | 0 to change',
+          'coverage overall least 80.25 | passed | 80.25 | 0 to change',
+          'coverage overall least 80.25 | failed | 80.24 | 1 to change',
+        ],
+      );
+      expect(ofTenThousand(8024, 80.25).decimals, 2);
+      expect(ofTenThousand(8024, 80).decimals, 1);
+    });
+
     test('compares the counts with a threshold that is no whole number '
         'exactly, where a product of doubles would not', () {
       // 64.9 × 1000 is 64900.00000000001 in a double.

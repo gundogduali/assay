@@ -117,7 +117,10 @@ final class MarkdownGate {
   static List<String> _rowOf(ConditionOutcome condition) => [
     markdownText(ConditionsBlock.nameOf(condition)),
     switch (condition.value) {
-      final value? => CoverageBlock.percentText(value),
+      final value? => CoverageBlock.percentText(
+        value,
+        decimals: condition.decimals,
+      ),
       null => '-',
     },
     'at ${condition.bound.key} ${condition.threshold}%',

@@ -117,7 +117,15 @@ final class _Outcome {
           ConditionStatus.passed,
         _ => ConditionStatus.failed,
       },
-      value: count?.percent,
+      value: count == null
+          ? null
+          : shownShare(
+              count.covered,
+              count.coverable,
+              decimals: shownDecimalsOf(least),
+              up: false,
+            ),
+      decimals: shownDecimalsOf(least),
       linesToChange: count == null ? null : linesShortOf(count, least),
       why: why,
     );

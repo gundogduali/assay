@@ -111,7 +111,15 @@ final class _Outcome {
           ConditionStatus.passed,
         _ => ConditionStatus.failed,
       },
-      value: count?.percent,
+      value: count == null
+          ? null
+          : shownShare(
+              count.duplicatedLines,
+              count.codeLines,
+              decimals: shownDecimalsOf(most),
+              up: true,
+            ),
+      decimals: shownDecimalsOf(most),
       linesToChange: count == null
           ? null
           : linesOverShare(count.duplicatedLines, count.codeLines, most),

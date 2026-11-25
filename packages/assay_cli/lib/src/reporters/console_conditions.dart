@@ -109,7 +109,10 @@ final class ConditionsBlock {
     final values = [
       for (final condition in conditions)
         switch (condition.value) {
-          final value? => CoverageBlock.percentText(value),
+          final value? => CoverageBlock.percentText(
+            value,
+            decimals: condition.decimals,
+          ),
           null => '-',
         },
     ];

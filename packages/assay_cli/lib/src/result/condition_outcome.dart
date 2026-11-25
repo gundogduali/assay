@@ -66,6 +66,7 @@ final class ConditionOutcome {
     required this.threshold,
     required this.status,
     this.value,
+    this.decimals = 1,
     this.linesToChange,
     this.why,
   });
@@ -87,12 +88,18 @@ final class ConditionOutcome {
   /// What became of the condition.
   final ConditionStatus status;
 
-  /// The share that was measured, in percent rounded to one decimal away
-  /// from the side that passes: down for a floor, up for a ceiling; `null`
-  /// where nothing was counted or no line was there to count. It is for
-  /// showing: the status compares the counts themselves, so a condition
-  /// that failed never shows its threshold met.
+  /// The share that was measured, in percent rounded to [decimals]
+  /// decimals away from the side that passes: down for a floor, up for a
+  /// ceiling; `null` where nothing was counted or no line was there to
+  /// count. It is for showing: the status compares the counts themselves,
+  /// and a condition is never shown on the other side of its threshold
+  /// than the one it is on, so one that failed never shows its threshold
+  /// met, and one that passed never shows it missed.
   final double? value;
+
+  /// The decimals [value] is rounded to and shown with: as many as the
+  /// decimal form of [threshold] writes, and at least one.
+  final int decimals;
 
   /// How many lines would have to change for the condition to pass: more
   /// lines covered for a floor, fewer lines duplicated for a ceiling; none
