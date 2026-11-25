@@ -34,7 +34,7 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [11 on * 0 off * 114 not in the rule map]
+Rules  [11 on * 0 off * 125 not in the rule map]
   + avoid_dynamic                                blocking
       exclude: ["lib/interop/**"]
       allow_json_maps: false
@@ -90,7 +90,7 @@ assay config
   Rule map  ${developmentVariantAddress('core')}
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [11 on * 0 off * 114 not in the rule map]
+Rules  [11 on * 0 off * 125 not in the rule map]
   + avoid_dynamic                                blocking
       exclude: ["lib/interop/**"]  (analysis_options.yaml)
       allow_json_maps: false  (options/shared.yaml)
@@ -174,7 +174,7 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ✓
 
-Rules  [10 on · 1 off · 114 not in the rule map]
+Rules  [10 on · 1 off · 125 not in the rule map]
   ● avoid_non_null_assertion                     blocking
   ● avoid_swallowed_errors                       blocking
   ● no_placeholder_implementation                blocking
@@ -209,7 +209,7 @@ Excluded paths  [6 patterns]
       expect(forced.out, contains('  \x1B[33m○\x1B[0m avoid_dynamic '));
       expect(
         forced.out,
-        contains('\x1B[2m[10 on · 1 off · 114 not in the rule map]\x1B[0m'),
+        contains('\x1B[2m[10 on · 1 off · 125 not in the rule map]\x1B[0m'),
       );
       expect(
         forced.out,
@@ -229,7 +229,7 @@ Excluded paths  [6 patterns]
       expect(
         run.out,
         contains(
-          '\nRules  [10 on * 1 off * 114 not in the rule map]\n'
+          '\nRules  [10 on * 1 off * 125 not in the rule map]\n'
           '  + avoid_non_null_assertion                     blocking\n',
         ),
       );
@@ -446,7 +446,7 @@ analyzer:
     });
 
     test('prints under the recommended preset every rule as on but the '
-        'thirty-four that wait in strict, each limit rule with the limit of the preset, '
+        'thirty-seven that wait in strict, each limit rule with the limit of the preset, '
         'and the four rules that are silent in the test directories with '
         'those directories', () async {
       final project = await temporaryProject({
@@ -460,7 +460,7 @@ analyzer:
       expect(run.out, contains('\n  Preset    recommended\n'));
       expect(
         run.out,
-        contains('\nRules  [91 on * 0 off * 34 not in the rule map]\n'),
+        contains('\nRules  [99 on * 0 off * 37 not in the rule map]\n'),
       );
       expect(
         run.out,
@@ -530,12 +530,14 @@ analyzer:
           '  + null_guarded_spread                          advisory\n'
           '  + pattern_only_tests_null                      advisory\n'
           '  + wildcard_type_matches_everything             advisory\n'
+          '  + duplicate_local_value                        advisory\n'
           '  + setstate_after_await                         blocking\n'
           '  + dispose_owned_resources                      blocking\n'
           '  + no_side_effects_in_build                     blocking\n'
           '  + flexible_outside_flex                        blocking\n'
           '  + widget_builds_itself                         blocking\n'
           '  + widget_access_in_state_constructor           blocking\n'
+          '  + lookup_through_outer_context                 blocking\n'
           '  + avoid_widget_returning_methods               advisory\n'
           '  + max_widget_nesting                           advisory\n'
           '      max: 10\n'
@@ -608,6 +610,10 @@ analyzer:
           'not in the rule map\n'
           '  - private_exception_thrown                     advisory  '
           'not in the rule map\n'
+          '  - duplicate_enum_constant                      advisory  '
+          'not in the rule map\n'
+          '  - element_read_from_filter                     advisory  '
+          'not in the rule map\n'
           '  - render_object_setter_without_equality_check  advisory  '
           'not in the rule map\n'
           '  - state_changed_outside_set_state              advisory  '
@@ -615,6 +621,8 @@ analyzer:
           '  - several_public_widgets_in_file               advisory  '
           'not in the rule map\n'
           '  - gap_boxes_instead_of_spacing                 advisory  '
+          'not in the rule map\n'
+          '  - image_without_semantics                      advisory  '
           'not in the rule map\n'
           '\n',
         ),
@@ -697,7 +705,7 @@ plugins:
       expect(
         summary.out,
         contains(
-          '\nRules  [1 on * 0 off * 124 not in the rule map]\n'
+          '\nRules  [1 on * 0 off * 135 not in the rule map]\n'
           '  + max_parameters                               advisory\n'
           '  - avoid_dynamic  ',
         ),
@@ -886,7 +894,7 @@ plugins:
         expect(run.out, startsWith('assay config\n\n$head'));
         expect(
           run.out,
-          contains('\nRules  [11 on * 0 off * 114 not in the rule map]\n'),
+          contains('\nRules  [11 on * 0 off * 125 not in the rule map]\n'),
         );
         expect(run.out, contains('\n  + avoid_dynamic  '));
         expect(
@@ -951,7 +959,7 @@ plugins:
         );
         expect(
           run.out,
-          contains('\nRules  [0 on * 0 off * 125 not in the rule map]\n'),
+          contains('\nRules  [0 on * 0 off * 136 not in the rule map]\n'),
         );
         expect(run.out, contains('\n  x $file: plugins.assay\n'));
         expect(
@@ -1016,7 +1024,7 @@ plugins:
         run.out,
         contains('''
 
-Rules  [0 on * 0 off * 125 not in the rule map]
+Rules  [0 on * 0 off * 136 not in the rule map]
   - avoid_dynamic                                blocking  not in the rule map
   - avoid_non_null_assertion                     blocking  not in the rule map
   - avoid_swallowed_errors                       blocking  not in the rule map
@@ -1086,7 +1094,7 @@ Rules  [0 on * 0 off * 125 not in the rule map]
 const _coreRulesOn =
     '''
 
-Rules  [11 on * 0 off * 114 not in the rule map]
+Rules  [11 on * 0 off * 125 not in the rule map]
   + avoid_dynamic                                blocking
   + avoid_non_null_assertion                     blocking
   + avoid_swallowed_errors                       blocking
@@ -1117,6 +1125,12 @@ const _rulesNotInCore = '''
   - for_loop_updates_wrong_variable              blocking  not in the rule map
   - missing_throw                                blocking  not in the rule map
   - test_file_not_collected                      blocking  not in the rule map
+  - misspelled_pragma                            blocking  not in the rule map
+  - receiver_passed_to_itself                    blocking  not in the rule map
+  - future_awaited_too_late                      blocking  not in the rule map
+  - incomplete_enum_map_lookup                   blocking  not in the rule map
+  - subscription_never_cancelled                 blocking  not in the rule map
+  - late_field_never_assigned                    blocking  not in the rule map
   - avoid_late                                   advisory  not in the rule map
   - no_commented_out_code                        advisory  not in the rule map
   - avoid_unused_parameters                      advisory  not in the rule map
@@ -1173,6 +1187,7 @@ const _rulesNotInCore = '''
   - null_guarded_spread                          advisory  not in the rule map
   - pattern_only_tests_null                      advisory  not in the rule map
   - wildcard_type_matches_everything             advisory  not in the rule map
+  - duplicate_local_value                        advisory  not in the rule map
   - ambiguous_if_null_grouping                   advisory  not in the rule map
   - catch_all_case_on_closed_type                advisory  not in the rule map
   - unused_type_parameter                        advisory  not in the rule map
@@ -1203,9 +1218,12 @@ const _rulesNotInCore = '''
   - constructor_could_be_const                   advisory  not in the rule map
   - public_representation_field                  advisory  not in the rule map
   - private_exception_thrown                     advisory  not in the rule map
+  - duplicate_enum_constant                      advisory  not in the rule map
+  - element_read_from_filter                     advisory  not in the rule map
   - flexible_outside_flex                        blocking  not in the rule map
   - widget_builds_itself                         blocking  not in the rule map
   - widget_access_in_state_constructor           blocking  not in the rule map
+  - lookup_through_outer_context                 blocking  not in the rule map
   - avoid_widget_returning_methods               advisory  not in the rule map
   - max_widget_nesting                           advisory  not in the rule map
   - avoid_shrink_wrap_in_scrollables             advisory  not in the rule map
@@ -1220,7 +1238,8 @@ const _rulesNotInCore = '''
   - render_object_setter_without_equality_check  advisory  not in the rule map
   - state_changed_outside_set_state              advisory  not in the rule map
   - several_public_widgets_in_file               advisory  not in the rule map
-  - gap_boxes_instead_of_spacing                 advisory  not in the rule map''';
+  - gap_boxes_instead_of_spacing                 advisory  not in the rule map
+  - image_without_semantics                      advisory  not in the rule map''';
 
 typedef _Run = ({int exitCode, String out, String err});
 

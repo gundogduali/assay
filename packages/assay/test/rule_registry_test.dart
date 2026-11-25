@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 125 rules of assay, each with its tier, the kind of '
+    test('lists the 136 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -95,6 +95,42 @@ void main() {
           ('missing_throw', Tier.blocking, RuleScope.dart, Preset.recommended),
           (
             'test_file_not_collected',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'misspelled_pragma',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'receiver_passed_to_itself',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'future_awaited_too_late',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'incomplete_enum_map_lookup',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'subscription_never_cancelled',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'late_field_never_assigned',
             Tier.blocking,
             RuleScope.dart,
             Preset.recommended,
@@ -426,6 +462,12 @@ void main() {
             Preset.recommended,
           ),
           (
+            'duplicate_local_value',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
             'ambiguous_if_null_grouping',
             Tier.advisory,
             RuleScope.dart,
@@ -576,6 +618,18 @@ void main() {
             Preset.strict,
           ),
           (
+            'duplicate_enum_constant',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'element_read_from_filter',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
             'setstate_after_await',
             Tier.blocking,
             RuleScope.flutter,
@@ -607,6 +661,12 @@ void main() {
           ),
           (
             'widget_access_in_state_constructor',
+            Tier.blocking,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'lookup_through_outer_context',
             Tier.blocking,
             RuleScope.flutter,
             Preset.recommended,
@@ -701,20 +761,26 @@ void main() {
             RuleScope.flutter,
             Preset.strict,
           ),
+          (
+            'image_without_semantics',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.strict,
+          ),
         ],
       );
     });
 
-    test('holds 104 rules for any Dart code and 21 for code that uses '
-        'Flutter, 24 of them blocking and 101 advisory', () {
+    test('holds 113 rules for any Dart code and 23 for code that uses '
+        'Flutter, 31 of them blocking and 105 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(125));
-      expect(count((rule) => rule.scope == RuleScope.dart), 104);
-      expect(count((rule) => rule.scope == RuleScope.flutter), 21);
-      expect(count((rule) => rule.tier == Tier.blocking), 24);
-      expect(count((rule) => rule.tier == Tier.advisory), 101);
+      expect(ruleRegistry.rules, hasLength(136));
+      expect(count((rule) => rule.scope == RuleScope.dart), 113);
+      expect(count((rule) => rule.scope == RuleScope.flutter), 23);
+      expect(count((rule) => rule.tier == Tier.blocking), 31);
+      expect(count((rule) => rule.tier == Tier.advisory), 105);
     });
 
     test('gives a limit rule no limit of its own: each of the six has the '

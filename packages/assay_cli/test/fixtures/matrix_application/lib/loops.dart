@@ -1,5 +1,6 @@
 import 'copies.dart';
 import 'flow.dart';
+import 'guarded.dart';
 import 'layout.dart';
 import 'needless.dart';
 import 'patterns.dart';
@@ -58,4 +59,5 @@ List<Object> get controlFlow => [
   styleCode,
   patternsCode,
   layoutParts,
+  guardedCode,
 ];

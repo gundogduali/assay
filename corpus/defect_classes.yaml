@@ -376,6 +376,40 @@ classes:
   gap_boxes: >-
     Boxes of one size stand between the children of a flex only to keep
     them apart, which its spacing does.
+  misspelled_pragma: >-
+    A pragma is named nearly as one that the tools know, and so is ignored
+    without a word.
+  receiver_given_to_itself: >-
+    A collection or a string is passed to a method of its own that cannot
+    mean it, which then throws, changes nothing or always gives the same
+    answer.
+  future_awaited_too_late: >-
+    A future is started and awaited only after another await, so an error
+    it has meanwhile goes uncaught.
+  incomplete_enum_map_lookup: >-
+    A map keyed by constants of an enum leaves some out, and a lookup in
+    it asserts the entry is there for a key that may be one of them.
+  dropped_subscription: >-
+    A subscription to a stream that does not end is dropped where it is
+    made, in a class whose objects end, so it calls back after they do.
+  unassigned_late_variable: >-
+    A private late variable without an initializer is read, and nothing in
+    its library assigns it, so the first read throws.
+  duplicate_local_value: >-
+    A local variable is given the value of an earlier one by the same
+    code, with nothing between that changes it.
+  duplicate_enum_constant: >-
+    A constant of an enum is made with the same arguments as another,
+    where the arguments tell the others apart.
+  element_read_from_filter: >-
+    The first, last or single element of what a filter kept is read, or it
+    is reduced, where nothing shows that the filter kept an element.
+  lookup_above_built_widget: >-
+    A lookup goes through a context that is above the widget it means,
+    which the same code builds around it, so it does not find that widget.
+  image_without_semantics: >-
+    An image says neither what it shows nor that it is decoration, so a
+    screen reader announces it with nothing more.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -505,3 +539,14 @@ rules:
   state_changed_outside_set_state: [change_before_empty_set_state]
   several_public_widgets_in_file: [second_public_widget]
   gap_boxes_instead_of_spacing: [gap_boxes]
+  misspelled_pragma: [misspelled_pragma]
+  receiver_passed_to_itself: [receiver_given_to_itself]
+  future_awaited_too_late: [future_awaited_too_late]
+  incomplete_enum_map_lookup: [incomplete_enum_map_lookup]
+  subscription_never_cancelled: [dropped_subscription]
+  late_field_never_assigned: [unassigned_late_variable]
+  duplicate_local_value: [duplicate_local_value]
+  duplicate_enum_constant: [duplicate_enum_constant]
+  element_read_from_filter: [element_read_from_filter]
+  lookup_through_outer_context: [lookup_above_built_widget]
+  image_without_semantics: [image_without_semantics]

@@ -124,6 +124,17 @@ classes:
   change_before_empty_set_state: State changes before an empty setState.
   second_public_widget: A file declares a second public widget.
   gap_boxes: Gap boxes stand in for the spacing of a flex.
+  misspelled_pragma: A pragma is misspelled.
+  receiver_given_to_itself: A value is passed to a method of its own.
+  future_awaited_too_late: A started future is awaited after another await.
+  incomplete_enum_map_lookup: A lookup asserts an entry an enum map lacks.
+  dropped_subscription: A subscription is dropped where it is made.
+  unassigned_late_variable: A read late variable is never assigned.
+  duplicate_local_value: A local repeats the value of an earlier one.
+  duplicate_enum_constant: An enum constant repeats the arguments of another.
+  element_read_from_filter: An element is read from what a filter may have emptied.
+  lookup_above_built_widget: A lookup misses the widget built around it.
+  image_without_semantics: An image has no semantics.
 rules:
   avoid_dynamic: [untyped_value]
   avoid_non_null_assertion: [forced_non_null]
@@ -250,3 +261,14 @@ rules:
   state_changed_outside_set_state: [change_before_empty_set_state]
   several_public_widgets_in_file: [second_public_widget]
   gap_boxes_instead_of_spacing: [gap_boxes]
+  misspelled_pragma: [misspelled_pragma]
+  receiver_passed_to_itself: [receiver_given_to_itself]
+  future_awaited_too_late: [future_awaited_too_late]
+  incomplete_enum_map_lookup: [incomplete_enum_map_lookup]
+  subscription_never_cancelled: [dropped_subscription]
+  late_field_never_assigned: [unassigned_late_variable]
+  duplicate_local_value: [duplicate_local_value]
+  duplicate_enum_constant: [duplicate_enum_constant]
+  element_read_from_filter: [element_read_from_filter]
+  lookup_through_outer_context: [lookup_above_built_widget]
+  image_without_semantics: [image_without_semantics]

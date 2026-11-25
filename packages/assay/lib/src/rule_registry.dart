@@ -32,10 +32,13 @@ import 'package:assay/src/rules/default_to_string.dart';
 import 'package:assay/src/rules/dispose_owned_resources.dart';
 import 'package:assay/src/rules/doubled_slash_in_uri.dart';
 import 'package:assay/src/rules/duplicate_cascade_assignment.dart';
+import 'package:assay/src/rules/duplicate_enum_constant.dart';
+import 'package:assay/src/rules/duplicate_local_value.dart';
 import 'package:assay/src/rules/duplicate_map_key.dart';
 import 'package:assay/src/rules/duplicate_pattern_alternative.dart';
 import 'package:assay/src/rules/duplicate_test_assertion.dart';
 import 'package:assay/src/rules/duplicate_test_name.dart';
+import 'package:assay/src/rules/element_read_from_filter.dart';
 import 'package:assay/src/rules/else_after_leaving_branch.dart';
 import 'package:assay/src/rules/empty_block.dart';
 import 'package:assay/src/rules/empty_enum_constant_arguments.dart';
@@ -46,20 +49,25 @@ import 'package:assay/src/rules/extends_object_written_out.dart';
 import 'package:assay/src/rules/flexible_outside_flex.dart';
 import 'package:assay/src/rules/foldable_negation.dart';
 import 'package:assay/src/rules/for_loop_updates_wrong_variable.dart';
+import 'package:assay/src/rules/future_awaited_too_late.dart';
 import 'package:assay/src/rules/gap_boxes_instead_of_spacing.dart';
 import 'package:assay/src/rules/gesture_detector_without_handler.dart';
 import 'package:assay/src/rules/getter_hides_super_field.dart';
 import 'package:assay/src/rules/getter_renames_representation.dart';
 import 'package:assay/src/rules/identical_operands.dart';
+import 'package:assay/src/rules/image_without_semantics.dart';
 import 'package:assay/src/rules/impossible_type_test_rule.dart';
+import 'package:assay/src/rules/incomplete_enum_map_lookup.dart';
 import 'package:assay/src/rules/inferable_type_arguments_written_out.dart';
 import 'package:assay/src/rules/inline_pragma_without_body.dart';
 import 'package:assay/src/rules/json_cast_to_typed_collection.dart';
 import 'package:assay/src/rules/keyword_on_wildcard.dart';
+import 'package:assay/src/rules/late_field_never_assigned.dart';
 import 'package:assay/src/rules/lifecycle_super_call_order.dart';
 import 'package:assay/src/rules/listener_never_removed.dart';
 import 'package:assay/src/rules/local_declared_outside_its_block.dart';
 import 'package:assay/src/rules/local_variable_only_copied.dart';
+import 'package:assay/src/rules/lookup_through_outer_context.dart';
 import 'package:assay/src/rules/loop_exits_on_first_pass.dart';
 import 'package:assay/src/rules/loop_over_known_empty.dart';
 import 'package:assay/src/rules/max_cyclomatic_complexity.dart';
@@ -71,6 +79,7 @@ import 'package:assay/src/rules/max_widget_nesting.dart';
 import 'package:assay/src/rules/media_query_of_for_one_property.dart';
 import 'package:assay/src/rules/mergeable_switch_cases.dart';
 import 'package:assay/src/rules/missing_throw.dart';
+import 'package:assay/src/rules/misspelled_pragma.dart';
 import 'package:assay/src/rules/mixin_applied_again.dart';
 import 'package:assay/src/rules/named_positional_record_field.dart';
 import 'package:assay/src/rules/nested_future.dart';
@@ -91,6 +100,7 @@ import 'package:assay/src/rules/pattern_only_tests_null.dart';
 import 'package:assay/src/rules/private_exception_thrown.dart';
 import 'package:assay/src/rules/private_field_never_assigned.dart';
 import 'package:assay/src/rules/public_representation_field.dart';
+import 'package:assay/src/rules/receiver_passed_to_itself.dart';
 import 'package:assay/src/rules/record_inside_record.dart';
 import 'package:assay/src/rules/recursive_to_string.dart';
 import 'package:assay/src/rules/render_object_setter_without_equality_check.dart';
@@ -104,6 +114,7 @@ import 'package:assay/src/rules/state_changed_outside_set_state.dart';
 import 'package:assay/src/rules/stateful_widget_without_state.dart';
 import 'package:assay/src/rules/static_field_without_shorthand.dart';
 import 'package:assay/src/rules/stringified_async_value.dart';
+import 'package:assay/src/rules/subscription_never_cancelled.dart';
 import 'package:assay/src/rules/super_call_written_out.dart';
 import 'package:assay/src/rules/suppression_requires_justification.dart';
 import 'package:assay/src/rules/tear_off_in_string.dart';
@@ -156,6 +167,12 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   ForLoopUpdatesWrongVariable(),
   MissingThrow(),
   TestFileNotCollected(),
+  MisspelledPragma(),
+  ReceiverPassedToItself(),
+  FutureAwaitedTooLate(),
+  IncompleteEnumMapLookup(),
+  SubscriptionNeverCancelled(),
+  LateFieldNeverAssigned(),
   AvoidLate(),
   NoCommentedOutCode(),
   AvoidUnusedParameters(),
@@ -212,6 +229,7 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   NullGuardedSpread(),
   PatternOnlyTestsNull(),
   WildcardTypeMatchesEverything(),
+  DuplicateLocalValue(),
   AmbiguousIfNullGrouping(),
   CatchAllCaseOnClosedType(),
   UnusedTypeParameter(),
@@ -242,12 +260,15 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   ConstructorCouldBeConst(),
   PublicRepresentationField(),
   PrivateExceptionThrown(),
+  DuplicateEnumConstant(),
+  ElementReadFromFilter(),
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),
   FlexibleOutsideFlex(),
   WidgetBuildsItself(),
   WidgetAccessInStateConstructor(),
+  LookupThroughOuterContext(),
   AvoidWidgetReturningMethods(),
   MaxWidgetNesting(),
   AvoidShrinkWrapInScrollables(),
@@ -263,6 +284,7 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   StateChangedOutsideSetState(),
   SeveralPublicWidgetsInFile(),
   GapBoxesInsteadOfSpacing(),
+  ImageWithoutSemantics(),
 ]);
 
 /// A list of rules in which a rule is found by its name.

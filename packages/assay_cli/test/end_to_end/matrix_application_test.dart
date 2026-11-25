@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 125 rules of assay, one
+/// The fixture has one violation of each of the 136 rules of assay, one
 /// result of each of the four cross-file checks and one of each of the three
 /// asset checks: every rule and check that the program has. The places of
 /// the violations are read off the fixture's source by hand.
@@ -51,7 +51,7 @@ const _ofCoreRules = [
 
 /// The violations of every rule, one of each, in the order of the files and
 /// of the places in each, which the strict preset reports, and the
-/// recommended preset but for the thirty-four rules that wait in strict. The
+/// recommended preset but for the thirty-seven rules that wait in strict. The
 /// limits of the fixture's own options file and the limits of both presets
 /// put the same functions over them.
 const _ofEveryRule = [
@@ -90,6 +90,10 @@ const _ofEveryRule = [
   'nullable_to_string lib/futures.dart:56:45',
   'nested_future lib/futures.dart:59:23',
   'async_callback_to_void_parameter lib/futures.dart:62:47',
+  'late_field_never_assigned lib/guarded.dart:6:12',
+  'duplicate_local_value lib/guarded.dart:26:9',
+  'element_read_from_filter lib/guarded.dart:31:72',
+  'lookup_through_outer_context lib/guarded.dart:38:40',
   'state_changed_outside_set_state lib/layout.dart:15:5',
   'gap_boxes_instead_of_spacing lib/layout.dart:19:41',
   'max_parameters lib/limits.dart:2:8',
@@ -97,10 +101,10 @@ const _ofEveryRule = [
   'max_cyclomatic_complexity lib/limits.dart:30:6',
   'max_file_length lib/long_function.dart:1:1',
   'max_function_length lib/long_function.dart:2:8',
-  'for_loop_updates_wrong_variable lib/loops.dart:12:38',
-  'loop_exits_on_first_pass lib/loops.dart:22:5',
-  'loop_over_known_empty lib/loops.dart:30:5',
-  'constant_index_in_indexed_loop lib/loops.dart:40:14',
+  'for_loop_updates_wrong_variable lib/loops.dart:13:38',
+  'loop_exits_on_first_pass lib/loops.dart:23:5',
+  'loop_over_known_empty lib/loops.dart:31:5',
+  'constant_index_in_indexed_loop lib/loops.dart:41:14',
   'empty_enum_constant_arguments lib/needless.dart:2:17',
   'extends_object_written_out lib/needless.dart:5:13',
   'super_call_written_out lib/needless.dart:7:13',
@@ -123,6 +127,12 @@ const _ofEveryRule = [
   'enum_compared_in_if_chain lib/patterns.dart:31:3',
   'constructor_could_be_const lib/patterns.dart:40:3',
   'private_exception_thrown lib/patterns.dart:46:7',
+  'duplicate_enum_constant lib/precise.dart:5:3',
+  'incomplete_enum_map_lookup lib/precise.dart:16:32',
+  'misspelled_pragma lib/precise.dart:19:9',
+  'receiver_passed_to_itself lib/precise.dart:23:35',
+  'future_awaited_too_late lib/precise.dart:27:9',
+  'subscription_never_cancelled lib/precise.dart:36:5',
   'render_object_setter_without_equality_check lib/render.dart:12:7',
   'update_render_object_misses_property lib/render.dart:27:67',
   'stateful_widget_without_state lib/render.dart:31:7',
@@ -167,6 +177,7 @@ const _ofEveryRule = [
   'flexible_outside_flex lib/widgets.dart:14:21',
   'media_query_of_for_one_property lib/widgets.dart:15:23',
   'opacity_around_image lib/widgets.dart:16:7',
+  'image_without_semantics lib/widgets.dart:16:38',
   'gesture_detector_without_handler lib/widgets.dart:17:7',
   'text_field_without_value_channel lib/widgets.dart:18:7',
   'widget_builds_itself lib/widgets.dart:19:7',
@@ -243,7 +254,7 @@ const _ofEveryAssetCheck = [
 /// How many entries the baseline of the fixture has: one for each violation
 /// of a rule and one for each cross-file result. The recommended preset
 /// reports no SDK lint in the fixture.
-const _entriesOfTheFixture = 95;
+const _entriesOfTheFixture = 103;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -326,7 +337,7 @@ void main() {
     test('under each of the three presets, both hosts report the same '
         'violations of the rules of assay, by rule, file, line and '
         'column: under core one of each rule of core, under recommended one '
-        'of each rule but the thirty-four that wait in strict, and under strict '
+        'of each rule but the thirty-seven that wait in strict, and under strict '
         'one of each rule; neither host warns of the options file or the '
         'pubspec, and both fail', () async {
       final project = await runs.setUpProject();
@@ -395,13 +406,13 @@ void main() {
       final judged = await runs.assay(project, ['gate', '--scope', 'project']);
 
       expect(before.exitCode, 1, reason: before.err);
-      expect(before.out, contains('\nx FAIL  24 blocking * 67 advisory * '));
+      expect(before.out, contains('\nx FAIL  31 blocking * 68 advisory * '));
       expect(adopting.exitCode, 0, reason: adopting.err);
       expect(adopted.entries, hasLength(_entriesOfTheFixture));
       expect(known.exitCode, 0, reason: known.err);
       expect(known.out, contains('\nok PASS  0 blocking * 0 advisory * '));
       expect(everything.exitCode, 1, reason: everything.err);
-      expect(everything.out, contains('\nx FAIL  24 blocking * 67 advisory'));
+      expect(everything.out, contains('\nx FAIL  31 blocking * 68 advisory'));
       expect(config.exitCode, 0, reason: config.err);
       expect(
         config.out,
@@ -414,7 +425,7 @@ void main() {
             '  Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok\n',
           ),
-          contains('Rules  [91 on * 0 off * 34 not in the rule map]\n'),
+          contains('Rules  [99 on * 0 off * 37 not in the rule map]\n'),
           contains(
             '  + max_file_length                              advisory\n'
             '      exclude: ["test/**","integration_test/**",'
@@ -557,7 +568,7 @@ void main() {
         measured.out,
         allOf(
           startsWith(
-            'assay metrics * recommended (development variant) * 25 files\n',
+            'assay metrics * recommended (development variant) * 27 files\n',
           ),
           contains('  ! 16  lib/limits.dart:30:6  isEarly\n'),
           contains('  ! 64  lib/long_function.dart:2:8  song\n'),
