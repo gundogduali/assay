@@ -57,6 +57,12 @@ typedef RuleFailure = ({
 /// engine. Whether it judges the file is the provider's to say, the rule map
 /// included, which the analyzer otherwise applies itself.
 ///
+/// A rule that names a diagnostic of the SDK by its `reportedBySdk` leaves
+/// its violations to that diagnostic where the provider says the analysis
+/// reports it, but those of a form the diagnostic leaves out: the analysis
+/// server that runs the plugin reports the place itself, as the standard
+/// analysis does beside assay's engine.
+///
 /// They differ on a rule that fails as well. Whatever a rule throws for one
 /// file ends here: the rule reports nothing in that file, every other rule
 /// reports there as usual, and nothing reaches the analysis server, which
@@ -135,9 +141,9 @@ final class RuleAdapter extends AnalysisRule {
   void _judge(ResolvedUnit unit) {
     final parameters = parametersFor(unit);
     if (parameters == null) return;
-    final violations = _withoutTakenOver(
+    final violations = _withoutLeftToSdk(
       unit,
-      _violationsOf(rule, unit, parameters),
+      _withoutTakenOver(unit, _violationsOf(rule, unit, parameters)),
     );
     // A file is read for its suppressions only where the rule found
     // something they could hide.
@@ -196,6 +202,25 @@ final class RuleAdapter extends AnalysisRule {
           (taker) => taker.rule.takesOverViolation(taker.violation, violation),
         ))
           violation,
+    ];
+  }
+
+  /// [violations], the violations of [rule] in [unit], without each that it
+  /// leaves to the diagnostic of the SDK it names, where the analysis
+  /// reports that diagnostic.
+  List<Violation> _withoutLeftToSdk(
+    ResolvedUnit unit,
+    List<Violation> violations,
+  ) {
+    final diagnostic = rule.reportedBySdk;
+    if (violations.isEmpty ||
+        diagnostic == null ||
+        !_parameters.reportsSdkDiagnostic(diagnostic, unit)) {
+      return violations;
+    }
+    return [
+      for (final violation in violations)
+        if (violation.isOutsideSdkDiagnostic) violation,
     ];
   }
 

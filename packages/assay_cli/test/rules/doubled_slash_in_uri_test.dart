@@ -104,6 +104,78 @@ int read() => counter;
     );
   });
 
+  group('doubled_slash_in_uri, beside the standard analysis of an SDK that '
+      'reports the SDK lint simple_directive_paths where it is on,', () {
+    test('declares that lint, which reports a relative URI with a doubled '
+        'slash from Dart 3.12 on', () {
+      expect(
+        rule.reportedBySdk,
+        const SdkDiagnostic.lint(
+          'simple_directive_paths',
+          since: SdkRelease(3, 12),
+        ),
+      );
+    });
+
+    test('leaves to that lint a relative URI of an import, an export, a '
+        'configuration, and one written with an escape', () async {
+      const source = r'''
+import 'src/state.dart'
+    if (dart.library.io) 'src//io_state.dart';
+import 'src/\x2fstate.dart' as escaped;
+
+export 'src///state.dart';
+
+int read() => counter + escaped.counter;
+''';
+
+      expect(await violationsOf(rule, source, placed: named), hasLength(3));
+      expect(await violationsBesideSdk(rule, source, placed: named), isEmpty);
+    });
+
+    test('reports a URI with a scheme and one with an absolute path, which '
+        'the lint leaves out', () async {
+      const scheme = '''
+import 'file:///assay_memory_project/lib/src//state.dart';
+
+int read() => counter;
+''';
+      const absolute = '''
+import '/assay_memory_project/lib/src//state.dart';
+
+int read() => counter;
+''';
+
+      expect(await violationsBesideSdk(rule, scheme, placed: named), [
+        isViolationOf(
+          rule.name,
+          rangeOfText(
+            scheme,
+            "'file:///assay_memory_project/lib/src//state.dart'",
+          ),
+        ),
+      ]);
+      // A path is absolute in a URI of a file, which a library outside
+      // lib/ has.
+      expect(
+        await violationsBesideSdk(
+          rule,
+          absolute,
+          placed: Placed(path: 'bin/main.dart', beside: named.beside),
+        ),
+        [
+          isViolationOf(
+            rule.name,
+            rangeOfText(
+              absolute,
+              "'/assay_memory_project/lib/src//state.dart'",
+            ),
+          ),
+        ],
+      );
+    });
+  });
+
   group('doubled_slash_in_uri is silent for', () {
     test('a URI with single slashes and one with a scheme', () async {
       await expectReported('''

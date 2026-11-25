@@ -8,9 +8,16 @@ import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_fix.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
+import 'package:assay/src/rule_core/sdk_diagnostic.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/side_effect_forms.dart';
+
+/// The analyzer's own warning of a future returned unawaited from a `try`.
+const _unawaitedReturnInTryBlock = SdkDiagnostic.warning(
+  'unawaited_return_in_try_block',
+  since: SdkRelease(3, 13),
+);
 
 /// Reports each future that an `async` function returns from inside the
 /// body of a `try` without awaiting it: `try { return load(); } catch ...`.
@@ -30,6 +37,11 @@ import 'package:assay/src/rules/side_effect_forms.dart';
 ///
 /// A violation covers the returned value. Its fix awaits it, in brackets
 /// where `await` would bind tighter than the value's operators.
+///
+/// From Dart 3.13 on, the analyzer reports the same defect itself, with its
+/// warning `unawaited_return_in_try_block` at the `return`, in every form
+/// the rule reports in code that compiles, and the rule leaves each place
+/// to it.
 final class ReturnUnawaitedInTry extends Rule {
   /// Creates the rule.
   const ReturnUnawaitedInTry();
@@ -61,6 +73,9 @@ final class ReturnUnawaitedInTry extends Rule {
     write: _await,
     isAvailableAt: _isAwaitable,
   );
+
+  @override
+  SdkDiagnostic get reportedBySdk => _unawaitedReturnInTryBlock;
 
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {

@@ -45,7 +45,9 @@ final class Placed {
   final Map<String, String> beside;
 }
 
-/// The violations of [rule] in [source], as assay's engine reports them.
+/// The violations of [rule] in [source], as assay's engine reports them
+/// where no standard analysis of an SDK runs beside it: the rule leaves no
+/// place to a diagnostic of the SDK, whatever SDK runs the test.
 ///
 /// [parameters] are the rule parameters of the test, by name; a rule parameter
 /// that is not named has its default. [placed] is where the source is placed:
@@ -62,10 +64,60 @@ Future<List<ResultViolation>> violationsOf(
   Placed placed = const Placed(),
 }) async {
   final rules = RuleRegistry([rule]);
-  final project = _projectOf(rule, source, parameters, placed);
+  final project = _projectOf(
+    rule,
+    source,
+    _optionsOf(rule, parameters: parameters),
+    placed,
+  );
   try {
     final configuration = _configurationOf(project, rules, parameters);
-    final result = await Engine(rules: rules).judge(project, configuration);
+    final result = await Engine(
+      rules: rules,
+      sdk: null,
+    ).judge(project, configuration);
+    _refuseCompileErrors(result);
+    return result.violations;
+  } finally {
+    await project.dispose();
+  }
+}
+
+/// The violations of [rule] in [source] that assay's engine reports beside
+/// the standard analysis of an SDK that reports the diagnostic the rule
+/// names by its `reportedBySdk`: on the first release of the SDK that
+/// reports it, with the diagnostic switched on in the options where it is
+/// an SDK lint. They are the violations of the forms that the diagnostic
+/// leaves out; the rule leaves the others to it.
+///
+/// [placed] is as for [violationsOf]. Throws an [ArgumentError] for a rule
+/// that names no diagnostic of the SDK, and [SourceDoesNotCompile] as
+/// [violationsOf] does.
+Future<List<ResultViolation>> violationsBesideSdk(
+  Rule rule,
+  String source, {
+  Placed placed = const Placed(),
+}) async {
+  final diagnostic =
+      rule.reportedBySdk ??
+      (throw ArgumentError.value(
+        rule.name,
+        'rule',
+        'The rule names no diagnostic of the SDK',
+      ));
+  final rules = RuleRegistry([rule]);
+  final project = _projectOf(
+    rule,
+    source,
+    _optionsOf(rule, sdkLint: diagnostic.isLint ? diagnostic.code : null),
+    placed,
+  );
+  try {
+    final configuration = _configurationOf(project, rules, const {});
+    final result = await Engine(
+      rules: rules,
+      sdk: diagnostic.since,
+    ).judge(project, configuration);
     _refuseCompileErrors(result);
     return result.violations;
   } finally {
@@ -74,29 +126,29 @@ Future<List<ResultViolation>> violationsOf(
 }
 
 /// The in-memory project of a test of [rule] on [source], placed as
-/// [placed] says, under the rule parameters [parameters].
-Project _projectOf(
-  Rule rule,
-  String source,
-  Map<String, Object?> parameters,
-  Placed placed,
-) => memoryProject(
-  {
+/// [placed] says, with [options] as its root options file.
+Project _projectOf(Rule rule, String source, String options, Placed placed) =>
+    memoryProject(
+      {'analysis_options.yaml': options, ...placed.beside, placed.path: source},
+      rulesOn: [rule.name],
+      usesFlutter: placed.usesFlutter ?? rule.scope == RuleScope.flutter,
+    );
+
+/// The root options file of a test of [rule] under the rule parameters
+/// [parameters], with the SDK lint [sdkLint] switched on where it is given.
+String _optionsOf(
+  Rule rule, {
+  Map<String, Object?> parameters = const {},
+  String? sdkLint,
+}) =>
     // JSON is YAML, so the rule parameters are written as they are.
-    'analysis_options.yaml':
-        '''
+    '''
 $adoptsPreset
 assay:
   exclude: []
   rules:
     ${rule.name}: ${jsonEncode(parameters)}
-''',
-    ...placed.beside,
-    placed.path: source,
-  },
-  rulesOn: [rule.name],
-  usesFlutter: placed.usesFlutter ?? rule.scope == RuleScope.flutter,
-);
+${sdkLint == null ? '' : 'linter:\n  rules:\n    - $sdkLint\n'}''';
 
 /// The configuration of [project], checked against [rules]. Throws an
 /// [ArgumentError] when it is in error, which is when [parameters] are
@@ -128,7 +180,8 @@ void _refuseCompileErrors(AssayResult result) {
 }
 
 /// [source] as `assay fix` leaves it with the fix of [rule] applied at
-/// every violation of the rule, in one pass, as assay's engine judges it.
+/// every violation of the rule, in one pass, as assay's engine judges it
+/// where no standard analysis of an SDK runs beside it.
 ///
 /// [parameters] and [placed] are as for [violationsOf]. A fix that is left
 /// for the next run because it overlaps another one is not applied, as in
@@ -142,10 +195,18 @@ Future<String> fixedSource(
   Placed placed = const Placed(),
 }) async {
   final rules = RuleRegistry([rule]);
-  final project = _projectOf(rule, source, parameters, placed);
+  final project = _projectOf(
+    rule,
+    source,
+    _optionsOf(rule, parameters: parameters),
+    placed,
+  );
   try {
     final configuration = _configurationOf(project, rules, parameters);
-    final plan = await Fixer(rules: rules).plan(project, configuration);
+    final plan = await Fixer(
+      rules: rules,
+      sdk: null,
+    ).plan(project, configuration);
     _refuseCompileErrors(plan.judged);
     final path = project.absolutePath(placed.path);
     for (final file in plan.files) {

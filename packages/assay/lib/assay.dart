@@ -1,6 +1,7 @@
 /// The rule core of assay: the interface a rule is written against, the
 /// violations it returns, the fix a rule can have with the edits it writes,
-/// and the registry that lists assay's rules. With it,
+/// the diagnostic of the Dart SDK that reports a rule's defect as well, and
+/// the registry that lists assay's rules. With it,
 /// what both hosts share: the configuration reader and the configuration it
 /// returns, the options files a project is read from, the excluded paths of a
 /// configuration, and the suppression scanner.
@@ -33,6 +34,7 @@ export 'src/rule_core/resolved_unit.dart';
 export 'src/rule_core/rule.dart';
 export 'src/rule_core/rule_fix.dart';
 export 'src/rule_core/rule_parameters.dart';
+export 'src/rule_core/sdk_diagnostic.dart';
 export 'src/rule_core/tier.dart';
 export 'src/rule_core/violation.dart';
 export 'src/rule_registry.dart';

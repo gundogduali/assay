@@ -83,6 +83,101 @@ class Tags {
     });
   });
 
+  group('null_guarded_spread, beside the standard analysis of an SDK that '
+      'reports the SDK lint use_null_aware_elements where it is on,', () {
+    test('declares that lint, which reports the spread from Dart 3.12 on', () {
+      expect(
+        rule.reportedBySdk,
+        const SdkDiagnostic.lint(
+          'use_null_aware_elements',
+          since: SdkRelease(3, 12),
+        ),
+      );
+    });
+
+    test('leaves to that lint the spread of a parameter or a local variable '
+        'by its bare name, with null on either side and the test in '
+        'brackets, and of a field, a static field or a variable of the '
+        'library by its bare name with a !', () async {
+      const source = '''
+final Set<String>? everyone = {'all'};
+
+class Tags {
+  Tags(this.names);
+
+  static final Set<String>? shared = null;
+
+  final Set<String>? names;
+
+  Set<String> all(Set<String>? more, Map<String, int>? counts) {
+    final local = more;
+    return {
+      if (more != null) ...more,
+      if (null != more) ...more,
+      if ((more) != null) ...more,
+      if (local != null) ...local,
+      if (names != null) ...names!,
+      if (shared != null) ...shared!,
+      if (everyone != null) ...everyone!,
+      ...{if (counts != null) ...counts}.keys,
+    };
+  }
+}
+''';
+
+      expect(await violationsOf(rule, source), hasLength(8));
+      expect(await violationsBesideSdk(rule, source), isEmpty);
+    });
+
+    test('reports the forms the lint leaves out: a ! after a parameter, a '
+        'spread value in brackets, a value after this., and a private field '
+        'that the test promotes', () async {
+      const source = '''
+class Tags {
+  Tags(this.names, this._own);
+
+  final Set<String>? names;
+
+  final Set<String>? _own;
+
+  Set<String> all(Set<String>? more) => {
+    if (more != null) ...more!,
+    if (more != null) ...(more),
+    if (this.names != null) ...this.names!,
+    if (_own != null) ..._own,
+  };
+}
+''';
+
+      expect(await violationsBesideSdk(rule, source), [
+        for (final text in [
+          'if (more != null) ...more!',
+          'if (more != null) ...(more)',
+          'if (this.names != null) ...this.names!',
+          'if (_own != null) ..._own',
+        ])
+          isViolationOf(rule.name, rangeOfText(source, text)),
+      ]);
+    });
+
+    test('reports every spread in a library whose language version has no '
+        'null-aware elements, where the lint reports none', () async {
+      const source = '''
+// @dart=3.7
+List<int> all(List<int>? extra) => [
+  if (extra != null) ...extra,
+];
+''';
+
+      expect(await violationsBesideSdk(rule, source), [
+        isViolationOf(
+          rule.name,
+          rangeOfText(source, 'if (extra != null) ...extra'),
+        ),
+      ]);
+    });
+  });
+
   group('null_guarded_spread is silent for', () {
     test('an if with an else, a null-aware spread already, an if-case, a '
         'test of another value and a test of more than null', () async {

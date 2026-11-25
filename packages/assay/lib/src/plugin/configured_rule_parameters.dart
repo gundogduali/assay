@@ -6,6 +6,7 @@ import 'package:assay/src/plugin/rule_parameter_provider.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
+import 'package:assay/src/rule_core/sdk_diagnostic.dart';
 import 'package:assay/src/rule_registry.dart';
 
 /// Binds the plugin adapter to the `assay:` key: gives each rule what the
@@ -34,16 +35,28 @@ import 'package:assay/src/rule_registry.dart';
 /// error switches no rule on there, so that no violation is taken over by
 /// a rule the analyzer may not run.
 ///
+/// Whether the analysis reports a diagnostic of the SDK is said of the
+/// configuration in effect and of [sdk], the release of the SDK that runs
+/// the analysis server and this plugin with it. A configuration in error
+/// has no diagnostic of the SDK reported there either, so that a rule
+/// reports its defect where the analyzer may not.
+///
 /// The configuration is read once for each analysis session. The analyzer
 /// starts a new session whenever a file it analyzes changes, and builds its
 /// analysis roots anew when an options file changes, so a changed options
 /// file is read again with the analysis that follows the change.
 final class ConfiguredRuleParameters implements RuleParameterProvider {
   /// Creates the provider for the given known rules, which the
-  /// configuration is checked against.
-  ConfiguredRuleParameters(this._rules);
+  /// configuration is checked against, in an analysis server that the SDK
+  /// release [sdk] runs: the one that runs this plugin unless given.
+  ConfiguredRuleParameters(this._rules, {this.sdk = .running});
 
   final RuleRegistry _rules;
+
+  /// The release of the SDK that runs the analysis server, whose own
+  /// diagnostics a rule leaves its places to; `null` stands for an SDK that
+  /// reports none of them.
+  final SdkRelease? sdk;
 
   /// What each analysis session read. A session is the analyzer's to drop,
   /// and what it read goes with it.
@@ -56,6 +69,10 @@ final class ConfiguredRuleParameters implements RuleParameterProvider {
   @override
   bool switchesOn(Rule rule, ResolvedUnit unit) =>
       _projectOf(unit).switchesOn(rule);
+
+  @override
+  bool reportsSdkDiagnostic(SdkDiagnostic diagnostic, ResolvedUnit unit) =>
+      _projectOf(unit).reports(diagnostic, sdk);
 
   /// The configuration of the project that [unit] is analyzed in, read once
   /// for its analysis session.
@@ -129,4 +146,9 @@ final class _ProjectConfiguration {
   bool switchesOn(Rule rule) =>
       !_configuration.hasErrors &&
       (_configuration.rule(rule.name)?.isOn ?? false);
+
+  /// Whether the analysis of the SDK release [sdk] reports [diagnostic]
+  /// under the configuration.
+  bool reports(SdkDiagnostic diagnostic, SdkRelease? sdk) =>
+      diagnostic.isReportedUnder(_configuration, sdk: sdk);
 }

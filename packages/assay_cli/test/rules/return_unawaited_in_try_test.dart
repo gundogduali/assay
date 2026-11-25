@@ -29,6 +29,17 @@ void main() {
       expect(rule.parameterSchema.own, isEmpty);
     });
 
+    test("that the analyzer's own warning unawaited_return_in_try_block "
+        'reports its defect from Dart 3.13 on', () {
+      expect(
+        rule.reportedBySdk,
+        const SdkDiagnostic.warning(
+          'unawaited_return_in_try_block',
+          since: SdkRelease(3, 13),
+        ),
+      );
+    });
+
     test('a message and a how-to-fix text of one line each, and the address '
         'of its documentation page', () {
       expect(rule.message, isNot(contains('\n')));
@@ -180,6 +191,69 @@ Future<void> closures(dynamic raw) async {
         expect(violations, isEmpty);
       },
     );
+  });
+
+  group('return_unawaited_in_try, beside the standard analysis of an SDK '
+      'that reports unawaited_return_in_try_block,', () {
+    test('leaves to that warning every future it reports: returned from a '
+        'function, a getter, a method, a closure and a catch clause of an '
+        'inner try, into a future of the same, a wider and no type', () async {
+      const source = '''
+Future<int> load() async => 1;
+
+Future<int> run() async {
+  try {
+    return load();
+  } on Exception {
+    return 0;
+  }
+}
+
+Future<int> get loaded async {
+  try {
+    return load();
+  } on Exception {
+    return 0;
+  }
+}
+
+class Store {
+  Future<num> count() async {
+    try {
+      try {
+        return 1;
+      } on StateError {
+        return load();
+      }
+    } on Exception {
+      return 0;
+    }
+  }
+}
+
+Future<void> later() async {
+  final count = () async {
+    try {
+      return load();
+    } on Exception {
+      return 0;
+    }
+  };
+  await count();
+}
+
+dynamic untyped() async {
+  try {
+    return load();
+  } on Exception {
+    return 0;
+  }
+}
+''';
+
+      expect(await violationsOf(rule, source), hasLength(5));
+      expect(await violationsBesideSdk(rule, source), isEmpty);
+    });
   });
 
   group("return_unawaited_in_try, in assay's engine,", () {

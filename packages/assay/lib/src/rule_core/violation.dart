@@ -15,6 +15,7 @@ final class Violation {
     required this.howToFix,
     this.isOfWholeFile = false,
     ViolationRange? takesOverAt,
+    this.isOutsideSdkDiagnostic = false,
   }) : _takesOverAt = takesOverAt;
 
   /// The name of the rule that is violated.
@@ -48,6 +49,14 @@ final class Violation {
 
   final ViolationRange? _takesOverAt;
 
+  /// Whether this violation is of a form that the diagnostic of the Dart SDK
+  /// its rule names, by its `reportedBySdk`, leaves out, so that it is
+  /// reported where that diagnostic is in effect as well. It is `false`
+  /// unless the violation says otherwise: a rule names that diagnostic
+  /// because it reports the rule's defect, and a violation that it does not
+  /// report says so.
+  final bool isOutsideSdkDiagnostic;
+
   @override
   bool operator ==(Object other) =>
       other is Violation &&
@@ -57,7 +66,8 @@ final class Violation {
       other.message == message &&
       other.howToFix == howToFix &&
       other.isOfWholeFile == isOfWholeFile &&
-      other.takesOverAt == takesOverAt;
+      other.takesOverAt == takesOverAt &&
+      other.isOutsideSdkDiagnostic == isOutsideSdkDiagnostic;
 
   @override
   int get hashCode => Object.hash(
@@ -68,6 +78,7 @@ final class Violation {
     howToFix,
     isOfWholeFile,
     takesOverAt,
+    isOutsideSdkDiagnostic,
   );
 
   @override

@@ -1,6 +1,7 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/engine/opened_file.dart';
+import 'package:assay_cli/src/engine/rule_pass.dart';
 import 'package:assay_cli/src/metrics/file_measurement.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/metric_report.dart';

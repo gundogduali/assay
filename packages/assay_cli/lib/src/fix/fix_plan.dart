@@ -77,18 +77,25 @@ final class FixPlan {
 ///
 /// It judges the project with assay's engine as `check` does, so the fixes
 /// are for the violations `check` reports: none is for a violation that a
-/// suppression hides, in a file that is excluded, or in a file that does
-/// not compile, because the engine reports no such violation. It then
+/// suppression hides, in a file that is excluded, in a file that does not
+/// compile, or that its rule leaves to a diagnostic of the SDK, because the
+/// engine reports no such violation. It then
 /// writes, for each violation for which a fix is available, the edits of
 /// that fix
 /// through the analyzer's edit builder, and applies the edits of each file
 /// to its text in memory, in one pass. Nothing is written.
 final class Fixer {
-  /// Creates the fixer that judges with [rules].
-  const Fixer({required this.rules});
+  /// Creates the fixer that judges with [rules], beside the standard
+  /// analysis of the SDK release [sdk]: the one that runs assay unless
+  /// given.
+  const Fixer({required this.rules, this.sdk = .running});
 
   /// The rules the project is judged with; the fixes are theirs.
   final RuleRegistry rules;
+
+  /// The release of the SDK whose own diagnostics the rules leave their
+  /// places to, as the engine is given it; `null` stands for no SDK.
+  final SdkRelease? sdk;
 
   /// What the fixes do in [project], judged under [configuration].
   ///
@@ -102,7 +109,7 @@ final class Fixer {
     List<String> paths = const [],
     Set<String>? fixedRules,
   }) async {
-    final judged = await Engine(rules: rules).judge(
+    final judged = await Engine(rules: rules, sdk: sdk).judge(
       project,
       configuration,
       paths: paths,

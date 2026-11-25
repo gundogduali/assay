@@ -4,6 +4,7 @@ import 'package:assay/src/rule_core/documentation.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule_fix.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
+import 'package:assay/src/rule_core/sdk_diagnostic.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:meta/meta.dart';
@@ -93,20 +94,49 @@ abstract base class Rule {
       own.file == other.file &&
       own.takesOverAt == other.range;
 
+  /// The diagnostic of the Dart SDK that reports the defect of this rule
+  /// as well, from one release of the SDK on, or `null` for a rule whose
+  /// defect the SDK does not report: one defect at one place is one
+  /// violation, so where the standard analysis reports it, this rule
+  /// leaves the place to it.
+  ///
+  /// A violation of this rule is not reported where the SDK that runs the
+  /// standard analysis is that release or a later one and the configuration
+  /// in effect has the diagnostic on, by [SdkDiagnostic.isReportedUnder],
+  /// unless the violation is of a form the diagnostic leaves out, by its
+  /// [Violation.isOutsideSdkDiagnostic]. On an earlier SDK, and where the
+  /// configuration has the diagnostic off, this rule reports as it always
+  /// did. Both hosts apply this once the rules that take over the
+  /// violations of others have taken them, and before any suppression: a
+  /// suppression of the SDK's diagnostic hides the defect at its place.
+  SdkDiagnostic? get reportedBySdk => null;
+
   /// A violation of this rule that covers [entity], a node or a token of
-  /// [unit].
+  /// [unit]; [isOutsideSdkDiagnostic] says that it is of a form that
+  /// [reportedBySdk] leaves out.
   @protected
-  Violation violationAt(ResolvedUnit unit, SyntacticEntity entity) =>
-      violationBetween(unit, entity, entity);
+  Violation violationAt(
+    ResolvedUnit unit,
+    SyntacticEntity entity, {
+    bool isOutsideSdkDiagnostic = false,
+  }) => violationBetween(
+    unit,
+    entity,
+    entity,
+    isOutsideSdkDiagnostic: isOutsideSdkDiagnostic,
+  );
 
   /// A violation of this rule that covers the source from the start of
-  /// [first] to the end of [last], two nodes or tokens of [unit].
+  /// [first] to the end of [last], two nodes or tokens of [unit];
+  /// [isOutsideSdkDiagnostic] says that it is of a form that
+  /// [reportedBySdk] leaves out.
   @protected
   Violation violationBetween(
     ResolvedUnit unit,
     SyntacticEntity first,
-    SyntacticEntity last,
-  ) {
+    SyntacticEntity last, {
+    bool isOutsideSdkDiagnostic = false,
+  }) {
     final start = unit.lineInfo.getLocation(first.offset);
     final end = unit.lineInfo.getLocation(last.end);
     return Violation(
@@ -120,6 +150,7 @@ abstract base class Rule {
       ),
       message: message,
       howToFix: howToFix,
+      isOutsideSdkDiagnostic: isOutsideSdkDiagnostic,
     );
   }
 }

@@ -345,16 +345,18 @@ final class _FixesOf implements PluginRegistry {
 }
 
 /// A provider that a test sets: the rule parameters every rule gets, the
-/// files that are in an excluded path, and the rules the rule map switches
-/// on.
+/// files that are in an excluded path, the rules the rule map switches on,
+/// and the diagnostics of the SDK that the analysis reports.
 final class SetRuleParameters implements RuleParameterProvider {
   /// Creates a provider that gives every rule its defaults with [values] over
-  /// them, judges no file whose path [isExcluded] accepts, and has the rule
-  /// map switch on the rules named [rulesOn].
+  /// them, judges no file whose path [isExcluded] accepts, has the rule
+  /// map switch on the rules named [rulesOn], and has the analysis report
+  /// the diagnostics of the SDK whose codes are [sdkReports].
   const SetRuleParameters({
     this.values = const {},
     this.isExcluded,
     this.rulesOn,
+    this.sdkReports = const {},
   });
 
   /// The rule parameters of the test, by name.
@@ -368,6 +370,9 @@ final class SetRuleParameters implements RuleParameterProvider {
   /// switches on every rule.
   final Set<String>? rulesOn;
 
+  /// The codes of the diagnostics of the SDK that the analysis reports.
+  final Set<String> sdkReports;
+
   @override
   RuleParameters? parametersFor(Rule rule, ResolvedUnit unit) =>
       (isExcluded?.call(unit.path) ?? false)
@@ -377,4 +382,8 @@ final class SetRuleParameters implements RuleParameterProvider {
   @override
   bool switchesOn(Rule rule, ResolvedUnit unit) =>
       rulesOn?.contains(rule.name) ?? true;
+
+  @override
+  bool reportsSdkDiagnostic(SdkDiagnostic diagnostic, ResolvedUnit unit) =>
+      sdkReports.contains(diagnostic.code);
 }

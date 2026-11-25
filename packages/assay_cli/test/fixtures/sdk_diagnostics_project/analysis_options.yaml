@@ -1,0 +1,7 @@
+# No preset and no plugin: the standard analysis reports the SDK's own
+# diagnostics alone. The two SDK lints that rules of assay leave their
+# places to are switched on; an SDK that does not know one warns of it here.
+linter:
+  rules:
+    - use_null_aware_elements
+    - simple_directive_paths

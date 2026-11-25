@@ -238,6 +238,63 @@ void target2() {}
     });
   });
 
+  group('the plugin adapter, for a rule that leaves its places to a '
+      'diagnostic of the SDK,', () {
+    const source = '''
+void target() {}
+
+void targetKept() {}
+''';
+    const reportsTheLint = SetRuleParameters(sdkReports: {'some_lint'});
+
+    test('leaves out the violations where the provider says the analysis '
+        'reports that diagnostic, but one of a form the diagnostic leaves '
+        'out', () async {
+      await inAnalyzerHost(const _LeavesToSdk(), parameters: reportsTheLint, (
+        host,
+      ) async {
+        expect(
+          host
+              .violationsAmong(await host.diagnosticsOf(source))
+              .map((diagnostic) => diagnostic.message),
+          ['A function is named target.'],
+        );
+        expect(
+          host.violationsAmong(host.result.diagnostics).single.offset,
+          source.indexOf('void targetKept'),
+        );
+      });
+    });
+
+    test('reports every violation where the provider says the analysis '
+        'does not report that diagnostic', () async {
+      await inAnalyzerHost(const _LeavesToSdk(), (host) async {
+        expect(
+          host.violationsAmong(await host.diagnosticsOf(source)),
+          hasLength(2),
+        );
+      });
+    });
+
+    test('takes over what it takes over all the same, so that a place it '
+        'leaves to that diagnostic carries no violation of the rule it '
+        'takes over either', () async {
+      await inAnalyzerHostTakenOverBy(
+        const [
+          _LeavesToSdk(takesOver: {'report_named_functions'}),
+        ],
+        advisory,
+        parameters: reportsTheLint,
+        (host) async {
+          expect(
+            host.violationsAmong(await host.diagnosticsOf(source)),
+            isEmpty,
+          );
+        },
+      );
+    });
+  });
+
   group('in a file that does not compile', () {
     // assay's engine does not judge such a file. The analyzer host shows a
     // plugin rule no diagnostic of its compilation unit, so the adapter
@@ -449,4 +506,46 @@ final class _ReportNamedFunctions extends Rule {
       howToFix: 'Rename $function, for example to {0} or {1}.',
     );
   }
+}
+
+/// Reports every function whose name starts with `target`, and names a
+/// diagnostic of the SDK that reports all of them but the one named
+/// `targetKept`.
+final class _LeavesToSdk extends Rule {
+  const _LeavesToSdk({this.takesOver = const {}});
+
+  @override
+  final Set<String> takesOver;
+
+  @override
+  Tier get tier => Tier.blocking;
+
+  @override
+  String get name => 'leaves_to_sdk';
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  String get message => 'A function is named target.';
+
+  @override
+  String get howToFix => 'Rename the function.';
+
+  @override
+  SdkDiagnostic get reportedBySdk =>
+      const SdkDiagnostic.lint('some_lint', since: SdkRelease(3, 12));
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
+      [
+        for (final function
+            in unit.unit.declarations.whereType<FunctionDeclaration>())
+          if (function.name.lexeme.startsWith('target'))
+            violationAt(
+              unit,
+              function,
+              isOutsideSdkDiagnostic: function.name.lexeme == 'targetKept',
+            ),
+      ];
 }

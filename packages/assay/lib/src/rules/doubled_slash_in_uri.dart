@@ -7,8 +7,15 @@ import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_fix.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
+import 'package:assay/src/rule_core/sdk_diagnostic.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
+
+/// The SDK lint that asks for the simplest path in the URI of a directive.
+const _simpleDirectivePaths = SdkDiagnostic.lint(
+  'simple_directive_paths',
+  since: SdkRelease(3, 12),
+);
 
 /// Reports the URI of an `import`, an `export`, a `part` or a `part of`
 /// directive, or of a configuration of one, whose path holds a doubled
@@ -28,6 +35,12 @@ import 'package:assay/src/rule_core/violation.dart';
 /// A violation covers the URI. Its fix writes a single slash for each run
 /// of them in the path, where the URI is written without escapes and
 /// interpolations.
+///
+/// From Dart 3.12 on, the SDK lint `simple_directive_paths` reports a
+/// relative URI with a doubled slash as well where a project switches it
+/// on, and the rule leaves the place to it. The lint leaves out a URI with
+/// a scheme or an absolute path, `file:///a//b.dart` or `/a//b.dart`, which
+/// the rule reports on every SDK.
 final class DoubledSlashInUri extends Rule {
   /// Creates the rule.
   const DoubledSlashInUri();
@@ -61,12 +74,30 @@ final class DoubledSlashInUri extends Rule {
   );
 
   @override
+  SdkDiagnostic get reportedBySdk => _simpleDirectivePaths;
+
+  @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final uris = <StringLiteral>[];
     unit.unit.accept(_DoubledSlashes(uris));
-    return [for (final uri in uris) violationAt(unit, uri)];
+    return [
+      for (final uri in uris)
+        violationAt(
+          unit,
+          uri,
+          isOutsideSdkDiagnostic: !_isRelative(uri.stringValue ?? ''),
+        ),
+    ];
   }
 }
+
+/// Whether [value], the value of a URI, is a relative one: it has no scheme,
+/// no authority and no absolute path. Of the URIs with a doubled slash, the
+/// SDK lint of simple directive paths reports those.
+bool _isRelative(String value) => switch (Uri.tryParse(value)) {
+  final uri? => !uri.hasScheme && !uri.hasAuthority && !uri.hasAbsolutePath,
+  null => false,
+};
 
 /// A URI split into its scheme and authority, and the rest.
 final RegExp _uriParts = RegExp('^((?:[a-zA-Z][a-zA-Z0-9+.-]*:)?(?://[^/]*)?)');

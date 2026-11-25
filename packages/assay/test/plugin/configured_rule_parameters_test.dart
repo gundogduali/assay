@@ -15,13 +15,17 @@ void main() {
   const dynamicVariable = 'dynamic value = 1;\n';
   const jsonMap = 'Map<String, dynamic> decoded = {};\n';
 
-  /// Runs [body] in [project], once its files are written.
+  /// Runs [body] in [project], once its files are written, with [rule] as
+  /// the rule under test, in an analysis server that the SDK release [sdk]
+  /// runs.
   Future<void> inProject(
     _Project project,
-    Future<void> Function(AnalyzerHost host) body,
-  ) => inAnalyzerHost(
-    const AvoidDynamic(),
-    parameters: ConfiguredRuleParameters(ruleRegistry),
+    Future<void> Function(AnalyzerHost host) body, {
+    Rule rule = const AvoidDynamic(),
+    SdkRelease? sdk = .running,
+  }) => inAnalyzerHost(
+    rule,
+    parameters: ConfiguredRuleParameters(ruleRegistry, sdk: sdk),
     (host) async {
       if (project.withPresetPackage) {
         host.shipPreset('core', project.preset ?? _shippedCorePreset());
@@ -439,6 +443,58 @@ assay:
       });
     });
   });
+
+  group('the plugin adapter, bound to the assay: key, for a rule that '
+      'leaves its places to an SDK lint,', () {
+    const rule = NullGuardedSpread();
+    const spread =
+        'List<int> all(List<int>? extra) => [\n'
+        '  if (extra != null) ...extra,\n'
+        '];\n';
+    const adopting = 'include: package:assay_lints/core.yaml\n';
+    const inError =
+        '${adopting}assay:\n'
+        '  rules:\n'
+        '    no_such_rule: {}\n';
+
+    test('reports nothing where the SDK that runs the analysis server '
+        'reports the lint and the preset switches it on', () async {
+      await inProject(
+        const _Project(adopting, preset: _presetWithTheLint),
+        rule: rule,
+        sdk: const SdkRelease(3, 12),
+        (host) async {
+          expect(await host.violationsAt('lib/a.dart', spread), isEmpty);
+        },
+      );
+    });
+
+    test('reports where the SDK is a release before the lint reports the '
+        'defect, where the options leave the lint off or ignore it, under a '
+        'configuration in error, and where no SDK is said to run', () async {
+      final where = <(String, String, SdkRelease?)>[
+        (adopting, _presetWithTheLint, const SdkRelease(3, 11)),
+        (adopting, _presetWithoutTheLint, const SdkRelease(3, 14)),
+        (adopting, _presetIgnoringTheLint, const SdkRelease(3, 14)),
+        (inError, _presetWithTheLint, const SdkRelease(3, 14)),
+        (adopting, _presetWithTheLint, null),
+      ];
+      for (final (options, preset, sdk) in where) {
+        await inProject(
+          _Project(options, preset: preset),
+          rule: rule,
+          sdk: sdk,
+          (host) async {
+            expect(
+              await host.violationsAt('lib/a.dart', spread),
+              hasLength(1),
+              reason: '$sdk\n$options$preset',
+            );
+          },
+        );
+      }
+    });
+  });
 }
 
 /// The `core` preset as the `assay_lints` package ships it.
@@ -490,4 +546,37 @@ plugins:
 assay:
   rules:
     avoid_dynamic: {allow_json_maps: false}
+''';
+
+/// A preset file that switches on the one rule `null_guarded_spread`, and
+/// the SDK lint `use_null_aware_elements` beside it.
+const _presetWithTheLint = '''
+plugins:
+  assay:
+    version: 0.1.0-dev
+    diagnostics:
+      null_guarded_spread: true
+
+linter:
+  rules:
+    - use_null_aware_elements
+''';
+
+/// [_presetWithTheLint] with the lint given the severity `ignore`.
+const _presetIgnoringTheLint =
+    '''
+$_presetWithTheLint
+analyzer:
+  errors:
+    use_null_aware_elements: ignore
+''';
+
+/// A preset file that switches on the one rule `null_guarded_spread`, and
+/// no SDK lint.
+const _presetWithoutTheLint = '''
+plugins:
+  assay:
+    version: 0.1.0-dev
+    diagnostics:
+      null_guarded_spread: true
 ''';

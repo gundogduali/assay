@@ -44,6 +44,7 @@ export 'src/cross_file/file_facts.dart';
 export 'src/cross_file/packages.dart';
 export 'src/cross_file/unused_files.dart';
 export 'src/engine/engine.dart';
+export 'src/engine/rule_pass.dart';
 export 'src/failure_text.dart';
 export 'src/fingerprint/fingerprint.dart';
 export 'src/fix/fix_hunks.dart';

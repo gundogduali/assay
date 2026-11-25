@@ -105,8 +105,12 @@ Future<JudgedSample> judgeSample(
       optionsFile: context.toUri(project.optionsFile),
       analyzerExclude: project.readConfiguration(rules).analyzerExclude,
     );
+    // A rule is measured on what it finds itself, also where the SDK that
+    // runs the measurement reports the same defect and the rule would leave
+    // the place to it.
     final result = await Engine(
       rules: rules,
+      sdk: null,
     ).judge(project, configuration, command: const JudgingCommand('measure'));
 
     return _judged(sample, result, project, provider);

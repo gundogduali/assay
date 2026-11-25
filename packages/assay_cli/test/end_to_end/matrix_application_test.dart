@@ -10,6 +10,13 @@
 /// asset checks: every rule and check that the program has. The places of
 /// the violations are read off the fixture's source by hand.
 ///
+/// Where the SDK that runs the tests reports the defect of a rule itself,
+/// under the preset in effect, by the diagnostic the rule names, both hosts
+/// leave its violation to that diagnostic, which the standard analysis then
+/// reports at the same line: the expectations below take the rules from
+/// the SDK and the configuration as the hosts do, so that they hold on every
+/// SDK the tests run on.
+///
 /// It is slow, and needs the network: the activation and the analysis
 /// server fetch the packages the program and the plugin depend on.
 @Tags(['slow', 'end_to_end'])
@@ -25,6 +32,7 @@ import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 import '../support/fixtures.dart';
+import '../support/hosts.dart';
 import '../support/json_schema.dart';
 import '../support/markup.dart';
 import '../support/matrix_project.dart';
@@ -252,8 +260,9 @@ const _ofEveryAssetCheck = [
 ];
 
 /// How many entries the baseline of the fixture has: one for each violation
-/// of a rule and one for each cross-file result. The recommended preset
-/// reports no SDK lint in the fixture.
+/// of a rule, or of the diagnostic of the SDK that the rule leaves its place
+/// to, and one for each cross-file result. The recommended preset reports
+/// no other SDK lint in the fixture.
 const _entriesOfTheFixture = 103;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
@@ -270,6 +279,65 @@ List<String> _ofRulesOf(Preset preset) => [
         preset.index)
       violation,
 ];
+
+/// The rules whose violations in the project at [root] both hosts leave to
+/// the standard analysis of the SDK that runs the tests, under the
+/// configuration the project has now: that analysis reports the diagnostic
+/// each names by its `reportedBySdk` there. The violation each of them has
+/// in the fixture is of a form that the diagnostic reports.
+Future<Set<String>> _leftToSdkIn(String root) async {
+  final project = Project(root);
+  try {
+    final configuration = project.readConfiguration(ruleRegistry);
+    return {
+      for (final rule in ruleRegistry.rules)
+        if (rule.reportedBySdk?.isReportedUnder(configuration, sdk: .running) ??
+            false)
+          rule.name,
+    };
+  } finally {
+    await project.dispose();
+  }
+}
+
+/// [violations] but those of the rules named in [left].
+List<String> _without(Iterable<String> violations, Set<String> left) => [
+  for (final violation in violations)
+    if (!left.contains(violation.split(' ').first)) violation,
+];
+
+/// What the standard analysis reports at the line of each of [violations]
+/// whose rule is named in [left], by the diagnostic that rule names: each
+/// as `<code> <file>:<line>`.
+Set<String> _ofSdkAt(Iterable<String> violations, Set<String> left) => {
+  for (final violation in violations)
+    if (violation.split(' ') case [
+      final rule,
+      final place,
+    ] when left.contains(rule))
+      if (ruleRegistry.find(rule)?.reportedBySdk case final diagnostic?)
+        '${diagnostic.code} ${place.substring(0, place.lastIndexOf(':'))}',
+};
+
+/// Each diagnostic of [analyzed] as `<code> <file>:<line>`.
+Set<String> _codesAndLinesOf(AnalysisRun analyzed) => {
+  for (final diagnostic in analyzed.diagnostics)
+    if (diagnostic.split(' ') case [_, final code, final place])
+      '$code ${place.substring(0, place.lastIndexOf(':'))}',
+};
+
+/// How [violations] count in the last line of a console report:
+/// `<blocking> blocking * <advisory> advisory`.
+String _counted(Iterable<String> violations) {
+  final blocking = violations
+      .where(
+        (violation) =>
+            ruleRegistry.find(violation.split(' ').first)?.tier ==
+            Tier.blocking,
+      )
+      .length;
+  return '$blocking blocking * ${violations.length - blocking} advisory';
+}
 
 /// The rules of [violations], each as `<rule> <file>:<line>:<column>`.
 Set<String> _rulesOf(Iterable<String> violations) => {
@@ -348,8 +416,10 @@ void main() {
         'strict': _ofEveryRule,
       };
 
-      for (final MapEntry(key: preset, value: violations) in expected.entries) {
+      for (final MapEntry(key: preset, value: every) in expected.entries) {
         project.write(optionsFile, adopting(options, preset));
+        final left = await _leftToSdkIn(project.root);
+        final violations = _without(every, left);
         final analyzed = await runs.analyze(project, preset);
         final checked = await runs.assay(project, [
           'check',
@@ -359,6 +429,11 @@ void main() {
 
         expect(ofAssay(analyzed), violations.toSet(), reason: preset);
         expect(violationsOf(checked), violations, reason: preset);
+        expect(
+          _codesAndLinesOf(analyzed),
+          containsAll(_ofSdkAt(every, left)),
+          reason: preset,
+        );
         expect(
           resultOf(checked)['config'],
           containsPair('preset', preset),
@@ -383,6 +458,12 @@ void main() {
         'violation is recorded, `gate --scope project` passes against the '
         'baseline and prints its size and its two growth records', () async {
       final project = await runs.setUpProject();
+      final counted = _counted(
+        _without(
+          _ofRulesOf(Preset.recommended),
+          await _leftToSdkIn(project.root),
+        ),
+      );
 
       final before = await runs.assay(project, ['check']);
       final adopting = await runs.assay(project, [
@@ -406,13 +487,13 @@ void main() {
       final judged = await runs.assay(project, ['gate', '--scope', 'project']);
 
       expect(before.exitCode, 1, reason: before.err);
-      expect(before.out, contains('\nx FAIL  31 blocking * 68 advisory * '));
+      expect(before.out, contains('\nx FAIL  $counted * '));
       expect(adopting.exitCode, 0, reason: adopting.err);
       expect(adopted.entries, hasLength(_entriesOfTheFixture));
       expect(known.exitCode, 0, reason: known.err);
       expect(known.out, contains('\nok PASS  0 blocking * 0 advisory * '));
       expect(everything.exitCode, 1, reason: everything.err);
-      expect(everything.out, contains('\nx FAIL  31 blocking * 68 advisory'));
+      expect(everything.out, contains('\nx FAIL  $counted'));
       expect(config.exitCode, 0, reason: config.err);
       expect(
         config.out,
@@ -589,8 +670,22 @@ void main() {
     test('`fix --dry-run` prints the edits of the 37 fixes and writes '
         'nothing; `fix` repairs the one violation of each of the 37 '
         'rules that have a fix there, and both hosts then report every other '
-        'violation and nothing that does not compile', () async {
+        'violation and nothing that does not compile; a violation that both '
+        'hosts leave to the SDK has no fix of assay applied', () async {
       final project = await runs.setUpProject();
+      final left = await _leftToSdkIn(project.root);
+      final fixable = _without(_fixable, left);
+      final fixedFiles = {
+        for (final violation in fixable)
+          violation.split(' ').last.split(':').first,
+      };
+      final fixes =
+          '${fixable.length} violations in ${fixedFiles.length} files';
+
+      /// [fixed] where the fix of [rule] is applied, and [unfixed] where
+      /// both hosts leave its violation to the SDK.
+      Matcher fixedUnless(String rule, Matcher fixed, Matcher unfixed) =>
+          left.contains(rule) ? unfixed : fixed;
       final before = {
         for (final file in [
           'lib/checks.dart',
@@ -630,13 +725,17 @@ void main() {
           contains('  + 13:9  dispose_owned_resources: '),
           contains('  + 18:5  setstate_after_await: '),
           contains('  + 31:32  cast_to_extension_type: '),
-          contains('Would fix 37 violations in 12 files. Nothing was written.'),
+          contains('Would fix $fixes. Nothing was written.'),
         ),
       );
       expect(
         dryRun.out,
         allOf(
-          contains('  + 22:12  return_unawaited_in_try: '),
+          fixedUnless(
+            'return_unawaited_in_try',
+            contains('  + 22:12  return_unawaited_in_try: '),
+            isNot(contains('return_unawaited_in_try: ')),
+          ),
           contains('  + 36:5   complete_error_without_stack_trace: '),
           contains('  + 47:30  tear_off_in_string: '),
           contains('  + 15:23  media_query_of_for_one_property: '),
@@ -673,13 +772,17 @@ void main() {
         dryRun.out,
         allOf(
           contains('  + 5:35   where_tested_for_emptiness: '),
-          contains('  + 13:3   null_guarded_spread: '),
+          fixedUnless(
+            'null_guarded_spread',
+            contains('  + 13:3   null_guarded_spread: '),
+            isNot(contains('null_guarded_spread: ')),
+          ),
           contains('  + 25:3   wildcard_type_matches_everything: '),
         ),
       );
       expect(unchanged, before);
       expect(fixed.exitCode, 0, reason: fixed.err);
-      expect(fixed.out, contains('Fixed 37 violations in 12 files.'));
+      expect(fixed.out, contains('Fixed $fixes.'));
       expect(
         project.read('test/app_tests.dart'),
         contains('      expect(length, 0);\n    });'),
@@ -706,7 +809,11 @@ void main() {
       expect(
         project.read('lib/futures.dart'),
         allOf(
-          contains('    return await countOf(seed);'),
+          fixedUnless(
+            'return_unawaited_in_try',
+            contains('    return await countOf(seed);'),
+            contains('    return countOf(seed);'),
+          ),
           contains(
             '  } on PaymentFailed catch (error, stackTrace) {\n'
             '    done.completeError(error, stackTrace);',
@@ -746,7 +853,11 @@ void main() {
         allOf(
           contains('=> sizes.any((size) => size > 1);'),
           contains('=> List.of(sizes);'),
-          contains('  ...sizes,\n  ...?extra,\n];'),
+          fixedUnless(
+            'null_guarded_spread',
+            contains('  ...sizes,\n  ...?extra,\n];'),
+            contains('  ...sizes,\n  if (extra != null) ...extra,\n];'),
+          ),
           contains('  if (name != null) return name.length;'),
           contains('  int() => 1,\n  _ => 0,'),
         ),
@@ -770,7 +881,7 @@ void main() {
         ),
       );
       final remaining = [
-        for (final violation in _ofRulesOf(Preset.recommended))
+        for (final violation in _without(_ofRulesOf(Preset.recommended), left))
           if (!_fixable.contains(violation)) violation,
       ];
       // The fixes add lines to lib/search.dart, so its later violations

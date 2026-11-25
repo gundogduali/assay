@@ -847,6 +847,39 @@ void main() {
       }
     });
 
+    test('has three rules that leave their places to a diagnostic of the '
+        'SDK, each from the first release of the SDK that reports their '
+        'defect: a warning of the analyzer and two SDK lints', () {
+      expect(
+        {for (final rule in ruleRegistry.rules) rule.name: ?rule.reportedBySdk},
+        {
+          'return_unawaited_in_try': const SdkDiagnostic.warning(
+            'unawaited_return_in_try_block',
+            since: SdkRelease(3, 13),
+          ),
+          'doubled_slash_in_uri': const SdkDiagnostic.lint(
+            'simple_directive_paths',
+            since: SdkRelease(3, 12),
+          ),
+          'null_guarded_spread': const SdkDiagnostic.lint(
+            'use_null_aware_elements',
+            since: SdkRelease(3, 12),
+          ),
+        },
+      );
+    });
+
+    test('names no diagnostic of the SDK that two rules leave their places '
+        'to, and none under the name of a rule of assay', () {
+      final codes = [
+        for (final rule in ruleRegistry.rules)
+          if (rule.reportedBySdk case final diagnostic?) diagnostic.code,
+      ];
+
+      expect(codes.toSet(), hasLength(codes.length));
+      expect(codes.where((code) => ruleRegistry.find(code) != null), isEmpty);
+    });
+
     test('builds every documentation address from the rule name and the one '
         'base address', () {
       for (final rule in ruleRegistry.rules) {

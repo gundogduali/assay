@@ -1,0 +1,17 @@
+name: sdk_diagnostics_project
+description: >-
+  A fixture project whose options file adopts no preset and loads no
+  plugin, and switches on the SDK lints that rules of assay leave their
+  places to: it holds the forms those rules report, one to a line, both
+  those the diagnostic of the SDK reports and those it leaves out, so that
+  a test can hold what a rule says of its diagnostic against what the
+  standard analysis of the SDK that runs it reports. Like every fixture
+  project it names assay_lints, of which it includes nothing.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  assay_lints:
+    path: ../../../../assay_lints
