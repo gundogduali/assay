@@ -266,34 +266,40 @@ void main() {
     }, rulesWithADefectInTheFixture);
   });
 
+  test('a sample is measured by its rules alone: no result of a cross-file '
+      'check, though the configuration of the measurement has them on and '
+      'two files of the sample copy one another', () async {
+    final copies = {
+      'lib/first.dart': _summaryLibrary('firstSummary'),
+      'lib/second.dart': _summaryLibrary('secondSummary'),
+    };
+    final (:judged, :package) = await _judgedWith(copies);
+
+    final project = Project(package);
+    addTearDown(project.dispose);
+    final crossFile = await CrossFileChecks(Engine(rules: ruleRegistry)).run(
+      project,
+      measurementConfiguration(
+        ruleRegistry,
+        optionsFile: Uri.file(project.optionsFile),
+      ),
+      only: const {'duplicated_code'},
+    );
+
+    final checks = {for (final check in CrossFileCheck.values) check.key};
+    expect([
+      for (final report in judged.reports) report.rule,
+    ], everyElement(isNot(isIn(checks))));
+    expect(
+      [for (final violation in crossFile.violations) violation.file],
+      ['lib/first.dart', 'lib/second.dart'],
+      reason: 'the check finds the copies where it runs',
+    );
+  });
+
   group('a sample package with an options file of its own', () {
-    /// Judges the one sample of a copy of the harness test fixture whose
-    /// package has [files] added, each by its path relative to the package.
-    Future<JudgedSample> judgeWith(Map<String, String> files) async {
-      final work = await copyOfFixtureCorpus();
-      final corpusRoot = p.join(work, 'corpus');
-      for (final MapEntry(key: path, value: text) in files.entries) {
-        File(
-            p.joinAll([
-              corpusRoot,
-              fixtureSample,
-              'package',
-              ...path.split('/'),
-            ]),
-          )
-          ..parent.createSync(recursive: true)
-          ..writeAsStringSync(text);
-      }
-      final corpus = readCorpus(
-        corpusRoot,
-        ruleNames: [for (final rule in ruleRegistry.rules) rule.name],
-      ).corpus;
-      return judgeSample(
-        corpus.samples.single,
-        corpusRoot: corpusRoot,
-        rules: ruleRegistry,
-      );
-    }
+    Future<JudgedSample> judgeWith(Map<String, String> files) async =>
+        (await _judgedWith(files)).judged;
 
     const generated = 'dynamic generated = 1;\n';
     const broken = 'int broken() => "text";\n';
@@ -392,3 +398,59 @@ assay:
     });
   });
 }
+
+/// Judges the one sample of a copy of the harness test fixture whose
+/// package has [files] added, each by its path relative to the package:
+/// what the measurement makes of it, and the root of its package.
+Future<({JudgedSample judged, String package})> _judgedWith(
+  Map<String, String> files,
+) async {
+  final work = await copyOfFixtureCorpus();
+  final corpusRoot = p.join(work, 'corpus');
+  final package = p.join(corpusRoot, fixtureSample, 'package');
+  for (final MapEntry(key: path, value: text) in files.entries) {
+    File(p.joinAll([package, ...path.split('/')]))
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(text);
+  }
+  final corpus = readCorpus(
+    corpusRoot,
+    ruleNames: [for (final rule in ruleRegistry.rules) rule.name],
+  ).corpus;
+  final judged = await judgeSample(
+    corpus.samples.single,
+    corpusRoot: corpusRoot,
+    rules: ruleRegistry,
+  );
+  return (judged: judged, package: package);
+}
+
+/// A library whose function [name] sums up a list of values, in 23 lines
+/// of more than 100 tokens: two of another name are copies of each other
+/// that the check of duplicated code reports.
+String _summaryLibrary(String name) =>
+    """
+String $name(List<int> values) {
+  final buffer = StringBuffer('Values:');
+  var total = 0;
+  var count = 0;
+  for (final value in values) {
+    total += value;
+    count += 1;
+    if (value > 10) {
+      buffer.write(' big \$value,');
+    } else {
+      buffer.write(' small \$value,');
+    }
+  }
+  if (total > 100) {
+    buffer.write(' a large total,');
+  } else if (total > 50) {
+    buffer.write(' a medium total,');
+  }
+  if (count > 5) {
+    buffer.write(' many values: \$count,');
+  }
+  return buffer.toString();
+}
+""";

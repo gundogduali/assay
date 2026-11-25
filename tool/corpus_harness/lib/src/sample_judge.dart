@@ -20,6 +20,11 @@ import 'package:path/path.dart' as p;
 /// One thing is taken from the sample: [analyzerExclude], what its own
 /// options files exclude from analysis. A file the sample excludes, such as
 /// generated code, is not judged and gives no report.
+///
+/// The cross-file checks and the asset checks are configured as by
+/// default, and none of them runs: a sample is judged by assay's engine
+/// alone, which runs no cross-file check, so the corpus measures the rules
+/// and no result of the whole project, duplicated code among them.
 Configuration measurementConfiguration(
   RuleRegistry rules, {
   required Uri optionsFile,
