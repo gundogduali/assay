@@ -475,7 +475,7 @@ void main() {
       final root = await _projectWithSession();
 
       final answer = await _answered(
-        _turnEnd(root, FakeGate(const GateEnded(ProcessSignal.sigterm))),
+        _turnEnd(root, FakeGate(const GateEnded(.sigterm))),
       );
 
       expect(answer.kind, TurnEndKind.ended);
@@ -493,7 +493,7 @@ void main() {
           marker: FakeMarker(
             failure: const MarkFailure(
               '`assay mark` was ended',
-              endedBy: ProcessSignal.sigint,
+              endedBy: .sigint,
             ),
           ),
         ),

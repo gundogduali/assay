@@ -136,7 +136,7 @@ Future<void> _resolve(String root) async {
     final exitCode = await process.exitCode.timeout(
       const Duration(minutes: 3),
       onTimeout: () {
-        process.kill(ProcessSignal.sigkill);
+        process.kill(.sigkill);
         return -1;
       },
     );

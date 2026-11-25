@@ -167,7 +167,7 @@ final class SessionStore {
     // Opened as it is: emptying it would mark it as modified, as a write
     // for the session does, and would take from it what says that it was
     // removed.
-    final lock = unlessInUse(() => file.openSync(mode: FileMode.append));
+    final lock = unlessInUse(() => file.openSync(mode: .append));
     final _Removal removal;
     try {
       removal = _removeUnder(lock, file, remove);
@@ -197,7 +197,7 @@ final class SessionStore {
     bool Function() remove,
   ) {
     try {
-      lock.lockSync(FileLock.exclusive, _lockedFrom, _lockedTo);
+      lock.lockSync(.exclusive, _lockedFrom, _lockedTo);
     } on FileSystemException {
       return _Removal.kept;
     }
@@ -322,9 +322,9 @@ final class SessionStore {
   static RandomAccessFile _lockOf(File state) {
     while (true) {
       final file = File('${state.path}$_lockExtension');
-      final lock = unlessInUse(() => file.openSync(mode: FileMode.write));
+      final lock = unlessInUse(() => file.openSync(mode: .write));
       try {
-        lock.lockSync(FileLock.blockingExclusive, _lockedFrom, _lockedTo);
+        lock.lockSync(.blockingExclusive, _lockedFrom, _lockedTo);
         if (lock.lengthSync() == 0) return lock;
       } on Object {
         lock.closeSync();

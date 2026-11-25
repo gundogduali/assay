@@ -91,7 +91,7 @@ final class EditedFile {
     target.parent.createSync(recursive: true);
     // A file that may not be written is not replaced either, though its
     // directory would allow it.
-    if (exists) target.openSync(mode: FileMode.append).closeSync();
+    if (exists) target.openSync(mode: .append).closeSync();
     try {
       _replace(target, bytes);
     } on FileSystemException {

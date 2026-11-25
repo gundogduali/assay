@@ -28,7 +28,7 @@ void endProcessTree(int pid) {
     try {
       Process.runSync('taskkill', ['/PID', '$pid', '/T', '/F']);
     } on ProcessException {
-      Process.killPid(pid, ProcessSignal.sigkill);
+      Process.killPid(pid, .sigkill);
     }
     return;
   }
@@ -36,13 +36,13 @@ void endProcessTree(int pid) {
   var tree = {pid};
   while (!stopped.containsAll(tree)) {
     for (final process in tree.difference(stopped)) {
-      Process.killPid(process, ProcessSignal.sigstop);
+      Process.killPid(process, .sigstop);
       stopped.add(process);
     }
     tree = _treeOf(pid, _parents() ?? const {});
   }
   for (final process in stopped) {
-    Process.killPid(process, ProcessSignal.sigkill);
+    Process.killPid(process, .sigkill);
   }
 }
 

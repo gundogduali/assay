@@ -204,7 +204,7 @@ void main() {
           final started = await _onceTheAnalysisServerRuns(program);
           addTearDown(() {
             for (final pid in started.keys) {
-              Process.killPid(pid, ProcessSignal.sigkill);
+              Process.killPid(pid, .sigkill);
             }
           });
 

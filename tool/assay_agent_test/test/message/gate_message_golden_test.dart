@@ -88,7 +88,7 @@ void main() {
         'a count of what was left out', () {
       final (:message, delivered: _) = composeGateMessage(
         GateResult.parse(_golden('cut_by_the_budget.result.json')),
-        DeliveredRecord.empty,
+        .empty,
       );
 
       expect(message.text.length, greaterThan(GateMessage.budget - 100));
@@ -110,7 +110,7 @@ void main() {
     test('hands nothing over when the gate passes and nothing is new', () {
       final result = GateResult.parse(_golden('cross_file_part.result.json'));
 
-      final first = composeGateMessage(result, DeliveredRecord.empty);
+      final first = composeGateMessage(result, .empty);
       final again = composeGateMessage(result, first.delivered);
 
       expect(first.message.deliver, isTrue);
@@ -138,7 +138,7 @@ void main() {
     test('says everything again when the gate fails', () {
       final result = GateResult.parse(_golden('new_suppressions.result.json'));
 
-      final first = composeGateMessage(result, DeliveredRecord.empty);
+      final first = composeGateMessage(result, .empty);
       final again = composeGateMessage(result, first.delivered);
 
       expect(again.message.text, first.message.text);

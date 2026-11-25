@@ -19,7 +19,7 @@ GateMessage _messageOf(String state) => composeGateMessage(
       ),
     ).readAsStringSync(),
   ),
-  DeliveredRecord.empty,
+  .empty,
 ).message;
 
 const _reportPath = '.dart_tool/assay/reports/gate-changed.txt';

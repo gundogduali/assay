@@ -37,7 +37,7 @@ int _commandLineOf(String executable, List<String> arguments) => [
 /// [ProcessException], and else answers with what [reports] makes of the
 /// files the call names. It keeps the files of every call in [calls].
 final class _Runs {
-  _Runs({this.reports = _nothing, this.takes = Duration.zero});
+  _Runs({this.reports = _nothing, this.takes = .zero});
 
   final List<Map<String, Object?>> Function(List<String> files) reports;
 

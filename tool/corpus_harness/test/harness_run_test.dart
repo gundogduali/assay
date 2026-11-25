@@ -178,7 +178,7 @@ void main() {
             .replaceFirst('note:', 'note: The amount is always a number.')
             .replaceFirst('adjudicated_by:', 'adjudicated_by: a-test')
             .replaceFirst('adjudicated_on:', 'adjudicated_on: 2026-03-09'),
-        mode: FileMode.append,
+        mode: .append,
       );
       final second = await run(work, ['measure']);
 

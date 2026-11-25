@@ -96,10 +96,10 @@ NameChain? _boundingCollection(Expression condition, Element? counter) {
   ) when counter != null) {
     final variable = counter.baseElement;
     if (localNamedBy(leftOperand) == variable) {
-      return _bound(rightOperand, operator.type, TokenType.LT, TokenType.LT_EQ);
+      return _bound(rightOperand, operator.type, .LT, .LT_EQ);
     }
     if (localNamedBy(rightOperand) == variable) {
-      return _bound(leftOperand, operator.type, TokenType.GT, TokenType.GT_EQ);
+      return _bound(leftOperand, operator.type, .GT, .GT_EQ);
     }
   }
   return null;

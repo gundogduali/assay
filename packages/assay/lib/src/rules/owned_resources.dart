@@ -249,7 +249,7 @@ final class _CreationFinder extends RecursiveAstVisitor<void> {
   void _assigned(
     FieldElement? field,
     Expression? value, {
-    TokenType operator = TokenType.EQ,
+    TokenType operator = .EQ,
   }) {
     if (value != null) {
       _resources[field]?.assignments.add((value: value, operator: operator));

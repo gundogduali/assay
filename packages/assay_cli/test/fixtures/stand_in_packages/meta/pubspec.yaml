@@ -1,0 +1,8 @@
+name: meta
+description: >-
+  A stand-in for the meta package: the annotation that marks a class whose
+  objects do not change.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0

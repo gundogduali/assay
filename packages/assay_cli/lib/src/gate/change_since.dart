@@ -295,7 +295,7 @@ final class SinceCommit extends ChangeSince {
   final String named;
 
   @override
-  CrossFileMark get standing => CrossFileMark.empty;
+  CrossFileMark get standing => .empty;
 
   @override
   List<String> get options => ['--base', named];

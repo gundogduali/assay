@@ -43,7 +43,7 @@ final class HookLog {
     try {
       _file
         ..parent.createSync(recursive: true)
-        ..writeAsStringSync('$time $hook: $line\n', mode: FileMode.append);
+        ..writeAsStringSync('$time $hook: $line\n', mode: .append);
     } on FileSystemException {
       return;
     }

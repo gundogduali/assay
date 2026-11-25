@@ -1,3 +1,4 @@
+import '../painting/basic_types.dart';
 import '../painting/edge_insets.dart';
 import '../rendering/flex.dart';
 import '../rendering/object.dart';
@@ -47,18 +48,36 @@ class Opacity extends SingleChildRenderObjectWidget {
 }
 
 class Flex extends MultiChildRenderObjectWidget {
-  const Flex({super.key, super.children});
+  const Flex({
+    super.key,
+    this.direction = Axis.horizontal,
+    this.mainAxisAlignment = MainAxisAlignment.start,
+    this.spacing = 0.0,
+    super.children,
+  });
+
+  final Axis direction;
+
+  final MainAxisAlignment mainAxisAlignment;
+
+  final double spacing;
 
   @override
   external RenderObject createRenderObject(BuildContext context);
 }
 
 class Row extends Flex {
-  const Row({super.key, super.children});
+  const Row({super.key, super.mainAxisAlignment, super.spacing, super.children})
+    : super(direction: Axis.horizontal);
 }
 
 class Column extends Flex {
-  const Column({super.key, super.children});
+  const Column({
+    super.key,
+    super.mainAxisAlignment,
+    super.spacing,
+    super.children,
+  }) : super(direction: Axis.vertical);
 }
 
 class Stack extends MultiChildRenderObjectWidget {

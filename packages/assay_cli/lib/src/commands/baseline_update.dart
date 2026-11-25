@@ -16,7 +16,7 @@ final class BaselineUpdate {
   /// What the command made of a baseline that is there no longer and that
   /// it does not create: nothing.
   static final none = BaselineUpdate(
-    after: Baseline.empty,
+    after: .empty,
     removed: 0,
     added: 0,
     created: false,

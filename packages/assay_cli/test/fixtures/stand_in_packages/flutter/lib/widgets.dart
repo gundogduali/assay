@@ -7,6 +7,7 @@ export 'painting.dart';
 export 'rendering.dart'
     show
         FlexFit,
+        MainAxisAlignment,
         RenderBox,
         RenderObject,
         RenderProxyBox,

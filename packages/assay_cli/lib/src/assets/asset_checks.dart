@@ -80,7 +80,7 @@ final class AssetChecks {
           checks: const [],
           assetsDeclared: 0,
           filesRead: 0,
-          passTook: Duration.zero,
+          passTook: .zero,
           took: watch.elapsed,
         ),
       );

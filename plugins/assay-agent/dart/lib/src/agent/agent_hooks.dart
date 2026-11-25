@@ -21,7 +21,7 @@ final class HookOutcome {
   const HookOutcome(this.answer, {this.recordAnswered = _nothing});
 
   /// The answer of a hook that writes nothing and lets the agent go on.
-  static const nothing = HookOutcome(HookAnswer.nothing);
+  static const nothing = HookOutcome(.nothing);
 
   /// What the hook writes, and its exit code.
   final HookAnswer answer;

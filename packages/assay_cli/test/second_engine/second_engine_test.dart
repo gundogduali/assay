@@ -721,7 +721,7 @@ void main() {
           return Completer<ProgramRun>().future;
         },
       ).start(project);
-      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(.zero);
       await run.stop().timeout(const Duration(seconds: 10));
 
       expect(await run.outcome, isA<SecondEngineFailure>());

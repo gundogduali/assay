@@ -94,20 +94,14 @@ final class NameChain {
   /// The test `this != null` in [condition]: the condition itself, or one
   /// of the operands of a chain of `&&`. The last one, when there are
   /// several.
-  BinaryExpression? notNullTestIn(Expression? condition) => _testIn(
-    condition,
-    comparison: TokenType.BANG_EQ,
-    joining: TokenType.AMPERSAND_AMPERSAND,
-  );
+  BinaryExpression? notNullTestIn(Expression? condition) =>
+      _testIn(condition, comparison: .BANG_EQ, joining: .AMPERSAND_AMPERSAND);
 
   /// The test `this == null` in [condition]: the condition itself, or one
   /// of the operands of a chain of `||`. The last one, when there are
   /// several.
-  BinaryExpression? nullTestIn(Expression condition) => _testIn(
-    condition,
-    comparison: TokenType.EQ_EQ,
-    joining: TokenType.BAR_BAR,
-  );
+  BinaryExpression? nullTestIn(Expression condition) =>
+      _testIn(condition, comparison: .EQ_EQ, joining: .BAR_BAR);
 
   BinaryExpression? _testIn(
     Expression? condition, {

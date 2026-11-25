@@ -292,7 +292,7 @@ final class _Step {
   final String directory;
 
   int? _exitCode;
-  Duration _elapsed = Duration.zero;
+  Duration _elapsed = .zero;
 
   String get command =>
       '${directory == '.' ? '' : '(in $directory) '}'

@@ -137,10 +137,7 @@ void main() {
 
       expect(_roundTrip(root, _taken(root)).mark.crossFile, isNull);
       expect(
-        _roundTrip(
-          root,
-          _taken(root, crossFile: CrossFileMark.empty),
-        ).mark.crossFile,
+        _roundTrip(root, _taken(root, crossFile: .empty)).mark.crossFile,
         CrossFileMark.empty,
       );
     });

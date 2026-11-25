@@ -165,6 +165,6 @@ void _writeEquality(FixSite site, DartFileEditBuilder builder) {
       '${argument.precedence > Precedence.equality ? argumentText : '($argumentText)'}';
   builder.addSimpleReplacement(
     SourceRange(node.offset, node.length),
-    substitutedText(node, text, Precedence.equality),
+    substitutedText(node, text, .equality),
   );
 }

@@ -256,5 +256,5 @@ void _endTree(int pid) {
   for (final child in LineSplitter.split('${children.stdout}')) {
     if (int.tryParse(child.trim()) case final id?) _endTree(id);
   }
-  Process.killPid(pid, ProcessSignal.sigkill);
+  Process.killPid(pid, .sigkill);
 }

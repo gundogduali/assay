@@ -40,10 +40,7 @@ void main() {
     test('takes every violation for new when the baseline is empty', () {
       final violation = fingerprintOf(file: 'lib/a.dart');
 
-      final match = matchBaseline(
-        Baseline.empty,
-        _run(violations: [violation]),
-      );
+      final match = matchBaseline(.empty, _run(violations: [violation]));
 
       expect(match.known, isEmpty);
       expect(match.newViolations, {violation});

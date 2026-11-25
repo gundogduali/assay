@@ -249,7 +249,7 @@ void main() {
       while (running > 0) {
         expect(store.read('session-1')['padding'], padding);
         reads++;
-        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(.zero);
       }
       for (final run in await runs) {
         expect(run.exitCode, 0, reason: '${run.stderr}');

@@ -110,7 +110,7 @@ final class BothEngines {
     // that the command is running before the engine begins: without this
     // the command would start when the engine has ended, and the wait
     // would be the sum of the two.
-    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(.zero);
     final own = await _judgedOrStopped(
       started,
       () => judging.ownEngine(
@@ -199,7 +199,7 @@ final class BothEnginesRun {
   BothEnginesRun._({
     required this.own,
     this.second,
-    this.ownEngine = Duration.zero,
+    this.ownEngine = .zero,
     this.notJudged = const [],
     this.wholeProject,
   });

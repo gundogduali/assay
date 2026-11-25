@@ -290,7 +290,7 @@ final class _ThrowsWhereAsked extends Rule {
     final functions = unit.unit.declarations.whereType<FunctionDeclaration>();
     if (functions.any((function) => function.name.lexeme == 'throwsHere')) {
       // The rule fails as a rule with a defect does, with whatever it is.
-      Error.throwWithStackTrace(_thrown, StackTrace.current);
+      Error.throwWithStackTrace(_thrown, .current);
     }
     return [
       for (final function in functions)

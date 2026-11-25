@@ -84,11 +84,9 @@ final class BaselineFile {
   /// written; what it held is then as it was.
   Baseline? update(Baseline? Function(Baseline? held) change) {
     Directory(_kept).createSync(recursive: true);
-    final lock = File(
-      p.join(_kept, 'baseline.lock'),
-    ).openSync(mode: FileMode.write);
+    final lock = File(p.join(_kept, 'baseline.lock')).openSync(mode: .write);
     try {
-      lock.lockSync(FileLock.blockingExclusive);
+      lock.lockSync(.blockingExclusive);
       final held = read();
       final next = change(held);
       if (next == null) return held;
