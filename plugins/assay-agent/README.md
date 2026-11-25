@@ -132,7 +132,10 @@ the same program and pass the hook's input to it as it came. The program
   the full report under `.dart_tool/assay_agent/reports/` has everything,
   and the message names its path.
 - **The gate could not run.** The person is told why, and the turn ends. Run
-  the same gate by hand in the project to see it: `assay gate --scope
-  changed`.
+  the gate the plugin runs by hand in the project to see it:
+  `assay gate --scope changed --since <mark>`, where `<mark>` is the mark
+  file of the session, under `.dart_tool/assay_agent/marks/`. Without
+  `--since` the gate judges the change since the commit that is checked
+  out, which is not the session's change where the session committed.
 - **An update does not arrive.** Claude Code keeps an installed plugin by its
   version: update the marketplace and the plugin with `/plugin`.

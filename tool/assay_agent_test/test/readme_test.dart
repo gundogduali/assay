@@ -63,4 +63,23 @@ void main() {
       expect(readme, contains('**$hook**'));
     }
   });
+
+  test('says to run by hand, where the gate could not run, the gate the '
+      'plugin runs: on the change since the mark of the session', () {
+    final troubleshooting = readme.substring(
+      readme.indexOf('## Troubleshooting'),
+    );
+    final couldNotRun = troubleshooting.substring(
+      troubleshooting.indexOf('**The gate could not run.**'),
+      troubleshooting.indexOf('**An update does not arrive.**'),
+    );
+
+    expect(
+      couldNotRun.replaceAll(RegExp(r'\s+'), ' '),
+      allOf(
+        contains('`assay gate --scope changed --since <mark>`'),
+        contains('`${MarkFiles.directory}/`'),
+      ),
+    );
+  });
 }

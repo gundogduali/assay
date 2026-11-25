@@ -95,8 +95,12 @@ String stillFailingNotice(GateMessage message, String reportPath) =>
 ///
 /// Its first line says when the session was first seen, by which hook
 /// where the per-session store says so, and that commits made earlier in
-/// the session were not judged. Its second line says how to avoid it. The
-/// gate judges all the same, against the session base it has.
+/// the session were not judged. Its second line says how to avoid it with
+/// what a user of the agent plugin can do, which wires its hooks itself:
+/// have the plugin enabled and assay installed before a session starts,
+/// keep the state of the plugin, and read why a hook at session start
+/// failed in the log of the hooks. The gate judges all the same, against
+/// the session base it has.
 String firstSeenLateNotice(SessionObservation observation) {
   // The date and the time of day to the second, as a person reads them:
   // what stands before and after the `T`, without the parts of a second.
@@ -113,11 +117,12 @@ String firstSeenLateNotice(SessionObservation observation) {
   };
   // The directory that holds the per-session store, and all else the
   // agent plugin keeps for a project.
-  const keepTheStore = 'do not remove `$stateDirectory` during a session.';
+  const keepTheStore = 'do not remove `$stateDirectory` during a session';
   final avoid = observation.firstObservedBy == SessionObserver.sessionContinued
-      ? 'To avoid this, $keepTheStore'
-      : 'To avoid this, wire the session-start hook '
-            '(`${HookLog.sessionStart}`) and $keepTheStore';
+      ? 'To avoid this, $keepTheStore.'
+      : 'To avoid this, enable the agent plugin and install assay before a '
+            'session starts, and $keepTheStore; a hook at session start that '
+            'failed says why in `${HookLog.path}`.';
   return 'assay gate: this session was first seen at $moment$by, so commits '
       'made earlier in this session were not judged.\n$avoid';
 }

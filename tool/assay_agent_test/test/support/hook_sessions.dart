@@ -689,9 +689,11 @@ void _seenLate(PluginRuns runs, {required bool inRepository}) {
             r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC, by the hook after an '
             'edit, so commits made earlier in this session were not '
             r'judged\.\n'
-            r'To avoid this, wire the session-start hook \(`session-start`\) '
-            r'and do not remove `\.dart_tool/assay_agent` during a '
-            r'session\.$',
+            'To avoid this, enable the agent plugin and install assay '
+            'before a session starts, and do not remove '
+            r'`\.dart_tool/assay_agent` during a session; a hook at session '
+            r'start that failed says why in `\.dart_tool/assay_agent/'
+            r'hooks\.log`\.$',
           ),
         ),
       ),

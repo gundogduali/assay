@@ -103,8 +103,10 @@ void main() {
         'assay gate: this session was first seen at 2026-11-22 09:05:07 '
         'UTC, by the turn-end hook, so commits made earlier in this '
         'session were not judged.\n'
-        'To avoid this, wire the session-start hook (`session-start`) and '
-        'do not remove `.dart_tool/assay_agent` during a session.',
+        'To avoid this, enable the agent plugin and install assay before a '
+        'session starts, and do not remove `.dart_tool/assay_agent` during '
+        'a session; a hook at session start that failed says why in '
+        '`.dart_tool/assay_agent/hooks.log`.',
       );
       expect(
         firstSeenLateNotice(seenBy(SessionObserver.afterEdit)),
@@ -112,13 +114,25 @@ void main() {
           'assay gate: this session was first seen at 2026-11-22 09:05:07 '
           'UTC, by the hook after an edit, so commits made earlier in this '
           'session were not judged.\n'
-          'To avoid this, wire the session-start hook ',
+          'To avoid this, enable the agent plugin and install assay before '
+          'a session starts, ',
         ),
       );
     });
 
-    test('does not say to wire the session-start hook where that hook saw '
-        'the session first, as one that was continued', () {
+    test('tells a user of the agent plugin nothing to wire, as the plugin '
+        'wires its hooks itself', () {
+      for (final hook in [...SessionObserver.values, null]) {
+        expect(
+          firstSeenLateNotice(seenBy(hook)),
+          isNot(contains('wire')),
+          reason: '$hook',
+        );
+      }
+    });
+
+    test('says only to keep the state where the session-start hook saw the '
+        'session first, as one that was continued', () {
       expect(
         firstSeenLateNotice(seenBy(SessionObserver.sessionContinued)),
         'assay gate: this session was first seen at 2026-11-22 09:05:07 '
