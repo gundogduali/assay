@@ -1,5 +1,5 @@
 # The recommended preset of assay: every rule of assay, the blocking and the
-# advisory ones, but the sixteen that wait in strict, with moderate limits,
+# advisory ones, but the seventeen that wait in strict, with moderate limits,
 # and 109 lints of the Dart SDK, six of them raised to warnings.
 #
 # A project adds `assay_lints` to its `dev_dependencies`, adopts the preset
@@ -74,6 +74,19 @@ plugins:
       duplicate_test_name: true
       duplicate_test_assertion: true
       empty_test_group: true
+      call_method_written_out: true
+      one_element_collection_read_back: true
+      compare_to_for_equality: true
+      continue_at_loop_end: true
+      empty_enum_constant_arguments: true
+      extends_object_written_out: true
+      local_variable_only_copied: true
+      foldable_negation: true
+      return_at_function_end: true
+      super_call_written_out: true
+      type_filter_keeps_everything: true
+      cast_to_own_type: true
+      catch_only_rethrows: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true

@@ -83,6 +83,20 @@ classes:
   duplicate_test_name: Two tests beside each other have one name.
   repeated_test_assertion: An assertion repeats an earlier one.
   empty_test_group: A group of tests declares no test.
+  needless_call_name: A function is called through its call method.
+  one_element_collection: A one-element collection is built to read its element back.
+  equality_through_compare_to: An equality test is written through compareTo.
+  needless_continue: A continue ends its loop body.
+  needless_enum_arguments: An enum value has empty brackets.
+  needless_object_clause: A class says it extends Object.
+  copied_local_variable: A local only hands its value to the next.
+  foldable_negation: A negation the expression can take in.
+  needless_return: A bare return ends a function.
+  needless_super_call: A constructor writes super().
+  filter_that_keeps_everything: A type filter keeps every element.
+  cast_to_own_type: A collection is cast to its own type.
+  catch_that_only_rethrows: A catch clause only rethrows.
+  needless_else: An else follows a branch that leaves.
 rules:
   avoid_dynamic: [untyped_value]
   avoid_non_null_assertion: [forced_non_null]
@@ -168,3 +182,17 @@ rules:
   duplicate_test_name: [duplicate_test_name]
   duplicate_test_assertion: [repeated_test_assertion]
   empty_test_group: [empty_test_group]
+  call_method_written_out: [needless_call_name]
+  one_element_collection_read_back: [one_element_collection]
+  compare_to_for_equality: [equality_through_compare_to]
+  continue_at_loop_end: [needless_continue]
+  empty_enum_constant_arguments: [needless_enum_arguments]
+  extends_object_written_out: [needless_object_clause]
+  local_variable_only_copied: [copied_local_variable]
+  foldable_negation: [foldable_negation]
+  return_at_function_end: [needless_return]
+  super_call_written_out: [needless_super_call]
+  type_filter_keeps_everything: [filter_that_keeps_everything]
+  cast_to_own_type: [cast_to_own_type]
+  catch_only_rethrows: [catch_that_only_rethrows]
+  else_after_leaving_branch: [needless_else]

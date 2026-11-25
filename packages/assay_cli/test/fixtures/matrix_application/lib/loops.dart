@@ -1,5 +1,6 @@
 import 'copies.dart';
 import 'flow.dart';
+import 'needless.dart';
 
 /// The total of [items] up to [count], which never ends.
 int stepped(List<int> items, int count) {
@@ -50,4 +51,5 @@ List<Object> get controlFlow => [
   collected,
   repeatedFirst,
   classMembers,
+  needlessCode,
 ];

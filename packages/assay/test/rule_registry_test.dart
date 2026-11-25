@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 84 rules of assay, each with its tier, the kind of '
+    test('lists the 98 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -288,6 +288,84 @@ void main() {
             Preset.recommended,
           ),
           (
+            'call_method_written_out',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'one_element_collection_read_back',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'compare_to_for_equality',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'continue_at_loop_end',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'empty_enum_constant_arguments',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'extends_object_written_out',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'local_variable_only_copied',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'foldable_negation',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'return_at_function_end',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'super_call_written_out',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'type_filter_keeps_everything',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'cast_to_own_type',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'catch_only_rethrows',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
             'ambiguous_if_null_grouping',
             Tier.advisory,
             RuleScope.dart,
@@ -353,6 +431,12 @@ void main() {
           ),
           (
             'copy_with_misses_field',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
+            'else_after_leaving_branch',
             Tier.advisory,
             RuleScope.dart,
             Preset.strict,
@@ -469,16 +553,16 @@ void main() {
       );
     });
 
-    test('holds 66 rules for any Dart code and 18 for code that uses '
-        'Flutter, 24 of them blocking and 60 advisory', () {
+    test('holds 80 rules for any Dart code and 18 for code that uses '
+        'Flutter, 24 of them blocking and 74 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(84));
-      expect(count((rule) => rule.scope == RuleScope.dart), 66);
+      expect(ruleRegistry.rules, hasLength(98));
+      expect(count((rule) => rule.scope == RuleScope.dart), 80);
       expect(count((rule) => rule.scope == RuleScope.flutter), 18);
       expect(count((rule) => rule.tier == Tier.blocking), 24);
-      expect(count((rule) => rule.tier == Tier.advisory), 60);
+      expect(count((rule) => rule.tier == Tier.advisory), 74);
     });
 
     test('gives a limit rule no limit of its own: each of the six has the '
