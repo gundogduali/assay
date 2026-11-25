@@ -36,18 +36,15 @@ List<ConditionOutcome> judgeConditions(
   GateCoverage? coverage,
 }) => [
   if (conditions.minOnNewLines.value.least case final least?)
-    scope == ResultScope.changed
-        ? _onNewLines(
-            least,
-            coverage,
-            smallChange: conditions.smallChange.value,
-          )
-        : const _Outcome(
-            ConditionTarget.newLines,
-            why:
-                'the project judgement judges no change; the gate on a change '
-                'judges it',
-          ).of(least),
+    if (scope == ResultScope.changed)
+      _onNewLines(least, coverage, smallChange: conditions.smallChange.value)
+    else
+      const _Outcome(
+        ConditionTarget.newLines,
+        why:
+            'the project judgement judges no change; the gate on a change '
+            'judges it',
+      ).of(least),
   if (conditions.minOverall.value.least case final least?)
     _overall(least, coverage),
 ];

@@ -125,7 +125,7 @@ String markdownTable(
 }) {
   final delimiters = [
     for (final (column, _) in heading.indexed)
-      alignedRight.contains(column) ? '--:' : ':--',
+      if (alignedRight.contains(column)) '--:' else ':--',
   ];
   return [
     markdownRow(heading),

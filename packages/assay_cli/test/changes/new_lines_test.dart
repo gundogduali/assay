@@ -226,15 +226,15 @@ void main() {
         'under 200 milliseconds', () {
       final before = [
         for (var line = 0; line < 10000; line++)
-          line.isEven ? '  final value$line = compute($line);' : '}',
+          if (line.isEven) '  final value$line = compute($line);' else '}',
       ];
       final spread = [
         for (final (line, text) in before.indexed)
-          line.isEven ? '  final changed$line = other($line);' : text,
+          if (line.isEven) '  final changed$line = other($line);' else text,
       ];
       final intoLinesHeldElsewhere = [
         for (final (line, text) in before.indexed)
-          line.isEven ? const ['}', '', '  ],'][line % 3] : text,
+          if (line.isEven) const ['}', '', '  ],'][line % 3] else text,
       ];
 
       final ofSpread = _fastestOfThree(spread, before: before);
