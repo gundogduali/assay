@@ -51,8 +51,8 @@ void main() {
 
       expect(heading, endsWith('Coveragelines run'));
       expect(textsOf(rowsOf(page, 'files')), {
-        0: ['lib/cart.dart', '120', '2', '▲21 suppressed', '75.0%stale'],
-        1: ['test/cart_test.dart', '420no limit here', '1', '0', ''],
+        0: ['lib/cart.dart', '120', '100', '2', '▲21 suppressed', '75.0%stale'],
+        1: ['test/cart_test.dart', '420no limit here', '380', '1', '0', ''],
       });
     });
 
@@ -62,13 +62,14 @@ void main() {
       expect(files['columns'], [
         'file',
         'fileLength',
+        'codeLines',
         'functions',
         'over',
         'coverage',
       ]);
       expect(files['rows'], [
-        [0, 120, 2, 2, 75.0],
-        [1, 420, 1, 0, null],
+        [0, 120, 100, 2, 2, 75.0],
+        [1, 420, 380, 1, 0, null],
       ]);
     });
 
@@ -130,6 +131,7 @@ void main() {
       expect(jsonObject(dataOf(page)['files'])['columns'], [
         'file',
         'fileLength',
+        'codeLines',
         'functions',
         'over',
       ]);

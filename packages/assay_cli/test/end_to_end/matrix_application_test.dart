@@ -635,7 +635,9 @@ void main() {
     });
 
     test('`metrics` prints the metric report on the console and writes it '
-        'as JSON and as HTML in one run, and exits with 0', () async {
+        'as JSON and as HTML in one run, with the two cards that copy one '
+        'another among the files with most duplicated lines, and exits with '
+        '0', () async {
       final project = await runs.setUpProject();
 
       final measured = await runs.assay(project, [
@@ -657,6 +659,10 @@ void main() {
           ),
           contains('  ! 16  lib/limits.dart:30:6  isEarly\n'),
           contains('  ! 64  lib/long_function.dart:2:8  song\n'),
+          contains(
+            '    91.4%  21/23  lib/order_card.dart\n'
+            '    91.4%  21/23  lib/return_card.dart\n',
+          ),
         ),
       );
       final report = jsonDecode(project.read('reports/metrics.json'));

@@ -4,6 +4,7 @@ import 'package:assay_cli/src/coverage/project_coverage.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/engine/opened_file.dart';
 import 'package:assay_cli/src/engine/rule_pass.dart';
+import 'package:assay_cli/src/metrics/duplication_collection.dart';
 import 'package:assay_cli/src/metrics/file_measurement.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
@@ -35,6 +36,12 @@ import 'package:yaml/yaml.dart';
 /// files it measures that are under `lib/`, by that report: a measurement
 /// as well, which judges nothing (see [ProjectCoverage]).
 ///
+/// Where the check `duplicated_code` is on, it adds the duplicated code of
+/// the files it measures that the check reads, found over every file the
+/// check reads, the files not asked for among them (see
+/// [DuplicationCollection]). Every file measured has its code lines,
+/// whether the check is on or not.
+///
 /// The collection judges nothing: its result holds no violation, and
 /// nothing but a configuration error fails it.
 final class MetricCollection {
@@ -61,6 +68,10 @@ final class MetricCollection {
   /// read, is not lcov or names no file of the project throws a
   /// [CoverageReportException].
   ///
+  /// Where `duplicated_code` is on, the result holds the duplicated code of
+  /// the files asked for that the check reads, with the copies of their
+  /// code in the other files it reads counted.
+  ///
   /// When [configuration] is in error nothing is measured, and no coverage
   /// report is read: the result names the configuration errors, holds the
   /// limits as far as they can be read and no file, and fails.
@@ -86,21 +97,20 @@ final class MetricCollection {
         ),
       );
     }
+    final asked = filesAskedFor(project, configuration, paths: paths);
     final collected = _Collected(
       engine,
       project,
       pass: engine.rulePassOf(project, configuration),
       limits: limits,
-      coverage: coverageReport == null
-          ? null
-          : ProjectCoverage.of(
-              project,
-              configuration,
-              reportPath: coverageReport,
-              paths: paths,
-            ),
+      coverage: _coverageOf(project, configuration, coverageReport, paths),
+      duplication: DuplicationCollection.under(
+        project,
+        configuration,
+        asked: asked,
+      ),
     );
-    for (final path in filesAskedFor(project, configuration, paths: paths)) {
+    for (final path in asked) {
       await collected.measure(path);
     }
     return collected.resultOf(
@@ -109,6 +119,23 @@ final class MetricCollection {
       package: package,
     );
   }
+
+  /// The line coverage of the files of [paths] in [project] under
+  /// [configuration] by the coverage report at [report], or `null` where no
+  /// report was given.
+  static ProjectCoverage? _coverageOf(
+    Project project,
+    Configuration configuration,
+    String? report,
+    List<String> paths,
+  ) => report == null
+      ? null
+      : ProjectCoverage.of(
+          project,
+          configuration,
+          reportPath: report,
+          paths: paths,
+        );
 
   /// The name of [project]'s package, as the pubspec at its root states
   /// it; `null` when there is no such pubspec, when it cannot be read, and
@@ -170,9 +197,11 @@ final class _Collected {
     required RulePass pass,
     required List<MetricLimit> limits,
     required ProjectCoverage? coverage,
+    required DuplicationCollection? duplication,
   }) : _pass = pass,
        _limits = limits,
        _coverage = coverage,
+       _duplication = duplication,
        _withNumber = [
          for (final limit in limits)
            if (limit.max.max != null) limit,
@@ -193,6 +222,10 @@ final class _Collected {
 
   /// The line coverage by the report given, or `null` without one.
   final ProjectCoverage? _coverage;
+
+  /// The collection of the duplicated code, or `null` where
+  /// `duplicated_code` is switched off.
+  final DuplicationCollection? _duplication;
 
   final files = <ResultFile>[];
   final compileErrors = <CompileError>[];
@@ -218,6 +251,7 @@ final class _Collected {
       files: measured,
       package: package,
       coverage: _coverage,
+      duplication: _duplication?.report(),
     ),
   );
 
@@ -236,6 +270,7 @@ final class _Collected {
     }
     files.add(ResultFile(path: file, status: FileStatus.judged));
     measured.add(_measurementOf(unit, path).measure(unit, file: file));
+    _duplication?.addMeasured(unit, file: file);
   }
 
   /// The measurement of [unit], the file at [path]: the limits that have a

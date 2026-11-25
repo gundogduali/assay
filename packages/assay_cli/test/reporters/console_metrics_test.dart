@@ -1,6 +1,8 @@
 import 'package:assay_cli/assay_cli.dart';
 import 'package:assay_cli/src/coverage/file_coverage.dart';
 import 'package:assay_cli/src/coverage/project_coverage.dart';
+import 'package:assay_cli/src/duplication/project_duplication.dart';
+import 'package:assay_cli/src/duplication/reported_duplication.dart';
 import 'package:test/test.dart';
 
 import '../support/console_text.dart';
@@ -202,6 +204,82 @@ Line coverage                            [68.1% * 2 files]
       );
     });
 
+    test('prints the duplicated code last, after the line coverage, where '
+        'duplicated_code is on: the share, the lines, the regions, the '
+        'blocks and the thresholds, and the files with most duplicated '
+        'lines', () {
+      final text = const ConsoleReporter().report(
+        metricReportResult(
+          coverage: cartCoverage(),
+          duplication: cartDuplication(),
+        ),
+      );
+
+      expect(
+        text,
+        endsWith('''
+    75.0%  30/40  lib/cart.dart  [stale]
+
+Duplication                              [32.0% * 1 file]
+  32 of 100 code lines are duplicated, in 2 regions
+  2 blocks of at least 100 tokens and 10 lines, sought across lib/
+    32.0%  32/100  lib/cart.dart
+
+2 files measured * 1 not measured * 2 values over their limit
+'''),
+      );
+      expect(nonAsciiIn(text), isEmpty);
+      expect(widestLine(text), lessThanOrEqualTo(80));
+    });
+
+    test('lists the ten files with most duplicated lines, of as many in the '
+        'order of their paths, counts the others, leaves out a file with no '
+        'duplicated line, and rounds a share up', () {
+      final text = const ConsoleReporter().report(
+        _withDuplication({
+          for (var index = 1; index <= 12; index++)
+            'lib/f${'$index'.padLeft(2, '0')}.dart': fileDuplication(
+              codeLines: 2000,
+              duplicated: index < 4 ? 1 : 10 * index,
+            ),
+          'lib/clean.dart': fileDuplication(codeLines: 40),
+        }),
+      );
+      final listed = _rowsUnder(text, 'Duplication');
+
+      expect(listed.take(2), [
+        '  723 of 24040 code lines are duplicated, in 12 regions',
+        '  1 block of at least 100 tokens and 10 lines, sought across lib/',
+      ]);
+      expect(listed.skip(2).take(2), [
+        '    6.0%  120/2000  lib/f12.dart',
+        '    5.5%  110/2000  lib/f11.dart',
+      ]);
+      expect(listed[11], '    0.1%    1/2000  lib/f01.dart');
+      expect(
+        listed.last,
+        '  2 more files, listed by `assay metrics --reporter json`',
+      );
+      expect(text, contains('[3.1% * 13 files]'));
+      expect(text, isNot(contains('lib/clean.dart')));
+    });
+
+    test('says so where no file under lib/ was measured for the duplicated '
+        'code', () {
+      final text = const ConsoleReporter().report(_withDuplication(const {}));
+
+      expect(
+        text,
+        contains(
+          'Duplication                              '
+          '[no code line * 0 files]\n'
+          '  No file under lib/ was measured\n'
+          '  0 blocks of at least 100 tokens and 10 lines, sought across lib/'
+          '\n',
+        ),
+      );
+    });
+
     test('leaves out the block of a metric that measured nothing, such as '
         'the methods per class of a project without a class', () {
       final text = const ConsoleReporter().report(
@@ -212,6 +290,7 @@ Line coverage                            [68.1% * 2 files]
               FileMetrics(
                 path: 'lib/functions.dart',
                 fileLength: measured(3, max: 400),
+                codeLines: 3,
                 classes: const [],
                 functions: [
                   functionWith('f', 1, [1, 1, 0, 0]),
@@ -277,6 +356,7 @@ AssayResult _manyFunctions(List<int> parameters, {String? name}) {
         FileMetrics(
           path: 'lib/many.dart',
           fileLength: measured(parameters.length, max: 400),
+          codeLines: parameters.length,
           classes: const [],
           functions: functions,
         ),
@@ -300,6 +380,21 @@ AssayResult _withCoverage(List<FileCoverage> files) => metricResultOf(
     ),
   ),
 );
+
+/// A metric report of no file, with the duplication of [files], in one
+/// block, under the default thresholds.
+AssayResult _withDuplication(Map<String, FileDuplication> files) =>
+    metricResultOf(
+      MetricReport(
+        limits: strictLimits,
+        files: const [],
+        duplication: ReportedDuplication(
+          settings: defaultCloneSettings,
+          files: files,
+          blocks: files.isEmpty ? 0 : 1,
+        ),
+      ),
+    );
 
 /// The lines of the block of [metric] in [text], below its heading.
 List<String> _rowsUnder(String text, String metric) => text

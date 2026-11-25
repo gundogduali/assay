@@ -1,5 +1,6 @@
 import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/reporters/html_coverage.dart';
+import 'package:assay_cli/src/reporters/html_duplication.dart';
 import 'package:assay_cli/src/reporters/json_metrics.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
@@ -20,11 +21,14 @@ import 'package:assay_cli/src/result/metric_values.dart';
 /// shows and a column of names sorts by it.
 ///
 /// The kind of a class is the key the result schema gives it, such as
-/// `extension_type`. A file's `over` is the number of its values over their
-/// limit, suppressed or not. Where a coverage report was given, a file's
-/// `coverage` is the share of its coverable lines that ran, in percent to
-/// one decimal as the page shows it, and `null` for a file that has no
-/// coverable line or whose coverage is not measured.
+/// `extension_type`. A file's `codeLines` is the number of its code lines,
+/// and its `over` the number of its values over their limit, suppressed or
+/// not. Where a coverage report was given, a file's `coverage` is the share
+/// of its coverable lines that ran, in percent to one decimal as the page
+/// shows it, and `null` for a file that has no coverable line or whose
+/// coverage is not measured. Where `duplicated_code` is on, a file's
+/// `duplication` is the number of its duplicated lines, and `null` for a
+/// file the detection does not read.
 Map<String, Object?> htmlData(MetricReport report) => {
   'paths': [for (final file in report.files) printable(file.path)],
   'functions': _functions(report),
@@ -34,22 +38,28 @@ Map<String, Object?> htmlData(MetricReport report) => {
 
 Map<String, Object?> _files(MetricReport report) {
   final coverage = coverageByPath(report);
+  final duplication = duplicationByPath(report);
   return {
     'columns': [
       'file',
       Metric.fileLength.name,
+      'codeLines',
       'functions',
       'over',
       if (coverage != null) 'coverage',
+      if (duplication != null) 'duplication',
     ],
     'rows': [
       for (final (index, file) in report.files.indexed)
         [
           index,
           file.fileLength.value,
+          file.codeLines,
           file.functions.length,
           overIn(file),
           if (coverage != null) coverage[file.path]?.count.percent,
+          if (duplication != null)
+            duplication[file.path]?.duplicatedLines.length,
         ],
     ],
   };

@@ -6,6 +6,7 @@ library;
 import 'package:assay_cli/src/duplication/clone_detection.dart';
 import 'package:assay_cli/src/duplication/code_tokens.dart';
 import 'package:assay_cli/src/duplication/project_duplication.dart';
+import 'package:assay_cli/src/duplication/reported_duplication.dart';
 import 'package:test/test.dart';
 
 import '../support/duplication_texts.dart';
@@ -94,6 +95,71 @@ void main() {
 
       expect(duplication.files, isEmpty);
       expect(duplication.total.percent, isNull);
+    });
+  });
+
+  group('the duplication a report shows', () {
+    final found = _duplicationOf({
+      '/p/lib/a.dart': statementsText(30),
+      '/p/lib/b.dart': statementsText(30, name: 'g'),
+      '/p/lib/c.dart': statementsText(15, from: 8, name: 'h'),
+    });
+
+    test('holds the files it names, by the paths it names them by, each as '
+        'it was found over all files, and sums their lines', () {
+      final shown = ReportedDuplication.of(
+        found,
+        shownAs: (path) => path == '/p/lib/b.dart' ? null : path.substring(3),
+      );
+
+      expect(shown.files.keys, ['lib/a.dart', 'lib/c.dart']);
+      expect(shown.files['lib/c.dart'], same(found.files['/p/lib/c.dart']));
+      expect(
+        shown.total,
+        const DuplicationCount(codeLines: 49, duplicatedLines: 47),
+      );
+      expect(shown.regions, 2);
+      expect(shown.settings, _settings);
+    });
+
+    test('counts a copy in a file it does not name, and the blocks with a '
+        'copy in a file it names', () {
+      final shown = ReportedDuplication.of(
+        found,
+        shownAs: (path) => path == '/p/lib/c.dart' ? 'lib/c.dart' : null,
+      );
+
+      expect(
+        shown.total,
+        const DuplicationCount(codeLines: 17, duplicatedLines: 15),
+      );
+      expect(shown.blocks, 1);
+      expect(
+        ReportedDuplication.of(found, shownAs: (path) => path).blocks,
+        found.blocks.length,
+      );
+    });
+
+    test('names its files in the order of the paths it names them by', () {
+      final shown = ReportedDuplication.of(
+        found,
+        shownAs: (path) => switch (path) {
+          '/p/lib/a.dart' => 'z.dart',
+          '/p/lib/b.dart' => 'y.dart',
+          _ => 'x.dart',
+        },
+      );
+
+      expect(shown.files.keys, ['x.dart', 'y.dart', 'z.dart']);
+    });
+
+    test('of no file named is no code line, no share and no block', () {
+      final shown = ReportedDuplication.of(found, shownAs: (_) => null);
+
+      expect(shown.files, isEmpty);
+      expect(shown.total.percent, isNull);
+      expect(shown.blocks, 0);
+      expect(shown.regions, 0);
     });
   });
 

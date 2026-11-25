@@ -170,10 +170,12 @@ final class MeasuredDeclaration {
 /// functions.
 @immutable
 final class FileMetrics {
-  /// Creates the values of the file at [path].
+  /// Creates the values of the file at [path], which has [codeLines] code
+  /// lines.
   FileMetrics({
     required this.path,
     required this.fileLength,
+    required this.codeLines,
     required Iterable<MeasuredDeclaration> classes,
     required Iterable<MeasuredDeclaration> functions,
     Iterable<Metric> limitsExcluded = const [],
@@ -187,6 +189,13 @@ final class FileMetrics {
 
   /// The length of the file.
   final MeasuredValue fileLength;
+
+  /// The number of code lines of the file: the lines a token of its code
+  /// lies on, a token that spans several lines counting each of them and
+  /// the directives counting too. A blank line and a line that holds only a
+  /// comment are none. It is a count beside the metrics, which no rule
+  /// limits, and the measure the share of duplicated code is taken of.
+  final int codeLines;
 
   /// The classes of the file, in source order.
   final List<MeasuredDeclaration> classes;

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:assay_cli/assay_cli.dart';
 import 'package:assay_cli/src/coverage/project_coverage.dart';
+import 'package:assay_cli/src/duplication/reported_duplication.dart';
 import 'package:test/test.dart';
 
 import '../support/json_values.dart';
@@ -98,6 +99,8 @@ void main() {
       final test = jsonObject(files.last);
 
       expect(cart['path'], 'lib/cart.dart');
+      expect(cart['codeLines'], 100);
+      expect(test['codeLines'], 380);
       expect(cart['limitsExcluded'], isEmpty);
       expect(cart['fileLength'], {
         'value': 120,
@@ -223,6 +226,66 @@ void main() {
     final metrics = jsonObject(_written(metricReportResult())['metrics']);
 
     expect(metrics, isNot(contains('coverage')));
+  });
+
+  group('the JSON reporter, given a metric report with duplicated code,', () {
+    final metrics = jsonObject(
+      _written(
+        metricReportResult(
+          coverage: cartCoverage(),
+          duplication: cartDuplication(),
+        ),
+      )['metrics'],
+    );
+
+    test('writes it after the coverage: the thresholds, each file with its '
+        'code lines, duplicated lines and regions, the total with its share '
+        'rounded up to one decimal, and the blocks', () {
+      expect(metrics.keys.last, 'duplication');
+      expect(metrics['duplication'], {
+        'minTokens': 100,
+        'minLines': 10,
+        'files': [
+          {
+            'path': 'lib/cart.dart',
+            'codeLines': 100,
+            'duplicatedLines': 32,
+            'regions': 2,
+          },
+        ],
+        'total': {'codeLines': 100, 'duplicatedLines': 32, 'percent': 32.0},
+        'blocks': 2,
+      });
+    });
+
+    test('writes a share of null where there is no code line', () {
+      final written = _written(
+        metricReportResult(
+          duplication: ReportedDuplication(
+            settings: defaultCloneSettings,
+            files: const {},
+            blocks: 0,
+          ),
+        ),
+      );
+      final duplication = jsonObject(
+        jsonObject(written['metrics'])['duplication'],
+      );
+
+      expect(duplication['files'], isEmpty);
+      expect(duplication['total'], {
+        'codeLines': 0,
+        'duplicatedLines': 0,
+        'percent': null,
+      });
+    });
+  });
+
+  test('the JSON reporter writes no duplication field in a metric report '
+      'where duplicated_code is switched off', () {
+    final metrics = jsonObject(_written(metricReportResult())['metrics']);
+
+    expect(metrics, isNot(contains('duplication')));
   });
 
   test('the JSON reporter writes no metrics field for a result of another '

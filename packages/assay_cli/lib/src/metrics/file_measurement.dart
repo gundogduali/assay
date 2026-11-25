@@ -1,5 +1,6 @@
 import 'package:analyzer/source/line_info.dart';
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/duplication/code_tokens.dart';
 import 'package:assay_cli/src/metrics/declaration_names.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
 
@@ -35,9 +36,12 @@ final class FileMeasurement {
   /// Each value is computed by the shared function that the rule limiting
   /// its metric uses, and is over its limit exactly where that rule reports
   /// a violation: at the name of a function, and for a file at its start.
+  /// Its code lines are counted as the detection of duplicated code counts
+  /// them (see [codeLinesOf]).
   FileMetrics measure(ResolvedUnit unit, {required String file}) => FileMetrics(
     path: file,
     fileLength: _value(Metric.fileLength, fileLengthOf(unit.content), 1),
+    codeLines: codeLinesOf(unit.unit, unit.lineInfo).length,
     limitsExcluded: limitsExcluded,
     classes: [
       for (final declaration in classesOf(unit.unit))

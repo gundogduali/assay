@@ -6,6 +6,10 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:assay_cli/src/coverage/file_coverage.dart';
 import 'package:assay_cli/src/coverage/project_coverage.dart';
+import 'package:assay_cli/src/duplication/clone_detection.dart';
+import 'package:assay_cli/src/duplication/duplicated_regions.dart';
+import 'package:assay_cli/src/duplication/project_duplication.dart';
+import 'package:assay_cli/src/duplication/reported_duplication.dart';
 
 import 'violations.dart';
 
@@ -63,20 +67,26 @@ MeasuredDeclaration classWith(String name, int line, int methods) =>
       values: {Metric.methodsPerClass: measured(methods)},
     );
 
-/// A metric report under the strict limits: `lib/cart.dart` with a class
-/// and two functions, one over the complexity limit and one over the
-/// parameter limit with a suppression; `test/cart_test.dart`, where the two
-/// length limits are not in effect, with a long `main`; and
-/// `lib/broken.dart`, which does not compile. With [coverage] the report
-/// holds that line coverage, such as [cartCoverage].
-AssayResult metricReportResult({ProjectCoverage? coverage}) => metricResultOf(
+/// A metric report under the strict limits: `lib/cart.dart` of 100 code
+/// lines with a class and two functions, one over the complexity limit and
+/// one over the parameter limit with a suppression; `test/cart_test.dart`
+/// of 380 code lines, where the two length limits are not in effect, with a
+/// long `main`; and `lib/broken.dart`, which does not compile. With
+/// [coverage] the report holds that line coverage, such as [cartCoverage],
+/// and with [duplication] that duplicated code, such as [cartDuplication].
+AssayResult metricReportResult({
+  ProjectCoverage? coverage,
+  ReportedDuplication? duplication,
+}) => metricResultOf(
   MetricReport(
     limits: strictLimits,
     coverage: coverage,
+    duplication: duplication,
     files: [
       FileMetrics(
         path: 'lib/cart.dart',
         fileLength: measured(120, max: 400),
+        codeLines: 100,
         classes: [classWith('Cart', 3, 2)],
         functions: [
           functionWith('Cart.total', 5, [12, 30, 2, 1]),
@@ -96,6 +106,7 @@ AssayResult metricReportResult({ProjectCoverage? coverage}) => metricResultOf(
       FileMetrics(
         path: 'test/cart_test.dart',
         fileLength: measured(420),
+        codeLines: 380,
         limitsExcluded: const [Metric.functionLength, Metric.fileLength],
         classes: const [],
         functions: [
@@ -204,4 +215,43 @@ ProjectCoverage cartCoverage() => ProjectCoverage(
   outsideProject: 2,
   gone: const ['lib/old_cart.dart'],
   goneMeasured: const ['lib/old_cart.dart'],
+);
+
+/// The thresholds of the detection of duplicated code by default.
+const defaultCloneSettings = CloneSettings(minTokens: 100, minLines: 10);
+
+/// The duplication of a file of [codeLines] code lines, the first
+/// [duplicated] of which lie in [regions] regions, each of which names one
+/// other place, in `lib/other.dart`.
+FileDuplication fileDuplication({
+  required int codeLines,
+  int duplicated = 0,
+  int regions = 1,
+}) => FileDuplication(
+  codeLines: codeLines,
+  duplicatedLines: {for (var line = 1; line <= duplicated; line++) line},
+  regions: [
+    if (duplicated > 0)
+      for (var region = 0; region < regions; region++)
+        DuplicatedRegion(
+          range: rangeAt(1, 1, 2),
+          codeLines: const [1],
+          places: [CodePlace(path: 'lib/other.dart', range: rangeAt(1, 1, 2))],
+        ),
+  ],
+);
+
+/// The duplicated code of the files under `lib/` of [metricReportResult]
+/// under the default thresholds: 32 of the 100 code lines of
+/// `lib/cart.dart`, in two regions, copies of two blocks.
+ReportedDuplication cartDuplication() => ReportedDuplication(
+  settings: defaultCloneSettings,
+  files: {
+    'lib/cart.dart': fileDuplication(
+      codeLines: 100,
+      duplicated: 32,
+      regions: 2,
+    ),
+  },
+  blocks: 2,
 );

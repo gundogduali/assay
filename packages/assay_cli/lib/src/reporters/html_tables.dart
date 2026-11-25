@@ -1,8 +1,10 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/coverage/file_coverage.dart';
+import 'package:assay_cli/src/duplication/project_duplication.dart';
 import 'package:assay_cli/src/reporters/html_cells.dart';
 import 'package:assay_cli/src/reporters/html_coverage.dart';
 import 'package:assay_cli/src/reporters/html_data.dart';
+import 'package:assay_cli/src/reporters/html_duplication.dart';
 import 'package:assay_cli/src/reporters/html_text.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
@@ -142,60 +144,79 @@ HtmlTable classesTable(MetricReport report) {
 }
 
 /// The table of the files of [report], the most values over their limit
-/// first, then the longest; with a column of the share of the coverable
-/// lines of each file that ran where a coverage report was given.
+/// first, then the longest, with the code lines of each; with a column of
+/// the share of the coverable lines of each file that ran where a coverage
+/// report was given, and one of the duplicated lines of each file where
+/// `duplicated_code` is on.
 HtmlTable filesTable(MetricReport report) {
-  final coverage = coverageByPath(report);
-  final files = report.files.indexed.toList()
-    ..sort((a, b) {
+  final measures = (
+    coverage: coverageByPath(report),
+    duplication: duplicationByPath(report),
+  );
+  return HtmlTable(
+    table: 'files',
+    title: 'Files',
+    columns: _fileColumns(report, measures),
+    rows: [
+      for (final (index, file) in _filesWorstFirst(report))
+        _fileRow(index, file, measures),
+    ],
+  );
+}
+
+/// The files of [report], each with its index in the data, the most values
+/// over their limit first, then the longest, and else in the order of the
+/// data.
+List<(int, FileMetrics)> _filesWorstFirst(MetricReport report) =>
+    report.files.indexed.toList()..sort((a, b) {
       final byOver = overIn(b.$2).compareTo(overIn(a.$2));
       if (byOver != 0) return byOver;
       final byLength = b.$2.fileLength.value.compareTo(a.$2.fileLength.value);
       return byLength != 0 ? byLength : a.$1.compareTo(b.$1);
     });
-  return HtmlTable(
-    table: 'files',
-    title: 'Files',
-    columns: [
-      (heading: 'File', key: 'path', numeric: false, note: null),
-      (
-        heading: 'Lines',
-        key: Metric.fileLength.name,
-        numeric: true,
-        note: limitWords(report.limitOf(Metric.fileLength)),
-      ),
-      (heading: 'Functions', key: 'functions', numeric: true, note: null),
-      (heading: 'Over limit', key: 'over', numeric: true, note: 'values'),
-      if (coverage != null)
-        (
-          heading: 'Coverage',
-          key: 'coverage',
-          numeric: true,
-          note: 'lines run',
-        ),
-    ],
-    rows: [
-      for (final (index, file) in files)
-        _fileRow(index, file, coverage: coverage),
-    ],
-  );
-}
 
-/// The row of [file] at [index], with its cell of [coverage] where a
-/// coverage report was given.
-String _fileRow(
-  int index,
-  FileMetrics file, {
-  required Map<String, FileCoverage>? coverage,
-}) {
+/// The columns of the table of the files of [report], with those of the
+/// [measures] the report holds.
+List<HtmlColumn> _fileColumns(MetricReport report, _FileMeasures measures) => [
+  (heading: 'File', key: 'path', numeric: false, note: null),
+  (
+    heading: 'Lines',
+    key: Metric.fileLength.name,
+    numeric: true,
+    note: limitWords(report.limitOf(Metric.fileLength)),
+  ),
+  (heading: 'Code lines', key: 'codeLines', numeric: true, note: null),
+  (heading: 'Functions', key: 'functions', numeric: true, note: null),
+  (heading: 'Over limit', key: 'over', numeric: true, note: 'values'),
+  if (measures.coverage != null)
+    (heading: 'Coverage', key: 'coverage', numeric: true, note: 'lines run'),
+  if (measures.duplication != null)
+    (heading: 'Duplicated', key: 'duplication', numeric: true, note: 'lines'),
+];
+
+/// The measures of the files that have a column of their own where the
+/// report holds them, each by the path of a file: the coverage, and the
+/// duplicated code.
+typedef _FileMeasures = ({
+  Map<String, FileCoverage>? coverage,
+  Map<String, FileDuplication>? duplication,
+});
+
+/// The row of [file] at [index], with its cells of the [measures] the
+/// report holds.
+String _fileRow(int index, FileMetrics file, _FileMeasures measures) {
+  final (:coverage, :duplication) = measures;
   final length = valueCell(
     file.fileLength,
     limitExcluded: file.limitsExcluded.contains(Metric.fileLength),
   );
   return '<tr data-i="$index"><td class="path">${breakable(file.path)}</td>'
-      '$length<td class="n">${grouped(file.functions.length)}</td>'
+      '$length<td class="n">${grouped(file.codeLines)}</td>'
+      '<td class="n">${grouped(file.functions.length)}</td>'
       '${overCountCell(overIn(file), suppressedIn(file))}'
-      '${coverage == null ? '' : coverageCell(coverage[file.path])}</tr>';
+      '${coverage == null ? '' : coverageCell(coverage[file.path])}'
+      '${duplication == null ? '' : duplicationCell(duplication[file.path])}'
+      '</tr>';
 }
 
 String _valuesOf(_Entry entry, List<Metric> metrics) => [

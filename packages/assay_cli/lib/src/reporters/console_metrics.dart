@@ -1,4 +1,5 @@
 import 'package:assay_cli/src/reporters/console_coverage.dart';
+import 'package:assay_cli/src/reporters/console_duplication.dart';
 import 'package:assay_cli/src/reporters/console_metric_items.dart';
 import 'package:assay_cli/src/reporters/console_rows.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
@@ -24,6 +25,9 @@ import 'package:assay_cli/src/result/verdict.dart';
 ///   limit, and as many more as make ten, see [MetricItems];
 /// - where a coverage report was given, the line coverage: the total and
 ///   the files with the lowest share, see [CoverageBlock];
+/// - where the check `duplicated_code` is on, the duplicated code: the
+///   total and the files with most duplicated lines, see
+///   [DuplicationBlock];
 /// - one line with the counts.
 ///
 /// A block with nothing in it is left out. Under a configuration error
@@ -60,6 +64,8 @@ final class ConsoleMetrics {
           ?MetricItems(style, metrics, metric).block(),
         if (metrics.coverage case final coverage?)
           CoverageBlock(style, coverage).block(),
+        if (metrics.duplication case final duplication?)
+          DuplicationBlock(style, duplication).block(),
       ],
       closing(result, metrics),
     ];

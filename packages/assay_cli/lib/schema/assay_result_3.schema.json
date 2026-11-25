@@ -711,7 +711,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["path", "limitsExcluded", "fileLength", "classes", "functions"],
+            "required": ["path", "limitsExcluded", "fileLength", "codeLines", "classes", "functions"],
             "properties": {
               "path": {
                 "description": "Relative to the project root, with forward slashes.",
@@ -723,6 +723,11 @@
                 "items": {"$ref": "#/$defs/metric"}
               },
               "fileLength": {"$ref": "#/$defs/metricValue"},
+              "codeLines": {
+                "description": "The code lines of the file: the lines a token of its code lies on, each line of a token that spans several and the directives counting. A blank line and one that holds only a comment are none. A count beside the metrics, which no rule limits.",
+                "type": "integer",
+                "minimum": 0
+              },
               "classes": {
                 "description": "Each class, mixin, extension, enum and extension type of the file, in source order.",
                 "type": "array",
@@ -769,6 +774,10 @@
         "coverage": {
           "description": "The line coverage of the files measured that are under `lib/`, by the coverage report `metrics --coverage` was given. Present only where one was given.",
           "$ref": "#/$defs/coverage"
+        },
+        "duplication": {
+          "description": "The duplicated code of the files measured that the check `duplicated_code` reads, found over every file it reads, those not measured among them. Present only where the check is on.",
+          "$ref": "#/$defs/duplication"
         }
       }
     }
@@ -877,6 +886,72 @@
         },
         "gone": {
           "description": "How many files of the project the report lists that are no longer there, deleted or moved since it was written. One under `lib/` that would be measured makes the gate condition on all coverable lines not judged. Counted in the whole project, whatever paths were asked for.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "duplication": {
+      "description": "The duplicated code of Dart files, by the copies of blocks of normalised tokens that the check `duplicated_code` finds in the files it reads: those under `lib/` of each package that assay judges, outside the check's own `exclude`, that compile and do not look generated. A duplicated line is a code line inside a duplicated region of its file, whose code is copied elsewhere, in a file of these or in a file the result does not list. A decision compares the counts; `percent` is for showing.",
+      "type": "object",
+      "required": ["minTokens", "minLines", "files", "total", "blocks"],
+      "properties": {
+        "minTokens": {
+          "description": "The number of normalised tokens a block holds at least: `min_tokens` of the check.",
+          "type": "integer",
+          "minimum": 20
+        },
+        "minLines": {
+          "description": "The number of lines each copy of a block spans at least: `min_lines` of the check.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "files": {
+          "description": "Each file, in the order of their paths.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "codeLines", "duplicatedLines", "regions"],
+            "properties": {
+              "path": {
+                "description": "Relative to the project root, with forward slashes.",
+                "type": "string"
+              },
+              "codeLines": {
+                "description": "The code lines of the file.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "duplicatedLines": {
+                "description": "The code lines of the file that lie in a duplicated region.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "regions": {
+                "description": "The duplicated regions of the file, each a result of the check `duplicated_code`.",
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "total": {
+          "description": "The code lines of every file, and how many of them are duplicated.",
+          "type": "object",
+          "required": ["codeLines", "duplicatedLines", "percent"],
+          "properties": {
+            "codeLines": {"type": "integer", "minimum": 0},
+            "duplicatedLines": {"type": "integer", "minimum": 0},
+            "percent": {
+              "description": "The share of the code lines that are duplicated, in percent rounded up to one decimal; null where there is no code line.",
+              "type": ["number", "null"],
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        "blocks": {
+          "description": "How many duplicated blocks have a copy in a file of `files`.",
           "type": "integer",
           "minimum": 0
         }

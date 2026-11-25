@@ -1,12 +1,14 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/reporters/json_coverage.dart';
+import 'package:assay_cli/src/reporters/json_duplication.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
 
 /// [report] as the `metrics` field of the result schema holds it: the
 /// limit and the summary of each metric, and every value by file, class and
-/// function; and the line coverage where a coverage report was given, see
-/// [coverageJson].
+/// function with the code lines of each file; the line coverage where a
+/// coverage report was given, see [coverageJson]; and the duplicated code
+/// where the check `duplicated_code` is on, see [duplicationJson].
 ///
 /// A metric is named by its key, the name of the field that holds its
 /// value: `cyclomaticComplexity`, `functionLength`, `nestingDepth`,
@@ -37,6 +39,8 @@ Map<String, Object?> metricsJson(MetricReport report) => {
   ],
   'files': [for (final file in report.files) _file(file)],
   if (report.coverage case final coverage?) 'coverage': coverageJson(coverage),
+  if (report.duplication case final duplication?)
+    'duplication': duplicationJson(duplication),
 };
 
 const Map<MetricUnit, String> _unitKeys = {
@@ -61,6 +65,7 @@ Map<String, Object?> _file(FileMetrics file) => {
       if (file.limitsExcluded.contains(metric)) metric.name,
   ],
   Metric.fileLength.name: _value(file.fileLength),
+  'codeLines': file.codeLines,
   'classes': [
     for (final declaration in file.classes)
       {

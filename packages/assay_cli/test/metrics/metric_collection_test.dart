@@ -1,8 +1,11 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/duplication/clone_detection.dart';
+import 'package:assay_cli/src/duplication/reported_duplication.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/copied_code.dart';
 import '../support/fixtures.dart';
 import '../support/temporary_project.dart';
 
@@ -105,6 +108,12 @@ void main() {
         ],
       );
       expect(file.fileLength.value, 35);
+    });
+
+    test('gives a file its code lines, blank lines and comments left '
+        'out', () {
+      expect(_file(report, 'lib/measured.dart').codeLines, 25);
+      expect(_file(report, 'test/long_test.dart').codeLines, 46);
     });
 
     test('carries the limits of the configuration, none for methods per '
@@ -222,6 +231,108 @@ void main() {
     });
   });
 
+  group('the metric collection, where duplicated_code is on,', () {
+    test('holds the duplication of the files measured under lib/, found '
+        'over every file the detection reads, under the thresholds of the '
+        'configuration', () async {
+      final result = await _collect(
+        await projectWithCopies(
+          {
+            ..._twoScreens,
+            'test/home_test.dart': summaryLibrary('testedSummary'),
+            'lib/screens/generated.dart':
+                '// GENERATED CODE - DO NOT MODIFY BY HAND\n'
+                '${summaryLibrary('generatedSummary')}',
+            'lib/legacy/home.dart': summaryLibrary('legacySummary'),
+          },
+          options:
+              'assay:\n'
+              '  cross_file:\n'
+              '    duplicated_code:\n'
+              '      exclude: ["lib/legacy/**"]\n'
+              '      min_tokens: 150\n',
+        ),
+      );
+      final duplication = _duplicationOf(result);
+
+      expect(_linesOf(duplication), [
+        'lib/screens/detail.dart 29/30 1',
+        'lib/screens/home.dart 29/30 1',
+        'lib/src/order.dart 0/11 0',
+      ]);
+      expect(duplication.blocks, 1);
+      expect(
+        duplication.settings,
+        const CloneSettings(minTokens: 150, minLines: 10),
+      );
+      expect([
+        for (final file in _metricsOf(result).files) file.path,
+      ], containsAll(['lib/legacy/home.dart', 'test/home_test.dart']));
+    });
+
+    test('holds the files of the given paths alone, with the copies of '
+        'their code in the other files counted', () async {
+      final root = await projectWithCopies(_twoScreens);
+
+      final result = await _collect(
+        root,
+        paths: [p.join(root, 'lib', 'screens', 'home.dart')],
+      );
+
+      expect(_linesOf(_duplicationOf(result)), [
+        'lib/screens/home.dart 29/30 1',
+      ]);
+      expect(_duplicationOf(result).blocks, 1);
+    });
+
+    test(
+      'pairs nothing with a file measured that does not compile, and, '
+      'outside the given paths, with one that does not parse alone',
+      () async {
+        final root = await projectWithCopies({
+          'lib/screens/home.dart': summaryLibrary('homeSummary'),
+          ..._copiesThatDoNotCompile,
+        });
+
+        final whole = await _collect(root);
+        final home = await _collect(
+          root,
+          paths: [p.join(root, 'lib', 'screens', 'home.dart')],
+        );
+
+        expect(_linesOf(_duplicationOf(whole)), [
+          'lib/screens/home.dart 0/30 0',
+          'lib/src/order.dart 0/11 0',
+        ]);
+        expect(_linesOf(_duplicationOf(home)), [
+          'lib/screens/home.dart 29/30 1',
+        ]);
+        expect(
+          _duplicationOf(
+            home,
+          ).files.values.single.regions.single.places.single.path,
+          endsWith('lib/screens/mistyped.dart'),
+        );
+      },
+    );
+  });
+
+  test('the metric collection holds no duplication where duplicated_code is '
+      'switched off, and the code lines of each file all the same', () async {
+    final result = await _collect(
+      await projectWithCopies(
+        _twoScreens,
+        options: 'assay:\n  cross_file:\n    duplicated_code: false\n',
+      ),
+    );
+
+    expect(_metricsOf(result).duplication, isNull);
+    expect(
+      [for (final file in _metricsOf(result).files) file.codeLines],
+      [30, 30, 11],
+    );
+  });
+
   group('the six metrics', () {
     test('are limited each by a rule of the registry that has a limit, but '
         'methods per class, which no rule limits', () {
@@ -331,6 +442,34 @@ void main() {
     });
   });
 }
+
+/// The two copies of the function of [summaryLibrary] in two screens.
+final Map<String, String> _twoScreens = {
+  'lib/screens/home.dart': summaryLibrary('homeSummary'),
+  'lib/screens/detail.dart': summaryLibrary('detailSummary'),
+};
+
+/// A copy of the function of [summaryLibrary] in a file that does not
+/// compile by a type, and in one that does not parse.
+final Map<String, String> _copiesThatDoNotCompile = {
+  'lib/screens/mistyped.dart':
+      "${summaryLibrary('mistypedSummary')}int mistyped() => 'one';\n",
+  'lib/screens/broken.dart':
+      '${summaryLibrary('brokenSummary')}int broken() {\n  return 1\n}\n',
+};
+
+/// The duplication the metric report [result] holds.
+ReportedDuplication _duplicationOf(AssayResult result) =>
+    _metricsOf(result).duplication ??
+    (throw StateError('The metric report holds no duplication.'));
+
+/// Each file of [duplication] as its path, its duplicated lines over its
+/// code lines, and the number of its regions.
+List<String> _linesOf(ReportedDuplication duplication) => [
+  for (final MapEntry(key: path, value: file) in duplication.files.entries)
+    '$path ${file.duplicatedLines.length}/${file.codeLines} '
+        '${file.regions.length}',
+];
 
 /// The metric report of the project at [root], or of [paths] in it.
 Future<AssayResult> _collect(String root, {List<String> paths = const []}) {

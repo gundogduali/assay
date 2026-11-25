@@ -43,13 +43,14 @@ void main() {
     });
 
     test('writes every class with its kind and methods, and every file with '
-        'its length, its functions and its values over a limit', () {
+        'its length, its code lines, its functions and its values over a '
+        'limit', () {
       expect(textsOf(rowsOf(page, 'classes')), {
         0: ['Cart', 'class', '2', 'lib/cart.dart:3'],
       });
       expect(textsOf(rowsOf(page, 'files')), {
-        0: ['lib/cart.dart', '120', '2', '▲21 suppressed'],
-        1: ['test/cart_test.dart', '420no limit here', '1', '0'],
+        0: ['lib/cart.dart', '120', '100', '2', '▲21 suppressed'],
+        1: ['test/cart_test.dart', '420no limit here', '380', '1', '0'],
       });
     });
 
@@ -135,8 +136,8 @@ void main() {
         [0, 'Cart', 'class', 2],
       ]);
       expect(jsonObject(data['files'])['rows'], [
-        [0, 120, 2, 2],
-        [1, 420, 1, 0],
+        [0, 120, 100, 2, 2],
+        [1, 420, 380, 1, 0],
       ]);
     });
 
@@ -224,6 +225,7 @@ void main() {
               FileMetrics(
                 path: 'lib/a.dart',
                 fileLength: measured(900),
+                codeLines: 800,
                 classes: [classWith('A', 1, 30)],
                 functions: [
                   MeasuredDeclaration(
@@ -250,7 +252,7 @@ void main() {
         0: ['a', '99', '99', '99', '99', 'lib/a.dart:2'],
       });
       expect(textsOf(rowsOf(page, 'files')), {
-        0: ['lib/a.dart', '900', '1', '0'],
+        0: ['lib/a.dart', '900', '800', '1', '0'],
       });
       expect(page, isNot(contains('class="n over"')));
       expect(page, isNot(contains('no limit here</span></td>')));
@@ -423,6 +425,7 @@ AssayResult _resultWithNames(String name, String path) => metricResultOf(
       FileMetrics(
         path: path,
         fileLength: measured(3, max: 400),
+        codeLines: 3,
         classes: [classWith(name, 1, 1)],
         functions: [
           functionWith(name, 2, [1, 1, 0, 0]),

@@ -15,14 +15,16 @@ import '../support/violations.dart';
 
 /// The fields of result schema version 3: those of version 2, with the
 /// way in which a judgement fails by a condition of the gate among the
-/// values of `failedBecause`, and the related places of a violation. Version 2 held those of version 1, as the
-/// spec gave them, those added for a caller that composes what to say of a
-/// result of the gate by itself, and the line coverage and the new
-/// coverage-ignore comments. Each is given by its place, with its type or
-/// its allowed values. See [describedFields] for the notation; a field that
-/// only a result of the gate has is optional in it, as every other result
-/// leaves it out, and [_requiredOfAResultOfTheGate] names those that a
-/// result of the gate may not leave out.
+/// values of `failedBecause`, the related places of a violation, and the
+/// code lines and the duplicated code of the metric report. Version 2 held
+/// those of version 1, as the spec gave them, those added for a caller
+/// that composes what to say of a result of the gate by itself, and the
+/// line coverage and the new coverage-ignore comments. Each is given by its
+/// place, with its type or its allowed values. See [describedFields] for
+/// the notation; a field that only a result of the gate has is optional in
+/// it, as every other result leaves it out, and
+/// [_requiredOfAResultOfTheGate] names those that a result of the gate may
+/// not leave out.
 ///
 /// This table is frozen. A field may be added to the description of the
 /// schema, and then to this table. No entry of this table is removed or
@@ -149,6 +151,7 @@ const Map<String, String> _fieldsOfVersion3 = {
   'metrics.files[].fileLength.limit': 'integer | null >= 0',
   'metrics.files[].fileLength.overLimit': 'boolean',
   'metrics.files[].fileLength.suppressed': 'boolean',
+  'metrics.files[].codeLines': 'integer >= 0',
   'metrics.files[].classes': 'array',
   'metrics.files[].classes[].name': 'string',
   'metrics.files[].classes[].kind':
@@ -202,6 +205,19 @@ const Map<String, String> _fieldsOfVersion3 = {
   'metrics.coverage.leftOut': 'integer >= 0',
   'metrics.coverage.outsideProject': 'integer >= 0',
   'metrics.coverage.gone': 'integer >= 0',
+  'metrics.duplication': 'optional object',
+  'metrics.duplication.minTokens': 'integer >= 20',
+  'metrics.duplication.minLines': 'integer >= 1',
+  'metrics.duplication.files': 'array',
+  'metrics.duplication.files[].path': 'string',
+  'metrics.duplication.files[].codeLines': 'integer >= 0',
+  'metrics.duplication.files[].duplicatedLines': 'integer >= 0',
+  'metrics.duplication.files[].regions': 'integer >= 0',
+  'metrics.duplication.total': 'object',
+  'metrics.duplication.total.codeLines': 'integer >= 0',
+  'metrics.duplication.total.duplicatedLines': 'integer >= 0',
+  'metrics.duplication.total.percent': 'number | null >= 0 <= 100',
+  'metrics.duplication.blocks': 'integer >= 0',
 };
 
 /// The fields that a result of the gate may not leave out: every field
@@ -405,6 +421,9 @@ void main() {
       'a result of the metric report with coverage': metricReportResult(
         coverage: cartCoverage(),
       ),
+      'a result of the metric report with duplicated code': metricReportResult(
+        duplication: cartDuplication(),
+      ),
       'a result of a project that passes': const ResultParts(
         preset: 'strict',
         files: [ResultFile(path: 'lib/a.dart', status: FileStatus.judged)],
@@ -424,7 +443,10 @@ void main() {
         resultWithEverything(),
         resultAgainstBaseline(),
         resultWithRelatedPlaces(),
-        metricReportResult(coverage: cartCoverage()),
+        metricReportResult(
+          coverage: cartCoverage(),
+          duplication: cartDuplication(),
+        ),
       ]) {
         expect(
           _placesIn(_written(result)).toSet().difference(described),
@@ -458,9 +480,14 @@ void main() {
     });
 
     test('holds every field of the metric report of schema version 3 in a '
-        'result of the metric report with coverage', () {
+        'result of the metric report with coverage and duplicated code', () {
       final written = _placesIn(
-        _written(metricReportResult(coverage: cartCoverage())),
+        _written(
+          metricReportResult(
+            coverage: cartCoverage(),
+            duplication: cartDuplication(),
+          ),
+        ),
       ).toSet();
       final owed = {
         for (final field in _fieldsOfVersion3.keys)
@@ -469,6 +496,7 @@ void main() {
 
       expect(owed, contains('metrics.files[].functions[].nestingDepth.limit'));
       expect(owed, contains('metrics.coverage.total.percent'));
+      expect(owed, contains('metrics.duplication.files[].regions'));
       expect(owed.difference(written), isEmpty);
     });
 

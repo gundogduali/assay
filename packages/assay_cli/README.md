@@ -115,7 +115,7 @@ option and the directory `packages/assay_cli` of the checkout.
 | `init` | Adopts a preset (`--preset`). |
 | `baseline status`, `baseline update` | Show and maintain the record of the violations a project already had; `baseline update --add` records every violation that is not in it. |
 | `config` | Prints the configuration in effect; `--verbose` says where each value came from. |
-| `metrics [paths…]` | The metric report; `--coverage <lcov file>` adds the line coverage that a test run wrote. |
+| `metrics [paths…]` | The metric report, with the code lines of each file and the duplicated code under `lib/`; `--coverage <lcov file>` adds the line coverage that a test run wrote. |
 | `fix [paths…]` | Applies every available fix; `--dry-run` prints the edits. |
 | `cross-file [checks…]` | The checks across files (`unused_code`, `unused_files`, `unused_l10n`, `unnecessary_nullable`, `duplicated_code`): advisory, it exits with 0 whatever it finds. |
 | `assets [checks…]` | The checks of the declared assets: advisory, it exits with 0 whatever it finds. |

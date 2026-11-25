@@ -26,9 +26,12 @@ import 'package:crypto/crypto.dart';
 /// the files, each the worst first, with every value and a mark on each
 /// value over its limit; the files that were not measured; and how each
 /// metric is counted. Under a configuration error nothing was measured, and
-/// the page says so in the place of the summary and the tables. Where
-/// `metrics` was given a coverage report, the summary ends with the line
-/// coverage, and the table of the files has a column of it.
+/// the page says so in the place of the summary and the tables. The table
+/// of the files has the code lines of each. Where `metrics` was given a
+/// coverage report, the summary ends with the line coverage, and the table
+/// of the files has a column of it; where the check `duplicated_code` is
+/// on, the summary ends with the duplicated code, and the table of the
+/// files has a column of the duplicated lines of each.
 ///
 /// The values stand twice in the page, apart from each other: as the
 /// markup of the tables, which a reader sees with scripts switched off as
@@ -111,7 +114,10 @@ final class HtmlReporter implements Reporter {
       _legendOf(withCoverage: withCoverage),
       for (final table in tables) table.markup,
       ?notMeasured,
-      footSection(withCoverage: withCoverage),
+      footSection(
+        withCoverage: withCoverage,
+        withDuplication: metrics.duplication != null,
+      ),
     ];
   }
 

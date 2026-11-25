@@ -79,6 +79,10 @@ Line coverage                            [40.0% * 3 files]
     40.0%  2/5  lib/feature/half.dart
     80.0%  4/5  lib/listed.dart
 
+Duplication                              [0.0% * 3 files]
+  0 of 21 code lines are duplicated, in 0 regions
+  0 blocks of at least 100 tokens and 10 lines, sought across lib/
+
 4 files measured * 0 values over their limit
 '''),
       );
