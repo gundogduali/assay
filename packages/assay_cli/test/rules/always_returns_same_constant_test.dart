@@ -82,6 +82,7 @@ final class Flags {
 
   double get ratio {
     if (on) return 0.5;
+    if (on == false) return 0.5;
     return 0.5;
   }
 }
@@ -130,9 +131,15 @@ int mixed(bool whole) {
     });
 
     test('null, which always_returns_null judges, an override, a body that '
-        'can end without a value, and an if/else whose two branches are '
-        'the same code, which no_equal_branches reports', () async {
+        'can end without a value, an if/else whose two branches are the '
+        'same code and an if whose branch is the return after it, which '
+        'no_equal_branches reports', () async {
       await expectReported('''
+bool shown(String name) {
+  if (name.isEmpty) return true;
+  return true;
+}
+
 String? pick(bool first) {
   if (first) return null;
   return null;

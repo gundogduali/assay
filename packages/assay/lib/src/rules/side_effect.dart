@@ -20,6 +20,17 @@ enum SideEffect {
         'a field and read the field here.',
   ),
 
+  /// A stream is made anew for a builder of streams.
+  streamMade(
+    message:
+        'This makes a new stream each time the widget is built, so the '
+        "'StreamBuilder' drops its subscription and listens anew at every "
+        'rebuild, and loses what it showed.',
+    howToFix:
+        "Make the stream once, in 'initState' or in a field of a State, and "
+        'pass the field here.',
+  ),
+
   /// `setState` is called.
   setStateCalled(
     message:

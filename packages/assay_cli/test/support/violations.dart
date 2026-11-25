@@ -119,9 +119,8 @@ ResultViolation violationIn(
 /// An advisory violation in [file].
 ResultViolation advisoryIn(
   String file, {
-  int line = 40,
   Reported of = const Reported.advisory(),
-}) => violationIn(file, line: line, column: 1, of: of);
+}) => violationIn(file, line: 40, column: 1, of: of);
 
 /// A result of a cross-file check in [file].
 ResultViolation crossFileIn(

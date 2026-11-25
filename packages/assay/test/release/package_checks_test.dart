@@ -4,16 +4,19 @@ import 'package:test/test.dart';
 // what they are built of is reached by its path.
 import '../../../../tool/release/package_checks.dart';
 
-/// The pubspecs of three packages that are right, at [version].
-Map<String, Map<Object?, Object?>> _pubspecs([String version = '1.2.0']) => {
-  'assay': {'name': 'assay', 'version': version},
+/// The version of the packages of [_pubspecs].
+const _version = '1.2.0';
+
+/// The pubspecs of three packages that are right, at [_version].
+Map<String, Map<Object?, Object?>> _pubspecs() => {
+  'assay': {'name': 'assay', 'version': _version},
   'assay_cli': {
     'name': 'assay_cli',
-    'version': version,
-    'dependencies': {'assay': version, 'args': '^2.6.0'},
+    'version': _version,
+    'dependencies': {'assay': _version, 'args': '^2.6.0'},
     'executables': {'assay': null},
   },
-  'assay_lints': {'name': 'assay_lints', 'version': version},
+  'assay_lints': {'name': 'assay_lints', 'version': _version},
 };
 
 /// A preset that names the plugin at [version].

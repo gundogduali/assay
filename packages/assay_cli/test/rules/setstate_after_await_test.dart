@@ -163,6 +163,26 @@ void main() {
       );
     });
 
+    test('a setState after an await whose callback tests mounted inside: '
+        'the test runs only once setState is called, which has thrown by '
+        'then', () async {
+      expect(
+        await violationsIn('''
+  Future<void> refresh() async {
+    final value = await load();
+    setState(() {
+      if (mounted) print(value);
+    });
+    setState(() {
+      if (!mounted) return;
+      print(value);
+    });
+  }
+'''),
+        [reportedAt(3, 5), reportedAt(6, 5)],
+      );
+    });
+
     test('a setState in the catch clause and in the finally block of a try '
         'statement whose body awaits', () async {
       expect(

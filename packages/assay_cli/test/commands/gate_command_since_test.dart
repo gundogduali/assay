@@ -32,10 +32,8 @@ const _dynamicOff = '${adoptsCore}assay:\n  rules:\n    avoid_dynamic: false\n';
 /// A project in a throwaway repository that ignores what the Dart tools
 /// keep, all of it committed: a blocking violation of a rule of assay in
 /// `lib/untouched.dart` and none in `lib/changing.dart` and
-/// `lib/clean.dart`, with [files] added or in place of those.
-Future<ThrowawayRepository> _repository([
-  Map<String, String> files = const {},
-]) async {
+/// `lib/clean.dart`.
+Future<ThrowawayRepository> _repository() async {
   final root = await temporaryProject({
     ...publishablePackage,
     '.gitignore': '.dart_tool/\n',
@@ -43,7 +41,6 @@ Future<ThrowawayRepository> _repository([
     'lib/changing.dart': assertionFixed,
     'lib/untouched.dart': assertion,
     'lib/clean.dart': 'int one() => 1;\n',
-    ...files,
   });
   return ThrowawayRepository.at(root)..commit();
 }

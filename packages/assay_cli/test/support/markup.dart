@@ -138,11 +138,11 @@ Map<int, List<String>> textsOf(Map<int, List<String>> rows) => {
     key: [for (final cell in value) textOf(cell)],
 };
 
-/// The text of the element with the id [id] in [page], up to its end tag
-/// [end].
-String elementText(String page, String id, {String end = '</script>'}) {
+/// The text of the element with the id [id] in [page], up to its end tag,
+/// that of a script.
+String elementText(String page, String id) {
   final start = page.indexOf('>', page.indexOf('id="$id"')) + 1;
-  return page.substring(start, page.indexOf(end, start));
+  return page.substring(start, page.indexOf('</script>', start));
 }
 
 /// The data of the page, as its script reads it.

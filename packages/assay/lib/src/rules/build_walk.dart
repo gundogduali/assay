@@ -169,6 +169,8 @@ final class BuildWalk extends RecursiveAstVisitor<void> {
     } else if (createsRunningFuture(node)) {
       _note(node, node.constructorName, SideEffect.futureStarted);
     }
+    final stream = streamMadeFor(node);
+    if (stream != null) _found[stream] = SideEffect.streamMade;
     super.visitInstanceCreationExpression(node);
   }
 

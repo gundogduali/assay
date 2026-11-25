@@ -53,11 +53,11 @@ Project memoryProjectOfRecordedFixture() {
   });
 }
 
-/// The standard output of the command for [recorded], a report in which
-/// `{root}` stands for the project root: one line, as the command writes
-/// it, with every file below [root].
-String reportIn(String root, [String recorded = recordedReport]) {
-  final report = recorded.replaceAllMapped(
+/// The standard output of the command for [recordedReport], a report in
+/// which `{root}` stands for the project root: one line, as the command
+/// writes it, with every file below [root].
+String reportIn(String root) {
+  final report = recordedReport.replaceAllMapped(
     RegExp(r'"\{root\}/([^"]*)"'),
     (match) => jsonEncode(p.joinAll([root, ...p.posix.split(match[1] ?? '')])),
   );

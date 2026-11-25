@@ -26,7 +26,7 @@ const _assetChecks = [
 
 /// An application in no repository with a blocking violation of a rule of
 /// assay in `lib/violating.dart`, which its entry point imports and calls
-/// with a value that may be null, so that the cross-file checks find
+/// with a value that may be null, and not the literal null, so that the cross-file checks find
 /// nothing, and assets that give a result of each asset check: a JSON file
 /// that no Dart source names, an image over the limit of its resolution,
 /// and an image without its 3.0x variant in a directory that uses
@@ -45,7 +45,7 @@ Future<String> _project() => temporaryProject({
       "import 'violating.dart';\n"
       '\n'
       "void main() => print(['assets/big.png', 'assets/icon.png', "
-      'lengthOf(null)]);\n',
+      'lengthOf(<String?>[null].first)]);\n',
   'assets/old.json': '{}',
   'assets/big.png': 'x' * 500001,
   'assets/icon.png': 'x',
@@ -110,7 +110,8 @@ void main() {
     File(p.join(root, 'lib', 'main.dart')).writeAsStringSync(
       "import 'violating.dart';\n"
       '\n'
-      "void main() => print(['assets/big.png', lengthOf(null)]);\n",
+      'void main() =>\n'
+      "    print(['assets/big.png', lengthOf(<String?>[null].first)]);\n",
     );
     touched(root, 'assets/added.png');
     touched(root, 'lib/main.dart');

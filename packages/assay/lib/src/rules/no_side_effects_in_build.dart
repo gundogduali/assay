@@ -12,7 +12,8 @@ import 'package:assay/src/rules/flutter_types.dart';
 import 'package:assay/src/rules/side_effect.dart';
 
 /// Reports each side effect that runs while a widget is built: a controller
-/// that is created, a future that is started and a `setState` call.
+/// that is created, a future that is started, a stream that is made for a
+/// `StreamBuilder` and a `setState` call.
 ///
 /// A widget is built by its `build` method: the method named `build` of a
 /// class that extends Flutter's `Widget` or `State`, which returns a widget.
@@ -39,13 +40,20 @@ import 'package:assay/src/rules/side_effect.dart';
 /// starts none, and neither does a call whose declaration returns a type
 /// parameter.
 ///
+/// A stream is made for a `StreamBuilder`, Flutter's or a widget that
+/// extends it, when its `stream` argument is a call or a creation that is
+/// not constant and gives a `Stream`: the builder then drops its
+/// subscription and listens to the new stream at each build. A stream read
+/// from a variable, a field or a getter can be the same each time and is
+/// not reported, nor a call whose declaration returns a type parameter.
+///
 /// A `setState` call is one of the `setState` of Flutter's `State` on the
 /// state itself.
 ///
-/// A controller or a future is not reported when a condition decides on it
-/// and nothing where it stands uses it: it is assigned to a field or to a
-/// top-level variable, or it is a future that nothing takes, and it stands
-/// under a condition. The condition is not read; it is taken to let the code
+/// A controller or a future, but not a stream given to a builder, is not
+/// reported when a condition decides on it and nothing where it stands uses
+/// it: it is assigned to a field or to a top-level variable, or it is a
+/// future that nothing takes, and it stands under a condition. The condition is not read; it is taken to let the code
 /// run once, or when something has changed. Under a condition is what
 /// stands inside an `if`, a conditional expression or a `switch`, or after an
 /// `if` statement that can leave its function, and what a method does that is
@@ -74,8 +82,8 @@ final class NoSideEffectsInBuild extends Rule {
   @override
   String get message =>
       'This runs each time the widget is built, and a widget is built again '
-      'and again: building must not create a controller, start a future or '
-      "call 'setState'.";
+      'and again: building must not create a controller, start a future, '
+      "make a stream for a 'StreamBuilder' or call 'setState'.";
 
   @override
   String get howToFix =>

@@ -5,6 +5,7 @@ import 'package:assay_cli/src/cross_file/declaration_fact.dart';
 import 'package:assay_cli/src/cross_file/element_keys.dart';
 import 'package:assay_cli/src/cross_file/localization_facts.dart';
 import 'package:assay_cli/src/cross_file/localization_notes.dart';
+import 'package:assay_cli/src/cross_file/nullable_returns.dart';
 import 'package:meta/meta.dart';
 
 /// What the cross-file pass keeps of the code of one Dart file: what it
@@ -62,7 +63,9 @@ final class CodeFacts {
                   ?keyOf(element)?.key,
             },
       holdsEntryPointAnnotation: walk.holdsEntryPointAnnotation,
-      calls: walk.calls.facts,
+      calls: isMarkedGenerated(resolved.unit)
+          ? walk.calls.facts.withoutDeclarations
+          : walk.calls.facts,
       localization: walk.localization.facts,
     );
   }
@@ -102,7 +105,10 @@ final class CodeFacts {
   /// for the Dart VM, `@pragma('vm:entry-point')`.
   final bool holdsEntryPointAnnotation;
 
-  /// The parameters the file declares nullable, and what its calls pass.
+  /// The parameters the file declares nullable or optional, its return
+  /// types that give no null, and what its calls pass. A file that says it
+  /// was generated declares none of the first two: what a generator
+  /// writes is not the project's to change.
   final CallFacts calls;
 
   /// The localization classes, strings and setups of easy_localization

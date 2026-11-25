@@ -26,11 +26,22 @@ void main() {
         '''
 bool isValid(int value) {
   if (value > 0) return true;
+  if (value < -9) return true;
   return true;
 }
 ''',
         ['isValid'],
       );
+    });
+
+    test('nothing for one if whose branch is the return after it, which '
+        'no_equal_branches reports', () async {
+      await expectViolations('''
+bool isValid(int value) {
+  if (value > 0) return true;
+  return true;
+}
+''', []);
     });
 
     test('nothing for a body with another statement', () async {

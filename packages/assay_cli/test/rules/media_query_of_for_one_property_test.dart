@@ -35,7 +35,7 @@ void main() {
       expect(rule.tier, Tier.advisory);
       expect(rule.scope, RuleScope.flutter);
       expect(rule.lowestPreset, Preset.recommended);
-      expect(rule.fix, isNotNull);
+      expect(rule.fix.description, 'Call the method of the property');
       expect(rule.parameterSchema.own, isEmpty);
     });
 

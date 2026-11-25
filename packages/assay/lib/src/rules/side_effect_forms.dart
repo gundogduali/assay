@@ -1,8 +1,10 @@
-/// The forms in which code creates a controller or starts a future: what
-/// the walk of a build recognises as one of the two.
+/// The forms in which code creates a controller, starts a future or gives
+/// a builder of streams a stream anew: what the walk of a build recognises
+/// as one of the three.
 library;
 
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/syntactic_entity.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
@@ -111,6 +113,63 @@ bool createsController(InstanceCreationExpression node) {
         (supertype) => _isStreamController(supertype.element),
       );
 }
+
+/// The name of what makes the stream that the creation [node] of Flutter's
+/// `StreamBuilder`, or of a widget that extends it, is given as its
+/// `stream`, where that stream is made anew each time the creation runs: a
+/// call, or a creation that is not constant, that gives a `Stream`. `null`
+/// where [node] is no such creation, or its `stream` is a value read from a
+/// variable, a field or a getter, which can be the same stream each time.
+///
+/// A call whose declaration returns a type parameter is not taken to make
+/// a stream, also where it gives one.
+SyntacticEntity? streamMadeFor(InstanceCreationExpression node) {
+  final type = node.staticType;
+  if (type is! InterfaceType ||
+      !isOrExtendsFlutterClass(type.element, _streamBuilder)) {
+    return null;
+  }
+  for (final argument in node.argumentList.arguments) {
+    if (argument case NamedArgument(
+      name: Token(lexeme: _stream),
+      :final argumentExpression,
+    )) {
+      return _makerOfStream(argumentExpression.unParenthesized);
+    }
+  }
+  return null;
+}
+
+/// The name of what [value] calls or creates, where it makes a stream.
+SyntacticEntity? _makerOfStream(Expression value) {
+  if (!_isOrImplementsStream(value.staticType)) return null;
+  return switch (value) {
+    MethodInvocation(:final methodName)
+        when methodName.element is! PropertyAccessorElement &&
+            !_returnsTypeParameter(methodName.element) =>
+      methodName,
+    FunctionExpressionInvocation(:final function)
+        when !_returnsTypeParameter(value.element) =>
+      function,
+    InstanceCreationExpression(:final constructorName, isConst: false) =>
+      constructorName,
+    _ => null,
+  };
+}
+
+bool _returnsTypeParameter(Element? element) =>
+    element is ExecutableElement && element.returnType is TypeParameterType;
+
+/// Whether [type] is the stream of `dart:async` or a subtype of it.
+bool _isOrImplementsStream(DartType? type) =>
+    type is InterfaceType &&
+    (type.isDartAsyncStream ||
+        type.element.allSupertypes.any(
+          (supertype) => supertype.isDartAsyncStream,
+        ));
+
+const _streamBuilder = 'StreamBuilder';
+const _stream = 'stream';
 
 bool _isStreamController(InterfaceElement element) =>
     element.name == 'StreamController' && element.library.isDartAsync;

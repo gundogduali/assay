@@ -98,7 +98,7 @@ final class _StateClassVisitor extends RecursiveAstVisitor<void> {
 
 /// The field that [element], the first name of a chain, reads: itself, or
 /// the field of its getter.
-Element? _fieldNamedBy(Element element) => switch (element.baseElement) {
+Element _fieldNamedBy(Element element) => switch (element.baseElement) {
   PropertyAccessorElement(:final FieldElement variable) => variable,
   final other => other,
 };

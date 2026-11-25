@@ -1,5 +1,5 @@
 import 'package:analyzer/dart/ast/ast.dart';
-import 'package:analyzer/dart/ast/token.dart';
+import 'package:analyzer/dart/ast/syntactic_entity.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/dart/element/type_system.dart';
@@ -9,6 +9,7 @@ import 'package:assay_cli/src/cross_file/call_facts.dart';
 import 'package:assay_cli/src/cross_file/declaration_fact.dart';
 import 'package:assay_cli/src/cross_file/declaration_syntax.dart';
 import 'package:assay_cli/src/cross_file/element_keys.dart';
+import 'package:assay_cli/src/cross_file/nullable_returns.dart';
 
 /// The key of the parameter of the function known by [function] at
 /// [position] among its parameters, or named [name] when it is named.
@@ -16,8 +17,8 @@ String parameterKeyOf(String function, {int? position, String? name}) =>
     name == null ? '$function(${position ?? ''})' : '$function({$name})';
 
 /// One value that a call passes: the key of the parameter it is passed to,
-/// and its static type.
-typedef _Given = ({String parameter, DartType? type});
+/// its static type, and whether it is the literal `null`.
+typedef _Given = ({String parameter, DartType? type, bool isNull});
 
 /// What the one walk over a file notes of its calls (see [CallFacts]), as
 /// the walk that collects the file's code facts hands it each declaration
@@ -33,7 +34,10 @@ final class CallNotes {
   final _called = <String>{};
   final _callersUnseen = <String>{};
   final _givenMaybeNull = <String>{};
+  final _givenNull = <String>{};
+  final _givenOtherThanNull = <String>{};
   final _leftOut = <String>{};
+  final _returns = <ReturnFact>[];
 
   /// What the notes hold.
   CallFacts get facts => CallFacts(
@@ -41,20 +45,28 @@ final class CallNotes {
     called: _called,
     callersUnseen: _callersUnseen,
     givenMaybeNull: _givenMaybeNull,
+    givenNull: _givenNull,
+    givenOtherThanNull: _givenOtherThanNull,
     leftOut: _leftOut,
+    returns: List.unmodifiable(_returns),
   );
 
-  /// Notes the parameters declared nullable of [node], which [function]
-  /// is, when it is a function, a method or a constructor whose calls can
-  /// be counted; and, for a constructor, the constructor it calls in place
-  /// of the code that calls it.
+  /// Notes the parameters declared nullable or optional of [node], which
+  /// [function] is, when it is a function, a method or a constructor whose
+  /// calls can be counted, and its return type when it is written nullable
+  /// and gives no null; and, for a constructor, the constructor it calls in
+  /// place of the code that calls it.
   void declare(Declaration node, DeclarationFact function) {
     if (node is ConstructorDeclaration) _noteConstructor(node);
     final parameters = _countableParametersOf(node);
     if (parameters == null) return;
     for (final (index, parameter) in parameters.parameters.indexed) {
-      final fact = _nullableParameterOf(parameter, index, function);
+      final fact = _parameterFactOf(parameter, index, function);
       if (fact != null) _parameters.add(fact);
+    }
+    final returnType = nonNullReturnTypeOf(node, _typeSystem);
+    if (returnType != null) {
+      _returns.add(ReturnFact(function: function, range: _rangeOf(returnType)));
     }
   }
 
@@ -109,9 +121,10 @@ final class CallNotes {
     }
     if (!within.contains(key)) _called.add(key);
     final passed = <String>{};
-    for (final (:parameter, :type) in given) {
+    for (final (:parameter, :type, :isNull) in given) {
       passed.add(parameter);
       if (!_cannotBeNull(type)) _givenMaybeNull.add(parameter);
+      (isNull ? _givenNull : _givenOtherThanNull).add(parameter);
     }
     for (final (position, parameter)
         in callee.baseElement.formalParameters.indexed) {
@@ -155,14 +168,19 @@ final class CallNotes {
           NamedArgument(:final name, :final argumentExpression) => (
             parameter: parameterKeyOf(key, name: name.lexeme),
             type: argumentExpression.staticType,
+            isNull: _isNullLiteral(argumentExpression),
           ),
           _ => (
             parameter: parameterKeyOf(key, position: position++),
             type: argument.argumentExpression.staticType,
+            isNull: _isNullLiteral(argument.argumentExpression),
           ),
         },
     ];
   }
+
+  static bool _isNullLiteral(Expression expression) =>
+      expression.unParenthesized is NullLiteral;
 
   /// What the super parameters of [constructor] pass to [superConstructor],
   /// known by [key]: each the value of its own type.
@@ -181,17 +199,23 @@ final class CallNotes {
             ? parameterKeyOf(key, name: target.name)
             : parameterKeyOf(key, position: targets.indexOf(target)),
         type: parameter.type,
+        isNull: false,
       );
     }
   }
 
-  ParameterFact? _nullableParameterOf(
+  /// The fact of [parameter], at [position] among the parameters of
+  /// [function], where it is written nullable or is optional.
+  ParameterFact? _parameterFactOf(
     FormalParameter parameter,
     int position,
     DeclarationFact function,
   ) {
     final name = parameter.name;
-    if (name == null || !_isWrittenNullable(parameter)) return null;
+    final isWrittenNullable = _isWrittenNullable(parameter);
+    if (name == null || !(isWrittenNullable || parameter.isOptional)) {
+      return null;
+    }
     final defaultValue = parameter.defaultClause?.value;
     return ParameterFact(
       key: parameter.isNamed
@@ -200,14 +224,17 @@ final class CallNotes {
       name: name.lexeme,
       function: function,
       range: _rangeOf(name),
+      isWrittenNullable: isWrittenNullable,
       isOptional: parameter.isOptional,
       hasDefaultThatIsNotNull:
           defaultValue != null && _cannotBeNull(defaultValue.staticType),
+      hasDefault: defaultValue != null,
+      isLeftOutByConvention: isLeftOutByConvention(parameter),
       isKeptAlive: parameter.metadata.any(keepsAlive),
     );
   }
 
-  ViolationRange _rangeOf(Token name) {
+  ViolationRange _rangeOf(SyntacticEntity name) {
     final start = _lineInfo.getLocation(name.offset);
     final end = _lineInfo.getLocation(name.end);
     return ViolationRange(

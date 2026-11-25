@@ -308,14 +308,14 @@ void check(Cart cart) {
       expect(violations, isEmpty);
     });
 
-    test('an expression that is always true in another way', () async {
+    test('an expression that is always true in another way, but for an '
+        'assert of literals only', () async {
       final violations = await violationsIn('''
 void check(int sum) {
   expect(1 + 1, 2);
   expect(!false, isTrue);
   expect(sum != sum, isFalse);
   expect(sum >= sum, isTrue);
-  assert(!false);
   assert(sum <= sum);
 }
 ''');

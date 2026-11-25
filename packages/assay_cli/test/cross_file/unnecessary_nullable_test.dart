@@ -348,16 +348,20 @@ Future<Map<String, Object?>> _crossFile(Map<String, String> files) async {
   return jsonObject(jsonDecode('$out'));
 }
 
-/// What `unnecessary_nullable` reports in [result], each as the parameter
-/// and the function that its message names.
+/// What `unnecessary_nullable` reports in [result] of a parameter to which
+/// every call passes a value that cannot be null, each as the parameter and
+/// the function that its message names. The results of its other cases are
+/// left out: `unnecessary_nullable_cases_test.dart` tests them.
 Set<String> _reportedIn(Map<String, Object?> result) => {
   for (final violation in jsonObjects(result['violations']))
     if (violation['rule'] == 'unnecessary_nullable')
-      jsonText(violation['message'])
-          .replaceFirst('The parameter ', '')
-          .replaceFirst(
-            ' is nullable, but every call in the project passes it a value '
-                'that cannot be null.',
-            '',
-          ),
+      if (jsonText(violation['message']) case final message
+          when message.endsWith(_firstCase))
+        message.replaceFirst('The parameter ', '').replaceFirst(_firstCase, ''),
 };
+
+/// How the message of a parameter to which every call passes a value that
+/// cannot be null ends.
+const _firstCase =
+    ' is nullable, but every call in the project passes it a value that '
+    'cannot be null.';

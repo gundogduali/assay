@@ -278,8 +278,11 @@ void check(Cart cart) {
 ''', const []);
     });
 
-    test('an expression that is always true in another way', () async {
-      await expectViolations('''
+    test('an expression that is always true in another way, but for an '
+        'assert of literals only, which has a message of its own', () async {
+      await inAnalyzerHost(rule, (host) async {
+        await host.assertViolations(
+          '''
 void check(int sum) {
   expect(1 + 1, 2);
   expect(!false, isTrue);
@@ -288,7 +291,21 @@ void check(int sum) {
   assert(!false);
   assert(sum <= sum);
 }
-''', const []);
+$testApi''',
+          [
+            const ViolationRange(
+              startLine: 6,
+              startColumn: 3,
+              endLine: 6,
+              endColumn: 17,
+            ),
+          ],
+        );
+        expect(
+          host.violationsAmong(host.result.diagnostics).single.message,
+          NoTrivialAssertion.literalConditionMessage,
+        );
+      });
     });
 
     test('a call of another name, and a method named expect on an '

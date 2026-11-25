@@ -4,29 +4,18 @@ library;
 
 import 'package:assay/assay.dart';
 
-/// The range of the [occurrence]th appearance, counted from zero, of
-/// [text] in [source]. Lines and columns are one-based, and the end is the
-/// position directly after the last character, as a violation has them.
+/// The range of the first appearance of [text] in [source]. Lines and
+/// columns are one-based, and the end is the position directly after the
+/// last character, as a violation has them.
 ///
 /// Where [inside] is given, the range is that of the first appearance of
-/// [text] within the [occurrence]th appearance of [inside].
+/// [text] within the first appearance of [inside].
 ///
-/// Throws a [StateError] when [source] holds what is looked for fewer
-/// times.
-ViolationRange rangeOfText(
-  String source,
-  String text, {
-  int occurrence = 0,
-  String? inside,
-}) {
+/// Throws a [StateError] when [source] does not hold what is looked for.
+ViolationRange rangeOfText(String source, String text, {String? inside}) {
   final around = inside ?? text;
-  var offset = -1;
-  for (var seen = 0; seen <= occurrence; seen++) {
-    offset = source.indexOf(around, offset + 1);
-    if (offset < 0) {
-      throw StateError('"$around" appears fewer than ${occurrence + 1} times');
-    }
-  }
+  var offset = source.indexOf(around);
+  if (offset < 0) throw StateError('"$around" does not appear');
   if (inside != null) {
     final within = inside.indexOf(text);
     if (within < 0) throw StateError('"$text" is not in "$inside"');

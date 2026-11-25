@@ -2,11 +2,13 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/syntactic_entity.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/dart/element/type_system.dart';
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
+import 'package:assay/src/rules/literal_folding.dart';
 
 /// Reports each assertion that is always true, whatever the code under test
 /// does.
@@ -25,6 +27,13 @@ import 'package:assay/src/rule_core/violation.dart';
 ///
 /// An `assert` is always true when its condition always holds: it is the
 /// literal `true`, or `==` between two same plain operands.
+///
+/// Two more shapes are always true, each with a message of its own. A call
+/// of `expect` whose matcher is `isNotNull` and whose value has a type that
+/// cannot hold null: `expect(cart.total, isNotNull)` for an `int`. And an
+/// `assert` whose condition is made of literals only and folds to `true`,
+/// see [foldsToTrue]: `assert(2 > 1)`. An `assert(false)`, which marks a
+/// place that must not be reached, never holds and is not reported.
 ///
 /// A plain operand is a literal (a number, a string without interpolation,
 /// `true`, `false`, `null`) or a chain of names (`total`, `cart.total`,
@@ -58,36 +67,102 @@ final class NoTrivialAssertion extends Rule {
       'Compare a value that the code under test produced with the value you '
       'expect; delete an assertion that has nothing to check.';
 
+  /// The message of a violation at an `expect` of `isNotNull` on a value
+  /// whose type cannot hold null.
+  static const notNullableMessage =
+      'This assertion is always true: the type of the value cannot hold '
+      "null, so 'isNotNull' never fails.";
+
+  /// How to fix a violation at an `expect` of `isNotNull` on a value whose
+  /// type cannot hold null.
+  static const notNullableHowToFix =
+      'Assert on what the value holds; delete the assertion where only '
+      'making the value is under test.';
+
+  /// The message of a violation at an `assert` of literals only.
+  static const literalConditionMessage =
+      'This assertion is always true: its condition is made of literals '
+      'only, so it holds whatever the code does.';
+
+  /// How to fix a violation at an `assert` of literals only.
+  static const literalConditionHowToFix =
+      'Assert a condition on the values the code works with, or delete the '
+      'assertion.';
+
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final places = <_Place>[];
-    unit.unit.accept(_TrivialAssertionCollector(places));
+    unit.unit.accept(_TrivialAssertionCollector(places, unit.typeSystem));
     return [
       for (final place in places)
-        violationBetween(unit, place.first, place.last),
+        _withText(violationBetween(unit, place.first, place.last), place.kind),
     ];
+  }
+
+  /// [general] with the message and the how-to-fix text of [kind].
+  static Violation _withText(Violation general, _Kind kind) {
+    final (message, howToFix) = switch (kind) {
+      _Kind.general => (general.message, general.howToFix),
+      _Kind.notNullable => (notNullableMessage, notNullableHowToFix),
+      _Kind.literalCondition => (
+        literalConditionMessage,
+        literalConditionHowToFix,
+      ),
+    };
+    return Violation(
+      rule: general.rule,
+      file: general.file,
+      range: general.range,
+      message: message,
+      howToFix: howToFix,
+    );
   }
 }
 
-/// The stretch of source one violation covers: from the start of `first` to
-/// the end of `last`.
-typedef _Place = ({SyntacticEntity first, SyntacticEntity last});
+/// Which text a violation has.
+enum _Kind { general, notNullable, literalCondition }
+
+/// The stretch of source one violation covers, from the start of `first` to
+/// the end of `last`, and which text it has.
+typedef _Place = ({SyntacticEntity first, SyntacticEntity last, _Kind kind});
 
 /// Collects the place of every assertion that is always true, in source
 /// order.
 final class _TrivialAssertionCollector extends RecursiveAstVisitor<void> {
-  _TrivialAssertionCollector(this._places);
+  _TrivialAssertionCollector(this._places, this._typeSystem);
 
   final List<_Place> _places;
+  final TypeSystem _typeSystem;
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
     if (node.realTarget == null &&
-        _expectFunctions.contains(node.methodName.name) &&
-        _isAlwaysTrue(node.argumentList)) {
-      _places.add((first: node, last: node));
+        _expectFunctions.contains(node.methodName.name)) {
+      if (_isAlwaysTrue(node.argumentList)) {
+        _places.add((first: node, last: node, kind: _Kind.general));
+      } else if (_checksNotNullOnNonNullable(node.argumentList)) {
+        _places.add((first: node, last: node, kind: _Kind.notNullable));
+      }
     }
     super.visitMethodInvocation(node);
+  }
+
+  /// Whether a call of `expect` with [arguments] checks with `isNotNull` a
+  /// value whose type cannot hold null.
+  bool _checksNotNullOnNonNullable(ArgumentList arguments) {
+    final positional = [
+      for (final argument in arguments.arguments)
+        if (argument is! NamedArgument)
+          argument.argumentExpression.unParenthesized,
+    ];
+    if (positional case [
+      final actual,
+      SimpleIdentifier(:final name),
+    ] when name == _isNotNull) {
+      final type = actual.staticType;
+      return type != null && _typeSystem.isNonNullable(type);
+    }
+    return false;
   }
 
   @override
@@ -103,8 +178,18 @@ final class _TrivialAssertionCollector extends RecursiveAstVisitor<void> {
   }
 
   void _judgeAssert(Assertion node) {
-    if (_alwaysHolds(node.condition.unParenthesized)) {
-      _places.add((first: node.assertKeyword, last: node.rightParenthesis));
+    final condition = node.condition.unParenthesized;
+    final kind = _alwaysHolds(condition)
+        ? _Kind.general
+        : foldsToTrue(condition)
+        ? _Kind.literalCondition
+        : null;
+    if (kind != null) {
+      _places.add((
+        first: node.assertKeyword,
+        last: node.rightParenthesis,
+        kind: kind,
+      ));
     }
   }
 

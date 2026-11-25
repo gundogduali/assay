@@ -39,12 +39,10 @@ final BaselineEntry _ofAdvisoryLint = entryFor(
 );
 
 /// A baseline project with the two files the SDK lints are reported in.
-Future<String> _project([Map<String, String> files = const {}]) =>
-    baselineProject({
-      'lib/saving.dart': _unawaited,
-      'lib/greeting.dart': _doubleQuotes,
-      ...files,
-    });
+Future<String> _project() => baselineProject({
+  'lib/saving.dart': _unawaited,
+  'lib/greeting.dart': _doubleQuotes,
+});
 
 /// A standard analysis command that reports, in [project], a blocking SDK
 /// lint in `lib/saving.dart` when [blocking], an advisory one in

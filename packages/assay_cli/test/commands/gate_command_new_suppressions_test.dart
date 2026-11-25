@@ -43,8 +43,8 @@ Map<String, String> _files(Map<String, String> files) => {
 };
 
 /// A project in no repository with [_files], whose change starts now.
-Future<String> _project([Map<String, String> files = const {}]) async {
-  final root = await temporaryProject(_files(files));
+Future<String> _project() async {
+  final root = await temporaryProject(_files(const {}));
   await startChange(root);
   return root;
 }

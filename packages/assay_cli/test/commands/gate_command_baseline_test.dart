@@ -60,48 +60,38 @@ final _theDayOfTheBaseline = DateTime.utc(2026, 11, 20, 12);
 
 /// The files of a project with a blocking violation of a rule of assay in
 /// `lib/old.dart`, a blocking violation of an SDK lint in
-/// `lib/saving.dart`, and none in `lib/clean.dart`, with [files] added or
-/// in place of those.
-Map<String, String> _files([Map<String, String> files = const {}]) => {
+/// `lib/saving.dart`, and none in `lib/clean.dart`.
+Map<String, String> _files() => {
   ...publishablePackage,
   'analysis_options.yaml': adoptsCore,
   'lib/old.dart': assertion,
   'lib/saving.dart': _unawaited,
   'lib/clean.dart': 'int one() => 1;\n',
-  ...files,
 };
 
 /// What the standard analysis command reports in the project at [root]:
-/// the violation of the SDK lint in each of [unawaitedIn] that starts with
-/// [_unawaited] now. A file that was fixed, or that is gone, has none.
-RecordedRuns _analysisOf(
-  String root, {
-  List<String> unawaitedIn = const ['lib/saving.dart'],
-}) => RecordedRuns(
+/// the violation of the SDK lint in `lib/saving.dart` while it starts with
+/// [_unawaited]. Once it was fixed, or is gone, it has none.
+RecordedRuns _analysisOf(String root) => RecordedRuns(
   stdout: reportOf([
-    for (final file in unawaitedIn)
-      if (File(p.joinAll([root, ...p.posix.split(file)])) case final onDisk
-          when onDisk.existsSync() &&
-              onDisk.readAsStringSync().startsWith(_unawaited))
-        diagnostic(
-          code: 'unawaited_futures',
-          file: onDisk.path,
-          severity: 'WARNING',
-          at: rangeAt(4, 3, 7),
-        ),
+    if (File(p.join(root, 'lib', 'saving.dart')) case final onDisk
+        when onDisk.existsSync() &&
+            onDisk.readAsStringSync().startsWith(_unawaited))
+      diagnostic(
+        code: 'unawaited_futures',
+        file: onDisk.path,
+        severity: 'WARNING',
+        at: rangeAt(4, 3, 7),
+      ),
   ]),
 );
 
-/// Runs `baseline update` in the project at [root], with `--add` when
-/// [add], on the day [at], and expects that it ran.
-Future<void> _updateBaseline(
-  String root, {
-  bool add = true,
-  DateTime? at,
-}) async {
+/// Runs `baseline update --add` in the project at [root], on the day
+/// [at], and expects that it ran.
+Future<void> _updateBaseline(String root, {DateTime? at}) async {
   final run = await runProgram(
     root,
-    ['baseline', 'update', if (add) '--add'],
+    ['baseline', 'update', '--add'],
     setup: RunSetup(
       analysis: _analysisOf(root),
       now: at ?? _theDayOfTheBaseline,
@@ -147,15 +137,15 @@ void _writesInChange(String root, String file, String content) {
   touched(root, file);
 }
 
+/// The line of the entry that [_addEntryByHand] writes.
+const _entryLine = 'int one(int? value) => value!;';
+
 /// Writes the baseline of the project at [root] with an entry more, as an
 /// edit of the file or a shell command writes it, which no list of changes names: the
-/// entry of a violation of the blocking rule on the line [line] of
+/// entry of a violation of the blocking rule on the line [_entryLine] of
 /// `lib/clean.dart`, a file that is there and that no test changes, with
 /// no growth record and no stamp.
-void _addEntryByHand(
-  String root, {
-  String line = 'int one(int? value) => value!;',
-}) {
+void _addEntryByHand(String root) {
   final baseline = _baselineOf(root);
   _baselineFile(root).writeAsStringSync(
     Baseline(
@@ -166,7 +156,7 @@ void _addEntryByHand(
           fingerprint: Fingerprint(
             rule: 'avoid_non_null_assertion',
             file: 'lib/clean.dart',
-            lineDigest: lineDigestOf(line),
+            lineDigest: lineDigestOf(_entryLine),
             ordinal: 0,
           ),
         ),

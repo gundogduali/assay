@@ -7,6 +7,7 @@ import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
+import 'package:assay/src/rules/repeated_ways.dart';
 import 'package:assay/src/rules/same_code.dart';
 
 /// Reports each choice that decides nothing, because both ways through it
@@ -37,9 +38,17 @@ import 'package:assay/src/rules/same_code.dart';
 /// declares a variable is not compared with what follows it, because its own
 /// branch sees that variable and the others do not.
 ///
-/// A violation of identical branches covers the head of the `if`, from the
-/// keyword to the closing parenthesis, or the whole conditional expression.
-/// A violation of a repeated condition covers the condition that repeats.
+/// Two more shapes decide nothing, each with a message of its own. An `if`
+/// with no `else` whose branch leaves is the same as the code after it:
+/// `if (ready) return value; return value;`, see [repeatsWhatFollows]. And
+/// an inner `if` repeats the condition of an `if` it stands in, with
+/// nothing between that can change what the condition reads, so that it
+/// always holds, see [innerRepeatsOf].
+///
+/// A violation of identical branches, or of a branch that repeats what
+/// follows, covers the head of the `if`, from the keyword to the closing
+/// parenthesis, or the whole conditional expression. A violation of a
+/// repeated condition covers the condition that repeats.
 final class NoEqualBranches extends Rule {
   /// Creates the rule.
   const NoEqualBranches();
@@ -64,6 +73,27 @@ final class NoEqualBranches extends Rule {
       'repeated condition, write the condition that was meant or delete its '
       'branch.';
 
+  /// The message of a violation at an `if` whose branch repeats what
+  /// follows it.
+  static const repeatsWhatFollowsMessage =
+      "This choice decides nothing: the branch of the 'if' does what the "
+      'code after it does anyway.';
+
+  /// How to fix a violation at an `if` whose branch repeats what follows it.
+  static const repeatsWhatFollowsHowToFix =
+      "Drop the 'if' and keep the code after it, or make the branch do what "
+      'was meant.';
+
+  /// The message of a violation at a condition that repeats the condition
+  /// of an enclosing `if`.
+  static const innerRepeatMessage =
+      "This condition repeats the condition of an enclosing 'if', and "
+      'nothing between changes what it reads, so it always holds here.';
+
+  /// How to fix a violation at a condition that repeats an enclosing one.
+  static const innerRepeatHowToFix =
+      'Drop the inner test, or test what was meant.';
+
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     final places = <_Place>[];
@@ -71,14 +101,36 @@ final class NoEqualBranches extends Rule {
     places.sort((a, b) => a.first.offset.compareTo(b.first.offset));
     return [
       for (final place in places)
-        violationBetween(unit, place.first, place.last),
+        _withText(violationBetween(unit, place.first, place.last), place.kind),
     ];
   }
+
+  /// [general] with the message and the how-to-fix text of [kind].
+  static Violation _withText(Violation general, _Kind kind) => switch (kind) {
+    _Kind.general => general,
+    _Kind.repeatsWhatFollows => Violation(
+      rule: general.rule,
+      file: general.file,
+      range: general.range,
+      message: repeatsWhatFollowsMessage,
+      howToFix: repeatsWhatFollowsHowToFix,
+    ),
+    _Kind.innerRepeat => Violation(
+      rule: general.rule,
+      file: general.file,
+      range: general.range,
+      message: innerRepeatMessage,
+      howToFix: innerRepeatHowToFix,
+    ),
+  };
 }
 
-/// The stretch of source one violation covers: from the start of `first` to
-/// the end of `last`.
-typedef _Place = ({SyntacticEntity first, SyntacticEntity last});
+/// Which text a violation has.
+enum _Kind { general, repeatsWhatFollows, innerRepeat }
+
+/// The stretch of source one violation covers, from the start of `first` to
+/// the end of `last`, and which text it has.
+typedef _Place = ({SyntacticEntity first, SyntacticEntity last, _Kind kind});
 
 /// Collects the place of every choice whose branches are identical and of
 /// every condition that repeats an earlier one of its chain.
@@ -95,6 +147,12 @@ final class _EqualBranchCollector extends RecursiveAstVisitor<void> {
     if (parent is! IfStatement || !identical(parent.elseStatement, node)) {
       _judge(_Chain.ofStatement(node));
     }
+    if (repeatsWhatFollows(node)) {
+      _add(node.ifKeyword, node.rightParenthesis, _Kind.repeatsWhatFollows);
+    }
+    for (final repeat in innerRepeatsOf(node)) {
+      _add(repeat, repeat, _Kind.innerRepeat);
+    }
     super.visitIfStatement(node);
   }
 
@@ -110,7 +168,7 @@ final class _EqualBranchCollector extends RecursiveAstVisitor<void> {
   @override
   void visitConditionalExpression(ConditionalExpression node) {
     if (sameCode(node.thenExpression, node.elseExpression)) {
-      _places.add((first: node, last: node));
+      _add(node, node, _Kind.general);
     }
     super.visitConditionalExpression(node);
   }
@@ -122,10 +180,11 @@ final class _EqualBranchCollector extends RecursiveAstVisitor<void> {
           .take(later)
           .any((earlier) => _sameCondition(earlier, links[later]));
       if (repeats) {
-        _places.add((
-          first: links[later].conditionStart,
-          last: links[later].conditionEnd,
-        ));
+        _add(
+          links[later].conditionStart,
+          links[later].conditionEnd,
+          _Kind.general,
+        );
       }
     }
 
@@ -139,11 +198,15 @@ final class _EqualBranchCollector extends RecursiveAstVisitor<void> {
       from--;
     }
     if (from < links.length) {
-      _places.add((
-        first: links[from].ifKeyword,
-        last: links[from].rightParenthesis,
-      ));
+      _add(links[from].ifKeyword, links[from].rightParenthesis, _Kind.general);
     }
+  }
+
+  /// Adds the place from [first] to [last] of the kind [kind], once: an
+  /// inner condition is found by each `if` around it that it repeats.
+  void _add(SyntacticEntity first, SyntacticEntity last, _Kind kind) {
+    final place = (first: first, last: last, kind: kind);
+    if (!_places.contains(place)) _places.add(place);
   }
 
   static bool _sameCondition(_Link a, _Link b) => sameTokensBetween(

@@ -13,8 +13,8 @@ String _adopted(String? text, [Preset preset = Preset.recommended]) {
 }
 
 /// Why [text] was refused; fails when it was not.
-String _refused(String text, [Preset preset = Preset.recommended]) {
-  final adoption = adoptPreset(text, preset);
+String _refused(String text) {
+  final adoption = adoptPreset(text, Preset.recommended);
   expect(adoption, isA<PresetAdoptionRefused>());
   return (adoption as PresetAdoptionRefused).reason;
 }

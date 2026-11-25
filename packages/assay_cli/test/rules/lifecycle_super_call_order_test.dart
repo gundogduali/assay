@@ -40,7 +40,7 @@ void main() {
       expect(rule.tier, Tier.advisory);
       expect(rule.scope, RuleScope.flutter);
       expect(rule.lowestPreset, Preset.recommended);
-      expect(rule.fix, isNotNull);
+      expect(rule.fix.description, 'Move the inherited call');
       expect(rule.parameterSchema.own, isEmpty);
     });
 

@@ -7,6 +7,7 @@ import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/declared_functions.dart';
+import 'package:assay/src/rules/repeated_ways.dart';
 import 'package:assay/src/rules/same_code.dart';
 
 /// Reports a function, a method or a getter made of conditions and
@@ -26,7 +27,9 @@ import 'package:assay/src/rules/same_code.dart';
 ///
 /// An override, found by the member it overrides, is not reported, nor is
 /// a body that is one if/else chain whose last two branches are the same
-/// code, which `no_equal_branches` reports.
+/// code, or one `if` whose branch is the return after it, as in
+/// `if (ready) return true; return true;`: `no_equal_branches` reports
+/// both.
 ///
 /// A violation covers the name of the declaration.
 final class AlwaysReturnsSameConstant extends Rule {
@@ -104,8 +107,12 @@ bool _returns(Statement statement) => switch (statement) {
 };
 
 /// Whether [statements] are one if/else chain whose last two branches are
-/// the same code, which `no_equal_branches` reports.
+/// the same code, or one `if` whose branch the return after it repeats,
+/// which `no_equal_branches` reports.
 bool _isOneChoiceOfSameBranches(List<Statement> statements) {
+  if (statements case [final IfStatement choice, ReturnStatement()]) {
+    return repeatsWhatFollows(choice);
+  }
   if (statements.length != 1) return false;
   final branches = <Statement>[];
   Statement? next = statements.single;

@@ -210,10 +210,8 @@ Matcher blocksWith(Object message, {Object? toPerson}) =>
 
 /// Matches the answer of a gate that passes with something new: the agent
 /// is handed a message of the gate that matches [message], and goes on
-/// for one round. The person is shown what matches [toPerson], which is
-/// nothing unless given.
-Matcher handsOver(Object message, {Object? toPerson}) =>
-    _answers(Agent.handedNews, message, toPerson);
+/// for one round. The person is shown nothing.
+Matcher handsOver(Object message) => _answers(Agent.handedNews, message, null);
 
 /// Matches the answer that is no output at all: the agent stops, and
 /// neither the agent nor the person is told anything.
