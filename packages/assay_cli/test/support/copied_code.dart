@@ -52,6 +52,24 @@ String summaryLibrary(String name) =>
     '$summaryBody'
     '}\n';
 
+/// A library whose function [name] runs [first], statements of its own,
+/// before the body of the function of [summaryLibrary]: its copies of
+/// another name agree from the parenthesis after the name on, and with a
+/// [summaryLibrary] only from the first line of the body on.
+String summaryLibraryAfter(String name, String first) =>
+    "import 'package:temporary_project/src/order.dart';\n"
+    '\n'
+    '/// The summary of [order].\n'
+    'String $name(Order order) {\n'
+    '$first'
+    '$summaryBody'
+    '}\n';
+
+/// Two statements that check an order before it is summed up, two lines.
+const String orderChecks =
+    "  assert(order.id >= 0, 'An order has a number.');\n"
+    "  assert(order.lines.isNotEmpty, 'An order has a line.');\n";
+
 /// The body of the function of [summaryLibrary], 27 lines. Its lines 4 to
 /// 22, [tallyStatements], are what [tallyLibrary] copies: lines 8 to 26 of
 /// the library.

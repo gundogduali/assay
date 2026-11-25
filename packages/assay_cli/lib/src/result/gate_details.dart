@@ -152,7 +152,9 @@ final class GateDetails {
   final GateDuplication? duplication;
 
   /// The results of the cross-file checks that stood at the start of the
-  /// change: those of the mark the change is the change since. Empty in the project judgement.
+  /// change: those of the mark the change is the change since, and the
+  /// regions of duplicated code that hold no new code line of the change.
+  /// Empty in the project judgement.
   final CrossFileMark standing;
 
   /// What the run of the gate says of itself beside the decision.

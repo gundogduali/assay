@@ -16,7 +16,9 @@ import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/gate/judged_change.dart';
 import 'package:assay_cli/src/gate/open_gate_run.dart';
 import 'package:assay_cli/src/gate/recorded_change.dart';
+import 'package:assay_cli/src/gate/standing_results.dart';
 import 'package:assay_cli/src/gate/whole_project_pass.dart';
+import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
@@ -191,8 +193,10 @@ final class Gate {
   /// cross-file checks run on the whole project where the change holds a
   /// file they read (see [ChangeUnderJudgement]), and their results pass
   /// through the baseline and are marked where they stood at the start of
-  /// the change: they and the files the change did not touch that do not
-  /// compile are whole-project results, which fail nothing. Then the gate
+  /// the change, a region of duplicated code wherever it holds no new code
+  /// line (see [StandingResultsOfChange]): they and the files the change
+  /// did not touch that do not compile are whole-project results, which
+  /// fail nothing. Then the gate
   /// decides and writes the full report. With no changed file to judge
   /// neither engine is run, and the gate passes unless the baseline grew
   /// or, given a coverage report, the condition on all coverable lines,
@@ -237,7 +241,11 @@ final class Gate {
     ChangedFilesOrigin originUnder(Configuration configuration) =>
         since?.originIn(project, git: git, configuration: configuration) ??
         changedFilesOriginOf(project, git: git);
-    final judged = await _judgedChange(run, originUnder);
+    final judged = await _judgedChange(
+      run,
+      originUnder,
+      marked: since?.standing ?? CrossFileMark.empty,
+    );
     return _decided(
       run,
       judged,
@@ -248,12 +256,14 @@ final class Gate {
 
   /// Judges the change for the run [run] with both engines, against the
   /// baseline, with its changed files from where [originUnder] says under
-  /// a configuration: everything the judgement of a change finds before it
-  /// decides.
+  /// a configuration, and the results of the cross-file checks of [marked]
+  /// standing before it: everything the judgement of a change finds before
+  /// it decides.
   Future<JudgedChange> _judgedChange(
     OpenGateRun run,
-    ChangedFilesOrigin Function(Configuration configuration) originUnder,
-  ) async {
+    ChangedFilesOrigin Function(Configuration configuration) originUnder, {
+    required CrossFileMark marked,
+  }) async {
     final project = run.project;
     final configuration = project.readConfiguration(rules);
     final (:baseline, :errors) = run.baselineFile.readOrError();
@@ -284,6 +294,13 @@ final class Gate {
         engines,
       ),
       consulted: run.consultedOnChange(baseline, changes, engines, analysis),
+      standing:
+          changes?.standingIn(
+            project,
+            marked: marked,
+            pass: engines.wholeProject,
+          ) ??
+          marked,
     );
   }
 
@@ -348,7 +365,7 @@ final class Gate {
       configurationChanges: judged.configurationChanges,
       baseline: judged.consulted?.forTheDecision,
       wholeProject: judged.engines.wholeProject?.resultsBeside(changedFiles),
-      standing: since?.standing,
+      standing: judged.standing,
       conditions: judged.conditions,
       coverage: judged.coverageOfRun.coverage,
       duplication: judged.duplicationOfRun.duplication,

@@ -48,9 +48,12 @@ The gate itself never fails on a suppression or a coverage-ignore comment:
 a run of `assay gate` in CI or by hand is not held by them.
 
 A result of the cross-file checks that stood when the session began is
-never handed over: a copy that stood keeps its place when the session copies
-the same code once more, and only the new copy is handed over. The gate
-never fails on what the cross-file checks find.
+never handed over. A region of duplicated code is handed over only where it
+holds a line of code the session wrote: the region of a copy the session
+made, and of a copy it wrote into, but never that of the copy it repeats,
+nor a region of a file the session did not touch, also where the session
+split a copy or copied a whole file and the region of the copy that stood
+moved. The gate never fails on what the cross-file checks find.
 
 ## Install
 

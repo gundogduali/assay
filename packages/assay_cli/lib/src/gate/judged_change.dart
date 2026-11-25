@@ -5,6 +5,7 @@ import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/consulted_baseline.dart';
 import 'package:assay_cli/src/gate/coverage_of_run.dart';
 import 'package:assay_cli/src/gate/duplication_of_run.dart';
+import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -25,6 +26,7 @@ final class JudgedChange {
     required this.consulted,
     required this.coverageOfRun,
     required this.duplicationOfRun,
+    required this.standing,
   });
 
   /// The configuration the change was judged under.
@@ -71,6 +73,12 @@ final class JudgedChange {
   /// The duplicated code of the change, none where the gate was not asked
   /// to judge it, and what became of the conditions on it.
   final DuplicationOfRun duplicationOfRun;
+
+  /// The results of the cross-file checks that stood at the start of the
+  /// change: those of the mark the change is the change since, but for the
+  /// regions of duplicated code, which stood unless they hold a new code
+  /// line of the change (see `StandingResultsOfChange.standingIn`).
+  final CrossFileMark standing;
 
   /// What became of each gate condition the configuration writes: those
   /// on coverage, then those on duplication.

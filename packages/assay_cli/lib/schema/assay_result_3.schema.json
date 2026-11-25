@@ -286,7 +286,7 @@
             "type": "boolean"
           },
           "inMark": {
-            "description": "Present in a result of the gate: whether the violation stood at the start of the change, because it is among the results of the cross-file checks of the mark the change is the change since. Only a result of a cross-file check can be.",
+            "description": "Present in a result of the gate: whether the violation stood at the start of the change, because it is among the results of the cross-file checks of the mark the change is the change since, or, for a region of duplicated_code, because it holds no new code line of the change, on every change whatever it is the change since. Only a result of a cross-file check can be.",
             "type": "boolean"
           },
           "fixAvailable": {

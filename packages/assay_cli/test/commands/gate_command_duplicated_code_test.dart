@@ -52,6 +52,40 @@ Map<String, bool> _inMarkOf(Map<String, Object?>? result) => {
       file: held,
 };
 
+/// Whether each result of `duplicated_code` in [result] stood in the mark,
+/// by its file and the line its region starts on, as `lib/a.dart:4`.
+Map<String, bool> _inMarkByPlace(Map<String, Object?>? result) => {
+  for (final violation in jsonObjects(result?['violations']))
+    if (violation case {
+      'rule': 'duplicated_code',
+      'file': final String file,
+      'range': {'startLine': final int line},
+      'inMark': final bool held,
+    })
+      '$file:$line': held,
+};
+
+/// Three lines that the change puts into a copy of the pair, before the
+/// statements that [tallyLibrary] copies.
+const _emptyOrder = r'''
+  if (order.lines.isEmpty) {
+    return 'Order ${order.id} is empty.';
+  }
+''';
+
+/// A class whose method copies the function of [summaryLibrary] whole,
+/// with its name, from line 3 of a library: the method starts on line 6.
+const _summaries =
+    '''
+/// The summaries of orders.
+class Summaries {
+  /// The summary of [order].
+  String homeSummary(Order order) {
+$summaryBody  }
+}
+
+''';
+
 /// The entries of the baseline of the project at [root] of
 /// `duplicated_code`, each by its file.
 List<String> _entriesOf(String root) => [
@@ -177,6 +211,102 @@ void main() {
             ),
         ],
       );
+    });
+  });
+
+  group('duplicated_code on a change since a mark, in a repository, hands '
+      'over only the regions that hold a new line of the change:', () {
+    late ThrowawayRepository repository;
+
+    setUp(() async {
+      repository = ThrowawayRepository.at(await _withThePair())..commit();
+      await _program(repository.root, ['mark', '--out', _mark, '--cross-file']);
+    });
+
+    Future<Map<String, Object?>?> ofTheChange() =>
+        _passingGate(repository.root, ['--scope', 'changed', '--since', _mark]);
+
+    test('none where the change splits a copy of the pair, though the '
+        'regions left start elsewhere, in the file it did not touch as '
+        'well', () async {
+      repository.write(
+        'lib/screens/home.dart',
+        summaryLibrary(
+          'homeSummary',
+        ).replaceFirst('  var total = 0;\n', '$_emptyOrder  var total = 0;\n'),
+      );
+
+      final result = await ofTheChange();
+
+      expect(_inMarkByPlace(result), {
+        'lib/screens/detail.dart:8': true,
+        'lib/screens/home.dart:11': true,
+      });
+    });
+
+    test('that of the new copy alone where the change copies a whole file '
+        'of the pair, though the region of the file it copies widens to '
+        'what the two share', () async {
+      repository
+        ..write(
+          'lib/screens/home.dart',
+          summaryLibraryAfter('homeSummary', orderChecks),
+        )
+        ..commit();
+      await _program(repository.root, ['mark', '--out', _mark, '--cross-file']);
+      repository.write(
+        'lib/screens/copy.dart',
+        summaryLibraryAfter('copiedSummary', orderChecks),
+      );
+
+      final result = await ofTheChange();
+
+      expect(_inMarkByPlace(result), {
+        'lib/screens/copy.dart:4': false,
+        'lib/screens/detail.dart:5': true,
+        'lib/screens/home.dart:4': true,
+      });
+    });
+
+    test('that of a copy the change put above a copy of the pair in its '
+        'file, which reads as the copy that stood, and not the region of '
+        'that copy', () async {
+      repository.write(
+        'lib/screens/home.dart',
+        summaryLibrary(
+          'homeSummary',
+        ).replaceFirst('/// The summary', '$_summaries/// The summary'),
+      );
+
+      final result = await ofTheChange();
+
+      expect(_inMarkByPlace(result), {
+        'lib/screens/detail.dart:4': true,
+        'lib/screens/home.dart:6': false,
+        'lib/screens/home.dart:38': true,
+      });
+    });
+
+    test('the same on a change since a commit, of which no result '
+        'stood', () async {
+      final base = repository.currentCommit;
+      repository.write(
+        'lib/screens/copy.dart',
+        summaryLibrary('copiedSummary'),
+      );
+
+      final result = await _passingGate(repository.root, [
+        '--scope',
+        'changed',
+        '--base',
+        base,
+      ]);
+
+      expect(_inMarkOf(result), {
+        'lib/screens/copy.dart': false,
+        'lib/screens/detail.dart': true,
+        'lib/screens/home.dart': true,
+      });
     });
   });
 
