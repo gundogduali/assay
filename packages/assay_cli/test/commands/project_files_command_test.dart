@@ -18,9 +18,10 @@ void main() {
       project = await temporaryProject(_project);
     });
 
-    test('exits with 0 and writes the result schema with the command '
-        'project-files, the checks it ran, what they read and the time it '
-        'took', () async {
+    test('exits with 0 whatever it finds and writes the result schema with '
+        'the command project-files, the advisory result of the manifest '
+        'whose release build can be debugged, the checks it ran, what they '
+        'read and the time it took', () async {
       final run = await _run(['project-files', '--reporter', 'json'], project);
 
       final result = jsonObject(jsonDecode(run.out));
@@ -31,7 +32,11 @@ void main() {
       expect(result['scope'], 'project');
       expect(result['verdict'], 'pass');
       expect(result['failedBecause'], isEmpty);
-      expect(jsonObject(result['summary'])['projectFile'], 0);
+      expect(jsonObject(result['summary'])['projectFile'], 1);
+      final violation = jsonObjects(result['violations']).single;
+      expect(violation['rule'], 'debuggable_app');
+      expect(violation['source'], 'project_file');
+      expect(violation['tier'], 'advisory');
       expect(result.containsKey('crossFileChecks'), isFalse);
       expect(result.containsKey('assetChecks'), isFalse);
       final report = jsonObject(result['projectFileChecks']);

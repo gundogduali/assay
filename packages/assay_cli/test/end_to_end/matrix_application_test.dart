@@ -274,9 +274,15 @@ const _ofEveryAssetCheck = [
   'unused_assets assets/images/unused.png',
 ];
 
-/// The result of each project-file check, in the order of the files.
+/// The result of each project-file check, in the order of the files: the
+/// manifest's three, the shipped secret and the property list's.
 const _ofEveryProjectFileCheck = [
+  'debuggable_app android/app/src/main/AndroidManifest.xml:6:9',
+  'app_backup_allowed android/app/src/main/AndroidManifest.xml:7:9',
+  'exported_component_without_permission '
+      'android/app/src/main/AndroidManifest.xml:19:13',
   'secret_in_shipped_file assets/config/service.json:3:19',
+  'cleartext_traffic_allowed ios/Runner/Info.plist:11:3',
 ];
 
 /// How many entries the baseline of the fixture has: one for each violation

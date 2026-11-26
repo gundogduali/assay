@@ -4,6 +4,10 @@ import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/project_files/app_backup_allowed.dart';
+import 'package:assay_cli/src/project_files/cleartext_traffic_allowed.dart';
+import 'package:assay_cli/src/project_files/debuggable_app.dart';
+import 'package:assay_cli/src/project_files/exported_component_without_permission.dart';
 import 'package:assay_cli/src/project_files/project_file_analysis.dart';
 import 'package:assay_cli/src/project_files/project_file_facts.dart';
 import 'package:assay_cli/src/project_files/secret_in_shipped_file.dart';
@@ -16,10 +20,15 @@ import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 
-/// The project-file checks that exist, in the order of the checks: the
-/// configuration knows the five checks, and the command runs those that
-/// exist here.
-const List<ProjectFileAnalysis> projectFileAnalyses = [SecretInShippedFile()];
+/// The project-file checks, in the order of the checks: the secrets of the
+/// shipped files first, then the four settings of the platform files.
+const List<ProjectFileAnalysis> projectFileAnalyses = [
+  SecretInShippedFile(),
+  CleartextTrafficAllowed(),
+  DebuggableApp(),
+  AppBackupAllowed(),
+  ExportedComponentWithoutPermission(),
+];
 
 /// A run of the project-file checks on the project: each check that is on,
 /// over the files it asks the facts of the run for, each read once.
