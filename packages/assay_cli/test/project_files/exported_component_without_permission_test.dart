@@ -110,6 +110,59 @@ void main() {
       ]);
     });
 
+    test('says nothing of a service whose every filter names only the '
+        'actions by which the media controllers of other apps reach it, nor '
+        'of a receiver of media buttons alone: they are exported to work, '
+        'and no permission of their callers exists', () async {
+      final result = await _run({
+        mainManifest: manifest(
+          components:
+              '${_component('service', '.Browser', ['android.media.browse.MediaBrowserService'])}'
+              '${_component('service', '.Playback', ['androidx.media3.session.MediaSessionService', 'android.media.browse.MediaBrowserService'])}'
+              '${_component('service', '.Library', ['androidx.media3.session.MediaLibraryService'])}'
+              '${_component('service', '.Buttons', ['android.intent.action.MEDIA_BUTTON'])}'
+              '${_component('receiver', '.MediaButtons', ['android.intent.action.MEDIA_BUTTON'])}',
+        ),
+      });
+
+      expect(result.violations, isEmpty);
+    });
+
+    test('reports a media service whose filter adds an action of its own, a '
+        'receiver of a broadcast that only the system sends, which reaches '
+        'one that is not exported, a receiver with a media action of a '
+        'service, and a filter with no action', () async {
+      final result = await _run({
+        mainManifest: manifest(
+          components:
+              '${_component('service', '.Playback', ['android.media.browse.MediaBrowserService', 'shop.PLAY'])}'
+              '${_component('receiver', '.Boot', ['android.intent.action.BOOT_COMPLETED'])}'
+              '${_component('receiver', '.Browser', ['android.media.browse.MediaBrowserService'])}'
+              '${_component('service', '.Empty', [])}'
+              '        <service android:name=".Two" android:exported="true">\n'
+              '            <intent-filter>\n'
+              '                <action '
+              'android:name="android.media.browse.MediaBrowserService"/>\n'
+              '            </intent-filter>\n'
+              '            <intent-filter>\n'
+              '                <action android:name="shop.SYNC"/>\n'
+              '            </intent-filter>\n'
+              '        </service>\n',
+        ),
+      });
+
+      expect(messagesOf(result), [
+        for (final (kind, name) in [
+          ('service', '.Playback'),
+          ('broadcast receiver', '.Boot'),
+          ('broadcast receiver', '.Browser'),
+          ('service', '.Empty'),
+          ('service', '.Two'),
+        ])
+          startsWith('The $kind $name is exported with no permission'),
+      ]);
+    });
+
     test('says nothing of a component not exported, of one whose export is '
         'left to the default, nor of one that a marker of the build tools '
         'removes', () async {
@@ -149,3 +202,12 @@ void main() {
 
 Future<AssayResult> _run(Map<String, String> files) =>
     runProjectFileCheck('exported_component_without_permission', files);
+
+/// A component of [kind] named [name], exported, with one filter of
+/// intents that names [actions].
+String _component(String kind, String name, List<String> actions) =>
+    '        <$kind android:name="$name" android:exported="true">\n'
+    '            <intent-filter>\n'
+    '${[for (final action in actions) '                <action android:name="$action"/>\n'].join()}'
+    '            </intent-filter>\n'
+    '        </$kind>\n';

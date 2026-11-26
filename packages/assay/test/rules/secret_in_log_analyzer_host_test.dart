@@ -46,7 +46,8 @@ void report(String password, String accessToken, String apiKey) {
     });
 
     test('is silent for the length of a secret, a secret handed to project '
-        'code, the token of a push message and debug-only code', () async {
+        'code, the token of a push message, also one the message names so, '
+        'and debug-only code', () async {
       await inAnalyzerHost(
         rule,
         (host) => host.assertViolations(r'''
@@ -58,6 +59,7 @@ void report(String token, String fcmToken) {
   print('token: ${token.length}');
   print(mask(token));
   print('push: $fcmToken');
+  print('FCM Token: $token');
   if (kDebugMode) debugPrint(token);
 }
 ''', []),

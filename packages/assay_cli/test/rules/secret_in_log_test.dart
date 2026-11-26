@@ -190,6 +190,29 @@ void report(String password, String fcmToken) {
 ''', []);
     });
 
+    test('for a token that the text written right before it in the message '
+        'names as the token of a push message, and reports one that it '
+        'names otherwise or does not name', () async {
+      await expectReported(
+        r'''
+void report(String token, String apnsToken, String accessToken) {
+  print('FCM Token: $token');
+  print('Example: Got APNs token: ${token}');
+  print('Push token of the device: $token');
+  print('Signed token: $token');
+  print('token: $accessToken, fcm token: $token');
+  print('FCM ' + token);
+}
+''',
+        [
+          r"'Push token of the device: $token'",
+          r"'Signed token: $token'",
+          r"'token: $accessToken, fcm token: $token'",
+          "'FCM ' + token",
+        ],
+      );
+    });
+
     test('in debug-only code', () async {
       await expectReported(r'''
 import 'package:flutter/foundation.dart';

@@ -15,8 +15,19 @@ import 'package:assay_cli/src/project_files/xml_elements.dart';
 /// or an activity alias so exported with no permission and no
 /// `<intent-filter>`. An activity with a filter is exported to work: the
 /// launcher starts the main one by its filter, and a deep link reaches one
-/// by its filter. The permission of the application, which applies to each
-/// component that has none of its own, protects them all.
+/// by its filter. So is a service or a receiver whose every filter names
+/// only the actions by which the media controllers of other apps reach it
+/// (see [mediaActions]): the system's media controls, a Bluetooth device,
+/// a watch or a car bind to a media browser or a media session, and a
+/// headset's buttons reach a receiver of media buttons, and none of them
+/// holds a permission the app could ask for; Android's documentation has
+/// the app decide in the session which callers it serves. The permission
+/// of the application, which applies to each component that has none of
+/// its own, protects them all.
+///
+/// A receiver of a broadcast that only the system sends, such as the end
+/// of booting, needs no export: a receiver that is not exported still
+/// receives what the system sends it.
 ///
 /// An absent `android:exported` is the default of the platform and no
 /// result: a component with no filter is not exported, and the build
@@ -26,6 +37,23 @@ import 'package:assay_cli/src/project_files/xml_elements.dart';
 final class ExportedComponentWithoutPermission implements ProjectFileAnalysis {
   /// Creates the check.
   const ExportedComponentWithoutPermission();
+
+  /// The actions by which the media controllers of other apps reach a
+  /// component, by its kind, as Android's documentation of media apps
+  /// declares them: a media browser service of the platform, a media
+  /// session service or media library service of Media3, and media
+  /// buttons, which a service or a receiver can take.
+  static const Map<String, Set<String>> mediaActions = {
+    'service': {
+      'android.media.browse.MediaBrowserService',
+      'androidx.media3.session.MediaSessionService',
+      'androidx.media3.session.MediaLibraryService',
+      _mediaButton,
+    },
+    'receiver': {_mediaButton},
+  };
+
+  static const _mediaButton = 'android.intent.action.MEDIA_BUTTON';
 
   /// How to fix a result of the check.
   static const howToFix =
@@ -70,11 +98,29 @@ final class ExportedComponentWithoutPermission implements ProjectFileAnalysis {
     final kind = component.localName;
     final permissions = kind == 'provider' ? _ofProviders : _ofComponents;
     if (permissions.any((name) => _names(component, name))) return null;
-    if (_activities.contains(kind) &&
-        component.childrenNamed('intent-filter').isNotEmpty) {
-      return null;
-    }
+    final filters = component.childrenNamed('intent-filter').toList();
+    if (_activities.contains(kind) && filters.isNotEmpty) return null;
+    if (_reachedByMediaControllers(kind, filters)) return null;
     return exported;
+  }
+
+  /// Whether a component of [kind] whose filters of intents are [filters]
+  /// is reached by the media controllers of other apps alone: it has a
+  /// filter, and each names one action at least and only actions of
+  /// [mediaActions].
+  static bool _reachedByMediaControllers(
+    String kind,
+    List<XmlElement> filters,
+  ) {
+    final actions = mediaActions[kind];
+    if (actions == null || filters.isEmpty) return false;
+    return filters.every((filter) {
+      final named = [
+        for (final action in filter.childrenNamed('action'))
+          action.attribute('name', namespace: androidNamespace)?.value.trim(),
+      ];
+      return named.isNotEmpty && named.every(actions.contains);
+    });
   }
 
   /// Whether [component] names a permission in its attribute [name].

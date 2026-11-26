@@ -154,8 +154,9 @@ final _serviceRole = RegExp(r'"role"\s*:\s*"service_role"');
 /// every copy of the app, and what they open is guarded elsewhere. Each
 /// matches a whole text.
 final _publicKeys = [
-  // An API key of Google, the one of a Firebase app among them.
-  RegExp(r'^AIza[0-9A-Za-z_-]{35}$'),
+  // An API key of Google, the one of a Firebase app among them: 39
+  // characters, or more where an example runs it on.
+  RegExp(r'^AIza[0-9A-Za-z_-]{35,}$'),
   // A publishable key of Stripe.
   RegExp(r'^pk_(?:live|test)_[0-9A-Za-z]+$'),
   // A public key of the SDK of RevenueCat, for each store.

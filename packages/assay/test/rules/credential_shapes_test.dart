@@ -158,6 +158,15 @@ void main() {
       }
     });
 
+    test('is an API key of Google that runs on past its 39 characters, as '
+        'the one of an example app of a package does: no secret begins '
+        'with its prefix', () {
+      final key = ['AI', 'za', _filled('Sy9_-x', 35), '-G72PVU'].join();
+
+      expect(isPublicKey(key), isTrue);
+      expect(looksLikeSecretValue(key, name: 'apiKey'), isFalse);
+    });
+
     test('is no secret key and no service-role key', () {
       expect(isPublicKey(_ofEachShape['a Stripe secret key'] ?? ''), isFalse);
       expect(

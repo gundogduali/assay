@@ -7,6 +7,7 @@ import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/security_class.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
+import 'package:assay/src/rules/credential_names.dart';
 import 'package:assay/src/rules/debug_only.dart';
 import 'package:assay/src/rules/secret_reads.dart';
 import 'package:assay/src/rules/test_side.dart';
@@ -25,7 +26,10 @@ import 'package:assay/src/rules/violation_messages.dart';
 /// joined (`'token: $accessToken'`).
 ///
 /// Silent for what tells nothing of the secret: its length, whether it is
-/// empty, whether it is `null`, its hash code; for a secret handed to
+/// empty, whether it is `null`, its hash code; for a value interpolated
+/// right after a text that names it as no secret, though its own name is
+/// a credential name, as `'FCM token: $token'` names the token of a push
+/// message (see [credentialKindOf]); for a secret handed to
 /// project code first (`mask(token)`); for a value of another type, such as
 /// a token of a parser or the token that cancels a request of dio; in
 /// debug-only code; and on the test side. dio's `LogInterceptor` is not
@@ -107,7 +111,7 @@ final class _LoggedSecrets extends RecursiveAstVisitor<void> {
     if (isLoggingCall(node.parent, _further)) {
       for (final argument in node.arguments) {
         final value = argument.argumentExpression;
-        final kind = secretTextKindIn(value);
+        final kind = _secretKindIn(value);
         if (kind != null && !isInDebugOnlyCode(value)) {
           _found.add((value, kind));
         }
@@ -115,4 +119,49 @@ final class _LoggedSecrets extends RecursiveAstVisitor<void> {
     }
     super.visitArgumentList(node);
   }
+
+  /// What the secret is that [value], an argument of a logging call,
+  /// writes, in words for a message, or `null` where it writes none. Of an
+  /// interpolation, each value it interpolates counts but one that the
+  /// text right before it names as no secret.
+  static String? _secretKindIn(Expression value) {
+    if (value is! StringInterpolation) return secretTextKindIn(value);
+    final elements = value.elements;
+    for (final (index, element) in elements.indexed) {
+      if (element is! InterpolationExpression) continue;
+      final kind = secretTextKindIn(element.expression);
+      final label = index > 0 ? elements[index - 1] : null;
+      if (kind != null &&
+          !(label is InterpolationString &&
+              _namesNoSecret(label.value, element.expression))) {
+        return kind;
+      }
+    }
+    return null;
+  }
+
+  /// Whether [label], the text of a message right before [value], names
+  /// it as a value that is no secret: read as a name, its last word is the
+  /// last word of the name of the secret that [value] is made from, a
+  /// credential name by itself, and the label is none, as `FCM token`
+  /// names the token of a push message.
+  static bool _namesNoSecret(String label, Expression value) {
+    final secret = switch (fromSecretText.sourceOf(value)) {
+      SimpleIdentifier(:final name) => name,
+      PrefixedIdentifier(:final identifier) => identifier.name,
+      PropertyAccess(:final propertyName) => propertyName.name,
+      _ => null,
+    };
+    if (secret == null) return false;
+    final named = [
+      for (final word in _labelWord.allMatches(label)) word[0]?.toLowerCase(),
+    ].join('_');
+    final last = NameWords.of(secret).last;
+    return NameWords.of(named).last == last &&
+        credentialKindOf(last) != null &&
+        credentialKindOf(named) == null;
+  }
+
+  /// A word of the text of a message.
+  static final _labelWord = RegExp('[A-Za-z0-9]+');
 }
