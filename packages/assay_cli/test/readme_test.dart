@@ -46,6 +46,27 @@ void main() {
         expect(places.length, lessThanOrEqualTo(1), reason: '$places');
       });
 
+      test('saves a cache of the snapshots from one run of a branch at a '
+          'time: each fragment that saves one sets a concurrency group', () {
+        for (final block in _fencedBlocks(readme)) {
+          if (!block.contains('actions/cache/save')) continue;
+          expect(block, contains('concurrency:'), reason: block);
+          expect(block, contains('group:'), reason: block);
+        }
+      });
+
+      test('gives every exit code of trend: 0, 2, and 3 where a report file '
+          'cannot be written', () {
+        final said = RegExp(
+          r'`trend` exits with ([^.]*)\.',
+        ).allMatches(readme.replaceAll('\n', ' '));
+        for (final sentence in said) {
+          for (final code in ['0 ', '2 ', '3 when a report file cannot be']) {
+            expect(sentence.group(1), contains(code), reason: sentence[0]);
+          }
+        }
+      });
+
       test('adopts only presets that assay_lints holds', () {
         final addresses = RegExp(r'package:assay_lints/(\w+)\.yaml');
         for (final line in shown) {
@@ -89,6 +110,16 @@ List<String> _codeOf(String readme) => [
       line.split(' # ').first.trim(),
   for (final span in RegExp('`([^`\n]+)`').allMatches(readme))
     span.group(1)?.trim() ?? '',
+];
+
+/// The text of every fenced block of [readme].
+List<String> _fencedBlocks(String readme) => [
+  for (final block in RegExp(
+    r'^```[^\n]*\n(.*?)^```',
+    multiLine: true,
+    dotAll: true,
+  ).allMatches(readme))
+    block.group(1) ?? '',
 ];
 
 /// [words] of a call split into the command, the words before the first

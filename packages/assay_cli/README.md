@@ -110,7 +110,7 @@ option and the directory `packages/assay_cli` of the checkout.
 | Command | What it does |
 |---|---|
 | `check [paths…]` | Judges the project, or the given paths, with assay's rules. `--no-baseline` shows every violation. |
-| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files; the cross-file and the project-file checks beside them, advisory; `--coverage <lcov file>` judges the gate conditions on coverage, `--duplication` those on duplicated code; `--snapshot <file or directory>` records the judgement of the whole project as one line of JSON, and `--compare-with <file or directory>` adds to the Markdown summary how the project moved since the latest snapshot there. |
+| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files; the cross-file and the project-file checks beside them, advisory; `--coverage <lcov file>` judges the gate conditions on coverage, `--duplication` those on duplicated code; `--snapshot <file or directory>` records the judgement of the whole project as one line of JSON, and `--compare-with <file or directory>` adds to the Markdown summary how the project moved since the snapshot of the change's base there, or the latest. |
 | `mark --out <file>` | Writes the state of the project now to a file, for a later `gate --since`; `--cross-file` keeps the results of the cross-file and project-file checks that stand. |
 | `init` | Adopts a preset (`--preset`). |
 | `baseline status`, `baseline update` | Show and maintain the record of the violations a project already had; `baseline update --add` records every violation that is not in it. |
@@ -130,8 +130,9 @@ and `html`; `trend` takes `console` and `html`, a page that needs
 nothing beside itself, with a chart of each series. `check` and `gate`
 exit with 0 when they pass, 1 when they fail, 2 on a configuration or
 usage error and 3 when assay could not run; `trend` exits with 0 when it
-read a snapshot, 2 when it found none or refused a file. The `--help` of
-each command lists every option it has.
+read a snapshot, 2 when it was given no path, a path that names nothing or
+no snapshot to show, and 3 when a report file cannot be written. The
+`--help` of each command lists every option it has.
 
 ## The gate of a change
 
@@ -255,11 +256,15 @@ runs the gate writes nothing else there.
 
 `--compare-with` names the snapshots that the job of the target branch
 wrote with `--snapshot`, a file or a directory of them, kept as below, and
-the summary says how the project moved since the latest: the baseline, the
-line coverage and the duplicated code of the whole project then and now,
-and what changed in between, such as the rules that are on or a gate
-condition that went from passed to failed. Where no snapshot is there yet,
-the summary says so and the gate judges as it does without the option.
+the summary says how the project moved since the snapshot of the base,
+or the latest where there is none of it: the baseline, the line coverage
+and the duplicated code of the whole project then and now, and what
+changed in between, such as the rules that are on or a gate condition that
+went from passed to failed. What the snapshots hold never changes the
+verdict: those of another package, as before a rename, of a newer version
+or that cannot be read are passed by, and where no snapshot of the
+package is there yet, the summary says so and the gate judges as it does
+without the option.
 
 ### History
 
@@ -280,20 +285,27 @@ gate where it fails as well, so that a failed gate is recorded too. On
 GitHub Actions the cache keeps the directory: a cache entry cannot change,
 so each run on the target branch saves a new one, and a run restores the
 newest entry whose key starts with `assay-snapshots-`, a pull request's run
-that of its base branch:
+that of its base branch. One run of a branch at a time restores and saves,
+so that two runs do not restore one entry and save two, each without the
+records of the other:
 
 ```yaml
-- uses: actions/cache/restore@v6
-  with:
-    path: assay-snapshots
-    key: assay-snapshots-${{ github.run_id }}-${{ github.run_attempt }}
-    restore-keys: assay-snapshots-
-# the tests, the gate, the metrics and the trend
-- if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
-  uses: actions/cache/save@v6
-  with:
-    path: assay-snapshots
-    key: assay-snapshots-${{ github.run_id }}-${{ github.run_attempt }}
+gate:
+  concurrency:
+    group: assay-gate-${{ github.ref }}
+  steps:
+    # the checkout and the setup
+    - uses: actions/cache/restore@v6
+      with:
+        path: assay-snapshots
+        key: assay-snapshots-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: assay-snapshots-
+    # the tests, the gate, the metrics and the trend
+    - if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+      uses: actions/cache/save@v6
+      with:
+        path: assay-snapshots
+        key: assay-snapshots-${{ github.run_id }}-${{ github.run_attempt }}
 ```
 
 GitHub removes a cache entry that no run has read for seven days, and the
