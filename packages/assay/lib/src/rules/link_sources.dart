@@ -10,8 +10,9 @@ const _routerState = KnownClass('go_router', 'GoRouterState');
 const _appLinks = KnownClass('app_links', 'AppLinks');
 
 /// The members of a state of go_router that hold what the link of a route
-/// says.
-const _ofState = {'uri', 'pathParameters', 'extra'};
+/// says. Its `extra` is none: the app hands it to the route itself, and a
+/// link from outside never carries one.
+const _ofState = {'uri', 'pathParameters'};
 
 /// The streams of app_links of the links that open the app.
 const _linkStreams = {'uriLinkStream', 'stringLinkStream'};
@@ -25,8 +26,8 @@ const _linkGetters = {
 };
 
 /// Whether [expression] is a link from outside the app, or a part of one:
-/// the `uri`, the `pathParameters` or the `extra` of a `GoRouterState` of
-/// go_router; the parameter of a function literal given to `listen` on the
+/// the `uri` or the `pathParameters` of a `GoRouterState` of go_router;
+/// the parameter of a function literal given to `listen` on the
 /// `uriLinkStream` or the `stringLinkStream` of app_links; or the awaited
 /// value of its `getInitialLink`, `getInitialLinkString`, `getLatestLink`
 /// or `getLatestLinkString`.

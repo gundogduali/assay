@@ -35,7 +35,8 @@ void open(GoRouterState state, WebViewController view, AppLinks links) {
     });
 
     test('is silent under a check of the link, for an address of a fixed '
-        'host and for a link handed to project code', () async {
+        'host, for a link handed to project code and for the extra object '
+        'of a route, which no link from outside carries', () async {
       await inAnalyzerHost(
         rule,
         (host) => host.assertViolations(r'''
@@ -48,6 +49,7 @@ Future<void> follow(GoRouterState state) async {
   if (state.uri.host == 'shop.dev') await launchUrl(state.uri);
   await launchUrl(Uri.parse('https://shop.dev/${state.pathParameters['id']}'));
   await launchUrl(checked(state.uri));
+  await launchUrl(Uri.parse(state.extra! as String));
 }
 ''', []),
       );

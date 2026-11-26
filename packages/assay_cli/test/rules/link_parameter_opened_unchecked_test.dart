@@ -93,8 +93,8 @@ final router = GoRouter(
       );
     });
 
-    test('a parameter, the extra object and the address of a route given '
-        'to the launchers of url_launcher, through a local', () async {
+    test('a parameter and the address of a route given to the launchers of '
+        'url_launcher, through a local', () async {
       await expectReported(
         r'''
 import 'package:flutter/widgets.dart';
@@ -104,7 +104,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 
 Future<void> follow(BuildContext context, GoRouterState state) async {
   await launchUrlString(state.pathParameters['target']!);
-  final next = state.extra as String;
+  final next = state.uri.queryParameters['next']!;
   await launchUrl(Uri.parse(next));
   await launchUrl(GoRouterState.of(context).uri);
   await launch('${state.uri}');
@@ -204,6 +204,20 @@ Future<void> follow(GoRouterState state) async {
   await launchUrl(Uri.https('shop.dev', '/items/$id'));
   await launchUrl(state.extra == 'help' ? _help : Uri.parse('https://shop.dev'));
   await launchUrl(_pages[state.pathParameters['page']]!);
+}
+''', []);
+    });
+
+    test('for the extra object of a route, which the app hands to it itself '
+        'and a link from outside never carries', () async {
+      await expectReported('''
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+Future<void> openExtra(GoRouterState state) async {
+  await launchUrl(Uri.parse(state.extra! as String));
+  final next = state.extra as String;
+  await launchUrl(Uri.parse(next));
 }
 ''', []);
     });
