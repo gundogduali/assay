@@ -48,9 +48,39 @@ Expression? initialValueOf(
     return _initializerOfLocal(variable, expression);
   }
   if (finalOfFile && variable.isFinal) {
-    return _declarationIn(unit, variable)?.initializer;
+    return _membersOf(unit)[variable.baseElement]?.initializer;
   }
   return null;
+}
+
+/// The declarations of the fields and the variables at the top level of
+/// each unit, by their element: gathered once for a unit, so that a rule
+/// that follows many reads in a file does not walk the file for each.
+final _members = Expando<Map<Element, VariableDeclaration>>();
+
+/// The declarations of the fields and the variables at the top level of
+/// [unit], by their element.
+Map<Element, VariableDeclaration> _membersOf(CompilationUnit unit) =>
+    _members[unit] ??= (_Members()..visitCompilationUnit(unit)).found;
+
+/// Gathers the declarations of fields and of variables at the top level,
+/// and walks into no body of a function and no initializer, where none is
+/// declared.
+final class _Members extends RecursiveAstVisitor<void> {
+  final Map<Element, VariableDeclaration> found = {};
+
+  @override
+  void visitVariableDeclaration(VariableDeclaration node) {
+    if (node.declaredFragment?.element.baseElement case final element?) {
+      found[element] = node;
+    }
+  }
+
+  @override
+  void visitBlockFunctionBody(BlockFunctionBody node) {}
+
+  @override
+  void visitExpressionFunctionBody(ExpressionFunctionBody node) {}
 }
 
 /// The initializer of [variable], a local variable that [read] reads,
