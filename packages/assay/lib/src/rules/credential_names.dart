@@ -79,15 +79,22 @@ String? credentialKindOf(String name) {
 /// Whether [name] is a credential name, as [credentialKindOf] reads it.
 bool isCredentialName(String name) => credentialKindOf(name) != null;
 
-/// Whether [name] names a value that has to stay secret: a credential name,
+/// Whether [name] names a value that has to stay secret, as
+/// [secretValueKindOf] reads it.
+bool isSecretValueName(String name) => secretValueKindOf(name) != null;
+
+/// What a name of a value that has to stay secret names, in words for a
+/// message: `a nonce`. `null` where [name] names no such value.
+///
+/// Such a name is a credential name, whose kind is [credentialKindOf]'s,
 /// or a name whose last word is `nonce`, `salt`, `iv` or `verifier`, or
 /// whose last two words are `session id`, `invite code`, `reset code` or
 /// `verification code`.
-bool isSecretValueName(String name) {
-  if (isCredentialName(name)) return true;
+String? secretValueKindOf(String name) {
+  final kind = credentialKindOf(name);
+  if (kind != null) return kind;
   final words = NameWords.of(name);
-  return _secretValueWords.contains(words.last) ||
-      _secretValuePairs.contains(words.lastTwo);
+  return _secretValuePairs[words.lastTwo] ?? _secretValueWords[words.last];
 }
 
 /// The last words of a credential name, with what each names.
@@ -135,14 +142,19 @@ const _tokensOfNoSecret = {
 };
 
 /// The last words of a name of a value that has to stay secret and is no
-/// credential.
-const _secretValueWords = {'nonce', 'salt', 'iv', 'verifier'};
+/// credential, with what each names.
+const _secretValueWords = {
+  'nonce': 'a nonce',
+  'salt': 'a salt',
+  'iv': 'an initialization vector',
+  'verifier': 'a verifier',
+};
 
 /// The last two words of a name of a value that has to stay secret and is
-/// no credential.
+/// no credential, with what each names.
 const _secretValuePairs = {
-  'session id',
-  'invite code',
-  'reset code',
-  'verification code',
+  'session id': 'a session ID',
+  'invite code': 'an invite code',
+  'reset code': 'a reset code',
+  'verification code': 'a verification code',
 };

@@ -14,3 +14,15 @@ Violation saying(
   message: message,
   howToFix: howToFix,
 );
+
+/// [kind], what a secret is in words with its article (`a token`), named
+/// as the one at hand: `this token`, and `these credentials` for a kind of
+/// no article.
+String thisOne(String kind) {
+  for (final article in const ['a ', 'an ']) {
+    if (kind.startsWith(article)) {
+      return 'this ${kind.substring(article.length)}';
+    }
+  }
+  return 'these $kind';
+}

@@ -1,9 +1,10 @@
-/// What the rule of hard-coded credentials reads around a string literal:
-/// the name it is bound to, the header it is the value of, and whether it
-/// is the material of a key.
+/// What the rules of security read around a value: the name it is bound
+/// to; and around a string literal, the header it is the value of and
+/// whether it is the material of a key.
 library;
 
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:assay/src/rules/credential_names.dart';
 import 'package:assay/src/rules/credential_shapes.dart';
 import 'package:assay/src/rules/package_members.dart';
@@ -21,7 +22,7 @@ typedef FoundSecret = ({String kind, String? boundTo});
 /// or a `Proxy-Authorization` header, in any case, of the form `Bearer` or
 /// `Basic` and a secret-like value. `null` where it holds none of those.
 FoundSecret? boundSecretOf(StringLiteral literal, String value) {
-  final name = _boundNameOf(literal);
+  final name = boundNameOf(literal);
   if (name == null) return null;
   if (_authorizationHeaders.contains(name.toLowerCase())) {
     final match = _authorization.firstMatch(value);
@@ -46,10 +47,15 @@ const _authorizationKinds = {
   'basic': 'the credentials of a basic authorization',
 };
 
-/// The name that [literal] is bound to, through parentheses.
-String? _boundNameOf(StringLiteral literal) {
-  AstNode node = literal;
-  var parent = literal.parent;
+/// The name that [value] is bound to, through parentheses: of the variable,
+/// the field or the variable at the top level it initializes, of what an
+/// assignment of it writes (an index under a key of string by the key), of
+/// the named argument or the parameter whose default value it is, or the
+/// key of string of the map entry whose value it is; `null` where it is
+/// bound to none.
+String? boundNameOf(Expression value) {
+  AstNode node = value;
+  var parent = value.parent;
   while (parent is ParenthesizedExpression) {
     node = parent;
     parent = parent.parent;
@@ -75,6 +81,35 @@ String? _boundNameOf(StringLiteral literal) {
       name.lexeme,
     _ => null,
   };
+}
+
+/// A value that code binds to a name, as [boundNameOf] reads it.
+typedef Binding = ({String name, Expression value});
+
+/// Each value that [node] binds to a name, as [boundNameOf] reads it, in
+/// the order of the source: closures inside it included.
+List<Binding> bindingsIn(AstNode node) {
+  final bindings = _Bindings();
+  node.accept(bindings);
+  return bindings.found;
+}
+
+/// Collects the values bound to names.
+final class _Bindings extends GeneralizingAstVisitor<void> {
+  final List<Binding> found = [];
+
+  @override
+  void visitExpression(Expression node) {
+    final name = switch (node.parent) {
+      VariableDeclaration() ||
+      AssignmentExpression() ||
+      NamedArgument() ||
+      MapLiteralEntry() => boundNameOf(node),
+      _ => null,
+    };
+    if (name != null) found.add((name: name, value: node));
+    super.visitExpression(node);
+  }
 }
 
 /// The name of what [target], the left side of an assignment, writes.

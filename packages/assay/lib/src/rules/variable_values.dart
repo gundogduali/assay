@@ -56,7 +56,7 @@ Expression? initialValueOf(
 /// The initializer of [variable], a local variable that [read] reads,
 /// where it is final or nothing in its function writes it again.
 Expression? _initializerOfLocal(LocalVariableElement variable, AstNode read) {
-  final body = _outermostBodyOf(read);
+  final body = outermostBodyOf(read);
   if (body == null) return null;
   final declaration = _declarationIn(body, variable);
   if (declaration == null) return null;
@@ -67,8 +67,9 @@ Expression? _initializerOfLocal(LocalVariableElement variable, AstNode read) {
 }
 
 /// The body of the function that holds [node] and is held by no other
-/// function: of a declaration, a method or a constructor.
-FunctionBody? _outermostBodyOf(AstNode node) {
+/// function: of a declaration, a method or a constructor; `null` outside
+/// of one.
+FunctionBody? outermostBodyOf(AstNode node) {
   FunctionBody? outermost;
   for (AstNode? place = node; place != null; place = place.parent) {
     if (place is FunctionBody) outermost = place;

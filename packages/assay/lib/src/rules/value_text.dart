@@ -76,12 +76,30 @@ bool isInLoggingCall(AstNode node, Set<String> further) =>
     null;
 
 /// Whether [call] writes its arguments to a log, as [isInLoggingCall]
-/// tells.
+/// tells: a call of a method or a function by its name, or of a variable
+/// or a field that holds a function, as Flutter declares `debugPrint`.
 bool isLoggingCall(AstNode? call, Set<String> further) {
-  if (call is! MethodInvocation) return false;
-  final name = call.methodName.name;
+  final (name, receiver) = switch (call) {
+    MethodInvocation(:final methodName, :final realTarget) => (
+      methodName.name,
+      realTarget,
+    ),
+    FunctionExpressionInvocation(function: SimpleIdentifier(:final name)) => (
+      name,
+      null,
+    ),
+    FunctionExpressionInvocation(
+      function: PrefixedIdentifier(:final identifier, :final prefix),
+    ) =>
+      (identifier.name, prefix),
+    FunctionExpressionInvocation(
+      function: PropertyAccess(:final propertyName, :final realTarget),
+    ) =>
+      (propertyName.name, realTarget),
+    _ => (null, null),
+  };
+  if (name == null) return false;
   if (_loggingNames.contains(name) || further.contains(name)) return true;
-  final receiver = call.realTarget?.staticType;
-  return receiver is InterfaceType &&
-      (receiver.element.name ?? '').endsWith('Logger');
+  final type = receiver?.staticType;
+  return type is InterfaceType && (type.element.name ?? '').endsWith('Logger');
 }

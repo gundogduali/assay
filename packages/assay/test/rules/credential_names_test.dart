@@ -172,5 +172,38 @@ void main() {
         expect(isSecretValueName(name), isFalse, reason: name);
       }
     });
+
+    test('names its kind in words for a message, that of a credential for a '
+        'credential name', () {
+      expect(
+        {
+          for (final name in const [
+            'adminPassword',
+            'createNonce',
+            'passwordSalt',
+            'iv',
+            'codeVerifier',
+            'sessionId',
+            'inviteCode',
+            'resetCode',
+            'verificationCode',
+            'countryCode',
+          ])
+            name: secretValueKindOf(name),
+        },
+        {
+          'adminPassword': 'a password',
+          'createNonce': 'a nonce',
+          'passwordSalt': 'a salt',
+          'iv': 'an initialization vector',
+          'codeVerifier': 'a verifier',
+          'sessionId': 'a session ID',
+          'inviteCode': 'an invite code',
+          'resetCode': 'a reset code',
+          'verificationCode': 'a verification code',
+          'countryCode': null,
+        },
+      );
+    });
   });
 }

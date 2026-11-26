@@ -112,6 +112,29 @@ void run() => report(version);
 
       expect(violations, [reportedAt(5, 22, 'version')]);
     });
+
+    test('a tear-off given to a debugPrint that a variable holds, as Flutter '
+        'declares it, and to a logger that a field holds', () async {
+      final violations = await violationsOf(rule, '''
+void Function(Object? message) debugPrint = print;
+
+class Screen {
+  final void Function(Object) log = print;
+}
+
+int version() => 1;
+
+void run(Screen screen) {
+  debugPrint(version);
+  screen.log(version);
+}
+''');
+
+      expect(violations, [
+        reportedAt(10, 14, 'version'),
+        reportedAt(11, 14, 'version'),
+      ]);
+    });
   });
 
   group('tear_off_in_string does not report', () {
