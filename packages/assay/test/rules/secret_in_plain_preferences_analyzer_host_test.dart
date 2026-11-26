@@ -39,15 +39,21 @@ Future<void> save(
       );
     });
 
-    test('is silent for the token of push messages, a flag and a text that '
+    test('is silent for the token of push messages, whatever the name of '
+        'the value kept under a key that names one, a flag and a text that '
         'is no secret', () async {
       await inAnalyzerHost(
         rule,
         (host) => host.assertViolations('''
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> save(SharedPreferences preferences, String fcmToken) async {
+Future<void> save(
+  SharedPreferences preferences,
+  String fcmToken,
+  String token,
+) async {
   await preferences.setString('fcm_token', fcmToken);
+  await preferences.setString('deviceToken', token);
   await preferences.setBool('rememberPassword', true);
   await preferences.setString('locale', 'en');
 }

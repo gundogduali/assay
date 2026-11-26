@@ -30,7 +30,9 @@ import 'package:assay/src/rules/violation_messages.dart';
 ///
 /// Silent for the token of push messages and the token of a page of
 /// results (`fcm_token`, `deviceToken`, `nextPageToken`), which are no
-/// credentials; for `setBool`, `setInt` and `setDouble`
+/// credentials, and for a value kept under a key that names one
+/// ([namesTokenOfNoSecret]), whatever the name of the value: the key tells
+/// what is kept; for `setBool`, `setInt` and `setDouble`
 /// (`rememberPassword: true` keeps no secret); in debug-only code; and on
 /// the test side.
 ///
@@ -96,14 +98,17 @@ const _preferences = [
 const _keepingTexts = {'setString', 'setStringList'};
 
 /// What secret [call], a call that keeps a text, keeps, in words for a
-/// message: what its key names, or what its value is made from; `null`
-/// where it keeps none.
+/// message: what its key names, or what its value is made from where its
+/// key names no token that is no secret; `null` where it keeps none.
 String? _keptSecretOf(MethodInvocation call, CompilationUnit unit) {
   final arguments = call.argumentList;
   final key = positionalArgument(arguments, 0);
   final keyText = key == null ? null : UrlValue.wholeTextOf(key, unit);
-  final named = keyText == null ? null : credentialKindOf(keyText);
-  if (named != null) return named;
+  if (keyText != null) {
+    final named = credentialKindOf(keyText);
+    if (named != null) return named;
+    if (namesTokenOfNoSecret(keyText)) return null;
+  }
   final value = positionalArgument(arguments, 1);
   final values = switch (value) {
     ListLiteral(:final elements) => elements.whereType<Expression>(),

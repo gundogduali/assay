@@ -96,6 +96,20 @@ bool _namesNoSecret(
     qualifiers.contains(words.before(leaving)) ||
     qualifiers.contains(words.before(leaving, count: _twoWords));
 
+/// Whether [name] names a token that is no secret, as [credentialKindOf]
+/// reads one, whatever words follow it: a `token` of its words after a
+/// word that makes it name none (`fcm_token`, `deviceToken`,
+/// `push_token_key`, `next_page_token`).
+bool namesTokenOfNoSecret(String name) {
+  final words = NameWords.of(name).words;
+  for (final (index, word) in words.indexed) {
+    if (word != 'token') continue;
+    final upTo = NameWords.of(words.sublist(0, index + 1).join('_'));
+    if (_namesNoSecret(upTo, _tokensOfNoSecret, leaving: 1)) return true;
+  }
+  return false;
+}
+
 /// Whether [name] is a credential name, as [credentialKindOf] reads it.
 bool isCredentialName(String name) => credentialKindOf(name) != null;
 

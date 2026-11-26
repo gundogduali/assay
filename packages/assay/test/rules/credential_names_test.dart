@@ -178,6 +178,22 @@ void main() {
       }
     });
 
+    test('names a token that is no secret where a word of it is such a '
+        'token, whatever words follow it', () {
+      for (final name in const [
+        'fcm_token',
+        'deviceToken',
+        'push_token_key',
+        'next_page_token',
+        'kApnsTokenSaved',
+      ]) {
+        expect(namesTokenOfNoSecret(name), isTrue, reason: name);
+      }
+      for (final name in const ['token', 'auth_token', 'tokenKey', 'device']) {
+        expect(namesTokenOfNoSecret(name), isFalse, reason: name);
+      }
+    });
+
     test('is a token after any other word, a token of a session or of an '
         'access among them', () {
       for (final name in const ['accessToken', 'idToken', 'bearerToken']) {

@@ -141,6 +141,26 @@ Future<void> save(
 ''', []);
     });
 
+    test('for a value kept under a key that names a token of push messages '
+        'or of a page of results, whatever the name of the value', () async {
+      await expectReported('''
+import 'package:shared_preferences/shared_preferences.dart';
+
+const kPushTokenKey = 'push_token_key';
+
+Future<void> keep(
+  SharedPreferences preferences,
+  String? token,
+  String pageToken,
+) async {
+  await preferences.setString('fcm_token', token!);
+  await preferences.setString('deviceToken', token);
+  await preferences.setString(kPushTokenKey, token);
+  await preferences.setString('next_page_token', token);
+}
+''', []);
+    });
+
     test('for a flag, a number and a text that is no secret, and for a '
         'secret handed to project code first', () async {
       await expectReported('''
