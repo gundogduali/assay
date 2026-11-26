@@ -5,7 +5,7 @@ import 'package:assay_agent/assay_agent.dart';
 
 /// The version of the agent plugin, the same as in its manifest and its
 /// pubspec. The launchers build one executable per version.
-const String agentVersion = '0.1.0-dev.13';
+const String agentVersion = '0.1.0-dev.14';
 
 /// The program of the assay agent plugin, run by the plugin's launchers as
 /// `assay-agent claude-code <event>` with the hook's input on standard

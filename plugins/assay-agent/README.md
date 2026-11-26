@@ -66,12 +66,17 @@ those files, so a session that only edits the manifest is judged. A result
 of theirs is handed over only where the session made it: in a file the
 session wrote that held no such result when the session began, and for a
 file that is a result as a whole, a key store shipped as an asset, only
-where the session created the file. Where the session changed the pubspec,
-a secret in any shipped file that the mark of the session does not hold is
-handed over, since a newly declared directory ships the files it holds;
-and a shipped file that git ignores, such as the `.env` a package of
-environment values reads, counts as written where what it holds differs
-from the mark. It is listed under "Whole project", once, and never blocks.
+where the session created the file. A result is told apart by what it is,
+its element or its key and its own text, not by its line, so a session
+that edits other text beside a standing one is handed nothing of it.
+Where the session changed the pubspec, a secret in any shipped file that
+the mark of the session does not hold is handed over, since a newly
+declared directory ships the files it holds; where it changed the Android
+manifest, so is a result in the network security configuration the
+manifest names, which the session may have named anew; and a shipped file
+that git ignores, such as the `.env` a package of environment values
+reads, counts as written where what it holds differs from the mark. It is
+listed under "Whole project", once, and never blocks.
 
 ## Install
 
