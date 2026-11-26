@@ -11,9 +11,11 @@
 /// of the old layout; no development variant and nothing else that is kept
 /// for development among the published files (pub's own rules for which
 /// files a package publishes, see `tool/release/published_files.dart`);
-/// the agent plugin, whose manifest, hooks and marketplace agree, whose
-/// program needs nothing but the SDK, and whose version changed with its
-/// files (`tool/release/plugin_checks.dart`); shell scripts and the
+/// the agent plugin, whose manifest, hooks and marketplace agree, for
+/// Claude Code and for Codex, at one version, whose program needs nothing
+/// but the SDK, whose version changed with its files, and which holds no
+/// symbolic link (`tool/release/plugin_checks.dart`,
+/// `tool/release/codex_plugin_checks.dart`); shell scripts and the
 /// plugin's launchers that keep line feeds in every checkout; and where
 /// Claude Code's program is on the PATH what `claude plugin validate` says
 /// of it;
@@ -45,6 +47,7 @@ library;
 
 import 'dart:io';
 
+import 'release/codex_release_checks.dart';
 import 'release/earlier_checks.dart';
 import 'release/outcome.dart';
 import 'release/provenance.dart';
@@ -130,8 +133,10 @@ Future<List<Outcome>> _allChecks(
   nothingLeaks(repository),
   publishGuard(repository),
   pluginManifests(repository),
+  codexPluginManifests(repository),
   pluginPackage(repository),
   pluginVersion(repository),
+  pluginLinks(repository),
   scriptLineEndings(repository),
   await claudeValidation(repository),
   if (skipsProvenance)

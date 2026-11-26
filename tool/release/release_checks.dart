@@ -259,7 +259,7 @@ Outcome publishGuard(Repository repository) {
 }
 
 /// The manifest, the hooks file and the marketplace file of the agent
-/// plugin agree.
+/// plugin for Claude Code agree.
 Outcome pluginManifests(Repository repository) => Outcome.of(
   'the agent plugin and its marketplace agree',
   pluginManifestProblems(
@@ -279,7 +279,7 @@ Outcome pluginPackage(Repository repository) => Outcome.of(
   pluginPackageProblems(
     pubspec: pubspecOf(repository.root, '$pluginDirectory/$programPackage'),
     entry: repository.textAt('$pluginDirectory/$programEntry'),
-    version: _pluginVersion(repository),
+    version: pluginManifestVersion(repository),
     workspaceMembers: workspaceMembers(repository.root),
   ),
   note: 'no dependency of any kind, publish_to: none, in no workspace',
@@ -287,7 +287,7 @@ Outcome pluginPackage(Repository repository) => Outcome.of(
 
 /// The version of the plugin changed with its files.
 Outcome pluginVersion(Repository repository) {
-  final version = _pluginVersion(repository);
+  final version = pluginManifestVersion(repository);
   final digest = pluginDigest(repository.pluginFiles);
   return Outcome.of(
     'the agent plugin version changed with its files',
@@ -300,7 +300,9 @@ Outcome pluginVersion(Repository repository) {
   );
 }
 
-Object? _pluginVersion(Repository repository) =>
+/// The version of the plugin, as Claude Code's manifest names it; null
+/// where it names none.
+Object? pluginManifestVersion(Repository repository) =>
     switch (repository.jsonAt('$pluginDirectory/$manifestFile')) {
       {'version': final Object? version} => version,
       _ => null,

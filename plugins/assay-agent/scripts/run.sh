@@ -1,6 +1,14 @@
 #!/bin/sh
 # The POSIX launcher of the assay agent plugin, run by its hooks as
-# `run.sh claude-code <event>` with the hook's input on standard input.
+# `run.sh <agent> <event>` with the hook's input on standard input, where
+# the agent is `claude-code` or `codex`.
+#
+# The agent names the plugin's root and its data directory in variables of
+# its own: Claude Code in CLAUDE_PLUGIN_ROOT and CLAUDE_PLUGIN_DATA, Codex in
+# PLUGIN_ROOT and PLUGIN_DATA. The launcher reads those of the agent it is
+# run for and never the other's, which a session of one agent started from
+# a session of the other inherits; it reads Claude Code's for any first
+# argument but `codex`, as for `--version`.
 #
 # It runs the plugin's program, an executable built once per state of the
 # program's sources into the plugin's data directory: its name holds the
@@ -30,13 +38,24 @@
 set -u
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-plugin_root=${CLAUDE_PLUGIN_ROOT:-$(dirname -- "$script_dir")}
+case ${1:-} in
+  codex)
+    plugin_root=${PLUGIN_ROOT:-}
+    data_dir=${PLUGIN_DATA:-}
+    data_variable=PLUGIN_DATA
+    ;;
+  *)
+    plugin_root=${CLAUDE_PLUGIN_ROOT:-}
+    data_dir=${CLAUDE_PLUGIN_DATA:-}
+    data_variable=CLAUDE_PLUGIN_DATA
+    ;;
+esac
+plugin_root=${plugin_root:-$(dirname -- "$script_dir")}
 dart_dir=$plugin_root/dart
-data_dir=${CLAUDE_PLUGIN_DATA:-}
 event=${2:-}
 
 # How long a launcher waits for another that builds, in seconds: well
-# below the time Claude Code gives a hook.
+# below the time either agent gives a hook.
 lock_wait=30
 # How old a lock is, in minutes, that no build holds any more.
 lock_stale_minutes=5
@@ -45,8 +64,9 @@ build_retry_minutes=10
 # How long, in days, a marker of what a session was told is kept.
 told_days=14
 
-# Prints one systemMessage for Claude Code and ends the launcher with 0. A
-# path in the text may hold a backslash or a quote, which JSON escapes.
+# Prints one systemMessage for the agent, which shows it to the person, and
+# ends the launcher with 0. A path in the text may hold a backslash or a
+# quote, which JSON escapes.
 tell_and_end() {
   text=$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
   printf '{"systemMessage": "assay-agent: %s"}\n' "$text"
@@ -86,7 +106,7 @@ older_than() {
 }
 
 if [ -z "$data_dir" ]; then
-  tell_once_and_end 'CLAUDE_PLUGIN_DATA is not set, so the plugin has nowhere to build its program. Run it from Claude Code.' no-data
+  tell_once_and_end "$data_variable is not set, so the plugin has nowhere to build its program: the agent did not set it. Run the plugin from the agent that installed it." no-data
 fi
 
 # The digest of the program's sources: of each file under bin/ and lib/ and

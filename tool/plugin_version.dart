@@ -3,13 +3,14 @@
 ///
 ///     dart tool/plugin_version.dart --bump 0.1.0-dev.2
 ///
-/// Claude Code keeps an installed plugin by its version and refreshes it
-/// only when the version changes, so every change of a file under
-/// `plugins/assay-agent/` raises it; the release checks fail where the
-/// files' digest differs from the one recorded. This script writes the new
-/// version where the plugin carries it, in its manifest, in the pubspec of
-/// its program and in the program itself, and then the version and the
-/// digest of the plugin's files into `plugins/assay-agent/.version-digest`.
+/// Claude Code and Codex keep an installed plugin by its version and
+/// refresh it only when the version changes, so every change of a file
+/// under `plugins/assay-agent/` raises it; the release checks fail where
+/// the files' digest differs from the one recorded. This script writes the
+/// new version where the plugin carries it, in its manifest for Claude Code
+/// and in its manifest for Codex, in the pubspec of its program and in the
+/// program itself, and then the version and the digest of the plugin's
+/// files into `plugins/assay-agent/.version-digest`.
 /// Run it last, once everything else of the change is in place.
 ///
 /// It refuses a version that is not a semantic version, and one that is not
@@ -19,6 +20,7 @@ library;
 
 import 'dart:io';
 
+import 'release/codex_plugin_checks.dart';
 import 'release/plugin_checks.dart';
 import 'release/plugin_versions.dart';
 import 'release/release_checks.dart';
@@ -43,12 +45,14 @@ void main(List<String> arguments) {
     return;
   }
   final version = arguments.last;
-  _replace(root, '$pluginDirectory/$manifestFile', [
-    (
-      RegExp(r'^  "version": "[^"]*",$', multiLine: true),
-      '  "version": "$version",',
-    ),
-  ]);
+  for (final manifest in [manifestFile, codexManifestFile]) {
+    _replace(root, '$pluginDirectory/$manifest', [
+      (
+        RegExp(r'^  "version": "[^"]*",$', multiLine: true),
+        '  "version": "$version",',
+      ),
+    ]);
+  }
   _replace(root, '$pluginDirectory/$programPackage/pubspec.yaml', [
     (RegExp(r'^version: .*$', multiLine: true), 'version: $version'),
   ]);

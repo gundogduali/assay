@@ -37,6 +37,53 @@ List<String> repositoryFiles(String root) {
   }.toList()..sort();
 }
 
+/// The paths below [directory] of the repository at [root], with forward
+/// slashes and in their order, that are symbolic links: those git tracks
+/// as links, and those git tracks or would add that are links on disk,
+/// whatever they lead to, a directory or nothing.
+///
+/// Throws a [StateError] where git cannot list them, as outside a
+/// repository.
+List<String> symbolicLinksBelow(String root, String directory) {
+  final staged = _listed(root, ['--stage', '--', directory]);
+  final files = _listed(root, [
+    '--cached',
+    '--others',
+    '--exclude-standard',
+    '--',
+    directory,
+  ]);
+  return {
+    for (final entry in staged)
+      if (entry.startsWith('$_linkMode '))
+        entry.substring(entry.indexOf('\t') + 1),
+    for (final file in files)
+      if (FileSystemEntity.isLinkSync(fileAt(root, file))) file,
+  }.toList()..sort();
+}
+
+/// The mode git gives a symbolic link.
+const _linkMode = '120000';
+
+/// The entries `git ls-files` lists with [options] in the repository at
+/// [root].
+List<String> _listed(String root, List<String> options) {
+  final listing = Process.runSync('git', [
+    'ls-files',
+    '-z',
+    ...options,
+  ], workingDirectory: root);
+  if (listing.exitCode != 0) {
+    throw StateError(
+      'git cannot list the files of $root: ${'${listing.stderr}'.trim()}',
+    );
+  }
+  return [
+    for (final entry in '${listing.stdout}'.split('\x00'))
+      if (entry.isNotEmpty) entry,
+  ];
+}
+
 /// The path on disk of [file], a path in the repository at [root] with
 /// forward slashes.
 String fileAt(String root, String file) =>

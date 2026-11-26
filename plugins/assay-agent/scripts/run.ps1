@@ -1,6 +1,14 @@
 # The PowerShell launcher of the assay agent plugin, run by its hooks on
-# Windows without Git Bash as `run.ps1 claude-code <event>` with the hook's
-# input on standard input. It does what the POSIX launcher `run.sh` does.
+# Windows as `run.ps1 <agent> <event>` with the hook's input on standard
+# input, where the agent is `claude-code`, without Git Bash, or `codex`. It
+# does what the POSIX launcher `run.sh` does.
+#
+# The agent names the plugin's root and its data directory in variables of
+# its own: Claude Code in CLAUDE_PLUGIN_ROOT and CLAUDE_PLUGIN_DATA, Codex in
+# PLUGIN_ROOT and PLUGIN_DATA. The launcher reads those of the agent it is
+# run for and never the other's, which a session of one agent started from
+# a session of the other inherits; it reads Claude Code's for any first
+# argument but `codex`, as for `--version`.
 #
 # It runs the plugin's program, an executable built once per state of the
 # program's sources into the plugin's data directory: its name holds the
@@ -31,11 +39,18 @@
 
 $ErrorActionPreference = 'Stop'
 $launcherArgs = @($args)
+$agent = if ($launcherArgs.Count -ge 1) { $launcherArgs[0] } else { '' }
 $hookEvent = if ($launcherArgs.Count -ge 2) { $launcherArgs[1] } else { '' }
+$rootVariable = 'CLAUDE_PLUGIN_ROOT'
+$dataVariable = 'CLAUDE_PLUGIN_DATA'
+if ($agent -ceq 'codex') {
+  $rootVariable = 'PLUGIN_ROOT'
+  $dataVariable = 'PLUGIN_DATA'
+}
 $utf8 = New-Object System.Text.UTF8Encoding $false
 
 # How long a launcher waits for another that builds, in seconds: well
-# below the time Claude Code gives a hook.
+# below the time either agent gives a hook.
 $lockWaitSeconds = 30
 # How old a lock is, in minutes, that no build holds any more.
 $lockStaleMinutes = 5
@@ -44,7 +59,8 @@ $buildRetryMinutes = 10
 # How long, in days, a marker of what a session was told is kept.
 $toldDays = 14
 
-# Prints one systemMessage for Claude Code and ends the launcher with 0.
+# Prints one systemMessage for the agent, which shows it to the person, and
+# ends the launcher with 0.
 function Write-MessageAndEnd([string] $Text) {
   $quoted = ConvertTo-Json -InputObject ('assay-agent: ' + $Text) -Compress
   [Console]::Out.WriteLine('{"systemMessage": ' + $quoted + '}')
@@ -53,7 +69,7 @@ function Write-MessageAndEnd([string] $Text) {
 }
 
 # The hook's input, read whole as bytes so that it reaches the program as
-# Claude Code wrote it.
+# the agent wrote it.
 function Read-HookInput {
   $stream = [Console]::OpenStandardInput()
   $buffer = New-Object System.IO.MemoryStream
@@ -266,7 +282,7 @@ function Test-FailedLately([string] $Executable) {
 }
 
 # Runs the program with the hook's input on its standard input. Its standard
-# output and error are this launcher's, so its answer reaches Claude Code.
+# output and error are this launcher's, so its answer reaches the agent.
 # A program that ends without reading its input, as `--version`, closes the
 # pipe, and what is left of the input is of no use to it.
 function Invoke-Program([string] $Executable, [byte[]] $Bytes) {
@@ -287,13 +303,13 @@ function Invoke-Program([string] $Executable, [byte[]] $Bytes) {
 }
 
 try {
-  $pluginRoot = $env:CLAUDE_PLUGIN_ROOT
+  $pluginRoot = [Environment]::GetEnvironmentVariable($rootVariable)
   if (-not $pluginRoot) { $pluginRoot = Split-Path -Parent $PSScriptRoot }
   $dartDir = Join-Path $pluginRoot 'dart'
-  $dataDir = $env:CLAUDE_PLUGIN_DATA
+  $dataDir = [Environment]::GetEnvironmentVariable($dataVariable)
   $hookInput = Read-HookInput
   if (-not $dataDir) {
-    Write-MessageOnceAndEnd 'CLAUDE_PLUGIN_DATA is not set, so the plugin has nowhere to build its program. Run it from Claude Code.' 'no-data'
+    Write-MessageOnceAndEnd "$dataVariable is not set, so the plugin has nowhere to build its program: the agent did not set it. Run the plugin from the agent that installed it." 'no-data'
   }
 
   $pubspec = Get-Content -LiteralPath (Join-Path $dartDir 'pubspec.yaml')

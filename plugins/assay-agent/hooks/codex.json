@@ -1,0 +1,40 @@
+{
+  "description": "The hooks of the assay agent plugin for Codex. Codex writes the root of the installed plugin in place of PLUGIN_ROOT in each command. On macOS and Linux it runs the command with the person's shell, which runs the POSIX launcher; on Windows it runs the Windows command with cmd.exe, which runs the PowerShell launcher.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec sh \"${PLUGIN_ROOT}/scripts/run.sh\" codex session-start",
+            "commandWindows": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${PLUGIN_ROOT}\\scripts\\run.ps1\" codex session-start"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec sh \"${PLUGIN_ROOT}/scripts/run.sh\" codex after-edit",
+            "commandWindows": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${PLUGIN_ROOT}\\scripts\\run.ps1\" codex after-edit"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec sh \"${PLUGIN_ROOT}/scripts/run.sh\" codex turn-end",
+            "commandWindows": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${PLUGIN_ROOT}\\scripts\\run.ps1\" codex turn-end",
+            "statusMessage": "assay: judging the change"
+          }
+        ]
+      }
+    ]
+  }
+}

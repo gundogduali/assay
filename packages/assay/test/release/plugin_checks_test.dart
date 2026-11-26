@@ -271,8 +271,8 @@ void main() {
         ),
         [
           'The files of the plugin changed since version 0.1.0-dev.1 was '
-              'recorded, and Claude Code refreshes an installed plugin only '
-              'when its version changes: raise the version and record the new '
+              'recorded, and an agent refreshes an installed plugin only when '
+              'its version changes: raise the version and record the new '
               'digest with `dart tool/plugin_version.dart --bump <version>`.',
         ],
       );

@@ -1,11 +1,13 @@
 /// The release checks on the agent plugin, `plugins/assay-agent`: its
-/// manifest, its hooks file and the marketplace file at the repository root
-/// agree; the package of its program has no dependencies and is never
-/// published; and its version changes whenever anything of the plugin does.
+/// manifest for Claude Code, its hooks file for Claude Code and Claude
+/// Code's marketplace file at the repository root agree; the package of its
+/// program has no dependencies and is never published; and its version
+/// changes whenever anything of the plugin does. What it holds for Codex is
+/// checked in `codex_plugin_checks.dart`.
 ///
-/// Claude Code keeps an installed plugin by its version and refreshes it
-/// only when the version changes, so a plugin whose files changed under an
-/// unchanged version reaches nobody who has it installed. The plugin holds
+/// Claude Code and Codex keep an installed plugin by its version and
+/// refresh it only when the version changes, so a plugin whose files
+/// changed under an unchanged version reaches nobody who has it installed. The plugin holds
 /// the version it is at and the digest of its files at that version in
 /// [versionDigestFile]; the check computes the digest anew and fails where
 /// the two differ. `dart tool/plugin_version.dart --bump <version>` raises
@@ -288,7 +290,7 @@ List<String> pluginVersionProblems({
           '${record.version}, and the manifest is at $version: run `$bump`.',
     if (record.version == version && record.digest != digest)
       'The files of the plugin changed since version $version was '
-          'recorded, and Claude Code refreshes an installed plugin only when '
+          'recorded, and an agent refreshes an installed plugin only when '
           'its version changes: raise the version and record the new digest '
           'with `$bump`.',
   ];

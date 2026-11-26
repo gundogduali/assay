@@ -115,8 +115,9 @@ jobs:
   # Claude Code runs a hook with where Git Bash is there: from a checkout
   # with the line endings git writes on Windows, with the paths of Windows,
   # the hook at session start as the hooks file holds it, whose exit code is
-  # never 2. The job is advisory: it never fails the workflow, and the legs
-  # above are what a change must pass.
+  # never 2; and the hook at turn end as Codex runs it on Windows, through
+  # cmd.exe and the PowerShell launcher. The job is advisory: it never fails
+  # the workflow, and the legs above are what a change must pass.
   agent-plugin-windows:
     name: Agent plugin on Windows (advisory)
     runs-on: windows-latest
@@ -167,3 +168,42 @@ jobs:
           if [ "$code" -eq 2 ]; then
             exit 1
           fi
+      # The hook at turn end as Codex runs it on Windows: the Windows command
+      # of the hooks file for Codex, with the plugin's root in place of
+      # ${PLUGIN_ROOT} as Codex writes it, started as Codex starts it, by
+      # cmd.exe /C with the whole command in quotes, with the variables Codex
+      # gives a hook of a plugin and {} on standard input. It ends with 0 and
+      # prints one systemMessage, that the input is not that of the turn
+      # end, which cmd.exe, PowerShell, the launcher's build and the program
+      # for Codex give only together.
+      - name: Run the hook at turn end as Codex runs it on Windows
+        shell: powershell
+        env:
+          PLUGIN_ROOT: ${{ github.workspace }}\plugins\assay-agent
+          PLUGIN_DATA: ${{ runner.temp }}\assay-agent-data-codex
+        run: |
+          $hooks = Get-Content -Raw plugins\assay-agent\hooks\codex.json | ConvertFrom-Json
+          $command = $hooks.hooks.Stop[0].hooks[0].commandWindows.Replace('${PLUGIN_ROOT}', $env:PLUGIN_ROOT)
+          $start = New-Object System.Diagnostics.ProcessStartInfo
+          $start.FileName = $env:ComSpec
+          $start.Arguments = '/C "' + $command + '"'
+          $start.UseShellExecute = $false
+          $start.RedirectStandardInput = $true
+          $start.RedirectStandardOutput = $true
+          $process = [System.Diagnostics.Process]::Start($start)
+          $process.StandardInput.Write('{}')
+          $process.StandardInput.Close()
+          $printed = $process.StandardOutput.ReadToEnd()
+          $process.WaitForExit()
+          Write-Output "The hook at turn end ended with $($process.ExitCode) and printed: $printed"
+          if ($process.ExitCode -ne 0) {
+            throw 'The hook at turn end did not end with 0.'
+          }
+          $answer = $printed.Trim() | ConvertFrom-Json
+          $fields = @($answer.PSObject.Properties.Name)
+          if ($fields.Count -ne 1 -or $fields[0] -ne 'systemMessage' -or -not $answer.systemMessage.Contains('not of `Stop`')) {
+            throw 'The hook at turn end did not answer with one systemMessage that the input is not that of the turn end.'
+          }
+          if (-not (Get-ChildItem -Path "$env:PLUGIN_DATA\bin" -Filter 'assay-agent-*')) {
+            throw 'The launcher did not build the program into PLUGIN_DATA.'
+          }

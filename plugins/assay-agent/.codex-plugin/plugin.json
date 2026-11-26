@@ -1,0 +1,10 @@
+{
+  "name": "assay-agent",
+  "version": "0.1.0-dev.18",
+  "description": "Runs the gate of assay on the Dart files a Codex session changed, at the end of each turn, and hands what fails back to the agent.",
+  "author": {
+    "name": "gundogduali"
+  },
+  "license": "MIT",
+  "hooks": "./hooks/codex.json"
+}

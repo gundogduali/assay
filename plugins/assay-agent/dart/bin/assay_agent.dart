@@ -5,13 +5,16 @@ import 'package:assay_agent/assay_agent.dart';
 
 /// The version of the agent plugin, the same as in its manifest and its
 /// pubspec. The launchers build one executable per version.
-const String agentVersion = '0.1.0-dev.17';
+const String agentVersion = '0.1.0-dev.18';
 
 /// The program of the assay agent plugin, run by the plugin's launchers as
-/// `assay-agent claude-code <event>` with the hook's input on standard
-/// input, in the project that the agent adapter takes from the hook's
-/// environment and the directory it is started in: for Claude Code the one
-/// that `CLAUDE_PROJECT_DIR` names, or else that directory.
+/// `assay-agent <agent> <event>` with the hook's input on standard input,
+/// where the agent is `claude-code` or `codex`, whose agent adapter reads
+/// the input and gives the answer its form. It runs in the project that
+/// the adapter takes from the hook's environment and the directory it is
+/// started in: for Claude Code the one that `CLAUDE_PROJECT_DIR` names, or
+/// else that directory; for Codex that directory, which is the one the
+/// session works in.
 ///
 /// `--version` prints the version. `session-start` is the hook at session
 /// start, `after-edit` the hook after an edit and `turn-end` the hook at
@@ -22,32 +25,37 @@ Future<void> main(List<String> arguments) async {
     stdout.writeln(agentVersion);
     return;
   }
-  if (arguments case [
-    ClaudeCodeAdapter.name,
-    final event,
-  ] when _events.contains(event)) {
-    exitCode = await _run(event);
-    return;
+  if (arguments case [final agent, final event] when _events.contains(event)) {
+    if (_adapters[agent] case final adapter?) {
+      exitCode = await _run(adapter, event);
+      return;
+    }
   }
   stderr.writeln(
-    'usage: assay-agent ${ClaudeCodeAdapter.name} '
+    'usage: assay-agent <${_adapters.keys.join('|')}> '
     '<${_events.join('|')}> | --version',
   );
   exitCode = 1;
 }
 
-/// The events of Claude Code that the plugin's hooks hand over, as the
-/// launchers name them after `claude-code`.
+/// The agent adapters, by the name the launchers know each agent by.
+const Map<String, AgentAdapter> _adapters = {
+  ClaudeCodeAdapter.name: ClaudeCodeAdapter(),
+  CodexAdapter.name: CodexAdapter(),
+};
+
+/// The events whose hooks the plugin's hooks files wire, as the launchers
+/// name them after the agent.
 const _events = {'session-start', 'after-edit', 'turn-end'};
 
-/// Runs the hook of [event] on the hook's input, writes its answer and
-/// returns its exit code. What the session was answered is recorded only
-/// once standard output has taken all of the answer.
-Future<int> _run(String event) async {
+/// Runs the hook of [event] on the hook's input, with [adapter] for the
+/// agent that runs it, writes its answer and returns its exit code. What
+/// the session was answered is recorded only once standard output has
+/// taken all of the answer.
+Future<int> _run(AgentAdapter adapter, String event) async {
   final input = await const Utf8Decoder(
     allowMalformed: true,
   ).bind(stdin).join();
-  const adapter = ClaudeCodeAdapter();
   final hooks = AgentHooks(
     projectRoot: adapter.projectRootIn(
       Platform.environment,
