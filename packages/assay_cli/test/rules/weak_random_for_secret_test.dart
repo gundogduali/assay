@@ -104,6 +104,36 @@ class Invites {
       );
     });
 
+    test('a Random() in a function named for a secret that returns a text '
+        'it writes the values into, a buffer or a list of letters', () async {
+      await expectReported(
+        '''
+import 'dart:math';
+
+const _letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+String generateToken() {
+  final random = Random();
+  final buffer = StringBuffer();
+  for (var i = 0; i < 32; i++) {
+    buffer.write(_letters[random.nextInt(_letters.length)]);
+  }
+  return buffer.toString();
+}
+
+String createNonce() {
+  final random = Random(7);
+  final letters = <int>[];
+  for (var i = 0; i < 16; i++) {
+    letters.add(65 + random.nextInt(26));
+  }
+  return String.fromCharCodes(letters);
+}
+''',
+        ['Random()', 'Random(7)'],
+      );
+    });
+
     test('a value bound to a secret name in its function: a variable, an '
         'assignment, a named argument and the value of a map entry, through '
         'the calls of the SDK that make a text of it', () async {
@@ -212,6 +242,33 @@ Future<Item> pick(List<int> cards) async {
     key: random.nextInt(1000) + tokenCount + passwordLength,
     color: 0xFF000000 + random.nextInt(0xFFFFFF),
   );
+}
+''', []);
+    });
+
+    test('for a value drawn in a function named for a secret that does not '
+        'return it, as the delay of a retry of a refresh of a token, and '
+        'binds it to no secret name', () async {
+      await expectReported(r'''
+import 'dart:math';
+
+Future<String> refreshToken(Future<String> Function() fetch) async {
+  for (var attempt = 0; ; attempt++) {
+    try {
+      return await fetch();
+    } on Exception {
+      await Future<void>.delayed(
+        Duration(milliseconds: 100 * attempt + Random().nextInt(100)),
+      );
+    }
+  }
+}
+
+String password(String Function(int) ask) {
+  final buffer = StringBuffer();
+  final attempts = Random().nextInt(3);
+  buffer.write(ask(attempts));
+  return '$buffer';
 }
 ''', []);
     });

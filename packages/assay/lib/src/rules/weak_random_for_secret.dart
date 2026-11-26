@@ -1,6 +1,7 @@
 import 'package:analysis_server_plugin/edit/change_builder/change_builder.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/dart/element/element.dart';
 import 'package:assay/src/configuration/configuration.dart' show Preset;
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
@@ -25,21 +26,26 @@ import 'package:assay/src/rules/violation_messages.dart';
 /// A value of it is one that `nextInt`, `nextDouble` or `nextBool` draws
 /// from a generator made in place, or held by a local variable, a final
 /// field or a final variable at the top level of the file that one of
-/// those makes. It makes a secret where the function that draws it is
-/// named for one (`generateToken`, `_randomPassword`, `createNonce`:
-/// [secretValueKindOf]), or where, inside that function, it reaches a value
-/// bound to such a name, as the initializer of a variable, the right side
-/// of an assignment, a named argument or the value of a map entry: by the
-/// in-function flow of [InFunctionFlow], and through the calls of the SDK
-/// that make a text of it ([sdkCallParts]: picking letters by index,
-/// `List.generate`, `String.fromCharCodes`, `join`). A variable at the top
-/// level or a field makes a secret where its own name names one.
+/// those makes. It makes a secret where, inside the function that draws
+/// it, it reaches what the function returns and the function is named for
+/// one (`generateToken`, `_randomPassword`, `createNonce`:
+/// [secretValueKindOf]), or where it reaches a value bound to such a name,
+/// as the initializer of a variable, the right side of an assignment, a
+/// named argument or the value of a map entry: by the in-function flow of
+/// [InFunctionFlow]; through the calls of the SDK that make a text of it
+/// ([sdkCallParts]: picking letters by index, `List.generate`,
+/// `String.fromCharCodes`, `join`); and into a local variable that the
+/// function writes it into, by an assignment (`token += …`) or a method
+/// of the SDK called on the variable (`buffer.write(…)`, `letters.add(…)`).
+/// A variable at the top level or a field makes a secret where its own
+/// name names one.
 ///
 /// Silent for `Random.secure()`; for a value that makes no secret, such as
-/// a colour, a delay, a shuffle or the key of a widget; for a name whose
-/// last word is no secret (`tokenCount`, `passwordLength`); for a
-/// generator handed in, whose making is not seen; in debug-only code; and
-/// on the test side.
+/// a colour, a delay, a shuffle or the key of a widget, the delay of a
+/// retry in a function named for a secret among them, which it does not
+/// return (`refreshToken()`); for a name whose last word is no secret
+/// (`tokenCount`, `passwordLength`); for a generator handed in, whose
+/// making is not seen; in debug-only code; and on the test side.
 ///
 /// One violation for each function: it covers the making of the generator
 /// where the function makes it, and the first value drawn otherwise. Its
@@ -152,10 +158,16 @@ bool _isOfFieldOrTopLevel(AstNode node) =>
 /// What secret the values [drawn] make in [scope], in words for a message,
 /// or `null` where they make none.
 String? _secretMadeIn(AstNode scope, List<MethodInvocation> drawn) {
-  final flow = InFunctionFlow(drawn.contains, alsoThrough: sdkCallParts);
+  final flow = _flowOfDraws(scope, drawn);
   final named = switch (scope) {
-    FunctionDeclaration(:final name) ||
-    MethodDeclaration(:final name) => secretValueKindOf(name.lexeme),
+    FunctionDeclaration(
+      :final name,
+      functionExpression: FunctionExpression(:final body),
+    ) ||
+    MethodDeclaration(
+      :final name,
+      :final body,
+    ) when returnedBy(body).any(flow.reaches) => secretValueKindOf(name.lexeme),
     VariableDeclaration(:final name, :final initializer?)
         when flow.reaches(initializer) =>
       secretValueKindOf(name.lexeme),
@@ -167,6 +179,70 @@ String? _secretMadeIn(AstNode scope, List<MethodInvocation> drawn) {
     if (kind != null && flow.reaches(value)) return kind;
   }
   return null;
+}
+
+/// The flow from the values [drawn] in [scope], by the in-function flow
+/// and the calls of the SDK that make a text of them ([sdkCallParts]), in
+/// which a read of a local variable that [scope] writes such a value into
+/// is a value drawn as well.
+InFunctionFlow _flowOfDraws(AstNode scope, List<MethodInvocation> drawn) {
+  final writes = _Writes();
+  scope.accept(writes);
+  final holding = <Element>{};
+  final flow = InFunctionFlow(
+    (expression) =>
+        drawn.contains(expression) ||
+        holding.contains(variableReadBy(expression)?.baseElement),
+    alsoThrough: sdkCallParts,
+  );
+  for (var grown = true; grown;) {
+    grown = false;
+    for (final MapEntry(key: variable, value: values) in writes.into.entries) {
+      if (!holding.contains(variable) && values.any(flow.reaches)) {
+        grown = holding.add(variable);
+      }
+    }
+  }
+  return flow;
+}
+
+/// Collects the values that code writes into each local variable: its
+/// initializer, the right side of each assignment to it, a compound one
+/// among them (`token += …`), and the arguments of each method of the SDK
+/// called on it (`buffer.write(…)`, `letters.add(…)`).
+final class _Writes extends RecursiveAstVisitor<void> {
+  final Map<Element, List<Expression>> into = {};
+
+  void _add(Element? variable, Iterable<Expression> values) {
+    if (variable is LocalVariableElement) {
+      into.putIfAbsent(variable.baseElement, () => []).addAll(values);
+    }
+  }
+
+  @override
+  void visitVariableDeclaration(VariableDeclaration node) {
+    _add(node.declaredFragment?.element, [?node.initializer]);
+    super.visitVariableDeclaration(node);
+  }
+
+  @override
+  void visitAssignmentExpression(AssignmentExpression node) {
+    _add(node.writeElement, [node.rightHandSide]);
+    super.visitAssignmentExpression(node);
+  }
+
+  @override
+  void visitMethodInvocation(MethodInvocation node) {
+    final target = node.realTarget;
+    if (target != null &&
+        (node.methodName.element?.library?.uri.isScheme('dart') ?? false)) {
+      _add(variableReadBy(target), [
+        for (final argument in node.argumentList.arguments)
+          argument.argumentExpression,
+      ]);
+    }
+    super.visitMethodInvocation(node);
+  }
 }
 
 /// Where the violation of [scope], whose first value drawn is [first], is

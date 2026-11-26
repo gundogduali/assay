@@ -43,7 +43,8 @@ class Nonces {
       );
     });
 
-    test('is silent for Random.secure(), a value that makes no secret and '
+    test('is silent for Random.secure(), a value that makes no secret, one '
+        'drawn in a function named for a secret that does not return it, and '
         'debug-only code', () async {
       await inAnalyzerHost(
         rule,
@@ -53,6 +54,11 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 String generateToken() => '${Random.secure().nextInt(1 << 30)}';
+
+Future<String> refreshToken(Future<String> Function() fetch) async {
+  await Future<void>.delayed(Duration(milliseconds: Random().nextInt(100)));
+  return fetch();
+}
 
 int delay() => Random().nextInt(500);
 
