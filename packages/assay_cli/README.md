@@ -254,12 +254,57 @@ the place of what the same step wrote to its summary before; the step that
 runs the gate writes nothing else there.
 
 `--compare-with` names the snapshots that the job of the target branch
-wrote with `--snapshot`, a file or a directory of them, and the summary
-says how the project moved since the latest: the baseline, the line
-coverage and the duplicated code of the whole project then and now, and
-what changed in between, such as the rules that are on or a gate condition
-that went from passed to failed. Where no snapshot is there yet, the
-summary says so and the gate judges as it does without the option.
+wrote with `--snapshot`, a file or a directory of them, kept as below, and
+the summary says how the project moved since the latest: the baseline, the
+line coverage and the duplicated code of the whole project then and now,
+and what changed in between, such as the rules that are on or a gate
+condition that went from passed to failed. Where no snapshot is there yet,
+the summary says so and the gate judges as it does without the option.
+
+### History
+
+assay keeps no history of its own: `--snapshot` writes one record a run,
+and `assay trend` reads them. The job of the target branch records the
+gate and the metrics in a directory that the CI keeps from one run to the
+next, and writes how they moved as a page:
+
+```sh
+assay gate --coverage=coverage/lcov.info --duplication --snapshot=assay-snapshots/ --reporter=console --reporter=github
+assay metrics --coverage=coverage/lcov.info --snapshot=assay-snapshots/
+assay trend assay-snapshots/ --reporter=console --reporter=html:build/assay-trend.html
+```
+
+Each record is a file of its own, named by the moment, the commit and the
+command, so the directory only grows by new files. Run the steps after the
+gate where it fails as well, so that a failed gate is recorded too. On
+GitHub Actions the cache keeps the directory: a cache entry cannot change,
+so each run on the target branch saves a new one, and a run restores the
+newest entry whose key starts with `assay-snapshots-`, a pull request's run
+that of its base branch:
+
+```yaml
+- uses: actions/cache/restore@v6
+  with:
+    path: assay-snapshots
+    key: assay-snapshots-${{ github.run_id }}-${{ github.run_attempt }}
+    restore-keys: assay-snapshots-
+# the tests, the gate, the metrics and the trend
+- if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+  uses: actions/cache/save@v6
+  with:
+    path: assay-snapshots
+    key: assay-snapshots-${{ github.run_id }}-${{ github.run_attempt }}
+```
+
+GitHub removes a cache entry that no run has read for seven days, and the
+snapshots with it. An artifact that each run downloads and uploads again
+keeps them for the retention period after the last run, 90 days unless
+set otherwise, and a branch that holds the records alone keeps them as long
+as the branch, given the right to push; on GitLab a merge request's job
+cannot read the cache of a protected branch, and takes the artifact of the
+target branch's job through the jobs API. Add `/assay-snapshots/` to
+`.gitignore`, so that the gate of a change does not count the records among
+the files of the change.
 
 ## Suppressions
 

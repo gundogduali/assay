@@ -36,6 +36,16 @@ void main() {
         }
       });
 
+      test('keeps the snapshots in one place: the one that its gate '
+          'compares with and its trend reads', () {
+        final places = {
+          for (final line in shown)
+            if (_call.firstMatch(line)?.group(1) case final call?)
+              ..._snapshotPlacesOf(call.trim().split(' ')),
+        };
+        expect(places.length, lessThanOrEqualTo(1), reason: '$places');
+      });
+
       test('adopts only presets that assay_lints holds', () {
         final addresses = RegExp(r'package:assay_lints/(\w+)\.yaml');
         for (final line in shown) {
@@ -88,6 +98,21 @@ List<String> _codeOf(String readme) => [
   return first < 0
       ? (command: words, rest: const [])
       : (command: words.sublist(0, first), rest: words.sublist(first));
+}
+
+/// The places of snapshots that [words], a call of the program, names: what
+/// `--snapshot` writes to and `--compare-with` compares with, and what
+/// `trend` reads.
+Iterable<String> _snapshotPlacesOf(List<String> words) sync* {
+  for (final (index, word) in words.indexed) {
+    for (final option in const ['--snapshot', '--compare-with']) {
+      if (word.startsWith('$option=')) yield word.substring(option.length + 1);
+      if (word == option && index + 1 < words.length) yield words[index + 1];
+    }
+  }
+  if (words.firstOrNull == 'trend') {
+    yield* words.skip(1).takeWhile((word) => !word.startsWith('-'));
+  }
 }
 
 /// The help of the program's command [command], or null where the program
