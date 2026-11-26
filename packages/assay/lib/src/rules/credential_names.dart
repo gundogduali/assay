@@ -2,6 +2,8 @@
 /// names a credential or another value that has to stay secret.
 library;
 
+import 'dart:math';
+
 /// The words of a name, in lower case, in the order they are written.
 final class NameWords {
   /// The words of [name]: it is split where its case changes from lower to
@@ -114,36 +116,98 @@ bool namesTokenOfNoSecret(String name) {
 bool isCredentialName(String name) => credentialKindOf(name) != null;
 
 /// Whether [text] may hold a credential name, as [credentialKindOf] reads
-/// one: it holds, as a word that [NameWords] would split a name of it into,
-/// a word that a credential name ends with, or the first of the two words
-/// a name of a key or of a session ID ends with. A text that holds none
-/// holds no credential name anywhere, as a key of a document or as a name
-/// in a line, though the letters of such a word may be in it (`spinner`,
-/// `PINCODE`).
-bool mayHoldCredentialName(String text) => _credentialWord.hasMatch(text);
+/// one: one of the words that [NameWords] splits each run of letters of it
+/// into is a word that a credential name ends with, or the first of the
+/// two words a name of a key or of a session ID ends with. A text that
+/// holds none holds no credential name anywhere, as a key of a document or
+/// as a name in a line, though the letters of such a word may be in it
+/// (`spinner`, `PINCODE`). It reads the text once, as fast as a megabyte in
+/// a few milliseconds.
+bool mayHoldCredentialName(String text) {
+  var at = 0;
+  while (at < text.length) {
+    final end = _endOf(_isLetter, text, at, text.length);
+    if (end > at && _lettersHoldCredentialWord(text, at, end)) return true;
+    at = end > at ? end : at + 1;
+  }
+  return false;
+}
 
-/// A word of [mayHoldCredentialName] in a longer text, in each way a name
-/// writes a word: in lower case, after no letter; with a capital first,
-/// after anything; and in capitals, after no capital and before no
-/// lower-case letter, nor a capital that none follows. Each is followed by
-/// no lower-case letter.
-final RegExp _credentialWord = () {
-  final words = {
-    ..._wordKinds.keys,
-    for (final pair in _keyKinds.keys) pair.split(' ').first,
-  };
-  String any(String Function(String word) written) =>
-      [for (final word in words) written(word)].join('|');
-  final capitalised = any(
-    (word) => '${word[0].toUpperCase()}${word.substring(1)}',
-  );
-  return RegExp(
-    '(?:(?<![A-Za-z])(?:${any((word) => word)})'
-    '|(?:$capitalised)'
-    '|(?<![A-Z])(?:${any((word) => word.toUpperCase())})'
-    '(?![A-Z](?![a-z])))(?![a-z])',
-  );
-}();
+/// Whether one of the words of the letters of [text] from [start] up to
+/// [end] is a word of [mayHoldCredentialName].
+bool _lettersHoldCredentialWord(String text, int start, int end) {
+  var at = start;
+  while (at < end) {
+    final next = _endOfWord(text, at, end);
+    final length = next - at;
+    if (length >= _shortestWord &&
+        length <= _longestWord &&
+        _credentialWords.contains(text.substring(at, next).toLowerCase())) {
+      return true;
+    }
+    at = next;
+  }
+  return false;
+}
+
+/// Where the word of a name that starts at [start] of [text] ends, in its
+/// letters up to [end], as [NameWords] splits them: a run of lower-case
+/// letters; a run of capitals that no lower-case letter follows; else a
+/// run of capitals but the last, which starts the next word; else a
+/// capital and the lower-case letters after it.
+int _endOfWord(String text, int start, int end) {
+  if (_isLower(text.codeUnitAt(start))) {
+    return _endOf(_isLower, text, start, end);
+  }
+  final capitals = _endOf(_isUpper, text, start, end);
+  if (capitals == end || !_isLower(text.codeUnitAt(capitals))) return capitals;
+  if (capitals - 1 > start) return capitals - 1;
+  return _endOf(_isLower, text, capitals, end);
+}
+
+/// Where the run of characters of [kind] of [text] that starts at [from]
+/// ends, at [end] at the latest.
+int _endOf(bool Function(int unit) kind, String text, int from, int end) {
+  var at = from;
+  while (at < end && kind(text.codeUnitAt(at))) {
+    at++;
+  }
+  return at;
+}
+
+bool _isUpper(int unit) => unit >= _capitalA && unit <= _capitalZ;
+
+bool _isLower(int unit) => unit >= _smallA && unit <= _smallZ;
+
+/// The code unit of `A`.
+const _capitalA = 0x41;
+
+/// The code unit of `Z`.
+const _capitalZ = 0x5A;
+
+/// The code unit of `a`.
+const _smallA = 0x61;
+
+/// The code unit of `z`.
+const _smallZ = 0x7A;
+
+bool _isLetter(int unit) => _isUpper(unit) || _isLower(unit);
+
+/// The words of [mayHoldCredentialName]: those a credential name ends
+/// with, and the first of each two a name of a key or a session ID ends
+/// with.
+final Set<String> _credentialWords = {
+  ..._wordKinds.keys,
+  for (final pair in _keyKinds.keys) pair.split(' ').first,
+};
+
+/// The lengths of the shortest and the longest of [_credentialWords].
+final int _shortestWord = _credentialWords
+    .map((word) => word.length)
+    .reduce(min);
+final int _longestWord = _credentialWords
+    .map((word) => word.length)
+    .reduce(max);
 
 /// Whether [name] names a value that has to stay secret, as
 /// [secretValueKindOf] reads it.
