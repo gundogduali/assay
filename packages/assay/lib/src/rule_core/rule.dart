@@ -5,6 +5,7 @@ import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule_fix.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/sdk_diagnostic.dart';
+import 'package:assay/src/rule_core/security_class.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:meta/meta.dart';
@@ -110,6 +111,18 @@ abstract base class Rule {
   /// violations of others have taken them, and before any suppression: a
   /// suppression of the SDK's diagnostic hides the defect at its place.
   SdkDiagnostic? get reportedBySdk => null;
+
+  /// The security class of this rule, or `null` for a rule whose defect is
+  /// no security weakness: what a rule of security reports in the terms of
+  /// the standard lists of security, its weaknesses of the common weakness
+  /// list, its risk of the mobile list of 2024 and its severity. It is
+  /// fixed in the rule, as its [tier] is.
+  ///
+  /// It changes nothing of what the rule reports or where, in either host:
+  /// the SARIF reporter writes it into the rule's descriptor, where code
+  /// scanning reads it to list the rule's violations as security alerts and
+  /// to rank them by its severity.
+  SecurityClass? get security => null;
 
   /// A violation of this rule that covers [entity], a node or a token of
   /// [unit]; [isOutsideSdkDiagnostic] says that it is of a form that

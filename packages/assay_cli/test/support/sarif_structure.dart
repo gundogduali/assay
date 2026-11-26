@@ -22,6 +22,9 @@ import 'json_values.dart';
 /// - a rule descriptor: its id, the level of its default configuration,
 ///   its tier and its source as properties, and the address of its page
 ///   where it has one;
+/// - the descriptor of a rule of security: its tags, texts among which
+///   `security` is, and its security severity, a tenth from 0.1 to 10.0
+///   written with one decimal as a text, both or neither;
 /// - a result: its rule, its level, the text of its message, and one
 ///   physical location with the address of the file and a region counted
 ///   from one; where the result has one, a baseline state the format has;
@@ -45,6 +48,7 @@ List<String> sarifMismatches(Object? document) {
   final results = jsonList(run['results']).cast<Map<String, Object?>>();
   return [
     ..._descriptorsOfOneRule(rules),
+    ..._securityMismatches(descriptors),
     ..._resultsWithoutTheirRule(results, rules),
     ..._regionMismatches(results, descriptors),
     ..._relatedLocationMismatches(results),
@@ -62,6 +66,26 @@ List<String> _descriptorsOfOneRule(List<Object?> rules) {
         '$driverPlace.rules[$place].id: names the rule `$rule`, which '
             'another descriptor names',
   ];
+}
+
+/// One line for each of [descriptors], the rule descriptors of a driver,
+/// that has a security severity and not the tag `security`, or tags and no
+/// security severity: code scanning ranks a rule by its severity only as a
+/// rule of security, and assay tags no rule but its rules of security.
+List<String> _securityMismatches(List<Map<String, Object?>> descriptors) {
+  final found = <String>[];
+  for (final (place, descriptor) in descriptors.indexed) {
+    final properties = jsonObject(descriptor['properties']);
+    final where = '\$.runs[0].tool.driver.rules[$place].properties';
+    final tags = properties['tags'];
+    final hasSeverity = properties.containsKey('security-severity');
+    if (hasSeverity && !(tags is List && tags.contains('security'))) {
+      found.add('$where: has a `security-severity` but not the tag `security`');
+    } else if (!hasSeverity && properties.containsKey('tags')) {
+      found.add('$where: has `tags` but no `security-severity`');
+    }
+  }
+  return found;
 }
 
 /// The lines on each of [results], the results of a run, that is one of a
@@ -265,6 +289,15 @@ const _structure = <String, Object?>{
               'enum': ['blocking', 'advisory'],
             },
             'source': {'type': 'string'},
+            'tags': {
+              'type': 'array',
+              'minItems': 1,
+              'items': {'type': 'string', 'pattern': r'\S'},
+            },
+            'security-severity': {
+              'type': 'string',
+              'pattern': r'^(?:10\.0|[1-9]\.[0-9]|0\.[1-9])$',
+            },
           },
         },
       },

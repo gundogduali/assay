@@ -139,6 +139,65 @@ AssayResult resultWithRelatedPlaces() => ResultParts(
   ],
 ).result;
 
+/// The security class of a certificate check switched off, which
+/// [resultWithSecurityClasses] gives its blocking rule of security.
+const certificateCheckClass = SecurityClass([295], MobileRisk.m5, 8.1);
+
+/// The security class of a weak random number for a secret, which
+/// [resultWithSecurityClasses] gives its advisory rule of security.
+const weakRandomClass = SecurityClass([338], MobileRisk.m10, 5.9);
+
+/// A result of `check` with violations of two rules of security, the
+/// blocking `certificate_check_switched_off` twice in `lib/a.dart` and the
+/// advisory `weak_random_for_secret` once in `lib/b.dart`, and beside them
+/// a violation of every other kind: of a rule of assay without a security
+/// class, of an SDK lint, a result of a cross-file check and one of an
+/// asset check. With [withoutClasses], the same result with no security
+/// class at all.
+AssayResult resultWithSecurityClasses({bool withoutClasses = false}) {
+  SecurityClass? classOf(SecurityClass security) =>
+      withoutClasses ? null : security;
+  final certificateCheck = Reported(
+    rule: 'certificate_check_switched_off',
+    message: 'This callback accepts every certificate.',
+    howToFix: 'Remove the callback.',
+    security: classOf(certificateCheckClass),
+  );
+  return ResultParts(
+    files: const [
+      ResultFile(path: 'lib/a.dart', status: FileStatus.judged),
+      ResultFile(path: 'lib/b.dart', status: FileStatus.judged),
+    ],
+    violations: [
+      violationIn('lib/a.dart', of: certificateCheck),
+      advisoryIn('lib/a.dart'),
+      violationIn('lib/a.dart', line: 30, of: certificateCheck),
+      violationIn(
+        'lib/a.dart',
+        line: 50,
+        of: const Reported(
+          rule: 'unawaited_futures',
+          source: ViolationSource.sdk,
+          message: 'Missing an await.',
+          howToFix: '',
+        ),
+      ),
+      violationIn(
+        'lib/b.dart',
+        of: Reported(
+          rule: 'weak_random_for_secret',
+          tier: Tier.advisory,
+          message: 'Random() of dart:math is predictable.',
+          howToFix: 'Use Random.secure().',
+          security: classOf(weakRandomClass),
+        ),
+      ),
+      crossFileIn('lib/b.dart'),
+      assetResultAt('assets/logo.png'),
+    ],
+  ).result;
+}
+
 /// A result that has at least one of everything a result can hold: a judged
 /// file and one that is not judged, a compile error, a blocking and an
 /// advisory violation, a violation that a suppression hides, a suppression

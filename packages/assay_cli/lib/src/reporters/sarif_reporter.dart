@@ -19,6 +19,15 @@ import 'package:assay_cli/src/version.dart';
 ///   the level of its tier as its default, and the address of its
 ///   documentation page. Only a rule of assay has such a page, so an SDK
 ///   lint and a cross-file check have no address.
+/// - A rule of security, one whose violations carry a security class, has
+///   two properties more, after its tier and its source: its `tags`, which
+///   are `security`, each weakness of the class as `external/cwe/cwe-295`
+///   and its mobile risk as `external/owasp-mobile-2024/m5`, and its
+///   `security-severity`, the severity of the class with one decimal as a
+///   text, such as `8.1`. GitHub code scanning reads them: it lists the
+///   alerts of a rule tagged `security` as security alerts and ranks them
+///   by that severity. The level stays that of the rule's tier. Every other
+///   descriptor is as it is without them.
 /// - Each compile error and each violation is one result of the run, the
 ///   compile errors first: the rule, the level, the text, the file and the
 ///   range, which the format ends as the result does, directly after the
@@ -195,7 +204,8 @@ final class SarifReporter implements Reporter {
   };
 
   /// The rule descriptor of the rule of [violation], the first violation
-  /// of that rule in a result.
+  /// of that rule in a result: each violation of a rule carries the tier,
+  /// the source and the security class of the rule.
   static Map<String, Object?> _descriptor(ResultViolation violation) => {
     'id': violation.rule,
     if (violation.source == ViolationSource.assay)
@@ -207,6 +217,10 @@ final class SarifReporter implements Reporter {
         Tier.advisory => 'advisory',
       },
       'source': violation.source.key,
+      if (violation.security case final security?) ...{
+        'tags': security.tags,
+        'security-severity': security.severity.toStringAsFixed(1),
+      },
     },
   };
 

@@ -547,6 +547,8 @@ void main() {
       ),
       'for a result with violations that have related places':
           resultWithRelatedPlaces(),
+      'for a result with violations of rules of security':
+          resultWithSecurityClasses(),
     };
     for (final MapEntry(key: name, value: result) in results.entries) {
       test(name, () {

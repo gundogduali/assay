@@ -869,6 +869,13 @@ void main() {
       );
     });
 
+    test('has no rule of security yet: no rule carries a security '
+        'class', () {
+      expect({
+        for (final rule in ruleRegistry.rules) rule.name: ?rule.security,
+      }, isEmpty);
+    });
+
     test('names no diagnostic of the SDK that two rules leave their places '
         'to, and none under the name of a rule of assay', () {
       final codes = [

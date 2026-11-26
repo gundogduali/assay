@@ -335,6 +335,7 @@ void main() {
     final rules = RuleRegistry(const [
       AvoidNonNullAssertion(),
       ReportNamedFunctions(),
+      ReportTrustingFunctions(),
     ]);
     const source = '''
 void target() {}
@@ -342,6 +343,8 @@ void target() {}
 void other() {}
 
 int lengthOf(String? text) => text!.length;
+
+void trustEveryone() {}
 ''';
 
     /// Judges the project whose preset switches on the rules named
@@ -384,6 +387,29 @@ int lengthOf(String? text) => text!.length;
       );
       expect(result.blocking, 1);
       expect(result.advisory, 1);
+    });
+
+    test('gives each violation the security class of its rule, and none to '
+        'a violation of a rule that has none', () async {
+      final result = await judge([
+        'avoid_non_null_assertion',
+        'report_named_functions',
+        'report_trusting_functions',
+      ]);
+
+      expect(
+        result.violations.map(
+          (violation) => (violation.rule, violation.security),
+        ),
+        [
+          ('report_named_functions', null),
+          ('avoid_non_null_assertion', null),
+          (
+            'report_trusting_functions',
+            const SecurityClass([295], MobileRisk.m5, 8.1),
+          ),
+        ],
+      );
     });
 
     test('passes a project that has advisory violations only', () async {

@@ -28,11 +28,12 @@ CompileError compileErrorIn(
 );
 
 /// What a violation built by hand reports: the rule it is of, with the
-/// tier of the rule and where the violation comes from, what it says and
-/// how to fix it.
+/// tier and the security class of the rule and where the violation comes
+/// from, what it says and how to fix it.
 final class Reported {
   /// What a blocking violation of `avoid_dynamic` reports, with the parts
-  /// given in place of its own.
+  /// given in place of its own: a violation of a rule of security where
+  /// [security] is given.
   const Reported({
     this.rule = 'avoid_dynamic',
     this.tier = Tier.blocking,
@@ -40,6 +41,7 @@ final class Reported {
     this.message = 'The type is dynamic.',
     this.howToFix = 'Name the type.',
     this.fixAvailable = false,
+    this.security,
   });
 
   /// What an advisory violation of `max_function_length` reports, with the
@@ -50,7 +52,8 @@ final class Reported {
     this.howToFix = 'Split the function.',
   }) : tier = Tier.advisory,
        source = ViolationSource.assay,
-       fixAvailable = false;
+       fixAvailable = false,
+       security = null;
 
   /// What a result of the cross-file check `unused_code` reports, with the
   /// parts given in place of its own.
@@ -60,7 +63,8 @@ final class Reported {
     this.howToFix = 'Remove it, or use it.',
   }) : tier = Tier.advisory,
        source = ViolationSource.crossFile,
-       fixAvailable = false;
+       fixAvailable = false,
+       security = null;
 
   /// What a result of the cross-file check `duplicated_code` reports, with
   /// the parts given in place of its own.
@@ -72,7 +76,8 @@ final class Reported {
         'it from each place.',
   }) : tier = Tier.advisory,
        source = ViolationSource.crossFile,
-       fixAvailable = false;
+       fixAvailable = false,
+       security = null;
 
   /// What a result of the asset check `unused_assets` reports, with the
   /// parts given in place of its own.
@@ -82,7 +87,8 @@ final class Reported {
     this.howToFix = 'Delete the file.',
   }) : tier = Tier.advisory,
        source = ViolationSource.assets,
-       fixAvailable = false;
+       fixAvailable = false,
+       security = null;
 
   /// The name of the rule.
   final String rule;
@@ -101,6 +107,9 @@ final class Reported {
 
   /// Whether a fix can be applied by a tool.
   final bool fixAvailable;
+
+  /// The security class of the rule, or `null` for a rule that has none.
+  final SecurityClass? security;
 }
 
 /// A violation in [file] that reports [of]: a blocking one of
@@ -126,6 +135,7 @@ ResultViolation violationIn(
     ordinal: 0,
   ),
   fixAvailable: of.fixAvailable,
+  security: of.security,
 );
 
 /// An advisory violation in [file].

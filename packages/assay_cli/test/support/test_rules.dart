@@ -49,6 +49,41 @@ final class ReportNamedFunctions extends Rule {
   }
 }
 
+/// A blocking test rule of security that reports the name of every
+/// top-level function named `trustEveryone`, with the security class of a
+/// certificate check switched off: CWE-295, M5, 8.1.
+final class ReportTrustingFunctions extends Rule {
+  /// Creates the rule.
+  const ReportTrustingFunctions();
+
+  @override
+  String get name => 'report_trusting_functions';
+
+  @override
+  Tier get tier => Tier.blocking;
+
+  @override
+  RuleScope get scope => RuleScope.dart;
+
+  @override
+  String get message => 'A function trusts every certificate.';
+
+  @override
+  String get howToFix => 'Check the certificate.';
+
+  @override
+  SecurityClass get security => const SecurityClass([295], MobileRisk.m5, 8.1);
+
+  @override
+  List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) =>
+      [
+        for (final declaration
+            in unit.unit.declarations.whereType<FunctionDeclaration>())
+          if (declaration.name.lexeme == 'trustEveryone')
+            violationAt(unit, declaration.name),
+      ];
+}
+
 /// An advisory test rule that reports the name of every top-level variable
 /// whose inferred type is `int`.
 final class ReportIntVariables extends Rule {

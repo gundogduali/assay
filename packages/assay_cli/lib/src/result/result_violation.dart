@@ -54,6 +54,7 @@ final class ResultViolation {
     required this.fingerprint,
     this.fixAvailable = false,
     this.relatedPlaces = const [],
+    this.security,
   });
 
   /// The most related places a violation holds, which the result schema
@@ -99,6 +100,13 @@ final class ResultViolation {
   /// Its [message] names the places as well, so that a reporter whose
   /// format has no place for them writes the message and loses nothing.
   final List<RelatedPlace> relatedPlaces;
+
+  /// The security class of the rule, for a violation of a rule of security:
+  /// the weaknesses, the mobile risk and the severity it reports, which the
+  /// SARIF reporter writes into the descriptor of the rule. `null` for a
+  /// violation of every other rule, of an SDK lint, of a cross-file check
+  /// and of an asset check.
+  final SecurityClass? security;
 
   /// Whether the violation is of its file as a whole, a file that is not
   /// Dart source and has no line: a result of an asset check, at an image

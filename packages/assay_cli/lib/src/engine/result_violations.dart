@@ -7,8 +7,8 @@ import 'package:assay_cli/src/result/result_violation.dart';
 typedef FoundViolation = ({Rule rule, Violation violation, bool fixAvailable});
 
 /// The violations of [found] as a result carries them: each with the tier
-/// of its rule, with [file], with its fingerprint, and with whether a fix
-/// is available for it.
+/// and the security class of its rule, with [file], with its fingerprint,
+/// and with whether a fix is available for it.
 ///
 /// [found] holds every violation in the resolved compilation unit [unit],
 /// in source order: the ordinal of a fingerprint counts among them all.
@@ -39,6 +39,7 @@ List<ResultViolation> resultViolationsOf(
         howToFix: violation.howToFix,
         fingerprint: fingerprints[index],
         fixAvailable: fixAvailable,
+        security: rule.security,
       ),
   ];
 }
