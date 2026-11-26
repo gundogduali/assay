@@ -167,7 +167,20 @@ void main() {
       expect(looksLikeSecretValue(key, name: 'apiKey'), isFalse);
     });
 
+    test('is a project token of PostHog and the pin of a certificate, the '
+        'digest of its public key in base64', () {
+      for (final key in [
+        ['ph', 'c_', _filled('aZ9', 43)].join(),
+        ['sha', '256/', _filled('k3Xn+/Y', 43), '='].join(),
+      ]) {
+        expect(isPublicKey(key), isTrue, reason: key);
+        expect(looksLikeSecretValue(key, name: 'apiKey'), isFalse, reason: key);
+      }
+    });
+
     test('is no secret key and no service-role key', () {
+      expect(isPublicKey(['ph', 'x_', _filled('aZ9', 43)].join()), isFalse);
+      expect(isPublicKey(['sha', '256/', _filled('k3Xn', 20)].join()), isFalse);
       expect(isPublicKey(_ofEachShape['a Stripe secret key'] ?? ''), isFalse);
       expect(
         isPublicKey(_ofEachShape['a Supabase service-role key'] ?? ''),
@@ -183,7 +196,7 @@ void main() {
       for (final value in [
         'hunter22',
         'Zt9vQx2LmR',
-        'AbCdEfGhIjKlMnOp',
+        'XKqzWPLmRtVbNcJd',
         'dGhpcyBpcyBzZWNyZXQ=',
         '5f4dcc3b5aa765d61d8327deb882cf99',
         '123e4567-e89b-12d3-a456-426614174000',
@@ -240,6 +253,39 @@ void main() {
         expect(
           looksLikeSecretValue(value, name: 'password'),
           isFalse,
+          reason: value,
+        );
+      }
+    });
+
+    test('is no name of a key in camelCase or PascalCase, whose capitals '
+        'each begin a word, and no label in a natural language, with or '
+        'without a final mark', () {
+      for (final value in const [
+        'authorizationToken',
+        'userAccessTokenKey',
+        'savedRefreshToken',
+        'CurrentSessionToken',
+        'Passwortbestätigung',
+        'Passwortvergessen?',
+        'NeuesPasswortBestätigen!',
+        'Passwort-Bestätigung:',
+        'MotDePasseOublié.',
+      ]) {
+        expect(
+          looksLikeSecretValue(value, name: 'password'),
+          isFalse,
+          reason: value,
+        );
+      }
+      for (final value in const [
+        'XKqzWPLmRtVbNcJd',
+        'aBcDeFgHiJkLmNoP',
+        'Passw0rtbestätigung',
+      ]) {
+        expect(
+          looksLikeSecretValue(value, name: 'password'),
+          isTrue,
           reason: value,
         );
       }

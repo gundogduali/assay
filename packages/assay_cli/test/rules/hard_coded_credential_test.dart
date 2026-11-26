@@ -18,6 +18,13 @@ final String _stripeSecret = ['sk', '_live_', _filled('aZ9', 24)].join();
 final String _googleKey = ['AI', 'za', _filled('Sy9_-x', 35)].join();
 final String _revenueCatKey = ['ap', 'pl_', _filled('aZ9', 24)].join();
 final String _stripePublishable = ['pk', '_live_', _filled('aZ9', 24)].join();
+final String _postHogToken = ['ph', 'c_', _filled('aZ9', 43)].join();
+final String _certificatePin = [
+  'sha',
+  '256/',
+  _filled('k3Xn+/Y', 43),
+  '=',
+].join();
 final String _anonymousKey = [
   for (final part in [
     {'alg': 'HS256'},
@@ -216,6 +223,27 @@ final signers = [
       });
     });
 
+    test('a key under a name of an API key that tells no search-only key, '
+        'as the apiKey of a client of search: the key of an administrator '
+        'has the same shape', () async {
+      await expectReported(
+        '''
+class SearchClient {
+  SearchClient({required this.appId, required this.apiKey});
+
+  final String appId;
+  final String apiKey;
+}
+
+final client = SearchClient(
+  appId: 'latency',
+  apiKey: '927c3fe76d4b52c5a2912973f35a3077',
+);
+''',
+        ["'927c3fe76d4b52c5a2912973f35a3077'"],
+      );
+    });
+
     test('a credential in a profile build, which runs on devices', () async {
       await expectReported(
         '''
@@ -278,6 +306,45 @@ void run(String suffix) {
   login(password: 'hunter$suffix');
   login(password: const String.fromEnvironment('PASSWORD'));
 }
+''', []);
+    });
+
+    test('for the pin of a certificate, under the name of a pin of a '
+        'certificate or under any name', () async {
+      await expectReported('''
+const certificatePin = '$_certificatePin';
+
+Map<String, String> pinning() => {'sslPin': '$_certificatePin'};
+
+const pins = {'pin': '$_certificatePin'};
+''', []);
+    });
+
+    test('for the keys of the clients of analytics and search that their '
+        'providers document as public, under their usual names: the project '
+        'token of PostHog and of Mixpanel and a search-only key', () async {
+      await expectReported('''
+const postHogApiKey = '$_postHogToken';
+const mixpanelToken = '0a1b2c3d4e5f60718293a4b5c6d7e8f9';
+const algoliaSearchApiKey = '927c3fe76d4b52c5a2912973f35a3077';
+''', []);
+    });
+
+    test('for the name of a key of the preferences in camelCase, and for a '
+        'label of a translation written as one word', () async {
+      await expectReported('''
+abstract final class StorageKeys {
+  static const authToken = 'authorizationToken';
+  static const accessToken = 'userAccessTokenKey';
+  static const refreshToken = 'savedRefreshToken';
+  static const sessionToken = 'CurrentSessionToken';
+}
+
+const germanTexts = {
+  'password': 'Passwort',
+  'confirmPassword': 'Passwortbestätigung',
+  'forgotPassword': 'Passwortvergessen?',
+};
 ''', []);
     });
 

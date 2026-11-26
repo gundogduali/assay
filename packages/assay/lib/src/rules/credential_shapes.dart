@@ -163,12 +163,19 @@ final _publicKeys = [
   RegExp(r'^(?:appl|goog|amzn|strp)_[0-9A-Za-z]+$'),
   // A public access token of Mapbox.
   RegExp(r'^pk\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'),
+  // A project token of PostHog, which its documentation says may be
+  // public; its personal API keys begin with phx_.
+  RegExp(r'^phc_[0-9A-Za-z]+$'),
+  // The pin of a certificate: the SHA-256 of its public key in base64.
+  RegExp(r'^sha256/[A-Za-z0-9+/]{43}=$'),
 ];
 
 /// Whether [text] is a key that is public by design: an API key of Google,
 /// such as the one of a Firebase app; a publishable key of Stripe; a public
-/// key of RevenueCat's SDK; a public access token of Mapbox; or a JSON web
-/// token that bears no service role, such as the anonymous key of Supabase.
+/// key of RevenueCat's SDK; a public access token of Mapbox; a project
+/// token of PostHog; the pin of a certificate, `sha256/` and the digest of
+/// its public key in base64; or a JSON web token that bears no service
+/// role, such as the anonymous key of Supabase.
 bool isPublicKey(String text) =>
     _publicKeys.any((key) => key.hasMatch(text)) ||
     (_wholeJsonWebToken.hasMatch(text) && !_bearsServiceRole(text));
@@ -189,7 +196,11 @@ const _shortestWithoutDigit = 16;
 /// (`$`, `{{`, `%s`), no regular expression (a backslash, a class of
 /// characters in brackets), no URL, no path, no e-mail address, no file
 /// name and no dotted identifier; it is no name of a key (lower-case words
-/// joined by `_`, `-` or `.`, or upper-case words joined by `_`) and
+/// joined by `_`, `-` or `.`, upper-case words joined by `_`, or letters
+/// whose capitals each begin a word, as in camelCase and PascalCase:
+/// `userAccessTokenKey`), no label of one word in a natural language
+/// (letters, one of them no letter of ASCII, as `Passwortbestätigung`),
+/// either of those with or without a final `?`, `!`, `.` or `:`, and
 /// neither [name] nor a word of it; it holds no word of a placeholder
 /// (`your`, `xxx`, `example`, `sample`, `dummy`, `placeholder`,
 /// `changeme`, `todo`, `fixme`, `insert`, `replace`, `redacted`, `***`)
@@ -216,7 +227,7 @@ bool _isVaried(String value) =>
 
 /// Whether [value] has a form that no secret has: a template, a regular
 /// expression, a URL, a path, an e-mail address, a file name, a dotted
-/// identifier or the name of a key.
+/// identifier, the name of a key or a label of one word.
 bool _isNoSecretByForm(String value) =>
     _template.hasMatch(value) ||
     _pattern.hasMatch(value) ||
@@ -225,7 +236,14 @@ bool _isNoSecretByForm(String value) =>
     _path.hasMatch(value) ||
     _email.hasMatch(value) ||
     _dotted.hasMatch(value) ||
-    _keyName.hasMatch(value);
+    _isNameOrLabel(value);
+
+/// Whether [value] is the name of a key or a label of one word in a
+/// natural language.
+bool _isNameOrLabel(String value) =>
+    _keyName.hasMatch(value) ||
+    _wordsOfName.hasMatch(value) ||
+    (_wordOfText.hasMatch(value) && _beyondAscii.hasMatch(value));
 
 bool _isNameOrWordOf(String value, String name) {
   final lower = value.toLowerCase();
@@ -269,6 +287,26 @@ final _dotted = RegExp(
 final _keyName = RegExp(
   r'^(?:[a-z]+[0-9]*(?:[_.-][a-z0-9]+)+|[A-Z]+[0-9]*(?:_[A-Z0-9]+)+)$',
 );
+
+/// Letters whose capitals each begin a word of lower-case letters, as a
+/// name in camelCase or PascalCase is written, with or without a final
+/// mark: `userAccessTokenKey`, `Passwortvergessen?`.
+final _wordsOfName = RegExp(
+  r'^\p{Lu}?\p{Ll}+(?:\p{Lu}\p{Ll}+)*[?!.:]?$',
+  unicode: true,
+);
+
+/// Letters, or words of letters joined by a hyphen or an apostrophe, with
+/// or without a final mark: one word of a text in a natural language, where
+/// a letter of it is no letter of ASCII.
+final _wordOfText = RegExp(
+  r"^[\p{L}\p{M}]+(?:['\u2019-][\p{L}\p{M}]+)*[?!.:]?$",
+  unicode: true,
+);
+
+/// A character beyond ASCII.
+final _beyondAscii = RegExp(r'[^\x00-\x7F]');
+
 final _digit = RegExp('[0-9]');
 final _lower = RegExp('[a-z]');
 final _upper = RegExp('[A-Z]');

@@ -134,6 +134,50 @@ void main() {
       }
     });
 
+    test('is no PIN of a certificate or of a public key, which pins the '
+        'server a connection may reach and is public', () {
+      for (final name in const [
+        'certificatePin',
+        'certPin',
+        'sslPin',
+        'tlsPin',
+        'spkiPin',
+        'publicKeyPin',
+        'public_key_pin',
+        'kServerCertificatePin',
+      ]) {
+        expect(credentialKindOf(name), isNull, reason: name);
+      }
+      for (final name in const ['pin', 'userPin', 'cardPin', 'keyPin']) {
+        expect(credentialKindOf(name), 'a PIN', reason: name);
+      }
+    });
+
+    test('is no project token of Mixpanel and no search-only API key, which '
+        'their providers document as public, and is any other token and API '
+        'key of either', () {
+      for (final name in const [
+        'mixpanelToken',
+        'kMixpanelProjectToken',
+        'MIXPANEL_TOKEN',
+        'searchApiKey',
+        'algoliaSearchApiKey',
+        'searchOnlyApiKey',
+        'ALGOLIA_SEARCH_ONLY_API_KEY',
+      ]) {
+        expect(credentialKindOf(name), isNull, reason: name);
+      }
+      for (final name in const [
+        'mixpanelSecret',
+        'mixpanelApiSecret',
+        'algoliaApiKey',
+        'algoliaAdminApiKey',
+        'searchToken',
+      ]) {
+        expect(isCredentialName(name), isTrue, reason: name);
+      }
+    });
+
     test('is a token after any other word, a token of a session or of an '
         'access among them', () {
       for (final name in const ['accessToken', 'idToken', 'bearerToken']) {

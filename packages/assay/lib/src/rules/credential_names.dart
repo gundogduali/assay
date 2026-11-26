@@ -25,12 +25,11 @@ final class NameWords {
   /// fewer.
   String get lastTwo => _fromEnd(_twoWords);
 
-  /// The word before the last, or the empty text where there is none.
-  String get beforeLast => _fromEnd(_twoWords, leaving: 1);
-
-  /// The two words before the last joined by a space, or the empty text
-  /// where there are fewer.
-  String get twoBeforeLast => _fromEnd(_threeWords, leaving: 1);
+  /// The [count] words before the last [leaving] words, joined by a
+  /// space, or the empty text where there are fewer: the word before the
+  /// last is `before(1)`.
+  String before(int leaving, {int count = 1}) =>
+      _fromEnd(leaving + count, leaving: leaving);
 
   /// The words from the [count]th last on, but the last [leaving], joined
   /// by a space; the empty text for a name of fewer than [count].
@@ -40,7 +39,6 @@ final class NameWords {
 }
 
 const _twoWords = 2;
-const _threeWords = 3;
 
 /// A word of a name: a run of capitals that no lower-case letter follows,
 /// a capital and the lower-case letters after it, or a run of lower-case
@@ -61,20 +59,42 @@ final _word = RegExp('[A-Z]+(?![a-z])|[A-Z][a-z]*|[a-z]+');
 /// device (after `fcm`, `push`, `device`, `apns`, `registration`,
 /// `messaging` or `notification`), one that marks a page of results (after
 /// `page`, `next page` or `continuation`), one of a synchronisation (after
-/// `sync`) and one that cancels a request (after `cancel`).
+/// `sync`), one that cancels a request (after `cancel`) and the project
+/// token of Mixpanel, which its documentation calls no secret value (after
+/// `mixpanel` or `mixpanel project`). A `pin` of a certificate or of a
+/// public key (after `certificate`, `cert`, `ssl`, `tls`, `spki` or
+/// `public key`) is none: it names the server a connection may reach and
+/// is public. An API key of search only (after `search` or `search only`)
+/// is none: the search-only keys of the services of search, Algolia's
+/// among them, are made for the code of a client.
 String? credentialKindOf(String name) {
   final words = NameWords.of(name);
   final ofTwo = _keyKinds[words.lastTwo];
-  if (ofTwo != null) return ofTwo;
+  if (ofTwo != null) {
+    return words.lastTwo == 'api key' && _namesNoSecret(words, _searchKeys)
+        ? null
+        : ofTwo;
+  }
   final kind = _wordKinds[words.last];
   if (kind == null) return null;
-  if (words.last == 'token' &&
-      (_tokensOfNoSecret.contains(words.beforeLast) ||
-          _tokensOfNoSecret.contains(words.twoBeforeLast))) {
-    return null;
-  }
-  return kind;
+  final ofNoSecret = switch (words.last) {
+    'token' => _tokensOfNoSecret,
+    'pin' => _pinsOfNoSecret,
+    _ => const <String>{},
+  };
+  return _namesNoSecret(words, ofNoSecret, leaving: 1) ? null : kind;
 }
+
+/// Whether the word or the two words of [words] before their last
+/// [leaving] words are among [qualifiers], which make them name no
+/// secret.
+bool _namesNoSecret(
+  NameWords words,
+  Set<String> qualifiers, {
+  int leaving = _twoWords,
+}) =>
+    qualifiers.contains(words.before(leaving)) ||
+    qualifiers.contains(words.before(leaving, count: _twoWords));
 
 /// Whether [name] is a credential name, as [credentialKindOf] reads it.
 bool isCredentialName(String name) => credentialKindOf(name) != null;
@@ -139,7 +159,23 @@ const _tokensOfNoSecret = {
   'continuation',
   'sync',
   'cancel',
+  'mixpanel',
+  'mixpanel project',
 };
+
+/// The words before `pin` that make it name no secret, one word or two.
+const _pinsOfNoSecret = {
+  'certificate',
+  'cert',
+  'ssl',
+  'tls',
+  'spki',
+  'public key',
+};
+
+/// The words before `api key` that make it name no secret, one word or
+/// two.
+const _searchKeys = {'search', 'search only'};
 
 /// The last words of a name of a value that has to stay secret and is no
 /// credential, with what each names.

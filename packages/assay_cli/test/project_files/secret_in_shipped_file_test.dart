@@ -71,13 +71,16 @@ void main() {
     });
 
     test('says nothing of the labels of a translation file, which are no '
-        'secret values', () async {
+        'secret values, one word in a natural language among them, nor of '
+        'the name of a key in camelCase', () async {
       final result = await _run({
         'pubspec.yaml': _declaring(['assets/translations/']),
         'assets/translations/tr.json':
             '{\n  "password": "Şifre",\n'
             '  "forgotPassword": "Şifremi unuttum",\n'
-            '  "pin": "PIN kodu",\n  "token_expired": "Oturum2 bitti"\n}\n',
+            '  "pin": "PIN kodu",\n  "token_expired": "Oturum2 bitti",\n'
+            '  "confirmPassword": "ŞifreyiDoğrulayın",\n'
+            '  "accessToken": "userAccessTokenKey"\n}\n',
       });
 
       expect(result.violations, isEmpty);
@@ -234,6 +237,9 @@ void main() {
           'stripe_api_key': ['pk', '_live_', _filled('aZ9', 24)].join(),
           'revenuecat_api_key': ['ap', 'pl_', _filled('aZ9', 24)].join(),
           'supabase_token': _anonymousKey(),
+          'posthog_api_key': ['ph', 'c_', _filled('aZ9', 43)].join(),
+          'certificatePin': ['sha', '256/', _filled('k3Xn+/Y', 43), '='].join(),
+          'mixpanelToken': _filled('0a1b2c3d4e5f6', 32),
         }),
         'assets/.env': 'GOOGLE_API_KEY=$firebase\n',
       });
