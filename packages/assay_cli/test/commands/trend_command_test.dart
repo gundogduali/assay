@@ -141,9 +141,10 @@ void main() {
       expect('${none.out}${missing.out}${empty.out}', isEmpty);
     });
 
-    test('refuses a file named that holds no snapshot, a record of a newer '
-        'version by its name also in a directory, and one that lacks a '
-        'field, naming the file as it was given', () async {
+    test('is a usage error with the reason where no snapshot is left to '
+        'show: a file named alone that holds none, or a directory whose one '
+        'record is of a newer version, naming the file as it was '
+        'given', () async {
       final root = temporaryDirectory();
       _put(root, 'result.json', '{"schema": "assay.result/3"}\n');
       _put(
@@ -151,15 +152,9 @@ void main() {
         'later/2-gate.json',
         _one({...gateRecord('2b2b2b2', 2), 'schema': 'assay.snapshot/2'}),
       );
-      _put(
-        root,
-        'lacking.jsonl',
-        '${_one(gateRecord('1a1a1a1', 1))}{"schema": "assay.snapshot/1"}\n',
-      );
 
       final named = await runProgram(root, ['trend', 'result.json']);
       final newer = await runProgram(root, ['trend', 'later']);
-      final lacking = await runProgram(root, ['trend', 'lacking.jsonl']);
 
       expect(named.exitCode, 2);
       expect(
@@ -175,36 +170,81 @@ void main() {
           'newer version',
         ),
       );
-      expect(lacking.exitCode, 2);
+      expect('${named.out}${newer.out}', isEmpty);
+    });
+
+    test('passes by and counts, beside the records it reads, a record of a '
+        'newer version, one that lacks a field and a line that is no '
+        'record, also the first, naming the file of each it does not '
+        'read', () async {
+      final root = temporaryDirectory();
+      _put(root, 'snapshots/1-gate.json', _one(gateRecord('1a1a1a1', 1)));
+      _put(
+        root,
+        'snapshots/2-gate.json',
+        _one({...gateRecord('2b2b2b2', 2), 'schema': 'assay.snapshot/2'}),
+      );
+      _put(
+        root,
+        'lacking.jsonl',
+        'a line\n${_one(gateRecord('3c3c3c3', 3))}'
+            '{"schema": "assay.snapshot/1"}\n',
+      );
+
+      final run = await runProgram(root, [
+        'trend',
+        'snapshots',
+        'lacking.jsonl',
+      ]);
+
+      expect(run.exitCode, 0, reason: run.err);
       expect(
-        lacking.err,
-        contains(
-          'Line 2 of the file `lacking.jsonl` holds no snapshot that this '
-          'version of assay reads: the field `command` is missing',
+        run.out,
+        startsWith(
+          'assay trend * gift_list on main * 2 points from 2026-11-01 to '
+          '2026-11-03\n  2 snapshots * 3 passed by\n\nPassed by\n'
+          '  1 snapshot of a newer version (`assay.snapshot/2`), which a '
+          'later version of\n'
+          '    assay reads\n'
+          '  Line 1 of the file `lacking.jsonl` holds no snapshot that this '
+          'version of\n'
+          '    assay reads: it is not JSON.\n'
+          '  Line 3 of the file `lacking.jsonl` holds no snapshot that this '
+          'version of\n'
+          '    assay reads: the field `command` is missing or is not one of '
+          'gate, metrics.\n\n',
         ),
       );
     });
 
-    test('refuses the snapshots of two packages, naming them', () async {
+    test('shows the package of the latest snapshot and passes by and counts '
+        'those of another package, as of a package that was '
+        'renamed', () async {
       final root = temporaryDirectory();
       _put(root, 'a.json', _one(gateRecord('1a1a1a1', 1)));
+      _put(root, 'c.json', _one(gateRecord('3c3c3c3', 3)));
       _put(
         root,
         'b.json',
         _one(gateRecord('2b2b2b2', 2, {'package': 'gift_list_app'})),
       );
 
-      final run = await runProgram(root, ['trend', 'a.json', 'b.json']);
+      final run = await runProgram(root, [
+        'trend',
+        'a.json',
+        'b.json',
+        'c.json',
+      ]);
 
-      expect(run.exitCode, 2);
+      expect(run.exitCode, 0, reason: run.err);
       expect(
-        run.err,
-        contains(
-          'The snapshots are of 2 packages, `gift_list` and '
-          '`gift_list_app`, and a trend is of one',
+        run.out,
+        startsWith(
+          'assay trend * gift_list on main * 2 points from 2026-11-01 to '
+          '2026-11-03\n  2 snapshots * 1 passed by\n\nPassed by\n'
+          '  1 snapshot of the package `gift_list_app`\n',
         ),
       );
-      expect(run.err, contains('A package whose pubspec changed its name'));
     });
 
     test('never opens a named pipe: one named is refused, one in a '

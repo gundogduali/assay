@@ -6,6 +6,7 @@ import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/snapshot/snapshot_of_result.dart';
 import 'package:assay_cli/src/snapshot/snapshot_place.dart';
+import 'package:assay_cli/src/trend/snapshots_passed_by.dart';
 import 'package:assay_cli/src/trend/trend.dart';
 import 'package:assay_cli/src/trend/trend_events.dart';
 import 'package:assay_cli/src/trend/trend_series.dart';
@@ -24,15 +25,44 @@ sealed class GateComparison {
 }
 
 /// No earlier snapshot was found where `--compare-with` named: a path that
-/// names nothing, or a directory or a file that holds no snapshot, as a
-/// store of snapshots that holds none yet does. The summary notes it; it
-/// is never an error, since it must not fail a pull request.
+/// names nothing, or a directory or a file that holds no snapshot of the
+/// project's package that this version reads, as a store of snapshots that
+/// holds none yet does. The summary notes it, with what was passed by; it
+/// is never an error, since what a store holds must not fail a pull
+/// request.
 final class NoEarlierSnapshot extends GateComparison {
-  /// Creates the note that no snapshot was found at [path].
-  const NoEarlierSnapshot(this.path);
+  /// Creates the note that no snapshot was found at [path]; [why] says why
+  /// the path itself cannot be read, where that is so, and [passedBy] what
+  /// the reading passed by.
+  NoEarlierSnapshot(this.path, {this.why, SnapshotsPassedBy? passedBy})
+    : passedBy = passedBy ?? SnapshotsPassedBy();
 
   /// The path `--compare-with` named, as it was given.
   final String path;
+
+  /// Why the path itself cannot be read, a sentence, or `null` where it
+  /// names nothing or could be read.
+  final String? why;
+
+  /// What the reading passed by.
+  final SnapshotsPassedBy passedBy;
+
+  /// The note, with every path and name written as [code] writes it and
+  /// the sentence of [why] as [sentence] writes it: that no earlier
+  /// snapshot was found at [path], and why the path cannot be read or what
+  /// was passed by.
+  String text({
+    required String Function(String text) code,
+    String Function(String text)? sentence,
+  }) {
+    final phrases = passedBy.phrases(code: code);
+    return [
+      'No earlier snapshot was found at ${code(path)}.',
+      if (why case final why?) sentence?.call(why) ?? why,
+      if (phrases.isNotEmpty)
+        'It passed by ${SnapshotsPassedBy.joined(phrases)}.',
+    ].join(' ');
+  }
 }
 
 /// One measure that both the point compared with and the run hold.

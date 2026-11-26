@@ -72,7 +72,7 @@ void main() {
       expect(const LineSplitter().convert(text), hasLength(1));
       expect(jsonDecode(text), snapshotJson(_ofTheGate));
       expect(
-        snapshotJson(SnapshotFile(path).read().single),
+        snapshotJson(SnapshotFile(path).read().snapshots.single),
         snapshotJson(_ofTheGate),
       );
     });
@@ -84,7 +84,7 @@ void main() {
       SnapshotFile(path).write(_ofMetrics);
 
       expect(
-        snapshotJson(SnapshotFile(path).read().single),
+        snapshotJson(SnapshotFile(path).read().snapshots.single),
         snapshotJson(_ofMetrics),
       );
     });
@@ -136,14 +136,15 @@ void main() {
       final read = SnapshotFile(p.join(root, 'all.jsonl')).read();
 
       expect(
-        [for (final snapshot in read) snapshotJson(snapshot)],
+        [for (final snapshot in read.snapshots) snapshotJson(snapshot)],
         [snapshotJson(_ofTheGate), snapshotJson(_ofMetrics)],
       );
+      expect(read.refused, isEmpty);
     });
 
-    test('is refused where it cannot be read, is not JSON, is of another '
-        'schema or a newer version, or lacks a field, with the line of a '
-        '.jsonl file', () {
+    test('is refused where it cannot be read and where it holds no record of '
+        'a snapshot: its record is not JSON, of another schema or names '
+        'none', () {
       final root = temporaryDirectory();
       final path = p.join(root, 'record.json');
       final record = snapshotJson(_ofTheGate);
@@ -158,36 +159,87 @@ void main() {
         () => SnapshotFile(path).read(),
         _refused('of the schema `assay.result/3`, not `assay.snapshot/1`'),
       );
-      holding({...record, 'schema': 'assay.snapshot/2'});
-      expect(
-        () => SnapshotFile(path).read(),
-        _refused('of `assay.snapshot/2`, a newer version'),
-      );
       holding({...record}..remove('schema'));
       expect(() => SnapshotFile(path).read(), _refused('names no schema'));
-      holding({...record, 'command': 'check'});
+    });
+
+    test('gives apart, with why, a record of a newer version, one that lacks '
+        'a field or holds one in another form, and a line of a .jsonl file '
+        'that is no record, with its line', () {
+      final root = temporaryDirectory();
+      final path = p.join(root, 'record.json');
+      final record = snapshotJson(_ofTheGate);
+      List<String> refusedIn(Object? json) {
+        writeFile(root, 'record.json', jsonEncode(json));
+        final read = SnapshotFile(path).read();
+        expect(read.snapshots, isEmpty);
+        return [for (final refusal in read.refused) refusal.message];
+      }
+
+      expect(refusedIn({...record, 'schema': 'assay.snapshot/2'}), [
+        contains('of `assay.snapshot/2`, a newer version'),
+      ]);
+      expect(refusedIn({...record, 'command': 'check'}), [
+        contains('the field `command` is missing or is not one of gate, '),
+      ]);
       expect(
-        () => SnapshotFile(path).read(),
-        _refused('the field `command` is missing or is not one of gate, '),
-      );
-      holding({
-        ...record,
-        'violations': {...jsonObject(record['violations'])}..remove('blocking'),
-      });
-      expect(
-        () => SnapshotFile(path).read(),
-        _refused('the field `violations.blocking` is missing'),
+        refusedIn({
+          ...record,
+          'violations': {...jsonObject(record['violations'])}
+            ..remove('blocking'),
+        }),
+        [contains('the field `violations.blocking` is missing')],
       );
       writeFile(root, 'all.jsonl', '${jsonEncode(record)}\n[]\n');
+      final lines = SnapshotFile(p.join(root, 'all.jsonl')).read();
+      expect(lines.snapshots, hasLength(1));
       expect(
-        () => SnapshotFile(p.join(root, 'all.jsonl')).read(),
-        _refused('Line 2 of the file'),
+        [for (final refusal in lines.refused) refusal.message],
+        [contains('Line 2 of the file')],
       );
     });
 
-    test('says whether it holds no record of a snapshot at all: its first '
-        'record is not JSON, no object or of another schema, and not where '
-        'it is of a newer version, lacks a field or a later line is none, '
+    test('says which refused record is of a newer version, and of which', () {
+      final root = temporaryDirectory();
+      final record = snapshotJson(_ofTheGate);
+      writeFile(
+        root,
+        'all.jsonl',
+        '${jsonEncode({...record, 'schema': 'assay.snapshot/2'})}\n'
+            '${jsonEncode({...record, 'command': 'check'})}\n',
+      );
+
+      final read = SnapshotFile(p.join(root, 'all.jsonl')).read();
+
+      expect(
+        [for (final refusal in read.refused) refusal.newerSchema],
+        ['assay.snapshot/2', null],
+      );
+    });
+
+    test('of the name .jsonl reads every line that is a record where its '
+        'first line is none, and gives the others apart with their '
+        'lines', () {
+      final root = temporaryDirectory();
+      final record = jsonEncode(snapshotJson(_ofTheGate));
+      writeFile(
+        root,
+        'all.jsonl',
+        'a line\n{"schema": "assay.result/3"}\n$record\n',
+      );
+
+      final read = SnapshotFile(p.join(root, 'all.jsonl')).read();
+
+      expect(read.snapshots, hasLength(1));
+      expect(
+        [for (final refusal in read.refused) refusal.message],
+        [contains('Line 1 of the file'), contains('Line 2 of the file')],
+      );
+    });
+
+    test('says whether it holds no record of a snapshot at all: its record, '
+        'or each line of a .jsonl file, is not JSON, no object or of another '
+        'schema, and not where one is of a newer version or lacks a field, '
         'and names the file as it was given', () {
       final root = temporaryDirectory();
       final record = jsonEncode(snapshotJson(_ofTheGate));
@@ -208,6 +260,7 @@ void main() {
       expect(holdsNone('result.json', '{"schema": "assay.result/3"}'), isTrue);
       expect(holdsNone('nameless.json', '{"version": 1}'), isTrue);
       expect(holdsNone('first.jsonl', '\n{"schema": "other/1"}\n'), isTrue);
+      expect(holdsNone('lines.jsonl', 'a\n{"schema": "other/1"}\n'), isTrue);
       expect(
         holdsNone(
           'newer.json',
@@ -216,15 +269,15 @@ void main() {
             'schema': 'assay.snapshot/2',
           }),
         ),
-        isFalse,
+        isNull,
       );
       expect(
         holdsNone('lacking.json', '{"schema": "assay.snapshot/1"}'),
-        isFalse,
+        isNull,
       );
       expect(
         holdsNone('later.jsonl', '$record\n{"schema": "other/1"}\n'),
-        isFalse,
+        isNull,
       );
       expect(holdsNone('read.jsonl', '$record\n'), isNull);
     });

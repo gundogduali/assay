@@ -147,7 +147,7 @@ The snapshot and this run hold no measure in common.
       final text = _report(
         withComparison(
           resultToCompare(ResultScope.project),
-          const NoEarlierSnapshot('snapshots/'),
+          NoEarlierSnapshot('snapshots/'),
         ),
       );
 

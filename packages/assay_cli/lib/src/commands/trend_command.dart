@@ -18,11 +18,15 @@ import 'package:path/path.dart' as p;
 /// beside itself.
 ///
 /// It needs no project, no configuration and no packages: it reads the
-/// snapshots alone, and judges nothing. It exits with 0 where it read one
-/// snapshot at least; with 2 where it was given no path, a path that names
-/// nothing, a file it refuses, snapshots of more than one package or no
-/// snapshot at all; and with 3 where a report file cannot be written, the
-/// other reports written all the same.
+/// snapshots alone, and judges nothing. The trend is of the package of the
+/// latest snapshot; the snapshots of another package, those of a newer
+/// version and those that this version cannot read are passed by and
+/// counted, and the report names each that cannot be read, so that a store
+/// of snapshots that holds such records still shows its trend. It exits
+/// with 0 where it read one snapshot at least; with 2 where it was given
+/// no path, a path that names nothing or no regular file or directory, or
+/// no snapshot is left to show, with the reason; and with 3 where a report
+/// file cannot be written, the other reports written all the same.
 final class TrendCommand extends AssayCommand {
   /// Creates the command.
   TrendCommand(super.environment) {
@@ -58,10 +62,11 @@ final class TrendCommand extends AssayCommand {
       read = SnapshotsRead.of(
         paths,
         workingDirectory: environment.workingDirectory,
-      );
+      ).ofLatestPackage;
     } on TrendReadingException catch (exception) {
       usageException(exception.message);
     }
+    if (read.snapshots.isEmpty) usageException(read.noneFoundIn(paths));
     return _write(read.trend, targets);
   }
 

@@ -90,11 +90,17 @@ final class SnapshotFile {
 
   /// The snapshots the file holds, in the order it holds them: one, or one
   /// a line in a file whose name ends with `.jsonl`, where an empty line
-  /// holds none.
+  /// holds none; and apart from them each record it holds that this version
+  /// of assay does not read, with why: one of a newer version, one that
+  /// lacks a field or holds one in another form, and a line of a `.jsonl`
+  /// file that is no record of a snapshot at all, beside lines that are.
   ///
   /// Throws a [SnapshotFileException] when the file cannot be read, and
-  /// when it holds anything that is no record of `assay.snapshot/1`.
-  List<Snapshot> read() {
+  /// when it holds no record of a snapshot at all, by
+  /// [SnapshotFileException.holdsNoSnapshot]: it is not text in UTF-8, or
+  /// its record, or each line of a `.jsonl` file, is not JSON, no JSON
+  /// object, or names no schema of a snapshot.
+  SnapshotsInFile read() {
     final List<int> bytes;
     try {
       bytes = File(path).readAsBytesSync();
@@ -110,31 +116,57 @@ final class SnapshotFile {
     } on FormatException {
       throw _refused('it is not text in UTF-8', namesNoSnapshot: true);
     }
-    if (!_holdsLines) return [_recordOf(text, place: null, first: true)];
-    final records = <Snapshot>[];
-    for (final (index, line) in const LineSplitter().convert(text).indexed) {
-      if (line.trim().isEmpty) continue;
-      records.add(_recordOf(line, place: index + 1, first: records.isEmpty));
+    final records = _recordsOf(text);
+    final refused = [for (final (_, failure) in records) ?failure];
+    if (records.isNotEmpty &&
+        refused.length == records.length &&
+        refused.every((failure) => failure.holdsNoSnapshot)) {
+      throw refused.first;
     }
-    return records;
+    return SnapshotsInFile([
+      for (final (snapshot, _) in records) ?snapshot,
+    ], refused: refused);
   }
 
-  /// The snapshot [text] holds, the whole file or its line [place], which
-  /// is its [first] record or a later one.
-  Snapshot _recordOf(String text, {required int? place, required bool first}) {
+  /// The records [text], the text of the file, holds: the whole text, or
+  /// each line that is not empty in a file whose name ends with `.jsonl`;
+  /// each the snapshot it holds, or why it holds none that this version
+  /// reads.
+  List<(Snapshot?, SnapshotFileException?)> _recordsOf(String text) =>
+      _holdsLines
+      ? [
+          for (final (index, line)
+              in const LineSplitter().convert(text).indexed)
+            if (line.trim().isNotEmpty) _recordOf(line, place: index + 1),
+        ]
+      : [_recordOf(text, place: null)];
+
+  /// The snapshot [text] holds, the whole file or its line [place], or why
+  /// it holds none that this version reads.
+  (Snapshot?, SnapshotFileException?) _recordOf(
+    String text, {
+    required int? place,
+  }) {
     final Object? json;
     try {
       json = jsonDecode(text);
     } on FormatException {
-      throw _refused('it is not JSON', line: place, namesNoSnapshot: first);
+      return (
+        null,
+        _refused('it is not JSON', line: place, namesNoSnapshot: true),
+      );
     }
     try {
-      return snapshotOfJson(json);
+      return (snapshotOfJson(json), null);
     } on SnapshotFormatException catch (exception) {
-      throw _refused(
-        exception.why,
-        line: place,
-        namesNoSnapshot: first && exception.namesNoSnapshot,
+      return (
+        null,
+        _refused(
+          exception.why,
+          line: place,
+          namesNoSnapshot: exception.namesNoSnapshot,
+          newerSchema: exception.newerSchema,
+        ),
       );
     }
   }
@@ -143,29 +175,60 @@ final class SnapshotFile {
     String why, {
     required bool namesNoSnapshot,
     int? line,
+    String? newerSchema,
   }) => SnapshotFileException(
     '${line == null ? 'The file' : 'Line $line of the file'} `$_named` '
     'holds no snapshot that this version of assay reads: $why.',
     holdsNoSnapshot: namesNoSnapshot,
+    newerSchema: newerSchema,
   );
+}
+
+/// What a file of snapshots holds: the snapshots that this version of
+/// assay reads, and each record that it does not read, with why.
+@immutable
+final class SnapshotsInFile {
+  /// Creates what a file holds: [snapshots] and [refused], each in the
+  /// order the file holds them.
+  SnapshotsInFile(
+    Iterable<Snapshot> snapshots, {
+    Iterable<SnapshotFileException> refused = const [],
+  }) : snapshots = List.unmodifiable(snapshots),
+       refused = List.unmodifiable(refused);
+
+  /// The snapshots that this version reads.
+  final List<Snapshot> snapshots;
+
+  /// Why each record that this version does not read is not read, naming
+  /// the file and, in a `.jsonl` file, the line.
+  final List<SnapshotFileException> refused;
 }
 
 /// A file of snapshots cannot be read, or holds what is no snapshot.
 @immutable
 final class SnapshotFileException implements Exception {
   /// Creates the exception that [message] describes; [holdsNoSnapshot]
-  /// says whether the file holds no record of a snapshot at all.
-  const SnapshotFileException(this.message, {this.holdsNoSnapshot = false});
+  /// says whether the file holds no record of a snapshot at all, and
+  /// [newerSchema] names the newer version of the record that a record it
+  /// holds is of, if it is.
+  const SnapshotFileException(
+    this.message, {
+    this.holdsNoSnapshot = false,
+    this.newerSchema,
+  });
 
   /// What cannot be read, where it is and why.
   final String message;
 
-  /// Whether the file holds no record of a snapshot of any version: its
-  /// first record is not text in UTF-8, not JSON, no JSON object, or names
-  /// no schema of a snapshot. A file that cannot be read, one of a newer
-  /// version of the record and one with a record that lacks a field, or a
-  /// later line that is no record, are files of snapshots all the same,
-  /// which cannot be read.
+  /// The schema of the newer version of the record that the record refused
+  /// is of, such as `assay.snapshot/2`, or `null` where it is of none.
+  final String? newerSchema;
+
+  /// Whether the file, or the record or line refused, holds no record of a
+  /// snapshot of any version: it is not text in UTF-8, not JSON, no JSON
+  /// object, or names no schema of a snapshot. A file that cannot be read,
+  /// a record of a newer version and one that lacks a field are records of
+  /// snapshots all the same, which cannot be read.
   final bool holdsNoSnapshot;
 
   @override

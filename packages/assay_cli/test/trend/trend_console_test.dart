@@ -3,6 +3,7 @@
 library;
 
 import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/trend/snapshots_passed_by.dart';
 import 'package:assay_cli/src/trend/trend.dart';
 import 'package:assay_cli/src/trend/trend_console.dart';
 import 'package:test/test.dart';
@@ -46,7 +47,7 @@ final Trend _threeCommits = Trend.of(
     }),
     metricsRecord('9f8e7d6', 26),
   ]),
-  filesSkipped: 1,
+  passedBy: SnapshotsPassedBy(filesSkipped: 1),
 );
 
 /// The trend of [records], in the plain form.

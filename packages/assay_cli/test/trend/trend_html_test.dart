@@ -7,6 +7,9 @@ import 'dart:convert';
 
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/html_style.dart';
+import 'package:assay_cli/src/snapshot/snapshot_file.dart';
+import 'package:assay_cli/src/trend/snapshots_passed_by.dart';
+import 'package:assay_cli/src/trend/trend.dart';
 import 'package:assay_cli/src/trend/trend_console.dart';
 import 'package:assay_cli/src/trend/trend_series.dart';
 import 'package:assay_cli/src/trend/trend_style.dart';
@@ -69,6 +72,52 @@ void main() {
           'strict, 147 rules on',
         ),
       );
+    });
+
+    test('says in the head what the reading passed by: the records of '
+        'another package and of a newer version, counted, and each that '
+        'this version does not read, its text written so that it starts no '
+        'markup', () {
+      final passedBy = pageOf(
+        Trend.of(
+          snapshotsOf([gateRecord('1a2b3c4', 2)]),
+          passedBy: SnapshotsPassedBy(
+            otherPackages: const {'gift</b>list': 2},
+            refused: const [
+              SnapshotFileException(
+                'Line 2 of the file `<b>x.jsonl` holds no snapshot that this '
+                'version of assay reads: it is not JSON.',
+              ),
+              SnapshotFileException(
+                'The file `y.json` holds no snapshot that this version of '
+                'assay reads: it is of `assay.snapshot/2`.',
+                newerSchema: 'assay.snapshot/2',
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(markupProblems(passedBy), isEmpty);
+      expect(passedBy, isNot(contains('<b>x.jsonl')));
+      final head = textOf(between(passedBy, '<header>', '</header>'));
+      expect(head, contains('4 passed by'));
+      expect(
+        head,
+        contains(
+          'Passed by: 2 snapshots of the package gift</b>list and 1 snapshot '
+          'of a newer version (assay.snapshot/2), which a later version of '
+          'assay reads.',
+        ),
+      );
+      expect(
+        head,
+        contains(
+          'Passed by: Line 2 of the file `<b>x.jsonl` holds no snapshot that '
+          'this version of assay reads: it is not JSON.',
+        ),
+      );
+      expect(head, isNot(contains('The file `y.json`')));
     });
 
     test('gives the latest value of each series with how it moved since the '

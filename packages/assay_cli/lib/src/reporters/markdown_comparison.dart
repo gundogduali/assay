@@ -36,8 +36,10 @@ final class MarkdownComparison {
   /// The line among the notes where no snapshot was found where
   /// `--compare-with` named, or `null` where none is to be noted.
   String? get note => switch (comparison) {
-    NoEarlierSnapshot(:final path) =>
-      'No earlier snapshot was found at ${markdownCode(path)}.',
+    final NoEarlierSnapshot none => none.text(
+      code: markdownCode,
+      sentence: markdownText,
+    ),
     SnapshotComparison() || null => null,
   };
 

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay_cli/src/reporters/html_text.dart';
+import 'package:assay_cli/src/trend/snapshots_passed_by.dart';
 import 'package:assay_cli/src/trend/trend.dart';
 import 'package:assay_cli/src/trend/trend_charts.dart';
 import 'package:assay_cli/src/trend/trend_html_tables.dart';
@@ -18,9 +19,9 @@ import 'package:crypto/crypto.dart';
 /// sheet, by its hash, and load nothing.
 ///
 /// It holds, in this order: the head, with the package, the branches, the
-/// points with the days of the first and the last, the snapshots, the files
-/// the reading passed by, and the versions and the configuration of the
-/// last point; the latest value of each series, with how it moved since the
+/// points with the days of the first and the last, the snapshots, the
+/// records and the files the reading passed by, the versions and the
+/// configuration of the last point, and why records were passed by; the latest value of each series, with how it moved since the
 /// first point that holds it; a chart of each series but the gate's
 /// verdict, with the thresholds of the gate conditions and the events
 /// marked; every event; every point, with the value of each series; and
@@ -94,6 +95,8 @@ final class TrendHtml implements TrendReporter {
         [] => 'no point',
       },
       counted(trend.snapshots, 'snapshot'),
+      if (trend.passedBy.records > 0)
+        '<b>${grouped(trend.passedBy.records)}</b> passed by',
       if (trend.filesSkipped > 0)
         '${counted(trend.filesSkipped, 'file')} skipped',
     ];
@@ -102,9 +105,24 @@ final class TrendHtml implements TrendReporter {
       '<h1>assay trend</h1>',
       '<ul class="meta">${facts.map((fact) => '<li>$fact</li>').join()}</ul>',
       ?_lastPoint(points.lastOrNull),
+      ..._passedBy(trend.passedBy),
       '</header>',
     ].join('\n');
   }
+
+  /// What the reading passed by, [passedBy], as the console form says it:
+  /// the records of other packages and of a newer version, counted, and
+  /// each record that this version does not read, by its place and why.
+  static List<String> _passedBy(SnapshotsPassedBy passedBy) => [
+    if (passedBy.phrases(code: _named, counted: false) case final phrases
+        when phrases.isNotEmpty)
+      '<p class="last">Passed by: ${SnapshotsPassedBy.joined(phrases)}.</p>',
+    for (final refusal in passedBy.unread)
+      '<p class="last">Passed by: ${escaped(refusal.message)}</p>',
+  ];
+
+  /// [text], a name a record holds, as the page writes it in a sentence.
+  static String _named(String text) => '<b>${escaped(text)}</b>';
 
   /// The versions and the configuration of [point], the last; `null` where
   /// there is no point.

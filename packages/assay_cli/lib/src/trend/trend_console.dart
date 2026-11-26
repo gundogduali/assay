@@ -1,5 +1,6 @@
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/result/verdict.dart';
+import 'package:assay_cli/src/trend/snapshots_passed_by.dart';
 import 'package:assay_cli/src/trend/trend.dart';
 import 'package:assay_cli/src/trend/trend_reporter.dart';
 import 'package:assay_cli/src/trend/trend_series.dart';
@@ -9,8 +10,11 @@ import 'package:assay_cli/src/trend/trend_series.dart';
 /// It prints, in this order:
 ///
 /// - one line with the package, the branches, the number of points with
-///   the days of the first and the last, the number of snapshots, and of
-///   the files passed by;
+///   the days of the first and the last, the number of snapshots, of the
+///   records passed by and of the files that hold none;
+/// - where records were passed by, why: those of other packages and of a
+///   newer version, counted, and each that this version does not read, by
+///   its file and its line;
 /// - a table of the last 20 points, each with its day, its commit, the
 ///   verdict of the gate, the blocking and the advisory violations, the
 ///   entries in the baseline, the line coverage and the duplicated code,
@@ -38,6 +42,7 @@ final class TrendConsole implements TrendReporter {
   String report(Trend trend) {
     final blocks = [
       _head(trend),
+      ?_passedBy(trend.passedBy),
       _table(trend.points),
       if (trend.points.length < 2)
         style.dim('One point: nothing to compare.')
@@ -96,6 +101,7 @@ final class TrendConsole implements TrendReporter {
         [] => 'no point',
       },
       ConsoleStyle.count(trend.snapshots, 'snapshot'),
+      if (trend.passedBy.records > 0) '${trend.passedBy.records} passed by',
       if (trend.filesSkipped > 0)
         '${ConsoleStyle.count(trend.filesSkipped, 'file')} skipped',
     ];
@@ -103,6 +109,33 @@ final class TrendConsole implements TrendReporter {
 
   /// What a later line of the head starts with.
   static const _headIndent = '  ';
+
+  /// The block of the records that the reading passed by, [passedBy]: the
+  /// records of each other package and those of a newer version, counted,
+  /// and each record that this version does not read, by its place and
+  /// why, the first [unreadShown] of them; `null` where it passed by no
+  /// record. The files that hold no snapshot are counted in the head.
+  String? _passedBy(SnapshotsPassedBy passedBy) {
+    if (passedBy.records == 0) return null;
+    final unread = passedBy.unread;
+    final hidden = unread.length - unreadShown;
+    return [
+      style.bold('Passed by'),
+      for (final phrase in passedBy.phrases(
+        code: (text) => '`$text`',
+        counted: false,
+      ))
+        ...style.wrapped(phrase, first: '  ', rest: '    '),
+      for (final refusal in unread.take(unreadShown))
+        ...style.wrapped(refusal.message, first: '  ', rest: '    '),
+      if (hidden > 0)
+        style.dim('  ${ConsoleStyle.count(hidden, 'more record')} not shown'),
+    ].join('\n');
+  }
+
+  /// How many of the records that this version does not read the block of
+  /// what was passed by names at most.
+  static const unreadShown = 10;
 
   /// The table of the last [pointsShown] of [points], with a line that
   /// counts the earlier ones.

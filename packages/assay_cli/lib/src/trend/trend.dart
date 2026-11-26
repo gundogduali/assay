@@ -8,6 +8,7 @@ import 'package:assay_cli/src/snapshot/snapshot.dart';
 import 'package:assay_cli/src/snapshot/snapshot_counts.dart';
 import 'package:assay_cli/src/snapshot/snapshot_json.dart';
 import 'package:assay_cli/src/snapshot/snapshot_place.dart';
+import 'package:assay_cli/src/trend/snapshots_passed_by.dart';
 import 'package:assay_cli/src/trend/trend_events.dart';
 import 'package:assay_cli/src/trend/trend_series.dart';
 import 'package:meta/meta.dart';
@@ -23,13 +24,13 @@ final class Trend {
   Trend._({
     required this.points,
     required this.snapshots,
-    required this.filesSkipped,
+    required this.passedBy,
     required this.package,
   }) : events = List.unmodifiable(eventsOf(points));
 
   /// The trend of [snapshots], the records of one package in the order
-  /// they were read, of which a reading passed by [filesSkipped] files
-  /// that hold no snapshot.
+  /// they were read, beside which a reading passed by what [passedBy]
+  /// says.
   ///
   /// The snapshots of one commit are one point: the latest record of the
   /// gate and the latest record of `metrics` taken at it, by the moment of
@@ -37,7 +38,10 @@ final class Trend {
   /// at no commit is a point alone. The time of a point is that of its
   /// commit, else the moment of its record, and the points are in the
   /// order of their times.
-  factory Trend.of(Iterable<Snapshot> snapshots, {int filesSkipped = 0}) {
+  factory Trend.of(
+    Iterable<Snapshot> snapshots, {
+    SnapshotsPassedBy? passedBy,
+  }) {
     final all = snapshots.toList();
     final byCommit = <String, List<Snapshot>>{};
     final alone = <List<Snapshot>>[];
@@ -57,7 +61,7 @@ final class Trend {
         ]..sort(_inTimeOrder),
       ),
       snapshots: all.length,
-      filesSkipped: filesSkipped,
+      passedBy: passedBy ?? SnapshotsPassedBy(),
       package: all.firstOrNull?.place.package,
     );
   }
@@ -69,8 +73,12 @@ final class Trend {
   /// the same commit and command takes the place of.
   final int snapshots;
 
+  /// What the reading passed by: the records of other packages, those it
+  /// does not read, and the files that hold no snapshot.
+  final SnapshotsPassedBy passedBy;
+
   /// How many files the reading passed by because they hold no snapshot.
-  final int filesSkipped;
+  int get filesSkipped => passedBy.filesSkipped;
 
   /// The name of the package the snapshots are of, or `null` where its
   /// pubspec states none.

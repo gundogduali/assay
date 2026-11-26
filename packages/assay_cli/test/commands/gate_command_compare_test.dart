@@ -195,12 +195,26 @@ void main() {
         linesOf([
           _record('3f1c2ab', 20, {'schema': 'assay.snapshot/2'}),
         ]),
-        'assay.snapshot/2',
+        'It passed by 1 snapshot of a newer version (`assay.snapshot/2`), '
+            'which a later version of assay reads.',
       ),
-      ('cannot be read as a record', 'a record\n', 'it is not JSON'),
+      (
+        'cannot be read as a record',
+        'a record\n',
+        'It passed by 1 record that this version of assay does not read.',
+      ),
+      (
+        'holds the snapshots of another package alone, as before a pull '
+            'request that renames the package',
+        linesOf([
+          _record('3f1c2ab', 20, {'package': 'gift_list'}),
+        ]),
+        'It passed by 1 snapshot of the package `gift_list`.',
+      ),
     ]) {
-      test('is a usage error where the file named $what, and judges '
-          'nothing', () async {
+      test('notes, where the file named $what, that no earlier snapshot was '
+          'found and what it passed by, and judges and exits as without '
+          'it', () async {
         final root = await _project();
         writeFile(root, 'snapshots/main.json', text);
 
@@ -210,35 +224,92 @@ void main() {
           '--reporter',
           'markdown',
         ]);
+        final plain = await runGate(root, ['--reporter', 'markdown']);
 
-        expect(run.exitCode, 2);
-        expect(run.out, isEmpty);
-        expect(run.err, contains(said));
-        expect(run.err, contains('snapshots/main.json'));
+        expect(run.exitCode, plain.exitCode, reason: run.err);
+        expect(run.exitCode, 1);
+        expect(
+          run.err,
+          contains(
+            'No earlier snapshot was found at `snapshots/main.json`. $said\n',
+          ),
+        );
+        expect(
+          run.out,
+          contains(
+            '\n- No earlier snapshot was found at `snapshots/main.json`. '
+            '$said\n',
+          ),
+        );
+        expect(run.out, isNot(contains('### Since')));
       });
     }
 
-    test('is a usage error where the snapshots are of another package, and '
-        'names both', () async {
+    test('notes a named pipe, which it never opens, with why, and judges and '
+        'exits as without it', () async {
       final root = await _project();
-      _put(root, 'snapshots/main.json', [
-        _record('3f1c2ab', 20, {'package': 'gift_list'}),
-      ]);
+      Directory(p.join(root, 'snapshots')).createSync();
+      final pipe = p.join(root, 'snapshots', 'pipe.json');
+      expect(Process.runSync('mkfifo', [pipe]).exitCode, 0);
 
       final run = await runGate(root, [
         '--compare-with',
-        'snapshots/main.json',
+        'snapshots/pipe.json',
+        '--reporter',
+        'markdown',
       ]);
 
-      expect(run.exitCode, 2);
-      expect(run.out, isEmpty);
+      expect(run.exitCode, 1, reason: run.err);
       expect(
         run.err,
         contains(
-          'The snapshots at `snapshots/main.json` are of the package '
-          '`gift_list`, and the project is the package `temporary_project`',
+          'No earlier snapshot was found at `snapshots/pipe.json`. '
+          '`snapshots/pipe.json` is no regular file and no directory',
         ),
       );
+      expect(
+        run.out,
+        contains(
+          '- No earlier snapshot was found at `snapshots/pipe.json`. '
+          r'\`snapshots/pipe.json\` is no regular file and no directory',
+        ),
+      );
+    }, testOn: '!windows');
+
+    test('compares with the snapshots of the project alone, and passes by '
+        'those of another package and of a newer version in the same '
+        'store', () async {
+      final root = await _project();
+      _put(root, 'snapshots/1-gate.json', [_record('1a1a1a1', 18)]);
+      _put(root, 'snapshots/2-gate.json', [
+        _record('2b2b2b2', 21, {'package': 'gift_list'}),
+      ]);
+      _put(root, 'snapshots/3-gate.json', [
+        _record('3c3c3c3', 22, {'schema': 'assay.snapshot/2'}),
+      ]);
+      writeFile(root, 'snapshots/4-gate.json', 'a record\n');
+
+      final run = await runGate(root, [
+        '--compare-with',
+        'snapshots',
+        '--reporter',
+        'markdown',
+      ]);
+
+      expect(run.exitCode, 1, reason: run.err);
+      expect(run.out, contains('\n### Since main (1a1a1a1, 2026-11-18)\n'));
+      expect(run.err, isNot(contains('No earlier snapshot')));
+    });
+
+    test('is a usage error where it is given no path, and judges '
+        'nothing', () async {
+      final root = await _project();
+
+      final run = await runGate(root, ['--compare-with=']);
+
+      expect(run.exitCode, 2);
+      expect(run.out, isEmpty);
+      expect(run.err, contains('`--compare-with` takes the snapshots'));
     });
 
     for (final reporter in ['json', 'console']) {

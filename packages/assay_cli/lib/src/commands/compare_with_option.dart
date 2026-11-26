@@ -48,57 +48,66 @@ final class CompareWithOption {
   final String target;
 
   /// Reads the snapshots at [target] for a run in [project], and gives
-  /// their latest point, as a trend makes its points; or that none was
-  /// found, a path that names nothing and a directory or a file that holds
-  /// no snapshot, which [note] is told and which is no error.
+  /// the latest point of those of the project's package, as a trend makes
+  /// its points; or that none was found, which [note] is told and which is
+  /// no error.
   ///
-  /// Calls [usage] where what is there cannot be read or is refused, as
-  /// `trend` refuses it, and where the snapshots are of another package
-  /// than [project].
+  /// The snapshots are kept by CI from one run to the next and never
+  /// change the verdict or the exit code of the gate: the records of
+  /// another package, as of a package renamed, those of a newer version,
+  /// and what this version cannot read are passed by, and a path that
+  /// names nothing or holds no snapshot of the package is the note that no
+  /// earlier snapshot was found, with what was passed by and why. Calls
+  /// [usage] where the option is given no path.
   ComparedSnapshots read(
     Project project, {
     required void Function(String note) note,
     required Never Function(String message) usage,
   }) {
-    final SnapshotsRead read;
-    try {
-      read = SnapshotsRead.of([target], workingDirectory: project.root);
-    } on TrendReadingException catch (exception) {
-      if (!exception.foundNone) usage(exception.message);
-      note('No earlier snapshot was found at `$target`.');
-      return ComparedSnapshots._(target, null);
-    }
-    final then = read.trend.points.last;
-    final package = MetricCollection.packageOf(project);
-    final theirs = then.latest.place.package;
-    if (theirs != package) {
+    if (target.isEmpty) {
       usage(
-        'The snapshots at `$target` are of ${_packageText(theirs)}, and the '
-        'project is ${_packageText(package)}: compare with snapshots of the '
-        'project. A package whose pubspec changed its name is another '
-        'package.',
+        '`--$name` takes the snapshots to compare with: a file or a '
+        'directory that `--snapshot` wrote to.',
       );
     }
-    return ComparedSnapshots._(target, then);
+    final SnapshotsRead read;
+    try {
+      read = SnapshotsRead.of(
+        [target],
+        workingDirectory: project.root,
+      ).ofPackage(MetricCollection.packageOf(project));
+    } on TrendReadingException catch (exception) {
+      final none = NoEarlierSnapshot(
+        target,
+        why: exception.foundNone ? null : exception.message,
+      );
+      note(none.text(code: (text) => '`$text`'));
+      return ComparedSnapshots._(target, none: none);
+    }
+    if (read.snapshots.isEmpty) {
+      final none = NoEarlierSnapshot(target, passedBy: read.passedBy);
+      note(none.text(code: (text) => '`$text`'));
+      return ComparedSnapshots._(target, none: none);
+    }
+    return ComparedSnapshots._(target, then: read.trend.points.last);
   }
-
-  static String _packageText(String? package) => switch (package) {
-    final name? => 'the package `$name`',
-    null => 'a package whose pubspec states no name',
-  };
 }
 
 /// The snapshots that a run of the gate is compared with, as
 /// `--compare-with` read them before the run.
 @immutable
 final class ComparedSnapshots {
-  const ComparedSnapshots._(this.target, this.then);
+  const ComparedSnapshots._(this.target, {this.then, NoEarlierSnapshot? none})
+    : _none = none;
 
   /// Where the snapshots are, as the option was given.
   final String target;
 
   /// Their latest point, or `null` where none was found.
   final TrendPoint? then;
+
+  /// That none was found, and what was passed by, or `null` where one was.
+  final NoEarlierSnapshot? _none;
 
   /// [result], of a run of the gate in [project] at [now], with what it
   /// says of these snapshots: how the project moved since [then], or that
@@ -117,7 +126,7 @@ final class ComparedSnapshots {
           result,
           SnapshotPlace.of(project, now: now),
         ),
-        null => NoEarlierSnapshot(target),
+        null => _none ?? NoEarlierSnapshot(target),
       }),
     );
   }

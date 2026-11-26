@@ -63,10 +63,12 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// With `--compare-with <file or directory>` the Markdown summary says how
 /// the project moved since the latest point of the snapshots there, as a
 /// trend makes its points: on a change the measures of the whole project
-/// alone. They are read before the run, so that what cannot be read or is
-/// of another package is a usage error; where no snapshot is there, a note
-/// on standard error and in the summary says so, and the gate runs on. No
-/// other report shows the comparison.
+/// alone. They are read before the run, and what they hold never changes
+/// the verdict or the exit code: the snapshots of another package, of a
+/// newer version and what cannot be read are passed by, and where no
+/// snapshot of the project's package is there, a note on standard error
+/// and in the summary says so, with what was passed by, and the gate runs
+/// on. No other report shows the comparison.
 final class GateCommand extends AssayCommand {
   /// Creates the command.
   GateCommand(super.environment) {

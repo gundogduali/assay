@@ -3,18 +3,20 @@ import 'dart:io';
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/snapshot/snapshot.dart';
 import 'package:assay_cli/src/snapshot/snapshot_file.dart';
+import 'package:assay_cli/src/trend/snapshots_passed_by.dart';
 import 'package:assay_cli/src/trend/trend.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 /// The snapshots that the files and the directories named for a trend
-/// hold, with the number of files a directory gave that hold none.
+/// hold, with what the reading passed by.
 @immutable
 final class SnapshotsRead {
   /// Creates what a reading found: [snapshots], in the order they were
-  /// read, and [filesSkipped] files that hold no snapshot.
-  SnapshotsRead(Iterable<Snapshot> snapshots, {required this.filesSkipped})
-    : snapshots = List.unmodifiable(snapshots);
+  /// read, and what it passed by.
+  SnapshotsRead(Iterable<Snapshot> snapshots, {SnapshotsPassedBy? passedBy})
+    : snapshots = List.unmodifiable(snapshots),
+      passedBy = passedBy ?? SnapshotsPassedBy();
 
   /// Reads the snapshots of [paths], each a file or a directory, absolute
   /// or relative to [workingDirectory], in their order.
@@ -27,13 +29,16 @@ final class SnapshotsRead {
   /// by and counted, and so is one that is no regular file, which is never
   /// opened. A file named twice, by itself or in a directory, is read once.
   ///
-  /// Throws a [TrendReadingException] where a path names nothing, or what
-  /// is no regular file and no directory; where a file named, or a file a
-  /// directory gives that holds snapshots, cannot be read or holds what is
-  /// no record that this version reads, a newer version among them; where
-  /// no snapshot is found; and where the snapshots are of more than one
-  /// package. Where a path names nothing or no snapshot is found, it says
-  /// so by [TrendReadingException.foundNone].
+  /// What cannot be read is passed by and kept with why, by
+  /// [passedBy]: a file that cannot be read, a file named that holds no
+  /// snapshot, a record of a newer version, one that lacks a field, and a
+  /// line of a `.jsonl` file that is no record. The snapshots may be of
+  /// more than one package, and there may be none; see [ofPackage] and
+  /// [ofLatestPackage].
+  ///
+  /// Throws a [TrendReadingException] where a path names nothing, by
+  /// [TrendReadingException.foundNone], where it names what is no regular
+  /// file and no directory, and where a directory cannot be listed.
   factory SnapshotsRead.of(
     List<String> paths, {
     required String workingDirectory,
@@ -58,60 +63,86 @@ final class SnapshotsRead {
         );
       }
     }
-    final read = SnapshotsRead(
+    return SnapshotsRead(
       reading.snapshots,
-      filesSkipped: reading.filesSkipped,
+      passedBy: SnapshotsPassedBy(
+        refused: reading.refused,
+        filesSkipped: reading.filesSkipped,
+      ),
     );
-    if (read.snapshots.isEmpty) throw _noneFound(paths, read.filesSkipped);
-    read._checkOnePackage();
-    return read;
   }
 
   /// The snapshots, in the order they were read.
   final List<Snapshot> snapshots;
 
-  /// How many files a directory gave that hold no snapshot.
-  final int filesSkipped;
+  /// What the reading passed by.
+  final SnapshotsPassedBy passedBy;
 
   /// The trend of the snapshots.
-  Trend get trend => Trend.of(snapshots, filesSkipped: filesSkipped);
+  Trend get trend => Trend.of(snapshots, passedBy: passedBy);
 
-  /// Refuses snapshots of more than one package, naming them.
-  void _checkOnePackage() {
-    final packages = {for (final snapshot in snapshots) snapshot.place.package};
-    if (packages.length < 2) return;
-    final named = [
-      for (final package in packages)
-        if (package == null) 'one that names none' else '`$package`',
-    ];
-    throw TrendReadingException(
-      'The snapshots are of ${packages.length} packages, '
-      '${named.take(named.length - 1).join(', ')} and ${named.last}, and a '
-      'trend is of one: name the snapshots of one package. A package whose '
-      'pubspec changed its name is another package.',
-    );
+  /// The snapshots of [package] alone, `null` standing for a pubspec that
+  /// states no name; those of every other package are passed by and
+  /// counted, by their package.
+  SnapshotsRead ofPackage(String? package) {
+    var passedBy = this.passedBy;
+    final others = <String?, int>{};
+    for (final snapshot in snapshots) {
+      final theirs = snapshot.place.package;
+      if (theirs != package) others[theirs] = (others[theirs] ?? 0) + 1;
+    }
+    for (final MapEntry(key: other, value: count) in others.entries) {
+      passedBy = passedBy.withOtherPackage(other, count);
+    }
+    return SnapshotsRead([
+      for (final snapshot in snapshots)
+        if (snapshot.place.package == package) snapshot,
+    ], passedBy: passedBy);
+  }
+
+  /// The snapshots of the package of the latest of them, by the moment it
+  /// was taken, and of two at one moment the one read later; those of
+  /// every other package are passed by and counted. A package that was
+  /// renamed is another package: the trend follows the name it has now.
+  SnapshotsRead get ofLatestPackage {
+    Snapshot? latest;
+    for (final snapshot in snapshots) {
+      if (latest == null || !snapshot.place.at.isBefore(latest.place.at)) {
+        latest = snapshot;
+      }
+    }
+    return latest == null ? this : ofPackage(latest.place.package);
+  }
+
+  /// What a reading of [paths] that found no snapshot to show says: the
+  /// one reason where one record or file named was refused and nothing
+  /// else passed by, else that none was found, with what was passed by
+  /// and why.
+  String noneFoundIn(List<String> paths) {
+    if (passedBy case SnapshotsPassedBy(
+      refused: [final only],
+      filesSkipped: 0,
+      otherPackages: Map(isEmpty: true),
+    )) {
+      return only.message;
+    }
+    final phrases = passedBy.phrases(code: (text) => '`$text`');
+    return [
+      'assay found no snapshot in '
+          '${paths.map((path) => '`$path`').join(', ')}.',
+      if (phrases.isNotEmpty)
+        'It passed by ${SnapshotsPassedBy.joined(phrases)}.',
+      for (final refusal in passedBy.unread) refusal.message,
+      'A directory gives the files directly in it whose names end with '
+          '.json or .jsonl.',
+    ].join(' ');
   }
 }
 
-/// What a reading says where it found no snapshot in [paths], and passed
-/// by [skipped] files that hold none.
-TrendReadingException _noneFound(List<String> paths, int skipped) {
-  final passedBy = switch (skipped) {
-    0 => '',
-    1 => ' It passed by 1 file that holds none.',
-    _ => ' It passed by $skipped files that hold none.',
-  };
-  return TrendReadingException(
-    'assay found no snapshot in ${paths.map((path) => '`$path`').join(', ')}.'
-    '$passedBy A directory gives the files directly in it whose names end '
-    'with .json or .jsonl.',
-    foundNone: true,
-  );
-}
-
-/// The snapshots of the paths read so far.
+/// The snapshots of the paths read so far, and what was passed by.
 final class _Reading {
   final snapshots = <Snapshot>[];
+  final refused = <SnapshotFileException>[];
   int filesSkipped = 0;
 
   /// The files read so far, each by the path behind every link to it.
@@ -144,17 +175,20 @@ final class _Reading {
   }
 
   /// Reads the file [path], named [given], by itself or as one that a
-  /// directory gave, which is passed by where it holds no snapshot.
+  /// directory gave, which is passed by and counted where it holds no
+  /// snapshot at all. What else cannot be read is kept with why.
   void readFile(String path, String given, {required bool inDirectory}) {
     if (!_read.add(_placeOf(path))) return;
     try {
-      snapshots.addAll(SnapshotFile(path, shownAs: given).read());
+      final read = SnapshotFile(path, shownAs: given).read();
+      snapshots.addAll(read.snapshots);
+      refused.addAll(read.refused);
     } on SnapshotFileException catch (exception) {
       if (inDirectory && exception.holdsNoSnapshot) {
         filesSkipped++;
-        return;
+      } else {
+        refused.add(exception);
       }
-      throw TrendReadingException(exception.message);
     }
   }
 
@@ -172,20 +206,19 @@ final class _Reading {
   static const _snapshotExtensions = {'.json', '.jsonl'};
 }
 
-/// The snapshots named for a trend cannot be read, or are not of one
-/// package.
+/// A path named for a trend cannot be read: it names nothing, what is no
+/// regular file and no directory, or a directory that cannot be listed.
 @immutable
 final class TrendReadingException implements Exception {
-  /// Creates the exception that [message] describes, of a reading that
-  /// found no snapshot where [foundNone] says so.
+  /// Creates the exception that [message] describes, of a path that names
+  /// nothing where [foundNone] says so.
   const TrendReadingException(this.message, {this.foundNone = false});
 
-  /// What cannot be read and why, or what is wrong with what was read.
+  /// What cannot be read and why.
   final String message;
 
-  /// Whether the reading found no snapshot and nothing it refused: a path
-  /// named that names nothing, or files and directories that hold no
-  /// snapshot, of which a directory may give files that it passes by.
+  /// Whether the path names nothing, as a store of snapshots that does not
+  /// exist yet.
   final bool foundNone;
 
   @override

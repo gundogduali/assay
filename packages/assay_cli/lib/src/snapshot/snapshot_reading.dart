@@ -21,12 +21,21 @@ import 'package:meta/meta.dart';
 @immutable
 final class SnapshotFormatException implements Exception {
   /// Creates the exception; [why] says what is wrong, as the end of a
-  /// sentence, and [namesNoSnapshot] whether the value is no record of a
-  /// snapshot of any version.
-  const SnapshotFormatException(this.why, {this.namesNoSnapshot = false});
+  /// sentence, [namesNoSnapshot] whether the value is no record of a
+  /// snapshot of any version, and [newerSchema] the newer version of the
+  /// record that it is of, if it is.
+  const SnapshotFormatException(
+    this.why, {
+    this.namesNoSnapshot = false,
+    this.newerSchema,
+  });
 
   /// What is wrong with the value.
   final String why;
+
+  /// The schema of the newer version of the record that the value is of,
+  /// such as `assay.snapshot/2`, or `null` where it is of none.
+  final String? newerSchema;
 
   /// Whether the value is no record of a snapshot at all, of this version
   /// or another: it is no JSON object, or names no schema of a snapshot. A
@@ -84,6 +93,7 @@ void _checkSchema(Object? schema) {
       throw SnapshotFormatException(
         'it is of `$named`, a newer version than `${Snapshot.schema}`, '
         'which a later version of assay reads',
+        newerSchema: named,
       );
     case final String named:
       throw SnapshotFormatException(
