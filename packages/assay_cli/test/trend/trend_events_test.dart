@@ -134,6 +134,30 @@ void main() {
       );
     });
 
+    test('take the versions of a point from its latest record that names '
+        'the version of assay_lints, and pass by a point whose records ran '
+        'under a configuration error and name none, so that no change of '
+        'it is made up', () {
+      const unresolved = {
+        ..._inError,
+        'versions': {'assay': '0.1.0', 'assayLints': null},
+      };
+
+      expect(
+        _eventsOf([
+          metricsRecord('1a1a1a1', 1),
+          metricsRecord('2b2b2b2', 2),
+          metricsRecord('2b2b2b2', 2, {
+            ...unresolved,
+            'at': inNovember(2, '10:06:00'),
+          }),
+          metricsRecord('3c3c3c3', 3, unresolved),
+          metricsRecord('4d4d4d4', 4),
+        ]),
+        isEmpty,
+      );
+    });
+
     test('say that the baseline grew, between the points where the gate '
         'judged, and nothing where it shrank', () {
       expect(

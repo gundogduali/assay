@@ -103,10 +103,12 @@ final class TrendPoint {
   const TrendPoint._({
     required this.at,
     required this.latest,
+    required this.versions,
+    required bool versionsSaid,
     this.commit,
     this.gate,
     this.metrics,
-  });
+  }) : _versionsSaid = versionsSaid;
 
   /// The point that [records], the snapshots of one commit in the order
   /// they were read, make.
@@ -115,9 +117,17 @@ final class TrendPoint {
     final metrics = _latestOf(records, MetricCollection.command);
     final latest = _latestOf(records, null) ?? records.last;
     final commit = latest.place.commit;
+    final naming = _latestOf([
+      for (final record in records)
+        if (record.place.versions.assayLints != null) record,
+    ], null);
     return TrendPoint._(
       at: commit?.committedAt ?? latest.place.at,
       latest: latest,
+      versions: (naming ?? latest).place.versions,
+      versionsSaid:
+          naming != null ||
+          records.any((record) => record.configuration.errors == 0),
       commit: commit,
       gate: gate,
       metrics: metrics,
@@ -163,8 +173,22 @@ final class TrendPoint {
     null => 'on $day',
   };
 
-  /// The versions of assay of the latest snapshot.
-  SnapshotVersions get versions => latest.place.versions;
+  /// The versions of assay: those of the latest snapshot that names the
+  /// version of assay_lints, else those of the latest snapshot. A snapshot
+  /// taken under a configuration error may not have found the version of
+  /// assay_lints, which it then leaves out.
+  final SnapshotVersions versions;
+
+  /// Whether [versions] say what the versions were: a snapshot of the
+  /// point names the version of assay_lints, or was taken under a
+  /// configuration without errors.
+  final bool _versionsSaid;
+
+  /// The versions of assay where they say what they were, or `null` where
+  /// every snapshot of the point was taken under a configuration error and
+  /// none names the version of assay_lints, so that what it left out is no
+  /// change of the version.
+  SnapshotVersions? get versionsSaid => _versionsSaid ? versions : null;
 
   /// The configuration of the latest snapshot that was taken under one
   /// without errors, or `null` where every snapshot of the point was taken

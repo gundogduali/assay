@@ -200,7 +200,8 @@ final class ConditionChanged extends TrendEvent {
 /// between a point and the last earlier point that holds what it is about.
 ///
 /// The preset and the rules are compared between points taken under a
-/// configuration without errors, the versions between all points, a limit
+/// configuration without errors, the versions between all points whose
+/// versions say what they were (see [TrendPoint.versionsSaid]), a limit
 /// between points that measured the metrics, the baseline between points
 /// where the gate judged, the verdict between points of the gate, and a
 /// condition, told by its metric, what it counts and its bound, between
@@ -230,7 +231,7 @@ List<_Watch<Object>> _watches() => [
         before.assay == after.assay && before.assayLints == after.assayLints
         ? null
         : VersionChanged(point, earlier, before, after),
-    (point) => point.versions,
+    (point) => point.versionsSaid,
   ),
   _Watch<SnapshotConfiguration>(
     (point, earlier, before, after) => before.rules == after.rules
