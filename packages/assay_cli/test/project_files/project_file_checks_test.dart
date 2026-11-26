@@ -296,11 +296,6 @@ void main() {
       expect(mismatches(written, readResultSchema()), isEmpty);
     });
   });
-
-  test('no project-file check exists yet, and none runs', () {
-    expect(projectFileAnalyses, isEmpty);
-    expect(ProjectFileChecks(Engine(rules: ruleRegistry)).names, isEmpty);
-  });
 }
 
 /// The path of the Android manifest of the app's main source set.

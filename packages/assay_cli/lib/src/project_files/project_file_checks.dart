@@ -6,6 +6,7 @@ import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/project_files/project_file_analysis.dart';
 import 'package:assay_cli/src/project_files/project_file_facts.dart';
+import 'package:assay_cli/src/project_files/secret_in_shipped_file.dart';
 import 'package:assay_cli/src/reporters/console_rows.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
 import 'package:assay_cli/src/result/project_file_report.dart';
@@ -15,10 +16,10 @@ import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 
-/// The project-file checks that exist, in the order of the checks. None
-/// does yet: the configuration knows the five checks, and the command runs
-/// those that exist here.
-const List<ProjectFileAnalysis> projectFileAnalyses = [];
+/// The project-file checks that exist, in the order of the checks: the
+/// configuration knows the five checks, and the command runs those that
+/// exist here.
+const List<ProjectFileAnalysis> projectFileAnalyses = [SecretInShippedFile()];
 
 /// A run of the project-file checks on the project: each check that is on,
 /// over the files it asks the facts of the run for, each read once.
@@ -206,6 +207,7 @@ final class _Checks {
           howToFix: finding.howToFix,
           fingerprint: fingerprints[index],
           security: check.security,
+          ofTheWholeFile: finding.ofTheWholeFile,
         ),
     ];
   }

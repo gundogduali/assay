@@ -14,14 +14,15 @@ import 'package:yaml/yaml.dart';
 /// checks share, read once for a run.
 ///
 /// An entry that ends with `/` names a directory, and declares the files
-/// lying directly in it; any other entry names a file. An entry written as
-/// a map is read by its `path`. The file of the same name in a resolution
-/// directory beside a base file, such as `2.0x/logo.png` beside
-/// `logo.png`, is a variant of that base and not an asset of its own; a
-/// variant whose base file is not declared, or does not exist, is recorded
-/// as a variant without its base. An entry of another package's asset,
-/// `packages/<package>/…`, declares nothing of this package, and an entry
-/// that names nothing on disk declares nothing.
+/// lying directly in it but those whose name starts with a dot, which
+/// Flutter's tool bundles as well and no asset check judges; any other
+/// entry names a file. An entry written as a map is read by its `path`.
+/// The file of the same name in a resolution directory beside a base file,
+/// such as `2.0x/logo.png` beside `logo.png`, is a variant of that base and
+/// not an asset of its own; a variant whose base file is not declared, or
+/// does not exist, is recorded as a variant without its base. An entry of
+/// another package's asset, `packages/<package>/…`, declares nothing of
+/// this package, and an entry that names nothing on disk declares nothing.
 ///
 /// The fonts under `flutter: fonts:` are no assets here.
 @immutable
@@ -34,9 +35,11 @@ final class AssetInventory {
     required Set<String> namedInPubspec,
     this.whyTypeIsNotKnown,
     Map<String, List<String>> resolutionFiles = const {},
+    Iterable<String> directories = const [],
   }) : assets = List.unmodifiable(assets),
        namedInPubspec = Set.unmodifiable(namedInPubspec),
-       resolutionFiles = Map.unmodifiable(resolutionFiles);
+       resolutionFiles = Map.unmodifiable(resolutionFiles),
+       directories = List.unmodifiable(directories);
 
   /// Reads the inventory of the package at the root of [project], whose
   /// files are read through [provider], the file system on disk unless
@@ -61,6 +64,7 @@ final class AssetInventory {
       assets: reading.assets(),
       namedInPubspec: {..._namedOutsideAssets(document)},
       resolutionFiles: reading.resolutionFiles(),
+      directories: reading.directories,
     );
   }
 
@@ -92,6 +96,12 @@ final class AssetInventory {
   /// they are variants of a declared asset or not. A directory without a
   /// resolution directory holds none.
   final Map<String, List<String>> resolutionFiles;
+
+  /// The directories that the entries ending with `/` declare, each by its
+  /// path relative to the package root with no `/` at its end, in the
+  /// order of the entries: those that name a directory inside the package,
+  /// whether it exists or not.
+  final List<String> directories;
 
   static YamlNode? _yamlOf(String text) {
     try {
@@ -168,9 +178,11 @@ final class _Reading {
   /// files that are not variants, and the bases of the variants.
   final Set<String> _bases = {};
 
+  /// The declared directories, in the order of their entries.
+  final List<String> directories = [];
+
   /// Reads [entries], the entries of the list as they are written.
   void readEntries(List<String> entries) {
-    final directories = <String>[];
     for (final written in entries) {
       final path = _pathOf(written);
       if (path == null) continue;

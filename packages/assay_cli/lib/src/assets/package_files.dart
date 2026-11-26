@@ -37,10 +37,12 @@ final class PackageFiles {
 
   /// The files directly in the directory at [directory], in the order of
   /// their paths. A file whose name starts with a dot, such as `.gitkeep`
-  /// or `.DS_Store`, is not among them.
-  List<String> filesIn(String directory) => [
+  /// or `.DS_Store`, is among them only [withDotFiles]: Flutter's tool
+  /// bundles such a file of a declared directory, but no asset check judges
+  /// one.
+  List<String> filesIn(String directory, {bool withDotFiles = false}) => [
     for (final child in _childrenOf(directory))
-      if (child is File && !child.shortName.startsWith('.'))
+      if (child is File && (withDotFiles || !child.shortName.startsWith('.')))
         _join(directory, child.shortName),
   ]..sort();
 

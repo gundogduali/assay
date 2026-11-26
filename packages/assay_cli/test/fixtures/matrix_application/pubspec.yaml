@@ -4,7 +4,8 @@ description: >-
   that uses Flutter, through its stand-in package, and is not published. It
   has one violation of each rule of assay, three of them rules that have a
   fix, a result of each cross-file check (of duplicated_code one in each of
-  two cards that copy one another) and one of each asset check, and it
+  two cards that copy one another), one of each asset check and one of
+  each project-file check, and it
   localizes with easy_localization, sends a request with http, encrypts
   with encrypt, hashes with crypto, routes with go_router, keeps preferences
   with shared_preferences and shows pages with webview_flutter. It reaches
@@ -44,5 +45,6 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/config/
     - assets/images/
     - assets/translations/

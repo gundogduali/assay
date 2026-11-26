@@ -56,7 +56,7 @@ void main() {
         run.out,
         matches(
           RegExp(
-            r'\nok PASS  0 blocking \* \d+ advisory \* \d+ of \d+ files\n'
+            r'\nok PASS  0 blocking \* \d+ advisory \* \d+ of \d+ files?\n'
             r'The project-file checks read (no file|\d+ files?) and took '
             r'\d+\.\d s\.\n$',
           ),
@@ -79,6 +79,39 @@ void main() {
           'are: ',
         ),
       );
+    });
+
+    test('runs a check it names, and shows a result of a whole file with no '
+        'place', () async {
+      final shipping = await temporaryProject({
+        ..._project,
+        'assets/release.jks': 'key store',
+        'assets/.env': 'API_SECRET=Q7vX2mLp9sKd4RtZwB\n',
+      });
+
+      final run = await _run([
+        'project-files',
+        'secret_in_shipped_file',
+      ], shipping);
+
+      expect(run.exitCode, 0, reason: run.err);
+      expect(
+        run.out,
+        contains(
+          '\n  ! 1:12  secret_in_shipped_file\n'
+          "          This is a secret bound to 'API_SECRET' in a file the app "
+          'ships:\n',
+        ),
+      );
+      expect(
+        run.out,
+        contains(
+          '\n  ! secret_in_shipped_file\n'
+          '    This is a key store, shipped as an asset: whoever has the app '
+          'has the keys\n',
+        ),
+      );
+      expect(run.out, contains('  secret_in_shipped_file  [x2 advisory]\n'));
     });
 
     test('is listed among the commands of the program', () async {

@@ -34,9 +34,13 @@ String storedPassword(String password) =>
 /// Writes to the log that the shop signed in with [token].
 void signedIn(String token) => debugPrint('Signed in with $token');
 
+/// The configuration of the shop's service, which the application ships.
+const serviceConfiguration = 'assets/config/service.json';
+
 /// The checks of security and the bridges to the web, for the application
 /// to name.
 List<Object> get securityCode => [
+  serviceConfiguration,
   shopPassword,
   proxied,
   offers,

@@ -73,6 +73,8 @@ export 'src/project/project.dart';
 export 'src/project_files/project_file_analysis.dart';
 export 'src/project_files/project_file_checks.dart';
 export 'src/project_files/project_file_facts.dart';
+export 'src/project_files/secret_in_shipped_file.dart';
+export 'src/project_files/shipped_files.dart';
 export 'src/reporters/console_reporter.dart';
 export 'src/reporters/console_style.dart';
 export 'src/reporters/github_reporter.dart';

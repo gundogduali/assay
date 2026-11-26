@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io' as io;
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:analyzer/file_system/file_system.dart';
@@ -35,6 +37,9 @@ final class ProjectFileFacts {
   /// path.
   final Map<String, String> _whyNotChecked = {};
 
+  /// The paths of the files of which only the start was read.
+  final Set<String> _started = {};
+
   /// The bytes of the file at [path], read when first asked for, or `null`
   /// when there is no file at [path] or it cannot be read.
   Uint8List? bytesOf(String path) =>
@@ -53,12 +58,27 @@ final class ProjectFileFacts {
     }
   });
 
+  /// The first [length] bytes of the file at [path], or all of them for a
+  /// shorter file, read without the rest of a longer file; `null` when
+  /// there is no file at [path] or it cannot be read. A file read whole
+  /// before is not read again.
+  Uint8List? startOf(String path, int length) {
+    if (_bytes.containsKey(path)) {
+      final bytes = bytesOf(path);
+      return bytes?.sublist(0, min(length, bytes.length));
+    }
+    final start = _readStart(path, length);
+    if (start != null) _started.add(path);
+    return start;
+  }
+
   /// The paths of the files that were read, in their order: those asked
-  /// for that are there and could be read.
-  List<String> get filesRead => [
+  /// for that are there and could be read, whole or their start.
+  List<String> get filesRead => {
     for (final MapEntry(key: path, value: bytes) in _bytes.entries)
       if (bytes != null) path,
-  ]..sort();
+    ..._started,
+  }.toList()..sort();
 
   /// Says that the checks could not judge the file at [path], for the
   /// reason [why] gives in a sentence of its own, such as that it is not of
@@ -73,6 +93,26 @@ final class ProjectFileFacts {
     for (final path in _whyNotChecked.keys.toList()..sort())
       path: _whyNotChecked[path] ?? '',
   };
+
+  /// The first [length] bytes of the file at [path]. A file system that is
+  /// not the one on disk is read through the whole file.
+  Uint8List? _readStart(String path, int length) {
+    if (_provider is! PhysicalResourceProvider) {
+      final bytes = _read(path);
+      return bytes?.sublist(0, min(length, bytes.length));
+    }
+    try {
+      final file = io.File(project.absolutePath(path)).openSync();
+      try {
+        return file.readSync(length);
+      } finally {
+        file.closeSync();
+      }
+    } on io.FileSystemException {
+      // A file that cannot be read is no file a check can judge.
+      return null;
+    }
+  }
 
   Uint8List? _read(String path) {
     final file = _provider.getFile(project.absolutePath(path));

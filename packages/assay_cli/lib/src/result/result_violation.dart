@@ -65,7 +65,8 @@ final class ResultViolation {
     this.fixAvailable = false,
     this.relatedPlaces = const [],
     this.security,
-  });
+    bool ofTheWholeFile = false,
+  }) : isOfWholeFile = ofTheWholeFile || source == ViolationSource.assets;
 
   /// The most related places a violation holds, which the result schema
   /// allows: a check that finds more names the first of them.
@@ -120,12 +121,13 @@ final class ResultViolation {
   final SecurityClass? security;
 
   /// Whether the violation is of its file as a whole, a file that is not
-  /// Dart source and has no line: a result of an asset check, at an image
-  /// or another declared asset. Its [range] is then the empty one at the
-  /// start of the file, which stands for the file as a whole, and a
-  /// reporter shows no line of it where its format has a place without
-  /// one.
-  bool get isOfWholeFile => source == ViolationSource.assets;
+  /// Dart source and has no meaningful line: a result of an asset check,
+  /// at an image or another declared asset, and a result of a project-file
+  /// check that is made so, such as one of a key store. Its [range] is then
+  /// the empty one at the start of the file, which stands for the file as a
+  /// whole, and a reporter shows no line of it where its format has a
+  /// place without one.
+  final bool isOfWholeFile;
 
   /// The [message] and, on a line below it, the [howToFix] text, where the
   /// violation has one: what a reporter writes of the violation where its

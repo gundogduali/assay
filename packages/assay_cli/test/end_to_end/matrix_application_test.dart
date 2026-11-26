@@ -274,6 +274,11 @@ const _ofEveryAssetCheck = [
   'unused_assets assets/images/unused.png',
 ];
 
+/// The result of each project-file check, in the order of the files.
+const _ofEveryProjectFileCheck = [
+  'secret_in_shipped_file assets/config/service.json:3:19',
+];
+
 /// How many entries the baseline of the fixture has: one for each violation
 /// of a rule, or of the diagnostic of the SDK that the rule leaves its place
 /// to, and one for each cross-file result. The recommended preset reports
@@ -385,7 +390,7 @@ void main() {
       );
       expect(pubspec.keys, isNot(contains('dependency_overrides')));
       expect(pubspec['flutter'], {
-        'assets': ['assets/images/', 'assets/translations/'],
+        'assets': ['assets/config/', 'assets/images/', 'assets/translations/'],
       });
       expect(
         options['include'],
@@ -394,7 +399,8 @@ void main() {
     });
 
     test('holds one violation of each rule of assay, a result of each '
-        'cross-file check and one of each asset check', () {
+        'cross-file check, one of each asset check and one of each '
+        'project-file check', () {
       expect(_rulesOf(_ofEveryRule), {
         for (final rule in ruleRegistry.rules) rule.name,
       });
@@ -404,6 +410,9 @@ void main() {
       });
       expect(_rulesOf(_ofEveryAssetCheck), {
         for (final check in AssetCheck.values) check.key,
+      });
+      expect(_rulesOf(_ofEveryProjectFileCheck), {
+        for (final analysis in projectFileAnalyses) analysis.check.key,
       });
       expect(_ofCoreRules, _ofRulesOf(Preset.core));
       expect(_ofCoreRules, [
@@ -1018,7 +1027,8 @@ void main() {
 
     test('`cross-file` runs the five cross-file checks and reports the '
         'results of each, and exits with 0; `assets` runs the three asset '
-        'checks and reports one result of each, and exits with 0', () async {
+        'checks and `project-files` the project-file checks, each reports '
+        'one result of each, and exits with 0', () async {
       final project = await runs.setUpProject();
 
       final crossFile = await runs.assay(project, [
@@ -1028,6 +1038,11 @@ void main() {
       ]);
       final assets = await runs.assay(project, [
         'assets',
+        '--reporter',
+        'json',
+      ]);
+      final projectFiles = await runs.assay(project, [
+        'project-files',
         '--reporter',
         'json',
       ]);
@@ -1048,6 +1063,15 @@ void main() {
         containsPair('checks', [
           for (final check in AssetCheck.values)
             {'name': check.key, 'status': 'ran'},
+        ]),
+      );
+      expect(projectFiles.exitCode, 0, reason: projectFiles.err);
+      expect(violationsOf(projectFiles), _ofEveryProjectFileCheck);
+      expect(
+        resultOf(projectFiles)['projectFileChecks'],
+        containsPair('checks', [
+          for (final analysis in projectFileAnalyses)
+            {'name': analysis.check.key, 'status': 'ran'},
         ]),
       );
     });
