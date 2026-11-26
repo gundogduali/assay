@@ -135,6 +135,10 @@ classes:
   element_read_from_filter: An element is read from what a filter may have emptied.
   lookup_above_built_widget: A lookup misses the widget built around it.
   image_without_semantics: An image has no semantics.
+  disabled_certificate_check: A connection accepts any certificate.
+  cleartext_transport: A request goes to the internet in clear text.
+  hard_coded_secret: A credential is written into the source.
+  deterministic_encryption: Equal texts give equal ciphertexts.
 rules:
   avoid_dynamic: [untyped_value]
   avoid_non_null_assertion: [forced_non_null]
@@ -267,6 +271,10 @@ rules:
   incomplete_enum_map_lookup: [incomplete_enum_map_lookup]
   subscription_never_cancelled: [dropped_subscription]
   late_field_never_assigned: [unassigned_late_variable]
+  certificate_check_switched_off: [disabled_certificate_check]
+  cleartext_request: [cleartext_transport]
+  hard_coded_credential: [hard_coded_secret]
+  deterministic_encryption: [deterministic_encryption]
   duplicate_local_value: [duplicate_local_value]
   duplicate_enum_constant: [duplicate_enum_constant]
   element_read_from_filter: [element_read_from_filter]

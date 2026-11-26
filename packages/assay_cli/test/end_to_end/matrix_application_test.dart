@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 136 rules of assay, one
+/// The fixture has one violation of each of the 140 rules of assay, one
 /// result of each of the five cross-file checks (two of `duplicated_code`,
 /// one in each of two cards that copy one another) and one of each of the
 /// three asset checks: every rule and check that the program has. The
@@ -152,6 +152,10 @@ const _ofEveryRule = [
   'setstate_after_await lib/search.dart:18:5',
   'avoid_widget_returning_methods lib/search.dart:23:10',
   'no_side_effects_in_build lib/search.dart:27:18',
+  'hard_coded_credential lib/security.dart:7:22',
+  'certificate_check_switched_off lib/security.dart:11:44',
+  'cleartext_request lib/security.dart:15:14',
+  'deterministic_encryption lib/security.dart:19:30',
   'getter_hides_super_field lib/src/members.dart:22:11',
   'top_level_shadows_inherited_member lib/src/members.dart:25:31',
   'private_field_never_assigned lib/src/members.dart:30:8',
@@ -267,7 +271,7 @@ const _ofEveryAssetCheck = [
 /// of a rule, or of the diagnostic of the SDK that the rule leaves its place
 /// to, and one for each cross-file result. The recommended preset reports
 /// no other SDK lint in the fixture.
-const _entriesOfTheFixture = 105;
+const _entriesOfTheFixture = 109;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -510,7 +514,7 @@ void main() {
             '  Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok\n',
           ),
-          contains('Rules  [99 on * 0 off * 37 not in the rule map]\n'),
+          contains('Rules  [103 on * 0 off * 37 not in the rule map]\n'),
           contains(
             '  + max_file_length                              advisory\n'
             '      exclude: ["test/**","integration_test/**",'
@@ -548,7 +552,8 @@ void main() {
     test('in a throwaway repository, as CI judges it, one run of `gate '
         '--scope project` writes the SARIF, GitHub and GitLab reports to '
         'files, with the new violation as failing and the known ones as '
-        'known, prints how much the baseline grew since the previous '
+        'known and the security class of each rule of security in the '
+        'SARIF, prints how much the baseline grew since the previous '
         'commit, and fails', () async {
       final project = await runs.setUpProject(inRepository: true);
       final repository =
@@ -595,6 +600,52 @@ void main() {
       );
       final sarif = jsonDecode(project.read('reports/assay.sarif'));
       expect(sarifMismatches(sarif), isEmpty);
+      expect(
+        {
+          if (sarif case {
+            'runs': [
+              {'tool': {'driver': {'rules': final List<Object?> rules}}},
+            ],
+          })
+            for (final rule in rules)
+              if (rule case {
+                'id': final String id,
+                'properties': {
+                  'tags': final List<Object?> tags,
+                  'security-severity': final String severity,
+                },
+              })
+                id: [...tags, severity],
+        },
+        {
+          'hard_coded_credential': [
+            'security',
+            'external/cwe/cwe-798',
+            'external/cwe/cwe-321',
+            'external/owasp-mobile-2024/m1',
+            '7.8',
+          ],
+          'certificate_check_switched_off': [
+            'security',
+            'external/cwe/cwe-295',
+            'external/owasp-mobile-2024/m5',
+            '8.1',
+          ],
+          'cleartext_request': [
+            'security',
+            'external/cwe/cwe-319',
+            'external/owasp-mobile-2024/m5',
+            '7.4',
+          ],
+          'deterministic_encryption': [
+            'security',
+            'external/cwe/cwe-327',
+            'external/cwe/cwe-1204',
+            'external/owasp-mobile-2024/m10',
+            '7.0',
+          ],
+        },
+      );
       final results = [
         if (sarif case {'runs': [{'results': final List<Object?> results}]})
           for (final result in results)
@@ -655,7 +706,7 @@ void main() {
         measured.out,
         allOf(
           startsWith(
-            'assay metrics * recommended (development variant) * 29 files\n',
+            'assay metrics * recommended (development variant) * 30 files\n',
           ),
           contains('  ! 16  lib/limits.dart:30:6  isEarly\n'),
           contains('  ! 64  lib/long_function.dart:2:8  song\n'),

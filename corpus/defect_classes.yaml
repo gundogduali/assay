@@ -410,6 +410,19 @@ classes:
   image_without_semantics: >-
     An image says neither what it shows nor that it is decoration, so a
     screen reader announces it with nothing more.
+  disabled_certificate_check: >-
+    A connection accepts a certificate that the check of TLS refused, any
+    certificate at all, so whoever intercepts it can read and change it.
+  cleartext_transport: >-
+    A request or a page goes to a host on the internet over plain HTTP or a
+    web socket without TLS, so whoever is on the network can read and change
+    it.
+  hard_coded_secret: >-
+    A password, a token, an API key that is no public one, or the material
+    of a key is written into the source, so whoever has the app has it.
+  deterministic_encryption: >-
+    An encryption gives equal ciphertexts for equal texts: the mode ECB, or
+    an initialization vector that is the same for every message.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -545,6 +558,10 @@ rules:
   incomplete_enum_map_lookup: [incomplete_enum_map_lookup]
   subscription_never_cancelled: [dropped_subscription]
   late_field_never_assigned: [unassigned_late_variable]
+  certificate_check_switched_off: [disabled_certificate_check]
+  cleartext_request: [cleartext_transport]
+  hard_coded_credential: [hard_coded_secret]
+  deterministic_encryption: [deterministic_encryption]
   duplicate_local_value: [duplicate_local_value]
   duplicate_enum_constant: [duplicate_enum_constant]
   element_read_from_filter: [element_read_from_filter]

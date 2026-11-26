@@ -35,6 +35,10 @@ plugins:
       incomplete_enum_map_lookup: true
       subscription_never_cancelled: true
       late_field_never_assigned: true
+      certificate_check_switched_off: true
+      cleartext_request: true
+      hard_coded_credential: true
+      deterministic_encryption: true
       avoid_late: true
       no_commented_out_code: true
       avoid_unused_parameters: true

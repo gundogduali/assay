@@ -26,7 +26,7 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay fix * recommended (development variant) * 99 rules * 4 files
+assay fix * recommended (development variant) * 103 rules * 4 files
 
 lib/names.dart                           [3 to fix]
   + 3:3   no_commented_out_code: Delete the commented-out code
@@ -62,7 +62,7 @@ Dry run  Would fix 4 violations in 2 files. Nothing was written.
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay fix * recommended (development variant) * 99 rules * 4 files
+assay fix * recommended (development variant) * 103 rules * 4 files
 
 lib/names.dart                           [3 fixed]
   + 3:3   no_commented_out_code: Delete the commented-out code
@@ -125,7 +125,7 @@ int total(List<int> prices) {
 
       expect(again.exitCode, 0);
       expect(again.out, '''
-assay fix * recommended (development variant) * 99 rules * 4 files
+assay fix * recommended (development variant) * 103 rules * 4 files
 
 Done  Nothing was fixed.
 ''');

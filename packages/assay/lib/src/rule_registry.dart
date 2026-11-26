@@ -18,7 +18,9 @@ import 'package:assay/src/rules/cast_to_extension_type.dart';
 import 'package:assay/src/rules/cast_to_own_type.dart';
 import 'package:assay/src/rules/catch_all_case_on_closed_type.dart';
 import 'package:assay/src/rules/catch_only_rethrows.dart';
+import 'package:assay/src/rules/certificate_check_switched_off.dart';
 import 'package:assay/src/rules/chained_assignment.dart';
+import 'package:assay/src/rules/cleartext_request.dart';
 import 'package:assay/src/rules/collection_identity_comparison.dart';
 import 'package:assay/src/rules/compare_to_for_equality.dart';
 import 'package:assay/src/rules/complete_error_without_stack_trace.dart';
@@ -29,6 +31,7 @@ import 'package:assay/src/rules/contains_on_map_keys.dart';
 import 'package:assay/src/rules/continue_at_loop_end.dart';
 import 'package:assay/src/rules/copy_with_misses_field.dart';
 import 'package:assay/src/rules/default_to_string.dart';
+import 'package:assay/src/rules/deterministic_encryption.dart';
 import 'package:assay/src/rules/dispose_owned_resources.dart';
 import 'package:assay/src/rules/doubled_slash_in_uri.dart';
 import 'package:assay/src/rules/duplicate_cascade_assignment.dart';
@@ -54,6 +57,7 @@ import 'package:assay/src/rules/gap_boxes_instead_of_spacing.dart';
 import 'package:assay/src/rules/gesture_detector_without_handler.dart';
 import 'package:assay/src/rules/getter_hides_super_field.dart';
 import 'package:assay/src/rules/getter_renames_representation.dart';
+import 'package:assay/src/rules/hard_coded_credential.dart';
 import 'package:assay/src/rules/identical_operands.dart';
 import 'package:assay/src/rules/image_without_semantics.dart';
 import 'package:assay/src/rules/impossible_type_test_rule.dart';
@@ -173,6 +177,10 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   IncompleteEnumMapLookup(),
   SubscriptionNeverCancelled(),
   LateFieldNeverAssigned(),
+  CertificateCheckSwitchedOff(),
+  CleartextRequest(),
+  HardCodedCredential(),
+  DeterministicEncryption(),
   AvoidLate(),
   NoCommentedOutCode(),
   AvoidUnusedParameters(),

@@ -12,6 +12,7 @@ import 'loops.dart';
 import 'render.dart';
 import 'screens.dart';
 import 'search.dart';
+import 'security.dart';
 import 'types.dart';
 import 'values.dart';
 import 'widgets.dart';
@@ -55,7 +56,7 @@ class App extends StatelessWidget {
       Text('${[seedText, cartText, pay, greetingOf, flattened].length}'),
       Text('${[recount, Point.new, Shelf<int>.new].length}'),
       Text('${[Badge.new, Follower.new, label, rows, Dot.new].length}'),
-      Text('${controlFlow.length}'),
+      Text('${controlFlow.length} ${securityCode.length}'),
       const Search(),
       const Deep(),
     ],

@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 136 rules of assay, each with its tier, the kind of '
+    test('lists the 140 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -131,6 +131,30 @@ void main() {
           ),
           (
             'late_field_never_assigned',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'certificate_check_switched_off',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'cleartext_request',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'hard_coded_credential',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'deterministic_encryption',
             Tier.blocking,
             RuleScope.dart,
             Preset.recommended,
@@ -771,15 +795,15 @@ void main() {
       );
     });
 
-    test('holds 113 rules for any Dart code and 23 for code that uses '
-        'Flutter, 31 of them blocking and 105 advisory', () {
+    test('holds 117 rules for any Dart code and 23 for code that uses '
+        'Flutter, 35 of them blocking and 105 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(136));
-      expect(count((rule) => rule.scope == RuleScope.dart), 113);
+      expect(ruleRegistry.rules, hasLength(140));
+      expect(count((rule) => rule.scope == RuleScope.dart), 117);
       expect(count((rule) => rule.scope == RuleScope.flutter), 23);
-      expect(count((rule) => rule.tier == Tier.blocking), 31);
+      expect(count((rule) => rule.tier == Tier.blocking), 35);
       expect(count((rule) => rule.tier == Tier.advisory), 105);
     });
 
@@ -869,11 +893,38 @@ void main() {
       );
     });
 
-    test('has no rule of security yet: no rule carries a security '
-        'class', () {
-      expect({
-        for (final rule in ruleRegistry.rules) rule.name: ?rule.security,
-      }, isEmpty);
+    test('has four rules of security, each with its security class: the '
+        'definite flaws of a switched-off check of certificates, a request '
+        'in clear text, a credential written into the source and an '
+        'encryption that gives equal ciphertexts', () {
+      expect(
+        {for (final rule in ruleRegistry.rules) rule.name: ?rule.security},
+        {
+          'certificate_check_switched_off': const SecurityClass(
+            [295],
+            MobileRisk.m5,
+            8.1,
+          ),
+          'cleartext_request': const SecurityClass([319], MobileRisk.m5, 7.4),
+          'hard_coded_credential': const SecurityClass(
+            [798, 321],
+            MobileRisk.m1,
+            7.8,
+          ),
+          'deterministic_encryption': const SecurityClass(
+            [327, 1204],
+            MobileRisk.m10,
+            7,
+          ),
+        },
+      );
+    });
+
+    test('keeps every rule of security out of core', () {
+      for (final rule in ruleRegistry.rules) {
+        if (rule.security == null) continue;
+        expect(rule.lowestPreset, isNot(Preset.core), reason: rule.name);
+      }
     });
 
     test('names no diagnostic of the SDK that two rules leave their places '
