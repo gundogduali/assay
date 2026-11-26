@@ -1,12 +1,11 @@
 import 'package:args/args.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/change_since_options.dart';
-import 'package:assay_cli/src/commands/exit_codes.dart';
+import 'package:assay_cli/src/commands/snapshot_option.dart';
 import 'package:assay_cli/src/coverage/lcov_report.dart';
 import 'package:assay_cli/src/gate/gate.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/project/project.dart';
-import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 
@@ -52,6 +51,12 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// a change whatever the change holds. Without the flag, as at the turn
 /// end of an agent, a condition on duplication is never judged and fails
 /// nothing.
+///
+/// With `--snapshot <file or directory>` the judgement of the whole
+/// project is recorded as a snapshot there once the reports are written:
+/// the verdict, the violations by tier and by rule, the suppressions, the
+/// baseline, and the line coverage and the duplicated code where they were
+/// judged. A snapshot that cannot be written ends the command with 3.
 final class GateCommand extends AssayCommand {
   /// Creates the command.
   GateCommand(super.environment) {
@@ -89,6 +94,7 @@ final class GateCommand extends AssayCommand {
             'Judge the gate conditions under assay.gate.duplication by the '
             'duplicated code that the cross-file check duplicated_code finds.',
       );
+    SnapshotOption.addTo(argParser);
   }
 
   static const _coverageOption = 'coverage';
@@ -124,6 +130,14 @@ final class GateCommand extends AssayCommand {
     }
     final targets = reportTargets;
     final changed = arguments.option(_scopeOption) == ResultScope.changed.key;
+    if (changed && SnapshotOption.of(arguments) != null) {
+      usageException(
+        '`$name --$_scopeOption ${ResultScope.changed.key}` takes no '
+        '`--${SnapshotOption.name}`: a snapshot records the whole project. '
+        'Run `$programName $name --${SnapshotOption.name} <file or '
+        'directory>` to judge the whole project and record it.',
+      );
+    }
 
     return _inProject((project, gate) async {
       final since = ChangeSinceOptions.of(
@@ -179,14 +193,18 @@ final class GateCommand extends AssayCommand {
     }
   }
 
-  /// Writes the result of [run] with each of [targets] and returns the exit
-  /// code of the command: the answer of the gate to a person and to CI.
-  /// Below a console report on standard output it says what a person is
-  /// told of the run besides, and where the full report is.
+  /// Writes the result of [run] with each of [targets], and its snapshot
+  /// where one is asked for, and returns the exit code of the command: the
+  /// answer of the gate to a person and to CI. Below a console report on
+  /// standard output it says what a person is told of the run besides, and
+  /// where the full report is.
   int _answer(GateRun run, List<ReportTarget> targets, Project project) {
     run.warnings.forEach(environment.err.writeln);
     final result = run.outcome.result;
     final exitCode = writeReports(result, targets, project);
+    final snapshotFailure = SnapshotOption.of(
+      argResults,
+    )?.write(result, project, environment);
     final toStandardOutput = targets.any(
       (target) => target.file == null && target.reporter == defaultReporter,
     );
@@ -201,13 +219,10 @@ final class GateCommand extends AssayCommand {
             .forEach(environment.out.writeln);
       }
     }
-    final failures = [?run.baselineFailure, ?run.reportFailure];
-    if (failures.isEmpty) return exitCode;
-    failures.forEach(environment.err.writeln);
-    // A report file that could not be written has shown the verdict.
-    if (exitCode != ExitCodes.couldNotRun) {
-      environment.err.writeln(const ConsoleReporter().verdict(result));
-    }
-    return ExitCodes.couldNotRun;
+    return endedWith(
+      [?run.baselineFailure, ?run.reportFailure, ?snapshotFailure],
+      result,
+      exitCode,
+    );
   }
 }

@@ -43,6 +43,7 @@ final class InputParts {
     this.conditions = const [],
     this.coverage,
     this.duplication,
+    this.rulesOn = const ['avoid_dynamic'],
   });
 
   /// What the gate judges.
@@ -83,12 +84,15 @@ final class InputParts {
   final GateCoverage? coverage;
   final GateDuplication? duplication;
 
+  /// The names of the rules that are on, under the core preset.
+  final List<String> rulesOn;
+
   /// The input of a gate decision with these parts, and nothing else.
   GateInput get input => GateInput(
     scope: scope,
     analysis: ResultParts(
       preset: 'core',
-      rulesOn: const ['avoid_dynamic'],
+      rulesOn: rulesOn,
       configurationErrors: analysisConfigurationErrors,
       files: files,
       compileErrors: compileErrors,

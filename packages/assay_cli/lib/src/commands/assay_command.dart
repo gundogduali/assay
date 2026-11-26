@@ -266,4 +266,20 @@ abstract class AssayCommand extends Command<int> {
     environment.err.writeln(const ConsoleReporter().verdict(result));
     return ExitCodes.couldNotRun;
   }
+
+  /// The exit code of a command that wrote the reports of [result] and
+  /// was given [exitCode] by [writeReports], and that then met [failures],
+  /// each a line to tell the person, such as a snapshot that could not be
+  /// written: [exitCode] where there is none, and else the one of a
+  /// program that could not run, with the failures on standard error and
+  /// the verdict after them, unless a report file that could not be
+  /// written has shown it.
+  int endedWith(List<String> failures, AssayResult result, int exitCode) {
+    if (failures.isEmpty) return exitCode;
+    failures.forEach(environment.err.writeln);
+    if (exitCode != ExitCodes.couldNotRun) {
+      environment.err.writeln(const ConsoleReporter().verdict(result));
+    }
+    return ExitCodes.couldNotRun;
+  }
 }

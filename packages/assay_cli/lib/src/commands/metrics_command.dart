@@ -1,4 +1,5 @@
 import 'package:assay_cli/src/commands/assay_command.dart';
+import 'package:assay_cli/src/commands/snapshot_option.dart';
 import 'package:assay_cli/src/coverage/lcov_report.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/engine/opened_file.dart';
@@ -22,6 +23,12 @@ import 'package:assay_cli/src/result/result.dart';
 /// the coverage. Only a configuration error, under which nothing is
 /// measured, or a usage error ends it with another code, and a report file
 /// that cannot be written.
+///
+/// With `--snapshot <file or directory>` the metric report of the whole
+/// project is recorded as a snapshot there once the reports are written:
+/// the code lines, the aggregates of each metric, and the line coverage
+/// and the duplicated code where the report holds them. A snapshot that
+/// cannot be written ends the command with 3.
 final class MetricsCommand extends AssayCommand {
   /// Creates the command.
   MetricsCommand(super.environment) {
@@ -35,6 +42,7 @@ final class MetricsCommand extends AssayCommand {
           'adds the line coverage of the files under lib/. assay runs no '
           'test.',
     );
+    SnapshotOption.addTo(argParser);
   }
 
   static const _coverageOption = 'coverage';
@@ -59,6 +67,14 @@ final class MetricsCommand extends AssayCommand {
         for (final path in argResults?.rest ?? const <String>[])
           pathAskedFor(project, path, usageError: usageException),
       ];
+      final snapshot = SnapshotOption.of(argResults);
+      if (snapshot != null && paths.isNotEmpty) {
+        usageException(
+          '`$name` takes no paths with `--${SnapshotOption.name}`: a '
+          'snapshot records the whole project. Leave the paths out to '
+          'measure the whole project and record it.',
+        );
+      }
       final AssayResult result;
       try {
         result = await MetricCollection(Engine(rules: environment.rules))
@@ -71,7 +87,12 @@ final class MetricsCommand extends AssayCommand {
       } on CoverageReportException catch (exception) {
         usageException(exception.message);
       }
-      return writeReports(result, targets, project);
+      final exitCode = writeReports(result, targets, project);
+      return endedWith(
+        [?snapshot?.write(result, project, environment)],
+        result,
+        exitCode,
+      );
     } finally {
       await project.dispose();
     }

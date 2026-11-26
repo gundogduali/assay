@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/mark/mark_file.dart';
 import 'package:assay_cli/src/reporters/json_reporter.dart';
+import 'package:assay_cli/src/snapshot/snapshot.dart';
 import 'package:assay_cli/src/version.dart';
 
 /// `version`: the version of assay's command-line program, and with
@@ -10,8 +11,9 @@ import 'package:assay_cli/src/version.dart';
 /// that calls the program to find out whether it can talk to it.
 ///
 /// The JSON form is one object: the version of the program, the result
-/// schemas its JSON reporter writes, and the formats of a mark file it
-/// reads, each by its name and version. It always exits with 0.
+/// schemas its JSON reporter writes, the formats of a mark file it reads,
+/// and the versions of the snapshot record that `--snapshot` writes, each
+/// by its name and version. It always exits with 0.
 final class VersionCommand extends AssayCommand {
   /// Creates the command.
   VersionCommand(super.environment) {
@@ -19,8 +21,8 @@ final class VersionCommand extends AssayCommand {
       _jsonFlag,
       negatable: false,
       help:
-          'Write the version, the result schemas and the formats of a mark '
-          'file as one JSON object.',
+          'Write the version, the result schemas, the formats of a mark '
+          'file and the snapshot records as one JSON object.',
     );
   }
 
@@ -40,6 +42,7 @@ final class VersionCommand extends AssayCommand {
     'version': assayVersion,
     'resultSchemas': [JsonReporter.schema],
     'markSchemas': ['${MarkFile.format}/${MarkFile.schema}'],
+    'snapshotSchemas': [Snapshot.schema],
   };
 
   @override

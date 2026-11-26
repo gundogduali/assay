@@ -110,17 +110,17 @@ option and the directory `packages/assay_cli` of the checkout.
 | Command | What it does |
 |---|---|
 | `check [paths…]` | Judges the project, or the given paths, with assay's rules. `--no-baseline` shows every violation. |
-| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files; the cross-file and the project-file checks beside them, advisory; `--coverage <lcov file>` judges the gate conditions on coverage, `--duplication` those on duplicated code. |
+| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files; the cross-file and the project-file checks beside them, advisory; `--coverage <lcov file>` judges the gate conditions on coverage, `--duplication` those on duplicated code; `--snapshot <file or directory>` records the judgement of the whole project as one line of JSON. |
 | `mark --out <file>` | Writes the state of the project now to a file, for a later `gate --since`; `--cross-file` keeps the results of the cross-file and project-file checks that stand. |
 | `init` | Adopts a preset (`--preset`). |
 | `baseline status`, `baseline update` | Show and maintain the record of the violations a project already had; `baseline update --add` records every violation that is not in it. |
 | `config` | Prints the configuration in effect; `--verbose` says where each value came from. |
-| `metrics [paths…]` | The metric report, with the code lines of each file and the duplicated code under `lib/`; `--coverage <lcov file>` adds the line coverage that a test run wrote. |
+| `metrics [paths…]` | The metric report, with the code lines of each file and the duplicated code under `lib/`; `--coverage <lcov file>` adds the line coverage that a test run wrote; `--snapshot <file or directory>` records the aggregates of the whole project as one line of JSON. |
 | `fix [paths…]` | Applies every available fix; `--dry-run` prints the edits. |
 | `cross-file [checks…]` | The checks across files (`unused_code`, `unused_files`, `unused_l10n`, `unnecessary_nullable`, `duplicated_code`): advisory, it exits with 0 whatever it finds. |
 | `assets [checks…]` | The checks of the declared assets: advisory, it exits with 0 whatever it finds. |
 | `project-files [checks…]` | The checks of security in the files an app ships or is built with, which are no Dart source: the pubspec and the declared assets, the Android manifest and the `Info.plist` (`secret_in_shipped_file`, `cleartext_traffic_allowed`, `debuggable_app`, `app_backup_allowed`, `exported_component_without_permission`): advisory, it exits with 0 whatever it finds. |
-| `version` | The version of the program; `--json` names it with the result schemas and the mark formats it writes. |
+| `version` | The version of the program; `--json` names it with the result schemas, the mark formats and the snapshot records it writes. |
 
 `check`, `gate`, `metrics`, `cross-file`, `assets` and `project-files`
 take `--reporter <name>[:<file>]`, repeatable: `console` by default, and

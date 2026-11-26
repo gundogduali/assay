@@ -335,8 +335,9 @@ void main() {
   });
 
   group('version --json', () {
-    test('gives the version of the program, the result schemas it writes '
-        'and the formats of a mark file it reads', () async {
+    test('gives the version of the program, the result schemas it writes, '
+        'the formats of a mark file it reads and the snapshot records it '
+        'writes', () async {
       final root = await temporaryProject(const {});
 
       final run = await runProgram(root, ['version', '--json']);
@@ -347,6 +348,7 @@ void main() {
         'version': assayVersion,
         'resultSchemas': [JsonReporter.schema],
         'markSchemas': ['${MarkFile.format}/${MarkFile.schema}'],
+        'snapshotSchemas': ['assay.snapshot/1'],
       });
       expect(JsonReporter.schema, 'assay.result/3');
       expect(plain.out, 'assay $assayVersion\n');

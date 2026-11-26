@@ -26,6 +26,21 @@ Map<String, Object?> readResultSchema() =>
         )
         as Map<String, Object?>;
 
+/// The description of version 1 of the snapshot record that `assay_cli`
+/// ships.
+Map<String, Object?> readSnapshotSchema() =>
+    jsonDecode(
+          File(
+            p.join(
+              packageRoot(),
+              'lib',
+              'schema',
+              'assay_snapshot_1.schema.json',
+            ),
+          ).readAsStringSync(),
+        )
+        as Map<String, Object?>;
+
 /// Every way in which [document] does not match [schema], each as one line
 /// that starts with the place in the document. Empty when it matches.
 ///

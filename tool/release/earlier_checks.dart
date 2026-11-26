@@ -63,6 +63,12 @@ const List<HeldByTests> earlierTests = [
     file: 'test/reporters/result_schema_test.dart',
     words: '',
   ),
+  (
+    name: 'the snapshot record matches its schema version',
+    package: 'packages/assay_cli',
+    file: 'test/snapshot/snapshot_schema_test.dart',
+    words: '',
+  ),
 ];
 
 /// The earlier check that the names of assay's rules are none of the
