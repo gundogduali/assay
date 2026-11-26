@@ -1,6 +1,7 @@
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/trend/trend.dart';
 import 'package:assay_cli/src/trend/trend_console.dart';
+import 'package:assay_cli/src/trend/trend_html.dart';
 
 /// One form of a trend: trend in, text out.
 ///
@@ -16,7 +17,9 @@ abstract interface class TrendReporter {
 /// `trend` takes. A reporter of a trend is added here.
 ///
 /// A reporter is built for where its report goes: the style is the one of
-/// that place, which only a reporter that writes for a person uses.
+/// that place, which only the console form uses. The page in HTML is one
+/// document, as the metric page is, so standard output takes one at most.
 final Map<String, TrendReporter Function(ConsoleStyle style)> trendReporters = {
   'console': TrendConsole.new,
+  'html': (style) => const TrendHtml(),
 };

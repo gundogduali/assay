@@ -8,8 +8,15 @@
 /// text, so that its colour is never the only sign of it.
 library;
 
-/// The rules of the style sheet.
-const htmlStyle = r'''
+/// The rules of the style sheet: the colours and fonts of [htmlColourTokens]
+/// and the rules that use them.
+const htmlStyle = '$htmlColourTokens$_rules';
+
+/// The colours and the fonts of assay's pages, as custom properties of the
+/// root, in a light scheme and in a dark one that follows the setting of
+/// the reader's system. The trend page takes them as well, so that the two
+/// pages look alike.
+const htmlColourTokens = '''
 :root {
   color-scheme: light dark;
   --bg: #f6f6f3;
@@ -45,6 +52,10 @@ const htmlStyle = r'''
     --quiet-text: #c6cbd1;
   }
 }
+''';
+
+/// The rules of the metric report that use [htmlColourTokens].
+const _rules = r'''
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {

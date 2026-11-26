@@ -164,7 +164,7 @@ void main() {
 
     test('refers to no outside address, and lets only its own style and '
         'script apply, by their hashes', () {
-      expect(_outsideAddresses(page), isEmpty);
+      expect(outsideAddresses(page), isEmpty);
       final style = _contentOf(page, '<style>', '</style>');
       final script = _contentOf(page, '<script>', '</script>');
 
@@ -184,7 +184,7 @@ void main() {
       expect(markupProblems(page), isEmpty);
       expect(page, isNot(contains('<b onclick')));
       expect(page, isNot(contains('<img')));
-      expect(_outsideAddresses(page), isEmpty);
+      expect(outsideAddresses(page), isEmpty);
       expect(textsOf(rowsOf(page, 'functions'))[0]?.first, name);
       expect(textsOf(rowsOf(page, 'functions'))[0]?.last, '$path:2');
       expect(textsOf(rowsOf(page, 'classes'))[0]?.first, name);
@@ -520,21 +520,6 @@ String _between(String page, String start, String end) {
   final from = page.indexOf(start);
   return page.substring(from, page.indexOf(end, from) + end.length);
 }
-
-/// Every place in [page] that names an address outside it: a scheme of an
-/// address, an attribute that loads or links to something other than an
-/// anchor of the page, a style that loads a file.
-List<String> _outsideAddresses(String page) => [
-  for (final pattern in [
-    RegExp(r'\b(?:https?|ftp|file|wss?):\/\/', caseSensitive: false),
-    RegExp(r'\b(?:data|javascript|blob):\S', caseSensitive: false),
-    RegExp(r'\b(?:src|href|action|srcset|poster|xlink:href)\s*=\s*"(?!#)'),
-    RegExp(r'url\s*\(', caseSensitive: false),
-    RegExp('@import', caseSensitive: false),
-    RegExp(r'//[a-z0-9-]+\.[a-z]', caseSensitive: false),
-  ])
-    ...pattern.allMatches(page).map((match) => match[0] ?? ''),
-];
 
 String _hashOf(String text) =>
     'sha256-${base64.encode(sha256.convert(utf8.encode(text)).bytes)}';

@@ -126,11 +126,12 @@ option and the directory `packages/assay_cli` of the checkout.
 `check`, `gate`, `metrics`, `cross-file`, `assets` and `project-files`
 take `--reporter <name>[:<file>]`, repeatable: `console` by default, and
 `json`, `sarif`, `gitlab`, `github`, `markdown`, or for `metrics` `json`
-and `html`; `trend` takes `console`. `check` and `gate` exit with 0 when
-they pass, 1 when they fail, 2 on a configuration or usage error and 3
-when assay could not run; `trend` exits with 0 when it read a snapshot,
-2 when it found none or refused a file. The `--help` of each command
-lists every option it has.
+and `html`; `trend` takes `console` and `html`, a page that needs
+nothing beside itself, with a chart of each series. `check` and `gate`
+exit with 0 when they pass, 1 when they fail, 2 on a configuration or
+usage error and 3 when assay could not run; `trend` exits with 0 when it
+read a snapshot, 2 when it found none or refused a file. The `--help` of
+each command lists every option it has.
 
 ## The gate of a change
 

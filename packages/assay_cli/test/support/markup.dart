@@ -1,8 +1,9 @@
-/// A check of our own that a page is well-formed markup, and a reading of
-/// the tables of the HTML metric report, for its tests.
+/// A check of our own that a page is well-formed markup, a reading of the
+/// tables of the HTML metric report and of the trend page, and the places a
+/// page names an address outside it, for their tests.
 ///
 /// The workspace depends on no HTML parser. The check reads a page as the
-/// HTML reporter writes it: every element that is not void is closed, in
+/// HTML reporters write it: every element that is not void is closed, in
 /// the order it was opened; every attribute value is in double quotes; a
 /// `<` in text starts a tag and a `&` a character reference; and a script
 /// or a style holds no text that would end it early.
@@ -148,3 +149,18 @@ String elementText(String page, String id) {
 /// The data of the page, as its script reads it.
 Map<String, Object?> dataOf(String page) =>
     jsonObject(jsonDecode(elementText(page, 'assay-data')));
+
+/// Every place in [page] that names an address outside it: a scheme of an
+/// address, an attribute that loads or links to something other than an
+/// anchor of the page, a style that loads a file.
+List<String> outsideAddresses(String page) => [
+  for (final pattern in [
+    RegExp(r'\b(?:https?|ftp|file|wss?):\/\/', caseSensitive: false),
+    RegExp(r'\b(?:data|javascript|blob):\S', caseSensitive: false),
+    RegExp(r'\b(?:src|href|action|srcset|poster|xlink:href)\s*=\s*"(?!#)'),
+    RegExp(r'url\s*\(', caseSensitive: false),
+    RegExp('@import', caseSensitive: false),
+    RegExp(r'//[a-z0-9-]+\.[a-z]', caseSensitive: false),
+  ])
+    ...pattern.allMatches(page).map((match) => match[0] ?? ''),
+];

@@ -223,7 +223,51 @@ void main() {
       expect(inDirectory.out, contains('1 snapshot\n  1 file skipped\n'));
     }, testOn: '!windows');
 
-    test('takes the reporter console alone, and says so in its help', () async {
+    test('writes the page in HTML to a file beside the console form on '
+        'standard output, and to standard output alone', () async {
+      final root = temporaryDirectory();
+      _put(root, 'gate.json', _one(gateRecord('1a1a1a1', 1)));
+      _put(
+        root,
+        'more.jsonl',
+        linesOf([
+          gateRecord('2b2b2b2', 2, {
+            'baseline': {'size': 60},
+          }),
+          metricsRecord('2b2b2b2', 2),
+        ]),
+      );
+
+      final run = await runProgram(root, [
+        'trend',
+        'gate.json',
+        'more.jsonl',
+        '--reporter',
+        'console',
+        '--reporter',
+        'html:build/trend.html',
+      ]);
+      final alone = await runProgram(root, [
+        'trend',
+        'gate.json',
+        '--reporter',
+        'html',
+      ]);
+
+      expect(run.exitCode, 0, reason: run.err);
+      expect(run.out, startsWith('assay trend * gift_list on main'));
+      final page = File(p.join(root, 'build', 'trend.html')).readAsStringSync();
+      expect(page, startsWith('<!DOCTYPE html>\n'));
+      expect(page, contains('<title>assay trend: gift_list</title>'));
+      expect(page, contains('The baseline grew by 8 entries: 52 → 60.'));
+      expect(page, isNot(contains('<script')));
+      expect(alone.exitCode, 0, reason: alone.err);
+      expect(alone.out, startsWith('<!DOCTYPE html>\n'));
+      expect(alone.out, contains('One point: nothing to compare.'));
+    });
+
+    test('takes the reporters console and html, and says so in its '
+        'help', () async {
       final root = temporaryDirectory();
       _put(root, 'gate.json', _one(gateRecord('1a1a1a1', 1)));
 
@@ -233,6 +277,14 @@ void main() {
         '--reporter',
         'json',
       ]);
+      final twice = await runProgram(root, [
+        'trend',
+        'gate.json',
+        '--reporter',
+        'html',
+        '--reporter',
+        'html',
+      ]);
       final help = await runProgram(root, ['trend', '--help']);
 
       expect(json.exitCode, 2);
@@ -240,12 +292,20 @@ void main() {
         json.err,
         contains(
           '`trend` does not write with the reporter `json`. Its reporters '
-          'are: console.',
+          'are: console, html.',
         ),
       );
+      expect(twice.exitCode, 2);
+      expect(twice.out, isEmpty);
       expect(help.exitCode, 0);
       expect(help.out, contains('assay trend <file or directory…>'));
-      expect(help.out, isNot(contains('Standard output takes one at most')));
+      expect(
+        help.out.replaceAll(RegExp(r'\s+'), ' '),
+        contains(
+          'The reporters are: console, html. Standard output takes one html '
+          'report at most, which is one document.',
+        ),
+      );
     });
   });
 

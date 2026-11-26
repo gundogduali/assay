@@ -13,7 +13,9 @@ import 'package:path/path.dart' as p;
 /// `trend <file or directory…>`: how the snapshots that `gate --snapshot`
 /// and `metrics --snapshot` wrote moved, from the files and the
 /// directories named: one point for each commit, the series of what the
-/// points hold, and the events between them.
+/// points hold, and the events between them. It writes them in the console
+/// form, and with `--reporter html:<file>` as a page that needs nothing
+/// beside itself.
 ///
 /// It needs no project, no configuration and no packages: it reads the
 /// snapshots alone, and judges nothing. It exits with 0 where it read one
