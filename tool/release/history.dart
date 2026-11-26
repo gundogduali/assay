@@ -80,17 +80,34 @@ List<String> historyNamings(
   History history,
   List<RegExp> patterns, {
   required Set<String> current,
+}) {
+  String shown(String text) => blanked(text, patterns);
+  return [
+    for (final (index, pattern) in patterns.indexed)
+      for (final place in _placesOf(
+        history,
+        pattern,
+        current: current,
+        shown: shown,
+      ))
+        '$place holds name ${index + 1}',
+  ];
+}
+
+/// The places of [history] that hold [pattern], the paths in [current]
+/// left out, each as a person reads it, a ref and a path as [shown] gives
+/// them.
+List<String> _placesOf(
+  History history,
+  RegExp pattern, {
+  required Set<String> current,
+  required String Function(String text) shown,
 }) => [
-  for (final (index, pattern) in patterns.indexed) ...[
-    for (final MapEntry(key: place, value: message) in history.messages.entries)
-      if (pattern.hasMatch(message))
-        'the message of $place holds name ${index + 1}',
-    for (final ref in history.refs)
-      if (pattern.hasMatch(ref))
-        'the ref `${blanked(ref, patterns)}` holds name ${index + 1}',
-    for (final path in history.paths)
-      if (!current.contains(path) && pattern.hasMatch(path))
-        'the path `${blanked(path, patterns)}` in the history holds name '
-            '${index + 1}',
-  ],
+  for (final MapEntry(key: place, value: message) in history.messages.entries)
+    if (pattern.hasMatch(message)) 'the message of $place',
+  for (final ref in history.refs)
+    if (pattern.hasMatch(ref)) 'the ref `${shown(ref)}`',
+  for (final path in history.paths)
+    if (!current.contains(path) && pattern.hasMatch(path))
+      'the path `${shown(path)}` in the history',
 ];
