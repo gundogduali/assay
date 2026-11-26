@@ -32,12 +32,28 @@ void main() {
       expect(page, contains('<title>assay metric report: cart_shop</title>'));
     });
 
-    test('writes every function with its four values and its place, the '
+    test('writes every function with its five values and its place, the '
         'worst first', () {
       expect(textsOf(rowsOf(page, 'functions')), {
-        0: ['Cart.total', '▲12 / 10', '30', '2', '1', 'lib/cart.dart:5'],
-        1: ['Cart.add', '2', '3', '0', '△5 / 4suppressed', 'lib/cart.dart:40'],
-        2: ['main', '1', '80no limit here', '0', '0', 'test/cart_test.dart:3'],
+        0: ['Cart.total', '▲12 / 10', '14', '30', '2', '1', 'lib/cart.dart:5'],
+        1: [
+          'Cart.add',
+          '2',
+          '1',
+          '3',
+          '0',
+          '△5 / 4suppressed',
+          'lib/cart.dart:40',
+        ],
+        2: [
+          'main',
+          '1',
+          '0',
+          '80no limit here',
+          '0',
+          '0',
+          'test/cart_test.dart:3',
+        ],
       });
       expect(rowsOf(page, 'functions').keys, [0, 1, 2]);
     });
@@ -60,9 +76,10 @@ void main() {
 
       expect(cells[0]?[1], startsWith('<td class="n over"'));
       expect(cells[0]?[1], contains('&#9650;'));
-      expect(cells[1]?[4], startsWith('<td class="n quiet"'));
-      expect(cells[1]?[4], contains('&#9651;'));
-      expect(cells[0]?[2], '<td class="n">30</td>');
+      expect(cells[1]?[5], startsWith('<td class="n quiet"'));
+      expect(cells[1]?[5], contains('&#9651;'));
+      expect(cells[0]?[2], '<td class="n">14</td>');
+      expect(cells[0]?[3], '<td class="n">30</td>');
     });
 
     test('writes the limit of each metric in the heading of its column and '
@@ -72,7 +89,8 @@ void main() {
         '<table data-table="functions">',
         '</thead>',
       );
-      expect(textOf(functions), contains('Complexitylimit 10'));
+      expect(textOf(functions), contains('Cyclomaticlimit 10'));
+      expect(textOf(functions), contains('Cognitiveno limit'));
       expect(textOf(functions), contains('Parameterslimit 4'));
       final summary = textOf(_between(page, 'class="cards"', '</section>'));
       expect(summary, contains('Methods per classno limit'));
@@ -93,10 +111,12 @@ void main() {
       expect(cards[0], contains('Cart.totallib/cart.dart:5'));
       expect(cards[0], contains('Measured3 functions'));
       expect(cards[0], contains('Over the limit▲1'));
-      expect(cards[3], contains('Over the limit▲1 (△1 suppressed)'));
-      expect(cards[4], contains('Measured1 class'));
-      expect(cards[5], contains('420highest'));
-      expect(cards[5], contains('test/cart_test.dart'));
+      expect(cards[1], contains('Cognitive complexityno limit'));
+      expect(cards[1], contains('14highest'));
+      expect(cards[4], contains('Over the limit▲1 (△1 suppressed)'));
+      expect(cards[5], contains('Measured1 class'));
+      expect(cards[6], contains('420highest'));
+      expect(cards[6], contains('test/cart_test.dart'));
     });
 
     test('lists the files not measured with their compile errors, and how '
@@ -123,14 +143,15 @@ void main() {
         'file',
         'name',
         'cyclomaticComplexity',
+        'cognitiveComplexity',
         'functionLength',
         'nestingDepth',
         'parameterCount',
       ]);
       expect(functions['rows'], [
-        [0, 'Cart.total', 12, 30, 2, 1],
-        [0, 'Cart.add', 2, 3, 0, 5],
-        [1, 'main', 1, 80, 0, 0],
+        [0, 'Cart.total', 12, 14, 30, 2, 1],
+        [0, 'Cart.add', 2, 1, 3, 0, 5],
+        [1, 'main', 1, 0, 80, 0, 0],
       ]);
       expect(jsonObject(data['classes'])['rows'], [
         [0, 'Cart', 'class', 2],
@@ -172,6 +193,7 @@ void main() {
         0,
         name,
         1,
+        0,
         1,
         0,
         0,
@@ -203,6 +225,7 @@ void main() {
         0,
         r'a\x1B[2Jb',
         1,
+        0,
         1,
         0,
         0,
@@ -249,7 +272,7 @@ void main() {
 
       expect(markupProblems(page), isEmpty);
       expect(textsOf(rowsOf(page, 'functions')), {
-        0: ['a', '99', '99', '99', '99', 'lib/a.dart:2'],
+        0: ['a', '99', '99', '99', '99', '99', 'lib/a.dart:2'],
       });
       expect(textsOf(rowsOf(page, 'files')), {
         0: ['lib/a.dart', '900', '800', '1', '0'],
@@ -428,7 +451,7 @@ AssayResult _resultWithNames(String name, String path) => metricResultOf(
         codeLines: 3,
         classes: [classWith(name, 1, 1)],
         functions: [
-          functionWith(name, 2, [1, 1, 0, 0]),
+          functionWith(name, 2, [1, 0, 1, 0, 0]),
         ],
       ),
     ],

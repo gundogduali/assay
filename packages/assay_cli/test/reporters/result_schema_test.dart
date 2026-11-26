@@ -16,7 +16,8 @@ import '../support/violations.dart';
 /// The fields of result schema version 3: those of version 2, with the
 /// way in which a judgement fails by a condition of the gate among the
 /// values of `failedBecause`, the related places of a violation, the code
-/// lines and the duplicated code of the metric report, and the command
+/// lines, the duplicated code and the cognitive complexity of each function
+/// of the metric report, and the command
 /// `project-files` with the source of its results, their count and what
 /// its run says of itself. Version 2 held
 /// those of version 1, as the spec gave them, those added for a caller
@@ -183,6 +184,12 @@ const Map<String, String> _fieldsOfVersion3 = {
       'integer | null >= 0',
   'metrics.files[].functions[].cyclomaticComplexity.overLimit': 'boolean',
   'metrics.files[].functions[].cyclomaticComplexity.suppressed': 'boolean',
+  'metrics.files[].functions[].cognitiveComplexity': 'object',
+  'metrics.files[].functions[].cognitiveComplexity.value': 'integer >= 0',
+  'metrics.files[].functions[].cognitiveComplexity.limit':
+      'integer | null >= 0',
+  'metrics.files[].functions[].cognitiveComplexity.overLimit': 'boolean',
+  'metrics.files[].functions[].cognitiveComplexity.suppressed': 'boolean',
   'metrics.files[].functions[].functionLength': 'object',
   'metrics.files[].functions[].functionLength.value': 'integer >= 0',
   'metrics.files[].functions[].functionLength.limit': 'integer | null >= 0',
@@ -341,8 +348,8 @@ const Map<String, String> _gateFields = {
 
 /// What the result schema says of a field that names a metric.
 const _metric =
-    'cyclomaticComplexity | functionLength | nestingDepth | parameterCount | '
-    'methodsPerClass | fileLength';
+    'cyclomaticComplexity | cognitiveComplexity | functionLength | '
+    'nestingDepth | parameterCount | methodsPerClass | fileLength';
 
 void main() {
   final schema = readResultSchema();

@@ -62,28 +62,32 @@ void main() {
       );
     });
 
-    test('gives a function its cyclomatic complexity, length, nesting depth '
-        'and parameter count', () {
+    test('gives a function its cyclomatic complexity, cognitive complexity, '
+        'length, nesting depth and parameter count', () {
       expect(valuesOf('lib/measured.dart', 'Cart.total'), {
         Metric.cyclomaticComplexity: 3,
+        Metric.cognitiveComplexity: 3,
         Metric.functionLength: 9,
         Metric.nestingDepth: 2,
         Metric.parameterCount: 1,
       });
       expect(valuesOf('lib/measured.dart', 'largest'), {
         Metric.cyclomaticComplexity: 1,
+        Metric.cognitiveComplexity: 0,
         Metric.functionLength: 4,
         Metric.nestingDepth: 0,
         Metric.parameterCount: 1,
       });
       expect(valuesOf('lib/measured.dart', 'pick in largest'), {
         Metric.cyclomaticComplexity: 2,
+        Metric.cognitiveComplexity: 1,
         Metric.functionLength: 1,
         Metric.nestingDepth: 0,
         Metric.parameterCount: 2,
       });
       expect(valuesOf('lib/measured.dart', 'Priced.price'), {
         Metric.cyclomaticComplexity: 1,
+        Metric.cognitiveComplexity: 0,
         Metric.functionLength: 0,
         Metric.nestingDepth: 0,
         Metric.parameterCount: 0,
@@ -116,12 +120,13 @@ void main() {
       expect(_file(report, 'test/long_test.dart').codeLines, 46);
     });
 
-    test('carries the limits of the configuration, none for methods per '
-        'class, with the exclude of each limit rule', () {
+    test('carries the limits of the configuration, none for a metric that '
+        'no rule limits, with the exclude of each limit rule', () {
       expect(
         {for (final limit in report.limits) limit.metric: limit.max.max},
         {
           Metric.cyclomaticComplexity: 10,
+          Metric.cognitiveComplexity: null,
           Metric.functionLength: 40,
           Metric.nestingDepth: 3,
           Metric.parameterCount: 4,
@@ -333,9 +338,9 @@ void main() {
     );
   });
 
-  group('the six metrics', () {
-    test('are limited each by a rule of the registry that has a limit, but '
-        'methods per class, which no rule limits', () {
+  group('the seven metrics', () {
+    test('name as their limit rule only rules of the registry that have a '
+        'limit, and none for methods per class', () {
       final limited = {
         for (final metric in Metric.values) metric: metric.limitRule,
       };

@@ -89,6 +89,10 @@ final class FileMeasurement {
           Metric.cyclomaticComplexity,
           cyclomaticComplexityOf(function),
         ),
+        Metric.cognitiveComplexity: value(
+          Metric.cognitiveComplexity,
+          cognitiveComplexityOf(function),
+        ),
         Metric.functionLength: value(
           Metric.functionLength,
           functionLengthOf(function, lineInfo),

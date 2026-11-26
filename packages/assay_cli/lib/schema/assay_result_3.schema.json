@@ -698,11 +698,11 @@
                 "enum": ["function", "class", "file"]
               },
               "rule": {
-                "description": "The rule that limits the metric, or null for methods per class, which no rule limits.",
+                "description": "The rule that limits the metric, or null for a metric that no rule limits, such as methods per class.",
                 "type": ["string", "null"]
               },
               "max": {
-                "description": "The limit: the largest value that is not over it. Null when there is none: for methods per class, and for a limit rule that is not on or has no number.",
+                "description": "The limit: the largest value that is not over it. Null when there is none: for a metric that no rule limits, such as methods per class, and for a limit rule that is not on or has no number.",
                 "type": ["integer", "null"],
                 "minimum": 0
               },
@@ -802,6 +802,7 @@
                     "line",
                     "column",
                     "cyclomaticComplexity",
+                    "cognitiveComplexity",
                     "functionLength",
                     "nestingDepth",
                     "parameterCount"
@@ -811,6 +812,7 @@
                     "line": {"type": "integer", "minimum": 1},
                     "column": {"type": "integer", "minimum": 1},
                     "cyclomaticComplexity": {"$ref": "#/$defs/metricValue"},
+                    "cognitiveComplexity": {"$ref": "#/$defs/metricValue"},
                     "functionLength": {"$ref": "#/$defs/metricValue"},
                     "nestingDepth": {"$ref": "#/$defs/metricValue"},
                     "parameterCount": {"$ref": "#/$defs/metricValue"}
@@ -1033,7 +1035,7 @@
     },
     "metric": {
       "description": "A metric, by its key.",
-      "enum": ["cyclomaticComplexity", "functionLength", "nestingDepth", "parameterCount", "methodsPerClass", "fileLength"]
+      "enum": ["cyclomaticComplexity", "cognitiveComplexity", "functionLength", "nestingDepth", "parameterCount", "methodsPerClass", "fileLength"]
     },
     "metricValue": {
       "description": "One value of a metric, with the limit in effect where it was measured.",

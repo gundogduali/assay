@@ -24,6 +24,7 @@ export 'src/configuration/path_globs.dart';
 export 'src/configuration/preset_content.dart';
 export 'src/configuration/project_file_check.dart';
 export 'src/metrics/class_syntax.dart';
+export 'src/metrics/cognitive_complexity.dart';
 export 'src/metrics/cyclomatic_complexity.dart';
 export 'src/metrics/file_length.dart';
 export 'src/metrics/function_length.dart';

@@ -14,9 +14,11 @@ import 'package:assay_cli/src/duplication/reported_duplication.dart';
 import 'violations.dart';
 
 /// The limits of the strict preset: a function length and a file length
-/// limit that are not in effect in the test directory.
+/// limit that are not in effect in the test directory, and none for
+/// cognitive complexity and methods per class.
 final strictLimits = [
   const MetricLimit(Metric.cyclomaticComplexity, max: Limit(10)),
+  const MetricLimit(Metric.cognitiveComplexity),
   const MetricLimit(
     Metric.functionLength,
     max: Limit(40),
@@ -38,8 +40,9 @@ MeasuredValue measured(int value, {int? max, bool suppressed = false}) =>
     );
 
 /// The function [name], named at [line] and column 3, with its cyclomatic
-/// complexity, length, nesting depth and parameter count in [values], under
-/// the strict limits; [noLength] says that its length has no limit.
+/// complexity, cognitive complexity, length, nesting depth and parameter
+/// count in [values], under the strict limits; [noLength] says that its
+/// length has no limit.
 MeasuredDeclaration functionWith(
   String name,
   int line,
@@ -51,9 +54,10 @@ MeasuredDeclaration functionWith(
   column: 3,
   values: {
     Metric.cyclomaticComplexity: measured(values[0], max: 10),
-    Metric.functionLength: measured(values[1], max: noLength ? null : 40),
-    Metric.nestingDepth: measured(values[2], max: 3),
-    Metric.parameterCount: measured(values[3], max: 4),
+    Metric.cognitiveComplexity: measured(values[1]),
+    Metric.functionLength: measured(values[2], max: noLength ? null : 40),
+    Metric.nestingDepth: measured(values[3], max: 3),
+    Metric.parameterCount: measured(values[4], max: 4),
   },
 );
 
@@ -89,13 +93,14 @@ AssayResult metricReportResult({
         codeLines: 100,
         classes: [classWith('Cart', 3, 2)],
         functions: [
-          functionWith('Cart.total', 5, [12, 30, 2, 1]),
+          functionWith('Cart.total', 5, [12, 14, 30, 2, 1]),
           MeasuredDeclaration(
             name: 'Cart.add',
             line: 40,
             column: 3,
             values: {
               Metric.cyclomaticComplexity: measured(2, max: 10),
+              Metric.cognitiveComplexity: measured(1),
               Metric.functionLength: measured(3, max: 40),
               Metric.nestingDepth: measured(0, max: 3),
               Metric.parameterCount: measured(5, max: 4, suppressed: true),
@@ -110,7 +115,7 @@ AssayResult metricReportResult({
         limitsExcluded: const [Metric.functionLength, Metric.fileLength],
         classes: const [],
         functions: [
-          functionWith('main', 3, [1, 80, 0, 0], noLength: true),
+          functionWith('main', 3, [1, 0, 80, 0, 0], noLength: true),
         ],
       ),
     ],

@@ -34,6 +34,13 @@ void main() {
           'exclude': <String>[],
         },
         {
+          'metric': 'cognitiveComplexity',
+          'unit': 'function',
+          'rule': null,
+          'max': null,
+          'exclude': <String>[],
+        },
+        {
           'metric': 'functionLength',
           'unit': 'function',
           'rule': 'max_function_length',
@@ -75,8 +82,21 @@ void main() {
         'is', () {
       final summaries = jsonList(metrics['summaries']);
 
-      expect(summaries, hasLength(6));
-      expect(summaries[3], {
+      expect(summaries, hasLength(7));
+      expect(summaries[1], {
+        'metric': 'cognitiveComplexity',
+        'measured': 3,
+        'highest': {
+          'file': 'lib/cart.dart',
+          'name': 'Cart.total',
+          'line': 5,
+          'column': 3,
+          'value': 14,
+        },
+        'overLimit': 0,
+        'suppressed': 0,
+      });
+      expect(summaries[4], {
         'metric': 'parameterCount',
         'measured': 3,
         'highest': {
@@ -89,7 +109,7 @@ void main() {
         'overLimit': 1,
         'suppressed': 1,
       });
-      expect(jsonObject(jsonObject(summaries[5])['highest'])['name'], isNull);
+      expect(jsonObject(jsonObject(summaries[6])['highest'])['name'], isNull);
     });
 
     test('writes every value by file, class and function, each with the '
@@ -130,6 +150,12 @@ void main() {
           'value': 12,
           'limit': 10,
           'overLimit': true,
+          'suppressed': false,
+        },
+        'cognitiveComplexity': {
+          'value': 14,
+          'limit': null,
+          'overLimit': false,
           'suppressed': false,
         },
         'functionLength': {

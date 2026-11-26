@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:assay_cli/assay_cli.dart';
+import 'package:assay_cli/src/reporters/console_metric_items.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -9,6 +10,7 @@ import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/json_schema.dart';
 import '../support/json_values.dart';
+import '../support/markup.dart';
 import '../support/temporary_project.dart';
 
 void main() {
@@ -40,6 +42,7 @@ void main() {
         contains('''
 Metric                 limit  measured  highest  over limit
 cyclomatic complexity     10        15       11           1
+cognitive complexity    none        15       10           -
 function length           40        15       46           1
 nesting depth              3        15        4           1
 parameter count            4        15        5  2 (1 suppressed)
@@ -125,6 +128,36 @@ Function length                          [limit 40 * 1 over * 15 functions]
       expect(page, contains('class="n over"'));
       expect(page, contains('class="n quiet"'));
       expect(page, contains('id="not-measured"'));
+    });
+
+    test('gives every function its cognitive complexity, the same in the '
+        'JSON, HTML and console forms', () async {
+      final reports = await Directory.systemTemp.createTemp('assay_metrics_');
+      addTearDown(() => reports.delete(recursive: true));
+      final json = p.join(reports.path, 'metrics.json');
+      final html = p.join(reports.path, 'metrics.html');
+
+      final run = await _metrics(
+        'metrics_project',
+        arguments: [
+          ...['--reporter', 'json:$json', '--reporter', 'html:$html'],
+          ...['--reporter', 'console'],
+        ],
+      );
+
+      final inJson = _cognitiveInJson(File(json).readAsStringSync());
+      expect(run.exitCode, 0);
+      expect(inJson, hasLength(15));
+      expect(inJson['lib/over_limits.dart deeplyNested'], 10);
+      expect(inJson['lib/over_limits.dart nameOf'], 1);
+      expect(inJson['lib/measured.dart Cart.total'], 3);
+      expect(inJson['lib/measured.dart pick in largest'], 1);
+      expect(_cognitiveInHtml(File(html).readAsStringSync()), inJson);
+      final inConsole = _cognitiveInConsole(run.out);
+      expect(inConsole, hasLength(MetricItems.shownAtLeast));
+      for (final MapEntry(:key, :value) in inConsole.entries) {
+        expect(inJson[key], value, reason: key);
+      }
     });
 
     test('is the one command that writes the HTML report: check and gate '
@@ -254,6 +287,41 @@ Function length                          [limit 40 * 1 over * 15 functions]
 }
 
 typedef _Run = ({int exitCode, String out, String err});
+
+/// The cognitive complexity of each function of the JSON report [text], by
+/// its file and its name.
+Map<String, int> _cognitiveInJson(String text) => {
+  for (final file in jsonObjects(
+    jsonObject(jsonObject(jsonDecode(text))['metrics'])['files'],
+  ))
+    for (final function in jsonObjects(file['functions']))
+      '${file['path']} ${function['name']}': jsonInt(
+        jsonObject(function['cognitiveComplexity'])['value'],
+      ),
+};
+
+/// The cognitive complexity of each function of the HTML report [page], by
+/// its file and its name, as the data of the page holds it.
+Map<String, int> _cognitiveInHtml(String page) {
+  final data = dataOf(page);
+  final paths = jsonList(data['paths']);
+  final functions = jsonObject(data['functions']);
+  final column = jsonList(functions['columns']).indexOf('cognitiveComplexity');
+  return {
+    for (final row in jsonList(functions['rows']).map(jsonList))
+      '${paths[jsonInt(row[0])]} ${row[1]}': jsonInt(row[column]),
+  };
+}
+
+/// The cognitive complexity of each function that the console report [text]
+/// lists in the block of the metric, by its file and its name.
+Map<String, int> _cognitiveInConsole(String text) => {
+  for (final row in RegExp(
+    r'^  [ !] +(\d+)  (\S+):\d+:\d+  (.+)$',
+    multiLine: true,
+  ).allMatches(text.split('\n\nCognitive complexity ')[1].split('\n\n')[0]))
+    '${row[2]} ${row[3]}': int.parse(row[1] ?? ''),
+};
 
 /// Runs `metrics` with [arguments] in the fixture project named [fixture].
 Future<_Run> _metrics(String fixture, {List<String> arguments = const []}) =>

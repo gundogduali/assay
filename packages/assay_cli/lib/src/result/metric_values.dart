@@ -25,12 +25,12 @@ enum MetricUnit {
   String counted(int count) => count == 1 ? '1 $noun' : '$count $plural';
 }
 
-/// One of the six metrics, with what it is measured for and the rule that
+/// One of the seven metrics, with what it is measured for and the rule that
 /// limits it.
 ///
 /// A metric over its limit is a violation of the rule that limits it, and
-/// the values are those of the shared functions that rule uses. Methods per
-/// class has no limit rule and is reported only.
+/// the values are those of the shared functions that rule uses. A metric
+/// that no rule limits, such as methods per class, is reported only.
 enum Metric {
   /// The cyclomatic complexity of a function.
   cyclomaticComplexity(
@@ -38,6 +38,9 @@ enum Metric {
     MetricUnit.function,
     limitRule: 'max_cyclomatic_complexity',
   ),
+
+  /// The cognitive complexity of a function: how hard its flow is to follow.
+  cognitiveComplexity('cognitive complexity', MetricUnit.function),
 
   /// The lines of code of the body of a function.
   functionLength(

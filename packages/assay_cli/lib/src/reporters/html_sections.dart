@@ -219,6 +219,14 @@ const Map<Metric, String> _counted = {
       'if, a loop, a case, a catch clause, a conditional expression, and '
       'each <code>&amp;&amp;</code>, <code>||</code> and <code>??</code>. '
       'A function declared inside it counts its own.',
+  Metric.cognitiveComplexity:
+      'Per function: 0, and more for each break in its flow, the deeper it '
+      'stands the more: an if, a conditional expression, a switch, a loop '
+      'and a catch clause add 1 and the level they stand at; an else if, an '
+      'else, a jump to a label and each run of <code>&amp;&amp;</code> or '
+      'of <code>||</code> add 1. Shorthand such as <code>??</code> and '
+      '<code>?.</code>, try, finally and assert add nothing. A function '
+      'declared inside it counts its own.',
   Metric.functionLength:
       'Per function: the lines of its body that carry code. Blank lines and '
       'lines that hold only a comment are not counted.',

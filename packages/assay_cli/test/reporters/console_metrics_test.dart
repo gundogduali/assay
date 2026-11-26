@@ -23,6 +23,7 @@ lib/broken.dart                          [not measured * 1 compile error]
 
 Metric                 limit  measured  highest  over limit
 cyclomatic complexity     10         3       12           1
+cognitive complexity    none         3       14           -
 function length           40         3       80           0
 nesting depth              3         3        2           0
 parameter count            4         3        5  1 (1 suppressed)
@@ -33,6 +34,11 @@ Cyclomatic complexity                    [limit 10 * 1 over * 3 functions]
   ! 12  lib/cart.dart:5:3  Cart.total
      2  lib/cart.dart:40:3  Cart.add
      1  test/cart_test.dart:3:3  main
+
+Cognitive complexity                     [no limit * 3 functions]
+    14  lib/cart.dart:5:3  Cart.total
+     1  lib/cart.dart:40:3  Cart.add
+     0  test/cart_test.dart:3:3  main
 
 Function length                          [limit 40 * 0 over * 3 functions]
   No limit in test/**
@@ -293,7 +299,7 @@ Duplication                              [32.0% * 1 file]
                 codeLines: 3,
                 classes: const [],
                 functions: [
-                  functionWith('f', 1, [1, 1, 0, 0]),
+                  functionWith('f', 1, [1, 0, 1, 0, 0]),
                 ],
               ),
             ],

@@ -259,7 +259,8 @@ List<_Entry> _worstFirst(List<_Entry> entries) {
 }
 
 const Map<Metric, String> _shortHeadings = {
-  Metric.cyclomaticComplexity: 'Complexity',
+  Metric.cyclomaticComplexity: 'Cyclomatic',
+  Metric.cognitiveComplexity: 'Cognitive',
   Metric.functionLength: 'Length',
   Metric.nestingDepth: 'Nesting',
   Metric.parameterCount: 'Parameters',

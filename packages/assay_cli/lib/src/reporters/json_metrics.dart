@@ -11,8 +11,8 @@ import 'package:assay_cli/src/result/metric_values.dart';
 /// where the check `duplicated_code` is on, see [duplicationJson].
 ///
 /// A metric is named by its key, the name of the field that holds its
-/// value: `cyclomaticComplexity`, `functionLength`, `nestingDepth`,
-/// `parameterCount`, `methodsPerClass` and `fileLength`.
+/// value: `cyclomaticComplexity`, `cognitiveComplexity`, `functionLength`,
+/// `nestingDepth`, `parameterCount`, `methodsPerClass` and `fileLength`.
 Map<String, Object?> metricsJson(MetricReport report) => {
   'limits': [
     for (final limit in report.limits)
