@@ -5,6 +5,7 @@
 /// handed.
 library;
 
+import 'package:assay_agent/src/assay_program/assay_location.dart';
 import 'package:assay_agent/src/message/gate_message.dart';
 import 'package:assay_agent/src/paths.dart';
 import 'package:assay_agent/src/printable.dart';
@@ -137,23 +138,28 @@ String afterEditFailuresNotice(int failures) =>
 
 /// The notice of a gate that could not run at turn end because the
 /// program assay could not be started, for [reason]: a notice that could
-/// not run, which says what to do and that it is said once in a session.
-String assayMissingNotice(String reason) => couldNotRunNotice(
-  reason,
-  next:
-      'install assay, or set the command that runs it in the settings of '
-      'the agent plugin. This is said once in a session; the agent is not '
-      'held while assay is missing.',
-);
+/// not run, which says what to do, with the place of [setting] as where
+/// the command that runs assay is set, and that it is said once in a
+/// session.
+String assayMissingNotice(String reason, {required AssaySetting setting}) =>
+    couldNotRunNotice(
+      reason,
+      next:
+          'install assay, or set the command that runs it in '
+          '${setting.place}. This is said once in a session; the agent is '
+          'not held while assay is missing.',
+    );
 
 /// The notice of a gate that could not run at turn end because the
 /// program assay does not write the result schema the plugin reads, for
-/// [reason]: a notice that could not run, which says what to do and that
-/// it is said once in a session.
-String assayUnusableNotice(String reason) => couldNotRunNotice(
-  reason,
-  next:
-      'install a version of assay that writes it, or set the command that '
-      'runs one in the settings of the agent plugin. This is said once in a '
-      'session; the agent is not held while assay cannot be used.',
-);
+/// [reason]: a notice that could not run, which says what to do, with the
+/// place of [setting] as where the command that runs assay is set, and
+/// that it is said once in a session.
+String assayUnusableNotice(String reason, {required AssaySetting setting}) =>
+    couldNotRunNotice(
+      reason,
+      next:
+          'install a version of assay that writes it, or set the command '
+          'that runs one in ${setting.place}. This is said once in a '
+          'session; the agent is not held while assay cannot be used.',
+    );

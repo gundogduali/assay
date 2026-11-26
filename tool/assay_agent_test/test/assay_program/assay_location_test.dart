@@ -5,12 +5,26 @@ import 'package:test/test.dart';
 
 import '../support/files.dart';
 
-/// Finds assay where [programs] are the paths at which there is a program.
+/// The setting of Claude Code, which names the program assay.
+final AssaySetting _claudeCode = const ClaudeCodeAdapter().assaySetting;
+
+/// The setting of another agent, which names the program assay in a
+/// variable of its own.
+const _other = AssaySetting(
+  variable: 'OTHER_AGENT_ASSAY_COMMAND',
+  named: 'the variable `OTHER_AGENT_ASSAY_COMMAND`',
+  place: 'the variable `OTHER_AGENT_ASSAY_COMMAND`',
+);
+
+/// Finds assay by [setting], Claude Code's unless given, where [programs]
+/// are the paths at which there is a program.
 AssayLocation _find(
   Map<String, String> environment, {
   Set<String> programs = const {},
   bool windows = false,
+  AssaySetting? setting,
 }) => findAssay(
+  setting ?? _claudeCode,
   environment: environment,
   windows: windows,
   isProgram: programs.contains,
@@ -28,7 +42,7 @@ void main() {
         'into its words, before PATH and the pub cache', () {
       final location = _find(
         {
-          assayCommandVariable: "dart '/my tools/assay.dill'",
+          _claudeCode.variable: "dart '/my tools/assay.dill'",
           'PATH': '/usr/bin',
           'HOME': '/home/someone',
         },
@@ -91,9 +105,9 @@ void main() {
       final directory = temporaryDirectory();
       final program = File(joinPath([directory, 'assay']))
         ..writeAsStringSync('#!/bin/sh\n');
-      final notFound = findAssay(environment: {'PATH': directory});
+      final notFound = findAssay(_claudeCode, environment: {'PATH': directory});
       Process.runSync('chmod', ['+x', program.path]);
-      final found = findAssay(environment: {'PATH': directory});
+      final found = findAssay(_claudeCode, environment: {'PATH': directory});
 
       expect(notFound, isA<AssayNotFound>());
       expect(_commandOf(found), [program.path]);
@@ -122,7 +136,7 @@ void main() {
     test('where the setting cannot be read as a command line, and the '
         'reason names the setting', () {
       final location = _find(
-        {assayCommandVariable: "dart '/x", 'PATH': '/usr/bin'},
+        {_claudeCode.variable: "dart '/x", 'PATH': '/usr/bin'},
         programs: {'/usr/bin/assay'},
       );
 
@@ -138,11 +152,87 @@ void main() {
 
     test('a setting of white space alone is no setting', () {
       final location = _find(
-        {assayCommandVariable: '  ', 'PATH': '/usr/bin'},
+        {_claudeCode.variable: '  ', 'PATH': '/usr/bin'},
         programs: {'/usr/bin/assay'},
       );
 
       expect(_commandOf(location), ['/usr/bin/assay']);
+    });
+  });
+
+  group("the reasons name Claude Code's setting as they always did", () {
+    test('where assay is nowhere', () {
+      expect(
+        _find({'PATH': '/usr/bin'}),
+        isA<AssayNotFound>().having(
+          (it) => it.reason,
+          'reason',
+          'The program assay is not on PATH and not in the directory of the '
+              'programs of the pub cache, and the setting `assay_command` of '
+              'the agent plugin is not set.',
+        ),
+      );
+    });
+
+    test('where the setting cannot be read', () {
+      expect(
+        _find({_claudeCode.variable: "dart '/x"}),
+        isA<AssayNotFound>().having(
+          (it) => it.reason,
+          'reason',
+          startsWith(
+            "The setting `assay_command` of the agent plugin, `dart '/x`, "
+            'cannot be read as a command line: ',
+          ),
+        ),
+      );
+    });
+  });
+
+  group("with another agent's setting", () {
+    test('the program assay is found by its variable, before PATH', () {
+      final location = _find(
+        {_other.variable: '/tools/assay', 'PATH': '/usr/bin'},
+        programs: {'/usr/bin/assay'},
+        setting: _other,
+      );
+
+      expect(_commandOf(location), ['/tools/assay']);
+      expect((location as FoundAssay).foundBy, _other.named);
+    });
+
+    test("it is not found by Claude Code's variable, and the reasons name "
+        'the setting as the agent names it', () {
+      final notFound = _find({
+        _claudeCode.variable: '/tools/assay',
+        'PATH': '/usr/bin',
+      }, setting: _other);
+      final unreadable = _find({_other.variable: "dart '/x"}, setting: _other);
+
+      expect(
+        notFound,
+        isA<AssayNotFound>().having(
+          (it) => it.reason,
+          'reason',
+          allOf(
+            endsWith(
+              'and the variable `OTHER_AGENT_ASSAY_COMMAND` is not set.',
+            ),
+            isNot(contains('assay_command')),
+          ),
+        ),
+      );
+      expect(
+        unreadable,
+        isA<AssayNotFound>().having(
+          (it) => it.reason,
+          'reason',
+          startsWith(
+            "The variable `OTHER_AGENT_ASSAY_COMMAND`, `dart '/x`, cannot be "
+            'read as a command line: ',
+          ),
+        ),
+      );
     });
   });
 }

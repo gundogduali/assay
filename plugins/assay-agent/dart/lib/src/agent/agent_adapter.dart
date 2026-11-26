@@ -1,3 +1,4 @@
+import 'package:assay_agent/src/assay_program/assay_location.dart';
 import 'package:assay_agent/src/ledger/file_touch.dart';
 import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 
@@ -6,10 +7,13 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 ///
 /// It translates in both directions and does nothing else: the input of
 /// the agent's hook at session start becomes a [SessionStart], the input
-/// of its hook after an edit becomes a [FileTouch], the input of its
-/// turn-end hook becomes the session whose turn ends, and the answer of
-/// the turn end becomes a [HookAnswer]. It reads no file and judges
-/// nothing, and the rest of the plugin knows nothing of the protocol.
+/// of its hook after an edit becomes the touches of files it tells of,
+/// each a [FileTouch], the input of its turn-end hook becomes the session
+/// whose turn ends, and the answer of the turn end becomes a [HookAnswer].
+/// It also says what the agent hands the hooks besides their inputs: the
+/// setting that names the program assay, and the project root. It reads no
+/// file and judges nothing, and the rest of the plugin knows nothing of
+/// the protocol.
 abstract interface class AgentAdapter {
   /// What [input], the input of the agent's hook at session start, says.
   ///
@@ -22,12 +26,26 @@ abstract interface class AgentAdapter {
   /// Throws a [FormatException] when [input] is not such an input.
   String readTurnEnd(String input);
 
-  /// The touch of a file that [input] tells of, the input of the agent's
-  /// hook after an edit; `null` when the input tells of nothing that
-  /// writes a file.
+  /// The touches of files that [input] tells of, the input of the agent's
+  /// hook after an edit, in the order in which the edit made them, all in
+  /// the session the input names; empty when the input tells of nothing
+  /// that writes a file. One edit of an agent can touch several files, and
+  /// one file more than once.
   ///
   /// Throws a [FormatException] when [input] is not such an input.
-  FileTouch? readFileTouch(String input);
+  List<FileTouch> readFileTouches(String input);
+
+  /// The setting in which the person names the command that runs the
+  /// program assay, as the agent hands it to the hooks.
+  AssaySetting get assaySetting;
+
+  /// The directory of the project whose hooks run, as the agent gives it to
+  /// them: by [environment], the environment variables of the hook, or as
+  /// [current], the directory the hook runs in.
+  String projectRootIn(
+    Map<String, String> environment, {
+    required String current,
+  });
 
   /// The answer to the agent for [answer], the answer of the turn end:
   /// whether the agent may stop, what it is handed, and what the person

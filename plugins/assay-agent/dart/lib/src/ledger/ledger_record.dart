@@ -15,12 +15,13 @@ import 'package:assay_agent/src/session/session_store.dart';
 /// the first call for a session takes its mark, with [means]. Then the
 /// first touch of a file is recorded with its path, the time, and what it
 /// was before: that it did not exist; for a Dart file that existed, the
-/// text it held before an edit, which is recovered from the file and the
-/// two texts of the edit; and for a file that is no Dart source, that
-/// what it held is not kept. Where the earlier text cannot be recovered,
-/// the record says before-state unknown. A later touch of the same file
-/// writes nothing, and neither does the touch of a file outside the
-/// project.
+/// text it held before an edit or a patch, which is recovered from the
+/// file and the texts the edit or each part of the patch replaced; and for
+/// a file that is no Dart source, that what it held is not kept. Where the
+/// earlier text cannot be recovered, as of a file that was overwritten or
+/// removed, the record says before-state unknown. A later touch of the
+/// same file writes nothing, and neither does the touch of a file outside
+/// the project.
 ///
 /// Nothing is analysed: a Dart file is read for its earlier text at most.
 /// The time of the touch is the one [means] gives.
@@ -76,19 +77,36 @@ LedgerBefore _before(FileChange change, String file, {required bool isDart}) {
       return const NoBeforeState();
     case _ when !isDart:
       return const BeforeNotKept();
-    case FileWritten():
-      // A full overwrite does not carry what it wrote over.
+    case FileWritten() || FileRemoved():
+      // A full overwrite does not carry what it wrote over, and a removal
+      // not what it removed.
       return const UnknownBeforeState();
     case TextReplaced():
-      final String now;
-      try {
-        now = utf8.decode(File(file).readAsBytesSync(), allowMalformed: true);
-      } on FileSystemException {
-        return const UnknownBeforeState();
-      }
-      final before = _contentBefore(change, now);
-      return before == null ? const UnknownBeforeState() : BeforeText(before);
+      return _textBefore([change], file);
+    case PatchApplied(:final replacements):
+      return _textBefore(replacements, file);
   }
+}
+
+/// What the Dart file at [file] held before [replacements] were made in
+/// it, in the order of their places in the file: its text, where it can
+/// be recovered from what the file holds now, and else unknown.
+LedgerBefore _textBefore(List<TextReplaced> replacements, String file) {
+  final String now;
+  try {
+    now = utf8.decode(File(file).readAsBytesSync(), allowMalformed: true);
+  } on FileSystemException {
+    return const UnknownBeforeState();
+  }
+  var before = now;
+  // The last is undone first: with the later ones undone, the text is the
+  // one the file held right after a replacement was made.
+  for (final replacement in replacements.reversed) {
+    final undone = _contentBefore(replacement, before);
+    if (undone == null) return const UnknownBeforeState();
+    before = undone;
+  }
+  return BeforeText(before);
 }
 
 /// What a file held before [edit], recovered from [now], what it holds

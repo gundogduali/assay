@@ -26,10 +26,12 @@ String _hookInput(
   ...more,
 });
 
-/// What [value], a touch of a file or what was done to it, says, field by
-/// field: the plugin's forms compare by identity, the tests by content.
+/// What [value], touches of files, a touch or what was done to a file,
+/// says, field by field: the plugin's forms compare by identity, the tests
+/// by content.
 String? _described(Object? value) => switch (value) {
   null => null,
+  List<Object?>() => '[${value.map(_described).join(', ')}]',
   FileTouch(:final session, :final file, :final change) =>
     'FileTouch($session, $file, ${_described(change)})',
   TextReplaced(:final before, :final after) =>
@@ -42,7 +44,7 @@ void main() {
   group("what Claude Code's hook input after a tool ran says of a touch", () {
     test('for an edit: the session, the file, and the text that was '
         'replaced with the text that replaced it', () {
-      final touch = const ClaudeCodeAdapter().readFileTouch(
+      final touches = const ClaudeCodeAdapter().readFileTouches(
         _hookInput('Edit', {
           'file_path': '/work/project/lib/a.dart',
           'old_string': 'int a = 1;',
@@ -52,20 +54,20 @@ void main() {
       );
 
       expect(
-        _described(touch),
-        _described(
+        _described(touches),
+        _described([
           const FileTouch(
             session: 'abc123',
             file: '/work/project/lib/a.dart',
             change: TextReplaced(before: 'int a = 1;', after: 'int a = 2;'),
           ),
-        ),
+        ]),
       );
     });
 
     test('for an edit of every place the text stood in: the two texts '
         'alike, since where a text was put is told from the file', () {
-      final touch = const ClaudeCodeAdapter().readFileTouch(
+      final touches = const ClaudeCodeAdapter().readFileTouches(
         _hookInput('Edit', {
           'file_path': '/work/project/lib/a.dart',
           'old_string': 'a',
@@ -75,13 +77,13 @@ void main() {
       );
 
       expect(
-        _described(touch?.change),
+        _described(touches.single.change),
         _described(const TextReplaced(before: 'a', after: 'b')),
       );
     });
 
     test('for an edit that does not say where it replaced: one place', () {
-      final touch = const ClaudeCodeAdapter().readFileTouch(
+      final touches = const ClaudeCodeAdapter().readFileTouches(
         _hookInput('Edit', {
           'file_path': '/work/project/lib/a.dart',
           'old_string': 'a',
@@ -90,14 +92,14 @@ void main() {
       );
 
       expect(
-        _described(touch?.change),
+        _described(touches.single.change),
         _described(const TextReplaced(before: 'a', after: 'b')),
       );
     });
 
     test('for a write of a new file: that the file did not exist '
         'before', () {
-      final touch = const ClaudeCodeAdapter().readFileTouch(
+      final touches = const ClaudeCodeAdapter().readFileTouches(
         _hookInput(
           'Write',
           {'file_path': '/work/project/lib/new.dart', 'content': 'int n = 1;'},
@@ -109,19 +111,19 @@ void main() {
       );
 
       expect(
-        _described(touch),
-        _described(
+        _described(touches),
+        _described([
           const FileTouch(
             session: 'abc123',
             file: '/work/project/lib/new.dart',
             change: FileWritten(existedBefore: false),
           ),
-        ),
+        ]),
       );
     });
 
     test('for a full overwrite: that the file existed before', () {
-      final touch = const ClaudeCodeAdapter().readFileTouch(
+      final touches = const ClaudeCodeAdapter().readFileTouches(
         _hookInput(
           'Write',
           {'file_path': '/work/project/lib/a.dart', 'content': 'int a = 3;'},
@@ -133,7 +135,7 @@ void main() {
       );
 
       expect(
-        _described(touch?.change),
+        _described(touches.single.change),
         _described(const FileWritten(existedBefore: true)),
       );
     });
@@ -141,7 +143,7 @@ void main() {
     test('for a write that does not say whether it created the file: that '
         'the file existed before, which claims nothing of what it held', () {
       for (final toolResponse in [null, 'written', <String, Object?>{}]) {
-        final touch = const ClaudeCodeAdapter().readFileTouch(
+        final touches = const ClaudeCodeAdapter().readFileTouches(
           _hookInput('Write', {
             'file_path': '/work/project/lib/a.dart',
             'content': 'int a = 3;',
@@ -149,7 +151,7 @@ void main() {
         );
 
         expect(
-          _described(touch?.change),
+          _described(touches.single.change),
           _described(const FileWritten(existedBefore: true)),
           reason: 'the answer of the tool: $toolResponse',
         );
@@ -159,19 +161,19 @@ void main() {
     test('for a write whose input does not name the content: a touch all '
         'the same, since what was written is read from the file and not '
         'from the input', () {
-      final touch = const ClaudeCodeAdapter().readFileTouch(
+      final touches = const ClaudeCodeAdapter().readFileTouches(
         _hookInput('Write', {'file_path': '/work/project/lib/a.dart'}),
       );
 
       expect(
-        _described(touch),
-        _described(
+        _described(touches),
+        _described([
           const FileTouch(
             session: 'abc123',
             file: '/work/project/lib/a.dart',
             change: FileWritten(existedBefore: true),
           ),
-        ),
+        ]),
       );
     });
 
@@ -183,10 +185,10 @@ void main() {
         'mcp__files__write',
       ]) {
         expect(
-          const ClaudeCodeAdapter().readFileTouch(
+          const ClaudeCodeAdapter().readFileTouches(
             _hookInput(tool, {'file_path': '/work/project/lib/a.dart'}),
           ),
-          isNull,
+          isEmpty,
           reason: 'the tool `$tool`',
         );
       }
@@ -234,7 +236,7 @@ void main() {
 
       for (final MapEntry(key: what, value: input) in malformed.entries) {
         expect(
-          () => const ClaudeCodeAdapter().readFileTouch(input),
+          () => const ClaudeCodeAdapter().readFileTouches(input),
           throwsFormatException,
           reason: what,
         );

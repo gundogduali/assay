@@ -65,3 +65,34 @@ final class FileWritten extends FileChange {
   String toString() =>
       'FileWritten(${existedBefore ? 'over a file' : 'a new file'})';
 }
+
+/// The agent applied a patch to a file that existed: it replaced texts in
+/// several places of it at once. With the texts the content before the
+/// patch can be recovered from the file as it is afterwards, by undoing the
+/// replacements from the last to the first, where the text each put in
+/// stands in one place.
+final class PatchApplied extends FileChange {
+  /// Creates the patch that made [replacements], in the order in which
+  /// they stand in the file.
+  PatchApplied(List<TextReplaced> replacements)
+    : replacements = List.unmodifiable(replacements);
+
+  /// The replacements of the patch, each the text that stood in a place of
+  /// the file and the text that stands there now, in the order of their
+  /// places in the file.
+  final List<TextReplaced> replacements;
+
+  @override
+  String toString() => 'PatchApplied(${replacements.length} replacements)';
+}
+
+/// The agent removed a file that existed. What it held is not carried: a
+/// file that is removed holds nothing the gate judges, and assay finds it
+/// removed.
+final class FileRemoved extends FileChange {
+  /// Creates the removal of a file.
+  const FileRemoved();
+
+  @override
+  String toString() => 'FileRemoved()';
+}

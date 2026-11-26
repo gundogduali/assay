@@ -64,13 +64,18 @@ Future<String> _projectWithSession() async {
   return root;
 }
 
-TurnEnd _turnEnd(String root, GateProgram gate, {ProjectMarker? marker}) =>
-    TurnEnd(
-      projectRoot: root,
-      marker: marker ?? FakeMarker(),
-      gate: gate,
-      now: () => _started,
-    );
+TurnEnd _turnEnd(
+  String root,
+  GateProgram gate, {
+  ProjectMarker? marker,
+  AssaySetting? setting,
+}) => TurnEnd(
+  projectRoot: root,
+  marker: marker ?? FakeMarker(),
+  gate: gate,
+  setting: setting ?? const ClaudeCodeAdapter().assaySetting,
+  now: () => _started,
+);
 
 /// Answers the turn end of [_session] and records the answer, as an agent
 /// adapter does once the answer is out.
@@ -540,6 +545,42 @@ void main() {
       expect(first.toPerson, [contains('`assay` could not be started')]);
       expect(second.kind, TurnEndKind.couldNotRun);
       expect(second.toPerson, isEmpty);
+    });
+
+    test('tells the person where the setting of the agent is set, where '
+        'assay could not be started at the turn end or for the mark of a '
+        'session it sees first', () async {
+      const setting = AssaySetting(
+        variable: 'OTHER_AGENT_ASSAY_COMMAND',
+        named: 'the variable `OTHER_AGENT_ASSAY_COMMAND`',
+        place: 'the variable `OTHER_AGENT_ASSAY_COMMAND`',
+      );
+      final notStarted = await _answered(
+        _turnEnd(
+          await _projectWithSession(),
+          FakeGate(const AssayNotStarted('`assay` could not be started')),
+          setting: setting,
+        ),
+      );
+      final notMarked = await _answered(
+        _turnEnd(
+          temporaryDirectory(),
+          FakeGate.finding(_passesWithNews),
+          marker: FakeMarker(
+            failure: const MarkFailure('`assay` gone', assayMissing: true),
+          ),
+          setting: setting,
+        ),
+      );
+
+      for (final answer in [notStarted, notMarked]) {
+        expect(answer.toPerson, [
+          contains(
+            'set the command that runs it in the variable '
+            '`OTHER_AGENT_ASSAY_COMMAND`.',
+          ),
+        ]);
+      }
     });
 
     test('tells the person that assay is missing where no mark could be '

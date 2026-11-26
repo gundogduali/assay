@@ -2,6 +2,7 @@ import 'package:assay_agent/src/agent/agent_adapter.dart';
 import 'package:assay_agent/src/assay_program/assay_location.dart';
 import 'package:assay_agent/src/assay_program/assay_run.dart';
 import 'package:assay_agent/src/assay_program/assay_version.dart';
+import 'package:assay_agent/src/ledger/file_touch.dart';
 import 'package:assay_agent/src/ledger/ledger_record.dart';
 import 'package:assay_agent/src/message/person_notice.dart';
 import 'package:assay_agent/src/session/hook_log.dart';
@@ -45,8 +46,8 @@ final class AssayMeans {
     this.gate = AssayGate.new,
   });
 
-  /// Finds the program.
-  final AssayLocation Function() find;
+  /// Finds the program, with the setting that names it.
+  final AssayLocation Function(AssaySetting setting) find;
 
   /// Says whether the program that a command runs can be used.
   final Future<AssayCheck> Function(List<String> command) check;
@@ -117,25 +118,47 @@ final class AgentHooks {
     return HookOutcome.nothing;
   }
 
-  /// The hook after an edit: it records in the session ledger the touch
-  /// of a file that [input] tells of, once the session is observed. A tool
-  /// that writes no file and a file outside the project are not recorded.
+  /// The hook after an edit: it records in the session ledger each touch
+  /// of a file that [input] tells of, in order, once the session is
+  /// observed. Only the first touch of a file in the session is recorded,
+  /// so a file that one edit touches twice keeps what it was before the
+  /// first. A tool that writes no file and a file outside the project are
+  /// not recorded.
   Future<HookOutcome> afterEdit(String input) async {
     try {
-      final touch = adapter.readFileTouch(input);
-      if (touch == null) return HookOutcome.nothing;
-      if (await _usable(touch.session) case final usable?) {
-        await recordFileTouch(
-          projectRoot: projectRoot,
-          touch: touch,
-          means: _means(usable),
-        );
+      final touches = adapter.readFileTouches(input);
+      if (touches.isEmpty) return HookOutcome.nothing;
+      if (await _usable(touches.first.session) case final usable?) {
+        await _recordEach(touches, _means(usable));
       }
     } on Object catch (error) {
       // Whatever fails here fails the hook alone, never the agent's edit.
       _log(HookLog.afterEdit, error);
     }
     return HookOutcome.nothing;
+  }
+
+  /// Records each of [touches] in order, with [means]. A touch whose
+  /// record fails is logged, and the others are still recorded; but where
+  /// no mark of the session can be taken, none can be recorded, and the
+  /// mark is not tried again for each file.
+  Future<void> _recordEach(
+    List<FileTouch> touches,
+    ObservationMeans means,
+  ) async {
+    for (final touch in touches) {
+      try {
+        await recordFileTouch(
+          projectRoot: projectRoot,
+          touch: touch,
+          means: means,
+        );
+      } on MarkFailure {
+        rethrow;
+      } on Object catch (error) {
+        _log(HookLog.afterEdit, error);
+      }
+    }
   }
 
   /// The hook at turn end: the gate judges the change of the session that
@@ -176,10 +199,11 @@ final class AgentHooks {
       session: session,
       notice: notice,
     );
+    final setting = adapter.assaySetting;
     final List<String> command;
-    switch (assay.find()) {
+    switch (assay.find(setting)) {
       case AssayNotFound(:final reason):
-        return without(assayMissingNotice(reason));
+        return without(assayMissingNotice(reason, setting: setting));
       case FoundAssay(command: final found):
         command = found;
     }
@@ -193,10 +217,15 @@ final class AgentHooks {
         projectRoot: projectRoot,
         marker: assay.marker(command),
         gate: assay.gate(command),
+        setting: setting,
         now: now,
       ).answer(session),
-      UnusableAssay(:final reason) => without(assayUnusableNotice(reason)),
-      AssayNotStartable(:final reason) => without(assayMissingNotice(reason)),
+      UnusableAssay(:final reason) => without(
+        assayUnusableNotice(reason, setting: setting),
+      ),
+      AssayNotStartable(:final reason) => without(
+        assayMissingNotice(reason, setting: setting),
+      ),
     };
   }
 
@@ -204,7 +233,7 @@ final class AgentHooks {
   /// found and can be used; `null` where it cannot, which the turn end
   /// tells the person of.
   Future<List<String>?> _usable(String session) async {
-    if (assay.find() case FoundAssay(:final command)) {
+    if (assay.find(adapter.assaySetting) case FoundAssay(:final command)) {
       final checked = await checkAssayOnce(
         projectRoot: projectRoot,
         session: session,

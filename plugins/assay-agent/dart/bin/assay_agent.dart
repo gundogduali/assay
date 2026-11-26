@@ -5,12 +5,13 @@ import 'package:assay_agent/assay_agent.dart';
 
 /// The version of the agent plugin, the same as in its manifest and its
 /// pubspec. The launchers build one executable per version.
-const String agentVersion = '0.1.0-dev.14';
+const String agentVersion = '0.1.0-dev.15';
 
 /// The program of the assay agent plugin, run by the plugin's launchers as
 /// `assay-agent claude-code <event>` with the hook's input on standard
-/// input, in the project that `CLAUDE_PROJECT_DIR` names, or else in the
-/// directory it is started in.
+/// input, in the project that the agent adapter takes from the hook's
+/// environment and the directory it is started in: for Claude Code the one
+/// that `CLAUDE_PROJECT_DIR` names, or else that directory.
 ///
 /// `--version` prints the version. `session-start` is the hook at session
 /// start, `after-edit` the hook after an edit and `turn-end` the hook at
@@ -46,12 +47,13 @@ Future<int> _run(String event) async {
   final input = await const Utf8Decoder(
     allowMalformed: true,
   ).bind(stdin).join();
+  const adapter = ClaudeCodeAdapter();
   final hooks = AgentHooks(
-    projectRoot: switch (Platform.environment['CLAUDE_PROJECT_DIR']) {
-      final root? when root.isNotEmpty => root,
-      _ => Directory.current.path,
-    },
-    adapter: const ClaudeCodeAdapter(),
+    projectRoot: adapter.projectRootIn(
+      Platform.environment,
+      current: Directory.current.path,
+    ),
+    adapter: adapter,
   );
   final outcome = switch (event) {
     'session-start' => await hooks.sessionStart(input),

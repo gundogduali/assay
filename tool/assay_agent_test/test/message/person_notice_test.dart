@@ -229,4 +229,56 @@ void main() {
       );
     });
   });
+
+  group('the notices that assay cannot be started or used', () {
+    test("say for Claude Code to set the command in the plugin's "
+        'settings', () {
+      final claudeCode = const ClaudeCodeAdapter().assaySetting;
+
+      expect(
+        assayMissingNotice('assay is nowhere.', setting: claudeCode),
+        'assay gate: COULD NOT RUN - assay is nowhere.\n'
+        'The change of this turn was not judged.\n'
+        'Next: install assay, or set the command that runs it in the '
+        'settings of the agent plugin. This is said once in a session; the '
+        'agent is not held while assay is missing.',
+      );
+      expect(
+        assayUnusableNotice(
+          'assay writes another schema.',
+          setting: claudeCode,
+        ),
+        'assay gate: COULD NOT RUN - assay writes another schema.\n'
+        'The change of this turn was not judged.\n'
+        'Next: install a version of assay that writes it, or set the command '
+        'that runs one in the settings of the agent plugin. This is said '
+        'once in a session; the agent is not held while assay cannot be '
+        'used.',
+      );
+    });
+
+    test('say for another agent where its setting is set', () {
+      const other = AssaySetting(
+        variable: 'OTHER_AGENT_ASSAY_COMMAND',
+        named: 'the variable `OTHER_AGENT_ASSAY_COMMAND`',
+        place: 'the variable `OTHER_AGENT_ASSAY_COMMAND`',
+      );
+
+      for (final notice in [
+        assayMissingNotice('assay is nowhere.', setting: other),
+        assayUnusableNotice('assay writes another schema.', setting: other),
+      ]) {
+        expect(
+          notice,
+          allOf(
+            contains(
+              ' in the variable `OTHER_AGENT_ASSAY_COMMAND`. This is said '
+              'once in a session;',
+            ),
+            isNot(contains('settings')),
+          ),
+        );
+      }
+    });
+  });
 }

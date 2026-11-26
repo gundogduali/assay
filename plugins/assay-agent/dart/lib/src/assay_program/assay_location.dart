@@ -2,10 +2,34 @@ import 'dart:io';
 
 import 'package:assay_agent/src/assay_program/command_line.dart';
 
-/// The environment variable in which Claude Code hands the plugin's
-/// setting `assay_command` to its hooks: the whole command line that runs
-/// assay, such as `dart /path/to/assay.dill`.
-const assayCommandVariable = 'CLAUDE_PLUGIN_OPTION_ASSAY_COMMAND';
+/// The setting in which a person names the command that runs the program
+/// assay, as an agent hands it to the plugin's hooks: the environment
+/// variable that holds the whole command line, such as
+/// `dart /path/to/assay.dill`, and how the notices to the person name it.
+/// The agent adapter of each agent says which it is.
+final class AssaySetting {
+  /// Creates the setting that the environment variable [variable] holds,
+  /// which a notice names as [named] and where the person sets it as
+  /// [place].
+  const AssaySetting({
+    required this.variable,
+    required this.named,
+    required this.place,
+  });
+
+  /// The environment variable in which the agent hands the setting to the
+  /// hooks.
+  final String variable;
+
+  /// How a notice names the setting, in the middle of a sentence, as "the
+  /// setting `assay_command` of the agent plugin".
+  final String named;
+
+  /// Where the person sets the command, in the middle of a sentence after
+  /// "set the command that runs it in", as "the settings of the agent
+  /// plugin".
+  final String place;
+}
 
 /// Where the program assay was looked for, and what was found.
 sealed class AssayLocation {
@@ -37,9 +61,9 @@ final class AssayNotFound extends AssayLocation {
   final String reason;
 }
 
-/// Finds the program assay, in this order: the command line in the
-/// setting `assay_command`, [assayCommandVariable], split into words
-/// without a shell; then `assay` on `PATH`; then `assay` in the directory
+/// Finds the program assay, in this order: the command line in [setting],
+/// split into words without a shell; then `assay` on `PATH`; then `assay`
+/// in the directory
 /// of the programs of the pub cache, `$PUB_CACHE/bin` where `PUB_CACHE` is
 /// set and else `~/.pub-cache/bin`, or on Windows
 /// `%LOCALAPPDATA%\Pub\Cache\bin`, where `dart pub global activate` puts
@@ -51,25 +75,31 @@ final class AssayNotFound extends AssayLocation {
 /// program at a path; all three are the machine's unless given. The
 /// command of the setting is taken as it is: whether its program can be
 /// started is found when it is started.
-AssayLocation findAssay({
+AssayLocation findAssay(
+  AssaySetting setting, {
   Map<String, String>? environment,
   bool? windows,
   bool Function(String path)? isProgram,
 }) {
   final variables = environment ?? Platform.environment;
   final onWindows = windows ?? Platform.isWindows;
-  final setting = variables[assayCommandVariable]?.trim() ?? '';
-  if (setting.isNotEmpty) return _fromSetting(setting, windows: onWindows);
+  final command = variables[setting.variable]?.trim() ?? '';
+  if (command.isNotEmpty) {
+    return _fromSetting(command, setting, windows: onWindows);
+  }
   return _inPlaces(
     _places(variables, windows: onWindows),
+    setting,
     windows: onWindows,
     isProgram: isProgram ?? _isProgram,
   );
 }
 
-/// The program assay in the first of [places] that holds it.
+/// The program assay in the first of [places] that holds it; where none
+/// does, the reason names [setting], which is not set.
 AssayLocation _inPlaces(
-  List<({String directory, String by})> places, {
+  List<({String directory, String by})> places,
+  AssaySetting setting, {
   required bool windows,
   required bool Function(String path) isProgram,
 }) {
@@ -81,24 +111,29 @@ AssayLocation _inPlaces(
       if (isProgram(path)) return FoundAssay([path], foundBy: by);
     }
   }
-  return const AssayNotFound(
+  return AssayNotFound(
     'The program assay is not on PATH and not in the directory of the '
-    'programs of the pub cache, and the setting `assay_command` of the '
-    'agent plugin is not set.',
+    'programs of the pub cache, and ${setting.named} is not set.',
   );
 }
 
-/// The program that [setting], the setting `assay_command`, names.
-AssayLocation _fromSetting(String setting, {required bool windows}) {
+/// The program that [command], the command line that [setting] holds,
+/// names.
+AssayLocation _fromSetting(
+  String command,
+  AssaySetting setting, {
+  required bool windows,
+}) {
   try {
     return FoundAssay(
-      commandLineWords(setting, windows: windows),
-      foundBy: 'the setting `assay_command`',
+      commandLineWords(command, windows: windows),
+      foundBy: setting.named,
     );
   } on FormatException catch (exception) {
+    final named = setting.named;
     return AssayNotFound(
-      'The setting `assay_command` of the agent plugin, `$setting`, cannot '
-      'be read as a command line: ${exception.message}.',
+      '${named.substring(0, 1).toUpperCase()}${named.substring(1)}, '
+      '`$command`, cannot be read as a command line: ${exception.message}.',
     );
   }
 }

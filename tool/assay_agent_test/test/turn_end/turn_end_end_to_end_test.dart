@@ -94,6 +94,7 @@ void main() {
       projectRoot: root,
       marker: AssayMarker(command),
       gate: AssayGate(command),
+      setting: const ClaudeCodeAdapter().assaySetting,
     );
   }
 

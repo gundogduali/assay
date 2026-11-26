@@ -44,6 +44,7 @@ Future<TurnEndAnswer> _answered(
     projectRoot: root,
     marker: marker,
     gate: gate,
+    setting: const ClaudeCodeAdapter().assaySetting,
     now: () => _started,
   ).answer(_session);
   answer.recordAnswered();

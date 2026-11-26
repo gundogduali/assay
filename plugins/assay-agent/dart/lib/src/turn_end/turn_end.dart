@@ -1,3 +1,4 @@
+import 'package:assay_agent/src/assay_program/assay_location.dart';
 import 'package:assay_agent/src/ledger/session_ledger.dart';
 import 'package:assay_agent/src/message/delivered_record.dart';
 import 'package:assay_agent/src/message/gate_message.dart';
@@ -57,11 +58,13 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 final class TurnEnd {
   /// Creates the turn end of the project at the directory [projectRoot],
   /// with [marker] taking the mark of a session seen first, [gate] running
-  /// the gate, and [now] as its clock.
+  /// the gate, [setting] as the setting that names the program assay, and
+  /// [now] as its clock.
   TurnEnd({
     required this.projectRoot,
     required this.marker,
     required this.gate,
+    required this.setting,
     this.now = DateTime.now,
   });
 
@@ -73,6 +76,11 @@ final class TurnEnd {
 
   /// What runs the gate.
   final GateProgram gate;
+
+  /// The setting in which the person names the command that runs the
+  /// program assay, as the agent hands it to the hooks: the notice that
+  /// assay could not be started says where it is set.
+  final AssaySetting setting;
 
   /// Gives the time.
   final DateTime Function() now;
@@ -97,7 +105,10 @@ final class TurnEnd {
         return TurnEndAnswer(TurnEndKind.ended, endedBy: signal);
       }
       return failure.assayMissing
-          ? answerWithoutAssay(session, assayMissingNotice(failure.message))
+          ? answerWithoutAssay(
+              session,
+              assayMissingNotice(failure.message, setting: setting),
+            )
           : _couldNotRun(failure.message);
     } on Object catch (error) {
       return _couldNotRun('$error');
@@ -131,7 +142,7 @@ final class TurnEnd {
     return switch (outcome) {
       AssayNotStarted(:final reason) => answerWithoutAssay(
         session.id,
-        assayMissingNotice(reason),
+        assayMissingNotice(reason, setting: setting),
       ),
       GateEnded(:final signal) => TurnEndAnswer(
         TurnEndKind.ended,

@@ -336,7 +336,7 @@ void main() {
           () => _adapter.readTurnEnd(malformed.replaceAll('{event}', 'Stop')),
         );
         final afterEdit = saidBy(
-          () => _adapter.readFileTouch(
+          () => _adapter.readFileTouches(
             malformed.replaceAll('{event}', 'PostToolUse'),
           ),
         );

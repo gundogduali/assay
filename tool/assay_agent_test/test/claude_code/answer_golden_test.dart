@@ -64,7 +64,7 @@ void main() {
       projectRoot: root,
       adapter: const ClaudeCodeAdapter(),
       assay: AssayMeans(
-        find: () => FoundAssay(['assay'], foundBy: 'PATH'),
+        find: (_) => FoundAssay(['assay'], foundBy: 'PATH'),
         check: (command) async => UsableAssay(command, version: '0.1.0-dev'),
         marker: (_) => FakeMarker(),
         gate: (_) => gate,

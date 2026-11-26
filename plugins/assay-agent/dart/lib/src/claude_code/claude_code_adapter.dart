@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay_agent/src/agent/agent_adapter.dart';
+import 'package:assay_agent/src/assay_program/assay_location.dart';
 import 'package:assay_agent/src/ledger/file_touch.dart';
 import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 
@@ -19,6 +20,10 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 /// `file_path`, `old_string` and `new_string`; of the tool `Write` its
 /// `file_path`, and from `tool_response` the `type`, which is `create` for
 /// a file that did not exist before.
+///
+/// Besides the inputs, Claude Code hands its hooks the project root in
+/// `CLAUDE_PROJECT_DIR`, and the plugin's settings each in a variable of
+/// its own.
 final class ClaudeCodeAdapter implements AgentAdapter {
   /// Creates the adapter.
   const ClaudeCodeAdapter();
@@ -58,14 +63,19 @@ final class ClaudeCodeAdapter implements AgentAdapter {
   @override
   String readTurnEnd(String input) => _read(input, event: _turnEnd).session;
 
-  /// The touch of a file that [input] tells of, and `null` for a tool that
-  /// is not known to write a file: there is nothing to record then.
+  /// The touch of a file that [input] tells of, alone, as a tool of Claude
+  /// Code touches one file; and none for a tool that is not known to write
+  /// a file: there is nothing to record then.
   ///
   /// Throws a [FormatException] when [input] is not the input of a hook
   /// after a tool ran. The input of another event is none: before a tool
   /// ran, the file does not hold the edit yet.
   @override
-  FileTouch? readFileTouch(String input) {
+  List<FileTouch> readFileTouches(String input) => [?_touchOf(input)];
+
+  /// The touch of a file that [input] tells of, or `null` for a tool that
+  /// is not known to write a file.
+  static FileTouch? _touchOf(String input) {
     final (:session, :content) = _read(input, event: _afterTool);
     final tool = _textOf(content, 'tool_name', _theInput);
     final toolInput = content['tool_input'];
@@ -98,6 +108,27 @@ final class ClaudeCodeAdapter implements AgentAdapter {
       change: change,
     );
   }
+
+  /// The setting `assay_command` of the plugin, which the person sets when
+  /// enabling the plugin, and which Claude Code hands the hooks in a
+  /// variable named after it.
+  @override
+  AssaySetting get assaySetting => const AssaySetting(
+    variable: 'CLAUDE_PLUGIN_OPTION_ASSAY_COMMAND',
+    named: 'the setting `assay_command` of the agent plugin',
+    place: 'the settings of the agent plugin',
+  );
+
+  /// The project root: the directory that `CLAUDE_PROJECT_DIR` names in
+  /// [environment], where it is set and not empty, and else [current].
+  @override
+  String projectRootIn(
+    Map<String, String> environment, {
+    required String current,
+  }) => switch (environment['CLAUDE_PROJECT_DIR']) {
+    final root? when root.isNotEmpty => root,
+    _ => current,
+  };
 
   /// What every hook input of Claude Code holds, read from [input], the
   /// input of a hook of [event]: the identifier of the session, and the
