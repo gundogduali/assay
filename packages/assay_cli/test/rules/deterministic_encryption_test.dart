@@ -64,7 +64,7 @@ import 'package:encrypt/encrypt.dart';
 
 Encrypted seal(Key key, String text) {
   final encrypter = Encrypter(AES(key, mode: AESMode.ecb));
-  return encrypter.encrypt(text, iv: IV.fromLength(16));
+  return encrypter.encrypt(text, iv: IV.allZerosOfLength(16));
 }
 ''';
       final violations = await violationsOf(rule, source, placed: withPackages);
@@ -90,7 +90,6 @@ import 'dart:typed_data';
 import 'package:encrypt/encrypt.dart';
 
 List<Encrypted> seal(Encrypter encrypter, String text, List<int> bytes) => [
-  encrypter.encrypt(text, iv: IV.fromLength(16)),
   encrypter.encrypt(text, iv: IV.allZerosOfLength(16)),
   encrypter.encryptBytes(bytes, iv: IV(Uint8List(16))),
   encrypter.encrypt(text, iv: IV.fromUtf8('0123456789abcdef')),
@@ -99,7 +98,6 @@ List<Encrypted> seal(Encrypter encrypter, String text, List<int> bytes) => [
 ];
 ''';
         await expectReported(source, [
-          'IV.fromLength(16)',
           'IV.allZerosOfLength(16)',
           'IV(Uint8List(16))',
           "IV.fromUtf8('0123456789abcdef')",
@@ -131,7 +129,7 @@ class Vault {
   final Encrypter encrypter;
 
   List<Encrypted> seal(String a, String b) {
-    final iv = IV.fromLength(16);
+    final iv = IV.fromBase16('000102030405060708090a0b0c0d0e0f');
     return [
       encrypter.encrypt(a, iv: iv),
       encrypter.encrypt(b, iv: iv),
@@ -145,8 +143,35 @@ class Vault {
         [
           "IV.fromUtf8('0123456789abcdef')",
           'IV.allZerosOfLength(16)',
-          'IV.fromLength(16)',
+          "IV.fromBase16('000102030405060708090a0b0c0d0e0f')",
         ],
+      );
+    });
+
+    test('a random vector of fromLength that a variable at the top level or '
+        'a static field keeps for the whole run of the program, so that '
+        'every message takes it, once at its initializer', () async {
+      await expectReported(
+        '''
+import 'package:encrypt/encrypt.dart';
+
+final _forTheRun = IV.fromLength(16);
+
+class Vault {
+  Vault(this.encrypter);
+
+  static final _shared = IV.fromLength(12);
+
+  final Encrypter encrypter;
+
+  List<Encrypted> seal(String a, String b) => [
+    encrypter.encrypt(a, iv: _forTheRun),
+    encrypter.encrypt(b, iv: _forTheRun),
+    encrypter.encrypt(a, iv: _shared),
+  ];
+}
+''',
+        ['IV.fromLength(16)', 'IV.fromLength(12)'],
       );
     });
 
@@ -182,6 +207,31 @@ List<Encrypted> seal(Key key, String text, IV given, Uint8List data) {
 ''', []);
     });
 
+    test('for a random vector of fromLength made where it is given, or kept '
+        'by a local or by a field of an instance, a new one for each run of '
+        'the function or for each instance', () async {
+      await expectReported('''
+import 'package:encrypt/encrypt.dart';
+
+class Sealer {
+  Sealer(this.encrypter);
+
+  final Encrypter encrypter;
+
+  final _ofThisSealer = IV.fromLength(16);
+
+  List<Encrypted> seal(String text) {
+    final iv = IV.fromLength(16);
+    return [
+      encrypter.encrypt(text, iv: IV.fromLength(12)),
+      encrypter.encrypt(text, iv: iv),
+      encrypter.encrypt(text, iv: _ofThisSealer),
+    ];
+  }
+}
+''', []);
+    });
+
     test(
       'for the vector of an encrypter of Fernet, and for decryption',
       () async {
@@ -189,8 +239,8 @@ List<Encrypted> seal(Key key, String text, IV given, Uint8List data) {
 import 'package:encrypt/encrypt.dart';
 
 String open(Key key, Encrypter encrypter, Encrypted sealed) {
-  Encrypter(Fernet(key)).encrypt('text', iv: IV.fromLength(16));
-  return encrypter.decrypt(sealed, iv: IV.fromLength(16));
+  Encrypter(Fernet(key)).encrypt('text', iv: IV.allZerosOfLength(16));
+  return encrypter.decrypt(sealed, iv: IV.allZerosOfLength(16));
 }
 ''', []);
       },
@@ -204,7 +254,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 void seal(Key key, Encrypter encrypter) {
   if (kDebugMode) {
     AES(key, mode: AESMode.ecb);
-    encrypter.encrypt('text', iv: IV.fromLength(16));
+    encrypter.encrypt('text', iv: IV.allZerosOfLength(16));
   }
 }
 ''', []);
@@ -216,7 +266,7 @@ void seal(Key key, Encrypter encrypter) {
 import 'package:encrypt/encrypt.dart';
 
 Encrypted seal(Encrypter encrypter) =>
-    encrypter.encrypt('text', iv: IV.fromLength(16));
+    encrypter.encrypt('text', iv: IV.allZerosOfLength(16));
 ''',
         [],
         placed: const Placed(path: 'test/seal_test.dart', usesFlutter: true),

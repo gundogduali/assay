@@ -20,19 +20,25 @@ import 'package:assay/src/rules/violation_messages.dart';
 ///
 /// It reports `AESMode.ecb` given as the `mode:` of `AES`, which encrypts
 /// equal blocks to equal blocks; and a fixed initialization vector given as
-/// the `iv:` of `Encrypter.encrypt` or `encryptBytes`: `IV.fromLength(n)`
-/// and `IV.allZerosOfLength(n)`, `IV(Uint8List(n))`, `IV.fromUtf8`,
+/// the `iv:` of `Encrypter.encrypt` or `encryptBytes`:
+/// `IV.allZerosOfLength(n)`, `IV(Uint8List(n))`, `IV.fromUtf8`,
 /// `IV.fromBase64` or `IV.fromBase16` of a literal, or `IV` of
-/// `Uint8List.fromList` of a list of literal numbers. Such a vector is
-/// reported where it is given, or at the initializer of the final local,
-/// the final or constant field or the variable at the top level of the same
-/// file that holds it, once for each declaration.
+/// `Uint8List.fromList` of a list of literal numbers.
+/// Such a vector is reported where it is given, or at the initializer of
+/// the final local, the final or constant field or the variable at the top
+/// level of the same file that holds it, once for each declaration.
+/// `IV.fromLength(n)` makes a random vector, as `IV.fromSecureRandom(n)`
+/// does, and is reported only where one is kept for the whole run of the
+/// program, so that every message takes it: at the initializer of a final
+/// variable at the top level or a final static field of the same file.
 ///
-/// Silent for `IV.fromSecureRandom(n)`; for a vector read from data, such
-/// as a parameter or a part of the ciphertext; for the vector of an
-/// encrypter that the file shows to be of ECB, which is reported at its
-/// mode, or of `Fernet`, which makes its own; for decryption, whose
-/// encryption is elsewhere; in debug-only code; and on the test side.
+/// Silent for `IV.fromSecureRandom(n)`, and for `IV.fromLength(n)` made
+/// where it is given or kept by a local or a field of an instance; for a
+/// vector read from data, such as a parameter or a part of the ciphertext;
+/// for the vector of an encrypter that the file shows to be of ECB, which
+/// is reported at its mode, or of `Fernet`, which makes its own; for
+/// decryption, whose encryption is elsewhere; in debug-only code; and on
+/// the test side.
 ///
 /// A violation covers the mode or the vector.
 final class DeterministicEncryption extends Rule {
@@ -101,7 +107,8 @@ const _fernet = KnownClass('encrypt', 'Fernet');
 const _vector = KnownClass('encrypt', 'IV');
 const _bytes = KnownClass('dart:typed_data', 'Uint8List');
 const _new = {'new'};
-const _fixedVectors = {'fromLength', 'allZerosOfLength'};
+const _fixedVectors = {'allZerosOfLength'};
+const _randomVectors = {'fromLength'};
 const _vectorsOfText = {'fromUtf8', 'fromBase64', 'fromBase16'};
 
 /// Collects the modes ECB and the fixed initialization vectors.
@@ -146,7 +153,10 @@ final class _Encryptions extends RecursiveAstVisitor<void> {
       return _isFixed(plain) ? plain : null;
     }
     final value = initialValueOf(plain, _unit, finalOfFile: true);
-    return value is InstanceCreationExpression && _isFixed(value)
+    return value is InstanceCreationExpression &&
+            (_isFixed(value) ||
+                (_vector.isMadeBy(value, _randomVectors) &&
+                    _isKeptForTheRun(value)))
         ? value
         : null;
   }
@@ -188,6 +198,15 @@ bool _isEcb(Expression mode) {
       element.name == 'ecb' &&
       _aesMode.isIt(element.enclosingElement);
 }
+
+/// Whether [value] initializes a variable at the top level or a static
+/// field, which keeps one value for the whole run of the program.
+bool _isKeptForTheRun(Expression value) =>
+    switch (value.parent?.parent?.parent) {
+      TopLevelVariableDeclaration() => true,
+      FieldDeclaration(:final isStatic) => isStatic,
+      _ => false,
+    };
 
 /// Whether [creation] makes an initialization vector that is the same each
 /// time: of zeros, or of a literal text or literal bytes.

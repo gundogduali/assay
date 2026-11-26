@@ -45,27 +45,27 @@ final key = Key.fromUtf8('my 32 length key................');
       },
     );
 
-    test(
-      'is silent for a key that is public by design, a value that fails '
-      'the test of a secret, a name of no credential and debug-only code',
-      () async {
-        await inAnalyzerHost(
-          rule,
-          (host) => host.assertViolations('''
-import 'package:flutter/foundation.dart';
+    test('is silent for a key that is public by design, a value that fails '
+        'the test of a secret, a random key, a name of no credential and '
+        'debug-only code', () async {
+      await inAnalyzerHost(
+        rule,
+        (host) => host.assertViolations('''
+import 'package:encrypt/encrypt.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 
 const apiKey = '$googleKey';
 const forgotPassword = '/forgot-password';
 const kAuthToken = 'auth_token';
 const passwordHint = 'Min8chars1';
+final key = Key.fromLength(32);
 
 void login({String? password}) {
   if (kDebugMode) login(password: 'hunter22');
 }
 ''', []),
-          against: withPackages,
-        );
-      },
-    );
+        against: withPackages,
+      );
+    });
   });
 }

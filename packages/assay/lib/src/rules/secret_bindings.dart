@@ -130,10 +130,11 @@ String? _keyText(Expression key) => switch (key.unParenthesized) {
 /// What key material [node] writes into the source, and where, where it
 /// is the text or the bytes of a key: the text of `Key.fromUtf8`,
 /// `Key.fromBase64` or `Key.fromBase16` of package:encrypt, at the text; a
-/// key of zeros, `Key.fromLength(n)` or `Key.allZerosOfLength(n)`, at the
-/// creation; or the key of an `Hmac` of package:crypto that is a list of
-/// literal numbers, `utf8.encode` of a literal or the `codeUnits` of one,
-/// at the key. `null` where [node] is none of those.
+/// key of zeros, `Key.allZerosOfLength(n)`, at the creation; or the key of
+/// an `Hmac` of package:crypto that is a list of literal numbers,
+/// `utf8.encode` of a literal or the `codeUnits` of one, at the key.
+/// `null` where [node] is none of those: `Key.fromLength(n)` makes a
+/// random key, as `Key.fromSecureRandom(n)` does.
 ({String kind, AstNode at})? keyMaterialOf(AstNode node) {
   if (node is StringLiteral) {
     return switch (node.parent) {
@@ -156,7 +157,7 @@ String? _keyText(Expression key) => switch (key.unParenthesized) {
 
 const _key = KnownClass('encrypt', 'Key');
 const _textConstructors = {'fromUtf8', 'fromBase64', 'fromBase16'};
-const _zeroConstructors = {'fromLength', 'allZerosOfLength'};
+const _zeroConstructors = {'allZerosOfLength'};
 const _hmac = KnownClass('crypto', 'Hmac');
 const _utf8 = KnownClass('dart:convert', 'Utf8Codec');
 const _encryptionKey = 'an encryption key';

@@ -188,7 +188,7 @@ import 'package:encrypt/encrypt.dart';
 final keys = [
   Key.fromUtf8('my 32 length key................'),
   Key.fromBase64('c2VjcmV0'),
-  Key.fromLength(32),
+  Key.allZerosOfLength(32),
 ];
 
 final signers = [
@@ -200,7 +200,7 @@ final signers = [
       await expectReported(source, [
         "'my 32 length key................'",
         "'c2VjcmV0'",
-        'Key.fromLength(32)',
+        'Key.allZerosOfLength(32)',
         "utf8.encode('signing')",
         '[1, 2, 3]',
         "'signing'.codeUnits",
@@ -281,12 +281,15 @@ void run(String suffix) {
 ''', []);
     });
 
-    test('for a key that is not written into the source', () async {
+    test('for a key that is not written into the source, a random one of '
+        'fromLength among them', () async {
       await expectReported('''
 import 'package:crypto/crypto.dart';
 import 'package:encrypt/encrypt.dart';
 
 Key random() => Key.fromSecureRandom(32);
+
+Key newKey() => Key.fromLength(32);
 
 Hmac signer(List<int> key) => Hmac(sha256, key);
 ''', []);
