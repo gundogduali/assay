@@ -86,14 +86,15 @@ final class ComparedMeasure {
   String get change => series.change(then, now) ?? '';
 }
 
-/// How the project moved from [then], the latest point of the snapshots
-/// that `--compare-with` named, to the run of the gate.
+/// How the project moved from [then], a point of the snapshots that
+/// `--compare-with` named, to the run of the gate.
 @immutable
 final class SnapshotComparison extends GateComparison {
   SnapshotComparison._(
     this.then, {
     required Iterable<ComparedMeasure> measures,
     required Iterable<TrendEvent> events,
+    required this.notOfTheBase,
   }) : measures = List.unmodifiable(measures),
        events = List.unmodifiable(events);
 
@@ -106,12 +107,15 @@ final class SnapshotComparison extends GateComparison {
   /// measure is compared where both hold it, in the order of the series of
   /// a trend, and the events are those a trend of the two finds. The
   /// verdict of the gate is no measure; on a change, where it is the
-  /// verdict of the changed files, it is no event either.
+  /// verdict of the changed files, it is no event either. [notOfTheBase]
+  /// says that the run judged a change since a commit of which the
+  /// snapshots hold no point, so that [then] is their latest point.
   factory SnapshotComparison.of(
     TrendPoint then,
     AssayResult result,
-    SnapshotPlace place,
-  ) {
+    SnapshotPlace place, {
+    bool notOfTheBase = false,
+  }) {
     final now = Trend.of([snapshotOf(result, place)]).points.single;
     final ofAChange = result.scope == ResultScope.changed;
     return SnapshotComparison._(
@@ -129,11 +133,17 @@ final class SnapshotComparison extends GateComparison {
         for (final event in eventsOf([then, now]))
           if (!(ofAChange && event is GateChanged)) event,
       ],
+      notOfTheBase: notOfTheBase,
     );
   }
 
-  /// The point compared with.
+  /// The point compared with: that of the commit a change is judged since,
+  /// where the snapshots hold one, else their latest point.
   final TrendPoint then;
+
+  /// Whether [then] is the latest point because the snapshots hold none of
+  /// the commit the change is judged since.
+  final bool notOfTheBase;
 
   /// The measures both hold, in the order of the series of a trend.
   final List<ComparedMeasure> measures;

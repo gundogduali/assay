@@ -47,10 +47,13 @@ final class CompareWithOption {
   /// Where the snapshots are, as the option was given.
   final String target;
 
-  /// Reads the snapshots at [target] for a run in [project], and gives
-  /// the latest point of those of the project's package, as a trend makes
-  /// its points; or that none was found, which [note] is told and which is
-  /// no error.
+  /// Reads the snapshots at [target] for a run in [project], and gives a
+  /// point of those of the project's package, as a trend makes its points:
+  /// that of [base], the commit a change is judged since, where they hold
+  /// one, else their latest point; or that none was found, which [note] is
+  /// told and which is no error. Compared with its base, a change that
+  /// left the target branch before the branch moved on is not given what
+  /// the branch did since as its own.
   ///
   /// The snapshots are kept by CI from one run to the next and never
   /// change the verdict or the exit code of the gate: the records of
@@ -61,6 +64,7 @@ final class CompareWithOption {
   /// [usage] where the option is given no path.
   ComparedSnapshots read(
     Project project, {
+    required String? base,
     required void Function(String note) note,
     required Never Function(String message) usage,
   }) {
@@ -89,7 +93,16 @@ final class CompareWithOption {
       note(none.text(code: (text) => '`$text`'));
       return ComparedSnapshots._(target, none: none);
     }
-    return ComparedSnapshots._(target, then: read.trend.points.last);
+    final points = read.trend.points;
+    final atBase = [
+      for (final point in points)
+        if (base != null && point.commit?.id == base) point,
+    ].lastOrNull;
+    return ComparedSnapshots._(
+      target,
+      then: atBase ?? points.last,
+      notOfTheBase: base != null && atBase == null,
+    );
   }
 }
 
@@ -97,14 +110,23 @@ final class CompareWithOption {
 /// `--compare-with` read them before the run.
 @immutable
 final class ComparedSnapshots {
-  const ComparedSnapshots._(this.target, {this.then, NoEarlierSnapshot? none})
-    : _none = none;
+  const ComparedSnapshots._(
+    this.target, {
+    this.then,
+    this.notOfTheBase = false,
+    NoEarlierSnapshot? none,
+  }) : _none = none;
 
   /// Where the snapshots are, as the option was given.
   final String target;
 
-  /// Their latest point, or `null` where none was found.
+  /// The point compared with: that of the base of the change, or the
+  /// latest; `null` where none was found.
   final TrendPoint? then;
+
+  /// Whether the run judged a change since a commit of which the snapshots
+  /// hold no point, so that [then] is their latest point instead.
+  final bool notOfTheBase;
 
   /// That none was found, and what was passed by, or `null` where one was.
   final NoEarlierSnapshot? _none;
@@ -125,6 +147,7 @@ final class ComparedSnapshots {
           point,
           result,
           SnapshotPlace.of(project, now: now),
+          notOfTheBase: notOfTheBase,
         ),
         null => _none ?? NoEarlierSnapshot(target),
       }),

@@ -61,14 +61,15 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// judged. A snapshot that cannot be written ends the command with 3.
 ///
 /// With `--compare-with <file or directory>` the Markdown summary says how
-/// the project moved since the latest point of the snapshots there, as a
-/// trend makes its points: on a change the measures of the whole project
-/// alone. They are read before the run, and what they hold never changes
-/// the verdict or the exit code: the snapshots of another package, of a
-/// newer version and what cannot be read are passed by, and where no
-/// snapshot of the project's package is there, a note on standard error
-/// and in the summary says so, with what was passed by, and the gate runs
-/// on. No other report shows the comparison.
+/// the project moved since a point of the snapshots there, as a trend
+/// makes its points: on a change since a commit that of the commit where
+/// they hold one, else their latest point; on a change the measures of the
+/// whole project alone. They are read before the run, and what they hold
+/// never changes the verdict or the exit code: the snapshots of another
+/// package, of a newer version and what cannot be read are passed by, and
+/// where no snapshot of the project's package is there, a note on standard
+/// error and in the summary says so, with what was passed by, and the gate
+/// runs on. No other report shows the comparison.
 final class GateCommand extends AssayCommand {
   /// Creates the command.
   GateCommand(super.environment) {
@@ -162,6 +163,10 @@ final class GateCommand extends AssayCommand {
       final compareWith = CompareWithOption.of(arguments);
       final compared = compareWith?.read(
         project,
+        base: switch (since) {
+          SinceCommit(:final commit) => commit,
+          _ => null,
+        },
         note: environment.err.writeln,
         usage: usageException,
       );

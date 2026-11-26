@@ -7,7 +7,10 @@ import 'package:assay_cli/src/trend/trend.dart';
 /// their latest point, or the note that none was found.
 ///
 /// The block is headed by the point compared with, by its branch, its
-/// commit and its day, as `Since main (3f1c2ab, 2026-11-20)`. A table gives
+/// commit and its day, as `Since main (3f1c2ab, 2026-11-20)`: on a change
+/// since a commit, the point of that commit, and where the snapshots hold
+/// none, their latest point, which the heading says is not of the change's
+/// base. A table gives
 /// each measure that both the point and the run hold, its value then and
 /// now and how it moved, in the numbers and the words of the trend, and a
 /// list each event the trend finds between the two.
@@ -44,7 +47,8 @@ final class MarkdownComparison {
   };
 
   static String _blockOf(SnapshotComparison compared) => [
-    '### Since ${_pointText(compared.then)}',
+    '### Since ${_pointText(compared.then)}'
+        '${compared.notOfTheBase ? ", the latest snapshot, not of this change's base" : ''}',
     '',
     if (compared.measures.isEmpty)
       'The snapshot and this run hold no measure in common.'
