@@ -294,6 +294,36 @@ void main() {
       ]);
     });
 
+    test('reads a JSON file that holds no word of a credential name and no '
+        'escape by its text alone, as a document only where it does, so '
+        'that what a value escapes is found', () async {
+      final github = ['gh', 'p_', _filled('aB3dE', 36)].join();
+      final webhook = [
+        r'https:\/\/hooks.slack.com\/services\/T',
+        _filled('A0B1C2', 9),
+        r'\/B',
+        _filled('D3E4F5', 9),
+        r'\/',
+        _filled('xY7zQ', 24),
+      ].join();
+      final result = await _run({
+        'pubspec.yaml': _declaring(['assets/']),
+        'assets/cut.json': '{"nm": "Spinner", "bot": "$github", "op": [1,\n',
+        'assets/hooks.json': '{"hook": "$webhook"}\n',
+      });
+
+      expect(_placed(result), [
+        'assets/cut.json:1:27-1:67',
+        'assets/hooks.json:1:10-1:97',
+      ]);
+      expect(
+        result.violations.last.message,
+        'This is a Slack webhook URL in a file the app ships: whoever has the '
+        'app has it.',
+      );
+      expect(result.projectFiles?.whyNotChecked, isEmpty);
+    });
+
     test('gives a result a fingerprint that changes with its line and holds '
         'no secret', () async {
       final before = await _run({

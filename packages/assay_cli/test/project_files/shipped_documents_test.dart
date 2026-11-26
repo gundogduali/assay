@@ -8,6 +8,34 @@ import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 void main() {
+  group('whether a document needs its walk', () {
+    test('is so where its text holds a word of a credential name, or a '
+        'backslash, which may escape what a value holds', () {
+      expect(documentNeedsWalk('{"apiSecret": 1}'), isTrue);
+      expect(documentNeedsWalk('  signing_key: x\n'), isTrue);
+      expect(documentNeedsWalk(r'{"a": "-----BEGIN\nMII"}'), isTrue);
+      expect(documentNeedsWalk(r'{"hook": "https:\/\/hooks"}'), isTrue);
+    });
+
+    test('is so where a value of a flow mapping follows the colon of a '
+        'quoted key and starts as a Telegram bot token does, which the text '
+        'as it is written does not show after a colon', () {
+      expect(documentNeedsWalk('{"bot":123456789:AA$_secret}'), isTrue);
+      expect(documentNeedsWalk('{"bot": 123456789}'), isFalse);
+    });
+
+    test('is not so for the text of an animation, whose words and escapes '
+        'are none of those', () {
+      expect(
+        documentNeedsWalk(
+          '{"v": "5.7.4", "nm": "Spinner", "layers": [{"ty": 4, "ks": '
+          '{"o": {"a": 0, "k": 100}}}], "markers": []}',
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('the walk of a document', () {
     test('walks a collection that aliases reach again once, so that a '
         'small document of nested aliases takes no time', () {

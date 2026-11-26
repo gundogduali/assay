@@ -202,6 +202,39 @@ void main() {
     });
   });
 
+  group('a text that may hold a credential name', () {
+    test('is every text that holds one, written in any of the ways its words '
+        'are, between the quotes of a key or after the indent of one', () {
+      final names = [
+        for (final words in _credentialWords)
+          for (final before in const ['', 'admin', 'Admin', 'ADMIN', 'x2'])
+            for (final separator in const ['', '_', '-', '.'])
+              for (final written in _writtenWays(words))
+                '$before$separator${written.join(separator)}',
+      ];
+
+      for (final name in names) {
+        if (!isCredentialName(name)) continue;
+        for (final text in ['{"$name": 1}', '  $name: x\n', '$name=1']) {
+          expect(mayHoldCredentialName(text), isTrue, reason: text);
+        }
+      }
+      expect(names.where(isCredentialName), hasLength(greaterThan(1000)));
+    });
+
+    test('is no text whose words hold none of the words a credential name '
+        'ends with, though their letters do', () {
+      for (final text in const [
+        '{"nm": "Spinner", "ty": 4, "ks": {"k": [0, 100]}}',
+        'shopping: "Mapping the compass"\n',
+        '{"keyboard": "passenger", "PINCODE": 1, "PINS": 2, "pINs": 3}',
+        '{"secretary": "tokens", "Otps": 0, "xpin": "Xpwd"}',
+      ]) {
+        expect(mayHoldCredentialName(text), isFalse, reason: text);
+      }
+    });
+  });
+
   group('a name of a secret value', () {
     test('is a credential name, or names a nonce, a salt, an IV, a verifier, '
         'a session or a code of an invitation, a reset or a verification', () {
@@ -266,4 +299,48 @@ void main() {
       );
     });
   });
+}
+
+/// The words of the credential names: those a name ends with, and the two
+/// words a name of a key or of a session ID ends with.
+const _credentialWords = [
+  ['password'],
+  ['passwd'],
+  ['pwd'],
+  ['passphrase'],
+  ['passcode'],
+  ['pin'],
+  ['otp'],
+  ['secret'],
+  ['token'],
+  ['credential'],
+  ['credentials'],
+  ['apikey'],
+  ['api', 'key'],
+  ['private', 'key'],
+  ['secret', 'key'],
+  ['access', 'key'],
+  ['signing', 'key'],
+  ['encryption', 'key'],
+  ['master', 'key'],
+  ['session', 'id'],
+];
+
+/// Every way of writing [words], each in lower case, with a capital first
+/// or in capitals.
+Iterable<List<String>> _writtenWays(List<String> words) sync* {
+  if (words.isEmpty) {
+    yield const [];
+    return;
+  }
+  final [first, ...rest] = words;
+  for (final written in [
+    first,
+    '${first[0].toUpperCase()}${first.substring(1)}',
+    first.toUpperCase(),
+  ]) {
+    for (final others in _writtenWays(rest)) {
+      yield [written, ...others];
+    }
+  }
 }

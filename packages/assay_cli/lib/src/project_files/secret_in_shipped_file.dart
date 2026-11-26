@@ -26,10 +26,13 @@ import 'package:yaml/yaml.dart';
 ///
 /// It reads no image and no font, by their extensions; a file with a NUL
 /// byte in its first 8 KB, or that is no UTF-8 text, is binary, and it
-/// says nothing of one. A text file larger than 1 MB, and a JSON or YAML
-/// file that cannot be read as one, are not judged, and it says so. A
-/// message names the kind of a secret and the name it is bound to, never
-/// the secret.
+/// says nothing of one. A JSON or YAML file is read as a document only
+/// where its text could hold what only its values show (see
+/// [documentNeedsWalk]), so that an animation of a few megabytes is read
+/// by its text alone. A text file larger than 1 MB, and a JSON or YAML
+/// file that cannot be read as a document where it is read as one, are
+/// not judged, and it says so. A message names the kind of a secret and
+/// the name it is bound to, never the secret.
 final class SecretInShippedFile implements ProjectFileAnalysis {
   /// Creates the check.
   const SecretInShippedFile();
@@ -154,37 +157,46 @@ final class SecretInShippedFile implements ProjectFileAnalysis {
   static const _privateKey = 'a private key';
 
   /// The secrets of [text], the text of the file at [path] in [format]; a
-  /// JSON or YAML file that cannot be read is not judged, and [facts] are
-  /// told.
+  /// JSON or YAML file that cannot be read as a document where it needs to
+  /// be (see [documentNeedsWalk]) is not judged, and [facts] are told.
   static List<ShippedSecret> _secretsIn(
     String text,
     ShippedFormat format, {
     required ProjectFileFacts facts,
     required String path,
   }) {
-    final List<ShippedSecret> bound;
-    switch (format) {
-      case ShippedFormat.keyValueLines:
-        bound = boundInLines(text);
-      case ShippedFormat.json || ShippedFormat.yaml || ShippedFormat.pubspec:
-        final document = _documentOf(text);
-        if (document == null) {
-          final language = format == .json ? 'JSON' : 'YAML';
-          facts.notChecked(
-            path,
-            why: '`$path` is not valid $language, so no check judged it.',
-          );
-          return const [];
-        }
-        bound = secretsInDocument(document, isPubspec: format == .pubspec);
-      case _:
-        bound = const [];
+    final bound = switch (format) {
+      ShippedFormat.keyValueLines => boundInLines(text),
+      ShippedFormat.json ||
+      ShippedFormat.yaml ||
+      ShippedFormat.pubspec => _inValuesOf(text, format),
+      _ => const <ShippedSecret>[],
+    };
+    if (bound == null) {
+      final language = format == .json ? 'JSON' : 'YAML';
+      facts.notChecked(
+        path,
+        why: '`$path` is not valid $language, so no check judged it.',
+      );
+      return const [];
     }
     return ShippedSecret.firstOf([
       credentialsOfShapeIn(text),
       passwordsInAddressesIn(text),
       bound,
     ]);
+  }
+
+  /// The secrets in the values of [text], a JSON or YAML document in
+  /// [format], that only a walk of the document finds: none where it needs
+  /// no walk, which reads no document; `null` where it needs one and is no
+  /// document.
+  static List<ShippedSecret>? _inValuesOf(String text, ShippedFormat format) {
+    if (!documentNeedsWalk(text)) return const [];
+    final document = _documentOf(text);
+    return document == null
+        ? null
+        : secretsInDocument(document, isPubspec: format == .pubspec);
   }
 
   static YamlNode? _documentOf(String text) {

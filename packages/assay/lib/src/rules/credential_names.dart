@@ -113,6 +113,38 @@ bool namesTokenOfNoSecret(String name) {
 /// Whether [name] is a credential name, as [credentialKindOf] reads it.
 bool isCredentialName(String name) => credentialKindOf(name) != null;
 
+/// Whether [text] may hold a credential name, as [credentialKindOf] reads
+/// one: it holds, as a word that [NameWords] would split a name of it into,
+/// a word that a credential name ends with, or the first of the two words
+/// a name of a key or of a session ID ends with. A text that holds none
+/// holds no credential name anywhere, as a key of a document or as a name
+/// in a line, though the letters of such a word may be in it (`spinner`,
+/// `PINCODE`).
+bool mayHoldCredentialName(String text) => _credentialWord.hasMatch(text);
+
+/// A word of [mayHoldCredentialName] in a longer text, in each way a name
+/// writes a word: in lower case, after no letter; with a capital first,
+/// after anything; and in capitals, after no capital and before no
+/// lower-case letter, nor a capital that none follows. Each is followed by
+/// no lower-case letter.
+final RegExp _credentialWord = () {
+  final words = {
+    ..._wordKinds.keys,
+    for (final pair in _keyKinds.keys) pair.split(' ').first,
+  };
+  String any(String Function(String word) written) =>
+      [for (final word in words) written(word)].join('|');
+  final capitalised = any(
+    (word) => '${word[0].toUpperCase()}${word.substring(1)}',
+  );
+  return RegExp(
+    '(?:(?<![A-Za-z])(?:${any((word) => word)})'
+    '|(?:$capitalised)'
+    '|(?<![A-Z])(?:${any((word) => word.toUpperCase())})'
+    '(?![A-Z](?![a-z])))(?![a-z])',
+  );
+}();
+
 /// Whether [name] names a value that has to stay secret, as
 /// [secretValueKindOf] reads it.
 bool isSecretValueName(String name) => secretValueKindOf(name) != null;

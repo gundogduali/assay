@@ -2,6 +2,24 @@ import 'package:assay/assay.dart';
 import 'package:assay_cli/src/project_files/shipped_secrets.dart';
 import 'package:yaml/yaml.dart';
 
+/// Whether the JSON or YAML document of [text], as it is written, needs to
+/// be walked (see [secretsInDocument]) for the secrets that reading [text]
+/// does not find: a secret bound to a credential name, which needs one of
+/// the words of such a name (see [mayHoldCredentialName]); and a text of a
+/// credential shape that a value holds as the text does not write it, by
+/// an escape, which a backslash starts, or after the colon of a quoted
+/// key with no space, as YAML lets a value of a flow mapping follow it,
+/// where the shape of a Telegram bot token takes no colon before it. Every
+/// other text of a shape in a value is a text of the document as it is
+/// written, between characters that no shape takes beside it.
+bool documentNeedsWalk(String text) =>
+    text.contains(r'\') ||
+    _telegramTokenAfterColon.hasMatch(text) ||
+    mayHoldCredentialName(text);
+
+/// The start of a Telegram bot token right after a colon.
+final _telegramTokenAfterColon = RegExp(':[0-9]{8,10}:AA');
+
 /// The secrets in the values of [document], a JSON or YAML document as
 /// `package:yaml` reads it, each at the value as it is written, with its
 /// quotes: a text of a credential shape, whose line ends JSON may escape,
