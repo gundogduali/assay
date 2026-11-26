@@ -199,6 +199,34 @@ void main() {
       );
     });
 
+    test('refuses a time without its zone, which would be read as the time '
+        'of the machine that reads it, and reads one with its offset as the '
+        'moment it names', () {
+      final root = temporaryDirectory();
+      final path = p.join(root, 'record.json');
+      final record = snapshotJson(_ofTheGate);
+
+      writeFile(
+        root,
+        'record.json',
+        jsonEncode({...record, 'at': '2026-11-26T10:00:00'}),
+      );
+      final zoneless = SnapshotFile(path).read();
+      writeFile(
+        root,
+        'record.json',
+        jsonEncode({...record, 'at': '2026-11-26T13:00:00+03:00'}),
+      );
+      final offset = SnapshotFile(path).read();
+
+      expect(zoneless.snapshots, isEmpty);
+      expect(
+        [for (final refusal in zoneless.refused) refusal.message],
+        [contains('the field `at` is missing or is not a time with its zone')],
+      );
+      expect(offset.snapshots.single.place.at, DateTime.utc(2026, 11, 26, 10));
+    });
+
     test('says which refused record is of a newer version, and of which', () {
       final root = temporaryDirectory();
       final record = snapshotJson(_ofTheGate);

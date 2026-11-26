@@ -315,10 +315,24 @@ final class _Fields {
     _ => _refused(name, 'a text'),
   };
 
-  DateTime time(String name) => switch (DateTime.tryParse(text(name))) {
-    final moment? => toTheSecond(moment),
-    null => _refused(name, 'a time'),
+  /// The time [name], which names its zone: `Z` or its offset from UTC. A
+  /// time without one would be read as the time of the machine that reads
+  /// it, and is refused, as the description of the record refuses it.
+  DateTime time(String name) => switch (text(name)) {
+    final written when !_withZone.hasMatch(written) => _refused(
+      name,
+      'a time with its zone',
+    ),
+    final written => switch (DateTime.tryParse(written)) {
+      final moment? => toTheSecond(moment),
+      null => _refused(name, 'a time with its zone'),
+    },
   };
+
+  /// A time with its zone.
+  static final _withZone = RegExp(
+    r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$',
+  );
 
   T keyed<T>(String name, Map<String, T> byKey) =>
       byKey[_json[name]] ?? _refused(name, 'one of ${byKey.keys.join(', ')}');
