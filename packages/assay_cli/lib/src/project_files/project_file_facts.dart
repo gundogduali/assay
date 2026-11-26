@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:analyzer/file_system/file_system.dart';
 import 'package:analyzer/file_system/physical_file_system.dart';
+import 'package:assay/assay.dart';
 import 'package:assay_cli/src/project/project.dart';
 
 /// What the project-file checks of one run read: the files of the project
@@ -37,6 +38,9 @@ final class ProjectFileFacts {
   /// The files a check set aside, see [judgesAlone].
   final Set<String> _setAside = {};
 
+  /// The names of the checks that judged no file, see [judgedNoFile].
+  final Set<String> _judgingNoFile = {};
+
   /// Whether a check that judges each of its files apart from the others,
   /// as the check of the shipped files does, judges the file at [path] in
   /// this run: every file in a run on the project as it is, and on a
@@ -59,6 +63,23 @@ final class ProjectFileFacts {
   /// The files that a check set aside, as [judgesAlone] says, in the order
   /// of their paths: none in a run on the project as it is.
   List<String> get setAside => _setAside.toList()..sort();
+
+  /// Says that [check] could not tell which files it judges, so that it
+  /// judged none, because of the file at [path], which it could not judge
+  /// for the reason [why] gives (see [notChecked]): as the check of the
+  /// shipped files cannot where the pubspec says nothing of what ships.
+  /// The baseline keeps every entry of the check then, in whatever file.
+  void judgedNoFile(
+    ProjectFileCheck check, {
+    required String path,
+    required String why,
+  }) {
+    _judgingNoFile.add(check.key);
+    notChecked(path, why: why);
+  }
+
+  /// The names of the checks that judged no file, as [judgedNoFile] says.
+  Set<String> get checksThatJudgedNoFile => {..._judgingNoFile};
 
   /// The bytes of each file asked for, by its path; `null` for one that is
   /// not there or cannot be read.
@@ -136,6 +157,7 @@ final class ProjectFileFacts {
       final bytes = _read(path);
       return bytes?.sublist(0, min(length, bytes.length));
     }
+    if (_isIrregular(path)) return null;
     try {
       final file = io.File(project.absolutePath(path)).openSync();
       try {
@@ -149,7 +171,28 @@ final class ProjectFileFacts {
     }
   }
 
+  /// Whether the file at [path] on disk is there and is no regular file,
+  /// as a named pipe or a device is, through any link: reading one could
+  /// wait for a writer for ever or never come to an end, so it is never
+  /// opened, and the facts say that no check judged it.
+  bool _isIrregular(String path) {
+    if (isRegularFile(project.absolutePath(path)) ||
+        !io.File(project.absolutePath(path)).existsSync()) {
+      return false;
+    }
+    notChecked(
+      path,
+      why:
+          '`$path` is no regular file, such as a named pipe or a device, so '
+          'no check judged it.',
+    );
+    return true;
+  }
+
   Uint8List? _read(String path) {
+    if (_provider is PhysicalResourceProvider && _isIrregular(path)) {
+      return null;
+    }
     final file = _provider.getFile(project.absolutePath(path));
     try {
       return file.exists ? file.readAsBytesSync() : null;
@@ -159,3 +202,8 @@ final class ProjectFileFacts {
     }
   }
 }
+
+/// Whether the file at the absolute [path] is a regular file, through any
+/// link: no directory, named pipe, socket or device.
+bool isRegularFile(String path) =>
+    io.FileSystemEntity.typeSync(path) == io.FileSystemEntityType.file;

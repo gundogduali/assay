@@ -35,10 +35,20 @@ final class ShippedFile {
 abstract final class ShippedFiles {
   /// The shipped files of the package at the root of [project], in the
   /// order of their paths. A file that is not there, or cannot be read, is
-  /// none; a project with no pubspec ships nothing.
-  static List<ShippedFile> of(Project project) {
+  /// none; a project with no pubspec ships nothing, and one whose pubspec
+  /// says nothing of what ships, as [read] tells, the pubspec alone.
+  static List<ShippedFile> of(Project project) => read(project).files;
+
+  /// The shipped files of the package at the root of [project], as [of]
+  /// lists them, and why the files that ship are not known where the
+  /// pubspec cannot say: that it is not valid YAML or holds no YAML map.
+  static ({List<ShippedFile> files, String? whyNotKnown}) read(
+    Project project,
+  ) {
     final files = PackageFiles(PhysicalResourceProvider.INSTANCE, project.root);
-    if (files.sizeOf(pubspec) == null) return const [];
+    if (files.sizeOf(pubspec) == null) {
+      return (files: const [], whyNotKnown: null);
+    }
     final inventory = AssetInventory.read(project);
     final paths = {
       pubspec,
@@ -49,10 +59,13 @@ abstract final class ShippedFiles {
       for (final directory in inventory.directories)
         ...files.filesIn(directory, withDotFiles: true),
     };
-    return [
-      for (final path in [...paths]..sort())
-        if (files.sizeOf(path) case final size?) ShippedFile(path, size),
-    ];
+    return (
+      files: [
+        for (final path in [...paths]..sort())
+          if (files.sizeOf(path) case final size?) ShippedFile(path, size),
+      ],
+      whyNotKnown: inventory.whyAssetsAreNotKnown,
+    );
   }
 
   /// The paths of the shipped files of [project] whose text the check of

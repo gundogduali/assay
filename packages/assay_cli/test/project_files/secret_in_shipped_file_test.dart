@@ -279,6 +279,27 @@ void main() {
       ]);
     });
 
+    test('opens no file of a declared directory that is no regular file, '
+        'a named pipe or a device, and names each', () async {
+      final result = await _run({
+        'pubspec.yaml': _declaring(['assets/']),
+        'assets/.env': 'API_SECRET=$_secret\n',
+      });
+      final root = _roots[result] ?? '';
+      final made = Process.runSync('mkfifo', [p.join(root, 'assets/pipe.env')]);
+      expect(made.exitCode, 0, reason: '${made.stderr}');
+      Link(p.join(root, 'assets/null.json')).createSync('/dev/null');
+      final again = await _rerun(result);
+
+      expect(_placed(again), ['assets/.env:1:12-1:30']);
+      expect(again.projectFiles?.whyNotChecked, [
+        '`assets/null.json` is no regular file, such as a named pipe or a '
+            'device, so no check judged it.',
+        '`assets/pipe.env` is no regular file, such as a named pipe or a '
+            'device, so no check judged it.',
+      ]);
+    }, testOn: '!windows');
+
     test('does not judge a JSON or YAML file that cannot be read, and names '
         'it', () async {
       final result = await _run({
@@ -292,6 +313,36 @@ void main() {
         '`assets/broken.yaml` is not valid YAML, so no check judged it.',
         '`assets/twice.json` is not valid JSON, so no check judged it.',
       ]);
+    });
+
+    test('judges no file where the pubspec says nothing of what ships, as '
+        'where it is not valid YAML or holds no map, and says why', () async {
+      final files = {'assets/.env': 'API_SECRET=$_secret\n'};
+      final invalid = await _run({
+        ...files,
+        'pubspec.yaml': 'name: app\nflutter:\n  assets: [assets/\n',
+      });
+      final list = await _run({...files, 'pubspec.yaml': '- assets/\n'});
+
+      for (final result in [invalid, list]) {
+        expect(result.violations, isEmpty);
+        expect(result.projectFiles?.judgedNoFile, {'secret_in_shipped_file'});
+        expect(result.files, isEmpty);
+      }
+      expect(
+        [
+          ...?invalid.projectFiles?.whyNotChecked,
+          ...?list.projectFiles?.whyNotChecked,
+        ],
+        [
+          '`pubspec.yaml` is not valid YAML, so it is not known which files '
+              'the app ships: no check judged them, and the baseline keeps the '
+              'entries of secret_in_shipped_file.',
+          '`pubspec.yaml` holds no YAML map, so it is not known which files '
+              'the app ships: no check judged them, and the baseline keeps the '
+              'entries of secret_in_shipped_file.',
+        ],
+      );
     });
 
     test('reads a JSON file that holds no word of a credential name and no '

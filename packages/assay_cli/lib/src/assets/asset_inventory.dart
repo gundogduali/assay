@@ -34,6 +34,7 @@ final class AssetInventory {
     required Iterable<DeclaredAsset> assets,
     required Set<String> namedInPubspec,
     this.whyTypeIsNotKnown,
+    this.whyAssetsAreNotKnown,
     Map<String, List<String>> resolutionFiles = const {},
     Iterable<String> directories = const [],
   }) : assets = List.unmodifiable(assets),
@@ -61,6 +62,9 @@ final class AssetInventory {
       packageName: _nameOf(document),
       isPublishable: package?.isPublishable ?? true,
       whyTypeIsNotKnown: package?.whyTypeIsNotKnown,
+      whyAssetsAreNotKnown: project.exists(pubspec)
+          ? _whyNoListIn(document)
+          : null,
       assets: reading.assets(),
       namedInPubspec: {..._namedOutsideAssets(document)},
       resolutionFiles: reading.resolutionFiles(),
@@ -82,6 +86,13 @@ final class AssetInventory {
   /// such as that it is not valid YAML. `null` where it is known, and where
   /// there is no pubspec.
   final String? whyTypeIsNotKnown;
+
+  /// What makes it not known which assets the package declares: what is
+  /// wrong with its pubspec, that it is not valid YAML or holds no YAML
+  /// map, so that no list of assets can be read from it. `null` where it
+  /// is known, also that the package declares none, and where there is no
+  /// pubspec.
+  final String? whyAssetsAreNotKnown;
 
   /// The declared assets, in the order of the paths of their base files.
   final List<DeclaredAsset> assets;
@@ -111,6 +122,14 @@ final class AssetInventory {
       return null;
     }
   }
+
+  /// What keeps [document], a pubspec as it is read, from saying which
+  /// assets its package declares, or `null` where nothing does.
+  static String? _whyNoListIn(YamlNode? document) => switch (document) {
+    null => 'is not valid YAML',
+    YamlMap() => null,
+    _ => 'holds no YAML map',
+  };
 
   static String? _nameOf(YamlNode? document) => switch (document) {
     YamlMap(value: {'name': final String name}) => name,

@@ -73,11 +73,25 @@ final class SecretInShippedFile implements ProjectFileAnalysis {
   List<ProjectFileFinding> findingsIn(
     ProjectFileFacts facts,
     RuleParameters parameters,
-  ) => [
-    for (final file in ShippedFiles.of(facts.project))
-      if (facts.judgesAlone(file.path, listedBy: ShippedFiles.pubspec))
-        ..._findingsIn(facts, file),
-  ];
+  ) {
+    final shipped = ShippedFiles.read(facts.project);
+    if (shipped.whyNotKnown case final why?) {
+      facts.judgedNoFile(
+        check,
+        path: ShippedFiles.pubspec,
+        why:
+            '`${ShippedFiles.pubspec}` $why, so it is not known which files '
+            'the app ships: no check judged them, and the baseline keeps the '
+            'entries of ${check.key}.',
+      );
+      return const [];
+    }
+    return [
+      for (final file in shipped.files)
+        if (facts.judgesAlone(file.path, listedBy: ShippedFiles.pubspec))
+          ..._findingsIn(facts, file),
+    ];
+  }
 
   /// What the check finds in [file], read through [facts].
   static List<ProjectFileFinding> _findingsIn(

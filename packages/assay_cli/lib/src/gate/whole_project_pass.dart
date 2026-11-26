@@ -217,11 +217,12 @@ final class WholeProjectRun {
     for (final (_, part) in _parts) ...?part.result?.violations,
   ];
 
-  /// The checks that ran, each on the whole project.
+  /// The checks that ran, each on the whole project: none of the
+  /// project-file checks that could not tell which files they judge.
   Set<String> get checksThatRan => {
     for (final (_, part) in _parts)
       ...?part._report?.namesWith(CrossFileCheckStatus.ran),
-  };
+  }.difference({...?projectFiles?.result?.projectFiles?.judgedNoFile});
 
   /// The files in which the checks could not judge: for the cross-file
   /// checks those that do not compile, in an excluded path as well, the

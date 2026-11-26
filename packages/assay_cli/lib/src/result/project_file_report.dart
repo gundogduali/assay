@@ -15,6 +15,8 @@ final class ProjectFileReport implements ChecksRun {
   /// not judge, such as a file that is not of the format it should be, and
   /// [whyNotChecked] says why, one sentence for each. [setAside] are the
   /// files that a check left unread on a change, which did not touch them.
+  /// [judgedNoFile] are the checks that ran and could not tell which files
+  /// they judge.
   ProjectFileReport({
     required Iterable<CrossFileCheckOutcome> checks,
     required this.filesRead,
@@ -22,10 +24,12 @@ final class ProjectFileReport implements ChecksRun {
     Iterable<String> notChecked = const [],
     Iterable<String> whyNotChecked = const [],
     Iterable<String> setAside = const [],
+    Iterable<String> judgedNoFile = const [],
   }) : checks = List.unmodifiable(checks),
        notChecked = Set.unmodifiable(notChecked),
        whyNotChecked = List.unmodifiable(whyNotChecked),
-       setAside = Set.unmodifiable(setAside);
+       setAside = Set.unmodifiable(setAside),
+       judgedNoFile = Set.unmodifiable(judgedNoFile);
 
   @override
   final List<CrossFileCheckOutcome> checks;
@@ -53,6 +57,13 @@ final class ProjectFileReport implements ChecksRun {
   /// baseline keeps the entries of their results. None in a run on the
   /// project as it is, as every run of `project-files` is.
   final Set<String> setAside;
+
+  /// The names of the checks that ran and could not tell which files they
+  /// judge, so that they judged none: `secret_in_shipped_file` where the
+  /// pubspec says nothing of what ships, as where it is not valid YAML.
+  /// They are among the checks that ran, and the baseline keeps every entry
+  /// of theirs, in whatever file. The result schema does not carry them.
+  final Set<String> judgedNoFile;
 
   @override
   List<String> namesWith(CrossFileCheckStatus status) => [

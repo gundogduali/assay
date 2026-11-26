@@ -1,8 +1,10 @@
 /// The check of the shipped files in the gate on a change since a mark
 /// that holds the whole-project results, in a throwaway repository: a
 /// change of the pubspec, which says what ships, and a change of a shipped
-/// file that git ignores, which git names as no changed file. assay's own
-/// engine runs for real and the standard analysis command is recorded.
+/// file that git ignores, which git names as no changed file; how git is
+/// asked of those; and the entries of the baseline where the pubspec
+/// cannot say what ships. assay's own engine runs for real and the
+/// standard analysis command is recorded.
 library;
 
 import 'dart:io';
@@ -258,6 +260,45 @@ void main() {
       expect(
         MarkFile(p.join(repository.root, _mark)).read().mark.ignoredShipped,
         isNull,
+      );
+    });
+  });
+
+  group('the check of the shipped files where the pubspec is not valid '
+      'YAML', () {
+    test('judges no file, says why, and the gate and baseline update keep '
+        'the entries of its results', () async {
+      final root = await _app();
+      final added = await runProgram(root, ['baseline', 'update', '--add']);
+      writeFile(
+        root,
+        'pubspec.yaml',
+        'name: temporary_project\nflutter:\n  assets: [assets/config/\n',
+      );
+
+      final gate = await runGate(root, ['--reporter', 'json']);
+      final updated = await runProgram(root, ['baseline', 'update']);
+
+      expect(added.exitCode, 0, reason: added.err);
+      expect(gate.exitCode, 0, reason: gate.err);
+      expect(jsonObject(gate.result?['baseline'])['size'], 2);
+      expect(
+        gate.result?['notes'],
+        contains(
+          'Project-file checks: `pubspec.yaml` is not valid YAML, so it is '
+          'not known which files the app ships: no check judged them, and '
+          'the baseline keeps the entries of secret_in_shipped_file.',
+        ),
+      );
+      expect(updated.exitCode, 0, reason: updated.err);
+      expect(
+        [
+          for (final entry in Baseline.parse(
+            File(p.join(root, Baseline.fileName)).readAsStringSync(),
+          ).entries)
+            entry.rule,
+        ]..sort(),
+        ['debuggable_app', 'secret_in_shipped_file'],
       );
     });
   });

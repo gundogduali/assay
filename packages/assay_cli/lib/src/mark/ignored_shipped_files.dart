@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:assay_cli/src/changes/git.dart';
 import 'package:assay_cli/src/mark/mark_entries.dart';
+import 'package:assay_cli/src/project_files/project_file_facts.dart';
 import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
@@ -119,8 +120,9 @@ final class IgnoredShippedFiles {
   static final _wildcard = RegExp(r'[*?[\\]');
 
   /// The digest of the bytes of the file at [path], or `null` where it
-  /// cannot be read.
+  /// cannot be read or is no regular file, which is never opened.
   static String? _digestOf(String path) {
+    if (!isRegularFile(path)) return null;
     try {
       return '${sha256.convert(File(path).readAsBytesSync())}';
     } on FileSystemException {

@@ -64,6 +64,30 @@ void main() {
       expect([for (final file in shipped) file.path], ['.env', 'pubspec.yaml']);
     });
 
+    test(
+      'hold an asset declared for some flavors or platforms only, as '
+      'shipped by every build: a secret one build ships is shipped',
+      () async {
+        final shipped = await _shippedIn({
+          'pubspec.yaml':
+              'name: app\n'
+              'flutter:\n'
+              '  assets:\n'
+              '    - path: assets/paid/\n'
+              '      flavors: [paid]\n'
+              '    - path: assets/web/.env\n'
+              '      platforms: [web]\n',
+          'assets/paid/.env': 'A=1\n',
+          'assets/web/.env': 'A=2\n',
+        });
+
+        expect(
+          [for (final file in shipped) file.path],
+          ['assets/paid/.env', 'assets/web/.env', 'pubspec.yaml'],
+        );
+      },
+    );
+
     test('are none in a project with no pubspec', () async {
       final shipped = await _shippedIn({'assets/.env': 'A=1\n'});
 
