@@ -15,8 +15,9 @@ The plugin has three hooks:
 
 - **At session start** it takes a mark of the project with `assay mark`:
   the commit that is checked out, or that the project is in no git
-  repository, the baseline and the options files, and the results of the
-  cross-file checks that stand already. It prints nothing.
+  repository, the baseline and the options files, and the whole-project
+  results that stand already: those of the cross-file checks and of the
+  project-file checks. It prints nothing.
 - **After each edit** (the tools Edit and Write) it records the touched file
   in the session's ledger, with what a Dart file held before the first
   touch. That ledger is what says what changed in a project with no git
@@ -37,8 +38,10 @@ The plugin has three hooks:
     person where the person asked for it.
   - The gate passes with something new (advisory violations, configuration
     changes, dead code the change left behind in other files, code the
-    change copied, with the places of the other copies): it is handed to
-    the agent once in the session, and the turn ends.
+    change copied, with the places of the other copies, and a secret or a
+    weak setting of the platform the change wrote into a file the app ships
+    or is built with): it is handed to the agent once in the session, and
+    the turn ends.
   - The agent stops again without changing anything since it was blocked:
     it is let go, and the person is told that the gate still fails. This
     holds for a block on a suppression or a coverage-ignore comment too, so
@@ -54,6 +57,17 @@ made, and of a copy it wrote into, but never that of the copy it repeats,
 nor a region of a file the session did not touch, also where the session
 split a copy or copied a whole file and the region of the copy that stood
 moved. The gate never fails on what the cross-file checks find.
+
+The project-file checks judge the files of the app that are no Dart source:
+the pubspec and the assets it declares, the Android manifest with its
+network security configuration, and the `Info.plist` of iOS and macOS. The
+gate runs them at every turn end, also where the session changed none of
+those files, so a session that only edits the manifest is judged. A result
+of theirs is handed over only where the session made it: in a file the
+session wrote that held no such result when the session began, and for a
+file that is a result as a whole, a key store shipped as an asset, only
+where the session created the file. It is listed under "Whole project",
+once, and never blocks.
 
 ## Install
 

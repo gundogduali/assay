@@ -124,8 +124,8 @@ final class GateResult {
   /// The compile errors of the files that are not judged.
   final List<CompileError> compileErrors;
 
-  /// The violations of the result, the results of the cross-file checks
-  /// among them.
+  /// The violations of the result, the results of the cross-file and the
+  /// project-file checks among them.
   final List<ResultViolation> violations;
 
   /// The changes the change made to the configuration.

@@ -23,7 +23,8 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 ///
 /// The session is observed here as the other hooks observe it, so a
 /// session that the turn end sees first has its mark taken now, with the
-/// results of the cross-file checks that stand. The gate is then run on
+/// whole-project results that stand, of the cross-file and the
+/// project-file checks. The gate is then run on
 /// the change since that mark: from git, and where the mark was taken in
 /// no repository with the list of changes that the session ledger gives.
 /// It writes the full report under `.dart_tool/assay_agent/reports/`, and

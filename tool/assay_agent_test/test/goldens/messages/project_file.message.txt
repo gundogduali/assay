@@ -1,0 +1,9 @@
+assay gate: PASS - scope: changed files - 0 blocking, 0 advisory, 1 whole-project result, 0 changed files
+Next: nothing is required. What follows is new in this session and does not fail the gate.
+
+Whole project (1 new) - also in files the change did not touch; they do not fail the gate
+android/app/src/main/AndroidManifest.xml
+  4:9 cleartext_traffic_allowed: android:usesCleartextTraffic lets the app send any request over plain HTTP, which whoever is on the network can read and change.
+    fix: Remove android:usesCleartextTraffic and use HTTPS; let a host that has no TLS have clear text alone, in a domain-config of a network security configuration.
+
+Full report: .dart_tool/assay/reports/gate-changed.txt

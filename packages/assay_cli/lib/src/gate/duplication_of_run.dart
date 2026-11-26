@@ -114,7 +114,7 @@ final class DuplicationJudge {
     Configuration configuration,
     BothEnginesRun engines,
   ) {
-    final pass = engines.wholeProject;
+    final pass = engines.wholeProject?.crossFile;
     final found = pass?.result?.crossFile?.duplication;
     final whyNot = switch (pass) {
       _ when !asked =>
@@ -122,7 +122,7 @@ final class DuplicationJudge {
       _ when !_isOn(configuration) =>
         'the check `duplicated_code` is switched off',
       null => 'the cross-file pass did not run, so no duplication was measured',
-      WholeProjectRun(failure: _?) =>
+      WholeProjectPart(failure: _?) =>
         'the cross-file pass failed, so no duplication was measured',
       _ when found == null =>
         'the check `duplicated_code` failed, so no duplication was measured',

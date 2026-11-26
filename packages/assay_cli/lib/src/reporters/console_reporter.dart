@@ -49,8 +49,9 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// that lists them for any other. On a change the baseline does not apply
 /// to a changed file, so no violation of a rule is left out there: one the
 /// baseline knows stays in the list, with what the gate says of it. It
-/// applies to a result of a cross-file check there as well, which is left
-/// out and counted like any other it knows.
+/// applies to a whole-project result there as well, of a cross-file or a
+/// project-file check, which is left out and counted like any other it
+/// knows.
 ///
 /// The full report of the gate, which [ConsoleReporter.fullReport] writes,
 /// lists every violation, each one the baseline knows marked, and has no
@@ -309,7 +310,7 @@ final class ConsoleReporter implements Reporter {
     final blocksAllTheSame =
         result.scope == ResultScope.changed &&
         violation.tier == Tier.blocking &&
-        violation.source != ViolationSource.crossFile;
+        !violation.source.isWholeProject;
     return [
       if (known && blocksAllTheSame)
         inBaselineOfChangedFile

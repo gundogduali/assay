@@ -101,8 +101,50 @@ void main() {
       ], root);
 
       expect(run.exitCode, 0, reason: run.err);
-      expect(run.out, contains('1 cross-file results standing'));
+      expect(run.out, contains('1 whole-project results standing'));
       expect(_markAt(root, 'mark.json').crossFile?.fingerprints, hasLength(1));
+    });
+
+    test('with --cross-file, keeps the results of the project-file checks '
+        'that stand beside those of the cross-file checks, in the one entry '
+        'of the mark', () async {
+      final root = await temporaryProject({
+        ..._withUnusedFile,
+        'android/app/src/main/AndroidManifest.xml':
+            '<manifest '
+            'xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '  <application android:debuggable="true"/>\n'
+            '</manifest>\n',
+      });
+
+      final run = await _run([
+        'mark',
+        '--out',
+        'mark.json',
+        '--cross-file',
+      ], root);
+      final checked = await _run(['project-files', '--reporter', 'json'], root);
+
+      expect(run.exitCode, 0, reason: run.err);
+      expect(run.out, contains('2 whole-project results standing'));
+      final found = [
+        for (final violation in jsonObjects(
+          jsonObject(jsonDecode(checked.out))['violations'],
+        ))
+          jsonText(violation['fingerprint']),
+      ];
+      expect(found, hasLength(1));
+      final mark = _markAt(root, 'mark.json').crossFile?.fingerprints;
+      expect(mark, hasLength(2));
+      expect(mark, containsAll(found));
+      expect(
+        jsonObject(
+          jsonObject(
+            jsonDecode(File(p.join(root, 'mark.json')).readAsStringSync()),
+          )['parts'],
+        ).keys,
+        containsAll([CrossFileMark.entry]),
+      );
     });
 
     test('with --cross-file, keeps the duplicated regions that stand, by '

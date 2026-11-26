@@ -324,11 +324,12 @@ final class _Composer {
     note: _atTurnEnd
         ? 'also in files the change did not touch; they do not fail the '
               'gate'
-        : 'results of the cross-file checks; they do not fail the gate',
+        : 'results of the cross-file and project-file checks; they do not '
+              'fail the gate',
     deliverable: true,
     items: [
       for (final violation in MessageSelection.sortedViolations(
-        _selected.crossFile,
+        _selected.wholeProject,
       ))
         ViolationItem(violation, key: violation.fingerprint),
       for (final error in MessageSelection.sortedErrors(

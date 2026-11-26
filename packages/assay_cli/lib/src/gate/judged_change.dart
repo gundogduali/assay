@@ -74,10 +74,11 @@ final class JudgedChange {
   /// to judge it, and what became of the conditions on it.
   final DuplicationOfRun duplicationOfRun;
 
-  /// The results of the cross-file checks that stood at the start of the
-  /// change: those of the mark the change is the change since, but for the
-  /// regions of duplicated code, which stood unless they hold a new code
-  /// line of the change (see `StandingResultsOfChange.standingIn`).
+  /// The whole-project results that stood at the start of the change:
+  /// those of the mark the change is the change since, but for the regions
+  /// of duplicated code, which stood unless they hold a new code line of
+  /// the change, and the results of the project-file checks, which stood
+  /// unless the change made them (see `StandingResultsOfChange.standingIn`).
   final CrossFileMark standing;
 
   /// What became of each gate condition the configuration writes: those
@@ -116,7 +117,7 @@ final class JudgedChange {
       if (changes != null && configurationBefore == null)
         _configurationBeforeNotRead,
       if (changes != null &&
-          engines.wholeProject == null &&
+          engines.wholeProject?.crossFile == null &&
           !changes.holdsWhatTheCrossFileChecksRead &&
           [...changes.changed, ...changes.deleted].isNotEmpty)
         _nothingForTheCrossFileChecks,

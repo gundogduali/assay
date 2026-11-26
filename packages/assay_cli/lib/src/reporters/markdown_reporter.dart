@@ -23,9 +23,9 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// - for a judgement that fails, why, each reason with its name in the
 ///   result schema, and what to do next;
 /// - a table of the violations by tier: on a change those in the changed
-///   files apart from the results of the cross-file checks on the whole
-///   project, and against a baseline the new ones apart from those the
-///   baseline knows;
+///   files apart from the whole-project results, of the cross-file and the
+///   project-file checks, and against a baseline the new ones apart from
+///   those the baseline knows;
 /// - the configuration errors, and the compile errors of the files that
 ///   are not judged;
 /// - for a result of the gate, the gate conditions with the line coverage,
@@ -185,14 +185,14 @@ final class MarkdownReporter implements Reporter {
 
   /// The rows of the table of the violations of [result], each with which
   /// violations it counts: on a change, those in the changed files and the
-  /// results of the cross-file checks on the whole project, these by what
-  /// the baseline says of them where one was consulted; against a baseline
-  /// elsewhere, the new ones and those it knows; else all of them.
+  /// whole-project results, of the cross-file and project-file checks, these
+  /// by what the baseline says of them where one was consulted; against a
+  /// baseline elsewhere, the new ones and those it knows; else all of them.
   static List<_CountedRow> _countedRows(AssayResult result) {
     final byBaseline = _byBaseline(result);
     if (result.scope != ResultScope.changed) return byBaseline;
     bool ofTheProject(ResultViolation violation) =>
-        violation.source == ViolationSource.crossFile;
+        violation.source.isWholeProject;
     return [
       ('In the changed files', (each) => !ofTheProject(each)),
       for (final (name, among) in byBaseline)

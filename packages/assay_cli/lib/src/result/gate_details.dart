@@ -151,9 +151,10 @@ final class GateDetails {
   /// was not asked or the check `duplicated_code` did not run.
   final GateDuplication? duplication;
 
-  /// The results of the cross-file checks that stood at the start of the
-  /// change: those of the mark the change is the change since, and the
-  /// regions of duplicated code that hold no new code line of the change.
+  /// The whole-project results that stood at the start of the change:
+  /// those of the mark the change is the change since, the regions of
+  /// duplicated code that hold no new code line of the change, and the
+  /// results of the project-file checks that the change did not make.
   /// Empty in the project judgement.
   final CrossFileMark standing;
 

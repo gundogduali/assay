@@ -1,4 +1,5 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/changes/changed_files_source.dart';
 import 'package:assay_cli/src/changes/new_lines.dart';
 import 'package:assay_cli/src/gate/change_under_judgement.dart';
 import 'package:assay_cli/src/gate/new_lines_of_change.dart';
@@ -8,15 +9,16 @@ import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 
-/// The results of the cross-file checks that stood at the start of a
-/// change under judgement.
+/// The whole-project results that stood at the start of a change under
+/// judgement.
 extension StandingResultsOfChange on ChangeUnderJudgement {
-  /// The results of the cross-file checks that stood at the start of this
-  /// change in [project], of those that [pass], the cross-file pass of its
-  /// run, found: those of [marked], the mark the change is the change
-  /// since, by their fingerprints, but for the regions of
-  /// `duplicated_code`, each of which stood unless it holds a new code line
-  /// of the change.
+  /// The whole-project results that stood at the start of this change in
+  /// [project], of those that [pass], the whole-project run of its
+  /// judgement, found: those of [marked], the mark the change is the
+  /// change since, by their fingerprints; the regions of `duplicated_code`,
+  /// each of which stood unless it holds a new code line of the change;
+  /// and the results of the project-file checks, each of which stood
+  /// unless the change made it.
   ///
   /// A region of duplicated code is made by the change only where one of
   /// its code lines, the lines a token of its code lies on, is a new line
@@ -31,8 +33,19 @@ extension StandingResultsOfChange on ChangeUnderJudgement {
   /// did not touch. A region the change made is never in the mark, though
   /// its fingerprint may be.
   ///
+  /// A result of a project-file check is made by the change only where it
+  /// is not in [marked] and the change touched its file: wrote it, or
+  /// created it; and a result of a whole file, such as a key store shipped
+  /// as an asset, only where the change created its file. Every other
+  /// result stood, also on a change since a mark that holds none, such as
+  /// one taken without the whole-project checks or by an earlier release,
+  /// and on a change since a commit: so a session is never handed a
+  /// result in a file it did not touch, nor one of a file it only edited
+  /// that the mark holds.
+  ///
   /// The before-state is read only of the changed files that hold a
-  /// region, of all of them at once, and once for whatever else needs it.
+  /// region, and of those that hold the result of a whole file, of all of
+  /// them at once, and once for whatever else needs it.
   ///
   /// Throws a `GitFailure` when git does not say what a file held.
   CrossFileMark standingIn(
@@ -40,20 +53,53 @@ extension StandingResultsOfChange on ChangeUnderJudgement {
     required CrossFileMark marked,
     required WholeProjectRun? pass,
   }) {
-    final found = pass?.result;
-    final regions = [
-      for (final violation in found?.violations ?? const <ResultViolation>[])
-        if (violation.rule == CrossFileCheck.duplicatedCode.key) violation,
-    ];
-    if (found == null || regions.isEmpty) return marked;
-    final made = _madeIn(project, regions, found);
+    final found = pass?.crossFile?.result;
+    final regions = _regionsIn(found);
+    final ofProjectFiles = [...?pass?.projectFiles?.result?.violations];
+    if (regions.isEmpty && ofProjectFiles.isEmpty) return marked;
+    final made = {
+      if (found != null && regions.isNotEmpty)
+        ..._madeIn(project, regions, found),
+      ..._projectFileResultsMade(ofProjectFiles, marked),
+    };
     return CrossFileMark([
       for (final fingerprint in marked.fingerprints)
         if (!made.contains(fingerprint)) fingerprint,
-      for (final region in regions)
-        if (!made.contains(region.fingerprint.published))
-          region.fingerprint.published,
+      for (final result in [...regions, ...ofProjectFiles])
+        if (!made.contains(result.fingerprint.published))
+          result.fingerprint.published,
     ]);
+  }
+
+  /// The results of `duplicated_code` among those of [found], the result
+  /// of the cross-file checks, where they ran.
+  static List<ResultViolation> _regionsIn(AssayResult? found) => [
+    for (final violation in found?.violations ?? const <ResultViolation>[])
+      if (violation.rule == CrossFileCheck.duplicatedCode.key) violation,
+  ];
+
+  /// The published fingerprints of the [results] of the project-file
+  /// checks that this change made, which [marked] does not hold: each in a
+  /// file the change touched, and a result of a whole file in one it
+  /// created.
+  Set<String> _projectFileResultsMade(
+    List<ResultViolation> results,
+    CrossFileMark marked,
+  ) {
+    final touched = [
+      for (final result in results)
+        if (touches(result.file) && !marked.contains(result.fingerprint))
+          result,
+    ];
+    final before = beforeStatesOf([
+      for (final result in touched)
+        if (result.isOfWholeFile) result.file,
+    ]);
+    return {
+      for (final result in touched)
+        if (!result.isOfWholeFile || before[result.file] is NoBeforeState)
+          result.fingerprint.published,
+    };
   }
 
   /// The published fingerprints of the [regions] of duplicated code, of

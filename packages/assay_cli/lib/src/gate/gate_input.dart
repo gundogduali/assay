@@ -39,9 +39,9 @@ final class GateBaseline {
   final List<BaselineGrowthRecord> growthRecords;
 }
 
-/// The whole-project results of a judgement: what the pass over the whole
-/// project found, on a change also in files the change did not touch. They
-/// are reported and never fail the gate.
+/// The whole-project results of a judgement: what the cross-file and the
+/// project-file checks found, on a change also in files the change did not
+/// touch. They are reported and never fail the gate.
 @immutable
 final class WholeProjectResults {
   /// Creates the whole-project results. Its lists are kept in the order
@@ -55,8 +55,8 @@ final class WholeProjectResults {
   /// No whole-project result.
   static final WholeProjectResults none = WholeProjectResults();
 
-  /// The results of the cross-file checks, those the baseline knows among
-  /// them, which the result marks as such.
+  /// The results of the cross-file and the project-file checks, those the
+  /// baseline knows among them, which the result marks as such.
   final List<ResultViolation> violations;
 
   /// The compile errors in files the change did not touch.
@@ -158,9 +158,9 @@ final class GateInput {
   /// configuration; the gate fails on the configuration error all the same.
   final bool packagesNotFetched;
 
-  /// The results of the cross-file checks that stood at the start of the
-  /// change: the result marks them, and the full report lists them. Not
-  /// read in the project judgement.
+  /// The whole-project results that stood at the start of the change: the
+  /// result marks them, and the full report lists them. Not read in the
+  /// project judgement.
   final CrossFileMark standing;
 
   /// What became of each gate condition the configuration writes: those

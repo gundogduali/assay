@@ -99,6 +99,7 @@ abstract class _BaselineSubcommand extends AssayCommand {
             commandLine,
             otherConfigurationErrors: errors,
             crossFile: true,
+            projectFiles: true,
           ),
         );
     final result = judged.merged();

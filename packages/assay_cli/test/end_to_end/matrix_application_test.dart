@@ -285,11 +285,30 @@ const _ofEveryProjectFileCheck = [
   'cleartext_traffic_allowed ios/Runner/Info.plist:11:3',
 ];
 
+/// The results of the project-file checks in [sarif], a SARIF document,
+/// each as `<baseline state> <level> <check>`.
+List<String> _ofProjectFilesIn(Object? sarif) {
+  final checks = {
+    for (final analysis in projectFileAnalyses) analysis.check.key,
+  };
+  return [
+    if (sarif case {'runs': [{'results': final List<Object?> results}]})
+      for (final result in results)
+        if (result case {
+          'ruleId': final String rule,
+          'level': final String level,
+          'baselineState': final String state,
+        } when checks.contains(rule))
+          '$state $level $rule',
+  ];
+}
+
 /// How many entries the baseline of the fixture has: one for each violation
 /// of a rule, or of the diagnostic of the SDK that the rule leaves its place
-/// to, and one for each cross-file result. The recommended preset reports
-/// no other SDK lint in the fixture.
-const _entriesOfTheFixture = 115;
+/// to, and one for each whole-project result, of the cross-file checks and
+/// of the project-file checks. The recommended preset reports no other SDK
+/// lint in the fixture.
+const _entriesOfTheFixture = 120;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -574,9 +593,10 @@ void main() {
     test('in a throwaway repository, as CI judges it, one run of `gate '
         '--scope project` writes the SARIF, GitHub and GitLab reports to '
         'files, with the new violation as failing and the known ones as '
-        'known and the security class of each rule of security in the '
-        'SARIF, prints how much the baseline grew since the previous '
-        'commit, and fails', () async {
+        'known, the results of the project-file checks among them as '
+        'advisory, and the security class of each rule and project-file '
+        'check of security in the SARIF, prints how much the baseline grew '
+        'since the previous commit, and fails', () async {
       final project = await runs.setUpProject(inRepository: true);
       final repository =
           project.repository ?? fail('The project is in no repository.');
@@ -705,6 +725,37 @@ void main() {
             'external/owasp-mobile-2024/m9',
             '5.5',
           ],
+          'debuggable_app': [
+            'security',
+            'external/cwe/cwe-489',
+            'external/owasp-mobile-2024/m8',
+            '6.5',
+          ],
+          'app_backup_allowed': [
+            'security',
+            'external/cwe/cwe-530',
+            'external/owasp-mobile-2024/m9',
+            '3.9',
+          ],
+          'exported_component_without_permission': [
+            'security',
+            'external/cwe/cwe-926',
+            'external/owasp-mobile-2024/m8',
+            '5.3',
+          ],
+          'secret_in_shipped_file': [
+            'security',
+            'external/cwe/cwe-798',
+            'external/cwe/cwe-540',
+            'external/owasp-mobile-2024/m1',
+            '7.8',
+          ],
+          'cleartext_traffic_allowed': [
+            'security',
+            'external/cwe/cwe-319',
+            'external/owasp-mobile-2024/m5',
+            '5.9',
+          ],
         },
       );
       final results = [
@@ -719,6 +770,13 @@ void main() {
       expect(results, hasLength(_entriesOfTheFixture + 1));
       expect(results.where((result) => result.startsWith('new ')), [
         'new avoid_dynamic',
+      ]);
+      expect(_ofProjectFilesIn(sarif), [
+        'unchanged note debuggable_app',
+        'unchanged note app_backup_allowed',
+        'unchanged note exported_component_without_permission',
+        'unchanged note secret_in_shipped_file',
+        'unchanged note cleartext_traffic_allowed',
       ]);
       final github = LineSplitter.split(project.read('reports/github.txt'));
       expect(github.where((line) => line.startsWith('::error ')), [

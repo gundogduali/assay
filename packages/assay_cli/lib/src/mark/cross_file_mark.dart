@@ -2,20 +2,23 @@ import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/mark/mark_entries.dart';
 import 'package:meta/meta.dart';
 
-/// The cross-file mark: the fingerprints of the results of the cross-file
-/// checks that stood in the project when a mark of it was taken.
+/// The cross-file mark: the fingerprints of the whole-project results, of
+/// the cross-file and of the project-file checks, that stood in the
+/// project when a mark of it was taken. It keeps its name and the name of
+/// its entry from the time it held those of the cross-file checks alone.
 ///
-/// A result of the gate says of each result of the cross-file checks
-/// whether it is in the mark: whether it stood before the change, or the
-/// change left it behind. A result in the mark is told apart by its
+/// A result of the gate says of each whole-project result whether it is in
+/// the mark: whether it stood before the change, or the change left it
+/// behind. A result in the mark is told apart by its
 /// fingerprint, so one that the change keeps, or that it removes and
 /// brings back as it was, stood before; and the full report lists it all
 /// the same.
 ///
 /// It is one part of a mark of the project, kept as one entry of the file
 /// of the mark, taken once with the other parts and never updated. A mark
-/// has none where it was taken without the cross-file checks: nothing
-/// then stood, as far as the gate knows.
+/// has none where it was taken without the whole-project checks: nothing
+/// then stood, as far as the gate knows, but the results of the
+/// project-file checks in files the change did not touch.
 @immutable
 final class CrossFileMark {
   /// Creates the mark of the results whose fingerprints, in the published

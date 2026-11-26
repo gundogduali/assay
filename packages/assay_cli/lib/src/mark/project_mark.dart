@@ -128,8 +128,8 @@ final class ProjectMark {
   /// What the options files held.
   final ConfigurationMark configuration;
 
-  /// The results of the cross-file checks that stood, or `null` where none
-  /// were looked for.
+  /// The whole-project results that stood, of the cross-file and the
+  /// project-file checks, or `null` where none were looked for.
   final CrossFileMark? crossFile;
 
   /// [entries] with every part of this mark added.

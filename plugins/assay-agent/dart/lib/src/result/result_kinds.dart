@@ -86,12 +86,22 @@ enum ViolationSource {
   crossFile('cross_file'),
 
   /// An asset check.
-  assets('assets');
+  assets('assets'),
+
+  /// A project-file check: of a file that is no Dart source and that the
+  /// app ships or is built with, such as the Android manifest.
+  projectFile('project_file');
 
   const ViolationSource(this.key);
 
   /// The name of the source in the result schema.
   final String key;
+
+  /// Whether a violation of this source is a whole-project result rather
+  /// than one of a changed file: a result of a cross-file check or of a
+  /// project-file check, which never fails the gate and which the
+  /// baseline takes out of the message at turn end as well.
+  bool get isWholeProject => this == crossFile || this == projectFile;
 }
 
 /// Whether a violation fails the gate.

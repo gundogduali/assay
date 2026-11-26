@@ -6,27 +6,55 @@ import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/project_files/project_file_checks.dart';
+import 'package:assay_cli/src/result/checks_run.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
 import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
+import 'package:meta/meta.dart';
 
-/// The cross-file checks as the gate and the baseline commands run them:
-/// on the whole project, once in a run, through assay's own engine.
+/// The whole-project checks as the gate and the baseline commands run
+/// them, once in a run, through assay's own engine: the cross-file checks
+/// where [crossFile] says so, and the project-file checks where
+/// [projectFiles] does.
 ///
 /// Their results never fail anything, so nothing about them stops a run
-/// either: a pass that throws is a run without cross-file results, which
+/// either: a pass that throws is a run without results of its kind, which
 /// says what it threw.
+@immutable
 final class WholeProjectPass {
-  /// Creates the pass that runs the cross-file checks that exist.
-  const WholeProjectPass();
+  /// Creates the pass of the cross-file checks where [crossFile] says so
+  /// and of the project-file checks where [projectFiles] does.
+  const WholeProjectPass({this.crossFile = false, this.projectFiles = false});
 
-  /// The names of the cross-file checks that exist, as the configuration
-  /// and the entries of a baseline name them: the checks the command
-  /// `cross-file` runs.
+  /// The pass that [command] asks for under [configuration]: of each kind
+  /// of check it asks for of which one check at least is switched on, or
+  /// `null` where there is none.
+  static WholeProjectPass? askedBy(
+    JudgingCommand command,
+    Configuration configuration,
+  ) {
+    final pass = WholeProjectPass(
+      crossFile: command.crossFile && runsUnder(configuration),
+      projectFiles: command.projectFiles && projectFilesRunUnder(configuration),
+    );
+    return pass.crossFile || pass.projectFiles ? pass : null;
+  }
+
+  /// Whether the pass runs the cross-file checks.
+  final bool crossFile;
+
+  /// Whether the pass runs the project-file checks.
+  final bool projectFiles;
+
+  /// The names of the whole-project checks that exist, as the
+  /// configuration and the entries of a baseline name them: the checks the
+  /// commands `cross-file` and `project-files` run.
   static final Set<String> checkNames = {
     for (final analysis in crossFileAnalyses) analysis.check.key,
+    for (final analysis in projectFileAnalyses) analysis.check.key,
   };
 
   /// Whether the cross-file checks run under [configuration]: at least one
@@ -35,43 +63,81 @@ final class WholeProjectPass {
     (analysis) => configuration.crossFileCheck(analysis.check).enabled.value,
   );
 
-  /// The cross-file mark of [project] now: the results of the cross-file checks that stand, under the
-  /// configuration as it is now, with [rules]. They are found by a pass of
-  /// their own through assay's own engine; the standard analysis command
-  /// does not run.
+  /// Whether the project-file checks run under [configuration]: at least
+  /// one of them is switched on.
+  static bool projectFilesRunUnder(Configuration configuration) =>
+      projectFileAnalyses.any(
+        (analysis) =>
+            configuration.projectFileCheck(analysis.check).enabled.value,
+      );
+
+  /// The cross-file mark of [project] now: the results of the
+  /// whole-project checks that stand, the cross-file and the project-file
+  /// checks, under the configuration as it is now, with [rules]. They are
+  /// found by a pass of their own through assay's own engine; the standard
+  /// analysis command does not run.
   ///
   /// The mark is empty where no check runs: under a configuration that
-  /// switches every one of them off or is in error, and where the pass
-  /// throws. Nothing then stood, as far as the gate knows, and what the
-  /// checks find later is not in the mark.
+  /// switches every one of them off or is in error. A kind whose pass
+  /// throws adds nothing to it. Nothing then stood, as far as the gate
+  /// knows, and what the checks find later is not in the mark.
   static Future<CrossFileMark> standingIn(
     Project project,
     RuleRegistry rules,
   ) async {
     final configuration = project.readConfiguration(rules);
-    if (!runsUnder(configuration)) return CrossFileMark.empty;
-    final standing = await run(Engine(rules: rules), project, configuration);
+    final pass = askedBy(
+      const JudgingCommand('mark', crossFile: true, projectFiles: true),
+      configuration,
+    );
+    if (pass == null) return CrossFileMark.empty;
+    final standing = await pass.run(
+      Engine(rules: rules),
+      project,
+      configuration,
+    );
     return CrossFileMark.ofResults([
-      for (final violation
-          in standing.result?.violations ?? const <ResultViolation>[])
-        violation.fingerprint,
+      for (final violation in standing.violations) violation.fingerprint,
     ]);
   }
 
-  /// Runs the cross-file checks on [project] under [configuration] through
-  /// [engine], and gives what they found and how long that took.
-  static Future<WholeProjectRun> run(
+  /// Runs the checks of this pass on [project] under [configuration]
+  /// through [engine], the project-file checks first, and gives what each
+  /// kind found and how long that took. On a change, which [touched] says
+  /// the files of, the project-file checks that judge each of their files
+  /// apart read only those it touched (see [ProjectFileChecks.run]).
+  Future<WholeProjectRun> run(
     Engine engine,
     Project project,
-    Configuration configuration,
+    Configuration configuration, {
+    bool Function(String path)? touched,
+  }) async => WholeProjectRun._(
+    projectFiles: projectFiles
+        ? await _timed(
+            () => ProjectFileChecks(
+              engine,
+            ).run(project, configuration, touched: touched),
+          )
+        : null,
+    crossFile: crossFile
+        ? await _timed(
+            () => CrossFileChecks(engine).run(project, configuration),
+          )
+        : null,
+  );
+
+  /// What [checks] give, a run of one kind of check, and how long it took;
+  /// or what it threw, in one line as a terminal shows it.
+  static Future<WholeProjectPart> _timed(
+    Future<AssayResult> Function() checks,
   ) async {
     final watch = Stopwatch()..start();
     try {
-      final result = await CrossFileChecks(engine).run(project, configuration);
-      return WholeProjectRun._(result: result, took: watch.elapsed);
+      final result = await checks();
+      return WholeProjectPart._(result: result, took: watch.elapsed);
     } on Object catch (error) {
       final thrown = firstLineOf('$error');
-      return WholeProjectRun._(
+      return WholeProjectPart._(
         took: watch.elapsed,
         failure: printable(thrown.isEmpty ? '${error.runtimeType}' : thrown),
       );
@@ -79,49 +145,96 @@ final class WholeProjectPass {
   }
 }
 
-/// What one run of the cross-file checks on the whole project gave, in a
-/// run of the gate or of a baseline command.
-final class WholeProjectRun {
-  WholeProjectRun._({required this.took, this.result, this.failure});
+/// What the run of one kind of whole-project check gave: the cross-file
+/// checks, or the project-file checks.
+@immutable
+final class WholeProjectPart {
+  const WholeProjectPart._({required this.took, this.result, this.failure});
 
-  /// What became of the pass of [run], a run of the cross-file checks, or
-  /// `null` where they did not run.
-  static CrossFilePassStatus statusOf(WholeProjectRun? run) => switch (run) {
-    null => CrossFilePassStatus.notRun,
-    WholeProjectRun(failure: _?) => CrossFilePassStatus.failed,
-    _ => CrossFilePassStatus.ran,
-  };
-
-  /// What the checks found, or `null` when the pass threw.
+  /// What the checks found, or `null` when their run threw.
   final AssayResult? result;
 
-  /// How long the pass and the checks took together.
+  /// How long their run took.
   final Duration took;
 
-  /// What the pass threw, in one line as a terminal shows it, or `null`
+  /// What their run threw, in one line as a terminal shows it, or `null`
   /// when it did not.
   final String? failure;
 
-  /// The checks that ran, each on the whole project.
-  Set<String> get checksThatRan => {
-    ...?result?.crossFile?.namesWith(CrossFileCheckStatus.ran),
-  };
+  /// What the run says of itself: which checks ran, and why they did not
+  /// judge some part of the project.
+  ChecksRun? get _report => result?.checksRun;
+}
 
-  /// The checks that threw while they ran, each with what it threw.
-  List<CrossFileCheckOutcome> get failedChecks => [
-    for (final check
-        in result?.crossFile?.checks ?? const <CrossFileCheckOutcome>[])
-      if (check.status == CrossFileCheckStatus.failed) check,
+/// A kind of whole-project check, as the notes of a run name it.
+enum _Kind {
+  crossFile('Cross-file checks', 'pass', 'cross-file'),
+  projectFile('Project-file checks', 'run', 'project-file');
+
+  const _Kind(this.title, this.run, this.adjective);
+
+  /// The name of the kind that a note begins with.
+  final String title;
+
+  /// What a note calls the run of the checks of the kind.
+  final String run;
+
+  /// The kind as a word before "check".
+  final String adjective;
+}
+
+/// What one run of the whole-project checks gave, in a run of the gate or
+/// of a baseline command: the cross-file checks where they ran, and the
+/// project-file checks where they ran.
+final class WholeProjectRun {
+  WholeProjectRun._({this.crossFile, this.projectFiles});
+
+  /// What became of the pass of the cross-file checks of [run], or of a
+  /// run of no whole-project check, `null`: it did not run where the run
+  /// did not ask for it, whatever became of the project-file checks.
+  static CrossFilePassStatus statusOf(WholeProjectRun? run) =>
+      switch (run?.crossFile) {
+        null => CrossFilePassStatus.notRun,
+        WholeProjectPart(failure: _?) => CrossFilePassStatus.failed,
+        _ => CrossFilePassStatus.ran,
+      };
+
+  /// What the cross-file checks gave, or `null` where they did not run.
+  final WholeProjectPart? crossFile;
+
+  /// What the project-file checks gave, or `null` where they did not run.
+  final WholeProjectPart? projectFiles;
+
+  /// The parts of the run, each with its kind.
+  List<(_Kind, WholeProjectPart)> get _parts => [
+    if (crossFile case final part?) (_Kind.crossFile, part),
+    if (projectFiles case final part?) (_Kind.projectFile, part),
   ];
 
-  /// The files in which the checks could not judge: those that do not
-  /// compile, in an excluded path as well, the translation files that
-  /// `unused_l10n` could not judge, and the Dart files of a package whose
-  /// type is not known.
+  /// The results of both kinds: those of the cross-file checks, then those
+  /// of the project-file checks.
+  List<ResultViolation> get violations => [
+    for (final (_, part) in _parts) ...?part.result?.violations,
+  ];
+
+  /// The checks that ran, each on the whole project.
+  Set<String> get checksThatRan => {
+    for (final (_, part) in _parts)
+      ...?part._report?.namesWith(CrossFileCheckStatus.ran),
+  };
+
+  /// The files in which the checks could not judge: for the cross-file
+  /// checks those that do not compile, in an excluded path as well, the
+  /// translation files that `unused_l10n` could not judge, and the Dart
+  /// files of a package whose type is not known; for the project-file
+  /// checks the files they read and could not judge, and those a check set
+  /// aside on a change, which did not touch them.
   Set<String> get notChecked => {
-    for (final file in result?.files ?? const <ResultFile>[])
+    for (final file in crossFile?.result?.files ?? const <ResultFile>[])
       if (file.status == FileStatus.notJudged) file.path,
-    ...?result?.crossFile?.notChecked,
+    ...?crossFile?.result?.crossFile?.notChecked,
+    ...?projectFiles?.result?.projectFiles?.notChecked,
+    ...?projectFiles?.result?.projectFiles?.setAside,
   };
 
   /// What the checks found, for a decision of the gate on a change: every
@@ -131,9 +244,10 @@ final class WholeProjectRun {
   /// two engines report themselves.
   WholeProjectResults resultsBeside(Set<String> changedFiles) =>
       WholeProjectResults(
-        violations: result?.violations ?? const [],
+        violations: violations,
         compileErrors: [
-          for (final error in result?.compileErrors ?? const <CompileError>[])
+          for (final error
+              in crossFile?.result?.compileErrors ?? const <CompileError>[])
             if (!changedFiles.contains(error.file)) error,
         ],
       );
@@ -142,20 +256,33 @@ final class WholeProjectRun {
   /// two engines judged every file there, and report each file that does
   /// not compile themselves.
   WholeProjectResults get resultsOfTheProject =>
-      WholeProjectResults(violations: result?.violations ?? const []);
+      WholeProjectResults(violations: violations);
 
-  /// What a person is told of the run besides its results: a check that
-  /// failed, or the pass that failed, and that it is a defect of assay,
-  /// and why the checks did not judge some part of the project. Nothing
-  /// for a run in which every check that is on ran and judged everywhere.
+  /// What a person is told of the run besides its results, each note
+  /// beginning with the kind of check it is of: a pass that failed, and
+  /// that it is a defect of assay, a check that failed, and why the checks
+  /// did not judge some part of the project. Nothing for a run in which
+  /// every check that is on ran and judged everywhere.
   List<String> get notes => [
-    if (failure case final thrown?)
-      'Cross-file checks: the pass failed with `$thrown`, so no result of '
-          'a cross-file check is reported. That is a defect of assay, not '
-          'of the project.',
-    for (final check in failedChecks)
-      'Cross-file checks: `${check.name}`: ${check.failure ?? 'it failed.'}',
-    for (final why in result?.crossFile?.whyNotChecked ?? const <String>[])
-      'Cross-file checks: $why',
+    for (final (kind, part) in _parts)
+      if (part.failure case final thrown?)
+        '${kind.title}: the ${kind.run} failed with `$thrown`, so no result '
+            'of a ${kind.adjective} check is reported. That is a defect of '
+            'assay, not of the project.',
+    for (final (kind, part) in _parts) ..._failedChecksOf(kind, part),
+    for (final (kind, part) in _parts)
+      for (final why in part._report?.whyNotChecked ?? const <String>[])
+        '${kind.title}: $why',
+  ];
+
+  /// What a person is told of each check of [part], of [kind], that threw
+  /// while it ran.
+  static Iterable<String> _failedChecksOf(
+    _Kind kind,
+    WholeProjectPart part,
+  ) => [
+    for (final check in part._report?.checks ?? const <CrossFileCheckOutcome>[])
+      if (check.status == CrossFileCheckStatus.failed)
+        '${kind.title}: `${check.name}`: ${check.failure ?? 'it failed.'}',
   ];
 }

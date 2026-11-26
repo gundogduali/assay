@@ -102,12 +102,11 @@ final class BlockedState {
   }
 
   /// The blocking violations of the rules in [result], each by its
-  /// fingerprint and its place. The results of the cross-file checks are
-  /// not among them.
+  /// fingerprint and its place. The whole-project results, of the
+  /// cross-file and the project-file checks, are not among them.
   static List<List<Object>> _blockingViolationsOf(GateResult result) => [
     for (final violation in result.violations)
-      if (violation.tier == Tier.blocking &&
-          violation.source != ViolationSource.crossFile)
+      if (violation.tier == Tier.blocking && !violation.source.isWholeProject)
         [
           violation.fingerprint,
           violation.rule,

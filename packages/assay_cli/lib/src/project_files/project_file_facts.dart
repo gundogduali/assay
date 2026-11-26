@@ -16,14 +16,46 @@ import 'package:assay_cli/src/project/project.dart';
 /// asks for it.
 final class ProjectFileFacts {
   /// Creates the facts of [project], whose files are read through
-  /// [provider], the file system on disk unless given.
-  ProjectFileFacts(this.project, {ResourceProvider? provider})
-    : _provider = provider ?? PhysicalResourceProvider.INSTANCE;
+  /// [provider], the file system on disk unless given; on a change, which
+  /// [touched] says the files of, by whether it touched each.
+  ProjectFileFacts(
+    this.project, {
+    ResourceProvider? provider,
+    bool Function(String path)? touched,
+  }) : _provider = provider ?? PhysicalResourceProvider.INSTANCE,
+       _touched = touched;
 
   /// The project whose files are read.
   final Project project;
 
   final ResourceProvider _provider;
+
+  /// Whether the change under judgement touched the file at a path, or
+  /// `null` where the run is on the project as it is.
+  final bool Function(String path)? _touched;
+
+  /// The files a check set aside, see [judgesAlone].
+  final Set<String> _setAside = {};
+
+  /// Whether a check that judges each of its files apart from the others,
+  /// as the check of the shipped files does, judges the file at [path] in
+  /// this run: every file in a run on the project as it is, and on a
+  /// change only a file the change touched, wrote or created. A result in
+  /// any other file stood before the change, which did not touch it, so
+  /// reading the file would find nothing the change made. A file not
+  /// judged so is set aside: the run says so, and the baseline keeps the
+  /// entries of its results.
+  bool judgesAlone(String path) {
+    if (_touched case final touched? when !touched(path)) {
+      _setAside.add(path);
+      return false;
+    }
+    return true;
+  }
+
+  /// The files that a check set aside, as [judgesAlone] says, in the order
+  /// of their paths: none in a run on the project as it is.
+  List<String> get setAside => _setAside.toList()..sort();
 
   /// The bytes of each file asked for, by its path; `null` for one that is
   /// not there or cannot be read.

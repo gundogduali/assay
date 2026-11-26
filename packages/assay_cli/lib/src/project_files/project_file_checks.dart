@@ -67,7 +67,11 @@ final class ProjectFileChecks {
 
   /// Runs the checks named [only] on [project] under [configuration], or
   /// every check when [only] is empty. A check that the configuration
-  /// switches off does not run, named or not.
+  /// switches off does not run, named or not. On a change, [touched] says
+  /// whether it touched the file at a path, and a check that judges each
+  /// of its files apart reads only those the change touched (see
+  /// [ProjectFileFacts.judgesAlone]); without it the run is on the project
+  /// as it is.
   ///
   /// When [configuration] is in error nothing runs: the result names the
   /// configuration errors, holds no file and fails.
@@ -75,11 +79,12 @@ final class ProjectFileChecks {
     Project project,
     Configuration configuration, {
     Set<String> only = const {},
+    bool Function(String path)? touched,
   }) async {
     final clock = Stopwatch()..start();
     final named = engine.configurationOf(project, configuration);
     if (named.errors.isEmpty) {
-      final checks = _Checks(project, configuration);
+      final checks = _Checks(project, configuration, touched);
       for (final analysis in analyses) {
         if (only.isEmpty || only.contains(analysis.check.key)) {
           checks.runOf(analysis);
@@ -103,8 +108,11 @@ final class ProjectFileChecks {
 /// The checks of one run while they run: what became of each, and what
 /// they found where a result may be placed.
 final class _Checks {
-  _Checks(this._project, this._configuration)
-    : _facts = ProjectFileFacts(_project),
+  _Checks(
+    this._project,
+    this._configuration,
+    bool Function(String path)? touched,
+  ) : _facts = ProjectFileFacts(_project, touched: touched),
       _excluded = _project.exclusionsOf(_configuration);
 
   final Project _project;
@@ -192,6 +200,7 @@ final class _Checks {
         took: took,
         notChecked: why.keys,
         whyNotChecked: why.values,
+        setAside: _facts.setAside,
       ),
     );
   }

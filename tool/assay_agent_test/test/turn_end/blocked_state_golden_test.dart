@@ -14,12 +14,14 @@
 /// passes.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:assay_agent/assay_agent.dart';
 import 'package:test/test.dart';
 
 import '../support/files.dart';
+import '../support/json_values.dart';
 
 const _states = [
   'blocking_violations',
@@ -68,6 +70,39 @@ void main() {
       );
 
       expect(BlockedState.blocking(GateResult.parse(unknown)), isNull);
+    });
+
+    test('is the same where the result holds a whole-project result as '
+        'well, of a project-file or a cross-file check, whatever its '
+        'tier', () {
+      final text = _golden('blocking_violations.result.json');
+      final decoded = jsonObject(jsonDecode(text));
+      final first = jsonObject(
+        jsonList(decoded['violations'] ?? const <Object?>[]).first,
+      );
+      final withWholeProject = {
+        ...decoded,
+        'violations': [
+          ...jsonList(decoded['violations'] ?? const <Object?>[]),
+          for (final (source, file) in [
+            ('project_file', 'android/app/src/main/AndroidManifest.xml'),
+            ('cross_file', 'lib/elsewhere.dart'),
+          ])
+            {
+              ...first,
+              'rule': 'debuggable_app',
+              'source': source,
+              'tier': 'blocking',
+              'file': file,
+              'fingerprint': '${'a' * 63}${source.length}',
+            },
+        ],
+      };
+
+      expect(
+        BlockedState.blocking(GateResult.of(withWholeProject))?.digest,
+        BlockedState.blocking(GateResult.parse(text))?.digest,
+      );
     });
   });
 }

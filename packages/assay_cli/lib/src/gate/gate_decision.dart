@@ -177,7 +177,7 @@ List<FailureReason> _failuresOf(
   final ofAChange = input.scope == ResultScope.changed;
   bool fails(ResultViolation violation) =>
       violation.tier == Tier.blocking &&
-      violation.source != ViolationSource.crossFile &&
+      !violation.source.isWholeProject &&
       (ofAChange || !inBaseline.contains(violation.fingerprint));
 
   return [
@@ -218,7 +218,7 @@ final class _Judged {
     });
     bool compiles(String file) => files[file]?.status != FileStatus.notJudged;
     bool isReported(ResultViolation violation) =>
-        violation.source == ViolationSource.crossFile ||
+        violation.source.isWholeProject ||
         (scope.holds(violation.file) && compiles(violation.file));
 
     return _Judged._(
@@ -240,7 +240,8 @@ final class _Judged {
 
   /// The files of [input] the result names, by their paths: those of the
   /// analysis that are in [scope], every file of [notCompiling], which is
-  /// not judged, and every file a result of a cross-file check is in.
+  /// not judged, and every file a whole-project result is in: a result of
+  /// a cross-file or of a project-file check.
   static Map<String, ResultFile> _filesOf(
     GateInput input,
     _Scope scope,
@@ -264,13 +265,13 @@ final class _Judged {
         changed: scope.isChanged(file),
       );
     }
-    // A result of a cross-file check can be in a file that nothing else
-    // named.
+    // A whole-project result can be in a file that nothing else named,
+    // and a result of a project-file check is in no Dart file.
     for (final violation in [
       ...input.analysis.violations,
       ...input.wholeProject.violations,
     ]) {
-      if (violation.source == ViolationSource.crossFile) {
+      if (violation.source.isWholeProject) {
         files[violation.file] ??= ResultFile(
           path: violation.file,
           status: FileStatus.judged,

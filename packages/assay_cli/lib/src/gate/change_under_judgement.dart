@@ -57,7 +57,7 @@ final class ChangeUnderJudgement {
       warning: warning,
       changed: changed,
       deleted: deleted,
-      namedAs: {...sorted.judged, ...sorted.couldNotBeJudged},
+      namedAs: {...sorted.others, ...sorted.judged, ...sorted.couldNotBeJudged},
       judged: sorted.judged.keys.toList()..sort(),
       couldNotBeJudged: sorted.couldNotBeJudged.keys.toList()..sort(),
       excluded: sorted.count(_NotJudgedBecause.excluded),
@@ -114,8 +114,13 @@ final class ChangeUnderJudgement {
   ChangedPaths get paths => (changed: changed, deleted: deleted);
 
   /// By the path of a changed file as the file system lists it, the paths
-  /// [source] names the file by.
+  /// [source] names the file by: of every changed file, of whatever kind.
   final Map<String, List<String>> _namedAs;
+
+  /// Whether the change changed the file at [path], of whatever kind,
+  /// relative to the project root as the file system lists it: wrote it,
+  /// or created it.
+  bool touches(String path) => _namedAs.containsKey(path);
 
   /// The changed files the gate judges: the Dart files of the project that
   /// the configuration does not exclude, each by its path relative to the
@@ -153,7 +158,8 @@ final class ChangeUnderJudgement {
   /// The files the engines judge of the change: the changed files the gate
   /// judges, and those it could not judge, which are not judged with their
   /// reason.
-  FilesToJudge get toJudge => FilesToJudge(judged, notJudged: notJudged);
+  FilesToJudge get toJudge =>
+      FilesToJudge(judged, notJudged: notJudged, touched: touches);
 
   /// Why each of [couldNotBeJudged] is not judged.
   List<CompileError> get notJudged => [
@@ -170,9 +176,9 @@ final class ChangeUnderJudgement {
       ),
   ];
 
-  /// The before-state of each file of [files], each one of [judged] and
-  /// [couldNotBeJudged], by the file: what [source] holds of it under one
-  /// of the paths it names it by.
+  /// The before-state of each file of [files], each a changed file such as
+  /// one of [judged], by the file: what [source] holds of it under one of
+  /// the paths it names it by.
   ///
   /// [source] is asked for all of them at once, and only for those that no
   /// earlier call of the same judgement asked for: each before-state is
@@ -334,6 +340,9 @@ final class _Sorted {
   /// The same for each changed file that should be judged and cannot be.
   final Map<String, List<String>> couldNotBeJudged = {};
 
+  /// The same for each changed file that the gate need not judge.
+  final Map<String, List<String>> others = {};
+
   final Map<String, _NotJudgedBecause> _others = {};
 
   /// Sorts the changed file that the source names [named].
@@ -351,6 +360,7 @@ final class _Sorted {
       couldNotBeJudged.putIfAbsent(path, () => []).add(named);
     } else {
       _others[path] = why;
+      others.putIfAbsent(path, () => []).add(named);
     }
   }
 

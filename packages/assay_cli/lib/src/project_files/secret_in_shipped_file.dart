@@ -72,7 +72,7 @@ final class SecretInShippedFile implements ProjectFileAnalysis {
     RuleParameters parameters,
   ) => [
     for (final file in ShippedFiles.of(facts.project))
-      ..._findingsIn(facts, file),
+      if (facts.judgesAlone(file.path)) ..._findingsIn(facts, file),
   ];
 
   /// What the check finds in [file], read through [facts].

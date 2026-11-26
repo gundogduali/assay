@@ -91,8 +91,8 @@ final class AgentHooks {
   final DateTime Function() now;
 
   /// The hook at session start: it observes the session that [input]
-  /// names, which takes its mark with the results of the cross-file checks
-  /// that stand where the session is not observed yet, and keeps house
+  /// names, which takes its mark with the whole-project results that
+  /// stand where the session is not observed yet, and keeps house
   /// among the sessions of the project. A session the per-session store
   /// holds is left as it is, which is how a session that is resumed keeps
   /// its mark.

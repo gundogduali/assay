@@ -35,6 +35,14 @@
 /// screens since a mark that holds the regions of the two copies, and its
 /// message by the plugin. Only the region of the new copy is handed over,
 /// with the places of the two copies it repeats.
+///
+/// The state `project_file` came after it: its result was written by the
+/// gate of `assay_cli` in a throwaway repository, with assay's own engine,
+/// on a change that lets the app send requests over plain HTTP in its
+/// Android manifest since a mark that holds the result of the manifest
+/// that stood, which lets the release build be debugged, and its message
+/// by the plugin. Only the result the change made is handed over, under
+/// "Whole project", and the turn end is not blocked.
 library;
 
 import 'dart:convert';
@@ -63,6 +71,7 @@ const _states = [
   'new_coverage_ignores',
   'suppressions_and_coverage_ignores',
   'duplicated_code',
+  'project_file',
 ];
 
 String _golden(String name) => File(
@@ -99,6 +108,25 @@ void main() {
         }
       });
     }
+  });
+
+  group('the result of a project-file check', () {
+    test('is handed over once: the next turn end in the same state hands '
+        'nothing over, and neither blocks', () {
+      final result = GateResult.parse(_golden('project_file.result.json'));
+
+      final first = composeGateMessage(result, .empty);
+      final again = composeGateMessage(result, first.delivered);
+
+      expect(result.violations.map((violation) => violation.source), [
+        ViolationSource.projectFile,
+        ViolationSource.projectFile,
+      ]);
+      expect(first.message.deliver, isTrue);
+      expect(first.message.text, startsWith('assay gate: PASS '));
+      expect(again.message.deliver, isFalse);
+      expect(again.delivered.keys, first.delivered.keys);
+    });
   });
 
   group('the message of a state cut by the budget', () {

@@ -631,7 +631,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
         matches(
           RegExp(
             r"\nTimings: assay's engine \d+\.\d s \* cross-file pass \d+\.\d s "
-            r'\* standard analysis '
+            r'\* project-file checks \d+\.\d s \* standard analysis '
             r'command \d+\.\d s \* merge \d+\.\d s \* total \d+\.\d s\n$',
           ),
         ),

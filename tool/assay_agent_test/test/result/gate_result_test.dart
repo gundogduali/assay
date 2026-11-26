@@ -211,19 +211,41 @@ void main() {
     });
 
     test('reads a summary that counts the results of the project-file '
-        'checks, which every result of the program now holds, and refuses a '
-        'violation of their source, which the gate does not write yet', () {
+        'checks, which every result of the program holds, and a violation '
+        'of their source, a whole-project result as one of a cross-file '
+        'check is', () {
       final decoded = _decoded('blocking_violations');
-      final counted = _with(decoded, ['summary', 'projectFile'], 0);
+      final counted = _with(decoded, ['summary', 'projectFile'], 1);
+      final result = GateResult.of(
+        _with(counted, ['violations', 0, 'source'], 'project_file'),
+      );
 
-      expect(GateResult.of(counted).summary.blocking, 4);
+      expect(result.summary.blocking, 4);
+      expect(result.violations.first.source, ViolationSource.projectFile);
+      expect(ViolationSource.projectFile.isWholeProject, isTrue);
+      expect(ViolationSource.crossFile.isWholeProject, isTrue);
+      expect(
+        [
+          for (final source in ViolationSource.values)
+            if (!source.isWholeProject) source.key,
+        ],
+        ['assay', 'sdk', 'assets'],
+      );
+    });
+
+    test('refuses a violation of a source it does not know, and names the '
+        'sources it knows', () {
       expect(
         () => GateResult.of(
-          _with(counted, ['violations', 0, 'source'], 'project_file'),
+          _with(_decoded('blocking_violations'), [
+            'violations',
+            0,
+            'source',
+          ], 'build_file'),
         ),
         _refusedWith(
-          '`violations[0].source` is `project_file`, which is none of '
-          '`assay`, `sdk`, `cross_file`, `assets`.',
+          '`violations[0].source` is `build_file`, which is none of '
+          '`assay`, `sdk`, `cross_file`, `assets`, `project_file`.',
         ),
       );
     });

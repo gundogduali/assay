@@ -65,7 +65,8 @@ final class CompileError {
   final String message;
 }
 
-/// A violation of a rule, or a result of a cross-file check.
+/// A violation of a rule, or a result of a cross-file or a project-file
+/// check.
 final class ResultViolation {
   /// Reads the violation in [fields].
   ResultViolation.read(JsonFields fields)
@@ -113,8 +114,9 @@ final class ResultViolation {
   /// Whether the baseline holds it.
   final bool inBaseline;
 
-  /// Whether it is a result of a cross-file check that stood in the mark
-  /// the change is judged since; `null` where the result does not say.
+  /// Whether it is a whole-project result, of a cross-file or a
+  /// project-file check, that stood at the start of the change it is
+  /// judged since; `null` where the result does not say.
   final bool? inMark;
 
   /// Whether a fix removes it.

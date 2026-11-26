@@ -67,6 +67,7 @@ final class GateTimings {
     required this.merge,
     required this.total,
     this.crossFilePass,
+    this.projectFileChecks,
   });
 
   /// How long assay's own engine took.
@@ -75,6 +76,10 @@ final class GateTimings {
   /// How long the cross-file checks took on the whole project, in assay's
   /// own engine after it judged, or `null` where they did not run.
   final Duration? crossFilePass;
+
+  /// How long the project-file checks took, in assay's own engine after it
+  /// judged, or `null` where they did not run.
+  final Duration? projectFileChecks;
 
   /// How long the second engine took: the standard analysis command, from
   /// the call that starts it to the moment its report is read. The report
@@ -87,8 +92,8 @@ final class GateTimings {
 
   /// How long the run took as a whole, up to the writing of the full
   /// report. The standard analysis command runs beside assay's engine and
-  /// the cross-file checks, so it is about the longer of the two and not
-  /// their sum.
+  /// the whole-project checks, so it is about the longer of the two and
+  /// not their sum.
   final Duration total;
 
   /// The timings in one line.
@@ -97,6 +102,10 @@ final class GateTimings {
     switch (crossFilePass) {
       final took? => 'cross-file pass ${_seconds(took)}',
       null => 'cross-file pass not run',
+    },
+    switch (projectFileChecks) {
+      final took? => 'project-file checks ${_seconds(took)}',
+      null => 'project-file checks not run',
     },
     'standard analysis command ${_seconds(secondEngine)}',
     'merge ${_seconds(merge)}',

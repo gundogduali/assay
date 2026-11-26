@@ -8,6 +8,20 @@ import '../support/gate_inputs.dart';
 import '../support/metric_reports.dart';
 import '../support/violations.dart';
 
+/// The Android manifest of the main source set of an app.
+const _manifest = 'android/app/src/main/AndroidManifest.xml';
+
+/// The property list of the iOS app.
+const _infoPlist = 'ios/Runner/Info.plist';
+
+/// What a result of a project-file check would report if its check were
+/// blocking, which none is.
+const _blockingOfAProjectFile = Reported(
+  rule: 'cleartext_traffic_allowed',
+  source: ViolationSource.projectFile,
+  message: 'The app may load any page over plain HTTP.',
+);
+
 void main() {
   group('on a change the gate', () {
     test('passes when the changed files hold nothing that fails it', () {
@@ -199,6 +213,44 @@ void main() {
       expect(outcome.result.gate?.newCoverageIgnores, added);
     });
 
+    test('reports a result of a project-file check in a file that is no '
+        'changed file, lists that file as judged and not changed, applies '
+        'the baseline to it, and fails on none of them, whatever its '
+        'tier', () {
+      final known = violationIn(_manifest, of: const Reported.projectFile());
+      final blocking = violationIn(_infoPlist, of: _blockingOfAProjectFile);
+      final inTheChange = violationIn('lib/a.dart');
+      final outcome = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart')],
+          violations: [inTheChange],
+          changedFiles: ['lib/a.dart'],
+          baseline: baselineWith(known: [known, inTheChange]),
+          wholeProject: WholeProjectResults(violations: [known, blocking]),
+        ).input,
+      );
+
+      expect(outcome.result.failedBecause, [FailureReason.blockingViolation]);
+      expect(outcome.result.violations, [inTheChange, known, blocking]);
+      expect(outcome.result.gate?.inBaseline, {
+        inTheChange.fingerprint,
+        known.fingerprint,
+      });
+      expect(outcome.result.baselineAppliesTo(known), isTrue);
+      expect(outcome.result.baselineAppliesTo(inTheChange), isFalse);
+      expect(
+        {
+          for (final file in outcome.result.files)
+            file.path: '${file.status.key} changed: ${file.changed}',
+        },
+        {
+          'lib/a.dart': 'judged changed: true',
+          _manifest: 'judged changed: false',
+          _infoPlist: 'judged changed: false',
+        },
+      );
+    });
+
     test('ignores the baseline for a changed file: a blocking violation '
         'that the baseline knows fails it', () {
       final known = violationIn('lib/a.dart');
@@ -334,6 +386,27 @@ void main() {
       expect(outcome.result.scope, ResultScope.project);
       expect(outcome.result.verdict, Verdict.pass);
       expect(outcome.result.gate?.inBaseline, {known.fingerprint});
+    });
+
+    test('does not fail on a result of a project-file check that the '
+        'baseline does not know, whatever its tier, and lists its file as '
+        'judged', () {
+      final outcome = decideGate(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+          wholeProject: WholeProjectResults(
+            violations: [violationIn(_infoPlist, of: _blockingOfAProjectFile)],
+          ),
+        ).input,
+      );
+
+      expect(outcome.result.verdict, Verdict.pass);
+      expect(outcome.result.violations.single.file, _infoPlist);
+      expect(
+        outcome.result.files.map((file) => '${file.path} ${file.status.key}'),
+        ['lib/a.dart judged', '$_infoPlist judged'],
+      );
     });
 
     test('fails on a blocking violation that the baseline does not know, '

@@ -110,8 +110,8 @@ option and the directory `packages/assay_cli` of the checkout.
 | Command | What it does |
 |---|---|
 | `check [paths…]` | Judges the project, or the given paths, with assay's rules. `--no-baseline` shows every violation. |
-| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files; `--coverage <lcov file>` judges the gate conditions on coverage, `--duplication` those on duplicated code. |
-| `mark --out <file>` | Writes the state of the project now to a file, for a later `gate --since`; `--cross-file` keeps the cross-file results that stand. |
+| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files; the cross-file and the project-file checks beside them, advisory; `--coverage <lcov file>` judges the gate conditions on coverage, `--duplication` those on duplicated code. |
+| `mark --out <file>` | Writes the state of the project now to a file, for a later `gate --since`; `--cross-file` keeps the results of the cross-file and project-file checks that stand. |
 | `init` | Adopts a preset (`--preset`). |
 | `baseline status`, `baseline update` | Show and maintain the record of the violations a project already had; `baseline update --add` records every violation that is not in it. |
 | `config` | Prints the configuration in effect; `--verbose` says where each value came from. |
@@ -135,8 +135,10 @@ The `--help` of each command lists every option it has.
 assay's rules, the SDK lints and the compiler. It fails on a blocking
 violation in a changed file, on a changed file that does not compile, on
 entries the change added to the baseline, and on a configuration error;
-advisory violations, new suppressions, new coverage-ignore comments and
-configuration changes are reported and fail nothing; with `--coverage` it
+advisory violations, new suppressions, new coverage-ignore comments,
+configuration changes and whole-project results, those of the cross-file
+checks and of the project-file checks, which run at every judgement of a
+change, are reported and fail nothing; with `--coverage` it
 fails on a gate condition on coverage as well, and with `--duplication` on
 one on duplicated code (see below). What the change is:
 

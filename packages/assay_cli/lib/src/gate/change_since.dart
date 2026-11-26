@@ -33,8 +33,8 @@ sealed class ChangeSince {
     required Configuration configuration,
   });
 
-  /// The results of the cross-file checks that stood at the start of the
-  /// change: the result marks them, and the full report lists them.
+  /// The whole-project results that the mark the change is the change
+  /// since holds: the result marks them, and the full report lists them.
   CrossFileMark get standing;
 
   /// The options of `gate` that say this, each word as it was given: what

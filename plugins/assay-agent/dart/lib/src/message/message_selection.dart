@@ -36,12 +36,10 @@ final class MessageSelection {
   /// Whether the baseline takes [violation] out of the message: it never
   /// does for a violation of a rule in a changed file.
   bool _isKnown(ResultViolation violation) =>
-      violation.inBaseline &&
-      (!atTurnEnd || violation.source == ViolationSource.crossFile);
+      violation.inBaseline && (!atTurnEnd || violation.source.isWholeProject);
 
   Iterable<ResultViolation> get _ofRules => result.violations.where(
-    (violation) =>
-        violation.source != ViolationSource.crossFile && !_isKnown(violation),
+    (violation) => !violation.source.isWholeProject && !_isKnown(violation),
   );
 
   /// The blocking violations of the rules that the message says.
@@ -54,21 +52,23 @@ final class MessageSelection {
       .where((violation) => violation.tier == Tier.advisory)
       .toList();
 
-  /// The results of the cross-file checks that the message says: at turn
-  /// end only those that did not stand in the mark the change is judged
-  /// since.
-  late final List<ResultViolation> crossFile = result.violations
+  /// The results of the cross-file and the project-file checks that the
+  /// message says: at turn end only those that did not stand in the mark
+  /// the change is judged since.
+  late final List<ResultViolation> wholeProject = result.violations
       .where(
         (violation) =>
-            violation.source == ViolationSource.crossFile &&
+            violation.source.isWholeProject &&
             !_isKnown(violation) &&
             !(atTurnEnd && (violation.inMark ?? false)),
       )
       .toList();
 
   /// How many whole-project results there are: the results of the
-  /// cross-file checks and the compile errors that are only reported.
-  int get wholeProjectCount => crossFile.length + reportedCompileErrors.length;
+  /// cross-file and the project-file checks and the compile errors that
+  /// are only reported.
+  int get wholeProjectCount =>
+      wholeProject.length + reportedCompileErrors.length;
 
   /// The new suppressions, in the order of their files and in source
   /// order in each.

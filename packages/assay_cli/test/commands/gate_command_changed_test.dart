@@ -331,7 +331,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
             'file, 1 '
             r'judged: the Dart files that the configuration does not exclude\. '
             r"Timings: assay's engine \d+\.\d s \* cross-file pass \d+\.\d s "
-            r'\* standard analysis command '
+            r'\* project-file checks \d+\.\d s \* standard analysis command '
             r'\d+\.\d s \* merge \d+\.\d s \* total \d+\.\d s $',
           ),
         ),

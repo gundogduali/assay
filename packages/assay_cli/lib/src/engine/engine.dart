@@ -29,11 +29,13 @@ const Set<String> rulesNoSuppressionSilences = {
 final class JudgingCommand {
   /// Creates the command named [name], which found
   /// [otherConfigurationErrors] itself; with [crossFile] it runs the
-  /// cross-file checks on the whole project beside the two engines.
+  /// cross-file checks on the whole project beside the two engines, and
+  /// with [projectFiles] the project-file checks.
   const JudgingCommand(
     this.name, {
     this.otherConfigurationErrors = const [],
     this.crossFile = false,
+    this.projectFiles = false,
   });
 
   /// The name of the command, as a result carries it.
@@ -47,6 +49,12 @@ final class JudgingCommand {
   /// beside the two engines, as the gate and the baseline commands do.
   /// assay's engine alone runs no cross-file check, whatever this says.
   final bool crossFile;
+
+  /// Whether the command runs the project-file checks on the project
+  /// beside the two engines, as the gate and the baseline commands do,
+  /// whatever the files it judges. assay's engine alone runs none of them,
+  /// whatever this says.
+  final bool projectFiles;
 }
 
 /// assay's own engine: the command-line host's way of judging a project.

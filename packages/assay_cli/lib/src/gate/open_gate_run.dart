@@ -141,7 +141,8 @@ final class OpenGateRun {
       outcome: outcome,
       timings: GateTimings(
         ownEngine: judged.ownEngine,
-        crossFilePass: judged.wholeProject?.took,
+        crossFilePass: judged.wholeProject?.crossFile?.took,
+        projectFileChecks: judged.wholeProject?.projectFiles?.took,
         secondEngine: judged.second?.duration ?? Duration.zero,
         merge: watch.elapsed,
         total: _total.elapsed,

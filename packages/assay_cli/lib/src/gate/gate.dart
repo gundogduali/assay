@@ -30,9 +30,9 @@ import 'package:assay_cli/src/second_engine/second_engine.dart';
 ///
 /// A run judges with both engines side by side: assay's own
 /// engine for assay's rules, and the standard analysis command for the
-/// SDK lints and the compile errors. It runs the cross-file checks on the
-/// whole project as well, in assay's engine after it has judged: their
-/// results are whole-project results, which never fail the gate. It merges
+/// SDK lints and the compile errors. It runs the cross-file and the
+/// project-file checks as well, in assay's engine after it has judged:
+/// their results are whole-project results, which never fail the gate. It merges
 /// what the engines found, decides, and writes the full report under
 /// `.dart_tool/assay/` unless it is told where. It edits no source file and applies no fix.
 ///
@@ -175,6 +175,7 @@ final class Gate {
       command,
       otherConfigurationErrors: errors,
       crossFile: true,
+      projectFiles: true,
     ),
   );
 
@@ -189,14 +190,13 @@ final class Gate {
   /// never left out: it is not judged, and fails the gate with the reason.
   /// The new suppressions and the new coverage-ignore comments are found,
   /// by comparing the changed files with their before-state; neither fails
-  /// the gate. The baseline is checked for growth. The
-  /// cross-file checks run on the whole project where the change holds a
-  /// file they read (see [ChangeUnderJudgement]), and their results pass
-  /// through the baseline and are marked where they stood at the start of
-  /// the change, a region of duplicated code wherever it holds no new code
-  /// line (see [StandingResultsOfChange]): they and the files the change
-  /// did not touch that do not compile are whole-project results, which
-  /// fail nothing. Then the gate
+  /// the gate. The baseline is checked for growth. The cross-file checks
+  /// run on the whole project where the change holds a file they read (see
+  /// [ChangeUnderJudgement]), the project-file checks whatever it holds,
+  /// and their results pass through the baseline and are marked where they
+  /// stood at the start of the change (see [StandingResultsOfChange]):
+  /// they and the files the change did not touch that do not compile are
+  /// whole-project results, which fail nothing. Then the gate
   /// decides and writes the full report. With no changed file to judge
   /// neither engine is run, and the gate passes unless the baseline grew
   /// or, given a coverage report, the condition on all coverable lines,
@@ -322,7 +322,7 @@ final class Gate {
   /// configuration in error, where there are no changes. The command they
   /// judge for, which found [errors] itself, is the gate, with the
   /// cross-file checks where they read a file of the change, and where the
-  /// conditions on duplication need them.
+  /// conditions on duplication need them, and the project-file checks.
   Future<BothEnginesRun> _judgedBy(
     Project project,
     Configuration configuration,
@@ -335,6 +335,7 @@ final class Gate {
       command,
       otherConfigurationErrors: errors,
       crossFile: _duplication.runsThePassOn(changes, configuration),
+      projectFiles: true,
     ),
     only: changes?.toJudge ?? const FilesToJudge([]),
   );

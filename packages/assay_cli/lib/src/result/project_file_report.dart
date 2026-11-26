@@ -13,16 +13,19 @@ final class ProjectFileReport implements ChecksRun {
   ///
   /// [notChecked] are the files that were read and that the checks could
   /// not judge, such as a file that is not of the format it should be, and
-  /// [whyNotChecked] says why, one sentence for each.
+  /// [whyNotChecked] says why, one sentence for each. [setAside] are the
+  /// files that a check left unread on a change, which did not touch them.
   ProjectFileReport({
     required Iterable<CrossFileCheckOutcome> checks,
     required this.filesRead,
     required this.took,
     Iterable<String> notChecked = const [],
     Iterable<String> whyNotChecked = const [],
+    Iterable<String> setAside = const [],
   }) : checks = List.unmodifiable(checks),
        notChecked = Set.unmodifiable(notChecked),
-       whyNotChecked = List.unmodifiable(whyNotChecked);
+       whyNotChecked = List.unmodifiable(whyNotChecked),
+       setAside = Set.unmodifiable(setAside);
 
   @override
   final List<CrossFileCheckOutcome> checks;
@@ -42,6 +45,14 @@ final class ProjectFileReport implements ChecksRun {
 
   @override
   final List<String> whyNotChecked;
+
+  /// The files that a check set aside on a change, which did not touch
+  /// them, each by its path relative to the project root, with forward
+  /// slashes: a shipped file that `secret_in_shipped_file` did not read,
+  /// whose results stood before the change. No result is in them, and the
+  /// baseline keeps the entries of their results. None in a run on the
+  /// project as it is, as every run of `project-files` is.
+  final Set<String> setAside;
 
   @override
   List<String> namesWith(CrossFileCheckStatus status) => [

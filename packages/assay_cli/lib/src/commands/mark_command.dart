@@ -16,7 +16,8 @@ import 'package:assay_cli/src/project/project.dart';
 /// state now, to a file, so that a later judgement of what changed since
 /// can be read against it: the commit that is checked out, the Dart files
 /// git ignores, the baseline file and the options files as they are, and
-/// with `--cross-file` the results of the cross-file checks that stand.
+/// with `--cross-file` the whole-project results that stand: those of the
+/// cross-file and of the project-file checks.
 ///
 /// The mark is written whatever the configuration says, as the options
 /// files are: a configuration in error is told on standard error and
@@ -39,8 +40,8 @@ final class MarkCommand extends AssayCommand {
         _crossFileFlag,
         negatable: false,
         help:
-            'Run the cross-file checks on the whole project and keep the '
-            'results that stand now in the mark.',
+            'Run the cross-file and the project-file checks on the whole '
+            'project and keep the results that stand now in the mark.',
       );
   }
 
@@ -61,7 +62,8 @@ final class MarkCommand extends AssayCommand {
       '\n'
       'The mark holds the commit that is checked out, the Dart files git '
       'ignores, the baseline file and the options files as they are, and '
-      'with --cross-file the results of the cross-file checks that stand. '
+      'with --cross-file the results of the cross-file and the '
+      'project-file checks that stand. '
       "Its format is assay's own: keep the file and hand its path back to "
       'assay, and read nothing in it.\n'
       '\n'
@@ -95,9 +97,9 @@ final class MarkCommand extends AssayCommand {
     }
   }
 
-  /// Takes the mark of [project], with the cross-file mark where
-  /// [crossFile] asks for it, writes it to the file [out], and returns the
-  /// exit code.
+  /// Takes the mark of [project], with the mark of the whole-project
+  /// results where [crossFile] asks for it, writes it to the file [out],
+  /// and returns the exit code.
   Future<int> _mark(
     Project project,
     String out, {
@@ -168,7 +170,8 @@ final class MarkCommand extends AssayCommand {
     return switch (mark.crossFile) {
       null => base,
       final CrossFileMark standing =>
-        '$base, ${standing.fingerprints.length} cross-file results standing',
+        '$base, ${standing.fingerprints.length} whole-project results '
+            'standing',
     };
   }
 }

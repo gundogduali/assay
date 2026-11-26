@@ -144,11 +144,10 @@ final class AssayResult {
   /// Whether the baseline applies to [violation], one of [violations]: it
   /// does not to a violation of a rule on a change, where every violation
   /// in a changed file counts whatever the baseline holds. It applies to a
-  /// result of a cross-file check there as well, which is in no changed
-  /// file in particular.
+  /// whole-project result there as well, of a cross-file or a project-file
+  /// check, which is in no changed file in particular.
   bool baselineAppliesTo(ResultViolation violation) =>
-      scope != ResultScope.changed ||
-      violation.source == ViolationSource.crossFile;
+      scope != ResultScope.changed || violation.source.isWholeProject;
 
   /// What the baseline says of [violation], one of [violations], or `null`
   /// when the baseline does not apply to it: no baseline was consulted, or
