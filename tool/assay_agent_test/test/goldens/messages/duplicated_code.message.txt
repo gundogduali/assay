@@ -8,7 +8,7 @@ lib/screens/tally.dart
   18:22 no_magic_number
   21:15 no_magic_number
 
-Whole project (1 new) - also in files the change did not touch; they do not fail the gate
+Whole project (1 new) - in a file the change touched or in another; they do not fail the gate
 lib/screens/tally.dart
   5:3 duplicated_code: This block of 19 lines is duplicated at lib/screens/detail.dart:8-26 and lib/screens/home.dart:8-26.
     fix: Move the shared code into one function, widget or class, and use it from each place.

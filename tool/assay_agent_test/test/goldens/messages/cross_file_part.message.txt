@@ -1,7 +1,7 @@
 assay gate: PASS - scope: changed files - 0 blocking, 0 advisory, 2 whole-project results, 2 changed files
 Next: nothing is required. What follows is new in this session and does not fail the gate.
 
-Whole project (2 new) - also in files the change did not touch; they do not fail the gate
+Whole project (2 new) - in a file the change touched or in another; they do not fail the gate
 lib/another.dart
   1:1 unused_files: No entry point reaches this file through imports, exports or parts.
     fix: Delete the file if nothing needs it, or import it where it is used.

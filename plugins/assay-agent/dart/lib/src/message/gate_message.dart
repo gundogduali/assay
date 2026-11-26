@@ -322,8 +322,8 @@ final class _Composer {
   MessageSection _wholeProject() => MessageSection(
     'Whole project',
     note: _atTurnEnd
-        ? 'also in files the change did not touch; they do not fail the '
-              'gate'
+        ? 'in a file the change touched or in another; they do not fail '
+              'the gate'
         : 'results of the cross-file and project-file checks; they do not '
               'fail the gate',
     deliverable: true,

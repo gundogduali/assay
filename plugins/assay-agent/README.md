@@ -66,8 +66,12 @@ those files, so a session that only edits the manifest is judged. A result
 of theirs is handed over only where the session made it: in a file the
 session wrote that held no such result when the session began, and for a
 file that is a result as a whole, a key store shipped as an asset, only
-where the session created the file. It is listed under "Whole project",
-once, and never blocks.
+where the session created the file. Where the session changed the pubspec,
+a secret in any shipped file that the mark of the session does not hold is
+handed over, since a newly declared directory ships the files it holds;
+and a shipped file that git ignores, such as the `.env` a package of
+environment values reads, counts as written where what it holds differs
+from the mark. It is listed under "Whole project", once, and never blocks.
 
 ## Install
 

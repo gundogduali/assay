@@ -3,7 +3,7 @@ description: >-
   The program of the assay agent plugin, which the plugin's hooks run. It is
   built from source on the user's machine, needs nothing but the Dart SDK and
   is in no pub workspace.
-version: 0.1.0-dev.12
+version: 0.1.0-dev.13
 publish_to: none
 
 environment:
