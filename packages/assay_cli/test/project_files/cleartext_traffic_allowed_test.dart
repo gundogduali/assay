@@ -132,7 +132,8 @@ void main() {
     });
 
     test('says nothing of the hosts that allowed_hosts names, by name or '
-        'below a name', () async {
+        'below a name, with or without a final dot and an address of IPv6 '
+        'with or without its brackets', () async {
       final result = await _run(
         {
           mainManifest: _naming('@xml/network'),
@@ -140,12 +141,15 @@ void main() {
             '    <domain-config cleartextTrafficPermitted="true">\n'
             '        <domain>printer.lan</domain>\n'
             '        <domain>Camera.Office.Corp</domain>\n'
+            '        <domain>scanner.lan.</domain>\n'
+            '        <domain>2001:db8::1</domain>\n'
             '    </domain-config>\n',
           ),
         },
         options:
             '    cleartext_traffic_allowed:\n'
-            "      allowed_hosts: [printer.lan, '*.corp']\n",
+            "      allowed_hosts: [printer.lan, '*.corp', scanner.lan,\n"
+            "        '[2001:db8::1]']\n",
       );
 
       expect(result.violations, isEmpty);

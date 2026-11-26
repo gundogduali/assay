@@ -18,14 +18,11 @@ library;
 ///   `example.net` and `example.org` and the names below them, and the
 ///   names below `example`, `test`, `invalid` and `localhost`.
 ///
-/// A host is compared without regard to case, without a final dot, and an
-/// address of IPv6 with or without its brackets.
+/// A host is compared as [plainHostOf] gives it: without regard to case,
+/// without a final dot, and an address of IPv6 with or without its
+/// brackets.
 bool isLocalHost(String host) {
-  var name = host.toLowerCase();
-  if (name.endsWith('.')) name = name.substring(0, name.length - 1);
-  if (name.startsWith('[') && name.endsWith(']')) {
-    name = name.substring(1, name.length - 1);
-  }
+  final name = plainHostOf(host);
   if (name.isEmpty) return false;
   if (name.contains(':')) return _isLocalIpv6(name);
   final ipv4 = _ipv4Of(name);
@@ -33,6 +30,33 @@ bool isLocalHost(String host) {
   return !name.contains('.') ||
       _localNames.contains(name) ||
       _localSuffixes.any((suffix) => name.endsWith('.$suffix'));
+}
+
+/// [host] as hosts are compared: in lower case, without white space
+/// around it and without a final dot, and an address of IPv6 without its
+/// brackets.
+String plainHostOf(String host) {
+  var name = host.trim().toLowerCase();
+  if (name.endsWith('.')) name = name.substring(0, name.length - 1);
+  if (name.startsWith('[') && name.endsWith(']')) {
+    name = name.substring(1, name.length - 1);
+  }
+  return name;
+}
+
+/// Whether [hosts], each a host itself or, written `*.<name>`, every host
+/// below the name, names [host], all of them compared as [plainHostOf]
+/// gives them: the hosts that a rule parameter or a key `allowed_hosts`
+/// names.
+bool isNamedHost(String host, Iterable<String> hosts) {
+  final name = plainHostOf(host);
+  return hosts
+      .map(plainHostOf)
+      .any(
+        (named) => named.startsWith('*.')
+            ? name.endsWith(named.substring(1))
+            : name == named,
+      );
 }
 
 /// The names that are local hosts themselves.

@@ -6,9 +6,9 @@ import 'package:assay/assay.dart';
 /// `allowed_hosts` of the check names.
 final class ClearTextHosts {
   /// Creates the hosts beside the local ones that [allowed] names, each
-  /// itself or, written `*.<name>`, every host below the name.
-  ClearTextHosts(List<String> allowed)
-    : _allowed = [for (final host in allowed) host.trim().toLowerCase()];
+  /// itself or, written `*.<name>`, every host below the name, compared as
+  /// a local host is ([isNamedHost]).
+  ClearTextHosts(List<String> allowed) : _allowed = allowed;
 
   final List<String> _allowed;
 
@@ -19,7 +19,7 @@ final class ClearTextHosts {
   /// IPv6, so that `0.0.0.0/0` is none.
   bool mayBeReached(String host) {
     final name = host.trim().toLowerCase();
-    if (_isAllowed(name)) return true;
+    if (isNamedHost(name, _allowed)) return true;
     final slash = name.indexOf('/');
     if (slash < 0) return isLocalHost(name);
     final address = name.substring(0, slash);
@@ -32,10 +32,4 @@ final class ClearTextHosts {
   /// `10.0.0.0/8`, and of IPv6, `fc00::/7`.
   static const _widestIpv4 = 8;
   static const _widestIpv6 = 7;
-
-  bool _isAllowed(String host) => _allowed.any(
-    (allowed) => allowed.startsWith('*.')
-        ? host.endsWith(allowed.substring(1))
-        : host == allowed,
-  );
 }

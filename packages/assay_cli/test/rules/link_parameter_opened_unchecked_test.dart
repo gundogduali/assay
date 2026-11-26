@@ -195,12 +195,14 @@ void listen(AppLinks links) {
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+const _shop = 'https://shop.dev';
 final _help = Uri.parse('https://shop.dev/help');
 final _pages = {'help': _help};
 
 Future<void> follow(GoRouterState state) async {
   final id = state.pathParameters['id']!;
   await launchUrl(Uri.parse('https://shop.dev/items/$id'));
+  await launchUrl(Uri.parse('$_shop${state.uri.path}'));
   await launchUrl(Uri.https('shop.dev', '/items/$id'));
   await launchUrl(state.extra == 'help' ? _help : Uri.parse('https://shop.dev'));
   await launchUrl(_pages[state.pathParameters['page']]!);

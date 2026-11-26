@@ -15,7 +15,8 @@ void main() {
   group('cleartext_request in the analyzer host', () {
     test('reports a URL of http given to package:http, the HttpClient of '
         'dart:io, dio and a web view, made of a constant and of a final '
-        'local as well', () async {
+        'local as well, and of a constant of a whole address followed by '
+        'anything', () async {
       const source = r'''
 import 'dart:io';
 
@@ -29,6 +30,7 @@ class Api {
 
 Future<void> send(HttpClient client, Dio dio, WebViewController view) async {
   await http.get(Uri.parse('${Api.base}/items'));
+  await http.get(Uri.parse(Api.base + view.toString()));
   await client.getUrl(Uri.http('api.shop.dev', '/a'));
   final page = 'http://shop.dev/page';
   await view.loadRequest(Uri.parse(page));
@@ -39,6 +41,7 @@ Future<void> send(HttpClient client, Dio dio, WebViewController view) async {
         rule,
         (host) => host.assertViolations(source, [
           rangeOfText(source, r"Uri.parse('${Api.base}/items')"),
+          rangeOfText(source, 'Uri.parse(Api.base + view.toString())'),
           rangeOfText(source, "Uri.http('api.shop.dev', '/a')"),
           rangeOfText(source, 'Uri.parse(page)'),
           rangeOfText(source, "'http://api.shop.dev/v1'"),
@@ -59,6 +62,7 @@ Future<void> send(String server) async {
   await http.get(Uri.parse('https://api.shop.dev'));
   await http.get(Uri.parse('http://10.0.2.2:8080/a'));
   await http.get(Uri.parse('http://printer.lan/a'));
+  await http.get(Uri.parse('http://printer.lan./a'));
   await http.get(Uri.parse('http://$server/a'));
   if (kDebugMode) await http.get(Uri.parse('http://dev.shop.dev'));
 }

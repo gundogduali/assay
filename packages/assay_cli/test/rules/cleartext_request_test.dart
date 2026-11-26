@@ -243,6 +243,46 @@ Future<void> send(String id) async {
       );
     });
 
+    test('a constant or a local that keeps its value of a whole address at '
+        'the start of an interpolation or of a +, whatever follows it, where '
+        'its host is complete: a dotted name, a whole address or a host and '
+        'a port', () async {
+      await expectReported(
+        r'''
+import 'package:http/http.dart' as http;
+
+const baseUrl = 'http://api.shop.com';
+const withPort = 'http://api.shop.com:8080';
+const byAddress = 'http://203.0.113.7';
+const ofIpv6 = 'http://[2001:db8::1]';
+
+class Api {
+  static const host = 'http://api.shop.dev';
+}
+
+Future<void> calls(String endpoint) async {
+  await http.get(Uri.parse('$baseUrl$endpoint'));
+  await http.get(Uri.parse(baseUrl + endpoint));
+  await http.get(Uri.parse('${Api.host}$endpoint'));
+  await http.get(Uri.parse('$withPort$endpoint'));
+  await http.get(Uri.parse(byAddress + endpoint));
+  await http.get(Uri.parse('$ofIpv6$endpoint'));
+  final kept = 'http://cdn.shop.dev';
+  await http.get(Uri.parse(kept + endpoint));
+}
+''',
+        [
+          r"Uri.parse('$baseUrl$endpoint')",
+          'Uri.parse(baseUrl + endpoint)',
+          r"Uri.parse('${Api.host}$endpoint')",
+          r"Uri.parse('$withPort$endpoint')",
+          'Uri.parse(byAddress + endpoint)',
+          r"Uri.parse('$ofIpv6$endpoint')",
+          'Uri.parse(kept + endpoint)',
+        ],
+      );
+    });
+
     test('a request in a profile build, which runs on devices', () async {
       await expectReported(
         '''
@@ -260,7 +300,9 @@ Future<void> send() async {
 
   group('cleartext_request is silent', () {
     test('for https and wss, for a local host and for one that '
-        'allowed_hosts names, itself or by a name above it', () async {
+        'allowed_hosts names, itself or by a name above it, as a local host '
+        'is compared: with or without a final dot, and an address of IPv6 '
+        'with or without its brackets', () async {
       await expectReported(
         '''
 import 'dart:io';
@@ -278,11 +320,20 @@ Future<void> send() async {
   await http.get(Uri.parse('http://api.example.com/a'));
   await http.get(Uri.parse('http://printer.lan/a'));
   await http.get(Uri.parse('http://nas.corp.shop/a'));
+  await http.get(Uri.parse('http://camera.lan./a'));
+  await http.get(Uri.parse('http://[2001:db8::1]:8080/a'));
+  await http.get(Uri.parse('http://[2001:db8::2]/a'));
 }
 ''',
         [],
         parameters: {
-          'allowed_hosts': ['Printer.lan', '*.corp.shop'],
+          'allowed_hosts': [
+            'Printer.lan',
+            '*.corp.shop',
+            'camera.lan',
+            '2001:db8::1',
+            '[2001:db8::2]',
+          ],
         },
       );
     });
@@ -302,6 +353,32 @@ Future<void> send(String host, String domain, String path) async {
   await http.get(Uri.parse(moved));
   final link = 'http://api.shop.dev/help';
   print('See $link or http://api.shop.dev/terms');
+}
+''', []);
+    });
+
+    test('for a constant at the start of an address whose host what follows '
+        'may run on: a scheme, a name of one label or ending at a dot, part '
+        'of an address, a user before a password, and for a host written in '
+        'the literal before what follows', () async {
+      await expectReported(r'''
+import 'package:http/http.dart' as http;
+
+const scheme = 'http://';
+const prefix = 'http://api.';
+const device = 'http://printer';
+const network = 'http://192.168.1';
+const user = 'http://admin:';
+const local = 'http://printer.local';
+
+Future<void> calls(String rest) async {
+  await http.get(Uri.parse('$scheme$rest'));
+  await http.get(Uri.parse('$prefix$rest'));
+  await http.get(Uri.parse(device + rest));
+  await http.get(Uri.parse('$network$rest'));
+  await http.get(Uri.parse('$user$rest@api.shop.com/'));
+  await http.get(Uri.parse(local + rest));
+  await http.get(Uri.parse('http://api.shop.com$rest'));
 }
 ''', []);
     });

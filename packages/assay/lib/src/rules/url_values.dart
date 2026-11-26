@@ -27,7 +27,15 @@ final class UrlValue {
   /// The expression is a text or a `Uri`. A text is a string literal or
   /// adjacent ones, an interpolation or a `+` of texts, whose start holds
   /// the scheme and the whole host: `'http://$host/'` writes no whole host
-  /// and `'$base/users'` does where `base` does. A name is followed to the
+  /// and `'$base/users'` does where `base` does. A name at the start of an
+  /// interpolation or a `+` whose whole value is a scheme and a host writes
+  /// the whole host whatever follows it, where the host is complete in it:
+  /// a dotted name whose last label begins with a letter, an address of
+  /// IPv4 of four numbers or one of IPv6 in brackets, or any host followed
+  /// by a port (`'$baseUrl$endpoint'` with `baseUrl` of
+  /// `'http://api.shop.com'`); a name of one label, one that ends at a dot
+  /// and a part of an address may run on in what follows. A name is
+  /// followed to the
   /// value it is given where nothing can give it another one: a constant,
   /// wherever it is declared, and a local variable that is final or that
   /// its function does not write again. A `Uri` is `Uri.parse` or
@@ -103,9 +111,10 @@ String? _literalOf(Expression? expression) => switch (expression) {
   _ => null,
 };
 
-/// The start of a text that an expression gives, as far as it is known,
-/// and whether that is the whole text.
-typedef _Head = ({String text, bool isWhole});
+/// The start of a text that an expression gives, as far as it is known;
+/// whether that is the whole text; and whether that known start is the
+/// whole value of a name, which what follows it does not run on.
+typedef _Head = ({String text, bool isWhole, bool isName});
 
 /// The start of the text that [expression] gives, as far as literals,
 /// constants and local variables that keep their value tell it; `null`
@@ -114,12 +123,17 @@ _Head? _headOf(Expression expression, CompilationUnit unit, int depth) {
   if (depth > _deepest) return null;
   _Head? next(Expression part) => _headOf(part, unit, depth + 1);
   final plain = expression.unParenthesized;
-  if (plain is SimpleStringLiteral) return (text: plain.value, isWhole: true);
+  if (plain is SimpleStringLiteral) {
+    return (text: plain.value, isWhole: true, isName: false);
+  }
   final parts = _partsOf(plain, next);
   if (parts != null) return _joined(parts);
   if (plain is! Identifier && plain is! PropertyAccess) return null;
   final value = initialValueOf(plain, unit);
-  return value == null ? null : next(value);
+  final head = value == null ? null : next(value);
+  return head == null
+      ? null
+      : (text: head.text, isWhole: head.isWhole, isName: head.isWhole);
 }
 
 /// The parts of [text], each read by [next], where it is made of texts one
@@ -146,23 +160,34 @@ _Head? _headOfElement(
   InterpolationElement element,
   _Head? Function(Expression) next,
 ) => switch (element) {
-  InterpolationString(:final value) => (text: value, isWhole: true),
+  InterpolationString(:final value) => (
+    text: value,
+    isWhole: true,
+    isName: false,
+  ),
   InterpolationExpression(:final expression) => next(expression),
 };
 
 /// The start of the text that [parts] give one after the other: up to
-/// the first part that is not known whole.
+/// the first part that is not known whole. It is the whole value of a name
+/// where the parts before that are such a value and empty texts.
 _Head? _joined(List<_Head? Function()> parts) {
   final text = StringBuffer();
+  var isName = false;
   for (final part in parts) {
     final head = part();
     if (head == null) {
-      return text.isEmpty ? null : (text: '$text', isWhole: false);
+      return text.isEmpty
+          ? null
+          : (text: '$text', isWhole: false, isName: isName);
+    }
+    if (head.text.isNotEmpty || !head.isWhole) {
+      isName = text.isEmpty && head.isName;
     }
     text.write(head.text);
-    if (!head.isWhole) return (text: '$text', isWhole: false);
+    if (!head.isWhole) return (text: '$text', isWhole: false, isName: isName);
   }
-  return (text: '$text', isWhole: true);
+  return (text: '$text', isWhole: true, isName: isName);
 }
 
 /// The scheme and the host of the URL that [head] starts, where it holds
@@ -172,7 +197,9 @@ UrlValue? _parsed(_Head head) {
   if (scheme == null) return null;
   final rest = head.text.substring(scheme.end);
   final end = rest.indexOf(_endOfAuthority);
-  if (end < 0 && !head.isWhole) return null;
+  if (end < 0 && !head.isWhole && !(head.isName && _endsHost(rest))) {
+    return null;
+  }
   final host = _hostOf(end < 0 ? rest : rest.substring(0, end));
   final name = scheme[1];
   return host == null || name == null
@@ -182,6 +209,23 @@ UrlValue? _parsed(_Head head) {
 
 final _scheme = RegExp(r'^\s*([A-Za-z][A-Za-z0-9+.-]*)://');
 final _endOfAuthority = RegExp('[/?#]');
+
+/// Whether [authority], the whole value of a name after its scheme, ends
+/// a host that what follows it cannot run on: a host and a port, a dotted
+/// name whose last label begins with a letter, an address of IPv4 of four
+/// numbers, or one of IPv6 in brackets.
+bool _endsHost(String authority) {
+  final afterUser = authority.substring(authority.lastIndexOf('@') + 1);
+  return _withPort.hasMatch(afterUser) ||
+      _dottedName.hasMatch(afterUser) ||
+      _wholeIpv4.hasMatch(afterUser) ||
+      _bracketed.hasMatch(afterUser);
+}
+
+final _withPort = RegExp(r'^(?:\[[^\]]*\]|[^:\[\]]+):[0-9]+$');
+final _dottedName = RegExp(r'^(?:[A-Za-z0-9_-]+\.)+[A-Za-z][A-Za-z0-9-]*$');
+final _wholeIpv4 = RegExp(r'^[0-9]{1,3}(?:\.[0-9]{1,3}){3}$');
+final _bracketed = RegExp(r'^\[[^\]]+\]$');
 
 /// The host of [authority], without user information and port, in lower
 /// case; `null` where it has none.

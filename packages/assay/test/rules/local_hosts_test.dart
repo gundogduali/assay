@@ -80,4 +80,32 @@ void main() {
       }
     });
   });
+
+  group('a host that a list of hosts names', () {
+    test('is one of them or below one written *.<name>, compared as a local '
+        'host is: in any case, with or without a final dot, and an address '
+        'of IPv6 with or without its brackets', () {
+      const allowed = ['Printer.lan', '*.corp', 'camera.lan.', '2001:db8::1'];
+      for (final host in const [
+        'printer.lan',
+        'PRINTER.LAN.',
+        'nas.office.corp',
+        'nas.office.corp.',
+        'camera.lan',
+        '[2001:db8::1]',
+        '2001:DB8::1',
+      ]) {
+        expect(isNamedHost(host, allowed), isTrue, reason: host);
+      }
+      for (final host in const [
+        'scanner.lan',
+        'corp',
+        'lan',
+        '[2001:db8::2]',
+      ]) {
+        expect(isNamedHost(host, allowed), isFalse, reason: host);
+      }
+      expect(isNamedHost('[2001:db8::2]', const ['[2001:db8::2]']), isTrue);
+    });
+  });
 }

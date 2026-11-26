@@ -30,7 +30,8 @@ import 'package:assay/src/rules/violation_messages.dart';
 ///
 /// Silent for a local host ([isLocalHost]: the device, the emulator's
 /// computer, a private network, a name reserved for examples and tests) and
-/// for a host that the rule parameter `allowed_hosts` names; for a host
+/// for a host that the rule parameter `allowed_hosts` names, compared as a
+/// local host is ([isNamedHost]); for a host
 /// that the code does not write whole (`'http://$host/'`); for a URL that
 /// is built and not given to such a call in the function, such as a link
 /// shown as text; in debug-only code; and on the test side.
@@ -86,9 +87,7 @@ final class CleartextRequest extends Rule {
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
     if (TestSide.holdsLibraryOf(unit)) return const [];
-    final allowed = [
-      for (final host in parameters.valueOf(allowedHosts)) host.toLowerCase(),
-    ];
+    final allowed = parameters.valueOf(allowedHosts);
     final found = <(Expression, UrlValue)>[];
     unit.unit.accept(_Requests(unit.unit, allowed, found));
     return [
@@ -159,17 +158,9 @@ final class _Requests extends RecursiveAstVisitor<void> {
     if (url == null ||
         !_clearSchemes.contains(url.scheme) ||
         isLocalHost(url.host) ||
-        _isAllowed(url.host)) {
+        isNamedHost(url.host, _allowed)) {
       return;
     }
     _found.add((sent.url, url));
   }
-
-  /// Whether the rule parameter `allowed_hosts` names [host], itself or by
-  /// `*.` and a name above it.
-  bool _isAllowed(String host) => _allowed.any(
-    (allowed) => allowed.startsWith('*.')
-        ? host.endsWith(allowed.substring(1))
-        : host == allowed,
-  );
 }
