@@ -125,7 +125,9 @@ final class MarkCommand extends AssayCommand {
               ? await WholeProjectPass.standingIn(project, rules)
               : null,
           isSource: () => project.sourceUnder(configuration),
-          shippedFiles: () => ShippedFiles.readPathsOf(project),
+          shippedFiles: ShippedFiles.areJudgedUnder(configuration)
+              ? () => ShippedFiles.readPathsOf(project)
+              : null,
           git: environment.git,
           onUnreadableBaseline: _tellUnreadable,
         ),

@@ -20,8 +20,10 @@ import 'package:path/path.dart' as p;
 ///
 /// It is one part of a mark of the project, kept as one entry of the file
 /// of the mark, taken once with the ignored Dart files and never updated.
-/// A mark has none when it was taken outside a repository or by an earlier
-/// release: no file git ignores is then a changed file.
+/// A mark has none when it was taken outside a repository, by an earlier
+/// release or where `secret_in_shipped_file` was off: no file git ignores
+/// is then a changed file. Git is asked once for all of them, whatever
+/// their number.
 @immutable
 final class IgnoredShippedFiles {
   /// Creates the ignored shipped files whose digests, by their paths
@@ -74,24 +76,47 @@ final class IgnoredShippedFiles {
   });
 
   /// The paths of [paths] that git ignores, untracked files that an ignore
-  /// file hides, each read as it is written: asked for a hundred at a time.
+  /// file hides, asked of git in one call however many they are: for each
+  /// directory below the root that holds one of them, the files directly
+  /// in it, by a pattern whose directory is read as it is written, and the
+  /// files of the root by their paths, so that git reads no directory but
+  /// those. A file git names that is none of [paths] is left out.
   ///
   /// Throws a `GitFailure` when git does not say.
-  static List<String> ignoredAmong(List<String> paths, Git git) => [
-    for (var start = 0; start < paths.length; start += _perCall)
-      ...git.records([
+  static List<String> ignoredAmong(List<String> paths, Git git) {
+    if (paths.isEmpty) return const [];
+    final asked = paths.toSet();
+    return [
+      for (final path in git.records([
         'ls-files',
         '-z',
         '--others',
         '--ignored',
         '--exclude-standard',
         '--',
-        for (final path in paths.skip(start).take(_perCall)) ':(literal)$path',
-      ]),
-  ];
+        ..._patternsOf(asked),
+      ]))
+        if (asked.contains(path)) path,
+    ];
+  }
 
-  /// How many paths one call of git is given.
-  static const _perCall = 100;
+  /// The patterns that name the files of [paths] for git: the files
+  /// directly in the directory of each, and a file of the root by its path.
+  static Set<String> _patternsOf(Set<String> paths) => {
+    for (final path in paths)
+      switch (path.lastIndexOf('/')) {
+        -1 => ':(literal)$path',
+        final slash => ':(glob)${_inGlob(path.substring(0, slash))}/*',
+      },
+  };
+
+  /// [directory] as a pattern of git's glob magic reads it as written: each
+  /// character the pattern would read as a wildcard escaped.
+  static String _inGlob(String directory) =>
+      directory.replaceAllMapped(_wildcard, (match) => '\\${match[0]}');
+
+  /// A character that git's glob magic reads as a wildcard or an escape.
+  static final _wildcard = RegExp(r'[*?[\\]');
 
   /// The digest of the bytes of the file at [path], or `null` where it
   /// cannot be read.

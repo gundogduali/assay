@@ -120,8 +120,8 @@ final class SinceMark extends ChangeSince {
 
   /// The ignores of [project] that stand since the mark, under
   /// [configuration]: the Dart files git ignored then and the shipped files
-  /// it ignored, with what they held. `null` where the mark holds no
-  /// ignored files.
+  /// it ignored, with what they held, where `secret_in_shipped_file` is on.
+  /// `null` where the mark holds no ignored files.
   StandingIgnores? _standingIn(Project project, Configuration configuration) {
     final ignored = mark.ignored;
     if (ignored == null) return null;
@@ -129,7 +129,7 @@ final class SinceMark extends ChangeSince {
     return StandingIgnores(
       ignored,
       isSource: project.sourceUnder(configuration),
-      shipped: shipped == null
+      shipped: shipped == null || !ShippedFiles.areJudgedUnder(configuration)
           ? null
           : ShippedIgnores(
               shipped,

@@ -153,7 +153,8 @@ A mark holds the commit that is checked out, the baseline and the options
 files as they were, so that a gate `--since` it judges the baseline and the
 configuration the change made, and a digest of each shipped file that git
 ignores, so that a secret written into an ignored `.env` of a declared
-asset directory is judged as a change. In a project with no git repository, `--since`
+asset directory is judged as a change; where `secret_in_shipped_file` is
+off it keeps none. In a project with no git repository, `--since`
 takes `--changes <file>` as well, the JSON list of the files changed since
 the mark. `--full-report <path>` writes the full report there instead of
 under `.dart_tool/assay/reports/`, and `--reporter json:<file>` the result

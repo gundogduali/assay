@@ -7,6 +7,7 @@ library;
 
 import 'dart:io';
 
+import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -38,11 +39,17 @@ String _pubspec(List<String> directories) => [
 /// An application, which ignores what the Dart tools keep and the lines
 /// of [ignored], whose manifest can be debugged, which ships the files of
 /// `assets/config/`, one of them a `.env` with a secret, and holds a
-/// `.env` with a secret in `assets/keys/`, which it does not declare.
-Future<String> _app({String ignored = ''}) => temporaryProject({
+/// `.env` with a secret in `assets/keys/`, which it does not declare, with
+/// [options] after the preset it adopts and [more] files.
+Future<String> _app({
+  String ignored = '',
+  String options = '',
+  Map<String, String> more = const {},
+}) => temporaryProject({
   '.gitignore': '.dart_tool/\n$ignored',
   'pubspec.yaml': _pubspec(['assets/config/']),
-  'analysis_options.yaml': adoptsCore,
+  'analysis_options.yaml': '$adoptsCore$options',
+  ...more,
   'lib/main.dart': "void main() => print('shop');\n",
   _shipped: _secretLine('API_SECRET'),
   'assets/keys/.env': _secretLine('SIGNING_SECRET'),
@@ -66,6 +73,14 @@ Map<String, bool> _inMarkOf(Map<String, Object?>? result) => {
     })
       '$rule $file:$line': held,
 };
+
+/// The calls of git logged in [log] that asked which shipped files git
+/// ignores: each that lists the ignored files and is no question of the
+/// Dart files.
+List<String> _shippedLookupsIn(String log) => [
+  for (final line in File(log).readAsLinesSync())
+    if (line.contains('--ignored') && !line.contains('*.dart')) line,
+];
 
 void main() {
   late ThrowawayRepository repository;
@@ -154,6 +169,96 @@ void main() {
         'debuggable_app $_manifest:2': true,
         'secret_in_shipped_file assets/config/.env.production:1': false,
       });
+    });
+  });
+
+  group('the lookup of the shipped files that git ignores', () {
+    /// An application in a repository that declares `assets/icons/` with
+    /// 250 icons and `assets/keys/`, which git ignores whole, under
+    /// [options].
+    Future<void> committed({String options = ''}) async {
+      final root = await _app(
+        ignored: 'assets/config/.env\nassets/keys/\n',
+        options: options,
+        more: {
+          for (var icon = 0; icon < 250; icon++)
+            'assets/icons/icon_$icon.svg': '<svg id="$icon"/>\n',
+          'assets/keys/.env': _secretLine('SIGNING_SECRET'),
+        },
+      );
+      writeFile(
+        root,
+        'pubspec.yaml',
+        _pubspec(['assets/config/', 'assets/icons/', 'assets/keys/']),
+      );
+      repository = ThrowawayRepository.at(root)..commit();
+    }
+
+    Future<String> logged(List<String> arguments, {bool gate = false}) async {
+      final log = p.join(temporaryDirectory(), 'git.log');
+      final setup = RunSetup(git: loggedGit(log));
+      final (:exitCode, :err) = gate
+          ? await runGate(
+              repository.root,
+              arguments,
+              setup: setup,
+            ).then((run) => (exitCode: run.exitCode, err: run.err))
+          : await runProgram(
+              repository.root,
+              arguments,
+              setup: setup,
+            ).then((run) => (exitCode: run.exitCode, err: run.err));
+      expect(exitCode, 0, reason: err);
+      return log;
+    }
+
+    test('asks git once at the mark and once at the gate, however many files '
+        'the declared directories hold, and keeps each that git ignores, '
+        'in a directory it ignores whole as well', () async {
+      await committed();
+
+      final atMark = await logged(['mark', '--out', _mark]);
+      repository.write('README.md', 'The shop.\n');
+      final atGate = await logged([
+        '--scope',
+        'changed',
+        '--since',
+        _mark,
+      ], gate: true);
+
+      expect(_shippedLookupsIn(atMark), hasLength(1));
+      expect(_shippedLookupsIn(atGate), hasLength(1));
+      expect(
+        MarkFile(
+          p.join(repository.root, _mark),
+        ).read().mark.ignoredShipped?.digests.keys,
+        [_shipped, 'assets/keys/.env'],
+      );
+    });
+
+    test('asks git nothing of them where secret_in_shipped_file is '
+        'off', () async {
+      await committed(
+        options:
+            'assay:\n'
+            '  project_files:\n'
+            '    secret_in_shipped_file: false\n',
+      );
+
+      final atMark = await logged(['mark', '--out', _mark]);
+      final atGate = await logged([
+        '--scope',
+        'changed',
+        '--since',
+        _mark,
+      ], gate: true);
+
+      expect(_shippedLookupsIn(atMark), isEmpty);
+      expect(_shippedLookupsIn(atGate), isEmpty);
+      expect(
+        MarkFile(p.join(repository.root, _mark)).read().mark.ignoredShipped,
+        isNull,
+      );
     });
   });
 }

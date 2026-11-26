@@ -140,7 +140,8 @@ final class ProjectMark {
   final IgnoredFiles? ignored;
 
   /// The shipped files git ignored, with what they held, or `null` outside
-  /// a repository and in a mark that an earlier release took.
+  /// a repository, in a mark that an earlier release took and in one taken
+  /// where `secret_in_shipped_file` was off.
   final IgnoredShippedFiles? ignoredShipped;
 
   /// What the baseline was.

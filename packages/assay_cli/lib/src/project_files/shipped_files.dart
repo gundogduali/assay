@@ -66,6 +66,14 @@ abstract final class ShippedFiles {
         file.path,
   ];
 
+  /// Whether [configuration] switches `secret_in_shipped_file` on, the one
+  /// check that reads the shipped files: where it is off, no shipped file
+  /// is listed for a mark or a gate, and git is asked of none.
+  static bool areJudgedUnder(Configuration configuration) => configuration
+      .projectFileCheck(ProjectFileCheck.secretInShippedFile)
+      .enabled
+      .value;
+
   /// The size of the largest text file the check of the shipped files
   /// reads: 1 MB.
   static const int largestRead = 1000 * 1000;
