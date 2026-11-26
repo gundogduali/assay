@@ -60,6 +60,7 @@ void report(String token, String fcmToken) {
   print(mask(token));
   print('push: $fcmToken');
   print('FCM Token: $token');
+  debugPrint('FCM Token: ' + token);
   if (kDebugMode) debugPrint(token);
 }
 ''', []),

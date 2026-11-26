@@ -1,4 +1,5 @@
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:assay/src/configuration/configuration.dart' show Preset;
 import 'package:assay/src/rule_core/resolved_unit.dart';
@@ -26,10 +27,11 @@ import 'package:assay/src/rules/violation_messages.dart';
 /// joined (`'token: $accessToken'`).
 ///
 /// Silent for what tells nothing of the secret: its length, whether it is
-/// empty, whether it is `null`, its hash code; for a value interpolated
-/// right after a text that names it as no secret, though its own name is
-/// a credential name, as `'FCM token: $token'` names the token of a push
-/// message (see [credentialKindOf]); for a secret handed to
+/// empty, whether it is `null`, its hash code; for a value interpolated,
+/// joined by `+` or among adjacent strings right after a literal text that
+/// names it as no secret, though its own name is a credential name, as
+/// `'FCM token: $token'` and `'FCM token: ' + token` name the token of a
+/// push message (see [credentialKindOf]); for a secret handed to
 /// project code first (`mask(token)`); for a value of another type, such as
 /// a token of a parser or the token that cancels a request of dio; in
 /// debug-only code; and on the test side. dio's `LogInterceptor` is not
@@ -121,24 +123,47 @@ final class _LoggedSecrets extends RecursiveAstVisitor<void> {
   }
 
   /// What the secret is that [value], an argument of a logging call,
-  /// writes, in words for a message, or `null` where it writes none. Of an
-  /// interpolation, each value it interpolates counts but one that the
-  /// text right before it names as no secret.
+  /// writes, in words for a message, or `null` where it writes none. Of a
+  /// text made of parts ([_partsOf]), each part that is no literal text
+  /// counts but one that the literal text right before it names as no
+  /// secret.
   static String? _secretKindIn(Expression value) {
-    if (value is! StringInterpolation) return secretTextKindIn(value);
-    final elements = value.elements;
-    for (final (index, element) in elements.indexed) {
-      if (element is! InterpolationExpression) continue;
-      final kind = secretTextKindIn(element.expression);
-      final label = index > 0 ? elements[index - 1] : null;
-      if (kind != null &&
-          !(label is InterpolationString &&
-              _namesNoSecret(label.value, element.expression))) {
-        return kind;
+    var label = StringBuffer();
+    for (final part in _partsOf(value)) {
+      if (part is String) {
+        label.write(part);
+        continue;
       }
+      if (part is! Expression) continue;
+      final kind = secretTextKindIn(part);
+      if (kind != null && !_namesNoSecret('$label', part)) return kind;
+      label = StringBuffer();
     }
     return null;
   }
+
+  /// The parts of [text] one after the other, each the text of a literal
+  /// or an expression it is made of: the texts and the values of an
+  /// interpolation, the strings of adjacent ones and the operands of a
+  /// `+`, in parentheses or not; [text] itself where it is none of those.
+  static List<Object> _partsOf(Expression text) => switch (text) {
+    ParenthesizedExpression(:final expression) => _partsOf(expression),
+    SimpleStringLiteral(:final value) => [value],
+    StringInterpolation(:final elements) => [
+      for (final element in elements)
+        switch (element) {
+          InterpolationString(:final value) => value,
+          InterpolationExpression(:final expression) => expression,
+        },
+    ],
+    AdjacentStrings(:final strings) => [
+      for (final string in strings) ..._partsOf(string),
+    ],
+    BinaryExpression(:final operator, :final leftOperand, :final rightOperand)
+        when operator.type == TokenType.PLUS =>
+      [..._partsOf(leftOperand), ..._partsOf(rightOperand)],
+    _ => [text],
+  };
 
   /// Whether [label], the text of a message right before [value], names
   /// it as a value that is no secret: read as a name, its last word is the

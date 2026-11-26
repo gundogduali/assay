@@ -213,6 +213,26 @@ void report(String token, String apnsToken, String accessToken) {
       );
     });
 
+    test('for a token that the text right before it names so, joined by + '
+        'or among adjacent strings as well as interpolated, and reports one '
+        'that it names otherwise', () async {
+      await expectReported(
+        r'''
+void report(String token, String accessToken) {
+  print('FCM Token: ' + token);
+  print('FCM ' 'Token: ' + token + '.');
+  print('Got APNs token: ' '$token');
+  print('Signed token: ' + token);
+  print('token: ' + accessToken + ', fcm token: ' + token);
+}
+''',
+        [
+          "'Signed token: ' + token",
+          "'token: ' + accessToken + ', fcm token: ' + token",
+        ],
+      );
+    });
+
     test('in debug-only code', () async {
       await expectReported(r'''
 import 'package:flutter/foundation.dart';
