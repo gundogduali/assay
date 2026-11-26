@@ -6,6 +6,7 @@ import 'package:assay_cli/src/gate/new_lines_of_change.dart';
 import 'package:assay_cli/src/gate/whole_project_pass.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/project_files/shipped_files.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 
@@ -36,12 +37,15 @@ extension StandingResultsOfChange on ChangeUnderJudgement {
   /// A result of a project-file check is made by the change only where it
   /// is not in [marked] and the change touched its file: wrote it, or
   /// created it; and a result of a whole file, such as a key store shipped
-  /// as an asset, only where the change created its file. Every other
+  /// as an asset, only where the change created its file. A result of
+  /// `secret_in_shipped_file` is also made where the change touched the
+  /// pubspec, which says what ships, and [marked] does not hold it: a
+  /// newly declared directory ships the files it holds. Every other
   /// result stood, also on a change since a mark that holds none, such as
   /// one taken without the whole-project checks or by an earlier release,
   /// and on a change since a commit: so a session is never handed a
-  /// result in a file it did not touch, nor one of a file it only edited
-  /// that the mark holds.
+  /// result in a file it did not touch, but where it touched the pubspec,
+  /// nor one of a file it only edited that the mark holds.
   ///
   /// The before-state is read only of the changed files that hold a
   /// region, and of those that hold the result of a whole file, of all of
@@ -81,15 +85,35 @@ extension StandingResultsOfChange on ChangeUnderJudgement {
   /// The published fingerprints of the [results] of the project-file
   /// checks that this change made, which [marked] does not hold: each in a
   /// file the change touched, and a result of a whole file in one it
-  /// created.
+  /// created; and on a change that touched the pubspec, each result of the
+  /// check of the shipped files.
   Set<String> _projectFileResultsMade(
     List<ResultViolation> results,
     CrossFileMark marked,
   ) {
+    final unmarked = [
+      for (final result in results)
+        if (!marked.contains(result.fingerprint)) result,
+    ];
+    final shipping = touches(ShippedFiles.pubspec);
+    return {
+      ..._madeInTouchedFiles([
+        for (final result in unmarked)
+          if (!shipping || !_isShipped(result)) result,
+      ]),
+      if (shipping)
+        for (final result in unmarked)
+          if (_isShipped(result)) result.fingerprint.published,
+    };
+  }
+
+  /// The published fingerprints of the [results] of the project-file
+  /// checks that this change made by touching their files: each in a file
+  /// it touched, and a result of a whole file in one it created.
+  Set<String> _madeInTouchedFiles(List<ResultViolation> results) {
     final touched = [
       for (final result in results)
-        if (touches(result.file) && !marked.contains(result.fingerprint))
-          result,
+        if (touches(result.file)) result,
     ];
     final before = beforeStatesOf([
       for (final result in touched)
@@ -101,6 +125,10 @@ extension StandingResultsOfChange on ChangeUnderJudgement {
           result.fingerprint.published,
     };
   }
+
+  /// Whether [result] is one of the check of the shipped files.
+  static bool _isShipped(ResultViolation result) =>
+      result.rule == ProjectFileCheck.secretInShippedFile.key;
 
   /// The published fingerprints of the [regions] of duplicated code, of
   /// [found], the result of the cross-file pass in [project], that hold a

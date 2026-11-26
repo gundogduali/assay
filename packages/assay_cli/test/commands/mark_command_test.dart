@@ -181,6 +181,36 @@ void main() {
       );
     });
 
+    test('keeps a digest of each shipped file that git ignores, and none of '
+        'one it tracks, of an image, of a file the app does not ship, nor '
+        'in a project in no repository', () async {
+      final files = {
+        '.gitignore': '.env\n*.png\nunshipped/\n',
+        'pubspec.yaml':
+            'name: temporary_project\n'
+            'flutter:\n'
+            '  assets:\n'
+            '    - assets/\n',
+        'assets/.env': 'API_SECRET=1\n',
+        'assets/logo.png': 'not an image\n',
+        'assets/tracked.json': '{}\n',
+        'unshipped/.env': 'API_SECRET=2\n',
+      };
+      final repository = ThrowawayRepository.at(await temporaryProject(files))
+        ..commit();
+      final elsewhere = await temporaryProject(files);
+
+      final run = await _run(['mark', '--out', 'mark.json'], repository.root);
+      await _run(['mark', '--out', 'mark.json'], elsewhere);
+
+      expect(run.exitCode, 0, reason: run.err);
+      expect(
+        _markAt(repository.root, 'mark.json').ignoredShipped?.digests.keys,
+        ['assets/.env'],
+      );
+      expect(_markAt(elsewhere, 'mark.json').ignoredShipped, isNull);
+    });
+
     test('writes the mark under a configuration in error, and says so on '
         'standard error', () async {
       final root = temporaryDirectory();

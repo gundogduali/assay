@@ -1,4 +1,5 @@
 import 'package:assay_cli/src/baseline/baseline.dart';
+import 'package:assay_cli/src/changes/git.dart';
 import 'package:assay_cli/src/changes/git_changed_files.dart';
 import 'package:assay_cli/src/changes/git_program.dart';
 import 'package:assay_cli/src/mark/baseline_mark.dart';
@@ -6,6 +7,7 @@ import 'package:assay_cli/src/mark/change_base.dart';
 import 'package:assay_cli/src/mark/configuration_mark.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/mark/ignored_files.dart';
+import 'package:assay_cli/src/mark/ignored_shipped_files.dart';
 import 'package:assay_cli/src/mark/mark_entries.dart';
 import 'package:meta/meta.dart';
 
@@ -18,11 +20,12 @@ base class MarkMeans {
   /// Creates the means of a mark. Unless given, [git] is the git on the
   /// path, every file counts as source of the project, nobody is told of a
   /// baseline file that cannot be read, and the mark holds no cross-file
-  /// mark.
+  /// mark and no ignored shipped files.
   const MarkMeans({
     required this.configurationMark,
     this.crossFileMark,
     this.isSource,
+    this.shippedFiles,
     this.git = const GitProgram(),
     this.onUnreadableBaseline,
   });
@@ -43,6 +46,13 @@ base class MarkMeans {
   /// every file counts as source.
   final bool Function(String file) Function()? isSource;
 
+  /// Gives the files the app ships whose text the check of the shipped
+  /// files reads, each by its path relative to the project root with
+  /// forward slashes: those that git ignores are kept with a digest of
+  /// what they hold. It is asked only in a repository. Without it the mark
+  /// holds no ignored shipped files.
+  final List<String> Function()? shippedFiles;
+
   /// How git is run.
   final GitProgram git;
 
@@ -56,9 +66,10 @@ base class MarkMeans {
 /// a later judgement of what changed since needs it. It is what `assay
 /// mark` writes to a file.
 ///
-/// It holds the commit that was checked out, the Dart files git ignored,
-/// both only in a repository, the baseline mark, the configuration mark,
-/// and the cross-file mark where one was taken.
+/// It holds the commit that was checked out, the Dart files and the
+/// shipped files git ignored, all three only in a repository, the
+/// baseline mark, the configuration mark, and the cross-file mark where
+/// one was taken.
 @immutable
 final class ProjectMark {
   /// Creates the mark of the parts given.
@@ -67,6 +78,7 @@ final class ProjectMark {
     required this.configuration,
     this.base,
     this.ignored,
+    this.ignoredShipped,
     this.crossFile,
   });
 
@@ -74,12 +86,13 @@ final class ProjectMark {
   /// with [means].
   ///
   /// A project outside a repository, or one git cannot be run for, has no
-  /// [base] and no [ignored] files.
+  /// [base], no [ignored] files and no [ignoredShipped] ones.
   ///
   /// Throws a [GitFailure] when git knows the project and does not say
   /// which files it ignores.
   factory ProjectMark.taken(String projectRoot, MarkMeans means) {
     final git = GitChangedFiles.of(projectRoot, git: means.git);
+    final shipped = means.shippedFiles;
     return ProjectMark(
       base: git?.base,
       ignored: git == null
@@ -87,6 +100,9 @@ final class ProjectMark {
           : IgnoredFiles(
               git.ignoredDartFiles(isSource: means.isSource?.call()),
             ),
+      ignoredShipped: git == null || shipped == null
+          ? null
+          : IgnoredShippedFiles.among(shipped(), Git(means.git, projectRoot)),
       baseline: BaselineMark.taken(
         projectRoot,
         onUnreadable: means.onUnreadableBaseline,
@@ -108,6 +124,7 @@ final class ProjectMark {
     return ProjectMark(
       base: ChangeBase.of(entries),
       ignored: IgnoredFiles.of(entries),
+      ignoredShipped: IgnoredShippedFiles.of(entries),
       baseline: baseline,
       configuration: configuration,
       crossFile: entries[CrossFileMark.entry] == null
@@ -121,6 +138,10 @@ final class ProjectMark {
 
   /// The Dart files git ignored, or `null` outside a repository.
   final IgnoredFiles? ignored;
+
+  /// The shipped files git ignored, with what they held, or `null` outside
+  /// a repository and in a mark that an earlier release took.
+  final IgnoredShippedFiles? ignoredShipped;
 
   /// What the baseline was.
   final BaselineMark baseline;
@@ -137,7 +158,8 @@ final class ProjectMark {
     final marked = configuration.storedIn(baseline.storedIn(entries));
     final based = base?.storedIn(marked) ?? marked;
     final listed = ignored?.storedIn(based) ?? based;
-    return crossFile?.storedIn(listed) ?? listed;
+    final shipped = ignoredShipped?.storedIn(listed) ?? listed;
+    return crossFile?.storedIn(shipped) ?? shipped;
   }
 
   @override

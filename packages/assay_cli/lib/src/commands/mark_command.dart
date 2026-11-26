@@ -11,11 +11,13 @@ import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/mark/mark_file.dart';
 import 'package:assay_cli/src/mark/project_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/project_files/shipped_files.dart';
 
 /// `mark --out <file> [--cross-file]`: writes the mark of the project, its
 /// state now, to a file, so that a later judgement of what changed since
 /// can be read against it: the commit that is checked out, the Dart files
-/// git ignores, the baseline file and the options files as they are, and
+/// git ignores, the shipped files git ignores with a digest of each, the
+/// baseline file and the options files as they are, and
 /// with `--cross-file` the whole-project results that stand: those of the
 /// cross-file and of the project-file checks.
 ///
@@ -123,6 +125,7 @@ final class MarkCommand extends AssayCommand {
               ? await WholeProjectPass.standingIn(project, rules)
               : null,
           isSource: () => project.sourceUnder(configuration),
+          shippedFiles: () => ShippedFiles.readPathsOf(project),
           git: environment.git,
           onUnreadableBaseline: _tellUnreadable,
         ),

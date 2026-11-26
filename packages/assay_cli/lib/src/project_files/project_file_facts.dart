@@ -40,13 +40,16 @@ final class ProjectFileFacts {
   /// Whether a check that judges each of its files apart from the others,
   /// as the check of the shipped files does, judges the file at [path] in
   /// this run: every file in a run on the project as it is, and on a
-  /// change only a file the change touched, wrote or created. A result in
-  /// any other file stood before the change, which did not touch it, so
-  /// reading the file would find nothing the change made. A file not
-  /// judged so is set aside: the run says so, and the baseline keeps the
-  /// entries of its results.
-  bool judgesAlone(String path) {
-    if (_touched case final touched? when !touched(path)) {
+  /// change only a file the change touched, wrote or created, unless it
+  /// touched the file [listedBy] that says which files the check judges,
+  /// as the pubspec declares the assets: every file is judged then. A
+  /// result in any other file stood before the change, which touched
+  /// neither, so reading the file would find nothing the change made. A
+  /// file not judged so is set aside: the run says so, and the baseline
+  /// keeps the entries of its results.
+  bool judgesAlone(String path, {String? listedBy}) {
+    if (_touched case final touched?
+        when !touched(path) && (listedBy == null || !touched(listedBy))) {
       _setAside.add(path);
       return false;
     }

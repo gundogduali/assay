@@ -27,7 +27,9 @@ final class MarkFile {
   static const format = 'assay-mark';
 
   /// The version of the format, which the file holds under `schema`. It is
-  /// raised with every change of what the file holds.
+  /// raised with every change of what a part of the file holds or how it
+  /// is written. A part added beside the others keeps it: an earlier
+  /// release passes the part by, and a mark without it holds none of it.
   static const schema = 2;
 
   /// Where the file is.

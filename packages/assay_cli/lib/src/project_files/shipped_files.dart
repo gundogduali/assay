@@ -38,10 +38,10 @@ abstract final class ShippedFiles {
   /// none; a project with no pubspec ships nothing.
   static List<ShippedFile> of(Project project) {
     final files = PackageFiles(PhysicalResourceProvider.INSTANCE, project.root);
-    if (files.sizeOf(_pubspec) == null) return const [];
+    if (files.sizeOf(pubspec) == null) return const [];
     final inventory = AssetInventory.read(project);
     final paths = {
-      _pubspec,
+      pubspec,
       for (final asset in inventory.assets) ...[
         if (asset.hasBase) asset.path,
         for (final variant in asset.variants) variant.path,
@@ -55,7 +55,24 @@ abstract final class ShippedFiles {
     ];
   }
 
-  static const _pubspec = 'pubspec.yaml';
+  /// The paths of the shipped files of [project] whose text the check of
+  /// the shipped files reads, in their order: every one but an image, a
+  /// font and a file larger than [largestRead]. A change of another one
+  /// changes nothing the check finds.
+  static List<String> readPathsOf(Project project) => [
+    for (final file in of(project))
+      if (file.size <= largestRead &&
+          ShippedFormat.of(file.path) != ShippedFormat.media)
+        file.path,
+  ];
+
+  /// The size of the largest text file the check of the shipped files
+  /// reads: 1 MB.
+  static const int largestRead = 1000 * 1000;
+
+  /// The path of the pubspec, which declares the assets and so says which
+  /// files ship.
+  static const pubspec = 'pubspec.yaml';
 }
 
 /// How `secret_in_shipped_file` reads a shipped file, by its name.

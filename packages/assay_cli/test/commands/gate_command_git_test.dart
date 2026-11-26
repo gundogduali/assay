@@ -115,9 +115,11 @@ void main() {
       expect(asked('--others --exclude-standard'), 1, reason: calls.join('\n'));
       // The whole of what one run asks: where the project is in its
       // repository, the three above with the content of the one file that
-      // differs and the ignored Dart files, and the submodules. What the
+      // differs, the ignored Dart files and which of the shipped files git
+      // ignores, here the pubspec alone, and the submodules. What the
       // options files were before the change is in the mark.
-      expect(calls, hasLength(7), reason: calls.join('\n'));
+      expect(asked('--ignored'), 2, reason: calls.join('\n'));
+      expect(calls, hasLength(8), reason: calls.join('\n'));
     }, testOn: '!windows');
 
     test('the same file passes once it is fixed', () async {

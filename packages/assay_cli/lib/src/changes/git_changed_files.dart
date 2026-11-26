@@ -51,8 +51,9 @@ final class GitChangedFiles implements ChangedFilesSource {
   /// is checked out now, which is what a judgement since nothing else
   /// compares with, and what a mark takes for its change base.
   ///
-  /// [standing] says which Dart files git ignored when the mark was taken.
-  /// Without it no file that git ignores is a changed file.
+  /// [standing] says which Dart files git ignored when the mark was taken,
+  /// and which shipped files with what text. Without it no file that git
+  /// ignores is a changed file.
   ///
   /// There is no source when [projectRoot] is not in the working tree of a
   /// repository, when git cannot be run, and when the repository the
@@ -258,8 +259,8 @@ final class GitChangedFiles implements ChangedFilesSource {
 
   /// The paths that differ between the change base and the working tree:
   /// those git names as there, with the Dart files that an ignore file
-  /// hides since the mark was taken, and those git names as
-  /// gone.
+  /// hides since the mark was taken and the shipped files it hides that
+  /// differ from the mark, and those git names as gone.
   ({Set<String> present, Set<String> gone}) _changedPaths() {
     final commit = base.commit;
     if (commit == null) {
@@ -267,14 +268,14 @@ final class GitChangedFiles implements ChangedFilesSource {
       return (
         present: {
           ..._git.records(['ls-files', '-z', '--cached', ..._untrackedFiles]),
-          ...?_standing?.hiddenNow(_git),
+          ...?_standing?.changedNow(_git),
         },
         gone: const {},
       );
     }
     final (:differing, :gone) = GitDifferences(_git, _projectRoot).from(commit);
     return (
-      present: {...differing, ..._untracked, ...?_standing?.hiddenNow(_git)},
+      present: {...differing, ..._untracked, ...?_standing?.changedNow(_git)},
       gone: gone.toSet(),
     );
   }

@@ -12,6 +12,7 @@ import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/mark/mark_file.dart';
 import 'package:assay_cli/src/mark/project_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/project_files/shipped_files.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:meta/meta.dart';
 
@@ -44,7 +45,8 @@ sealed class ChangeSince {
 
 /// The change since a mark of the project: what differs from the commit
 /// that was checked out when the mark was taken, with the Dart files git
-/// ignored then as standing ignores. The baseline and the configuration
+/// ignored then as standing ignores, and the shipped files git ignores
+/// whose text differs from the mark's. The baseline and the configuration
 /// before the change are those of the mark, and the cross-file results it
 /// holds stood before the change.
 final class SinceMark extends ChangeSince {
@@ -89,17 +91,11 @@ final class SinceMark extends ChangeSince {
     required Configuration configuration,
   }) {
     final base = mark.base ?? const ChangeBase.noCommit();
-    final ignored = mark.ignored;
     final fromGit = GitChangedFiles.of(
       project.root,
       base: base,
       git: git,
-      standing: ignored == null
-          ? null
-          : StandingIgnores(
-              ignored,
-              isSource: project.sourceUnder(configuration),
-            ),
+      standing: _standingIn(project, configuration),
     );
     if (fromGit == null) {
       throw GitFailure(
@@ -119,6 +115,26 @@ final class SinceMark extends ChangeSince {
               '`$path` was taken, so every file counts as changed',
       },
       warning: null,
+    );
+  }
+
+  /// The ignores of [project] that stand since the mark, under
+  /// [configuration]: the Dart files git ignored then and the shipped files
+  /// it ignored, with what they held. `null` where the mark holds no
+  /// ignored files.
+  StandingIgnores? _standingIn(Project project, Configuration configuration) {
+    final ignored = mark.ignored;
+    if (ignored == null) return null;
+    final shipped = mark.ignoredShipped;
+    return StandingIgnores(
+      ignored,
+      isSource: project.sourceUnder(configuration),
+      shipped: shipped == null
+          ? null
+          : ShippedIgnores(
+              shipped,
+              now: () => ShippedFiles.readPathsOf(project),
+            ),
     );
   }
 }

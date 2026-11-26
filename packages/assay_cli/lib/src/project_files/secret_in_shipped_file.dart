@@ -54,7 +54,7 @@ final class SecretInShippedFile implements ProjectFileAnalysis {
       'app needs a key at run time, get it from your backend.';
 
   /// The size of the largest text file the check judges: 1 MB.
-  static const int largest = 1000 * 1000;
+  static const int largest = ShippedFiles.largestRead;
 
   /// How much of the start of a file tells a text from binary data.
   static const int _start = 8 * 1024;
@@ -72,7 +72,8 @@ final class SecretInShippedFile implements ProjectFileAnalysis {
     RuleParameters parameters,
   ) => [
     for (final file in ShippedFiles.of(facts.project))
-      if (facts.judgesAlone(file.path)) ..._findingsIn(facts, file),
+      if (facts.judgesAlone(file.path, listedBy: ShippedFiles.pubspec))
+        ..._findingsIn(facts, file),
   ];
 
   /// What the check finds in [file], read through [facts].

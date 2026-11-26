@@ -52,6 +52,9 @@ final class Git {
   final String _directory;
   final Map<String, String> _environment;
 
+  /// The directory git runs in.
+  String get directory => _directory;
+
   /// What git wrote when run with [arguments]: the texts that each end
   /// with a zero byte.
   ///
