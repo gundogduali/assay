@@ -124,6 +124,7 @@ export 'src/rules/local_variable_only_copied.dart';
 export 'src/rules/lookup_through_outer_context.dart';
 export 'src/rules/loop_exits_on_first_pass.dart';
 export 'src/rules/loop_over_known_empty.dart';
+export 'src/rules/max_cognitive_complexity.dart';
 export 'src/rules/max_cyclomatic_complexity.dart';
 export 'src/rules/max_file_length.dart';
 export 'src/rules/max_function_length.dart';

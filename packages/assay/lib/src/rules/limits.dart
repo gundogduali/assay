@@ -11,15 +11,26 @@ import 'package:meta/meta.dart';
 /// and what a violation says of a value that is over the limit.
 @immutable
 final class FunctionMetric {
-  /// Creates the metric that [valueOf] measures and [messageFor] reports.
-  const FunctionMetric({required this.valueOf, required this.messageFor});
+  /// Creates the metric that [valueOf] measures and [messageFor] reports,
+  /// with what [detailOf] says of the function besides where it is given.
+  const FunctionMetric({
+    required this.valueOf,
+    required this.messageFor,
+    this.detailOf,
+  });
 
   /// Measures a function.
   final int Function(FunctionSyntax function) valueOf;
 
-  /// What a violation says: it names the measured value and the limit,
-  /// `max`.
+  /// What a violation says: one sentence, ending in a period, that names
+  /// the measured value and the limit, `max`.
   final String Function(int value, int max) messageFor;
+
+  /// What a violation says of the function besides, such as the values of
+  /// other metrics of it: a clause that follows the sentence of
+  /// [messageFor] after a semicolon. Without it, a violation says that
+  /// sentence alone.
+  final String Function(FunctionSyntax function)? detailOf;
 }
 
 /// A rule that limits a metric of each function: advisory, of Dart source,
@@ -77,10 +88,25 @@ List<Violation> functionsOverLimit({
           rule: rule.name,
           file: unit.path,
           range: _rangeOf(unit, function.nameRange),
-          message: metric.messageFor(value, max),
+          message: _messageOf(metric, function, value: value, max: max),
           howToFix: rule.howToFix,
         ),
   ];
+}
+
+/// What a violation of [metric] at [function] says, where its value is
+/// [value] and the limit [max]: the sentence of the metric, with the detail
+/// of the metric, where it has one, before the closing period.
+String _messageOf(
+  FunctionMetric metric,
+  FunctionSyntax function, {
+  required int value,
+  required int max,
+}) {
+  final sentence = metric.messageFor(value, max);
+  final detail = metric.detailOf?.call(function);
+  if (detail == null) return sentence;
+  return '${sentence.substring(0, sentence.length - 1)}; $detail.';
 }
 
 /// [count] with the word for what is counted: [one] for exactly one of
