@@ -23,10 +23,17 @@ Map<String, bool> ruleMapOf(YamlNode? ruleMap) => switch (ruleMap) {
   YamlMap(:final nodes) => {
     for (final MapEntry(:key, :value) in nodes.entries)
       if (key case YamlScalar(value: final String name))
-        if (value case YamlScalar(value: final bool isOn))
-          name: isOn
-        else if (value case YamlScalar(value: final String severity))
-          name: severity != 'disable',
+        name: ?_switchOf(value),
   },
   _ => const {},
+};
+
+/// Whether [value], the value of a name in a rule map, switches the name
+/// on: `true` and a severity other than `disable` do, `false` and
+/// `disable` do not; `null` for any other value, which leaves the name
+/// out.
+bool? _switchOf(YamlNode value) => switch (value) {
+  YamlScalar(value: final bool isOn) => isOn,
+  YamlScalar(value: final String severity) => severity != 'disable',
+  _ => null,
 };
