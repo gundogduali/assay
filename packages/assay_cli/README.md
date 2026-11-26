@@ -110,7 +110,7 @@ option and the directory `packages/assay_cli` of the checkout.
 | Command | What it does |
 |---|---|
 | `check [paths…]` | Judges the project, or the given paths, with assay's rules. `--no-baseline` shows every violation. |
-| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files; the cross-file and the project-file checks beside them, advisory; `--coverage <lcov file>` judges the gate conditions on coverage, `--duplication` those on duplicated code; `--snapshot <file or directory>` records the judgement of the whole project as one line of JSON. |
+| `gate` | The gate, with assay's rules, the SDK lints and the compiler: the whole project against the baseline, for CI, or with `--scope changed` the changed files; the cross-file and the project-file checks beside them, advisory; `--coverage <lcov file>` judges the gate conditions on coverage, `--duplication` those on duplicated code; `--snapshot <file or directory>` records the judgement of the whole project as one line of JSON, and `--compare-with <file or directory>` adds to the Markdown summary how the project moved since the latest snapshot there. |
 | `mark --out <file>` | Writes the state of the project now to a file, for a later `gate --since`; `--cross-file` keeps the results of the cross-file and project-file checks that stand. |
 | `init` | Adopts a preset (`--preset`). |
 | `baseline status`, `baseline update` | Show and maintain the record of the violations a project already had; `baseline update --add` records every violation that is not in it. |
@@ -246,12 +246,20 @@ the history of both branches (`fetch-depth: 0` on GitHub Actions):
 ```sh
 flutter test --coverage
 BASE=$(git merge-base HEAD "origin/$GITHUB_BASE_REF")   # on GitLab: $CI_MERGE_REQUEST_DIFF_BASE_SHA
-assay gate --scope changed --base="$BASE" --coverage=coverage/lcov.info --duplication --reporter=console --reporter=github --reporter=markdown:"$GITHUB_STEP_SUMMARY"
+assay gate --scope changed --base="$BASE" --coverage=coverage/lcov.info --duplication --compare-with=assay-snapshots/ --reporter=console --reporter=github --reporter=markdown:"$GITHUB_STEP_SUMMARY"
 ```
 
 A report file is written whole, so `markdown:"$GITHUB_STEP_SUMMARY"` takes
 the place of what the same step wrote to its summary before; the step that
 runs the gate writes nothing else there.
+
+`--compare-with` names the snapshots that the job of the target branch
+wrote with `--snapshot`, a file or a directory of them, and the summary
+says how the project moved since the latest: the baseline, the line
+coverage and the duplicated code of the whole project then and now, and
+what changed in between, such as the rules that are on or a gate condition
+that went from passed to failed. Where no snapshot is there yet, the
+summary says so and the gate judges as it does without the option.
 
 ## Suppressions
 

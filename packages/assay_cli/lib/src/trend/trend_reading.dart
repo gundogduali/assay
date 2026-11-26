@@ -32,7 +32,8 @@ final class SnapshotsRead {
   /// directory gives that holds snapshots, cannot be read or holds what is
   /// no record that this version reads, a newer version among them; where
   /// no snapshot is found; and where the snapshots are of more than one
-  /// package.
+  /// package. Where a path names nothing or no snapshot is found, it says
+  /// so by [TrendReadingException.foundNone].
   factory SnapshotsRead.of(
     List<String> paths, {
     required String workingDirectory,
@@ -48,6 +49,7 @@ final class SnapshotsRead {
       } else if (type == FileSystemEntityType.notFound) {
         throw TrendReadingException(
           'There is no file or directory `$given` to read snapshots from.',
+          foundNone: true,
         );
       } else {
         throw TrendReadingException(
@@ -103,6 +105,7 @@ TrendReadingException _noneFound(List<String> paths, int skipped) {
     'assay found no snapshot in ${paths.map((path) => '`$path`').join(', ')}.'
     '$passedBy A directory gives the files directly in it whose names end '
     'with .json or .jsonl.',
+    foundNone: true,
   );
 }
 
@@ -173,11 +176,17 @@ final class _Reading {
 /// package.
 @immutable
 final class TrendReadingException implements Exception {
-  /// Creates the exception that [message] describes.
-  const TrendReadingException(this.message);
+  /// Creates the exception that [message] describes, of a reading that
+  /// found no snapshot where [foundNone] says so.
+  const TrendReadingException(this.message, {this.foundNone = false});
 
   /// What cannot be read and why, or what is wrong with what was read.
   final String message;
+
+  /// Whether the reading found no snapshot and nothing it refused: a path
+  /// named that names nothing, or files and directories that hold no
+  /// snapshot, of which a directory may give files that it passes by.
+  final bool foundNone;
 
   @override
   String toString() => message;

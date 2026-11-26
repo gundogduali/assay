@@ -1,0 +1,114 @@
+/// What `gate --compare-with` makes of a run: how the project moved since
+/// the snapshot it names, for the Markdown summary alone.
+library;
+
+import 'package:assay_cli/src/result/result.dart';
+import 'package:assay_cli/src/result/verdict.dart';
+import 'package:assay_cli/src/snapshot/snapshot_of_result.dart';
+import 'package:assay_cli/src/snapshot/snapshot_place.dart';
+import 'package:assay_cli/src/trend/trend.dart';
+import 'package:assay_cli/src/trend/trend_events.dart';
+import 'package:assay_cli/src/trend/trend_series.dart';
+import 'package:meta/meta.dart';
+
+/// What a run of the gate that `--compare-with` names snapshots for says
+/// of them: how the project moved since their latest point, or that none
+/// was found.
+///
+/// It is shown in the Markdown summary alone: the JSON result, the other
+/// reports and what the agent plugin reads do not carry it.
+@immutable
+sealed class GateComparison {
+  /// Creates what a run says of the snapshots it was compared with.
+  const GateComparison();
+}
+
+/// No earlier snapshot was found where `--compare-with` named: a path that
+/// names nothing, or a directory or a file that holds no snapshot, as a
+/// store of snapshots that holds none yet does. The summary notes it; it
+/// is never an error, since it must not fail a pull request.
+final class NoEarlierSnapshot extends GateComparison {
+  /// Creates the note that no snapshot was found at [path].
+  const NoEarlierSnapshot(this.path);
+
+  /// The path `--compare-with` named, as it was given.
+  final String path;
+}
+
+/// One measure that both the point compared with and the run hold.
+@immutable
+final class ComparedMeasure {
+  /// Creates the measure [series], of [then] at the point compared with
+  /// and of [now] in the run.
+  const ComparedMeasure(this.series, {required this.then, required this.now});
+
+  /// The series of the trend the measure is.
+  final TrendSeries series;
+
+  /// Its value at the point compared with.
+  final TrendValue then;
+
+  /// Its value in the run.
+  final TrendValue now;
+
+  /// How it moved, as the trend writes it: `+2`, `-0.2 points` or `no
+  /// change`.
+  String get change => series.change(then, now) ?? '';
+}
+
+/// How the project moved from [then], the latest point of the snapshots
+/// that `--compare-with` named, to the run of the gate.
+@immutable
+final class SnapshotComparison extends GateComparison {
+  SnapshotComparison._(
+    this.then, {
+    required Iterable<ComparedMeasure> measures,
+    required Iterable<TrendEvent> events,
+  }) : measures = List.unmodifiable(measures),
+       events = List.unmodifiable(events);
+
+  /// The comparison of [result], the result of a run of the gate at
+  /// [place], with [then].
+  ///
+  /// The run is taken as its snapshot would record it, and on a change as
+  /// the parts of it that are of the whole project: the configuration, the
+  /// baseline, and the line coverage and the duplicated code overall. A
+  /// measure is compared where both hold it, in the order of the series of
+  /// a trend, and the events are those a trend of the two finds. The
+  /// verdict of the gate is no measure; on a change, where it is the
+  /// verdict of the changed files, it is no event either.
+  factory SnapshotComparison.of(
+    TrendPoint then,
+    AssayResult result,
+    SnapshotPlace place,
+  ) {
+    final now = Trend.of([snapshotOf(result, place)]).points.single;
+    final ofAChange = result.scope == ResultScope.changed;
+    return SnapshotComparison._(
+      then,
+      measures: [
+        for (final series in TrendSeries.all)
+          if (series.form != SeriesForm.verdict)
+            if ((series.valueAt(then), series.valueAt(now)) case (
+              final before?,
+              final after?,
+            ))
+              ComparedMeasure(series, then: before, now: after),
+      ],
+      events: [
+        for (final event in eventsOf([then, now]))
+          if (!(ofAChange && event is GateChanged)) event,
+      ],
+    );
+  }
+
+  /// The point compared with.
+  final TrendPoint then;
+
+  /// The measures both hold, in the order of the series of a trend.
+  final List<ComparedMeasure> measures;
+
+  /// What changed between the point and the run, in the order of the
+  /// kinds of events.
+  final List<TrendEvent> events;
+}

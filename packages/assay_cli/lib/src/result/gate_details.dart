@@ -8,6 +8,7 @@ import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 import 'package:assay_cli/src/result/verdict.dart';
+import 'package:assay_cli/src/snapshot/snapshot_comparison.dart';
 import 'package:meta/meta.dart';
 
 /// A suppression that the change under judgement added.
@@ -78,9 +79,10 @@ final class ConfigurationChange {
 }
 
 /// What only the gate knows of a result: why it fails, what the baseline
-/// says, what the change added besides violations, and what became of the
+/// says, what the change added besides violations, what became of the
 /// gate conditions, with the coverage and the duplication they were judged
-/// by.
+/// by, and how the project moved since the snapshots the run was compared
+/// with.
 @immutable
 final class GateDetails {
   /// Creates the gate's part of a result. Its lists are kept in the order
@@ -99,6 +101,7 @@ final class GateDetails {
     this.duplication,
     CrossFileMark? standing,
     GateRunFacts? run,
+    this.comparison,
   }) : standing = standing ?? CrossFileMark.empty,
        run = run ?? GateRunFacts.none,
        failedBecause = List.unmodifiable(failedBecause),
@@ -161,20 +164,36 @@ final class GateDetails {
   /// What the run of the gate says of itself beside the decision.
   final GateRunFacts run;
 
+  /// How the project moved since the snapshots that `--compare-with`
+  /// named, or that none was found there; `null` where the run was
+  /// compared with none. The Markdown summary alone shows it: the JSON
+  /// result does not carry it, and no other report shows it.
+  final GateComparison? comparison;
+
   /// These details with [run] as what the run says of itself.
-  GateDetails withRun(GateRunFacts run) => GateDetails(
-    failedBecause: failedBecause,
-    inBaseline: inBaseline,
-    baselineGrowth: baselineGrowth,
-    growthRecords: growthRecords,
-    newSuppressions: newSuppressions,
-    newCoverageIgnores: newCoverageIgnores,
-    configurationChanges: configurationChanges,
-    reportPath: reportPath,
-    conditions: conditions,
-    coverage: coverage,
-    duplication: duplication,
-    standing: standing,
-    run: run,
-  );
+  GateDetails withRun(GateRunFacts run) => _with(run: run);
+
+  /// These details with [comparison] as what the run says of the snapshots
+  /// it was compared with.
+  GateDetails withComparison(GateComparison comparison) =>
+      _with(comparison: comparison);
+
+  /// These details with [run] and [comparison] where they are given.
+  GateDetails _with({GateRunFacts? run, GateComparison? comparison}) =>
+      GateDetails(
+        failedBecause: failedBecause,
+        inBaseline: inBaseline,
+        baselineGrowth: baselineGrowth,
+        growthRecords: growthRecords,
+        newSuppressions: newSuppressions,
+        newCoverageIgnores: newCoverageIgnores,
+        configurationChanges: configurationChanges,
+        reportPath: reportPath,
+        conditions: conditions,
+        coverage: coverage,
+        duplication: duplication,
+        standing: standing,
+        run: run ?? this.run,
+        comparison: comparison ?? this.comparison,
+      );
 }

@@ -3,15 +3,17 @@ import 'dart:convert';
 import 'package:assay_cli/src/reporters/console_conditions.dart';
 import 'package:assay_cli/src/reporters/console_coverage.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
+import 'package:assay_cli/src/reporters/markdown_comparison.dart';
 import 'package:assay_cli/src/reporters/markdown_text.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 
 /// The blocks of the Markdown report that only a result of the gate has:
-/// the gate conditions with the line coverage, the entries the change
-/// added to the baseline, the suppressions and the coverage-ignore
-/// comments it added, the changes it made to the configuration, and what
-/// the person is told of the run besides.
+/// the gate conditions with the line coverage, how the project moved since
+/// the snapshots the run was compared with, the entries the change added
+/// to the baseline, the suppressions and the coverage-ignore comments it
+/// added, the changes it made to the configuration, and what the person is
+/// told of the run besides.
 ///
 /// Each list shows its first ten, and says how many there are in all.
 final class MarkdownGate {
@@ -22,10 +24,12 @@ final class MarkdownGate {
   final GateDetails gate;
 
   /// The blocks, none that would be empty: the gate conditions first, as
-  /// they may fail the gate, then what the change added and changed in the
-  /// order of the console report, and the notes last.
+  /// they may fail the gate, and the comparison with the snapshots after
+  /// them, then what the change added and changed in the order of the
+  /// console report, and the notes last.
   List<String> get blocks => [
     ?conditions(),
+    ?MarkdownComparison(gate.comparison).block,
     ?markdownList(
       'Entries added to the baseline',
       gate.baselineGrowth,
@@ -132,15 +136,15 @@ final class MarkdownGate {
   ];
 
   /// The block of what the person is told of the run besides its result,
-  /// or `null` where it says nothing.
+  /// with the note that no snapshot was found to compare with, or `null`
+  /// where it says nothing.
   String? _notes() {
-    final notes = gate.run.notes;
+    final notes = [
+      for (final note in gate.run.notes) markdownLine(note),
+      ?MarkdownComparison(gate.comparison).note,
+    ];
     if (notes.isEmpty) return null;
-    return [
-      '### Notes',
-      '',
-      for (final note in notes) '- ${markdownLine(note)}',
-    ].join('\n');
+    return ['### Notes', '', for (final note in notes) '- $note'].join('\n');
   }
 
   /// [items] in the order of their places, which [placeOf] gives: by the

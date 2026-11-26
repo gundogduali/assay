@@ -1,8 +1,10 @@
 import 'package:args/args.dart';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/change_since_options.dart';
+import 'package:assay_cli/src/commands/compare_with_option.dart';
 import 'package:assay_cli/src/commands/snapshot_option.dart';
 import 'package:assay_cli/src/coverage/lcov_report.dart';
+import 'package:assay_cli/src/gate/change_since.dart';
 import 'package:assay_cli/src/gate/gate.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/project/project.dart';
@@ -57,6 +59,14 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// the verdict, the violations by tier and by rule, the suppressions, the
 /// baseline, and the line coverage and the duplicated code where they were
 /// judged. A snapshot that cannot be written ends the command with 3.
+///
+/// With `--compare-with <file or directory>` the Markdown summary says how
+/// the project moved since the latest point of the snapshots there, as a
+/// trend makes its points: on a change the measures of the whole project
+/// alone. They are read before the run, so that what cannot be read or is
+/// of another package is a usage error; where no snapshot is there, a note
+/// on standard error and in the summary says so, and the gate runs on. No
+/// other report shows the comparison.
 final class GateCommand extends AssayCommand {
   /// Creates the command.
   GateCommand(super.environment) {
@@ -95,6 +105,7 @@ final class GateCommand extends AssayCommand {
             'duplicated code that the cross-file check duplicated_code finds.',
       );
     SnapshotOption.addTo(argParser);
+    CompareWithOption.addTo(argParser);
   }
 
   static const _coverageOption = 'coverage';
@@ -146,18 +157,36 @@ final class GateCommand extends AssayCommand {
         git: environment.git,
         usage: usageException,
       );
-      final GateRun run;
-      try {
-        run = changed
-            ? await gate.judgeChanges(project, since: since)
-            : await gate.judgeProject(project);
-      } on NoChangeToJudge catch (exception) {
-        usageException(_noChange(exception));
-      } on CoverageReportException catch (exception) {
-        usageException(exception.message);
-      }
-      return _answer(run, targets, project);
+      final compareWith = CompareWithOption.of(arguments);
+      final compared = compareWith?.read(
+        project,
+        note: environment.err.writeln,
+        usage: usageException,
+      );
+      final run = await _judged(gate, project, since: since, changed: changed);
+      return _answer(run, targets, project, compared: compared);
     });
+  }
+
+  /// The run of [gate] in [project]: the judgement of the change since
+  /// what [since] names where [changed] says so, else of the whole project.
+  /// Where nothing says what the change is, or the coverage report cannot
+  /// be read, it is a usage error.
+  Future<GateRun> _judged(
+    Gate gate,
+    Project project, {
+    required ChangeSince? since,
+    required bool changed,
+  }) async {
+    try {
+      return changed
+          ? await gate.judgeChanges(project, since: since)
+          : await gate.judgeProject(project);
+    } on NoChangeToJudge catch (exception) {
+      usageException(_noChange(exception));
+    } on CoverageReportException catch (exception) {
+      usageException(exception.message);
+    }
   }
 
   /// What a person is told who runs the judgement of the changed files
@@ -193,14 +222,27 @@ final class GateCommand extends AssayCommand {
     }
   }
 
-  /// Writes the result of [run] with each of [targets], and its snapshot
-  /// where one is asked for, and returns the exit code of the command: the
-  /// answer of the gate to a person and to CI. Below a console report on
-  /// standard output it says what a person is told of the run besides, and
-  /// where the full report is.
-  int _answer(GateRun run, List<ReportTarget> targets, Project project) {
+  /// Writes the result of [run], with what it says of the snapshots it
+  /// was [compared] with where it was, with each of [targets], and its
+  /// snapshot where one is asked for, and returns the exit code of the
+  /// command: the answer of the gate to a person and to CI. Below a console
+  /// report on standard output it says what a person is told of the run
+  /// besides, and where the full report is.
+  int _answer(
+    GateRun run,
+    List<ReportTarget> targets,
+    Project project, {
+    ComparedSnapshots? compared,
+  }) {
     run.warnings.forEach(environment.err.writeln);
-    final result = run.outcome.result;
+    final result = switch (compared) {
+      final compared? => compared.comparedIn(
+        run.outcome.result,
+        project: project,
+        now: environment.now(),
+      ),
+      null => run.outcome.result,
+    };
     final exitCode = writeReports(result, targets, project);
     final snapshotFailure = SnapshotOption.of(
       argResults,

@@ -9,6 +9,7 @@ import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
+import 'package:assay_cli/src/result/verdict.dart';
 import 'package:assay_cli/src/snapshot/snapshot.dart';
 import 'package:assay_cli/src/snapshot/snapshot_counts.dart';
 import 'package:assay_cli/src/snapshot/snapshot_place.dart';
@@ -23,6 +24,12 @@ import 'package:crypto/crypto.dart';
 /// Under a configuration error the snapshot holds the configuration and
 /// the gate's decision alone: nothing was judged or measured, and no part
 /// that is counted is taken for zero.
+///
+/// Of a judgement of a change, which no snapshot is written of and which a
+/// comparison with a snapshot takes as one all the same, it leaves out the
+/// violations and the suppressions, which are of the changed files: what
+/// it holds of the files besides the gate's decision is of the whole
+/// project, the baseline, the line coverage and the duplicated code.
 Snapshot snapshotOf(AssayResult result, SnapshotPlace place) {
   final gate = result.gate;
   final measured = _measuredOf(result);
@@ -64,7 +71,9 @@ _Measured? _measuredOf(AssayResult result) {
       judged: result.filesJudged,
       notJudged: result.filesNotJudged,
     ),
-    violations: gate == null ? null : _violationsOf(result),
+    violations: gate == null || result.scope == ResultScope.changed
+        ? null
+        : _violationsOf(result),
     baseline: switch (result.baseline) {
       final baseline? => _baselineOf(baseline),
       null => null,

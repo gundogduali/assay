@@ -88,14 +88,16 @@ final class SnapshotPlace {
 
   /// The place of a run in [project] at [now], with git run as [git] in
   /// the project root: read once, after the run, by the command that
-  /// writes the snapshot.
+  /// writes the snapshot. Without [git] it is at no commit, and git is not
+  /// asked: a run compared with a snapshot is told apart from it by the
+  /// point compared with, not by its own commit.
   factory SnapshotPlace.of(
     Project project, {
     required DateTime now,
-    required GitProgram git,
+    GitProgram? git,
   }) => SnapshotPlace(
     at: toTheSecond(now),
-    commit: SnapshotCommit.of(Git(git, project.root)),
+    commit: git == null ? null : SnapshotCommit.of(Git(git, project.root)),
     versions: SnapshotVersions(
       assay: assayVersion,
       assayLints: project.resolvedAssayLintsVersion,

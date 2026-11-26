@@ -10,8 +10,11 @@ import 'dart:convert';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
+import '../support/comparisons.dart';
 import '../support/gate_inputs.dart';
+import '../support/markdown_tables.dart';
 import '../support/results.dart';
+import '../support/snapshots.dart';
 import '../support/violations.dart';
 
 const _hostile = 'a\x1B[2J\x1B]0;owned\x07\nb\x1B[31m\x9B31m\u202Ec\rd';
@@ -26,8 +29,22 @@ final RegExp _acting = RegExp(
 );
 
 /// A result of the gate on a change with [text] in every text of it that
-/// comes from what a project holds.
-AssayResult _gateResult(String text) {
+/// comes from what a project holds, compared with a snapshot with [text]
+/// in its branch, its preset and its versions.
+AssayResult _gateResult(String text) => comparedWith(
+  _judgedChange(text),
+  latestPointOf([
+    gateRecord('3f1c2ab', 20, {
+      'commit': {'branch': 'main$text'},
+      'versions': {'assay': '0.1.0$text'},
+      'configuration': {'preset': 'strict$text'},
+    }),
+  ]),
+);
+
+/// The judgement of a change with [text] in every text of it that comes
+/// from what a project holds.
+AssayResult _judgedChange(String text) {
   final known = violationIn('lib/$text.dart', line: 3);
   return decideGate(
     InputParts(
@@ -165,6 +182,26 @@ void main() {
       expect(written, contains(' rule_$_seen\n'));
       expect(written, contains('The message says $_seen.\n'));
       expect(written, contains(' code_$_seen\n'));
+    });
+
+    test('is shown by the Markdown reporter in a form that is seen, in the '
+        'heading and in an event of the comparison with a snapshot', () {
+      final lines = const MarkdownReporter()
+          .report(_gateResult(_hostile))
+          .split('\n');
+      final heading = lines.firstWhere((line) => line.startsWith('### Since'));
+      final preset = lines.firstWhere(
+        (line) => line.startsWith('- The preset changed'),
+      );
+
+      expect(
+        shownText(heading.substring('### Since '.length)),
+        'main$_seen (3f1c2ab, 2026-11-20)',
+      );
+      expect(
+        shownText(preset.substring('- '.length)),
+        'The preset changed: strict$_seen → core.',
+      );
     });
 
     test('says the same to what reads the JSON of the three reporters '
