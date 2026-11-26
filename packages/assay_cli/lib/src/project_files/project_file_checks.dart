@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:analyzer/source/line_info.dart';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/engine/engine.dart';
@@ -35,8 +37,11 @@ const List<ProjectFileAnalysis> projectFileAnalyses = [
 ///
 /// Every result is a violation with the source `project_file`, the check's
 /// name as its rule, the advisory tier, the security class of the check
-/// and a fingerprint of the check's name, the file and the text of the line
-/// the result starts on, the empty text for a result of a whole file. No
+/// and a fingerprint of the check's name, the file and what the result is
+/// in it: its place and the text of its range, the attribute or the value
+/// as it is written, never the line around it; the empty text for a result
+/// of a whole file. An edit of other text on its line keeps it the result
+/// it was, and a result whose own text or place changed is another. No
 /// result is placed in a path that `assay.exclude` or `analyzer.exclude`
 /// covers, nor in one that the check's own `exclude` covers. The files of
 /// the result are the files the checks read and judged, in no excluded
@@ -211,7 +216,7 @@ final class _Checks {
     final ordered = [..._kept]..sort(_byPlace);
     final fingerprints = fingerprintsOf([
       for (final (check, finding) in ordered)
-        (rule: check.key, file: finding.path, line: _lineOf(finding)),
+        (rule: check.key, file: finding.path, line: _identityOf(finding)),
     ]);
     return [
       for (final (index, (check, finding)) in ordered.indexed)
@@ -242,13 +247,26 @@ final class _Checks {
     return byRange != 0 ? byRange : leftCheck.index - rightCheck.index;
   }
 
-  /// The text of the line [finding] starts on, as its fingerprint is made
-  /// of: the empty text for a result of a whole file.
-  String _lineOf(ProjectFileFinding finding) {
+  /// What tells [finding] apart from the other results of its check in its
+  /// file, as its fingerprint is made of it in place of the text of a
+  /// line: its place and the text of its range, as the file writes it; the
+  /// empty text for a result of a whole file.
+  String _identityOf(ProjectFileFinding finding) {
     if (finding.ofTheWholeFile) return '';
     final text = _facts.textOf(finding.path) ?? '';
     final lines = _lines[finding.path] ??= LineInfo.fromContent(text);
-    return lineAt(text, lines, finding.range.startLine);
+    final range = finding.range;
+    final start = _offsetOf(text, lines, range.startLine, range.startColumn);
+    final end = _offsetOf(text, lines, range.endLine, range.endColumn);
+    return '${finding.place} ${text.substring(start, max(start, end))}';
+  }
+
+  /// The offset in [text], whose lines start where [lines] say, of the
+  /// one-based [column] of the one-based [line], within the text.
+  static int _offsetOf(String text, LineInfo lines, int line, int column) {
+    if (line < 1) return 0;
+    if (line > lines.lineCount) return text.length;
+    return min(lines.getOffsetOfLine(line - 1) + column - 1, text.length);
   }
 
   /// The lines of each file a result at a line is placed in.

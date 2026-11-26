@@ -6,12 +6,14 @@ import 'package:meta/meta.dart';
 /// it read, before it becomes a violation of the result.
 @immutable
 final class ProjectFileFinding {
-  /// Creates the result at [range] of the file at [path].
+  /// Creates the result at [range] of the file at [path], at [place] in
+  /// it.
   const ProjectFileFinding({
     required this.path,
     required this.range,
     required this.message,
     required this.howToFix,
+    this.place = '',
   }) : ofTheWholeFile = false;
 
   /// Creates the result of the file at [path] as a whole, which has no
@@ -22,6 +24,7 @@ final class ProjectFileFinding {
     required this.message,
     required this.howToFix,
   }) : range = wholeFile,
+       place = '',
        ofTheWholeFile = true;
 
   /// The place of a result of a whole file: the empty range at the start
@@ -40,6 +43,14 @@ final class ProjectFileFinding {
   /// Where in the file the result is.
   final ViolationRange range;
 
+  /// Where in its file the result stands by what holds it, not by the text
+  /// around it: the path of the element of XML it is in, such as
+  /// `manifest/application`, or of the key it is the value of; empty where
+  /// the check names none. With the text of [range] it tells the result
+  /// from the others of its check in its file, as its fingerprint is made
+  /// of them.
+  final String place;
+
   /// What is wrong. It names the kind of what is wrong and never a secret
   /// the file holds.
   final String message;
@@ -50,6 +61,16 @@ final class ProjectFileFinding {
   /// Whether the result is of the file as a whole, with no meaningful
   /// line.
   final bool ofTheWholeFile;
+
+  /// This result at [place] in its file: a result at a line, whose place a
+  /// check names, such as the keys of a property list down to it.
+  ProjectFileFinding placedAt(String place) => ProjectFileFinding(
+    path: path,
+    range: range,
+    message: message,
+    howToFix: howToFix,
+    place: place,
+  );
 }
 
 /// The implementation of one project-file check: what it finds in the

@@ -107,6 +107,7 @@ final class SecretInShippedFile implements ProjectFileAnalysis {
           range: _rangeOf(secret, lines),
           message: _messageOf(secret, inPubspec: format == .pubspec),
           howToFix: format == .pubspec ? howToFixInPubspec : howToFixInAsset,
+          place: secret.place,
         ),
     ];
   }

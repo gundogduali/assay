@@ -279,7 +279,7 @@
             "type": "string"
           },
           "fingerprint": {
-            "description": "The identity by which the violation is recognised again after the code around it has moved: the SHA-256 digest, in hexadecimal, of the rule, the file, the SHA-256 digest of the normalised text of the line the violation starts on, and the ordinal of the violation among those of the same rule in the same file with the same line digest.",
+            "description": "The identity by which the violation is recognised again after the code around it has moved: the SHA-256 digest, in hexadecimal, of the rule, the file, the SHA-256 digest of the normalised text of the line the violation starts on, and the ordinal of the violation among those of the same rule in the same file with the same line digest. For a result of a project-file check the line digest is that of its place, the path of the element or of the keys it is at, and of the text of its range, never the line around it.",
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           },

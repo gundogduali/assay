@@ -261,6 +261,30 @@ void main() {
       ]);
     });
 
+    test('tells the results of two exception domains apart by their '
+        'domains, each the first of its kind, not by an ordinal', () async {
+      String domain(String name) =>
+          '\t\t\t<key>$name</key>\n'
+          '\t\t\t<dict>\n'
+          '\t\t\t\t<key>NSExceptionAllowsInsecureHTTPLoads</key>\n'
+          '\t\t\t\t<true/>\n'
+          '\t\t\t</dict>\n';
+      final result = await _run({
+        _iosPlist: _transportSecurity(
+          '\t\t<key>NSExceptionDomains</key>\n'
+          '\t\t<dict>\n'
+          '${domain('shop.dev')}${domain('media.shop.dev')}'
+          '\t\t</dict>\n',
+        ),
+      });
+
+      final [first, second] = [
+        for (final violation in result.violations) violation.fingerprint,
+      ];
+      expect([first.ordinal, second.ordinal], [0, 0]);
+      expect(first.lineDigest, isNot(second.lineDigest));
+    });
+
     test('does not judge a binary property list nor one that is no '
         'property list, and names each', () async {
       final result = await _run({

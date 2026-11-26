@@ -1,4 +1,5 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/project_files/project_file_analysis.dart';
 import 'package:meta/meta.dart';
 
 /// One secret that `secret_in_shipped_file` found in the text of a file:
@@ -7,13 +8,14 @@ import 'package:meta/meta.dart';
 @immutable
 final class ShippedSecret {
   /// Creates the secret that stands from [start] up to [end] of the text,
-  /// of [kind], bound to [boundTo] where a name binds it.
+  /// of [kind], bound to [boundTo] where a name binds it, at [place].
   const ShippedSecret({
     required this.start,
     required this.end,
     required this.kind,
     this.boundTo,
     this.inAddress = false,
+    this.place = '',
   });
 
   /// Where the secret starts in the text, as an offset.
@@ -33,6 +35,12 @@ final class ShippedSecret {
 
   /// Whether the secret is the password in the address of a URL.
   final bool inAddress;
+
+  /// Where the secret stands by what holds it, as its result names it (see
+  /// [ProjectFileFinding.place]): the keys of a document down to its value,
+  /// joined by `/`, as `service/apiSecret`, or the key of a line of keys;
+  /// empty for a secret that the text gives by its shape or in an address.
+  final String place;
 
   /// Whether the secret and [other] share a character of the text.
   bool overlaps(ShippedSecret other) => start < other.end && other.start < end;
@@ -126,6 +134,7 @@ List<ShippedSecret> boundInLines(String text) => [
               end: match.end - rest.length + length,
               kind: kind,
               boundTo: name,
+              place: name,
             ),
 ];
 

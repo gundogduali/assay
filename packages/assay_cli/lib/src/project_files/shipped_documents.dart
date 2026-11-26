@@ -72,26 +72,54 @@ final class _Walk {
   };
 
   /// Walks [node], the value of the key [name], or of none, [depth] maps
-  /// below the top of the document.
-  void of(YamlNode node, {required String? name, required int depth}) {
+  /// below the top of the document, at [place]: the keys down to it,
+  /// joined by `/`.
+  void of(
+    YamlNode node, {
+    required String? name,
+    required int depth,
+    String place = '',
+  }) {
     switch (node) {
-      case YamlMap(:final nodes):
-        final namesPackages = _namesPackages(name, depth);
-        if (!_firstWalkOf(node, namesPackages: namesPackages)) return;
-        for (final MapEntry(:key, :value) in nodes.entries) {
-          final keyName = switch (key) {
-            YamlScalar(value: final String text) => text,
-            _ => null,
-          };
-          of(value, name: namesPackages ? null : keyName, depth: depth + 1);
-        }
+      case YamlMap():
+        _ofMap(node, name: name, depth: depth, place: place);
       case YamlList(:final nodes):
         if (!_firstWalkOf(node, namesPackages: false)) return;
         for (final item in nodes) {
-          of(item, name: null, depth: depth + 1);
+          of(item, name: null, depth: depth + 1, place: place);
         }
       case YamlScalar(value: final String text, :final span):
-        _judge(text, (start: span.start.offset, end: span.end.offset), name);
+        _judge(
+          text,
+          (start: span.start.offset, end: span.end.offset),
+          name: name,
+          place: place,
+        );
+    }
+  }
+
+  /// Walks [map], the value of the key [name], [depth] maps below the top
+  /// of the document at [place], as [of] walks a node: each value under its
+  /// key, which binds none where the keys of [map] are names of packages.
+  void _ofMap(
+    YamlMap map, {
+    required String? name,
+    required int depth,
+    required String place,
+  }) {
+    final namesPackages = _namesPackages(name, depth);
+    if (!_firstWalkOf(map, namesPackages: namesPackages)) return;
+    for (final MapEntry(:key, :value) in map.nodes.entries) {
+      final keyName = switch (key) {
+        YamlScalar(value: final String text) => text,
+        _ => null,
+      };
+      of(
+        value,
+        name: namesPackages ? null : keyName,
+        depth: depth + 1,
+        place: [if (place.isNotEmpty) place, keyName ?? ''].join('/'),
+      );
     }
   }
 
@@ -108,12 +136,22 @@ final class _Walk {
       (namesPackages ? _walked.naming : _walked.binding).add(node);
 
   /// Keeps what [text], a value written [at] these offsets under the key
-  /// [name], holds of a secret: a credential of its shape, else a secret
-  /// bound to a credential name.
-  void _judge(String text, ({int start, int end}) at, String? name) {
+  /// [name] at [place], holds of a secret: a credential of its shape, else
+  /// a secret bound to a credential name.
+  void _judge(
+    String text,
+    ({int start, int end}) at, {
+    required String? name,
+    required String place,
+  }) {
     if (credentialShapeIn(text) case final shape?) {
       _found.shapes.add(
-        ShippedSecret(start: at.start, end: at.end, kind: shape.kind),
+        ShippedSecret(
+          start: at.start,
+          end: at.end,
+          kind: shape.kind,
+          place: place,
+        ),
       );
       return;
     }
@@ -126,6 +164,7 @@ final class _Walk {
             end: at.end,
             kind: kind,
             boundTo: name,
+            place: place,
           ),
         );
       }

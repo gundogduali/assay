@@ -11,7 +11,9 @@ import 'package:meta/meta.dart';
 /// of the line the violation starts on, and the ordinal of the violation
 /// among the violations of the same rule in the same file with the same
 /// digest. Editing the line therefore makes the violation another one, and
-/// so does moving or renaming the file.
+/// so does moving or renaming the file. A result of a project-file check
+/// gives, in place of its line, its place and the text of its range, so
+/// that an edit of other text on its line keeps it the result it was.
 @immutable
 final class Fingerprint {
   /// Creates the fingerprint of the four parts given.

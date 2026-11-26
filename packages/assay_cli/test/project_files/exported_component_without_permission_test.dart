@@ -10,6 +10,26 @@ import '../support/platform_projects.dart';
 
 void main() {
   group('exported_component_without_permission', () {
+    test('gives a result the fingerprint of its component and its '
+        'attribute, which another attribute on its line does not change and '
+        'another name of the component does', () async {
+      final result = await _run({
+        mainManifest: manifest(components: _service('.Sync')),
+      });
+      final edited = await _run({
+        mainManifest: manifest(
+          components: _service('.Sync', more: 'android:enabled="true" '),
+        ),
+      });
+      final renamed = await _run({
+        mainManifest: manifest(components: _service('.Upload')),
+      });
+
+      final fingerprint = result.violations.single.fingerprint;
+      expect(edited.violations.single.fingerprint, fingerprint);
+      expect(renamed.violations.single.fingerprint, isNot(fingerprint));
+    });
+
     test('says nothing of the manifest of the template, whose main activity '
         'is exported with the filter of the launcher', () async {
       final result = await _run({mainManifest: templateManifest});
@@ -199,6 +219,11 @@ void main() {
     });
   });
 }
+
+/// A service named [name], exported, with [more] attributes before the
+/// export.
+String _service(String name, {String more = ''}) =>
+    '        <service android:name="$name" ${more}android:exported="true"/>\n';
 
 Future<AssayResult> _run(Map<String, String> files) =>
     runProjectFileCheck('exported_component_without_permission', files);

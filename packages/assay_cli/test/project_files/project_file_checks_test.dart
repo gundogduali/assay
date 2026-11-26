@@ -48,7 +48,7 @@ void main() {
         Fingerprint(
           rule: 'debuggable_app',
           file: _manifest,
-          lineDigest: lineDigestOf('<application android:debuggable="true">'),
+          lineDigest: lineDigestOf('debuggable'),
           ordinal: 0,
         ),
       );
@@ -69,8 +69,8 @@ void main() {
     });
 
     test('gives a result of a whole file the empty text in its fingerprint, '
-        'and one at a line the text of its line, which changes with the '
-        'line', () async {
+        'and one at a line its place and the text of its range, which other '
+        'text on its line does not change', () async {
       final before = await _run(_project, const [
         _WholeFile(ProjectFileCheck.secretInShippedFile, 'assets/release.jks'),
         _Marks(ProjectFileCheck.debuggableApp, _manifest, 'debuggable'),
@@ -96,6 +96,14 @@ void main() {
         {..._project, _manifest: _manifestText.replaceFirst('true', '"yes"')},
         const [_Marks(ProjectFileCheck.debuggableApp, _manifest, 'debuggable')],
       );
+      final elsewhere = await _run(_project, const [
+        _Marks(
+          ProjectFileCheck.debuggableApp,
+          _manifest,
+          'debuggable',
+          place: 'manifest/application',
+        ),
+      ]);
 
       final [atLine, wholeFile] = before.violations;
       expect(wholeFile.range, ProjectFileFinding.wholeFile);
@@ -112,7 +120,16 @@ void main() {
         atLine.fingerprint,
         wholeFile.fingerprint,
       ]);
-      expect(reworded.violations.single.fingerprint, isNot(atLine.fingerprint));
+      expect(reworded.violations.single.fingerprint, atLine.fingerprint);
+      expect(
+        elsewhere.violations.single.fingerprint,
+        Fingerprint(
+          rule: 'debuggable_app',
+          file: _manifest,
+          lineDigest: lineDigestOf('manifest/application debuggable'),
+          ordinal: 0,
+        ),
+      );
     });
 
     test('places no result in a path that assay.exclude or analyzer.exclude '
@@ -343,15 +360,16 @@ List<String> _statusesOf(AssayResult result) => [
 ];
 
 /// A check that reports each place in the file at [path] where [marker]
-/// stands, at the marker.
+/// stands, at the marker, with [place] as the place of each result.
 final class _Marks implements ProjectFileAnalysis {
-  const _Marks(this.check, this.path, this.marker);
+  const _Marks(this.check, this.path, this.marker, {this.place = ''});
 
   @override
   final ProjectFileCheck check;
 
   final String path;
   final String marker;
+  final String place;
 
   @override
   List<ProjectFileFinding> findingsIn(
@@ -372,6 +390,7 @@ final class _Marks implements ProjectFileAnalysis {
           ),
           message: 'Found `$marker`.',
           howToFix: 'Take it out.',
+          place: place,
         ),
   ];
 }

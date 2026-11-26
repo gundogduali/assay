@@ -324,21 +324,39 @@ void main() {
       expect(result.projectFiles?.whyNotChecked, isEmpty);
     });
 
-    test('gives a result a fingerprint that changes with its line and holds '
-        'no secret', () async {
-      final before = await _run({
-        'pubspec.yaml': _declaring(['.env']),
-        '.env': 'API_SECRET=$_secret\n',
-      });
-      final after = await _run({
-        'pubspec.yaml': _declaring(['.env']),
-        '.env': 'API_SECRET=${_secret}9\n',
-      });
+    test('gives a result a fingerprint that changes with its value and the '
+        'keys down to it, not with the text around it, and holds no '
+        'secret', () async {
+      Future<Fingerprint> fingerprintOf(String path, String text) async =>
+          (await _run({
+            'pubspec.yaml': _declaring([path]),
+            path: text,
+          })).violations.single.fingerprint;
+      final env = await fingerprintOf('.env', 'API_SECRET=$_secret\n');
+      final json = await fingerprintOf(
+        'a.json',
+        '{"api": {"secret": "$_secret"}}',
+      );
 
-      final fingerprint = before.violations.single.fingerprint;
-      expect(fingerprint, isNot(after.violations.single.fingerprint));
       expect(
-        [fingerprint.lineDigest, fingerprint.published].join(' '),
+        await fingerprintOf('.env', 'API_SECRET=${_secret}9\n'),
+        isNot(env),
+      );
+      expect(await fingerprintOf('.env', 'API_SECRET=$_secret # it\n'), env);
+      expect(
+        await fingerprintOf(
+          'a.json',
+          '{"api": {"secret": "$_secret",\n'
+              '"retries": 3}}',
+        ),
+        json,
+      );
+      expect(
+        await fingerprintOf('a.json', '{"web": {"secret": "$_secret"}}'),
+        isNot(json),
+      );
+      expect(
+        [env.lineDigest, env.published, json.lineDigest].join(' '),
         isNot(contains(_secret)),
       );
     });

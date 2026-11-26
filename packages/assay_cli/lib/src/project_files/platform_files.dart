@@ -23,7 +23,8 @@ final class PlatformDocument {
   final LineInfo _lines;
 
   /// A result of a check in the file, from [start] up to [end] of its text,
-  /// that says [message] and [howToFix].
+  /// that says [message] and [howToFix], placed at the path of the element
+  /// that [start] is in (see [elementPathAt]).
   ProjectFileFinding findingAt(
     int start,
     int end, {
@@ -42,7 +43,29 @@ final class PlatformDocument {
       ),
       message: message,
       howToFix: howToFix,
+      place: elementPathAt(start),
     );
+  }
+
+  /// The path from the root of the element that the offset [at] of the
+  /// text is in, its start tag or what it holds: the local name of each
+  /// element, with the value of its `android:name` in brackets where it has
+  /// one, as `manifest/application/service[.Sync]`. It names the element of
+  /// an attribute whatever else its start tag holds.
+  String elementPathAt(int at) {
+    final names = <String>[];
+    for (XmlElement? element = root; element != null;) {
+      final name = element.attribute('name', namespace: androidNamespace);
+      names.add(
+        name == null
+            ? element.localName
+            : '${element.localName}[${name.value}]',
+      );
+      element = element.children
+          .where((child) => child.start <= at && at < child.end)
+          .firstOrNull;
+    }
+    return names.join('/');
   }
 }
 

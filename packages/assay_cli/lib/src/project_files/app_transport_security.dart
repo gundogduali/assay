@@ -27,7 +27,8 @@ List<ProjectFileFinding> transportSecurityClearTextIn(
   ClearTextHosts hosts,
 ) => [
   for (final (plist, root) in PlatformFiles.infoPlistsIn(facts))
-    if (root.dictionaryOf('NSAppTransportSecurity') case final security?)
+    if (root.dictionaryOf(_TransportSecurity._transportSecurity)
+        case final security?)
       ..._TransportSecurity(plist, security).findings(hosts),
 ];
 
@@ -67,6 +68,12 @@ final class _TransportSecurity {
     'NSTemporaryExceptionAllowsInsecureHTTPLoads',
   ];
 
+  /// The key of the dictionary of App Transport Security.
+  static const _transportSecurity = 'NSAppTransportSecurity';
+
+  /// The key of the exception domains in it.
+  static const _exceptionDomains = 'NSExceptionDomains';
+
   static const _thatWhoeverReads =
       'over plain HTTP, which whoever is on the network can read and change.';
 
@@ -74,7 +81,7 @@ final class _TransportSecurity {
     if (_security.isTrue('NSAllowsArbitraryLoads') &&
         !_narrower.any(_security.holds))
       _at(
-        _security,
+        (dictionary: _security, within: _transportSecurity),
         'NSAllowsArbitraryLoads',
         message:
             'NSAllowsArbitraryLoads switches App Transport Security off: the '
@@ -83,7 +90,7 @@ final class _TransportSecurity {
       ),
     if (_security.isTrue('NSAllowsArbitraryLoadsInWebContent'))
       _at(
-        _security,
+        (dictionary: _security, within: _transportSecurity),
         'NSAllowsArbitraryLoadsInWebContent',
         message:
             'NSAllowsArbitraryLoadsInWebContent lets the web views of the '
@@ -91,14 +98,17 @@ final class _TransportSecurity {
         howToFix: howToFixLoadsInWebContent,
       ),
     for (final entry
-        in _security.dictionaryOf('NSExceptionDomains')?.entries ??
+        in _security.dictionaryOf(_exceptionDomains)?.entries ??
             const <PlistEntry>[])
       if (_insecureOf(entry) case (
         final exception,
         final key,
       ) when !hosts.mayBeReached(entry.name))
         _at(
-          exception,
+          (
+            dictionary: exception,
+            within: '$_transportSecurity/$_exceptionDomains/${entry.name}',
+          ),
           key,
           message:
               'This exception of App Transport Security lets the app load '
@@ -116,19 +126,24 @@ final class _TransportSecurity {
     return key == null ? null : (exception, key);
   }
 
-  /// A result at the `<key>` of [key] in [dictionary].
+  /// A result at the `<key>` of [key] in the dictionary of [held], the
+  /// value of its keys from the top of the property list, joined by `/`,
+  /// which with [key] are the place of the result.
   ProjectFileFinding _at(
-    PlistDictionary dictionary,
+    ({PlistDictionary dictionary, String within}) held,
     String key, {
     required String message,
     required String howToFix,
   }) {
+    final (:dictionary, :within) = held;
     final element = dictionary.entryOf(key)?.key ?? dictionary.element;
-    return _plist.findingAt(
-      element.start,
-      element.end,
-      message: message,
-      howToFix: howToFix,
-    );
+    return _plist
+        .findingAt(
+          element.start,
+          element.end,
+          message: message,
+          howToFix: howToFix,
+        )
+        .placedAt('$within/$key');
   }
 }
