@@ -43,8 +43,9 @@ final class MetricSummary {
   /// report.
   final int suppressed;
 
-  /// How many of those the violation of another limit rule at the same
-  /// function takes over, which `check` does not report either.
+  /// How many of those the violation of another rule takes over, such as
+  /// the limit rule of another metric at the same function, which `check`
+  /// does not report either.
   final int takenOver;
 }
 

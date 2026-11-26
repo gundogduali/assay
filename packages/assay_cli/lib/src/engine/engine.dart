@@ -271,7 +271,7 @@ final class _Judgement {
       _notJudged(file, whyNot);
       return;
     }
-    final (:found, :failed) = _pass.foundIn(unit, path, file);
+    final (:found, takenOver: _, :failed) = _pass.foundIn(unit, path, file);
     if (failed.isNotEmpty) {
       _notJudged(file, failed);
       return;

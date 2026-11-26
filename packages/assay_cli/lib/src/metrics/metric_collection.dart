@@ -31,10 +31,12 @@ import 'package:yaml/yaml.dart';
 /// rule is silent there. A value over its limit that a suppression silences
 /// is still over it, and is marked as suppressed: a metric is a
 /// measurement, and the suppression a judgement about it. So is a value
-/// whose violation the violation of another limit rule at the same function
-/// takes over, by that rule's `takesOver`, which is marked as taken over:
-/// the values over their limit that are neither suppressed nor taken over
-/// are exactly the violations of the limit rules that `check` reports.
+/// whose violation the violation of another rule takes over, by that rule's
+/// `takesOver`, which is marked as taken over by that rule: the pass of the
+/// rules that says on which files a rule fails says which violations were
+/// taken over as well, as it does for `check`, so that the values over
+/// their limit that are neither suppressed nor taken over are exactly the
+/// violations of the limit rules that `check` reports.
 ///
 /// Given a coverage report, the collection adds the line coverage of the
 /// files it measures that are under `lib/`, by that report: a measurement
@@ -209,14 +211,13 @@ final class _Collected {
        _withNumber = [
          for (final limit in limits)
            if (limit.max.max != null) limit,
-       ],
-       _takesOver = _takesOverOf(limits, _engine.rules);
+       ];
 
   final Engine _engine;
   final Project _project;
 
   /// The pass of the rules that are on, which says on which files a rule
-  /// fails.
+  /// fails and which violations the violations of other rules take over.
   final RulePass _pass;
 
   /// The limit of each metric.
@@ -224,11 +225,6 @@ final class _Collected {
 
   /// The limits that have a number.
   final List<MetricLimit> _withNumber;
-
-  /// For each metric whose limit has a number and whose limit rule takes
-  /// over the violations of the limit rules of other metrics, those
-  /// metrics.
-  final Map<Metric, Set<Metric>> _takesOver;
 
   /// The line coverage by the report given, or `null` without one.
   final ProjectCoverage? _coverage;
@@ -270,23 +266,27 @@ final class _Collected {
   Future<void> measure(String path) async {
     final file = _project.relativePath(path);
     final (:unit, :whyNot) = await openFile(_project, path, file: file);
-    final failed = unit == null
-        ? whyNot
-        : _pass.foundIn(unit, path, file).failed;
-    if (unit == null || failed.isNotEmpty) {
+    final pass = unit == null ? null : _pass.foundIn(unit, path, file);
+    final failed = pass?.failed ?? whyNot;
+    if (unit == null || pass == null || failed.isNotEmpty) {
       files.add(ResultFile(path: file, status: FileStatus.notJudged));
       compileErrors.addAll(failed);
       return;
     }
     files.add(ResultFile(path: file, status: FileStatus.judged));
-    measured.add(_measurementOf(unit, path).measure(unit, file: file));
+    final measurement = _measurementOf(unit, path, pass.takenOver);
+    measured.add(measurement.measure(unit, file: file));
     _duplication?.addMeasured(unit, file: file);
   }
 
-  /// The measurement of [unit], the file at [path]: the limits that have a
-  /// number are in effect in it, except those whose rule's `exclude`
-  /// covers it.
-  FileMeasurement _measurementOf(ResolvedUnit unit, String path) {
+  /// The measurement of [unit], the file at [path], in which the pass of
+  /// the rules took over [takenOver]: the limits that have a number are in
+  /// effect in it, except those whose rule's `exclude` covers it.
+  FileMeasurement _measurementOf(
+    ResolvedUnit unit,
+    String path,
+    List<TakenOverViolation> takenOver,
+  ) {
     final excluded = {
       for (final limit in _withNumber)
         if (limit.metric.limitRule case final rule?
@@ -294,34 +294,24 @@ final class _Collected {
           limit.metric,
     };
     final suppressions = suppressionsOf(unit);
+    final takers = {
+      for (final (:violation, :takenOverBy) in takenOver)
+        (
+          violation.rule,
+          violation.range.startLine,
+          violation.range.startColumn,
+        ): takenOverBy,
+    };
     return FileMeasurement(
       limits: {
         for (final limit in _withNumber)
           if (!excluded.contains(limit.metric)) limit.metric: limit.max,
       },
       limitsExcluded: excluded,
-      takesOver: _takesOver,
+      takenOverBy: (rule, {required line, required column}) =>
+          takers[(rule, line, column)],
       silenced: (rule, {required line}) =>
           _engine.isSilenced(rule, line: line, suppressions: suppressions),
     );
   }
-
-  /// For each metric of [limits] that has a number, the metrics whose
-  /// limit rules its own limit rule takes over, by the `takesOver` of that
-  /// rule in [rules]; a metric whose rule takes nothing over is not there.
-  static Map<Metric, Set<Metric>> _takesOverOf(
-    List<MetricLimit> limits,
-    RuleRegistry rules,
-  ) => {
-    for (final limit in limits)
-      if ((limit.max.max, limit.metric.limitRule) case (_?, final name?))
-        if (rules.find(name)?.takesOver case final names? when names.isNotEmpty)
-          limit.metric: _limitedBy(names),
-  };
-
-  /// The metrics that the rules named [names] limit.
-  static Set<Metric> _limitedBy(Set<String> names) => {
-    for (final metric in Metric.values)
-      if (names.contains(metric.limitRule)) metric,
-  };
 }

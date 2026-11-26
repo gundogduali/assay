@@ -28,8 +28,9 @@ enum MetricUnit {
 /// One of the seven metrics, with what it is measured for and the rule that
 /// limits it.
 ///
-/// A metric over its limit is a violation of the rule that limits it, and
-/// the values are those of the shared functions that rule uses. A metric
+/// A metric over its limit is a violation of the rule that limits it,
+/// unless another rule takes it over, and the values are those of the
+/// shared functions that rule uses. A metric
 /// that no rule limits, such as methods per class, is reported only.
 enum Metric {
   /// The cyclomatic complexity of a function.
@@ -139,17 +140,19 @@ final class MeasuredValue {
   /// value that is not over its limit, and for one taken over.
   final bool suppressed;
 
-  /// The name of the limit rule whose violation takes over the violation
-  /// that the value is, or `null` where none does: a rule that takes over
-  /// the violations of the rule limiting this metric, by its `takesOver`,
-  /// and reports the same function, its own metric being over its limit
+  /// The name of the rule whose violation takes over the violation that
+  /// the value is, or `null` where none does: a rule that takes over the
+  /// violations of the rule limiting this metric, by its `takesOver`, and
+  /// reports at the same place, such as the limit rule of another metric
+  /// that reports the same function, its own metric being over its limit
   /// there as well. `check` does not report the violation then. Set only
   /// for a value over its limit, and never with [suppressed]: a takeover
   /// comes before any suppression.
   final String? takenOverBy;
 
   /// Whether the value is over its limit, and so a violation of the rule
-  /// that limits the metric. A value equal to the limit is not.
+  /// that limits the metric, unless another rule takes it over (see
+  /// [takenOverBy]). A value equal to the limit is not.
   bool get isOverLimit => limit.isPassedBy(value);
 
   /// Whether the value is a violation that `check` reports: over its
