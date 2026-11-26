@@ -6,6 +6,7 @@ import 'package:assay_cli/src/gate/new_lines_of_change.dart';
 import 'package:assay_cli/src/gate/whole_project_pass.dart';
 import 'package:assay_cli/src/mark/cross_file_mark.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/project_files/platform_files.dart';
 import 'package:assay_cli/src/project_files/shipped_files.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
@@ -40,12 +41,17 @@ extension StandingResultsOfChange on ChangeUnderJudgement {
   /// as an asset, only where the change created its file. A result of
   /// `secret_in_shipped_file` is also made where the change touched the
   /// pubspec, which says what ships, and [marked] does not hold it: a
-  /// newly declared directory ships the files it holds. Every other
-  /// result stood, also on a change since a mark that holds none, such as
-  /// one taken without the whole-project checks or by an earlier release,
-  /// and on a change since a commit: so a session is never handed a
-  /// result in a file it did not touch, but where it touched the pubspec,
-  /// nor one of a file it only edited that the mark holds.
+  /// newly declared directory ships the files it holds. So is a result of
+  /// `cleartext_traffic_allowed` in the network security configuration
+  /// that a manifest names, where the change touched a manifest of the
+  /// release build, which says which configuration the app takes, and
+  /// [marked] does not hold it: a configuration that the change named
+  /// permits what it permits. Every other result stood, also on a change
+  /// since a mark that holds none, such as one taken without the
+  /// whole-project checks or by an earlier release, and on a change since
+  /// a commit: so a session is never handed a result in a file it did not
+  /// touch, but where it touched the file that says which files are
+  /// judged, nor one of a file it only edited that the mark holds.
   ///
   /// The before-state is read only of the changed files that hold a
   /// region, and of those that hold the result of a whole file, of all of
@@ -85,25 +91,30 @@ extension StandingResultsOfChange on ChangeUnderJudgement {
   /// The published fingerprints of the [results] of the project-file
   /// checks that this change made, which [marked] does not hold: each in a
   /// file the change touched, and a result of a whole file in one it
-  /// created; and on a change that touched the pubspec, each result of the
-  /// check of the shipped files.
+  /// created; on a change that touched the pubspec, each result of the
+  /// check of the shipped files; and on a change that touched a manifest
+  /// of the release build, each result in the network security
+  /// configuration it names.
   Set<String> _projectFileResultsMade(
     List<ResultViolation> results,
     CrossFileMark marked,
   ) {
+    final shipping = touches(ShippedFiles.pubspec);
+    final naming = PlatformFiles.releaseManifests.any(touches);
+    bool listedAnew(ResultViolation result) =>
+        (shipping && _isShipped(result)) ||
+        (naming && _isOfConfiguration(result));
     final unmarked = [
       for (final result in results)
         if (!marked.contains(result.fingerprint)) result,
     ];
-    final shipping = touches(ShippedFiles.pubspec);
     return {
       ..._madeInTouchedFiles([
         for (final result in unmarked)
-          if (!shipping || !_isShipped(result)) result,
+          if (!listedAnew(result)) result,
       ]),
-      if (shipping)
-        for (final result in unmarked)
-          if (_isShipped(result)) result.fingerprint.published,
+      for (final result in unmarked)
+        if (listedAnew(result)) result.fingerprint.published,
     };
   }
 
@@ -129,6 +140,14 @@ extension StandingResultsOfChange on ChangeUnderJudgement {
   /// Whether [result] is one of the check of the shipped files.
   static bool _isShipped(ResultViolation result) =>
       result.rule == ProjectFileCheck.secretInShippedFile.key;
+
+  /// Whether [result] is one of `cleartext_traffic_allowed` in a network
+  /// security configuration: in a file of the check that is no manifest
+  /// and no `Info.plist`.
+  static bool _isOfConfiguration(ResultViolation result) =>
+      result.rule == ProjectFileCheck.cleartextTrafficAllowed.key &&
+      !PlatformFiles.releaseManifests.contains(result.file) &&
+      !PlatformFiles.infoPlists.contains(result.file);
 
   /// The published fingerprints of the [regions] of duplicated code, of
   /// [found], the result of the cross-file pass in [project], that hold a

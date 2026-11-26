@@ -89,6 +89,10 @@ abstract final class PlatformFiles {
   /// into the main one, its attributes of the application winning.
   static const releaseManifest = 'android/app/src/release/AndroidManifest.xml';
 
+  /// The manifests that a release build is made of: the main one and the
+  /// release one.
+  static const List<String> releaseManifests = [mainManifest, releaseManifest];
+
   /// The `Info.plist` files of the iOS and the macOS app.
   static const infoPlists = [
     'ios/Runner/Info.plist',
@@ -99,8 +103,7 @@ abstract final class PlatformFiles {
   /// can be read, through [facts]: the main one first, the release one
   /// after it.
   static List<PlatformDocument> releaseManifestsIn(ProjectFileFacts facts) => [
-    for (final path in const [mainManifest, releaseManifest])
-      ?xmlIn(facts, path),
+    for (final path in releaseManifests) ?xmlIn(facts, path),
   ];
 
   /// The network security configuration that [reference], the value of
