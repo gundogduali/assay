@@ -1,0 +1,8 @@
+name: encrypt
+description: >-
+  A stand-in for the encrypt package: keys, IVs, the encrypter and its
+  algorithms, among them AES with its modes.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0

@@ -1,0 +1,12 @@
+name: app_links
+description: >-
+  A stand-in for the app_links package: the links from outside the app that
+  opened it, as values and as streams.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    path: ../flutter

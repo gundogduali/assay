@@ -12,6 +12,16 @@ class AssetImage extends ImageProvider<AssetImage> {
   final String assetName;
 }
 
+class NetworkImage extends ImageProvider<NetworkImage> {
+  const NetworkImage(this.url, {this.scale = 1.0, this.headers});
+
+  final String url;
+
+  final double scale;
+
+  final Map<String, String>? headers;
+}
+
 class Image extends StatefulWidget {
   const Image({
     super.key,

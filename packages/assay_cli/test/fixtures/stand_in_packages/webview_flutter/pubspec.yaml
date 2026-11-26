@@ -1,0 +1,14 @@
+name: webview_flutter
+description: >-
+  A stand-in for the webview_flutter package: the controller of a WebView,
+  what it loads and runs, its navigation delegate and its widget.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    path: ../flutter
+  webview_flutter_platform_interface:
+    path: ../webview_flutter_platform_interface

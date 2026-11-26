@@ -39,10 +39,15 @@ final class ResolvedAgainst {
 
   /// Whether the project of the test uses Flutter. It then has the stand-in
   /// packages among its packages, the ones assay's own rule-test harness
-  /// resolves against, and a `dart:async` with the timers and the stream
-  /// controller that the mock SDK leaves out. When it is `null`, the
-  /// project of a rule of Flutter scope uses Flutter and the project of any
-  /// other rule does not.
+  /// resolves against, and a mock SDK with what the mock SDK leaves out and
+  /// those packages use: a `dart:async` with the timers and the stream
+  /// controller, a `dart:io` and a `dart:core` with the client of HTTP, the
+  /// secure sockets and the parts of a URI, and a `dart:math`, a
+  /// `dart:convert` and a `dart:typed_data` with the secure random
+  /// generator, `utf8` and a list of bytes. A test of a rule of Dart scope
+  /// that judges such code sets it as well. When it is `null`, the project
+  /// of a rule of Flutter scope uses Flutter and the project of any other
+  /// rule does not.
   final bool? usesFlutter;
 }
 
@@ -163,9 +168,11 @@ final class AnalyzerHost extends AnalysisRuleTest {
 
   /// Gives the project of the test the stand-in packages among its packages,
   /// each at its [standInPackageRoot], and the mock SDK what code that owns
-  /// resources uses.
+  /// resources, talks to the network or does cryptography uses.
   void _addStandInPackages() {
     addResourceTypesToMockSdk(sdkRoot);
+    addNetworkTypesToMockSdk(sdkRoot);
+    addCryptographyTypesToMockSdk(sdkRoot);
     for (final MapEntry(key: name, value: files) in standInPackages.entries) {
       final package = newPackage(name);
       for (final MapEntry(key: path, value: content) in files.entries) {

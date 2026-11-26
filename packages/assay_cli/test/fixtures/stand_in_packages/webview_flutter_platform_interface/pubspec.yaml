@@ -1,0 +1,13 @@
+name: webview_flutter_platform_interface
+description: >-
+  A stand-in for the platform interface of webview_flutter, where the
+  JavaScript mode, the JavaScript message and the navigation request are
+  declared.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    path: ../flutter

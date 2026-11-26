@@ -1,0 +1,12 @@
+name: shared_preferences
+description: >-
+  A stand-in for the shared_preferences package: the three stores of
+  key-value pairs that the platform keeps in plain files.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    path: ../flutter

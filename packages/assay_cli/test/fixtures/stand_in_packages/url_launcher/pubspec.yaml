@@ -1,0 +1,12 @@
+name: url_launcher
+description: >-
+  A stand-in for the url_launcher package: the functions that open an
+  address, by a Uri or a text, and the modes they open it in.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    path: ../flutter

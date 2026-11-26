@@ -1,0 +1,12 @@
+name: go_router
+description: >-
+  A stand-in for the go_router package: the router, its routes and the state
+  of a route, with the address of the link it was opened by.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    path: ../flutter

@@ -1,0 +1,8 @@
+name: dio
+description: >-
+  A stand-in for the dio package: the client, its options and interceptors,
+  and the adapter of dart:io with its certificate callbacks.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0

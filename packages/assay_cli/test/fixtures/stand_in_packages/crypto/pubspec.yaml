@@ -1,0 +1,8 @@
+name: crypto
+description: >-
+  A stand-in for the crypto package: the hash functions, the HMAC and the
+  digest.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0

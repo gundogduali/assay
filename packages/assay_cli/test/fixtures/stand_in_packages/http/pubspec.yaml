@@ -1,0 +1,8 @@
+name: http
+description: >-
+  A stand-in for the http package: the functions, the client and the requests
+  by which an application sends a request over HTTP.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
