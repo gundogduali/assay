@@ -1,0 +1,302 @@
+/// `trend <file or directory…>`: the snapshots it reads from files and
+/// directories, what it refuses, its reporters and its exit codes. The
+/// records are written by hand in temporary directories that hold no
+/// project, and by `gate --snapshot` and `metrics --snapshot` in a
+/// throwaway repository.
+library;
+
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import '../support/gate_runs.dart';
+import '../support/snapshots.dart';
+import '../support/temporary_project.dart';
+import '../support/throwaway_repository.dart';
+
+/// Writes [text] to the file [name] in [directory], with the directories
+/// it is in.
+void _put(String directory, String name, String text) =>
+    writeFile(directory, name, text);
+
+/// [record] as the text of a file of the name `.json`: one record.
+String _one(Map<String, Object?> record) => linesOf([record]);
+
+void main() {
+  group('trend', () {
+    test('reads the .json and .jsonl files of a directory and the files '
+        'named, in a directory that holds no project, and passes by and '
+        'counts a file of a directory that holds no snapshot', () async {
+      final root = temporaryDirectory();
+      _put(root, 'snapshots/1-gate.json', _one(gateRecord('1a1a1a1', 1)));
+      _put(root, 'snapshots/1-metrics.json', _one(metricsRecord('1a1a1a1', 1)));
+      _put(root, 'snapshots/result.json', '{"schema": "assay.result/3"}\n');
+      _put(root, 'snapshots/README.md', '# Snapshots\n');
+      _put(root, 'snapshots/below/3-gate.json', _one(gateRecord('3c3c3c3', 3)));
+      _put(
+        root,
+        'all.jsonl',
+        linesOf([
+          gateRecord('2b2b2b2', 2, {
+            'baseline': {'size': 60},
+          }),
+          gateRecord('4d4d4d4', 4),
+          metricsRecord('4d4d4d4', 4),
+        ]),
+      );
+
+      final run = await runProgram(root, [
+        'trend',
+        'snapshots',
+        'all.jsonl',
+        'snapshots/1-gate.json',
+      ]);
+
+      expect(run.exitCode, 0, reason: run.err);
+      expect(run.err, isEmpty);
+      expect(
+        run.out,
+        startsWith(
+          'assay trend * gift_list on main * 3 points from 2026-11-01 to '
+          '2026-11-04\n  5 snapshots * 1 file skipped\n',
+        ),
+      );
+      expect(
+        run.out,
+        contains('2026-11-02  2b2b2b2  The baseline grew by 8 entries'),
+      );
+      expect(run.out, isNot(contains('3c3c3c3')));
+    });
+
+    test('writes the console form to a file in the plain form, beside the '
+        'one on standard output', () async {
+      final root = temporaryDirectory();
+      _put(root, 'gate.json', _one(gateRecord('1a1a1a1', 1)));
+
+      final run = await runProgram(root, [
+        'trend',
+        'gate.json',
+        '--color',
+        'always',
+        '--reporter',
+        'console',
+        '--reporter',
+        'console:build/trend.txt',
+      ]);
+
+      expect(run.exitCode, 0, reason: run.err);
+      final written = File(p.join(root, 'build', 'trend.txt'));
+      expect(written.readAsStringSync(), startsWith('assay trend * gift_list'));
+      expect(run.out, startsWith('\x1B[1massay trend\x1B[0m'));
+    });
+
+    test('ends with 3 where a report file cannot be written, after the '
+        'other reports', () async {
+      final root = temporaryDirectory();
+      _put(root, 'gate.json', _one(gateRecord('1a1a1a1', 1)));
+      _put(root, 'blocked', 'a file, where a directory would have to be\n');
+
+      final run = await runProgram(root, [
+        'trend',
+        'gate.json',
+        '--reporter',
+        'console:blocked/trend.txt',
+        '--reporter',
+        'console',
+      ]);
+
+      expect(run.exitCode, 3);
+      expect(
+        run.err,
+        contains('assay could not write the report to `blocked/trend.txt`'),
+      );
+      expect(run.out, startsWith('assay trend * gift_list'));
+    });
+
+    test('is a usage error with no path, a path that names nothing, or no '
+        'snapshot found', () async {
+      final root = temporaryDirectory();
+      _put(root, 'empty/result.json', '{"schema": "assay.result/3"}\n');
+
+      final none = await runProgram(root, ['trend']);
+      final missing = await runProgram(root, ['trend', 'nowhere']);
+      final empty = await runProgram(root, ['trend', 'empty']);
+
+      expect(none.exitCode, 2);
+      expect(none.err, contains('`trend` takes the snapshots to read'));
+      expect(missing.exitCode, 2);
+      expect(
+        missing.err,
+        contains('There is no file or directory `nowhere` to read snapshots'),
+      );
+      expect(empty.exitCode, 2);
+      expect(
+        empty.err,
+        contains(
+          'assay found no snapshot in `empty`. It passed by 1 file that '
+          'holds none.',
+        ),
+      );
+      expect('${none.out}${missing.out}${empty.out}', isEmpty);
+    });
+
+    test('refuses a file named that holds no snapshot, a record of a newer '
+        'version by its name also in a directory, and one that lacks a '
+        'field, naming the file as it was given', () async {
+      final root = temporaryDirectory();
+      _put(root, 'result.json', '{"schema": "assay.result/3"}\n');
+      _put(
+        root,
+        'later/2-gate.json',
+        _one({...gateRecord('2b2b2b2', 2), 'schema': 'assay.snapshot/2'}),
+      );
+      _put(
+        root,
+        'lacking.jsonl',
+        '${_one(gateRecord('1a1a1a1', 1))}{"schema": "assay.snapshot/1"}\n',
+      );
+
+      final named = await runProgram(root, ['trend', 'result.json']);
+      final newer = await runProgram(root, ['trend', 'later']);
+      final lacking = await runProgram(root, ['trend', 'lacking.jsonl']);
+
+      expect(named.exitCode, 2);
+      expect(
+        named.err,
+        contains('The file `result.json` holds no snapshot that this version'),
+      );
+      expect(newer.exitCode, 2);
+      expect(
+        newer.err,
+        contains(
+          'The file `${p.join('later', '2-gate.json')}` holds no snapshot '
+          'that this version of assay reads: it is of `assay.snapshot/2`, a '
+          'newer version',
+        ),
+      );
+      expect(lacking.exitCode, 2);
+      expect(
+        lacking.err,
+        contains(
+          'Line 2 of the file `lacking.jsonl` holds no snapshot that this '
+          'version of assay reads: the field `command` is missing',
+        ),
+      );
+    });
+
+    test('refuses the snapshots of two packages, naming them', () async {
+      final root = temporaryDirectory();
+      _put(root, 'a.json', _one(gateRecord('1a1a1a1', 1)));
+      _put(
+        root,
+        'b.json',
+        _one(gateRecord('2b2b2b2', 2, {'package': 'gift_list_app'})),
+      );
+
+      final run = await runProgram(root, ['trend', 'a.json', 'b.json']);
+
+      expect(run.exitCode, 2);
+      expect(
+        run.err,
+        contains(
+          'The snapshots are of 2 packages, `gift_list` and '
+          '`gift_list_app`, and a trend is of one',
+        ),
+      );
+      expect(run.err, contains('A package whose pubspec changed its name'));
+    });
+
+    test('never opens a named pipe: one named is refused, one in a '
+        'directory is passed by', () async {
+      final root = temporaryDirectory();
+      _put(root, 'snapshots/1-gate.json', _one(gateRecord('1a1a1a1', 1)));
+      final pipe = p.join(root, 'snapshots', 'pipe.json');
+      expect(Process.runSync('mkfifo', [pipe]).exitCode, 0);
+
+      final named = await runProgram(root, ['trend', 'snapshots/pipe.json']);
+      final inDirectory = await runProgram(root, ['trend', 'snapshots']);
+
+      expect(named.exitCode, 2);
+      expect(named.err, contains('is no regular file and no directory'));
+      expect(inDirectory.exitCode, 0, reason: inDirectory.err);
+      expect(inDirectory.out, contains('1 snapshot\n  1 file skipped\n'));
+    }, testOn: '!windows');
+
+    test('takes the reporter console alone, and says so in its help', () async {
+      final root = temporaryDirectory();
+      _put(root, 'gate.json', _one(gateRecord('1a1a1a1', 1)));
+
+      final json = await runProgram(root, [
+        'trend',
+        'gate.json',
+        '--reporter',
+        'json',
+      ]);
+      final help = await runProgram(root, ['trend', '--help']);
+
+      expect(json.exitCode, 2);
+      expect(
+        json.err,
+        contains(
+          '`trend` does not write with the reporter `json`. Its reporters '
+          'are: console.',
+        ),
+      );
+      expect(help.exitCode, 0);
+      expect(help.out, contains('assay trend <file or directory…>'));
+      expect(help.out, isNot(contains('Standard output takes one at most')));
+    });
+  });
+
+  group('trend, of the snapshots that gate and metrics wrote', () {
+    test('makes a point of the two records of each commit, and says that '
+        'the gate passed where it failed', () async {
+      final snapshots = temporaryDirectory();
+      final repository = ThrowawayRepository.at(
+        await temporaryProject({
+          ...publishablePackage,
+          'analysis_options.yaml': adoptsCore,
+          'lib/a.dart': assertion,
+        }),
+      );
+      final first = repository.commit('Add the length');
+      Future<void> record(int day) async {
+        for (final command in ['gate', 'metrics']) {
+          final run = await runProgram(repository.root, [
+            command,
+            '--snapshot',
+            '$snapshots/',
+          ], setup: RunSetup(now: DateTime.utc(2026, 11, day, 10)));
+          expect(run.exitCode, lessThan(2), reason: run.err);
+        }
+      }
+
+      await record(1);
+      repository.write('lib/a.dart', assertionFixed);
+      final second = repository.commit('Mind the null');
+      await record(2);
+
+      final run = await runProgram(temporaryDirectory(), ['trend', snapshots]);
+
+      expect(run.exitCode, 0, reason: run.err);
+      expect(Directory(snapshots).listSync(), hasLength(4));
+      expect(run.out, contains('temporary_project on main * 2 points'));
+      expect(run.out, contains('4 snapshots'));
+      final rows = [
+        for (final line in run.out.split('\n'))
+          if (RegExp(r'^\d{4}-\d\d-\d\d  [0-9a-f]{7}  ').hasMatch(line))
+            line.split(RegExp(' +')).sublist(1, 4),
+      ];
+      expect(rows, [
+        [first.substring(0, 7), 'fail', '1'],
+        [second.substring(0, 7), 'pass', '0'],
+      ]);
+      expect(
+        run.out,
+        contains('The gate passed; it failed at ${first.substring(0, 7)}.'),
+      );
+      expect(run.out, contains('Mean cognitive complexity'));
+    });
+  });
+}

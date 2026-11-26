@@ -16,8 +16,9 @@ import 'package:path/path.dart' as p;
 /// name ends with `.jsonl` holds a record a line; any other holds one.
 @immutable
 final class SnapshotFile {
-  /// The file at [path], an absolute path.
-  const SnapshotFile(this.path);
+  /// The file at [path], an absolute path, which a message names as
+  /// [shownAs], as it was given, where it is given.
+  const SnapshotFile(this.path, {String? shownAs}) : _shownAs = shownAs;
 
   /// The file that `--snapshot` given [target], an absolute path, writes
   /// [snapshot] to: [target] itself, unless it is a directory, one there is
@@ -56,6 +57,12 @@ final class SnapshotFile {
   /// Where the file is.
   final String path;
 
+  /// How a message names the file, or `null` where it names it by [path].
+  final String? _shownAs;
+
+  /// How a message names the file.
+  String get _named => _shownAs ?? path;
+
   /// Whether the file holds a record a line.
   bool get _holdsLines => p.extension(path) == '.jsonl';
 
@@ -93,7 +100,7 @@ final class SnapshotFile {
       bytes = File(path).readAsBytesSync();
     } on FileSystemException catch (exception) {
       throw SnapshotFileException(
-        'assay could not read the snapshot `$path`: '
+        'assay could not read the snapshot `$_named`: '
         '${fileErrorText(exception)}.',
       );
     }
@@ -101,45 +108,65 @@ final class SnapshotFile {
     try {
       text = utf8.decode(bytes);
     } on FormatException {
-      throw _refused('it is not text in UTF-8');
+      throw _refused('it is not text in UTF-8', namesNoSnapshot: true);
     }
-    if (!_holdsLines) return [_recordOf(text, place: null)];
-    return [
-      for (final (index, line) in const LineSplitter().convert(text).indexed)
-        if (line.trim().isNotEmpty) _recordOf(line, place: index + 1),
-    ];
+    if (!_holdsLines) return [_recordOf(text, place: null, first: true)];
+    final records = <Snapshot>[];
+    for (final (index, line) in const LineSplitter().convert(text).indexed) {
+      if (line.trim().isEmpty) continue;
+      records.add(_recordOf(line, place: index + 1, first: records.isEmpty));
+    }
+    return records;
   }
 
-  /// The snapshot [text] holds, the whole file or its line [place].
-  Snapshot _recordOf(String text, {required int? place}) {
+  /// The snapshot [text] holds, the whole file or its line [place], which
+  /// is its [first] record or a later one.
+  Snapshot _recordOf(String text, {required int? place, required bool first}) {
     final Object? json;
     try {
       json = jsonDecode(text);
     } on FormatException {
-      throw _refused('it is not JSON', line: place);
+      throw _refused('it is not JSON', line: place, namesNoSnapshot: first);
     }
     try {
       return snapshotOfJson(json);
     } on SnapshotFormatException catch (exception) {
-      throw _refused(exception.why, line: place);
+      throw _refused(
+        exception.why,
+        line: place,
+        namesNoSnapshot: first && exception.namesNoSnapshot,
+      );
     }
   }
 
-  SnapshotFileException _refused(String why, {int? line}) =>
-      SnapshotFileException(
-        '${line == null ? 'The file' : 'Line $line of the file'} `$path` '
-        'holds no snapshot that this version of assay reads: $why.',
-      );
+  SnapshotFileException _refused(
+    String why, {
+    required bool namesNoSnapshot,
+    int? line,
+  }) => SnapshotFileException(
+    '${line == null ? 'The file' : 'Line $line of the file'} `$_named` '
+    'holds no snapshot that this version of assay reads: $why.',
+    holdsNoSnapshot: namesNoSnapshot,
+  );
 }
 
 /// A file of snapshots cannot be read, or holds what is no snapshot.
 @immutable
 final class SnapshotFileException implements Exception {
-  /// Creates the exception that [message] describes.
-  const SnapshotFileException(this.message);
+  /// Creates the exception that [message] describes; [holdsNoSnapshot]
+  /// says whether the file holds no record of a snapshot at all.
+  const SnapshotFileException(this.message, {this.holdsNoSnapshot = false});
 
   /// What cannot be read, where it is and why.
   final String message;
+
+  /// Whether the file holds no record of a snapshot of any version: its
+  /// first record is not text in UTF-8, not JSON, no JSON object, or names
+  /// no schema of a snapshot. A file that cannot be read, one of a newer
+  /// version of the record and one with a record that lacks a field, or a
+  /// later line that is no record, are files of snapshots all the same,
+  /// which cannot be read.
+  final bool holdsNoSnapshot;
 
   @override
   String toString() => message;

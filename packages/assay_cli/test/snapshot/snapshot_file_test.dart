@@ -165,6 +165,11 @@ void main() {
       );
       holding({...record}..remove('schema'));
       expect(() => SnapshotFile(path).read(), _refused('names no schema'));
+      holding({...record, 'command': 'check'});
+      expect(
+        () => SnapshotFile(path).read(),
+        _refused('the field `command` is missing or is not one of gate, '),
+      );
       holding({
         ...record,
         'violations': {...jsonObject(record['violations'])}..remove('blocking'),
@@ -178,6 +183,50 @@ void main() {
         () => SnapshotFile(p.join(root, 'all.jsonl')).read(),
         _refused('Line 2 of the file'),
       );
+    });
+
+    test('says whether it holds no record of a snapshot at all: its first '
+        'record is not JSON, no object or of another schema, and not where '
+        'it is of a newer version, lacks a field or a later line is none, '
+        'and names the file as it was given', () {
+      final root = temporaryDirectory();
+      final record = jsonEncode(snapshotJson(_ofTheGate));
+      bool? holdsNone(String name, String text) {
+        writeFile(root, name, text);
+        try {
+          SnapshotFile(p.join(root, name), shownAs: 'given/$name').read();
+        } on SnapshotFileException catch (failure) {
+          expect(failure.message, contains('`given/$name`'));
+          return failure.holdsNoSnapshot;
+        }
+        return null;
+      }
+
+      expect(holdsNone('text.json', 'a record'), isTrue);
+      expect(holdsNone('empty.json', ''), isTrue);
+      expect(holdsNone('list.json', '[]'), isTrue);
+      expect(holdsNone('result.json', '{"schema": "assay.result/3"}'), isTrue);
+      expect(holdsNone('nameless.json', '{"version": 1}'), isTrue);
+      expect(holdsNone('first.jsonl', '\n{"schema": "other/1"}\n'), isTrue);
+      expect(
+        holdsNone(
+          'newer.json',
+          jsonEncode({
+            ...snapshotJson(_ofTheGate),
+            'schema': 'assay.snapshot/2',
+          }),
+        ),
+        isFalse,
+      );
+      expect(
+        holdsNone('lacking.json', '{"schema": "assay.snapshot/1"}'),
+        isFalse,
+      );
+      expect(
+        holdsNone('later.jsonl', '$record\n{"schema": "other/1"}\n'),
+        isFalse,
+      );
+      expect(holdsNone('read.jsonl', '$record\n'), isNull);
     });
   });
 }

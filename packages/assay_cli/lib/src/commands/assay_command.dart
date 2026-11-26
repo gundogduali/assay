@@ -53,15 +53,18 @@ abstract class AssayCommand extends Command<int> {
   void addReporterOption({Set<String>? only}) {
     final taken = only ?? judgementReporters;
     _reportersTaken = taken;
+    final documents = documentReporters.where(taken.contains).join(', ');
+    final oneDocument = documents.isEmpty
+        ? ''
+        : ' Standard output takes one at most of $documents, which each '
+              'write one document.';
     argParser.addMultiOption(
       reporterOption,
       valueHelp: 'name[:file]',
       help:
           'The reporter to write the result with, and the file to write it '
           'to instead of standard output. Repeatable. The reporters are: '
-          "${taken.join(', ')}. Standard output takes one at most of "
-          "${documentReporters.where(taken.contains).join(', ')}, which "
-          'each write one document.',
+          "${taken.join(', ')}.$oneDocument",
       defaultsTo: [defaultReporter],
       splitCommas: false,
     );

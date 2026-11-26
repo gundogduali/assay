@@ -116,6 +116,7 @@ option and the directory `packages/assay_cli` of the checkout.
 | `baseline status`, `baseline update` | Show and maintain the record of the violations a project already had; `baseline update --add` records every violation that is not in it. |
 | `config` | Prints the configuration in effect; `--verbose` says where each value came from. |
 | `metrics [paths…]` | The metric report, with the code lines of each file and the duplicated code under `lib/`; `--coverage <lcov file>` adds the line coverage that a test run wrote; `--snapshot <file or directory>` records the aggregates of the whole project as one line of JSON. |
+| `trend <file or directory…>` | How the snapshots that `--snapshot` wrote moved: one point for each commit, with the gate's verdict, the violations, the baseline, the shares and the values over each limit, and the events between the points, such as a preset that changed, a baseline that grew or a gate that failed where it passed. It needs no project and judges nothing. |
 | `fix [paths…]` | Applies every available fix; `--dry-run` prints the edits. |
 | `cross-file [checks…]` | The checks across files (`unused_code`, `unused_files`, `unused_l10n`, `unnecessary_nullable`, `duplicated_code`): advisory, it exits with 0 whatever it finds. |
 | `assets [checks…]` | The checks of the declared assets: advisory, it exits with 0 whatever it finds. |
@@ -125,9 +126,11 @@ option and the directory `packages/assay_cli` of the checkout.
 `check`, `gate`, `metrics`, `cross-file`, `assets` and `project-files`
 take `--reporter <name>[:<file>]`, repeatable: `console` by default, and
 `json`, `sarif`, `gitlab`, `github`, `markdown`, or for `metrics` `json`
-and `html`. `check` and `gate` exit with 0 when they pass, 1 when they
-fail, 2 on a configuration or usage error and 3 when assay could not run.
-The `--help` of each command lists every option it has.
+and `html`; `trend` takes `console`. `check` and `gate` exit with 0 when
+they pass, 1 when they fail, 2 on a configuration or usage error and 3
+when assay could not run; `trend` exits with 0 when it read a snapshot,
+2 when it found none or refused a file. The `--help` of each command
+lists every option it has.
 
 ## The gate of a change
 

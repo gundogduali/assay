@@ -4,6 +4,8 @@ library;
 
 import 'package:assay_cli/src/coverage/file_coverage.dart';
 import 'package:assay_cli/src/duplication/project_duplication.dart';
+import 'package:assay_cli/src/gate/gate.dart';
+import 'package:assay_cli/src/metrics/metric_collection.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
@@ -19,11 +21,18 @@ import 'package:meta/meta.dart';
 @immutable
 final class SnapshotFormatException implements Exception {
   /// Creates the exception; [why] says what is wrong, as the end of a
-  /// sentence.
-  const SnapshotFormatException(this.why);
+  /// sentence, and [namesNoSnapshot] whether the value is no record of a
+  /// snapshot of any version.
+  const SnapshotFormatException(this.why, {this.namesNoSnapshot = false});
 
   /// What is wrong with the value.
   final String why;
+
+  /// Whether the value is no record of a snapshot at all, of this version
+  /// or another: it is no JSON object, or names no schema of a snapshot. A
+  /// record of a newer version, or of this one that lacks a field, is a
+  /// record of a snapshot all the same.
+  final bool namesNoSnapshot;
 
   @override
   String toString() => why;
@@ -38,13 +47,19 @@ final class SnapshotFormatException implements Exception {
 /// record of this version holds or holds it in another form.
 Snapshot snapshotOfJson(Object? json) {
   if (json is! Map<String, Object?>) {
-    throw const SnapshotFormatException('it is no JSON object');
+    throw const SnapshotFormatException(
+      'it is no JSON object',
+      namesNoSnapshot: true,
+    );
   }
   _checkSchema(json['schema']);
   final record = _Fields(json, '');
   final measured = _measuredParts(record);
   return Snapshot(
-    command: record.text('command'),
+    command: record.keyed('command', const {
+      Gate.command: Gate.command,
+      MetricCollection.command: MetricCollection.command,
+    }),
     place: _placeOf(record),
     configuration: _configurationOf(record.part('configuration')),
     files: measured.files,
@@ -73,9 +88,13 @@ void _checkSchema(Object? schema) {
     case final String named:
       throw SnapshotFormatException(
         'it is of the schema `$named`, not `${Snapshot.schema}`',
+        namesNoSnapshot: !named.startsWith('${Snapshot.name}/'),
       );
     default:
-      throw const SnapshotFormatException('it names no schema');
+      throw const SnapshotFormatException(
+        'it names no schema',
+        namesNoSnapshot: true,
+      );
   }
 }
 
