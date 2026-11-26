@@ -74,6 +74,9 @@ final class _OtherAgent implements AgentAdapter {
   }) => current;
 
   @override
+  AgentCapabilities get capabilities => _claudeCode.capabilities;
+
+  @override
   HookAnswer answerTo(TurnEndAnswer answer) => _claudeCode.answerTo(answer);
 }
 

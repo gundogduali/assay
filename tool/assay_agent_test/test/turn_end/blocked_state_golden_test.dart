@@ -12,6 +12,12 @@
 /// digest by the plugin, in the form of the others, for a state whose
 /// change holds a new coverage-ignore comment, which blocks where the gate
 /// passes.
+///
+/// Two results there have no digest, as they hold no state to compare:
+/// `no_change`, which names no change, and `unread_file`, which names a
+/// changed file whose content is not known. They were made by hand from
+/// `blocking_violations`, with its change set to `null` and the digest of
+/// its first changed file set to `null`.
 library;
 
 import 'dart:convert';
@@ -60,6 +66,15 @@ void main() {
         BlockedState.blocking(GateResult.parse(edited))?.digest,
         isNot(before?.digest),
       );
+    });
+
+    test('is none where the result names no change, or a changed file '
+        'whose content is not known', () {
+      for (final state in ['no_change', 'unread_file']) {
+        final result = GateResult.parse(_golden('$state.result.json'));
+
+        expect(BlockedState.blocking(result), isNull, reason: state);
+      }
     });
 
     test('is none where the content of a changed file is not known', () {

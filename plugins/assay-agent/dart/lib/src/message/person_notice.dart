@@ -89,6 +89,52 @@ String stillFailingNotice(GateMessage message, String reportPath) =>
     'what fails, and was not held again.\n'
     'Full report: $reportPath';
 
+/// The notice of a gate that still fails, with [message], where the agent
+/// was held at [heldInARow] turn ends in a row with no state of the change
+/// to compare with the last one, which is as many as its agent allows: the
+/// gate did not say what the change holds, as where a changed file could
+/// not be read, so the turn end could not tell whether the agent changed
+/// anything since it was told what fails. The agent was released, and this
+/// is what the person is shown in place of a block.
+///
+/// It is in the form of [stillFailingNotice]: the counts of the first line
+/// of the message of the gate, why the agent was let go, and the full
+/// report, at [reportPath].
+String stillFailingUncomparedNotice(
+  GateMessage message,
+  String reportPath, {
+  required int heldInARow,
+}) =>
+    'assay gate: STILL FAILING - ${message.counts}\n'
+    'The agent was held at $heldInARow turn ends in a row whose change '
+    'could not be compared with the last one, as the gate did not say what '
+    'the change holds, and was not held again.\n'
+    'Full report: $reportPath';
+
+/// The notice of a gate that passes with something new, with [message], at
+/// the turn end of an agent that cannot be handed it without being held:
+/// the person is shown what the agent would have been handed, and the agent
+/// stops.
+///
+/// It is the text of [message] where that is within [personNoticeBudget],
+/// which ends with the line that names the full report. Where it is longer,
+/// it is cut at the end of a line, " ..." after the last line it keeps,
+/// and the line that names the full report, at [reportPath], ends it as it
+/// ends the message.
+String newsNotice(GateMessage message, String reportPath) {
+  final text = message.text;
+  if (text.length <= personNoticeBudget) return text;
+  final end = '$_cut\n\nFull report: $reportPath';
+  final room = personNoticeBudget - end.length;
+  var kept = '';
+  for (final line in text.split('\n')) {
+    final longer = kept.isEmpty ? line : '$kept\n$line';
+    if (longer.trimRight().length > room) break;
+    kept = longer;
+  }
+  return '${kept.trimRight()}$end';
+}
+
 /// The notice of a session that was not observed from its start, whose
 /// first observation is [observation]: its session base can be later than
 /// the start of the session, and what the session committed before it is

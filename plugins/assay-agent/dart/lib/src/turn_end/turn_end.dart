@@ -1,3 +1,4 @@
+import 'package:assay_agent/src/agent/agent_adapter.dart';
 import 'package:assay_agent/src/assay_program/assay_location.dart';
 import 'package:assay_agent/src/ledger/session_ledger.dart';
 import 'package:assay_agent/src/message/delivered_record.dart';
@@ -46,25 +47,30 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 /// the next turn end in that state releases the agent as for any state it
 /// was blocked in, with the notice to the person.
 ///
-/// It blocks an agent once in a state:
-/// a gate that fails in the state the agent was last blocked in releases
-/// it, and the person is told that the gate still fails. A gate that
-/// passes hands over only what was not delivered before in the session,
-/// and nothing where nothing is new. A gate that could not run releases
-/// the agent and tells the person why; that the program assay cannot be
+/// It blocks an agent once in a state: a gate that fails in the state the
+/// agent was last blocked in releases it, and the person is told that the
+/// gate still fails. Where there is no state to compare it blocks every
+/// time, unless the agent allows only so many such blocks in a row (see
+/// [AgentHold]). A gate that passes hands over only what was not delivered
+/// before in the session, and nothing where nothing is new; to an agent
+/// that cannot be handed it without being held it hands nothing, and the
+/// person is shown it instead. A gate that could not run releases the
+/// agent and tells the person why; that the program assay cannot be
 /// started is told once in a session. A mark of the session that assay
 /// cannot use, as one an earlier version took, is taken again once in the
 /// session, and the person is told that the change so far was not judged.
 final class TurnEnd {
   /// Creates the turn end of the project at the directory [projectRoot],
   /// with [marker] taking the mark of a session seen first, [gate] running
-  /// the gate, [setting] as the setting that names the program assay, and
-  /// [now] as its clock.
+  /// the gate, [setting] as the setting that names the program assay,
+  /// [capabilities] as what the agent can be answered with, and [now] as
+  /// its clock.
   TurnEnd({
     required this.projectRoot,
     required this.marker,
     required this.gate,
     required this.setting,
+    required this.capabilities,
     this.now = DateTime.now,
   });
 
@@ -81,6 +87,10 @@ final class TurnEnd {
   /// program assay, as the agent hands it to the hooks: the notice that
   /// assay could not be started says where it is set.
   final AssaySetting setting;
+
+  /// What the agent can be answered with at turn end, as its adapter
+  /// declares it.
+  final AgentCapabilities capabilities;
 
   /// Gives the time.
   final DateTime Function() now;
@@ -257,15 +267,18 @@ final class TurnEnd {
       result,
       DeliveredRecord.of(kept),
     );
-    final blocks = message.blocks;
-    final blockedIn = blocks ? BlockedState.blocking(result) : null;
-    final released =
-        blockedIn != null && blockedIn.digest == BlockedState.of(kept)?.digest;
+    final hold = AgentHold.of(
+      result,
+      kept,
+      blocks: message.blocks,
+      bound: capabilities.blocksWithoutStateInARow,
+    );
+    final kind = _kindOf(message, released: hold.release != null);
     return TurnEndAnswer(
-      _kindOf(message, released: released),
-      toAgent: !released && message.deliver ? message.text : null,
+      kind,
+      toAgent: _handsTheMessage(kind) ? message.text : null,
       toPerson: [
-        if (released) stillFailingNotice(message, result.reportPath),
+        ?_firstNotice(kind, hold, message, result.reportPath),
         if (late) firstSeenLateNotice(observation),
         if (failures > told.afterEditFailures)
           afterEditFailuresNotice(failures),
@@ -274,15 +287,43 @@ final class TurnEnd {
       warnings: result.warnings,
       record: () => store.update(
         session.id,
-        (state) => ToldRecord(firstSeenLate: late, afterEditFailures: failures)
-            .storedIn(
-              delivered.storedIn(
-                blockedIn?.storedIn(state) ?? BlockedState.forgottenIn(state),
-              ),
-            ),
+        (state) => ToldRecord(
+          firstSeenLate: late,
+          afterEditFailures: failures,
+        ).storedIn(delivered.storedIn(hold.storedIn(state))),
       ),
     );
   }
+
+  /// Whether the message of the gate is handed to the agent in an answer
+  /// of [kind]: to a block, and to a pass with something new where the
+  /// agent can be handed it.
+  bool _handsTheMessage(TurnEndKind kind) => switch (kind) {
+    TurnEndKind.block => true,
+    TurnEndKind.passWithNews => capabilities.handsNewsToAgent,
+    _ => false,
+  };
+
+  /// What the person is told first in an answer of [kind] with [message],
+  /// where [hold] is how the agent was held and [reportPath] the path of
+  /// the full report: that the gate still fails, where the agent is
+  /// released, and the news, where the agent is not handed it.
+  String? _firstNotice(
+    TurnEndKind kind,
+    AgentHold hold,
+    GateMessage message,
+    String reportPath,
+  ) => switch (hold.release) {
+    Release.sameState => stillFailingNotice(message, reportPath),
+    Release.noStateInARow => stillFailingUncomparedNotice(
+      message,
+      reportPath,
+      heldInARow: hold.withoutStateInARow,
+    ),
+    null when kind == .passWithNews && !capabilities.handsNewsToAgent =>
+      newsNotice(message, reportPath),
+    null => null,
+  };
 
   /// The exit code of `assay gate` where it could not run.
   static const _couldNotRunExitCode = 3;

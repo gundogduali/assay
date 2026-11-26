@@ -1,0 +1,198 @@
+{
+  "schema": "assay.result/3",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0-dev"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "blocking_violation"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "core",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 3,
+    "filesNotJudged": 0,
+    "blocking": 3,
+    "advisory": 3,
+    "newSuppressions": 0,
+    "newCoverageIgnores": 0,
+    "inBaseline": 0,
+    "crossFile": 3
+  },
+  "files": [
+    {
+      "path": "lib/added.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/kept.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/gone.dart",
+      "changed": false,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "avoid_non_null_assertion",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/added.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 34,
+        "endLine": 1,
+        "endColumn": 35
+      },
+      "message": "The '!' operator throws at run time when the value is null.",
+      "howToFix": "Handle the null case: test for null, or use '??', '?.' or a null-check pattern.",
+      "fingerprint": "2f74485009bdb1cf28e488689a777566dc2545f5746af1e216709150e6b4de17",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "avoid_non_null_assertion",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/added.dart",
+      "range": {
+        "startLine": 2,
+        "startColumn": 25,
+        "endLine": 2,
+        "endColumn": 26
+      },
+      "message": "The '!' operator throws at run time when the value is null.",
+      "howToFix": "Handle the null case: test for null, or use '??', '?.' or a null-check pattern.",
+      "fingerprint": "2ce8d4b5212b6146568c928d0411e7c158cb9c99f6972565112af35a993f80f7",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "avoid_non_null_assertion",
+      "source": "assay",
+      "tier": "blocking",
+      "file": "lib/kept.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 35,
+        "endLine": 1,
+        "endColumn": 36
+      },
+      "message": "The '!' operator throws at run time when the value is null.",
+      "howToFix": "Handle the null case: test for null, or use '??', '?.' or a null-check pattern.",
+      "fingerprint": "68982d9d0f7cbd08fb7ef1a2497af124b2808377e91c25e4359a49427c80ce91",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "unused_files",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/added.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 1,
+        "endLine": 1,
+        "endColumn": 1
+      },
+      "message": "No entry point reaches this file through imports, exports or parts.",
+      "howToFix": "Delete the file if nothing needs it, or import it where it is used.",
+      "fingerprint": "1c4c46c5ce06ca0e4787dd166f9026a277b50fcfda37ccf60e9216fc8e746acb",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "unused_files",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/gone.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 1,
+        "endLine": 1,
+        "endColumn": 1
+      },
+      "message": "No entry point reaches this file through imports, exports or parts.",
+      "howToFix": "Delete the file if nothing needs it, or import it where it is used.",
+      "fingerprint": "5b3aca7c0068a78c78f8ff754eae5ef80259881f51df0408f569381eddffc9e0",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": true,
+      "fixAvailable": false
+    },
+    {
+      "rule": "unused_files",
+      "source": "cross_file",
+      "tier": "advisory",
+      "file": "lib/kept.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 1,
+        "endLine": 1,
+        "endColumn": 1
+      },
+      "message": "No entry point reaches this file through imports, exports or parts.",
+      "howToFix": "Delete the file if nothing needs it, or import it where it is used.",
+      "fingerprint": "4c7dad7969a7ef37d91f0a178ead490f09aeee06da3456d1c2e9eae8760e03bb",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": true,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed-s-s1.txt"
+  },
+  "change": {
+    "from": "from git, compared with the session base 247f48c189d3 of the session `s1`",
+    "files": [
+      {
+        "path": "lib/added.dart",
+        "sha256": null
+      },
+      {
+        "path": "lib/kept.dart",
+        "sha256": "b29febb3db83c289985cbedbcee0a9d3d0b485fb5be44d86bc1c4d6613f5e6fc"
+      }
+    ],
+    "deleted": [],
+    "separateRepositories": []
+  },
+  "newSuppressions": [],
+  "newCoverageIgnores": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "ran",
+  "notes": [
+    "Changed files: from git, compared with the session base 247f48c189d3 of the session `s1`. 2 changed files, 2 judged: the Dart files that the configuration does not exclude."
+  ],
+  "warnings": []
+}

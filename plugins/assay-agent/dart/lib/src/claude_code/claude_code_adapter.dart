@@ -130,6 +130,14 @@ final class ClaudeCodeAdapter implements AgentAdapter {
     _ => current,
   };
 
+  /// Claude Code hands the agent the message of a gate that passes with
+  /// something new as additional context, without holding it, and it
+  /// bounds the blocks in a row itself: after its hooks have continued a
+  /// turn eight times in a row, it ends the turn and warns the person.
+  @override
+  AgentCapabilities get capabilities =>
+      const AgentCapabilities(handsNewsToAgent: true);
+
   /// What every hook input of Claude Code holds, read from [input], the
   /// input of a hook of [event]: the identifier of the session, and the
   /// JSON object the input is.

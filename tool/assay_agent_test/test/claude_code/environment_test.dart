@@ -1,6 +1,6 @@
 /// The agent adapter of Claude Code, in memory: what Claude Code hands the
 /// hooks besides their inputs, the project root and the plugin's setting
-/// `assay_command`.
+/// `assay_command`, and what it can be answered with at turn end.
 library;
 
 import 'package:assay_agent/assay_agent.dart';
@@ -42,5 +42,14 @@ void main() {
     expect(variable, 'CLAUDE_PLUGIN_OPTION_ASSAY_COMMAND');
     expect(named, 'the setting `assay_command` of the agent plugin');
     expect(place, 'the settings of the agent plugin');
+  });
+
+  test('Claude Code is handed the news of a gate that passes, and bounds '
+      'the blocks in a row itself', () {
+    final AgentCapabilities(:handsNewsToAgent, :blocksWithoutStateInARow) =
+        _adapter.capabilities;
+
+    expect(handsNewsToAgent, isTrue);
+    expect(blocksWithoutStateInARow, isNull);
   });
 }

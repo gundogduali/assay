@@ -8,14 +8,17 @@ enum TurnEndKind {
   block,
 
   /// The gate passes with something new: the message is handed over once,
-  /// and the agent stops.
+  /// and the agent stops. An agent that cannot be handed it without being
+  /// held is handed nothing, and the person is shown it.
   passWithNews,
 
   /// The gate passes with nothing new: the agent stops, handed nothing.
   silentPass,
 
-  /// The turn end blocks in the state the agent was last blocked in: the
-  /// agent is released, and the person is told that the gate still fails.
+  /// The turn end blocks in the state the agent was last blocked in, or
+  /// with no state to compare after as many such blocks in a row as the
+  /// agent allows: the agent is released, and the person is told that the
+  /// gate still fails.
   stillFailing,
 
   /// The gate could not run: nothing was judged, the agent is not held and
@@ -46,14 +49,16 @@ final class TurnEndAnswer {
   /// The kind of the answer.
   final TurnEndKind kind;
 
-  /// The message of the gate to hand to the agent: for a block and a pass
-  /// with something new, and `null` for every other kind.
+  /// The message of the gate to hand to the agent: for a block, and for a
+  /// pass with something new where the agent can be handed it; `null` for
+  /// every other answer.
   final String? toAgent;
 
-  /// What the person is told and the agent is not, each a notice of a line
-  /// or two; empty where there is nothing to tell that was not told before.
+  /// What the person is told and the agent is not, each a notice of a few
+  /// lines; empty where there is nothing to tell that was not told before.
   /// Where the agent is released from a gate that still fails, the first
-  /// of them says so.
+  /// of them says so, and where the news of a gate that passes is not
+  /// handed to the agent, the first of them is the news.
   final List<String> toPerson;
 
   /// What assay warned of in the run, each one line for the person: a

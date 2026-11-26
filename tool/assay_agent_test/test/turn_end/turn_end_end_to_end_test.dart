@@ -95,6 +95,7 @@ void main() {
       marker: AssayMarker(command),
       gate: AssayGate(command),
       setting: const ClaudeCodeAdapter().assaySetting,
+      capabilities: const ClaudeCodeAdapter().capabilities,
     );
   }
 

@@ -2,25 +2,55 @@
 /// text of each notice.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:assay_agent/assay_agent.dart';
 import 'package:test/test.dart';
 
 import '../support/files.dart';
+import '../support/json_values.dart';
+
+/// The text of [file], a file of the states of the message tests.
+String _golden(String file) => File(
+  pathIn(Directory.current.path, 'test/goldens/messages/$file'),
+).readAsStringSync();
+
+/// The result of a state of the message tests.
+GateResult _resultOf(String state) =>
+    GateResult.parse(_golden('$state.result.json'));
+
+/// The message composed from [result], in a session in which nothing was
+/// delivered yet.
+GateMessage _composed(GateResult result) =>
+    composeGateMessage(result, .empty).message;
 
 /// The message composed from the result of a state of the message tests.
-GateMessage _messageOf(String state) => composeGateMessage(
-  GateResult.parse(
-    File(
-      pathIn(
-        Directory.current.path,
-        'test/goldens/messages/$state.result.json',
-      ),
-    ).readAsStringSync(),
-  ),
-  .empty,
-).message;
+GateMessage _messageOf(String state) => _composed(_resultOf(state));
+
+/// The result of the state `duplicated_code`, which passes, with [count]
+/// advisory violations more of the rule of its first one, in its changed
+/// file and each new in the session: a change that writes many numbers
+/// without a name.
+GateResult _withAdvisory(int count) {
+  final result = jsonObject(jsonDecode(_golden('duplicated_code.result.json')));
+  final violations = jsonList(result['violations'] ?? const <Object?>[]);
+  result['violations'] = [
+    ...violations,
+    for (var line = 100; line < 100 + count; line++)
+      {
+        ...jsonObject(violations.first),
+        'range': {
+          'startLine': line,
+          'startColumn': 15,
+          'endLine': line,
+          'endColumn': 17,
+        },
+        'fingerprint': line.toRadixString(16).padLeft(64, '0'),
+      },
+  ];
+  return GateResult.of(result);
+}
 
 const _reportPath = '.dart_tool/assay/reports/gate-changed.txt';
 
@@ -211,6 +241,72 @@ void main() {
       expect(notice.length, lessThan(personNoticeBudget ~/ 3));
       expect(notice, isNot(contains('avoid_non_null_assertion')));
       expect(notice, isNot(contains('Next:')));
+    });
+  });
+
+  group('the notice of a gate that still fails where the agent was held at '
+      'as many turn ends in a row as its agent allows, with no state of the '
+      'change to compare', () {
+    test('says so in its first line with the counts of the first line of '
+        'the message of the gate, then how often the agent was held and why '
+        'it was let go, then where the full report is', () {
+      final notice = stillFailingUncomparedNotice(
+        _messageOf('compile_errors_first'),
+        _reportPath,
+        heldInARow: 8,
+      );
+
+      expect(
+        notice,
+        'assay gate: STILL FAILING - 1 blocking, 0 advisory, 1 file not '
+        'judged, 2 changed files\n'
+        'The agent was held at 8 turn ends in a row whose change could not '
+        'be compared with the last one, as the gate did not say what the '
+        'change holds, and was not held again.\n'
+        'Full report: $_reportPath',
+      );
+    });
+  });
+
+  group('the notice of a gate that passes with something new, for an agent '
+      'that is not handed it', () {
+    test('is the message of the gate where it is within the budget of a '
+        'notice, which ends with the line that names the full report', () {
+      final result = _resultOf('duplicated_code');
+
+      expect(
+        newsNotice(_composed(result), result.reportPath),
+        _golden('duplicated_code.message.txt'),
+      );
+    });
+
+    test('is cut at the end of a line where the message is longer than the '
+        'budget of a notice, says where it was cut, and ends with the line '
+        'that names the full report', () {
+      final message = _composed(_withAdvisory(120));
+      const end = ' ...\n\nFull report: $_reportPath';
+
+      final notice = newsNotice(message, _reportPath);
+
+      final kept = notice.substring(0, notice.length - end.length);
+      final next = message.text.substring(kept.length + 1).split('\n').first;
+      expect(message.text.length, greaterThan(personNoticeBudget));
+      expect(notice.length, lessThanOrEqualTo(personNoticeBudget));
+      expect(notice, endsWith(end));
+      expect(message.text, startsWith('$kept\n'));
+      expect(
+        kept,
+        startsWith(
+          'assay gate: PASS - scope: changed files - 0 blocking, 123 '
+          'advisory, 1 whole-project result, 1 changed file\n'
+          'Next: nothing is required.',
+        ),
+      );
+      expect(
+        kept.length + 1 + next.length + end.length,
+        greaterThan(personNoticeBudget),
+        reason: 'the next line of the message would have fit',
+      );
     });
   });
 

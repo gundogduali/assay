@@ -40,7 +40,8 @@ import 'package:assay_agent/src/sha256.dart';
 ///
 /// It is one entry of the per-session store, which holds the state of the
 /// last block only: a block in another state takes its place, and a gate
-/// that passes forgets it.
+/// that passes forgets it, as a block with no state does. [AgentHold] says
+/// whether a turn end holds the agent by it.
 final class BlockedState {
   const BlockedState._(this.digest);
 
@@ -164,4 +165,99 @@ final class BlockedState {
 
   @override
   String toString() => 'BlockedState($digest)';
+}
+
+/// Why a turn end whose message blocks releases the agent all the same.
+enum Release {
+  /// The gate blocks in the state the agent was last blocked in: it has
+  /// changed nothing since it was told what fails.
+  sameState,
+
+  /// The gate blocks with no state to compare, and the agent was held at as
+  /// many turn ends in a row with no state as its agent allows.
+  noStateInARow,
+}
+
+/// Whether the turn end of a session holds its agent, and what the session
+/// keeps of it for the turn ends after it.
+///
+/// A message that blocks holds the agent once in a state: in the state it
+/// was last blocked in, it is released. Where there is no state to
+/// compare, the turn end cannot tell whether the agent changed anything,
+/// and holds it every time, unless its agent bounds such blocks in a row:
+/// once the agent was held at as many turn ends in a row with no state as
+/// the bound, every turn end with no state releases it, until one passes
+/// or blocks with a state. A turn end that answers nothing, as one whose
+/// gate could not run, records nothing, and the count goes on.
+///
+/// The count is an entry of the per-session store of its own, beside the
+/// state of the last block, and kept only for an agent that declares a
+/// bound.
+final class AgentHold {
+  const AgentHold._({this.state, this.release, this.withoutStateInARow = 0});
+
+  /// The hold of the turn end of a session whose per-session store keeps
+  /// [kept], where the gate found [result] and the message [blocks] or
+  /// not, for an agent that allows [bound] blocks in a row with no state to
+  /// compare, or that bounds them itself where it is `null`.
+  factory AgentHold.of(
+    GateResult result,
+    SessionState kept, {
+    required bool blocks,
+    required int? bound,
+  }) {
+    if (!blocks) return const AgentHold._();
+    if (BlockedState.blocking(result) case final state?) {
+      final same = state.digest == BlockedState.of(kept)?.digest;
+      return AgentHold._(state: state, release: same ? .sameState : null);
+    }
+    if (bound == null) return const AgentHold._();
+    final before = _countIn(kept);
+    return before < bound
+        ? AgentHold._(withoutStateInARow: before + 1)
+        : AgentHold._(release: .noStateInARow, withoutStateInARow: before);
+  }
+
+  /// The state the gate blocks in; `null` where the message does not
+  /// block, or where there is no state to compare.
+  final BlockedState? state;
+
+  /// Why the agent is released; `null` where it is held, or where the
+  /// message does not block.
+  final Release? release;
+
+  /// At how many turn ends in a row, this one included where it holds the
+  /// agent, the agent was held with no state to compare; 0 where the
+  /// message does not block, blocks with a state, or the agent declares no
+  /// bound.
+  final int withoutStateInARow;
+
+  /// The name of the entry of the per-session store that holds the count.
+  static const entry = 'blocksWithoutState';
+
+  /// [state], the state of a session in the per-session store, with what
+  /// this hold keeps for the turn ends after it: the state the agent is
+  /// blocked in, which takes the place of the one before, or none; and the
+  /// count of the blocks in a row with no state, or none.
+  ///
+  /// It is what a gate run hands to [SessionStore.update].
+  SessionState storedIn(SessionState state) {
+    final blocked =
+        this.state?.storedIn(state) ?? BlockedState.forgottenIn(state);
+    if (withoutStateInARow > 0) {
+      return blocked.withEntry(entry, withoutStateInARow);
+    }
+    return blocked[entry] == null ? blocked : blocked.withEntry(entry, null);
+  }
+
+  /// The count that the per-session store keeps in [state]; 0 where it
+  /// keeps none, or an entry that is no count, so that the agent is never
+  /// released on an entry that cannot be read.
+  static int _countIn(SessionState state) => switch (state[entry]) {
+    final int count when count > 0 => count,
+    _ => 0,
+  };
+
+  @override
+  String toString() => 'AgentHold(${release?.name}, $withoutStateInARow)';
 }

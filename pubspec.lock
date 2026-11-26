@@ -55,7 +55,7 @@ packages:
       path: "plugins/assay-agent/dart"
       relative: true
     source: path
-    version: "0.1.0-dev.15"
+    version: "0.1.0-dev.16"
   async:
     dependency: transitive
     description:

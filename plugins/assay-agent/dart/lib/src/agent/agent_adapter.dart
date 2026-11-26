@@ -11,9 +11,10 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 /// each a [FileTouch], the input of its turn-end hook becomes the session
 /// whose turn ends, and the answer of the turn end becomes a [HookAnswer].
 /// It also says what the agent hands the hooks besides their inputs: the
-/// setting that names the program assay, and the project root. It reads no
-/// file and judges nothing, and the rest of the plugin knows nothing of
-/// the protocol.
+/// setting that names the program assay, and the project root; and what
+/// the agent can be answered with at turn end, its [AgentCapabilities]. It
+/// reads no file and judges nothing, and the rest of the plugin knows
+/// nothing of the protocol.
 abstract interface class AgentAdapter {
   /// What [input], the input of the agent's hook at session start, says.
   ///
@@ -47,10 +48,42 @@ abstract interface class AgentAdapter {
     required String current,
   });
 
+  /// What the agent can be answered with at turn end, which the turn end
+  /// answers by.
+  AgentCapabilities get capabilities;
+
   /// The answer to the agent for [answer], the answer of the turn end:
   /// whether the agent may stop, what it is handed, and what the person
   /// is shown.
   HookAnswer answerTo(TurnEndAnswer answer);
+}
+
+/// What an agent can be answered with at turn end besides a block and a
+/// stop, as its adapter declares it, and what the turn end does where it
+/// cannot.
+final class AgentCapabilities {
+  /// Creates the capabilities of an agent.
+  const AgentCapabilities({
+    required this.handsNewsToAgent,
+    this.blocksWithoutStateInARow,
+  });
+
+  /// Whether the agent can be handed the message of a gate that passes
+  /// with something new, and stop. Where it cannot, as where its hook at
+  /// turn end hands the agent a text only by holding it, the turn end
+  /// shows the message to the person alone: what is not wrong is no reason
+  /// to hold the agent.
+  final bool handsNewsToAgent;
+
+  /// The most turn ends in a row at which the turn end blocks the agent
+  /// where there is no state of the change to compare with the state it
+  /// was last blocked in, as where a changed file could not be read; the
+  /// next such turn end releases the agent, and the person is told. Without
+  /// a state the turn end cannot tell whether the agent changed anything,
+  /// and blocks every time. `null` where the agent bounds such blocks
+  /// itself, as Claude Code does, which ends a turn that its hooks have
+  /// continued eight times in a row.
+  final int? blocksWithoutStateInARow;
 }
 
 /// What the input of an agent's hook at session start says: which session

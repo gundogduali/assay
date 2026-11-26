@@ -162,8 +162,9 @@ final class AgentHooks {
   }
 
   /// The hook at turn end: the gate judges the change of the session that
-  /// [input] names, as [TurnEnd] says, and the agent is answered as
-  /// [adapter] gives the answer its form.
+  /// [input] names, as [TurnEnd] says, by what [adapter] says the agent
+  /// can be answered with, and the agent is answered as [adapter] gives the
+  /// answer its form.
   Future<HookOutcome> turnEnd(String input) async {
     final String session;
     try {
@@ -218,6 +219,7 @@ final class AgentHooks {
         marker: assay.marker(command),
         gate: assay.gate(command),
         setting: setting,
+        capabilities: adapter.capabilities,
         now: now,
       ).answer(session),
       UnusableAssay(:final reason) => without(

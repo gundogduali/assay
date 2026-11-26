@@ -74,6 +74,7 @@ TurnEnd _turnEnd(
   marker: marker ?? FakeMarker(),
   gate: gate,
   setting: setting ?? const ClaudeCodeAdapter().assaySetting,
+  capabilities: const ClaudeCodeAdapter().capabilities,
   now: () => _started,
 );
 
