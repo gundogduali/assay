@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 140 rules of assay, one
+/// The fixture has one violation of each of the 146 rules of assay, one
 /// result of each of the five cross-file checks (two of `duplicated_code`,
 /// one in each of two cards that copy one another) and one of each of the
 /// three asset checks: every rule and check that the program has. The
@@ -152,10 +152,13 @@ const _ofEveryRule = [
   'setstate_after_await lib/search.dart:18:5',
   'avoid_widget_returning_methods lib/search.dart:23:10',
   'no_side_effects_in_build lib/search.dart:27:18',
-  'hard_coded_credential lib/security.dart:7:22',
-  'certificate_check_switched_off lib/security.dart:11:44',
-  'cleartext_request lib/security.dart:15:14',
-  'deterministic_encryption lib/security.dart:19:30',
+  'hard_coded_credential lib/security.dart:13:22',
+  'certificate_check_switched_off lib/security.dart:17:44',
+  'cleartext_request lib/security.dart:21:14',
+  'deterministic_encryption lib/security.dart:25:30',
+  'weak_random_for_secret lib/security.dart:28:32',
+  'weak_hash_for_secret lib/security.dart:32:5',
+  'secret_in_log lib/security.dart:35:43',
   'getter_hides_super_field lib/src/members.dart:22:11',
   'top_level_shadows_inherited_member lib/src/members.dart:25:31',
   'private_field_never_assigned lib/src/members.dart:30:8',
@@ -187,6 +190,9 @@ const _ofEveryRule = [
   'no_magic_number lib/values.dart:8:65',
   'avoid_global_mutable_state lib/values.dart:11:5',
   'avoid_late lib/values.dart:16:15',
+  'javascript_channel_open_to_any_page lib/web_bridge.dart:11:14',
+  'link_parameter_opened_unchecked lib/web_bridge.dart:21:26',
+  'secret_in_plain_preferences lib/web_bridge.dart:27:17',
   'flexible_outside_flex lib/widgets.dart:14:21',
   'media_query_of_for_one_property lib/widgets.dart:15:23',
   'opacity_around_image lib/widgets.dart:16:7',
@@ -206,7 +212,7 @@ const _ofEveryRule = [
   'empty_test_group test/app_tests.dart:26:3',
 ];
 
-/// The violations of the 37 rules that have a fix there under the
+/// The violations of the 38 rules that have a fix there under the
 /// recommended preset.
 const _fixable = [
   'duplicate_pattern_alternative lib/checks.dart:50:17',
@@ -236,6 +242,7 @@ const _fixable = [
   'wildcard_type_matches_everything lib/patterns.dart:25:3',
   'dispose_owned_resources lib/search.dart:13:9',
   'setstate_after_await lib/search.dart:18:5',
+  'weak_random_for_secret lib/security.dart:28:32',
   'mixin_applied_again lib/style.dart:10:31',
   'inline_pragma_without_body lib/style.dart:15:3',
   'spread_of_empty_collection lib/style.dart:24:33',
@@ -271,7 +278,7 @@ const _ofEveryAssetCheck = [
 /// of a rule, or of the diagnostic of the SDK that the rule leaves its place
 /// to, and one for each cross-file result. The recommended preset reports
 /// no other SDK lint in the fixture.
-const _entriesOfTheFixture = 109;
+const _entriesOfTheFixture = 115;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -514,7 +521,7 @@ void main() {
             '  Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok\n',
           ),
-          contains('Rules  [103 on * 0 off * 37 not in the rule map]\n'),
+          contains('Rules  [109 on * 0 off * 37 not in the rule map]\n'),
           contains(
             '  + max_file_length                              advisory\n'
             '      exclude: ["test/**","integration_test/**",'
@@ -644,6 +651,45 @@ void main() {
             'external/owasp-mobile-2024/m10',
             '7.0',
           ],
+          'weak_random_for_secret': [
+            'security',
+            'external/cwe/cwe-338',
+            'external/owasp-mobile-2024/m10',
+            '5.9',
+          ],
+          'weak_hash_for_secret': [
+            'security',
+            'external/cwe/cwe-328',
+            'external/cwe/cwe-916',
+            'external/owasp-mobile-2024/m10',
+            '5.3',
+          ],
+          'secret_in_log': [
+            'security',
+            'external/cwe/cwe-532',
+            'external/owasp-mobile-2024/m9',
+            '4.3',
+          ],
+          'javascript_channel_open_to_any_page': [
+            'security',
+            'external/cwe/cwe-749',
+            'external/owasp-mobile-2024/m8',
+            '6.1',
+          ],
+          'link_parameter_opened_unchecked': [
+            'security',
+            'external/cwe/cwe-601',
+            'external/cwe/cwe-939',
+            'external/owasp-mobile-2024/m4',
+            '6.1',
+          ],
+          'secret_in_plain_preferences': [
+            'security',
+            'external/cwe/cwe-312',
+            'external/cwe/cwe-922',
+            'external/owasp-mobile-2024/m9',
+            '5.5',
+          ],
         },
       );
       final results = [
@@ -706,7 +752,7 @@ void main() {
         measured.out,
         allOf(
           startsWith(
-            'assay metrics * recommended (development variant) * 30 files\n',
+            'assay metrics * recommended (development variant) * 31 files\n',
           ),
           contains('  ! 16  lib/limits.dart:30:6  isEarly\n'),
           contains('  ! 64  lib/long_function.dart:2:8  song\n'),
@@ -728,8 +774,8 @@ void main() {
       );
     });
 
-    test('`fix --dry-run` prints the edits of the 37 fixes and writes '
-        'nothing; `fix` repairs the one violation of each of the 37 '
+    test('`fix --dry-run` prints the edits of the 38 fixes and writes '
+        'nothing; `fix` repairs the one violation of each of the 38 '
         'rules that have a fix there, and both hosts then report every other '
         'violation and nothing that does not compile; a violation that both '
         'hosts leave to the SDK has no fix of assay applied', () async {
@@ -757,6 +803,7 @@ void main() {
           'lib/needless.dart',
           'lib/patterns.dart',
           'lib/search.dart',
+          'lib/security.dart',
           'lib/style.dart',
           'lib/types.dart',
           'lib/widgets.dart',
@@ -811,6 +858,7 @@ void main() {
           contains('  + 10:7  overwritten_before_read: '),
           contains('  + 1:8  doubled_slash_in_uri: '),
           contains('  + 18:7  duplicate_test_assertion: '),
+          contains('  + 28:32  weak_random_for_secret: '),
         ),
       );
       expect(
@@ -939,6 +987,12 @@ void main() {
         allOf(
           contains('    if (!mounted) return;\n    setState(() {'),
           contains('    _query.dispose();\n    super.dispose();'),
+        ),
+      );
+      expect(
+        project.read('lib/security.dart'),
+        contains(
+          r"String newSessionToken() => '${Random.secure().nextDouble()}';",
         ),
       );
       final remaining = [

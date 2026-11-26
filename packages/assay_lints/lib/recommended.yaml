@@ -108,6 +108,9 @@ plugins:
       pattern_only_tests_null: true
       wildcard_type_matches_everything: true
       duplicate_local_value: true
+      weak_random_for_secret: true
+      weak_hash_for_secret: true
+      secret_in_log: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true
@@ -126,6 +129,9 @@ plugins:
       media_query_of_for_one_property: true
       opacity_around_image: true
       stateful_widget_without_state: true
+      javascript_channel_open_to_any_page: true
+      link_parameter_opened_unchecked: true
+      secret_in_plain_preferences: true
 
 analyzer:
   errors:

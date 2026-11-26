@@ -423,6 +423,25 @@ classes:
   deterministic_encryption: >-
     An encryption gives equal ciphertexts for equal texts: the mode ECB, or
     an initialization vector that is the same for every message.
+  weak_randomness: >-
+    A secret, such as a token, a password or a nonce, is made from a random
+    generator whose values can be told in advance, so whoever sees a few of
+    them can tell the secret.
+  weak_hash: >-
+    A password, a token or a signature is protected by a hash that is broken
+    for security use, such as MD5 or SHA-1.
+  exposed_webview_bridge: >-
+    A channel of a WebView into the app's code can be called by any page
+    the WebView is led to, and not only by the app's own pages.
+  unchecked_link_target: >-
+    An address from a link that opened the app is loaded or opened without
+    a check of where it leads, so whoever sends the link chooses the page.
+  cleartext_secret_storage: >-
+    A password, a token or another credential is kept in plain text in the
+    app's files, where a backup or another app on a rooted device reads it.
+  secret_in_log: >-
+    A password, a token or another credential is written to the log, where
+    other apps, crash reports and support tools read it.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -567,3 +586,9 @@ rules:
   element_read_from_filter: [element_read_from_filter]
   lookup_through_outer_context: [lookup_above_built_widget]
   image_without_semantics: [image_without_semantics]
+  weak_random_for_secret: [weak_randomness]
+  weak_hash_for_secret: [weak_hash]
+  secret_in_log: [secret_in_log]
+  javascript_channel_open_to_any_page: [exposed_webview_bridge]
+  link_parameter_opened_unchecked: [unchecked_link_target]
+  secret_in_plain_preferences: [cleartext_secret_storage]

@@ -26,7 +26,7 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay fix * recommended (development variant) * 103 rules * 4 files
+assay fix * recommended (development variant) * 109 rules * 4 files
 
 lib/names.dart                           [3 to fix]
   + 3:3   no_commented_out_code: Delete the commented-out code
@@ -62,7 +62,7 @@ Dry run  Would fix 4 violations in 2 files. Nothing was written.
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay fix * recommended (development variant) * 103 rules * 4 files
+assay fix * recommended (development variant) * 109 rules * 4 files
 
 lib/names.dart                           [3 fixed]
   + 3:3   no_commented_out_code: Delete the commented-out code
@@ -125,7 +125,7 @@ int total(List<int> prices) {
 
       expect(again.exitCode, 0);
       expect(again.out, '''
-assay fix * recommended (development variant) * 103 rules * 4 files
+assay fix * recommended (development variant) * 109 rules * 4 files
 
 Done  Nothing was fixed.
 ''');
@@ -317,7 +317,7 @@ Dry run  Would fix 1 violation in 1 file. Nothing was written.
             'ambiguous_if_null_grouping, else_after_leaving_branch, '
             'inferable_type_arguments_written_out, '
             'named_positional_record_field, static_field_without_shorthand, '
-            'constructor_could_be_const, '
+            'constructor_could_be_const, weak_random_for_secret, '
             'setstate_after_await, dispose_owned_resources, '
             'lifecycle_super_call_order, gesture_detector_without_handler, '
             'media_query_of_for_one_property, gap_boxes_instead_of_spacing.\n',

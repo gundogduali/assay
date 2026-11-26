@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 140 rules of assay, each with its tier, the kind of '
+    test('lists the 146 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -654,6 +654,19 @@ void main() {
             Preset.strict,
           ),
           (
+            'weak_random_for_secret',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'weak_hash_for_secret',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          ('secret_in_log', Tier.advisory, RuleScope.dart, Preset.recommended),
+          (
             'setstate_after_await',
             Tier.blocking,
             RuleScope.flutter,
@@ -791,20 +804,38 @@ void main() {
             RuleScope.flutter,
             Preset.strict,
           ),
+          (
+            'javascript_channel_open_to_any_page',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'link_parameter_opened_unchecked',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
+          (
+            'secret_in_plain_preferences',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
         ],
       );
     });
 
-    test('holds 117 rules for any Dart code and 23 for code that uses '
-        'Flutter, 35 of them blocking and 105 advisory', () {
+    test('holds 120 rules for any Dart code and 26 for code that uses '
+        'Flutter, 35 of them blocking and 111 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(140));
-      expect(count((rule) => rule.scope == RuleScope.dart), 117);
-      expect(count((rule) => rule.scope == RuleScope.flutter), 23);
+      expect(ruleRegistry.rules, hasLength(146));
+      expect(count((rule) => rule.scope == RuleScope.dart), 120);
+      expect(count((rule) => rule.scope == RuleScope.flutter), 26);
       expect(count((rule) => rule.tier == Tier.blocking), 35);
-      expect(count((rule) => rule.tier == Tier.advisory), 105);
+      expect(count((rule) => rule.tier == Tier.advisory), 111);
     });
 
     test('gives a limit rule no limit of its own: each of the six has the '
@@ -893,10 +924,13 @@ void main() {
       );
     });
 
-    test('has four rules of security, each with its security class: the '
+    test('has ten rules of security, each with its security class: the '
         'definite flaws of a switched-off check of certificates, a request '
         'in clear text, a credential written into the source and an '
-        'encryption that gives equal ciphertexts', () {
+        'encryption that gives equal ciphertexts, and the findings to review '
+        'of a predictable random value, a broken hash, a secret in a log, a '
+        'bridge of a WebView open to any page, a link opened unchecked and '
+        'a secret kept in plain text', () {
       expect(
         {for (final rule in ruleRegistry.rules) rule.name: ?rule.security},
         {
@@ -915,6 +949,32 @@ void main() {
             [327, 1204],
             MobileRisk.m10,
             7,
+          ),
+          'weak_random_for_secret': const SecurityClass(
+            [338],
+            MobileRisk.m10,
+            5.9,
+          ),
+          'weak_hash_for_secret': const SecurityClass(
+            [328, 916],
+            MobileRisk.m10,
+            5.3,
+          ),
+          'secret_in_log': const SecurityClass([532], MobileRisk.m9, 4.3),
+          'javascript_channel_open_to_any_page': const SecurityClass(
+            [749],
+            MobileRisk.m8,
+            6.1,
+          ),
+          'link_parameter_opened_unchecked': const SecurityClass(
+            [601, 939],
+            MobileRisk.m4,
+            6.1,
+          ),
+          'secret_in_plain_preferences': const SecurityClass(
+            [312, 922],
+            MobileRisk.m9,
+            5.5,
           ),
         },
       );

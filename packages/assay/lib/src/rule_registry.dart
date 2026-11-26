@@ -64,10 +64,12 @@ import 'package:assay/src/rules/impossible_type_test_rule.dart';
 import 'package:assay/src/rules/incomplete_enum_map_lookup.dart';
 import 'package:assay/src/rules/inferable_type_arguments_written_out.dart';
 import 'package:assay/src/rules/inline_pragma_without_body.dart';
+import 'package:assay/src/rules/javascript_channel_open_to_any_page.dart';
 import 'package:assay/src/rules/json_cast_to_typed_collection.dart';
 import 'package:assay/src/rules/keyword_on_wildcard.dart';
 import 'package:assay/src/rules/late_field_never_assigned.dart';
 import 'package:assay/src/rules/lifecycle_super_call_order.dart';
+import 'package:assay/src/rules/link_parameter_opened_unchecked.dart';
 import 'package:assay/src/rules/listener_never_removed.dart';
 import 'package:assay/src/rules/local_declared_outside_its_block.dart';
 import 'package:assay/src/rules/local_variable_only_copied.dart';
@@ -110,6 +112,8 @@ import 'package:assay/src/rules/recursive_to_string.dart';
 import 'package:assay/src/rules/render_object_setter_without_equality_check.dart';
 import 'package:assay/src/rules/return_at_function_end.dart';
 import 'package:assay/src/rules/return_unawaited_in_try.dart';
+import 'package:assay/src/rules/secret_in_log.dart';
+import 'package:assay/src/rules/secret_in_plain_preferences.dart';
 import 'package:assay/src/rules/setstate_after_await.dart';
 import 'package:assay/src/rules/several_public_widgets_in_file.dart';
 import 'package:assay/src/rules/shorthand_inside_shorthand.dart';
@@ -135,6 +139,8 @@ import 'package:assay/src/rules/uneven_digit_groups.dart';
 import 'package:assay/src/rules/unreachable_extension_member.dart';
 import 'package:assay/src/rules/unused_type_parameter.dart';
 import 'package:assay/src/rules/update_render_object_misses_property.dart';
+import 'package:assay/src/rules/weak_hash_for_secret.dart';
+import 'package:assay/src/rules/weak_random_for_secret.dart';
 import 'package:assay/src/rules/where_tested_for_emptiness.dart';
 import 'package:assay/src/rules/widget_access_in_state_constructor.dart';
 import 'package:assay/src/rules/widget_builds_itself.dart';
@@ -270,6 +276,9 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   PrivateExceptionThrown(),
   DuplicateEnumConstant(),
   ElementReadFromFilter(),
+  WeakRandomForSecret(),
+  WeakHashForSecret(),
+  SecretInLog(),
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),
@@ -293,6 +302,9 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   SeveralPublicWidgetsInFile(),
   GapBoxesInsteadOfSpacing(),
   ImageWithoutSemantics(),
+  JavascriptChannelOpenToAnyPage(),
+  LinkParameterOpenedUnchecked(),
+  SecretInPlainPreferences(),
 ]);
 
 /// A list of rules in which a rule is found by its name.

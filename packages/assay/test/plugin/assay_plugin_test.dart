@@ -50,8 +50,9 @@ void main() {
         'ambiguous_if_null_grouping, else_after_leaving_branch, '
         'inferable_type_arguments_written_out, '
         'named_positional_record_field, static_field_without_shorthand, '
-        'constructor_could_be_const, setstate_after_await, '
-        'dispose_owned_resources, lifecycle_super_call_order, '
+        'constructor_could_be_const, weak_random_for_secret, '
+        'setstate_after_await, dispose_owned_resources, '
+        'lifecycle_super_call_order, '
         'gesture_detector_without_handler, '
         'media_query_of_for_one_property and gap_boxes_instead_of_spacing, '
         'in the order of the registry, and '
@@ -102,6 +103,7 @@ void main() {
         'named_positional_record_field',
         'static_field_without_shorthand',
         'constructor_could_be_const',
+        'weak_random_for_secret',
         'setstate_after_await',
         'dispose_owned_resources',
         'lifecycle_super_call_order',

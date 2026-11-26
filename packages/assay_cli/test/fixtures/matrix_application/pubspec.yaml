@@ -5,28 +5,38 @@ description: >-
   has one violation of each rule of assay, three of them rules that have a
   fix, a result of each cross-file check (of duplicated_code one in each of
   two cards that copy one another) and one of each asset check, and it
-  localizes with easy_localization, sends a request with http and encrypts
-  with encrypt. It reaches assay as a user's project does: assay_lints is
-  its one development dependency, and it names neither the rules and the
-  plugin nor the command-line program. The test framework its tests use is a
-  dependency, so that it stays so. Its test file is named so that the test
-  runner of assay does not take it for one of assay's own tests.
+  localizes with easy_localization, sends a request with http, encrypts
+  with encrypt, hashes with crypto, routes with go_router, keeps preferences
+  with shared_preferences and shows pages with webview_flutter. It reaches
+  assay as a user's project does: assay_lints is its one development
+  dependency, and it names neither the rules and the plugin nor the
+  command-line program. The test framework its tests use is a dependency, so
+  that it stays so. Its test file is named so that the test runner of assay
+  does not take it for one of assay's own tests.
 publish_to: none
 
 environment:
   sdk: ^3.11.0
 
 dependencies:
+  crypto:
+    path: ../stand_in_packages/crypto
   easy_localization:
     path: ../stand_in_packages/easy_localization
   encrypt:
     path: ../stand_in_packages/encrypt
   flutter:
     path: ../stand_in_packages/flutter
+  go_router:
+    path: ../stand_in_packages/go_router
   http:
     path: ../stand_in_packages/http
+  shared_preferences:
+    path: ../stand_in_packages/shared_preferences
   test_api:
     path: ../stand_in_packages/test_api
+  webview_flutter:
+    path: ../stand_in_packages/webview_flutter
 
 dev_dependencies:
   assay_lints:

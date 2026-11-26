@@ -139,6 +139,12 @@ classes:
   cleartext_transport: A request goes to the internet in clear text.
   hard_coded_secret: A credential is written into the source.
   deterministic_encryption: Equal texts give equal ciphertexts.
+  weak_randomness: A secret is made from a predictable random generator.
+  weak_hash: A credential is protected by a broken hash.
+  exposed_webview_bridge: Any page can call a channel of a WebView.
+  unchecked_link_target: A link from outside is opened unchecked.
+  cleartext_secret_storage: A credential is kept in plain text.
+  secret_in_log: A credential is written to the log.
 rules:
   avoid_dynamic: [untyped_value]
   avoid_non_null_assertion: [forced_non_null]
@@ -280,3 +286,9 @@ rules:
   element_read_from_filter: [element_read_from_filter]
   lookup_through_outer_context: [lookup_above_built_widget]
   image_without_semantics: [image_without_semantics]
+  weak_random_for_secret: [weak_randomness]
+  weak_hash_for_secret: [weak_hash]
+  secret_in_log: [secret_in_log]
+  javascript_channel_open_to_any_page: [exposed_webview_bridge]
+  link_parameter_opened_unchecked: [unchecked_link_target]
+  secret_in_plain_preferences: [cleartext_secret_storage]
