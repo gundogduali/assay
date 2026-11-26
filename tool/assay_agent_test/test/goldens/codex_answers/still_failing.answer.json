@@ -1,0 +1,1 @@
+{"systemMessage":"assay gate: STILL FAILING - 1 blocking, 0 advisory, 1 changed file\nThe agent stopped without changing anything since it was last told what fails, and was not held again.\nFull report: .dart_tool/assay_agent/reports/gate-changed-s-abc123.txt"}
