@@ -182,6 +182,30 @@ final alsoLenient = NavigationDelegate(
       },
     );
 
+    test('a callback that accepts every certificate of a connection to a '
+        'local address too: the host of a connection is no reason to accept '
+        'any certificate', () async {
+      await expectReported(
+        '''
+import 'dart:io';
+
+Future<void> connect() async {
+  await SecureSocket.connect('192.168.1.5', 443, onBadCertificate: (_) => true);
+  final client = HttpClient()
+    ..badCertificateCallback = (cert, host, port) => true;
+  await client.getUrl(Uri.parse('https://10.0.2.2:8443/'));
+}
+''',
+        [
+          ('(_) => true', 'onBadCertificate: (_) => true'),
+          (
+            '(cert, host, port) => true',
+            'badCertificateCallback = (cert, host, port) => true',
+          ),
+        ],
+      );
+    });
+
     test('a callback in a profile build, which runs on devices', () async {
       const source = '''
 import 'dart:io';
@@ -201,11 +225,11 @@ void trust(HttpClient client) {
   });
 
   group('certificate_check_switched_off is silent', () {
-    test(
-      'where the callback reads its certificate, its host or its port, as '
-      'pinning and a proxy on a known host do, or may return false',
-      () async {
-        await expectReported('''
+    test('where the callback reads its certificate, its host or its port, as '
+        'pinning and a proxy on a known host do, or may return false, also '
+        'where it accepts only after testing the host against a local '
+        'address or a pinned host', () async {
+      await expectReported('''
 import 'dart:io';
 
 const _pinned = 'PEM';
@@ -217,11 +241,18 @@ void trust(HttpClient client) {
     if (port == 8888) return true;
     return false;
   };
+  client.badCertificateCallback = (cert, host, port) {
+    if (host == '192.168.1.5') return true;
+    return false;
+  };
+  client.badCertificateCallback = (cert, host, port) =>
+      host == '10.0.2.2' ? true : false;
+  client.badCertificateCallback = (cert, host, port) =>
+      host == 'pinned.shop.dev' && cert.sha1.isNotEmpty;
   client.badCertificateCallback = null;
 }
 ''', []);
-      },
-    );
+    });
 
     test("for dio's validateCertificate, a check after the check of TLS, "
         'and for a function of another file', () async {
