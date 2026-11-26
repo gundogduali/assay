@@ -150,6 +150,19 @@ Asset checks  [3 on * 0 off]
       variants: ["2.0x","3.0x"]  (default)
       image_extensions: ["png","jpg","jpeg","gif","webp","bmp","wbmp"]  (default)
 
+Project-file checks  [5 on * 0 off]
+  + secret_in_shipped_file
+      exclude: []  (default)
+  + cleartext_traffic_allowed
+      exclude: []  (default)
+      allowed_hosts: []  (default)
+  + debuggable_app
+      exclude: []  (default)
+  + app_backup_allowed
+      exclude: []  (default)
+  + exported_component_without_permission
+      exclude: []  (default)
+
 Gate conditions  [0 conditions]
   coverage
       min_on_new_lines: no threshold  (default)
@@ -301,6 +314,62 @@ assay:
           '      image_extensions: ["png","jpg","jpeg","gif","webp","bmp",'
           '"wbmp"]  (default)\n'
           '  - missing_asset_variants  off in analysis_options.yaml\n',
+        ),
+      );
+    });
+
+    test('names the project-file checks where the project changed one of '
+        'them, after the asset checks: each that is on with its keys that are '
+        'not at their default, each that is off with the file that switches '
+        'it off, and with --verbose every key with the file it came '
+        'from', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': '''
+include: package:assay_lints/core.yaml
+assay:
+  project_files:
+    secret_in_shipped_file:
+      exclude: ["assets/fixtures/**"]
+    cleartext_traffic_allowed:
+      allowed_hosts: [printer.lan]
+    debuggable_app: false
+''',
+      });
+
+      final summary = await _config(project);
+      final verbose = await _config(project, ['--verbose']);
+
+      expect(summary.exitCode, 0);
+      expect(
+        summary.out,
+        contains(
+          '\n\nProject-file checks  [4 on * 1 off]\n'
+          '  + secret_in_shipped_file\n'
+          '      exclude: ["assets/fixtures/**"]\n'
+          '  + cleartext_traffic_allowed\n'
+          '      allowed_hosts: ["printer.lan"]\n'
+          '  - debuggable_app  off in analysis_options.yaml\n'
+          '  + app_backup_allowed\n'
+          '  + exported_component_without_permission\n'
+          '\nExcluded paths  ',
+        ),
+      );
+      expect(summary.out, isNot(contains('Asset checks')));
+      expect(
+        verbose.out,
+        contains(
+          '\n\nProject-file checks  [4 on * 1 off]\n'
+          '  + secret_in_shipped_file\n'
+          '      exclude: ["assets/fixtures/**"]  (analysis_options.yaml)\n'
+          '  + cleartext_traffic_allowed\n'
+          '      exclude: []  (default)\n'
+          '      allowed_hosts: ["printer.lan"]  (analysis_options.yaml)\n'
+          '  - debuggable_app  off in analysis_options.yaml\n'
+          '  + app_backup_allowed\n'
+          '      exclude: []  (default)\n'
+          '  + exported_component_without_permission\n'
+          '      exclude: []  (default)\n'
+          '\nGate conditions  ',
         ),
       );
     });
@@ -962,7 +1031,7 @@ plugins:
 Configuration errors  [2]
   x analysis_options.yaml: assay.excluded
     The `assay:` key has no key `excluded`. Its keys are `exclude`, `rules`,
-    `cross_file`, `assets` and `gate`.
+    `cross_file`, `assets`, `project_files` and `gate`.
   x analysis_options.yaml: assay.rules.avoid_non_null_assertion.max
     The rule `avoid_non_null_assertion` has no rule parameter named `max`.
 '''),

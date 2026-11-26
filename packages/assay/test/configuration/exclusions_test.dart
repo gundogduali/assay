@@ -239,6 +239,46 @@ assay:
       );
     });
 
+    test("hold a project-file check's own `exclude` for that check only, "
+        'apart from the asset check of the same path', () {
+      final exclusions = exclusionsOf('''
+$adoptsPreset
+assay:
+  project_files:
+    secret_in_shipped_file: {exclude: ["assets/fixtures/**"]}
+''');
+
+      expect(
+        exclusions.excludesFileForProjectFileCheck(
+          ProjectFileCheck.secretInShippedFile,
+          '/project/assets/fixtures/.env',
+        ),
+        isTrue,
+      );
+      expect(
+        exclusions.excludesFileForProjectFileCheck(
+          ProjectFileCheck.secretInShippedFile,
+          '/project/assets/config.json',
+        ),
+        isFalse,
+      );
+      expect(
+        exclusions.excludesFileForProjectFileCheck(
+          ProjectFileCheck.debuggableApp,
+          '/project/assets/fixtures/.env',
+        ),
+        isFalse,
+      );
+      expect(
+        exclusions.excludesFileForAssetCheck(
+          AssetCheck.unusedAssets,
+          '/project/assets/fixtures/.env',
+        ),
+        isFalse,
+      );
+      expect(exclusions.excludesFile('/project/assets/fixtures/.env'), isFalse);
+    });
+
     test('take a path glob that ends in a slash as the directory it '
         'names, under `analyzer.exclude`, under `assay.exclude` and for a '
         'rule alike', () {

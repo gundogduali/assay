@@ -210,7 +210,7 @@ void main() {
       expect(
         run.out,
         contains(
-          '  assets       Runs the asset checks on the assets the package '
+          '  assets          Runs the asset checks on the assets the package '
           'declares.',
         ),
       );

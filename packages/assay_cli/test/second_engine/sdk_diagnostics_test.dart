@@ -60,6 +60,7 @@ Configuration _withRulesOn(List<Rule> rules, Project project) {
     ],
     crossFileChecks: const [],
     assetChecks: const [],
+    projectFileChecks: const [],
     errors: const [],
     sdkLints: read.sdkLints,
     analyzerErrors: read.analyzerErrors,

@@ -5,6 +5,7 @@ import 'package:assay_cli/src/result/checks_run.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
+import 'package:assay_cli/src/result/project_file_report.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
 import 'package:assay_cli/src/result/result_file.dart';
@@ -31,6 +32,7 @@ final class AssayResult {
     this.metrics,
     this.crossFile,
     this.assets,
+    this.projectFiles,
   }) : files = List.unmodifiable(files),
        compileErrors = List.unmodifiable(compileErrors),
        violations = List.unmodifiable(violations),
@@ -47,6 +49,7 @@ final class AssayResult {
     MetricReport? metrics,
     CrossFileReport? crossFile,
     AssetReport? assets,
+    ProjectFileReport? projectFiles,
   }) : this(
          command: command,
          scope: scope,
@@ -59,6 +62,7 @@ final class AssayResult {
          metrics: metrics,
          crossFile: crossFile,
          assets: assets,
+         projectFiles: projectFiles,
        );
 
   /// The name of the command that judged, such as `check`.
@@ -116,9 +120,16 @@ final class AssayResult {
   /// configuration error fails them.
   final AssetReport? assets;
 
+  /// What the run of the project-file checks says of itself: the checks it
+  /// ran, how many files they read and how long it took; `null` for any
+  /// result but the one of `project-files`. The project-file checks are
+  /// advisory: nothing but a configuration error fails them.
+  final ProjectFileReport? projectFiles;
+
   /// What the run of whole-project checks says of itself, for the result
-  /// of `cross-file` or of `assets`; `null` for any other.
-  ChecksRun? get checksRun => crossFile ?? assets;
+  /// of `cross-file`, of `assets` or of `project-files`; `null` for any
+  /// other.
+  ChecksRun? get checksRun => crossFile ?? assets ?? projectFiles;
 
   /// The fingerprints of the violations of the result that the baseline
   /// holds: the `known` ones. The gate says which they are itself.
@@ -185,6 +196,7 @@ final class AssayResult {
     metrics: metrics,
     crossFile: crossFile,
     assets: assets,
+    projectFiles: projectFiles,
   );
 
   /// This result with [gate] as what only the gate knows of it.
@@ -202,6 +214,7 @@ final class AssayResult {
     metrics: metrics,
     crossFile: crossFile,
     assets: assets,
+    projectFiles: projectFiles,
   );
 
   /// How many files were judged.
@@ -223,7 +236,7 @@ final class AssayResult {
   /// that does not compile fails it. The metric report judges nothing, and
   /// a file it could not measure does not fail it either; nor does a file
   /// that does not compile fail the cross-file checks, which are advisory,
-  /// and the asset checks judge nothing.
+  /// as the project-file checks are, and the asset checks judge nothing.
   List<FailureReason> get failedBecause {
     if (gate case final gate?) return gate.failedBecause;
     final judges = metrics == null && checksRun == null;

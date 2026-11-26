@@ -90,6 +90,17 @@ final class Reported {
        fixAvailable = false,
        security = null;
 
+  /// What a result of the project-file check `debuggable_app` reports,
+  /// with the parts given in place of its own.
+  const Reported.projectFile({
+    this.rule = 'debuggable_app',
+    this.message = 'The release build of the app can be debugged.',
+    this.howToFix = 'Take android:debuggable out of the manifest.',
+    this.security = const SecurityClass([489], MobileRisk.m8, 6.5),
+  }) : tier = Tier.advisory,
+       source = ViolationSource.projectFile,
+       fixAvailable = false;
+
   /// The name of the rule.
   final String rule;
 

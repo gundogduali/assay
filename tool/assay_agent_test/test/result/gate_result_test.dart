@@ -210,6 +210,24 @@ void main() {
       expect(GateResult.of(violationMore).violations, hasLength(4));
     });
 
+    test('reads a summary that counts the results of the project-file '
+        'checks, which every result of the program now holds, and refuses a '
+        'violation of their source, which the gate does not write yet', () {
+      final decoded = _decoded('blocking_violations');
+      final counted = _with(decoded, ['summary', 'projectFile'], 0);
+
+      expect(GateResult.of(counted).summary.blocking, 4);
+      expect(
+        () => GateResult.of(
+          _with(counted, ['violations', 0, 'source'], 'project_file'),
+        ),
+        _refusedWith(
+          '`violations[0].source` is `project_file`, which is none of '
+          '`assay`, `sdk`, `cross_file`, `assets`.',
+        ),
+      );
+    });
+
     test('takes a change that is not named, and a file whose content is not '
         'known', () {
       final unnamed = _with(_decoded('blocking_violations'), ['change'], null);

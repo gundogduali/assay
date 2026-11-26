@@ -2,12 +2,13 @@ import 'package:assay/src/configuration/asset_check.dart';
 import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/configuration/cross_file_check.dart';
 import 'package:assay/src/configuration/path_globs.dart';
+import 'package:assay/src/configuration/project_file_check.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:path/path.dart' as p;
 
 /// The excluded paths of a configuration: where no rule judges, where a
-/// single rule is silent, and where a single cross-file check or asset
-/// check places no result.
+/// single rule is silent, and where a single cross-file check, asset check
+/// or project-file check places no result.
 ///
 /// Both hosts ask it, so that a file is excluded in one exactly when it is
 /// excluded in the other.
@@ -72,9 +73,9 @@ final class Exclusions {
     _addOwnExcludes(configuration, setBy);
   }
 
-  /// Adds the `exclude` of each rule, cross-file check and asset check of
-  /// [configuration], each read as [setBy] reads the path globs that a file
-  /// sets.
+  /// Adds the `exclude` of each rule, cross-file check, asset check and
+  /// project-file check of [configuration], each read as [setBy] reads the
+  /// path globs that a file sets.
   void _addOwnExcludes(
     Configuration configuration,
     _AssayGlobs? Function(Uri? file, List<String> patterns) setBy,
@@ -95,6 +96,12 @@ final class Exclusions {
       final exclude = configured.exclude;
       final globs = setBy(exclude.file, exclude.value);
       if (globs != null) _perAssetCheck[configured.check] = globs;
+    }
+    for (final configured in configuration.projectFileChecks) {
+      final exclude = configured.exclude;
+      if (setBy(exclude.file, exclude.value) case final globs?) {
+        _perProjectFileCheck[configured.check] = globs;
+      }
     }
   }
 
@@ -117,6 +124,9 @@ final class Exclusions {
 
   /// The path globs of each asset check's own `exclude`.
   final Map<AssetCheck, _AssayGlobs> _perAssetCheck = {};
+
+  /// The path globs of each project-file check's own `exclude`.
+  final Map<ProjectFileCheck, _AssayGlobs> _perProjectFileCheck = {};
 
   /// The roots of the packages between a directory that path globs are
   /// read from and each directory that was asked about, the nearest first:
@@ -145,6 +155,12 @@ final class Exclusions {
   /// are read as those of a rule's `exclude` are.
   bool excludesFileForAssetCheck(AssetCheck check, String path) =>
       _covers(_perAssetCheck[check], path);
+
+  /// Whether the project-file check [check] places no result in the file
+  /// at the absolute [path]: the check's own `exclude` covers it. Its path
+  /// globs are read as those of a rule's `exclude` are.
+  bool excludesFileForProjectFileCheck(ProjectFileCheck check, String path) =>
+      _covers(_perProjectFileCheck[check], path);
 
   /// Whether [globs], path globs of assay, cover the file at the absolute
   /// [path]: read from one of the directories they are read from, or from

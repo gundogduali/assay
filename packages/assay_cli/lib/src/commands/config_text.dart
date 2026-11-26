@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/commands/config_checks.dart';
 import 'package:assay_cli/src/commands/version_agreement.dart';
 import 'package:assay_cli/src/project/project.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
@@ -49,8 +50,8 @@ final class PrintedConfiguration {
       _style.bold(command),
       _head(),
       _rulesBlock(),
-      ?_crossFileChecksBlock(),
-      ?_assetChecksBlock(),
+      for (final (title, checks) in checksOf(_configuration))
+        ?_checksBlock(title, checks),
       ?_gateConditionsBlock(),
       _excludedPaths(),
       _errors(),
@@ -149,28 +150,6 @@ final class PrintedConfiguration {
 
   static const _notInRuleMap = 'not in the rule map';
 
-  /// The block of the cross-file checks, as [_checksBlock] gives it.
-  String? _crossFileChecksBlock() => _checksBlock('Cross-file checks', [
-    for (final configured in _configuration.crossFileChecks)
-      (
-        name: configured.check.key,
-        enabled: configured.enabled,
-        values: configured.parameterValues,
-        schema: configured.check.parameterSchema,
-      ),
-  ]);
-
-  /// The block of the asset checks, as [_checksBlock] gives it.
-  String? _assetChecksBlock() => _checksBlock('Asset checks', [
-    for (final configured in _configuration.assetChecks)
-      (
-        name: configured.check.key,
-        enabled: configured.enabled,
-        values: configured.parameterValues,
-        schema: configured.check.parameterSchema,
-      ),
-  ]);
-
   /// The block of the gate conditions: how many there are, and under the
   /// measure they are on, coverage and duplication, their keys as
   /// [_parametersOf] gives them. In the summary a measure is there only
@@ -216,7 +195,7 @@ final class PrintedConfiguration {
   /// The block headed [title] of [checks], each with its keys, or `null`
   /// in the summary when the project left every key of every check at its
   /// default.
-  String? _checksBlock(String title, List<_ConfiguredCheck> checks) {
+  String? _checksBlock(String title, List<ConfiguredCheck> checks) {
     final lines = [
       for (final (:name, :enabled, :values, :schema) in checks)
         if (!enabled.value)
@@ -239,11 +218,11 @@ final class PrintedConfiguration {
     ].join('\n');
   }
 
-  /// The lines of the rule parameters [values] of a rule, a cross-file check
-  /// or an asset check that is on, or of the gate conditions on a measure,
-  /// whose schema is [schema]: every one with the file its
-  /// value came from when nothing is left out, and else those whose value
-  /// is not the default.
+  /// The lines of the rule parameters [values] of a rule or of a check of
+  /// the whole project that is on, or of the gate conditions on a measure,
+  /// whose schema is [schema]: every one with the file its value came from
+  /// when nothing is left out, and else those whose value is not the
+  /// default.
   List<String> _parametersOf(
     Map<String, ConfiguredValue<Object>> values,
     RuleParameterSchema? schema,
@@ -379,12 +358,3 @@ final class PrintedConfiguration {
   /// that a project holds, and is shown as such.
   String _nameOf(Uri address) => ConsoleStyle.shown(_project.nameOf(address));
 }
-
-/// A cross-file or an asset check as `config` prints it: its name, whether
-/// it is on, its keys in effect and their schema, where it has one.
-typedef _ConfiguredCheck = ({
-  String name,
-  ConfiguredValue<bool> enabled,
-  Map<String, ConfiguredValue<Object>> values,
-  RuleParameterSchema? schema,
-});

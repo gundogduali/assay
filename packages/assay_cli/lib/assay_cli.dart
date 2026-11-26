@@ -4,8 +4,9 @@
 /// decision, the mark of a project, the changed files from git or from a
 /// list, the new suppressions of a change, and the run that ties them
 /// together; the fixes that `fix` finds, applies and writes; the
-/// cross-file checks with the one pass over the project they share; and
-/// the asset checks with the asset inventory they share.
+/// cross-file checks with the one pass over the project they share; the
+/// asset checks with the asset inventory they share; and the project-file
+/// checks with the files they read.
 library;
 
 export 'src/assets/asset_analysis.dart';
@@ -69,6 +70,9 @@ export 'src/mark/project_mark.dart';
 export 'src/metrics/metric_collection.dart';
 export 'src/printable.dart';
 export 'src/project/project.dart';
+export 'src/project_files/project_file_analysis.dart';
+export 'src/project_files/project_file_checks.dart';
+export 'src/project_files/project_file_facts.dart';
 export 'src/reporters/console_reporter.dart';
 export 'src/reporters/console_style.dart';
 export 'src/reporters/github_reporter.dart';
@@ -86,6 +90,7 @@ export 'src/result/gate_details.dart';
 export 'src/result/gate_run_facts.dart';
 export 'src/result/metric_report.dart';
 export 'src/result/metric_values.dart';
+export 'src/result/project_file_report.dart';
 export 'src/result/result.dart';
 export 'src/result/result_baseline.dart';
 export 'src/result/result_configuration.dart';

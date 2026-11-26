@@ -7,6 +7,8 @@ import 'package:assay/src/configuration/cross_file_key.dart';
 import 'package:assay/src/configuration/gate_conditions.dart';
 import 'package:assay/src/configuration/gate_key.dart';
 import 'package:assay/src/configuration/plugin_entries.dart';
+import 'package:assay/src/configuration/project_file_check.dart';
+import 'package:assay/src/configuration/project_file_key.dart';
 import 'package:assay/src/configuration/read_errors.dart';
 import 'package:assay/src/configuration/written_values.dart';
 import 'package:assay/src/configuration/yaml_content.dart';
@@ -23,7 +25,7 @@ const StringListRuleParameter _excludeList = RuleParameterSchema.exclude;
 
 /// What the files of one read set under the top-level `assay:` key: the
 /// excluded paths, the rule parameters of each rule, the cross-file checks,
-/// the asset checks and the gate conditions.
+/// the asset checks, the project-file checks and the gate conditions.
 ///
 /// Each file is applied key by key over what the files before it set. An
 /// entry in error is reported and not applied.
@@ -32,6 +34,7 @@ final class AssayKey {
   /// the known rules, and what is wrong goes to [_errors].
   AssayKey(this._rules, this._errors)
     : _crossFile = CrossFileKey(_errors),
+      _projectFiles = ProjectFileKey(_errors),
       _gate = GateKey(_errors);
 
   final RuleRegistry _rules;
@@ -39,6 +42,9 @@ final class AssayKey {
 
   /// What the files set under `assay.cross_file`.
   final CrossFileKey _crossFile;
+
+  /// What the files set under `assay.project_files`.
+  final ProjectFileKey _projectFiles;
 
   /// What the files set under `assay.gate`.
   final GateKey _gate;
@@ -79,6 +85,11 @@ final class AssayKey {
       ),
   ]);
 
+  /// The configuration of every project-file check, in the order of the
+  /// checks.
+  List<ProjectFileCheckConfiguration> get projectFileChecks =>
+      _projectFiles.checks;
+
   /// The gate conditions as the files set them, and else at their default.
   GateConditionsConfiguration get gateConditions => _gate.conditions;
 
@@ -99,6 +110,8 @@ final class AssayKey {
           _crossFile.apply(file, value);
         case 'assets':
           _applyAssets(file, value);
+        case 'project_files':
+          _projectFiles.apply(file, value);
         case 'gate':
           _gate.apply(file, value);
         default:
@@ -107,7 +120,7 @@ final class AssayKey {
             file,
             'assay.$key',
             'The `assay:` key has no key `$key`. Its keys are `exclude`, '
-                '`rules`, `cross_file`, `assets` and `gate`.',
+                '`rules`, `cross_file`, `assets`, `project_files` and `gate`.',
           );
       }
     }

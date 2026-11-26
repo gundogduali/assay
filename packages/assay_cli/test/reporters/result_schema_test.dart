@@ -15,8 +15,10 @@ import '../support/violations.dart';
 
 /// The fields of result schema version 3: those of version 2, with the
 /// way in which a judgement fails by a condition of the gate among the
-/// values of `failedBecause`, the related places of a violation, and the
-/// code lines and the duplicated code of the metric report. Version 2 held
+/// values of `failedBecause`, the related places of a violation, the code
+/// lines and the duplicated code of the metric report, and the command
+/// `project-files` with the source of its results, their count and what
+/// its run says of itself. Version 2 held
 /// those of version 1, as the spec gave them, those added for a caller
 /// that composes what to say of a result of the gate by itself, and the
 /// line coverage and the new coverage-ignore comments. Each is given by its
@@ -35,7 +37,7 @@ const Map<String, String> _fieldsOfVersion3 = {
   'tool': 'object',
   'tool.name': '="assay"',
   'tool.version': 'string',
-  'command': 'check | gate | cross-file | metrics | assets',
+  'command': 'check | gate | cross-file | metrics | assets | project-files',
   'scope': 'project | changed | paths',
   'verdict': 'pass | fail',
   'failedBecause': 'array',
@@ -61,6 +63,7 @@ const Map<String, String> _fieldsOfVersion3 = {
   'summary.newCoverageIgnores': 'integer >= 0',
   'summary.inBaseline': 'integer >= 0',
   'summary.crossFile': 'integer >= 0',
+  'summary.projectFile': 'integer >= 0',
   'files': 'array',
   'files[].path': 'string',
   'files[].changed': 'boolean',
@@ -78,7 +81,7 @@ const Map<String, String> _fieldsOfVersion3 = {
   'compileErrors[].message': 'string',
   'violations': 'array',
   'violations[].rule': 'string',
-  'violations[].source': 'assay | sdk | cross_file | assets',
+  'violations[].source': 'assay | sdk | cross_file | assets | project_file',
   'violations[].tier': 'blocking | advisory',
   'violations[].file': 'string',
   'violations[].range': 'object',
@@ -122,6 +125,13 @@ const Map<String, String> _fieldsOfVersion3 = {
   'baseline.growth[].added': 'integer >= 0',
   'report': 'optional object',
   'report.path': 'string',
+  'projectFileChecks': 'optional object',
+  'projectFileChecks.checks': 'array',
+  'projectFileChecks.checks[].name': 'string',
+  'projectFileChecks.checks[].status': 'ran | off | failed',
+  'projectFileChecks.checks[].failure': 'optional string',
+  'projectFileChecks.filesRead': 'integer >= 0',
+  'projectFileChecks.milliseconds': 'integer >= 0',
   ..._gateFields,
   'metrics': 'optional object',
   'metrics.limits': 'array',
@@ -444,6 +454,7 @@ void main() {
       'a result of the metric report with duplicated code': metricReportResult(
         duplication: cartDuplication(),
       ),
+      'a result of project-files': projectFilesResult(),
       'a result of a project that passes': const ResultParts(
         preset: 'strict',
         files: [ResultFile(path: 'lib/a.dart', status: FileStatus.judged)],
@@ -467,6 +478,7 @@ void main() {
           coverage: cartCoverage(),
           duplication: cartDuplication(),
         ),
+        projectFilesResult(),
       ]) {
         expect(
           _placesIn(_written(result)).toSet().difference(described),
@@ -517,6 +529,25 @@ void main() {
       expect(owed, contains('metrics.files[].functions[].nestingDepth.limit'));
       expect(owed, contains('metrics.coverage.total.percent'));
       expect(owed, contains('metrics.duplication.files[].regions'));
+      expect(owed.difference(written), isEmpty);
+    });
+
+    test('holds every field of what the run of the project-file checks says '
+        'of itself in a result of project-files, a check that failed '
+        'among them', () {
+      final document = _written(projectFilesResult());
+      final run = jsonObject(document['projectFileChecks']);
+      final written = {
+        ..._placesIn(document),
+        for (final check in jsonObjects(run['checks']))
+          for (final name in check.keys) 'projectFileChecks.checks[].$name',
+      };
+      final owed = {
+        for (final field in _fieldsOfVersion3.keys)
+          if (field.startsWith('projectFileChecks')) field,
+      };
+
+      expect(owed, hasLength(7));
       expect(owed.difference(written), isEmpty);
     });
 

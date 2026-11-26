@@ -152,7 +152,7 @@ void main() {
       expect(
         run.out,
         contains(
-          '  cross-file   Runs the cross-file checks on the whole project.',
+          '  cross-file      Runs the cross-file checks on the whole project.',
         ),
       );
     });

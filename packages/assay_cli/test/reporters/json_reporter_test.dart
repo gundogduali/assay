@@ -45,7 +45,8 @@ void main() {
     "newSuppressions": 0,
     "newCoverageIgnores": 0,
     "inBaseline": 0,
-    "crossFile": 0
+    "crossFile": 0,
+    "projectFile": 0
   },
   "files": [
     {
@@ -217,6 +218,7 @@ void main() {
         'newCoverageIgnores': 0,
         'inBaseline': 0,
         'crossFile': 0,
+        'projectFile': 0,
       });
     });
 
@@ -293,6 +295,42 @@ void main() {
         'suppressions',
         'configurationChanges',
       ]);
+    });
+
+    test('writes for a result of project-files what its run says of itself, '
+        'after the fields every result has, and counts its results apart '
+        'from those of the cross-file checks', () {
+      final written = _decoded(projectFilesResult());
+
+      expect(written['command'], 'project-files');
+      expect(written.keys.last, 'projectFileChecks');
+      expect(written['projectFileChecks'], {
+        'checks': [
+          {'name': 'secret_in_shipped_file', 'status': 'ran'},
+          {
+            'name': 'cleartext_traffic_allowed',
+            'status': 'failed',
+            'failure':
+                'The check failed with `Bad state: broke`. That is a defect '
+                'of the check, not of the project.',
+          },
+          {'name': 'debuggable_app', 'status': 'ran'},
+          {'name': 'app_backup_allowed', 'status': 'off'},
+        ],
+        'filesRead': 4,
+        'milliseconds': 1250,
+      });
+      expect(_summaryOf(written)['crossFile'], 0);
+      expect(_summaryOf(written)['projectFile'], 3);
+      expect(_summaryOf(written)['advisory'], 3);
+      expect(
+        [
+          for (final violation in jsonObjects(written['violations']))
+            violation['source'],
+        ],
+        ['project_file', 'project_file', 'project_file'],
+      );
+      expect(written['verdict'], 'pass');
     });
 
     test('ends its text with a line break', () {

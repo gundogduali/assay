@@ -9,6 +9,7 @@ import 'package:assay_cli/src/result/asset_report.dart';
 import 'package:assay_cli/src/result/checks_run.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
+import 'package:assay_cli/src/result/project_file_report.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 import 'package:assay_cli/src/result/result_configuration.dart';
@@ -70,8 +71,8 @@ final class JsonReporter implements Reporter {
 
   /// The fields that only some results have: the baseline where one was
   /// consulted, what only the gate knows, the metrics of the metric report
-  /// and what the run of the cross-file checks or of the asset checks says
-  /// of itself.
+  /// and what the run of the cross-file checks, of the asset checks or of
+  /// the project-file checks says of itself.
   static Map<String, Object?> _ofSomeResults(AssayResult result) => {
     if (result.baseline case final baseline?) 'baseline': _baseline(baseline),
     if (result.gate case final gate?) ...gateFieldsOf(gate),
@@ -79,6 +80,8 @@ final class JsonReporter implements Reporter {
     if (result.crossFile case final report?)
       'crossFileChecks': _crossFile(report),
     if (result.assets case final report?) 'assetChecks': _assets(report),
+    if (result.projectFiles case final report?)
+      'projectFileChecks': _projectFiles(report),
   };
 
   /// What the run of the cross-file checks says of itself.
@@ -94,6 +97,13 @@ final class JsonReporter implements Reporter {
     'assetsDeclared': report.assetsDeclared,
     'filesRead': report.filesRead,
     'readingMilliseconds': report.passTook.inMilliseconds,
+    'milliseconds': report.took.inMilliseconds,
+  };
+
+  /// What the run of the project-file checks says of itself.
+  static Map<String, Object?> _projectFiles(ProjectFileReport report) => {
+    'checks': _checksOf(report),
+    'filesRead': report.filesRead,
     'milliseconds': report.took.inMilliseconds,
   };
 
@@ -148,10 +158,13 @@ final class JsonReporter implements Reporter {
     'newSuppressions': result.gate?.newSuppressions.length ?? 0,
     'newCoverageIgnores': result.gate?.newCoverageIgnores.length ?? 0,
     'inBaseline': result.inBaseline.length,
-    'crossFile': result.violations
-        .where((violation) => violation.source == ViolationSource.crossFile)
-        .length,
+    'crossFile': _countOf(result, ViolationSource.crossFile),
+    'projectFile': _countOf(result, ViolationSource.projectFile),
   };
+
+  /// How many violations of [result] come from [source].
+  static int _countOf(AssayResult result, ViolationSource source) =>
+      result.violations.where((violation) => violation.source == source).length;
 
   /// [file], one of [result], with why it is not judged: the codes of its
   /// compile errors, each of assay's own as it is and every other as

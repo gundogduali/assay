@@ -35,6 +35,9 @@ enum ConfigurationErrorKind {
   /// A name that none of the three asset checks has.
   unknownAssetCheck,
 
+  /// A name that none of the five project-file checks has.
+  unknownProjectFileCheck,
+
   /// A name that no rule parameter of the rule has.
   unknownRuleParameter,
 

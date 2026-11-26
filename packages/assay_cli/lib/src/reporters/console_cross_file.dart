@@ -1,12 +1,14 @@
+import 'package:assay_cli/src/reporters/console_project_files.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/result/asset_report.dart';
 import 'package:assay_cli/src/result/checks_run.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
+import 'package:assay_cli/src/result/result.dart';
 
-/// The parts of the console report that only the results of `cross-file`
-/// and `assets` have: the checks in place of the rules in the first line,
-/// the checks that failed and what they did not judge, and below the
-/// verdict what the run read and how long it took.
+/// The parts of the console report that only the results of `cross-file`,
+/// `assets` and `project-files` have: the checks in place of the rules in
+/// the first line, the checks that failed and what they did not judge, and
+/// below the verdict what the run read and how long it took.
 final class ConsoleCrossFile {
   /// Creates the parts, drawn in [style].
   const ConsoleCrossFile(this.style);
@@ -59,6 +61,16 @@ final class ConsoleCrossFile {
       ],
     ].join('\n');
   }
+
+  /// The lines below the verdict of [result]: what its run of
+  /// whole-project checks read and how long it took, as the kind of its
+  /// checks says it; none for a result of any other command.
+  List<String> belowTheVerdict(AssayResult result) => [
+    if (result.crossFile case final report?) took(report),
+    if (result.assets case final report?) tookForAssets(report),
+    if (result.projectFiles case final report?)
+      ConsoleProjectFiles(style).took(report),
+  ];
 
   /// The line below the verdict: how many files the pass read and how long
   /// the run took.

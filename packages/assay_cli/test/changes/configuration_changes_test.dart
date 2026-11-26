@@ -432,6 +432,45 @@ assay:
       ]);
     });
 
+    test('name a project-file check that was switched off, in either form, '
+        'each as one change, and a change of its `exclude` and of its own '
+        'keys, after the asset checks', () {
+      for (final entry in ['false', '{enabled: false}']) {
+        expect(
+          _changes(
+            before: _adoptsCore,
+            after:
+                '''
+$_adoptsCore
+assay:
+  project_files:
+    secret_in_shipped_file: $entry
+''',
+          ),
+          ['assay.project_files.secret_in_shipped_file.enabled: true -> false'],
+          reason: entry,
+        );
+      }
+      const tuned =
+          '''
+$_adoptsCore
+assay:
+  assets:
+    unused_assets: false
+  project_files:
+    debuggable_app: {exclude: ["android/app/src/release/**"]}
+    cleartext_traffic_allowed: {allowed_hosts: [printer.lan]}
+''';
+
+      expect(_changes(before: _adoptsCore, after: tuned), [
+        'assay.assets.unused_assets.enabled: true -> false',
+        'assay.project_files.cleartext_traffic_allowed.allowed_hosts: '
+            '[] -> [printer.lan]',
+        'assay.project_files.debuggable_app.exclude: [] -> '
+            '[android/app/src/release/**]',
+      ]);
+    });
+
     test('name a change of the limits and the image extensions of '
         'oversized_assets, each as an options file writes it', () {
       const tuned =

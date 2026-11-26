@@ -245,7 +245,7 @@ Function length                          [limit 40 * 1 over * 15 functions]
       expect(
         run.out,
         contains(
-          '  metrics      Prints the metric report of the project, or of the '
+          '  metrics         Prints the metric report of the project, or of the '
           'given paths.',
         ),
       );

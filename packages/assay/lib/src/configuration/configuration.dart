@@ -2,6 +2,7 @@ import 'package:assay/src/configuration/asset_check.dart';
 import 'package:assay/src/configuration/configuration_error.dart';
 import 'package:assay/src/configuration/cross_file_check.dart';
 import 'package:assay/src/configuration/gate_conditions.dart';
+import 'package:assay/src/configuration/project_file_check.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:meta/meta.dart';
@@ -187,6 +188,7 @@ final class Configuration {
     required this.rules,
     required this.crossFileChecks,
     required this.assetChecks,
+    required this.projectFileChecks,
     required this.errors,
     this.gateConditions = const GateConditionsConfiguration(),
     this.sdkLints = const {},
@@ -225,6 +227,10 @@ final class Configuration {
   /// The configuration of the three asset checks, in the order of the
   /// checks.
   final List<AssetCheckConfiguration> assetChecks;
+
+  /// The configuration of the five project-file checks, in the order of
+  /// the checks.
+  final List<ProjectFileCheckConfiguration> projectFileChecks;
 
   /// The gate conditions under `assay.gate`: none unless an options file
   /// writes one.
@@ -304,4 +310,8 @@ final class Configuration {
   /// The configuration of [check].
   AssetCheckConfiguration assetCheck(AssetCheck check) =>
       assetChecks.firstWhere((configured) => configured.check == check);
+
+  /// The configuration of [check].
+  ProjectFileCheckConfiguration projectFileCheck(ProjectFileCheck check) =>
+      projectFileChecks.firstWhere((configured) => configured.check == check);
 }

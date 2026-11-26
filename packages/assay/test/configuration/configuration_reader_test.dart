@@ -2362,6 +2362,236 @@ assay:
     });
   });
 
+  group('assay.project_files', () {
+    const preset = {'package:assay_lints/core.yaml': _core};
+
+    test('has the five project-file checks, each on and excluding nothing '
+        'unless a file says otherwise, and cleartext_traffic_allowed allowing '
+        'no host beside the local ones', () {
+      final configuration = _read(
+        'include: package:assay_lints/core.yaml',
+        files: preset,
+      );
+
+      expect(configuration.errors, isEmpty);
+      expect(
+        configuration.projectFileChecks.map(
+          (configured) => configured.check.key,
+        ),
+        [
+          'secret_in_shipped_file',
+          'cleartext_traffic_allowed',
+          'debuggable_app',
+          'app_backup_allowed',
+          'exported_component_without_permission',
+        ],
+      );
+      for (final configured in configuration.projectFileChecks) {
+        expect(configured.enabled.value, isTrue);
+        expect(configured.enabled.file, isNull);
+        expect(configured.exclude.value, isEmpty);
+        expect(configured.exclude.file, isNull);
+        expect(configured.parameterValues.keys, [
+          'enabled',
+          'exclude',
+          if (configured.check == ProjectFileCheck.cleartextTrafficAllowed)
+            'allowed_hosts',
+        ]);
+      }
+      final cleartext = configuration.projectFileCheck(
+        ProjectFileCheck.cleartextTrafficAllowed,
+      );
+      expect(
+        cleartext.parameters.valueOf(ProjectFileCheck.allowedHosts),
+        isEmpty,
+      );
+    });
+
+    test('gives a check that no options file sets its defaults', () {
+      for (final check in ProjectFileCheck.values) {
+        final configured = ProjectFileCheckConfiguration.byDefault(check);
+
+        expect(configured.check, check);
+        expect(configured.enabled.value, isTrue);
+        expect(configured.exclude.value, isEmpty);
+        expect(configured.parameterValues.keys, [
+          for (final parameter in check.parameterSchema.parameters)
+            parameter.name,
+        ]);
+        expect(
+          configured.parameterValues.values.every((value) => value.isDefault),
+          isTrue,
+        );
+      }
+    });
+
+    test('takes enabled, exclude, allowed_hosts and the short form false for '
+        'a check, merged key by key along the chain', () {
+      final configuration = _read(
+        '''
+include: package:assay_lints/core.yaml
+assay:
+  project_files:
+    secret_in_shipped_file: {exclude: ["assets/fixtures/**"]}
+    cleartext_traffic_allowed: {allowed_hosts: [printer.lan]}
+    debuggable_app: false
+''',
+        files: {
+          'package:assay_lints/core.yaml':
+              '''
+$_core
+assay:
+  project_files:
+    secret_in_shipped_file: {enabled: false}
+    app_backup_allowed: {enabled: false}
+''',
+        },
+      );
+
+      expect(configuration.errors, isEmpty);
+      final secrets = configuration.projectFileCheck(
+        ProjectFileCheck.secretInShippedFile,
+      );
+      expect(secrets.enabled.value, isFalse);
+      expect(secrets.enabled.file, Uri.parse('package:assay_lints/core.yaml'));
+      expect(secrets.exclude.value, ['assets/fixtures/**']);
+      expect(secrets.exclude.file, _root);
+      final cleartext = configuration.projectFileCheck(
+        ProjectFileCheck.cleartextTrafficAllowed,
+      );
+      expect(cleartext.enabled.value, isTrue);
+      expect(cleartext.parameters.valueOf(ProjectFileCheck.allowedHosts), [
+        'printer.lan',
+      ]);
+      expect(cleartext.parameterValues['allowed_hosts']?.file, _root);
+      expect(
+        [
+          for (final configured in configuration.projectFileChecks)
+            if (!configured.enabled.value) configured.check.key,
+        ],
+        ['secret_in_shipped_file', 'debuggable_app', 'app_backup_allowed'],
+      );
+      expect(
+        configuration
+            .projectFileCheck(ProjectFileCheck.debuggableApp)
+            .enabled
+            .file,
+        _root,
+      );
+    });
+
+    test('reports an unknown check, an unknown key and a value of the wrong '
+        'type, each with its key, and switches no check off for it', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  project_files:
+    debuggable: {enabled: false}
+    debuggable_app: {allowed_hosts: [printer.lan], enabled: off}
+    cleartext_traffic_allowed: {allowed_host: [printer.lan]}
+    app_backup_allowed: 3
+''', files: preset);
+
+      expect(
+        [
+          for (final error in configuration.errors)
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        [
+          'analysis_options.yaml assay.project_files.debuggable '
+              'unknownProjectFileCheck',
+          'analysis_options.yaml assay.project_files.debuggable_app.'
+              'allowed_hosts unknownKey',
+          'analysis_options.yaml assay.project_files.debuggable_app.enabled '
+              'wrongType',
+          'analysis_options.yaml assay.project_files.'
+              'cleartext_traffic_allowed.allowed_host unknownKey',
+          'analysis_options.yaml assay.project_files.app_backup_allowed '
+              'wrongType',
+        ],
+      );
+      expect(
+        configuration.errors[1].message,
+        'A project-file check has no key `allowed_hosts`. Its keys are '
+        '`enabled` and `exclude`.',
+      );
+      expect(
+        configuration.errors[3].message,
+        'The project-file check `cleartext_traffic_allowed` has no key '
+        '`allowed_host`. Its keys are `enabled`, `exclude` and '
+        '`allowed_hosts`.',
+      );
+      for (final configured in configuration.projectFileChecks) {
+        expect(configured.enabled.value, isTrue);
+      }
+    });
+
+    test('names the check that a misspelt name of a check is closest to, '
+        'and none for a name close to no check', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  project_files:
+    debugable_app: false
+    android_manifest: false
+''', files: preset);
+
+      expect(
+        [for (final error in configuration.errors) error.message],
+        [
+          'assay has no project-file check named `debugable_app`. Did you '
+              'mean `debuggable_app`?',
+          'assay has no project-file check named `android_manifest`. Its '
+              'checks are secret_in_shipped_file, cleartext_traffic_allowed, '
+              'debuggable_app, app_backup_allowed and '
+              'exported_component_without_permission.',
+        ],
+      );
+    });
+
+    test('is apart from assay.cross_file and assay.assets: a project-file '
+        'check named there is unknown, and switches nothing', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  cross_file:
+    debuggable_app: false
+  assets:
+    secret_in_shipped_file: false
+''', files: preset);
+
+      expect(
+        [for (final error in configuration.errors) error.kind],
+        [
+          ConfigurationErrorKind.unknownCrossFileCheck,
+          ConfigurationErrorKind.unknownAssetCheck,
+        ],
+      );
+      for (final configured in configuration.projectFileChecks) {
+        expect(configured.enabled.value, isTrue);
+      }
+    });
+
+    test('gives each check the security class of what it reports: its '
+        'weaknesses, its mobile risk and its severity', () {
+      expect(
+        {
+          for (final check in ProjectFileCheck.values)
+            check.key:
+                '${check.security.weaknesses} ${check.security.risk.name} '
+                '${check.security.severity}',
+        },
+        {
+          'secret_in_shipped_file': '[798, 540] m1 7.8',
+          'cleartext_traffic_allowed': '[319] m5 5.9',
+          'debuggable_app': '[489] m8 6.5',
+          'app_backup_allowed': '[530] m9 3.9',
+          'exported_component_without_permission': '[926] m8 5.3',
+        },
+      );
+    });
+  });
+
   group('assay.gate', () {
     const preset = {'package:assay_lints/core.yaml': _core};
 
@@ -2748,7 +2978,7 @@ assay:
       expect(
         error.message,
         'The `assay:` key has no key `gates`. Its keys are `exclude`, '
-        '`rules`, `cross_file`, `assets` and `gate`.',
+        '`rules`, `cross_file`, `assets`, `project_files` and `gate`.',
       );
     });
   });

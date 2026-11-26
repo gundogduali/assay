@@ -16,12 +16,22 @@ enum ViolationSource {
 
   /// An asset check, which reports and never judges: its results enter
   /// neither the gate nor the baseline.
-  assets('assets');
+  assets('assets'),
+
+  /// A project-file check: a check of a file that is no Dart source and
+  /// that the app ships or is built with.
+  projectFile('project_file');
 
   const ViolationSource(this.key);
 
   /// The name of the source in the result schema.
   final String key;
+
+  /// Whether a result of this source is of the whole project rather than
+  /// of a file that a change holds: a result of a cross-file check or of a
+  /// project-file check, which the baseline applies to on a change as
+  /// well.
+  bool get isWholeProject => this == crossFile || this == projectFile;
 }
 
 /// What the baseline says of a violation it applies to.
@@ -103,9 +113,10 @@ final class ResultViolation {
 
   /// The security class of the rule, for a violation of a rule of security:
   /// the weaknesses, the mobile risk and the severity it reports, which the
-  /// SARIF reporter writes into the descriptor of the rule. `null` for a
-  /// violation of every other rule, of an SDK lint, of a cross-file check
-  /// and of an asset check.
+  /// SARIF reporter writes into the descriptor of the rule; for a result
+  /// of a project-file check, each of which has one, the class of the
+  /// check. `null` for a violation of every other rule, of an SDK lint, of
+  /// a cross-file check and of an asset check.
   final SecurityClass? security;
 
   /// Whether the violation is of its file as a whole, a file that is not

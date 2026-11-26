@@ -119,14 +119,15 @@ option and the directory `packages/assay_cli` of the checkout.
 | `fix [paths…]` | Applies every available fix; `--dry-run` prints the edits. |
 | `cross-file [checks…]` | The checks across files (`unused_code`, `unused_files`, `unused_l10n`, `unnecessary_nullable`, `duplicated_code`): advisory, it exits with 0 whatever it finds. |
 | `assets [checks…]` | The checks of the declared assets: advisory, it exits with 0 whatever it finds. |
+| `project-files [checks…]` | The checks of security in the files an app ships or is built with, which are no Dart source: the pubspec and the declared assets, the Android manifest and the `Info.plist` (`secret_in_shipped_file`, `cleartext_traffic_allowed`, `debuggable_app`, `app_backup_allowed`, `exported_component_without_permission`): advisory, it exits with 0 whatever it finds. |
 | `version` | The version of the program; `--json` names it with the result schemas and the mark formats it writes. |
 
-`check`, `gate`, `metrics`, `cross-file` and `assets` take
-`--reporter <name>[:<file>]`, repeatable: `console` by default, and `json`,
-`sarif`, `gitlab`, `github`, `markdown`, or for `metrics` `json` and
-`html`. `check` and `gate` exit with 0 when they pass, 1 when they fail, 2
-on a configuration or usage error and 3 when assay could not run. The
-`--help` of each command lists every option it has.
+`check`, `gate`, `metrics`, `cross-file`, `assets` and `project-files`
+take `--reporter <name>[:<file>]`, repeatable: `console` by default, and
+`json`, `sarif`, `gitlab`, `github`, `markdown`, or for `metrics` `json`
+and `html`. `check` and `gate` exit with 0 when they pass, 1 when they
+fail, 2 on a configuration or usage error and 3 when assay could not run.
+The `--help` of each command lists every option it has.
 
 ## The gate of a change
 

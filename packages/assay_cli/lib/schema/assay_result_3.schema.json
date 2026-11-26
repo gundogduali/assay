@@ -55,7 +55,7 @@
     },
     "command": {
       "description": "The command that judged.",
-      "enum": ["check", "gate", "cross-file", "metrics", "assets"]
+      "enum": ["check", "gate", "cross-file", "metrics", "assets", "project-files"]
     },
     "scope": {
       "description": "What the judgement covers: the whole project, the changed files, or the paths the command was given.",
@@ -132,7 +132,8 @@
         "newSuppressions",
         "newCoverageIgnores",
         "inBaseline",
-        "crossFile"
+        "crossFile",
+        "projectFile"
       ],
       "properties": {
         "filesJudged": {"type": "integer", "minimum": 0},
@@ -168,6 +169,11 @@
         },
         "crossFile": {
           "description": "The violations that come from a cross-file check.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "projectFile": {
+          "description": "The violations that come from a project-file check.",
           "type": "integer",
           "minimum": 0
         }
@@ -237,12 +243,12 @@
         ],
         "properties": {
           "rule": {
-            "description": "The name of the rule, the SDK lint or the cross-file check that is violated.",
+            "description": "The name of the rule, the SDK lint, the cross-file check, the asset check or the project-file check that is violated.",
             "type": "string"
           },
           "source": {
-            "description": "`assay` for a rule of assay, `sdk` for what the standard analysis command reports, `cross_file` for a cross-file check, `assets` for an asset check. A result of an asset check is of its file as a whole, an image or another file that is not Dart source and has no line: its range is the empty one at line 1, column 1.",
-            "enum": ["assay", "sdk", "cross_file", "assets"]
+            "description": "`assay` for a rule of assay, `sdk` for what the standard analysis command reports, `cross_file` for a cross-file check, `assets` for an asset check, `project_file` for a project-file check. A result of an asset check is of its file as a whole, an image or another file that is not Dart source and has no line: its range is the empty one at line 1, column 1. A result of a project-file check is at its place in a file that is no Dart source, such as the Android manifest, or of such a file as a whole, at the same empty range.",
+            "enum": ["assay", "sdk", "cross_file", "assets", "project_file"]
           },
           "tier": {"enum": ["blocking", "advisory"]},
           "file": {
@@ -639,6 +645,36 @@
         },
         "milliseconds": {
           "description": "How long the inventory, the reading of the Dart files and the checks took together, in milliseconds.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "projectFileChecks": {
+      "description": "What the run of the project-file checks says of itself. Present only in the result of the command `project-files`, whose results are among `violations` with the source `project_file`, all advisory: nothing but a configuration error fails it. `files` lists the files the checks read and judged, in no excluded path.",
+      "type": "object",
+      "required": ["checks", "filesRead", "milliseconds"],
+      "properties": {
+        "checks": {
+          "description": "The checks the run was asked for, in the order of the checks: each by its name, with whether it ran, was switched off by the configuration, or failed while it ran. A check that failed has no result, says what it threw in `failure`, and the other checks ran all the same.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "status"],
+            "properties": {
+              "name": {"type": "string"},
+              "status": {"enum": ["ran", "off", "failed"]},
+              "failure": {"type": "string"}
+            }
+          }
+        },
+        "filesRead": {
+          "description": "How many files the checks read, those in excluded paths and those they could not judge among them: 0 when no check that ran read one.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "milliseconds": {
+          "description": "How long the reading and the checks took together, in milliseconds.",
           "type": "integer",
           "minimum": 0
         }

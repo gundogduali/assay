@@ -228,6 +228,34 @@ assay:
       );
     });
 
+    test('reads assay.project_files without an error, a check switched off '
+        'there among them, and the rules judge as before', () async {
+      await inProject(
+        const _Project('''
+include: package:assay_lints/core.yaml
+assay:
+  project_files:
+    debuggable_app: false
+    cleartext_traffic_allowed: {allowed_hosts: [printer.lan]}
+'''),
+        (host) async {
+          final configuration = await configurationIn(host);
+
+          expect(configuration.errors, isEmpty);
+          expect(
+            configuration
+                .projectFileCheck(ProjectFileCheck.debuggableApp)
+                .enabled
+                .value,
+            isFalse,
+          );
+          expect(await host.violationsAt('lib/b.dart', dynamicVariable), [
+            isNotNull,
+          ]);
+        },
+      );
+    });
+
     test('is in error for a hand-written file named like the preset, and '
         'for a development variant in a project without the assay_lints '
         'package', () async {

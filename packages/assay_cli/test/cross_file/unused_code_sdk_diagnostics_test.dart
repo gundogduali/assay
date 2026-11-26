@@ -55,6 +55,7 @@ Configuration _withUnusedCodeOn(Project project) {
         ),
     ],
     assetChecks: const [],
+    projectFileChecks: const [],
     errors: const [],
     sdkLints: read.sdkLints,
     analyzerErrors: read.analyzerErrors,

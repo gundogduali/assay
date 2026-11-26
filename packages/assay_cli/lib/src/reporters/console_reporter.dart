@@ -135,10 +135,7 @@ final class ConsoleReporter implements Reporter {
     ...?ofGate.next(result),
     ...?ofGate.removedFromBaseline(result),
     ...?ofGate.closing(result),
-    if (result.crossFile case final report?)
-      ConsoleCrossFile(style).took(report),
-    if (result.assets case final report?)
-      ConsoleCrossFile(style).tookForAssets(report),
+    ...ConsoleCrossFile(style).belowTheVerdict(result),
   ].join('\n');
 
   /// The verdict line of [result]: the verdict and the counts, or the

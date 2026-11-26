@@ -1031,6 +1031,45 @@ Rules
     });
   });
 
+  group('the console report of the project-file checks', () {
+    test('names the checks that ran and those switched off in the first '
+        'lines, lists the results by file, the checks that failed and the '
+        'files not checked, and closes with what the checks read', () {
+      expect(plain.report(projectFilesResult()), '''
+assay project-files * strict * 2 checks * 3 files
+  Checks switched off: app_backup_allowed
+
+android/app/src/main/AndroidManifest.xml  [1]
+  ! 3:14  debuggable_app
+
+assets/.env                              [1]
+  ! 2:1  secret_in_shipped_file
+
+assets/release.jks                       [1]
+  ! 1:1  secret_in_shipped_file
+
+Checks
+  debuggable_app          [x1 advisory]
+    The release build of the app can be debugged.
+    -> Take android:debuggable out of the manifest.
+  secret_in_shipped_file  [x2 advisory]
+    This is a secret bound to `API_SECRET`, in a file the app ships.
+    -> Keep it out of the app.
+
+Checks that failed  [1]
+  x cleartext_traffic_allowed
+    The check failed with `Bad state: broke`. That is a defect of the check, not
+    of the project.
+
+Not checked  [1]
+  `ios/Runner/Info.plist` is a binary property list, so no check judged it.
+
+ok PASS  0 blocking * 3 advisory * 3 of 3 files
+The project-file checks read 4 files and took 1.3 s.
+''');
+    });
+  });
+
   group('the style of standard output', () {
     ConsoleStyle styleOf(
       ColourChoice choice, {

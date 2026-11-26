@@ -72,6 +72,7 @@ void main() {
         'newCoverageIgnores': 2,
         'inBaseline': 1,
         'crossFile': 1,
+        'projectFile': 0,
       });
     });
 

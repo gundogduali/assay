@@ -11,6 +11,7 @@ import 'package:assay_cli/src/commands/gate_command.dart';
 import 'package:assay_cli/src/commands/init_command.dart';
 import 'package:assay_cli/src/commands/mark_command.dart';
 import 'package:assay_cli/src/commands/metrics_command.dart';
+import 'package:assay_cli/src/commands/project_files_command.dart';
 import 'package:assay_cli/src/commands/version_command.dart';
 
 /// Runs the command-line program with [arguments] in [environment] and
@@ -54,6 +55,7 @@ final class _Runner extends CommandRunner<int> {
     addCommand(MetricsCommand(_environment));
     addCommand(CrossFileCommand(_environment));
     addCommand(AssetsCommand(_environment));
+    addCommand(ProjectFilesCommand(_environment));
     addCommand(VersionCommand(_environment));
   }
 

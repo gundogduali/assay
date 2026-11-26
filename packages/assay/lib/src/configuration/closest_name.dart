@@ -1,5 +1,6 @@
 import 'package:assay/src/configuration/asset_check.dart';
 import 'package:assay/src/configuration/cross_file_check.dart';
+import 'package:assay/src/configuration/project_file_check.dart';
 import 'package:assay/src/rule_registry.dart';
 
 /// What is said of [name], which none of [rules] has: with the rule it is
@@ -36,6 +37,21 @@ String noAssetCheckNamed(String name) {
       ? 'assay has no asset check named `$name`. Its checks are '
             "${others.join(', ')} and $last."
       : 'assay has no asset check named `$name`. Did you mean `$closest`?';
+}
+
+/// What is said of [name], which none of the project-file checks has:
+/// with the check it is closest to when it reads like a slip of the pen for
+/// one, and else with the names of the checks.
+String noProjectFileCheckNamed(String name) {
+  final names = [for (final check in ProjectFileCheck.values) check.key];
+  final closest = _closestTo(name, names);
+  if (closest != null) {
+    return 'assay has no project-file check named `$name`. Did you mean '
+        '`$closest`?';
+  }
+  final last = names.removeLast();
+  return 'assay has no project-file check named `$name`. Its checks are '
+      "${names.join(', ')} and $last.";
 }
 
 /// What is said of [name], which none of [keys], the keys of the key

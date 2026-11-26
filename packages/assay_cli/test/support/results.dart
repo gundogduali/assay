@@ -198,6 +198,75 @@ AssayResult resultWithSecurityClasses({bool withoutClasses = false}) {
   ).result;
 }
 
+/// A result of `project-files` under the strict preset: a result of
+/// `debuggable_app` at line 3 of the manifest, two of
+/// `secret_in_shipped_file`, at line 2 of a dot file among the assets and
+/// of a key store as a whole, the one check that ran, one that is off, one
+/// that failed, and a property list the checks read and could not judge.
+AssayResult projectFilesResult() {
+  const manifest = 'android/app/src/main/AndroidManifest.xml';
+  const secret = Reported.projectFile(
+    rule: 'secret_in_shipped_file',
+    message: 'This is a secret bound to `API_SECRET`, in a file the app ships.',
+    howToFix: 'Keep it out of the app.',
+    security: SecurityClass([798, 540], MobileRisk.m1, 7.8),
+  );
+  return AssayResult(
+    command: 'project-files',
+    scope: ResultScope.project,
+    configuration: ResultConfiguration(
+      optionsFile: 'analysis_options.yaml',
+      preset: 'strict',
+      presetIsDevelopmentVariant: false,
+      rulesOn: const [],
+      rulesOff: const [],
+      errors: const [],
+    ),
+    files: const [
+      ResultFile(path: manifest, status: FileStatus.judged),
+      ResultFile(path: 'assets/.env', status: FileStatus.judged),
+      ResultFile(path: 'assets/release.jks', status: FileStatus.judged),
+    ],
+    compileErrors: const [],
+    violations: [
+      violationIn(
+        manifest,
+        line: 3,
+        column: 14,
+        of: const Reported.projectFile(),
+      ),
+      violationIn('assets/.env', line: 2, column: 1, of: secret),
+      violationIn('assets/release.jks', line: 1, column: 1, of: secret),
+    ],
+    hiddenViolations: const [],
+    suppressions: const [],
+    projectFiles: ProjectFileReport(
+      checks: const [
+        CrossFileCheckOutcome(
+          'secret_in_shipped_file',
+          CrossFileCheckStatus.ran,
+        ),
+        CrossFileCheckOutcome(
+          'cleartext_traffic_allowed',
+          CrossFileCheckStatus.failed,
+          failure:
+              'The check failed with `Bad state: broke`. That is a defect '
+              'of the check, not of the project.',
+        ),
+        CrossFileCheckOutcome('debuggable_app', CrossFileCheckStatus.ran),
+        CrossFileCheckOutcome('app_backup_allowed', CrossFileCheckStatus.off),
+      ],
+      filesRead: 4,
+      took: const Duration(milliseconds: 1250),
+      notChecked: const ['ios/Runner/Info.plist'],
+      whyNotChecked: const [
+        '`ios/Runner/Info.plist` is a binary property list, so no check '
+            'judged it.',
+      ],
+    ),
+  );
+}
+
 /// A result that has at least one of everything a result can hold: a judged
 /// file and one that is not judged, a compile error, a blocking and an
 /// advisory violation, a violation that a suppression hides, a suppression

@@ -40,6 +40,10 @@ import 'package:path/path.dart' as p;
 ///   of `duplicated_code`.
 /// - `assay.assets.<check>.<key>` for every key of every asset check:
 ///   `enabled`, `exclude` and the check's own.
+/// - `assay.project_files.<check>.<key>` for every key of every
+///   project-file check: `enabled`, `exclude` and the check's own, such as
+///   `allowed_hosts` of `cleartext_traffic_allowed`, so that a check of
+///   security switched off is a change like any other.
 /// - `assay.gate.coverage.<key>` for every key of the gate conditions on
 ///   coverage: `min_on_new_lines`, `min_overall` and `small_change`, so
 ///   that a threshold lowered or taken away is a change like any other.
@@ -71,7 +75,7 @@ import 'package:path/path.dart' as p;
 ///
 /// The changes are in the order of the keys above: the severities, the
 /// strict language modes and the SDK lints each in the order of their
-/// names, the rules and the cross-file checks each in the order the
+/// names, the rules and the checks of each kind each in the order the
 /// configuration holds them in.
 List<ConfigurationChange> configurationChangesBetween(
   Configuration before,
@@ -156,24 +160,37 @@ Map<String, Object?> _settingsOf(
     for (final MapEntry(key: parameter, value: configured)
         in rule.parameterValues.entries)
       'assay.rules.${rule.name}.$parameter': _asJsonHolds(configured.value),
-  for (final configured in configuration.crossFileChecks)
-    for (final MapEntry(key: parameter, value: set)
-        in configured.parameterValues.entries)
-      'assay.cross_file.${configured.check.key}.$parameter': _asJsonHolds(
-        set.value,
-      ),
-  for (final configured in configuration.assetChecks)
-    for (final MapEntry(key: parameter, value: set)
-        in configured.parameterValues.entries)
-      'assay.assets.${configured.check.key}.$parameter': _asJsonHolds(
-        set.value,
-      ),
+  ..._keysOfChecks('cross_file', [
+    for (final configured in configuration.crossFileChecks)
+      (configured.check.key, configured.parameterValues),
+  ]),
+  ..._keysOfChecks('assets', [
+    for (final configured in configuration.assetChecks)
+      (configured.check.key, configured.parameterValues),
+  ]),
+  ..._keysOfChecks('project_files', [
+    for (final configured in configuration.projectFileChecks)
+      (configured.check.key, configured.parameterValues),
+  ]),
   for (final MapEntry(key: name, value: set)
       in configuration.gateConditions.coverageValues.entries)
     'assay.gate.coverage.$name': _asJsonHolds(set.value),
   for (final MapEntry(key: name, value: set)
       in configuration.gateConditions.duplicationValues.entries)
     'assay.gate.duplication.$name': _asJsonHolds(set.value),
+};
+
+/// Every key of [checks], the checks of the kind written under
+/// `assay.<kind>`, each by its name with its keys in effect: each value as
+/// JSON holds it, by `assay.<kind>.<check>.<key>`, in the order of the
+/// checks and of their keys.
+Map<String, Object?> _keysOfChecks(
+  String kind,
+  List<(String, Map<String, ConfiguredValue<Object>>)> checks,
+) => {
+  for (final (check, values) in checks)
+    for (final MapEntry(key: parameter, value: set) in values.entries)
+      'assay.$kind.$check.$parameter': _asJsonHolds(set.value),
 };
 
 /// Whether the rule map of the preset that [configuration] adopts switches
