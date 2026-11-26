@@ -36,8 +36,8 @@ void main() {
         {
           'metric': 'cognitiveComplexity',
           'unit': 'function',
-          'rule': null,
-          'max': null,
+          'rule': 'max_cognitive_complexity',
+          'max': 15,
           'exclude': <String>[],
         },
         {
@@ -95,6 +95,7 @@ void main() {
         },
         'overLimit': 0,
         'suppressed': 0,
+        'takenOver': 0,
       });
       expect(summaries[4], {
         'metric': 'parameterCount',
@@ -108,6 +109,7 @@ void main() {
         },
         'overLimit': 1,
         'suppressed': 1,
+        'takenOver': 0,
       });
       expect(jsonObject(jsonObject(summaries[6])['highest'])['name'], isNull);
     });
@@ -154,7 +156,7 @@ void main() {
         },
         'cognitiveComplexity': {
           'value': 14,
-          'limit': null,
+          'limit': 15,
           'overLimit': false,
           'suppressed': false,
         },
@@ -179,6 +181,70 @@ void main() {
       });
       expect(test['limitsExcluded'], ['functionLength', 'fileLength']);
       expect(jsonObject(test['fileLength'])['limit'], isNull);
+    });
+  });
+
+  group('the JSON reporter, given a metric report with values taken over,', () {
+    final metrics = jsonObject(_written(takenOverReportResult())['metrics']);
+    final functions = jsonObjects(
+      jsonObject(jsonList(metrics['files']).single)['functions'],
+    );
+
+    test('names the rule that takes a value over in takenOverBy, which a '
+        'value not taken over leaves out, whether it is over its limit, '
+        'suppressed or neither', () {
+      expect(functions.first['nestingDepth'], {
+        'value': 4,
+        'limit': 3,
+        'overLimit': true,
+        'suppressed': false,
+        'takenOverBy': 'max_cognitive_complexity',
+      });
+      expect(
+        jsonObject(functions.first['cyclomaticComplexity'])['takenOverBy'],
+        'max_cognitive_complexity',
+      );
+      expect(functions.first['cognitiveComplexity'], {
+        'value': 22,
+        'limit': 15,
+        'overLimit': true,
+        'suppressed': false,
+      });
+      expect(functions[1]['cyclomaticComplexity'], {
+        'value': 11,
+        'limit': 10,
+        'overLimit': true,
+        'suppressed': false,
+      });
+      expect(functions[2]['cognitiveComplexity'], {
+        'value': 16,
+        'limit': 15,
+        'overLimit': true,
+        'suppressed': true,
+      });
+    });
+
+    test('counts in each summary the values taken over among those over '
+        'their limit', () {
+      expect(
+        {
+          for (final summary in jsonObjects(metrics['summaries']))
+            '${summary['metric']}': (
+              summary['overLimit'],
+              summary['suppressed'],
+              summary['takenOver'],
+            ),
+        },
+        {
+          'cyclomaticComplexity': (2, 0, 1),
+          'cognitiveComplexity': (2, 1, 0),
+          'functionLength': (0, 0, 0),
+          'nestingDepth': (2, 0, 2),
+          'parameterCount': (0, 0, 0),
+          'methodsPerClass': (0, 0, 0),
+          'fileLength': (0, 0, 0),
+        },
+      );
     });
   });
 

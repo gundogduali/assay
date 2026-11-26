@@ -29,7 +29,8 @@ const _sdkLintsInNoPreset = {
   'avoid_unused_constructor_parameters',
 };
 
-/// The limits a preset gives the six limit rules.
+/// The limits a preset gives the limit rules: six under recommended, and
+/// under strict the seventh, max_cognitive_complexity, which waits there.
 const Map<Preset, Map<String, int>> _limits = {
   Preset.recommended: {
     'max_function_length': 60,
@@ -42,6 +43,7 @@ const Map<Preset, Map<String, int>> _limits = {
   Preset.strict: {
     'max_function_length': 40,
     'max_cyclomatic_complexity': 10,
+    'max_cognitive_complexity': 15,
     'max_nesting_depth': 3,
     'max_parameters': 4,
     'max_file_length': 400,
@@ -71,6 +73,16 @@ const _silentInTests = [
   'no_magic_number',
   'nullable_to_string',
 ];
+
+/// Whether the rule named [rule] is a limit rule: one with a rule
+/// parameter that is a limit.
+bool _isLimitRule(String rule) =>
+    ruleRegistry
+        .find(rule)
+        ?.parameterSchema
+        .own
+        .any((parameter) => parameter is LimitRuleParameter) ??
+    false;
 
 void main() {
   final packages = workspacePackages();
@@ -389,8 +401,11 @@ plugins:
         expect(_switchedOn(content), containsAll(_blockingSdkLints));
       });
 
-      test('gives the six limit rules their limits', () {
-        expect(limits, hasLength(6));
+      test('gives each limit rule it holds its limit', () {
+        expect(limits.keys, [
+          for (final rule in rulesOf(preset))
+            if (_isLimitRule(rule)) rule,
+        ]);
         for (final MapEntry(key: rule, value: max) in limits.entries) {
           expect(
             _mapAt(content, ['assay', 'rules', rule])['max'],
@@ -614,12 +629,17 @@ assay:
       }
     });
 
-    test('gives no limit rule a looser limit than the recommended preset', () {
+    test('gives no limit rule a looser limit than the recommended preset, '
+        'and a limit to max_cognitive_complexity, which waits in strict, '
+        'there alone', () {
       final loose = _limits[Preset.recommended] ?? const {};
       final tight = _limits[Preset.strict] ?? const {};
 
-      expect(tight.keys, loose.keys);
-      for (final rule in tight.keys) {
+      expect(tight.keys.toSet().difference(loose.keys.toSet()), {
+        'max_cognitive_complexity',
+      });
+      expect(loose.keys.toSet().difference(tight.keys.toSet()), isEmpty);
+      for (final rule in loose.keys) {
         expect(tight[rule], lessThan(loose[rule] ?? 0), reason: rule);
       }
     });
@@ -676,10 +696,10 @@ assay:
     );
 
     test('has the rules on whose lowest preset it is or comes after: 11 '
-        'under core, 109 under recommended and all 146 under strict', () {
+        'under core, 109 under recommended and all 147 under strict', () {
       expect(adopting(Preset.core).rulesOn, hasLength(11));
       expect(adopting(Preset.recommended).rulesOn, hasLength(109));
-      expect(adopting(Preset.strict).rulesOn, hasLength(146));
+      expect(adopting(Preset.strict).rulesOn, hasLength(147));
       for (final preset in Preset.values) {
         expect(adopting(preset).errors, isEmpty, reason: preset.name);
       }

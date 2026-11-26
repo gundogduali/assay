@@ -161,6 +161,7 @@ rules:
   avoid_global_mutable_state: [global_mutable_state]
   max_function_length: [oversized_function]
   max_cyclomatic_complexity: [oversized_function]
+  max_cognitive_complexity: [oversized_function]
   max_nesting_depth: [oversized_function]
   max_parameters: [oversized_function]
   max_file_length: [oversized_file]

@@ -23,6 +23,7 @@ final class MetricSummary {
     required this.highest,
     required this.overLimit,
     required this.suppressed,
+    required this.takenOver,
   });
 
   /// The metric.
@@ -35,12 +36,16 @@ final class MetricSummary {
   /// measured. Of two equal values the first in file and source order.
   final MeasuredItem? highest;
 
-  /// How many values are over their limit, suppressed or not.
+  /// How many values are over their limit, suppressed, taken over or not.
   final int overLimit;
 
   /// How many of those a suppression silences, which `check` does not
   /// report.
   final int suppressed;
+
+  /// How many of those the violation of another limit rule at the same
+  /// function takes over, which `check` does not report either.
+  final int takenOver;
 }
 
 /// The metric report: every metric value of the project, by file, class
@@ -126,6 +131,7 @@ final class MetricReport {
       highest: items.firstOrNull,
       overLimit: over.length,
       suppressed: over.where((item) => item.value.suppressed).length,
+      takenOver: over.where((item) => item.value.takenOverBy != null).length,
     );
   }
 

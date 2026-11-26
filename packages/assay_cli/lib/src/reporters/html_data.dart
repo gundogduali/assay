@@ -106,6 +106,12 @@ int overIn(FileMetrics file) => valuesOf(file).where(_isOver).length;
 int suppressedIn(FileMetrics file) =>
     valuesOf(file).where((value) => _isOver(value) && value.suppressed).length;
 
+/// How many values of [file] are over their limit and taken over by the
+/// violation of another limit rule.
+int takenOverIn(FileMetrics file) => valuesOf(
+  file,
+).where((value) => _isOver(value) && value.takenOverBy != null).length;
+
 bool _isOver(MeasuredValue value) => value.isOverLimit;
 
 /// Every value of [file]: of the file, of its classes and of its functions.

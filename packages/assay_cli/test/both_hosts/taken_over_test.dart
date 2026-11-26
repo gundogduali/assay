@@ -19,19 +19,25 @@ import '../support/hosts.dart';
 
 const _options = 'analysis_options.yaml';
 
-/// The four rules of the two pairs: `incomplete_enum_map_lookup` takes over
-/// `avoid_non_null_assertion`, `late_field_never_assigned` takes over
-/// `avoid_late`.
+/// The rules that take over and those they take over:
+/// `incomplete_enum_map_lookup` takes over `avoid_non_null_assertion`,
+/// `late_field_never_assigned` takes over `avoid_late`, and
+/// `max_cognitive_complexity` takes over `max_cyclomatic_complexity` and
+/// `max_nesting_depth`.
 const _pairs = {
   'avoid_non_null_assertion',
   'incomplete_enum_map_lookup',
   'avoid_late',
   'late_field_never_assigned',
+  'max_cyclomatic_complexity',
+  'max_nesting_depth',
+  'max_cognitive_complexity',
 };
 
 /// What the rules of the pairs report in the fixture project
 /// `taken_over_project` under core: every `!`, as the two rules that take
-/// over are not on there, and neither rule of the late pair is.
+/// over are not on there, and neither rule of the late pair is, nor any of
+/// the three limit rules.
 const _underCore = {
   'avoid_non_null_assertion lib/lookups.dart:11:47',
   'avoid_non_null_assertion lib/lookups.dart:13:49',
@@ -39,12 +45,12 @@ const _underCore = {
   'avoid_non_null_assertion lib/lookups.dart:16:50',
 };
 
-/// What they report under recommended and strict: each lookup that
-/// `incomplete_enum_map_lookup` reports carries its violation alone, the `!`
-/// in a key and the one of a lookup under a condition stay; the field that
-/// nothing assigns and something reads carries the violation of
+/// What the two pairs report under recommended and strict: each lookup
+/// that `incomplete_enum_map_lookup` reports carries its violation alone,
+/// the `!` in a key and the one of a lookup under a condition stay; the
+/// field that nothing assigns and something reads carries the violation of
 /// `late_field_never_assigned` alone.
-const _underRecommended = {
+const _ofTwoPairs = {
   'incomplete_enum_map_lookup lib/lookups.dart:11:32',
   'incomplete_enum_map_lookup lib/lookups.dart:13:35',
   'avoid_non_null_assertion lib/lookups.dart:13:49',
@@ -54,13 +60,28 @@ const _underRecommended = {
   'avoid_late lib/session.dart:4:15',
 };
 
-/// What they report under recommended where the project switches the two
-/// rules that take over off: every `!`, and every late field.
+/// What the three limit rules report at the function of `lib/complex.dart`
+/// under recommended, which holds two of them: its cyclomatic complexity
+/// and its nesting depth are over their limits there.
+const _limitsUnderRecommended = {
+  'max_cyclomatic_complexity lib/complex.dart:2:5',
+  'max_nesting_depth lib/complex.dart:2:5',
+};
+
+/// What they report there under strict: the function is over the three
+/// limits, and the violation of `max_cognitive_complexity` takes over the
+/// other two.
+const _limitsUnderStrict = {'max_cognitive_complexity lib/complex.dart:2:5'};
+
+/// What they all report under recommended where the project switches the
+/// two rules that take over there off: every `!`, every late field, and
+/// both limits of the function.
 const Set<String> _takersSwitchedOff = {
   ..._underCore,
   'avoid_late lib/session.dart:2:15',
   'avoid_late lib/session.dart:3:15',
   'avoid_late lib/session.dart:4:15',
+  ..._limitsUnderRecommended,
 };
 
 /// The members of [reported], violations as `<rule> <file>:<line>:<column>`,
@@ -121,25 +142,23 @@ void main() {
       }
     });
 
-    test('report under core every ! and no late field', () {
+    test('report under core every !, no late field and no limit', () {
       expect(_ofPairs(checked['core'] ?? const {}), _underCore);
       expect(_ofPairs(analyzed['core'] ?? const {}), _underCore);
     });
 
     test('report under recommended and strict one violation at each place: '
         'that of the rule that takes over where it reports, that of the '
-        'other rule elsewhere', () {
-      for (final name in ['recommended', 'strict']) {
-        expect(
-          _ofPairs(checked[name] ?? const {}),
-          _underRecommended,
-          reason: name,
-        );
-        expect(
-          _ofPairs(analyzed[name] ?? const {}),
-          _underRecommended,
-          reason: name,
-        );
+        'other rule elsewhere; the function over the three complexity limits '
+        'carries the cyclomatic and the nesting violations under '
+        'recommended, and the cognitive one alone under strict', () {
+      final expected = {
+        'recommended': {..._ofTwoPairs, ..._limitsUnderRecommended},
+        'strict': {..._ofTwoPairs, ..._limitsUnderStrict},
+      };
+      for (final MapEntry(key: name, value: reported) in expected.entries) {
+        expect(_ofPairs(checked[name] ?? const {}), reported, reason: name);
+        expect(_ofPairs(analyzed[name] ?? const {}), reported, reason: name);
       }
     });
 

@@ -12,7 +12,9 @@ import 'package:assay_cli/src/result/metric_values.dart';
 ///
 /// A metric is named by its key, the name of the field that holds its
 /// value: `cyclomaticComplexity`, `cognitiveComplexity`, `functionLength`,
-/// `nestingDepth`, `parameterCount`, `methodsPerClass` and `fileLength`.
+/// `nestingDepth`, `parameterCount`, `methodsPerClass` and `fileLength`. A
+/// value whose violation another limit rule takes over names that rule in
+/// `takenOverBy`, which other values leave out.
 Map<String, Object?> metricsJson(MetricReport report) => {
   'limits': [
     for (final limit in report.limits)
@@ -35,6 +37,7 @@ Map<String, Object?> metricsJson(MetricReport report) => {
         },
         'overLimit': summary.overLimit,
         'suppressed': summary.suppressed,
+        'takenOver': summary.takenOver,
       },
   ],
   'files': [for (final file in report.files) _file(file)],
@@ -105,4 +108,5 @@ Map<String, Object?> _value(MeasuredValue value) => {
   'limit': value.limit.max,
   'overLimit': value.isOverLimit,
   'suppressed': value.suppressed,
+  'takenOverBy': ?value.takenOverBy,
 };

@@ -34,7 +34,7 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [11 on * 0 off * 135 not in the rule map]
+Rules  [11 on * 0 off * 136 not in the rule map]
   + avoid_dynamic                                blocking
       exclude: ["lib/interop/**"]
       allow_json_maps: false
@@ -90,7 +90,7 @@ assay config
   Rule map  ${developmentVariantAddress('core')}
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok
 
-Rules  [11 on * 0 off * 135 not in the rule map]
+Rules  [11 on * 0 off * 136 not in the rule map]
   + avoid_dynamic                                blocking
       exclude: ["lib/interop/**"]  (analysis_options.yaml)
       allow_json_maps: false  (options/shared.yaml)
@@ -201,7 +201,7 @@ assay config
   Options   analysis_options.yaml
   Versions  assay_cli $assayVersion = assay_lints $assayVersion  ✓
 
-Rules  [10 on · 1 off · 135 not in the rule map]
+Rules  [10 on · 1 off · 136 not in the rule map]
   ● avoid_non_null_assertion                     blocking
   ● avoid_swallowed_errors                       blocking
   ● no_placeholder_implementation                blocking
@@ -236,7 +236,7 @@ Excluded paths  [6 patterns]
       expect(forced.out, contains('  \x1B[33m○\x1B[0m avoid_dynamic '));
       expect(
         forced.out,
-        contains('\x1B[2m[10 on · 1 off · 135 not in the rule map]\x1B[0m'),
+        contains('\x1B[2m[10 on · 1 off · 136 not in the rule map]\x1B[0m'),
       );
       expect(
         forced.out,
@@ -256,7 +256,7 @@ Excluded paths  [6 patterns]
       expect(
         run.out,
         contains(
-          '\nRules  [10 on * 1 off * 135 not in the rule map]\n'
+          '\nRules  [10 on * 1 off * 136 not in the rule map]\n'
           '  + avoid_non_null_assertion                     blocking\n',
         ),
       );
@@ -745,7 +745,7 @@ analyzer:
     });
 
     test('prints under the recommended preset every rule as on but the '
-        'thirty-seven that wait in strict, each limit rule with the limit of the preset, '
+        'thirty-eight that wait in strict, each limit rule with the limit of the preset, '
         'and the four rules that are silent in the test directories with '
         'those directories', () async {
       final project = await temporaryProject({
@@ -759,7 +759,7 @@ analyzer:
       expect(run.out, contains('\n  Preset    recommended\n'));
       expect(
         run.out,
-        contains('\nRules  [109 on * 0 off * 37 not in the rule map]\n'),
+        contains('\nRules  [109 on * 0 off * 38 not in the rule map]\n'),
       );
       expect(
         run.out,
@@ -855,6 +855,8 @@ analyzer:
           '  + javascript_channel_open_to_any_page          advisory\n'
           '  + link_parameter_opened_unchecked              advisory\n'
           '  + secret_in_plain_preferences                  advisory\n'
+          '  - max_cognitive_complexity                     advisory  '
+          'not in the rule map\n'
           '  - ambiguous_if_null_grouping                   advisory  '
           'not in the rule map\n'
           '  - catch_all_case_on_closed_type                advisory  '
@@ -1010,7 +1012,7 @@ plugins:
       expect(
         summary.out,
         contains(
-          '\nRules  [1 on * 0 off * 145 not in the rule map]\n'
+          '\nRules  [1 on * 0 off * 146 not in the rule map]\n'
           '  + max_parameters                               advisory\n'
           '  - avoid_dynamic  ',
         ),
@@ -1199,7 +1201,7 @@ plugins:
         expect(run.out, startsWith('assay config\n\n$head'));
         expect(
           run.out,
-          contains('\nRules  [11 on * 0 off * 135 not in the rule map]\n'),
+          contains('\nRules  [11 on * 0 off * 136 not in the rule map]\n'),
         );
         expect(run.out, contains('\n  + avoid_dynamic  '));
         expect(
@@ -1264,7 +1266,7 @@ plugins:
         );
         expect(
           run.out,
-          contains('\nRules  [0 on * 0 off * 146 not in the rule map]\n'),
+          contains('\nRules  [0 on * 0 off * 147 not in the rule map]\n'),
         );
         expect(run.out, contains('\n  x $file: plugins.assay\n'));
         expect(
@@ -1329,7 +1331,7 @@ plugins:
         run.out,
         contains('''
 
-Rules  [0 on * 0 off * 146 not in the rule map]
+Rules  [0 on * 0 off * 147 not in the rule map]
   - avoid_dynamic                                blocking  not in the rule map
   - avoid_non_null_assertion                     blocking  not in the rule map
   - avoid_swallowed_errors                       blocking  not in the rule map
@@ -1399,7 +1401,7 @@ Rules  [0 on * 0 off * 146 not in the rule map]
 const _coreRulesOn =
     '''
 
-Rules  [11 on * 0 off * 135 not in the rule map]
+Rules  [11 on * 0 off * 136 not in the rule map]
   + avoid_dynamic                                blocking
   + avoid_non_null_assertion                     blocking
   + avoid_swallowed_errors                       blocking
@@ -1415,7 +1417,7 @@ $_rulesNotInCore
 
 ''';
 
-/// The lines of the 135 rules under the core preset whose lowest preset is
+/// The lines of the 136 rules under the core preset whose lowest preset is
 /// a later one, so that its rule map does not switch them on: twenty-four
 /// blocking rules and the advisory ones, in the plain form and without
 /// the line break after the last.
@@ -1447,6 +1449,7 @@ const _rulesNotInCore = '''
   - avoid_global_mutable_state                   advisory  not in the rule map
   - max_function_length                          advisory  not in the rule map
   - max_cyclomatic_complexity                    advisory  not in the rule map
+  - max_cognitive_complexity                     advisory  not in the rule map
   - max_nesting_depth                            advisory  not in the rule map
   - max_parameters                               advisory  not in the rule map
   - max_file_length                              advisory  not in the rule map

@@ -1,5 +1,5 @@
-// Each function here is over one limit of the strict preset, and the file
-// is over its tuned length limit.
+// Each function here is over one limit of the strict preset, the last over
+// two, and the file is over its tuned length limit.
 //
 // The file is kept whole as an example of the limits.
 // ignore_for_file: max_file_length
@@ -94,4 +94,20 @@ List<String> longList() {
     'item 40',
     'item 41',
   ];
+}
+
+int nestedCount(List<List<List<int>>> planes) {
+  var count = 0;
+  for (final plane in planes) {
+    for (final row in plane) {
+      for (final cell in row) {
+        if (cell > 0) {
+          count += cell.isEven ? cell : 1;
+        } else {
+          count--;
+        }
+      }
+    }
+  }
+  return count;
 }

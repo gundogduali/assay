@@ -15,10 +15,10 @@ import 'violations.dart';
 
 /// The limits of the strict preset: a function length and a file length
 /// limit that are not in effect in the test directory, and none for
-/// cognitive complexity and methods per class.
+/// methods per class.
 final strictLimits = [
   const MetricLimit(Metric.cyclomaticComplexity, max: Limit(10)),
-  const MetricLimit(Metric.cognitiveComplexity),
+  const MetricLimit(Metric.cognitiveComplexity, max: Limit(15)),
   const MetricLimit(
     Metric.functionLength,
     max: Limit(40),
@@ -31,13 +31,19 @@ final strictLimits = [
 ];
 
 /// The value [value] under the limit [max], none unless given; a value
-/// over its limit is [suppressed] or not.
-MeasuredValue measured(int value, {int? max, bool suppressed = false}) =>
-    MeasuredValue(
-      value,
-      limit: max == null ? const Limit.none() : Limit(max),
-      suppressed: suppressed,
-    );
+/// over its limit is [suppressed] or not, or taken over by the violation
+/// of the rule named [takenOverBy].
+MeasuredValue measured(
+  int value, {
+  int? max,
+  bool suppressed = false,
+  String? takenOverBy,
+}) => MeasuredValue(
+  value,
+  limit: max == null ? const Limit.none() : Limit(max),
+  suppressed: suppressed,
+  takenOverBy: takenOverBy,
+);
 
 /// The function [name], named at [line] and column 3, with its cyclomatic
 /// complexity, cognitive complexity, length, nesting depth and parameter
@@ -54,7 +60,7 @@ MeasuredDeclaration functionWith(
   column: 3,
   values: {
     Metric.cyclomaticComplexity: measured(values[0], max: 10),
-    Metric.cognitiveComplexity: measured(values[1]),
+    Metric.cognitiveComplexity: measured(values[1], max: 15),
     Metric.functionLength: measured(values[2], max: noLength ? null : 40),
     Metric.nestingDepth: measured(values[3], max: 3),
     Metric.parameterCount: measured(values[4], max: 4),
@@ -100,7 +106,7 @@ AssayResult metricReportResult({
             column: 3,
             values: {
               Metric.cyclomaticComplexity: measured(2, max: 10),
-              Metric.cognitiveComplexity: measured(1),
+              Metric.cognitiveComplexity: measured(1, max: 15),
               Metric.functionLength: measured(3, max: 40),
               Metric.nestingDepth: measured(0, max: 3),
               Metric.parameterCount: measured(5, max: 4, suppressed: true),
@@ -133,6 +139,71 @@ AssayResult metricReportResult({
       message: "A value of type 'String' can't be returned.",
     ),
   ],
+);
+
+/// A metric report under the strict limits of one file, `lib/deep.dart`:
+/// `deep` is over the cognitive, the cyclomatic and the nesting limits,
+/// and the violation of `max_cognitive_complexity` takes over the other
+/// two; `flat` is over the cyclomatic limit alone, which it is reported
+/// for; `quiet` is over the cognitive and the nesting limits, and a
+/// suppression silences its cognitive violation, which still takes over
+/// the nesting one.
+AssayResult takenOverReportResult() => metricResultOf(
+  MetricReport(
+    limits: strictLimits,
+    files: [
+      FileMetrics(
+        path: 'lib/deep.dart',
+        fileLength: measured(60, max: 400),
+        codeLines: 50,
+        classes: const [],
+        functions: [
+          MeasuredDeclaration(
+            name: 'deep',
+            line: 3,
+            column: 5,
+            values: {
+              Metric.cyclomaticComplexity: measured(
+                12,
+                max: 10,
+                takenOverBy: 'max_cognitive_complexity',
+              ),
+              Metric.cognitiveComplexity: measured(22, max: 15),
+              Metric.functionLength: measured(20, max: 40),
+              Metric.nestingDepth: measured(
+                4,
+                max: 3,
+                takenOverBy: 'max_cognitive_complexity',
+              ),
+              Metric.parameterCount: measured(1, max: 4),
+            },
+          ),
+          functionWith('flat', 30, [11, 1, 12, 1, 1]),
+          MeasuredDeclaration(
+            name: 'quiet',
+            line: 45,
+            column: 5,
+            values: {
+              Metric.cyclomaticComplexity: measured(6, max: 10),
+              Metric.cognitiveComplexity: measured(
+                16,
+                max: 15,
+                suppressed: true,
+              ),
+              Metric.functionLength: measured(12, max: 40),
+              Metric.nestingDepth: measured(
+                4,
+                max: 3,
+                takenOverBy: 'max_cognitive_complexity',
+              ),
+              Metric.parameterCount: measured(0, max: 4),
+            },
+          ),
+        ],
+      ),
+    ],
+  ),
+  files: const [ResultFile(path: 'lib/deep.dart', status: FileStatus.judged)],
 );
 
 /// The result of the metric report [metrics] of [files], with

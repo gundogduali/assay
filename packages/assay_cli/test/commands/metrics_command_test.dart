@@ -41,19 +41,19 @@ void main() {
         run.out,
         contains('''
 Metric                 limit  measured  highest  over limit
-cyclomatic complexity     10        15       11           1
-cognitive complexity    none        15       10           -
-function length           40        15       46           1
-nesting depth              3        15        4           1
-parameter count            4        15        5  2 (1 suppressed)
+cyclomatic complexity     10        16       11           1
+cognitive complexity      15        16       16           1
+function length           40        16       46           1
+nesting depth              3        16        4  2 (1 taken over)
+parameter count            4        16        5  2 (1 suppressed)
 methods per class       none         2        2           -
-file length               30         3       97  2 (1 suppressed)
+file length               30         3      113  2 (1 suppressed)
 '''),
       );
       expect(
         run.out,
         contains('''
-Function length                          [limit 40 * 1 over * 15 functions]
+Function length                          [limit 40 * 1 over * 16 functions]
   No limit in test/**, integration_test/**, test_driver/**
     46  test/long_test.dart:1:6  main  [no limit here]
   ! 45  lib/over_limits.dart:53:14  longList
@@ -62,7 +62,7 @@ Function length                          [limit 40 * 1 over * 15 functions]
       expect(
         run.out,
         endsWith(
-          '3 files measured * 1 not measured * 7 values over their '
+          '3 files measured * 1 not measured * 9 values over their '
           'limit\n',
         ),
       );
@@ -147,7 +147,8 @@ Function length                          [limit 40 * 1 over * 15 functions]
 
       final inJson = _cognitiveInJson(File(json).readAsStringSync());
       expect(run.exitCode, 0);
-      expect(inJson, hasLength(15));
+      expect(inJson, hasLength(16));
+      expect(inJson['lib/over_limits.dart nestedCount'], 16);
       expect(inJson['lib/over_limits.dart deeplyNested'], 10);
       expect(inJson['lib/over_limits.dart nameOf'], 1);
       expect(inJson['lib/measured.dart Cart.total'], 3);
@@ -158,6 +159,70 @@ Function length                          [limit 40 * 1 over * 15 functions]
       for (final MapEntry(:key, :value) in inConsole.entries) {
         expect(inJson[key], value, reason: key);
       }
+    });
+
+    test('marks the nesting depth of a function over the cognitive '
+        'complexity limit as taken over by max_cognitive_complexity, the '
+        'same in the JSON, HTML and console forms, and its cognitive '
+        'complexity as over its limit', () async {
+      final reports = await Directory.systemTemp.createTemp('assay_metrics_');
+      addTearDown(() => reports.delete(recursive: true));
+      final json = p.join(reports.path, 'metrics.json');
+      final html = p.join(reports.path, 'metrics.html');
+
+      final run = await _metrics(
+        'metrics_project',
+        arguments: [
+          ...['--reporter', 'json:$json', '--reporter', 'html:$html'],
+          ...['--reporter', 'console'],
+        ],
+      );
+
+      final result = jsonObject(jsonDecode(File(json).readAsStringSync()));
+      final nested = _functionIn(result, 'lib/over_limits.dart', 'nestedCount');
+      expect(run.exitCode, 0);
+      expect(mismatches(result, readResultSchema()), isEmpty);
+      expect(jsonObject(nested['nestingDepth']), {
+        'value': 4,
+        'limit': 3,
+        'overLimit': true,
+        'suppressed': false,
+        'takenOverBy': 'max_cognitive_complexity',
+      });
+      expect(
+        jsonObject(nested['cognitiveComplexity']),
+        allOf(containsPair('overLimit', true), isNot(contains('takenOverBy'))),
+      );
+      expect(
+        [
+          for (final summary in jsonObjects(
+            jsonObject(result['metrics'])['summaries'],
+          ))
+            if (jsonInt(summary['takenOver']) > 0)
+              '${summary['metric']} ${summary['takenOver']}',
+        ],
+        ['nestingDepth 1'],
+      );
+      expect(
+        run.out,
+        contains(
+          '  ! 4  lib/over_limits.dart:99:5  nestedCount  [taken over]\n',
+        ),
+      );
+      expect(
+        textsOf(rowsOf(File(html).readAsStringSync(), 'functions')).values,
+        contains(
+          equals([
+            'nestedCount',
+            '6',
+            '▲16 / 15',
+            '15',
+            '△4 / 3taken over',
+            '1',
+            'lib/over_limits.dart:99',
+          ]),
+        ),
+      );
     });
 
     test('is the one command that writes the HTML report: check and gate '
@@ -195,7 +260,7 @@ Function length                          [limit 40 * 1 over * 15 functions]
       expect(
         run.err,
         endsWith(
-          '3 files measured * 1 not measured * 7 values over their '
+          '3 files measured * 1 not measured * 9 values over their '
           'limit\n',
         ),
       );
@@ -322,6 +387,18 @@ Map<String, int> _cognitiveInConsole(String text) => {
   ).allMatches(text.split('\n\nCognitive complexity ')[1].split('\n\n')[0]))
     '${row[2]} ${row[3]}': int.parse(row[1] ?? ''),
 };
+
+/// The function named [name] in the file at [path] of the JSON report
+/// [result].
+Map<String, Object?> _functionIn(
+  Map<String, Object?> result,
+  String path,
+  String name,
+) => jsonObjects(
+  jsonObjects(
+    jsonObject(result['metrics'])['files'],
+  ).singleWhere((file) => file['path'] == path)['functions'],
+).singleWhere((function) => function['name'] == name);
 
 /// Runs `metrics` with [arguments] in the fixture project named [fixture].
 Future<_Run> _metrics(String fixture, {List<String> arguments = const []}) =>

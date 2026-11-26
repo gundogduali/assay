@@ -210,10 +210,15 @@ String _fileRow(int index, FileMetrics file, _FileMeasures measures) {
     file.fileLength,
     limitExcluded: file.limitsExcluded.contains(Metric.fileLength),
   );
+  final over = overCountCell(
+    overIn(file),
+    suppressed: suppressedIn(file),
+    takenOver: takenOverIn(file),
+  );
   return '<tr data-i="$index"><td class="path">${breakable(file.path)}</td>'
       '$length<td class="n">${grouped(file.codeLines)}</td>'
       '<td class="n">${grouped(file.functions.length)}</td>'
-      '${overCountCell(overIn(file), suppressedIn(file))}'
+      '$over'
       '${coverage == null ? '' : coverageCell(coverage[file.path])}'
       '${duplication == null ? '' : duplicationCell(duplication[file.path])}'
       '</tr>';

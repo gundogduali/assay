@@ -76,6 +76,7 @@ import 'package:assay/src/rules/local_variable_only_copied.dart';
 import 'package:assay/src/rules/lookup_through_outer_context.dart';
 import 'package:assay/src/rules/loop_exits_on_first_pass.dart';
 import 'package:assay/src/rules/loop_over_known_empty.dart';
+import 'package:assay/src/rules/max_cognitive_complexity.dart';
 import 'package:assay/src/rules/max_cyclomatic_complexity.dart';
 import 'package:assay/src/rules/max_file_length.dart';
 import 'package:assay/src/rules/max_function_length.dart';
@@ -194,6 +195,7 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   AvoidGlobalMutableState(),
   MaxFunctionLength(),
   MaxCyclomaticComplexity(),
+  MaxCognitiveComplexity(),
   MaxNestingDepth(),
   MaxParameters(),
   MaxFileLength(),

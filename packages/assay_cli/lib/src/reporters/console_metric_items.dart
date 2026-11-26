@@ -10,8 +10,9 @@ import 'package:assay_cli/src/result/metric_values.dart';
 /// as make [shownAtLeast]; a last line counts the values left out, which
 /// the JSON form lists. A row has a mark for a value over its limit, the
 /// value, its place and its name; a value over its limit that a suppression
-/// silences says so, and so does a value in a file the limit rule's
-/// `exclude` covers. A name that does not fit beside its place goes on the
+/// silences says so, as does one whose violation the violation of another
+/// limit rule at the same function takes over, and a value in a file the
+/// limit rule's `exclude` covers. A name that does not fit beside its place goes on the
 /// line below it.
 final class MetricItems {
   /// Creates the block of [metric] in [report], drawn in [style].
@@ -91,6 +92,7 @@ final class MetricItems {
     final name = [
       if (item.name case final name?) ConsoleStyle.shown(name),
       if (value.suppressed) style.chip('suppressed'),
+      if (value.takenOverBy != null) style.chip('taken over'),
       if (_limitExcludedFor(item)) style.chip('no limit here'),
     ].join('  ');
     final oneLine = '$start$place  $name'.trimRight();

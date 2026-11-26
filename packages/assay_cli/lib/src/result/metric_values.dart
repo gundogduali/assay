@@ -40,7 +40,11 @@ enum Metric {
   ),
 
   /// The cognitive complexity of a function: how hard its flow is to follow.
-  cognitiveComplexity('cognitive complexity', MetricUnit.function),
+  cognitiveComplexity(
+    'cognitive complexity',
+    MetricUnit.function,
+    limitRule: 'max_cognitive_complexity',
+  ),
 
   /// The lines of code of the body of a function.
   functionLength(
@@ -114,11 +118,13 @@ final class MetricLimit {
 @immutable
 final class MeasuredValue {
   /// Creates the value [value] under [limit]; [suppressed] says whether a
-  /// suppression silences the violation it is.
+  /// suppression silences the violation it is, and [takenOverBy] names the
+  /// rule whose violation takes it over.
   const MeasuredValue(
     this.value, {
     this.limit = const Limit.none(),
     this.suppressed = false,
+    this.takenOverBy,
   });
 
   /// The value.
@@ -130,12 +136,25 @@ final class MeasuredValue {
 
   /// Whether a suppression silences the violation of the limit rule that
   /// the value is: `check` does not report it then. Always `false` for a
-  /// value that is not over its limit.
+  /// value that is not over its limit, and for one taken over.
   final bool suppressed;
+
+  /// The name of the limit rule whose violation takes over the violation
+  /// that the value is, or `null` where none does: a rule that takes over
+  /// the violations of the rule limiting this metric, by its `takesOver`,
+  /// and reports the same function, its own metric being over its limit
+  /// there as well. `check` does not report the violation then. Set only
+  /// for a value over its limit, and never with [suppressed]: a takeover
+  /// comes before any suppression.
+  final String? takenOverBy;
 
   /// Whether the value is over its limit, and so a violation of the rule
   /// that limits the metric. A value equal to the limit is not.
   bool get isOverLimit => limit.isPassedBy(value);
+
+  /// Whether the value is a violation that `check` reports: over its
+  /// limit, neither suppressed nor taken over.
+  bool get isReported => isOverLimit && !suppressed && takenOverBy == null;
 }
 
 /// A function or a class that was measured: its name, its place, and the

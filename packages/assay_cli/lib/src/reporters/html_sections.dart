@@ -145,14 +145,21 @@ String _placeOf(MeasuredItem item) => switch (item.name) {
 };
 
 /// How many values of [summary] are over [limit], with how many of them a
-/// suppression silences; a dash where the metric has no limit.
+/// suppression silences and how many the violation of another limit rule
+/// takes over; a dash where the metric has no limit.
 String _overText(MetricSummary summary, MetricLimit limit) {
   if (limit.max.max == null) return '&#8211;';
   if (summary.overLimit == 0) return '0';
-  final silenced = summary.suppressed == 0
+  final unreported = [
+    if (summary.suppressed > 0)
+      '$quietMark${grouped(summary.suppressed)} suppressed',
+    if (summary.takenOver > 0)
+      '$quietMark${grouped(summary.takenOver)} taken over',
+  ];
+  final unreportedText = unreported.isEmpty
       ? ''
-      : ' ($quietMark${grouped(summary.suppressed)} suppressed)';
-  return '$overMark${grouped(summary.overLimit)}$silenced';
+      : ' (${unreported.join(', ')})';
+  return '$overMark${grouped(summary.overLimit)}$unreportedText';
 }
 
 /// The list of the files of [result] that were not measured, each with
@@ -209,7 +216,8 @@ String footSection({
   '</dl>',
   '<p>A value over its limit is a violation of the limit rule, which '
       '<code>assay check</code> and <code>assay gate</code> report, unless a '
-      'suppression silences it. This report judges nothing.</p>',
+      'suppression silences it or the violation of another limit rule at '
+      'the same function takes it over. This report judges nothing.</p>',
   '</footer>',
 ].join('\n');
 

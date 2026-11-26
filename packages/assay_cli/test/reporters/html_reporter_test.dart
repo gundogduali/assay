@@ -90,7 +90,7 @@ void main() {
         '</thead>',
       );
       expect(textOf(functions), contains('Cyclomaticlimit 10'));
-      expect(textOf(functions), contains('Cognitiveno limit'));
+      expect(textOf(functions), contains('Cognitivelimit 15'));
       expect(textOf(functions), contains('Parameterslimit 4'));
       final summary = textOf(_between(page, 'class="cards"', '</section>'));
       expect(summary, contains('Methods per classno limit'));
@@ -111,7 +111,7 @@ void main() {
       expect(cards[0], contains('Cart.totallib/cart.dart:5'));
       expect(cards[0], contains('Measured3 functions'));
       expect(cards[0], contains('Over the limit▲1'));
-      expect(cards[1], contains('Cognitive complexityno limit'));
+      expect(cards[1], contains('Cognitive complexitylimit 15'));
       expect(cards[1], contains('14highest'));
       expect(cards[4], contains('Over the limit▲1 (△1 suppressed)'));
       expect(cards[5], contains('Measured1 class'));
@@ -236,6 +236,56 @@ void main() {
         'class',
         1,
       ]);
+    });
+
+    test('marks a value whose violation another limit rule takes over with '
+        'the hollow mark, its limit and the word, names the rule that takes '
+        'it over, counts the values taken over in the summary and among the '
+        'values of each file over a limit, and explains the mark in the '
+        'legend', () {
+      final page = _written(takenOverReportResult());
+      final cells = rowsOf(page, 'functions');
+      final cards = _between(
+        page,
+        'class="cards"',
+        '</section>',
+      ).split('<article').skip(1).map(textOf).toList();
+
+      expect(markupProblems(page), isEmpty);
+      expect(textsOf(cells)[0], [
+        'deep',
+        '△12 / 10taken over',
+        '▲22 / 15',
+        '20',
+        '△4 / 3taken over',
+        '1',
+        'lib/deep.dart:3',
+      ]);
+      expect(
+        cells[0]?[1],
+        startsWith(
+          '<td class="n quiet" title="over its '
+          'limit of 10; the violation of max_cognitive_complexity at the '
+          'function takes it over">',
+        ),
+      );
+      expect(cells[0]?[1], contains('&#9651;'));
+      expect(textsOf(cells)[2]?[2], '△16 / 15suppressed');
+      expect(textsOf(cells)[2]?[4], '△4 / 3taken over');
+      expect(cards[0], contains('Over the limit▲2 (△1 taken over)'));
+      expect(cards[1], contains('Over the limit▲2 (△1 suppressed)'));
+      expect(cards[3], contains('Over the limit▲2 (△2 taken over)'));
+      expect(
+        textsOf(rowsOf(page, 'files'))[0]?[4],
+        '▲61 suppressed3 taken over',
+      );
+      expect(
+        textOf(_between(page, '<p class="legend">', '</p>')),
+        contains(
+          '△ 72 / 60taken over over its limit, taken over by the violation '
+          'of another limit rule at the function',
+        ),
+      );
     });
 
     test('writes a project with no limits: every metric says it has none, '

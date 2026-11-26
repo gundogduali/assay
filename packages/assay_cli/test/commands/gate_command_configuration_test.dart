@@ -133,8 +133,9 @@ void main() {
     });
 
     test('lists a move from the strict preset down to the recommended one '
-        'as the preset, the three strict language modes that are off now '
-        'and the six limits that are looser, and none of the SDK lints '
+        'as the preset, the three strict language modes that are off now, '
+        'the six limits that are looser and the limit of '
+        'max_cognitive_complexity, which is gone, and none of the SDK lints '
         'that only the strict preset switches on', () async {
       final root = await _project({
         _options: 'include: package:assay_lints/strict.yaml\n',
@@ -158,6 +159,7 @@ void main() {
         for (final (rule, before, after) in const [
           ('max_function_length', 40, 60),
           ('max_cyclomatic_complexity', 10, 15),
+          ('max_cognitive_complexity', 15, null),
           ('max_nesting_depth', 3, 4),
           ('max_parameters', 4, 6),
           ('max_file_length', 400, 600),

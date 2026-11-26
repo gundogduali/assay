@@ -17,7 +17,8 @@ import '../support/violations.dart';
 /// way in which a judgement fails by a condition of the gate among the
 /// values of `failedBecause`, the related places of a violation, the code
 /// lines, the duplicated code and the cognitive complexity of each function
-/// of the metric report, and the command
+/// of the metric report, with the values whose violation another limit rule
+/// takes over, and the command
 /// `project-files` with the source of its results, their count and what
 /// its run says of itself. Version 2 held
 /// those of version 1, as the spec gave them, those added for a caller
@@ -153,6 +154,7 @@ const Map<String, String> _fieldsOfVersion3 = {
   'metrics.summaries[].highest.value': 'integer >= 0',
   'metrics.summaries[].overLimit': 'integer >= 0',
   'metrics.summaries[].suppressed': 'integer >= 0',
+  'metrics.summaries[].takenOver': 'integer >= 0',
   'metrics.files': 'array',
   'metrics.files[].path': 'string',
   'metrics.files[].limitsExcluded': 'array',
@@ -184,6 +186,8 @@ const Map<String, String> _fieldsOfVersion3 = {
       'integer | null >= 0',
   'metrics.files[].functions[].cyclomaticComplexity.overLimit': 'boolean',
   'metrics.files[].functions[].cyclomaticComplexity.suppressed': 'boolean',
+  'metrics.files[].functions[].cyclomaticComplexity.takenOverBy':
+      'optional string',
   'metrics.files[].functions[].cognitiveComplexity': 'object',
   'metrics.files[].functions[].cognitiveComplexity.value': 'integer >= 0',
   'metrics.files[].functions[].cognitiveComplexity.limit':
@@ -200,6 +204,7 @@ const Map<String, String> _fieldsOfVersion3 = {
   'metrics.files[].functions[].nestingDepth.limit': 'integer | null >= 0',
   'metrics.files[].functions[].nestingDepth.overLimit': 'boolean',
   'metrics.files[].functions[].nestingDepth.suppressed': 'boolean',
+  'metrics.files[].functions[].nestingDepth.takenOverBy': 'optional string',
   'metrics.files[].functions[].parameterCount': 'object',
   'metrics.files[].functions[].parameterCount.value': 'integer >= 0',
   'metrics.files[].functions[].parameterCount.limit': 'integer | null >= 0',
@@ -461,6 +466,8 @@ void main() {
       'a result of the metric report with duplicated code': metricReportResult(
         duplication: cartDuplication(),
       ),
+      'a result of the metric report with values taken over':
+          takenOverReportResult(),
       'a result of project-files': projectFilesResult(),
       'a result of a project that passes': const ResultParts(
         preset: 'strict',
@@ -485,6 +492,7 @@ void main() {
           coverage: cartCoverage(),
           duplication: cartDuplication(),
         ),
+        takenOverReportResult(),
         projectFilesResult(),
       ]) {
         expect(
@@ -519,15 +527,19 @@ void main() {
     });
 
     test('holds every field of the metric report of schema version 3 in a '
-        'result of the metric report with coverage and duplicated code', () {
-      final written = _placesIn(
-        _written(
-          metricReportResult(
-            coverage: cartCoverage(),
-            duplication: cartDuplication(),
+        'result of the metric report with coverage and duplicated code and '
+        'one with values taken over', () {
+      final written = {
+        ..._placesIn(
+          _written(
+            metricReportResult(
+              coverage: cartCoverage(),
+              duplication: cartDuplication(),
+            ),
           ),
         ),
-      ).toSet();
+        ..._placesIn(_written(takenOverReportResult())),
+      };
       final owed = {
         for (final field in _fieldsOfVersion3.keys)
           if (field.startsWith('metrics.') && !field.endsWith('[]')) field,
@@ -536,6 +548,7 @@ void main() {
       expect(owed, contains('metrics.files[].functions[].nestingDepth.limit'));
       expect(owed, contains('metrics.coverage.total.percent'));
       expect(owed, contains('metrics.duplication.files[].regions'));
+      expect(owed, contains('metrics.summaries[].takenOver'));
       expect(owed.difference(written), isEmpty);
     });
 

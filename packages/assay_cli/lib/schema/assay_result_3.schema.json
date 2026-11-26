@@ -719,7 +719,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["metric", "measured", "highest", "overLimit", "suppressed"],
+            "required": ["metric", "measured", "highest", "overLimit", "suppressed", "takenOver"],
             "properties": {
               "metric": {"$ref": "#/$defs/metric"},
               "measured": {
@@ -743,12 +743,17 @@
                 }
               },
               "overLimit": {
-                "description": "How many values are over their limit, suppressed or not. Each is a violation of the rule that limits the metric.",
+                "description": "How many values are over their limit, suppressed, taken over or not. Each is a violation of the rule that limits the metric.",
                 "type": "integer",
                 "minimum": 0
               },
               "suppressed": {
                 "description": "How many of the values over their limit a suppression silences, which `check` does not report.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "takenOver": {
+                "description": "How many of the values over their limit are taken over by the violation of another limit rule at the same function, which `check` does not report either.",
                 "type": "integer",
                 "minimum": 0
               }
@@ -1053,8 +1058,12 @@
           "type": "boolean"
         },
         "suppressed": {
-          "description": "Whether a suppression silences that violation, which `check` does not report then. The value is over its limit all the same. Always false for a value that is not over its limit.",
+          "description": "Whether a suppression silences that violation, which `check` does not report then. The value is over its limit all the same. Always false for a value that is not over its limit, and for one taken over.",
           "type": "boolean"
+        },
+        "takenOverBy": {
+          "description": "The limit rule whose violation at the same function takes that violation over, which `check` does not report then: a rule that takes over the violations of the rule limiting this metric and reports the function, its own metric being over its limit there. The value is over its limit all the same. Only a value over its limit has it; a takeover comes before any suppression, so a value taken over is never suppressed.",
+          "type": "string"
         }
       }
     },

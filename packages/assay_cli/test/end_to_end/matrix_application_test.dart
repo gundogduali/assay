@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 146 rules of assay, one
+/// The fixture has one violation of each of the 147 rules of assay, one
 /// result of each of the five cross-file checks (two of `duplicated_code`,
 /// one in each of two cards that copy one another) and one of each of the
 /// three asset checks: every rule and check that the program has. The
@@ -60,7 +60,7 @@ const _ofCoreRules = [
 
 /// The violations of every rule, one of each, in the order of the files and
 /// of the places in each, which the strict preset reports, and the
-/// recommended preset but for the thirty-seven rules that wait in strict. The
+/// recommended preset but for the thirty-eight rules that wait in strict. The
 /// limits of the fixture's own options file and the limits of both presets
 /// put the same functions over them.
 const _ofEveryRule = [
@@ -108,6 +108,7 @@ const _ofEveryRule = [
   'max_parameters lib/limits.dart:2:8',
   'max_nesting_depth lib/limits.dart:13:5',
   'max_cyclomatic_complexity lib/limits.dart:30:6',
+  'max_cognitive_complexity lib/limits.dart:50:14',
   'max_file_length lib/long_function.dart:1:1',
   'max_function_length lib/long_function.dart:2:8',
   'for_loop_updates_wrong_variable lib/loops.dart:13:38',
@@ -454,7 +455,7 @@ void main() {
     test('under each of the three presets, both hosts report the same '
         'violations of the rules of assay, by rule, file, line and '
         'column: under core one of each rule of core, under recommended one '
-        'of each rule but the thirty-seven that wait in strict, and under strict '
+        'of each rule but the thirty-eight that wait in strict, and under strict '
         'one of each rule; neither host warns of the options file or the '
         'pubspec, and both fail', () async {
       final project = await runs.setUpProject();
@@ -555,7 +556,7 @@ void main() {
             '  Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok\n',
           ),
-          contains('Rules  [109 on * 0 off * 37 not in the rule map]\n'),
+          contains('Rules  [109 on * 0 off * 38 not in the rule map]\n'),
           contains(
             '  + max_file_length                              advisory\n'
             '      exclude: ["test/**","integration_test/**",'

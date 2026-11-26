@@ -44,3 +44,21 @@ bool isEarly(String letter) =>
     letter == 'n' ||
     letter == 'o' ||
     letter == 'p';
+
+/// A mark for each number of [grid]: `+` for an even one over [high] and
+/// `-` for one under [low] or below zero, doubled past twice the bound.
+List<String> marksOf(List<List<int>> grid, int low, int high) {
+  final marks = <String>[];
+  for (final row in grid) {
+    for (final number in row) {
+      if (number > high && number.isEven) {
+        marks.add(number > high * 2 ? '++' : '+');
+      } else if (number < low || number.isNegative) {
+        marks.add(number < low * 2 ? '--' : '-');
+      } else {
+        marks.add('.');
+      }
+    }
+  }
+  return marks;
+}

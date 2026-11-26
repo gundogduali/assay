@@ -81,9 +81,10 @@ const _sixSeveritiesLost = [
 void main() {
   group('the changes between two configurations, where the project moved '
       'from one preset of assay to another,', () {
-    test('are the preset, the three strict language modes and the six '
-        'limits from strict to recommended, and none of the 90 SDK lints '
-        'that only strict switches on', () {
+    test('are the preset, the three strict language modes, the six limits '
+        'that are looser and the limit of max_cognitive_complexity, which is '
+        'gone, from strict to recommended, and none of the 90 SDK lints that '
+        'only strict switches on', () {
       expect(_changes(before: Preset.strict, after: Preset.recommended), [
         'preset: strict -> recommended',
         'analyzer.language.strict-casts: true -> false',
@@ -91,6 +92,7 @@ void main() {
         'analyzer.language.strict-raw-types: true -> false',
         'assay.rules.max_function_length.max: 40 -> 60',
         'assay.rules.max_cyclomatic_complexity.max: 10 -> 15',
+        'assay.rules.max_cognitive_complexity.max: 15 -> null',
         'assay.rules.max_nesting_depth.max: 3 -> 4',
         'assay.rules.max_parameters.max: 4 -> 6',
         'assay.rules.max_file_length.max: 400 -> 600',
@@ -98,7 +100,7 @@ void main() {
       ]);
     });
 
-    test('are the same ten the other way round, from recommended to '
+    test('are the same eleven the other way round, from recommended to '
         'strict', () {
       expect(_changes(before: Preset.recommended, after: Preset.strict), [
         'preset: recommended -> strict',
@@ -107,6 +109,7 @@ void main() {
         'analyzer.language.strict-raw-types: false -> true',
         'assay.rules.max_function_length.max: 60 -> 40',
         'assay.rules.max_cyclomatic_complexity.max: 15 -> 10',
+        'assay.rules.max_cognitive_complexity.max: null -> 15',
         'assay.rules.max_nesting_depth.max: 4 -> 3',
         'assay.rules.max_parameters.max: 6 -> 4',
         'assay.rules.max_file_length.max: 600 -> 400',
@@ -158,7 +161,7 @@ void main() {
 
       expect(
         _changes(before: Preset.strict, after: Preset.recommended, own: own),
-        hasLength(10),
+        hasLength(11),
       );
       expect(
         _changes(

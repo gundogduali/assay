@@ -12,6 +12,7 @@ import '../support/temporary_project.dart';
 /// The limit rules, each by the metric it limits.
 const _limitRules = {
   'max_cyclomatic_complexity',
+  'max_cognitive_complexity',
   'max_function_length',
   'max_nesting_depth',
   'max_parameters',
@@ -126,7 +127,7 @@ void main() {
         {for (final limit in report.limits) limit.metric: limit.max.max},
         {
           Metric.cyclomaticComplexity: 10,
-          Metric.cognitiveComplexity: null,
+          Metric.cognitiveComplexity: 15,
           Metric.functionLength: 40,
           Metric.nestingDepth: 3,
           Metric.parameterCount: 4,
@@ -156,20 +157,24 @@ void main() {
       );
     });
 
-    test('marks a value over its limit, and one that a suppression silences '
-        'as suppressed and over its limit all the same', () {
+    test('marks a value over its limit, one that a suppression silences as '
+        'suppressed and one whose violation another limit rule takes over '
+        'as taken over, each over its limit all the same', () {
       final over = [
         for (final metric in Metric.values)
           for (final item in report.itemsOf(metric))
             if (item.value.isOverLimit)
               '${metric.name} ${item.file}:${item.line} '
-                  '${item.value.suppressed ? 'suppressed' : 'reported'}',
+                  '${_stateOf(item.value)}',
       ];
 
       expect(over, [
         'cyclomaticComplexity lib/over_limits.dart:27 reported',
+        'cognitiveComplexity lib/over_limits.dart:99 reported',
         'functionLength lib/over_limits.dart:53 reported',
         'nestingDepth lib/over_limits.dart:13 reported',
+        'nestingDepth lib/over_limits.dart:99 taken over by '
+            'max_cognitive_complexity',
         'parameterCount lib/over_limits.dart:7 reported',
         'parameterCount lib/over_limits.dart:11 suppressed',
         'fileLength lib/measured.dart:1 reported',
@@ -182,12 +187,15 @@ void main() {
         'are suppressed', () {
       final parameters = report.summaryOf(Metric.parameterCount);
 
-      expect(parameters.measured, 15);
+      expect(parameters.measured, 16);
       expect(parameters.highest?.value.value, 5);
       expect(parameters.highest?.file, 'lib/over_limits.dart');
       expect(parameters.highest?.name, 'manyParameters');
       expect(parameters.overLimit, 2);
       expect(parameters.suppressed, 1);
+      expect(parameters.takenOver, 0);
+      expect(report.summaryOf(Metric.nestingDepth).overLimit, 2);
+      expect(report.summaryOf(Metric.nestingDepth).takenOver, 1);
       expect(report.summaryOf(Metric.methodsPerClass).measured, 2);
       expect(report.summaryOf(Metric.fileLength).measured, 3);
     });
@@ -218,20 +226,34 @@ void main() {
       expect(ExitCodes.of(result), 0);
     });
 
-    test('marks over its limit exactly the violations of the limit rules '
-        'that check finds on the same project, and as suppressed exactly '
-        'those a suppression hides there', () async {
+    test('marks over its limit, neither suppressed nor taken over, exactly '
+        'the violations of the limit rules that check reports on the same '
+        'project, as suppressed exactly those a suppression hides there, and '
+        'as taken over exactly those it does not find at all', () async {
       final judged = await _judge(fixtureProject('metrics_project'));
+      final found = {
+        ..._limitViolations(judged.violations),
+        ..._limitViolations(judged.hiddenViolations),
+      };
 
-      expect(_overLimit(report, suppressed: false), isNotEmpty);
-      expect(_overLimit(report, suppressed: true), isNotEmpty);
+      expect(_overLimit(report, 'reported'), isNotEmpty);
+      expect(_overLimit(report, 'suppressed'), isNotEmpty);
+      expect(_overLimit(report, 'taken over'), isNotEmpty);
       expect(
-        _overLimit(report, suppressed: false),
+        _overLimit(report, 'reported'),
         _limitViolations(judged.violations),
       );
       expect(
-        _overLimit(report, suppressed: true),
+        _overLimit(report, 'suppressed'),
         _limitViolations(judged.hiddenViolations),
+      );
+      expect(
+        _overLimit(report, 'taken over'),
+        {
+          for (final metric in Metric.values)
+            for (final item in report.itemsOf(metric))
+              if (item.value.isOverLimit) _asViolation(metric, item),
+        }.difference(found),
       );
     });
   });
@@ -506,15 +528,27 @@ MeasuredValue _valueOf(MeasuredDeclaration declaration, Metric metric) =>
 FileMetrics _file(MetricReport report, String path) =>
     report.files.singleWhere((file) => file.path == path);
 
-/// Each value of [report] over its limit, that a suppression silences or
-/// not as [suppressed] says, as the violation of its limit rule it is: the
-/// rule, the file, and the line and the column it starts at.
-Set<String> _overLimit(MetricReport report, {required bool suppressed}) => {
+/// What [value], a value over its limit, is to `check`: `reported`,
+/// `suppressed`, or `taken over` with the rule that takes it over.
+String _stateOf(MeasuredValue value) => switch (value) {
+  MeasuredValue(takenOverBy: final rule?) => 'taken over by $rule',
+  MeasuredValue(suppressed: true) => 'suppressed',
+  _ => 'reported',
+};
+
+/// Each value of [report] over its limit that is [state] to `check`, by
+/// the first word of [_stateOf], as the violation of its limit rule it is.
+Set<String> _overLimit(MetricReport report, String state) => {
   for (final metric in Metric.values)
     for (final item in report.itemsOf(metric))
-      if (item.value.isOverLimit && item.value.suppressed == suppressed)
-        '${metric.limitRule} ${item.file} ${item.line}:${item.column}',
+      if (item.value.isOverLimit && _stateOf(item.value).startsWith(state))
+        _asViolation(metric, item),
 };
+
+/// [item], a value of [metric], as the violation of its limit rule it is:
+/// the rule, the file, and the line and the column it starts at.
+String _asViolation(Metric metric, MeasuredItem item) =>
+    '${metric.limitRule} ${item.file} ${item.line}:${item.column}';
 
 /// Each of [violations] that is of a limit rule, in the form of
 /// [_overLimit].

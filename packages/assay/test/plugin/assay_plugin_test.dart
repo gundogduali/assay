@@ -124,8 +124,10 @@ void main() {
 
   group('the plugin', () {
     test('gives the adapter of avoid_non_null_assertion the rule '
-        'incomplete_enum_map_lookup and the adapter of avoid_late the rule '
-        'late_field_never_assigned, which take their violations over, and '
+        'incomplete_enum_map_lookup, the adapter of avoid_late the rule '
+        'late_field_never_assigned and the adapters of '
+        'max_cyclomatic_complexity and max_nesting_depth the rule '
+        'max_cognitive_complexity, which take their violations over, and '
         'every other adapter no rule', () {
       final registered = _RecordingRegistry();
 
@@ -141,6 +143,8 @@ void main() {
         {
           'avoid_non_null_assertion': ['incomplete_enum_map_lookup'],
           'avoid_late': ['late_field_never_assigned'],
+          'max_cyclomatic_complexity': ['max_cognitive_complexity'],
+          'max_nesting_depth': ['max_cognitive_complexity'],
         },
       );
     });

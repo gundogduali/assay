@@ -23,7 +23,7 @@ lib/broken.dart                          [not measured * 1 compile error]
 
 Metric                 limit  measured  highest  over limit
 cyclomatic complexity     10         3       12           1
-cognitive complexity    none         3       14           -
+cognitive complexity      15         3       14           0
 function length           40         3       80           0
 nesting depth              3         3        2           0
 parameter count            4         3        5  1 (1 suppressed)
@@ -35,7 +35,7 @@ Cyclomatic complexity                    [limit 10 * 1 over * 3 functions]
      2  lib/cart.dart:40:3  Cart.add
      1  test/cart_test.dart:3:3  main
 
-Cognitive complexity                     [no limit * 3 functions]
+Cognitive complexity                     [limit 15 * 0 over * 3 functions]
     14  lib/cart.dart:5:3  Cart.total
      1  lib/cart.dart:40:3  Cart.add
      0  test/cart_test.dart:3:3  main
@@ -84,6 +84,38 @@ File length                              [limit 400 * 0 over * 2 files]
 
       expect(text, contains('\x1B[33m!\x1B[0m 12'));
       expect(withoutColour(text), contains('assay metrics · strict'));
+    });
+
+    test('marks a value whose violation another limit rule takes over as '
+        'taken over, and counts in the summary those taken over beside '
+        'those suppressed', () {
+      final text = const ConsoleReporter().report(takenOverReportResult());
+
+      expect(
+        text,
+        contains(
+          'cyclomatic complexity     10         3       12  2 (1 taken over)\n'
+          'cognitive complexity      15         3       22  2 (1 suppressed)\n'
+          'function length           40         3       20           0\n'
+          'nesting depth              3         3        4  2 (2 taken over)\n',
+        ),
+      );
+      expect(_rowsUnder(text, 'Cyclomatic complexity'), [
+        '  ! 12  lib/deep.dart:3:5  deep  [taken over]',
+        '  ! 11  lib/deep.dart:30:3  flat',
+        '     6  lib/deep.dart:45:5  quiet',
+      ]);
+      expect(_rowsUnder(text, 'Cognitive complexity'), [
+        '  ! 22  lib/deep.dart:3:5  deep',
+        '  ! 16  lib/deep.dart:45:5  quiet  [suppressed]',
+        '     1  lib/deep.dart:30:3  flat',
+      ]);
+      expect(_rowsUnder(text, 'Nesting depth'), [
+        '  ! 4  lib/deep.dart:3:5  deep  [taken over]',
+        '  ! 4  lib/deep.dart:45:5  quiet  [taken over]',
+        '    1  lib/deep.dart:30:3  flat',
+      ]);
+      expect(text, endsWith('* 6 values over their limit\n'));
     });
 
     test('lists every value over its limit, and as many more as make ten, '

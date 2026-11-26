@@ -20,7 +20,8 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// - the files that are not measured, each with its compile errors;
 /// - the summary: for each metric the limit, how many functions, classes or
 ///   files were measured, the highest value, and how many values are over
-///   their limit, with how many of them a suppression silences;
+///   their limit, with how many of them a suppression silences and how
+///   many the violation of another limit rule takes over;
 /// - for each metric its values, the highest first: every value over its
 ///   limit, and as many more as make ten, see [MetricItems];
 /// - where a coverage report was given, the line coverage: the total and
@@ -143,14 +144,18 @@ final class ConsoleMetrics {
   ];
 
   /// The cell of [summary] that says how many values are over their limit:
-  /// the number, with the number of those a suppression silences; a dash
-  /// for a metric that has no limit anywhere.
+  /// the number, with the number of those a suppression silences and of
+  /// those taken over; a dash for a metric that has no limit anywhere.
   String _overLimit(MetricSummary summary) {
     if (summary.metric.limitRule == null) return '-';
     final over = '${summary.overLimit}';
     final painted = summary.overLimit > 0 ? style.yellow(over) : over;
-    if (summary.suppressed == 0) return painted;
-    return '$painted (${summary.suppressed} suppressed)';
+    final unreported = [
+      if (summary.suppressed > 0) '${summary.suppressed} suppressed',
+      if (summary.takenOver > 0) '${summary.takenOver} taken over',
+    ];
+    if (unreported.isEmpty) return painted;
+    return '$painted (${unreported.join(', ')})';
   }
 
   /// The last line of the report of [result], which carries [metrics]: the

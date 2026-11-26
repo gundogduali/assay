@@ -46,6 +46,7 @@ plugins:
       avoid_global_mutable_state: true
       max_function_length: true
       max_cyclomatic_complexity: true
+      max_cognitive_complexity: true
       max_nesting_depth: true
       max_parameters: true
       max_file_length: true
@@ -386,7 +387,7 @@ linter:
 
 assay:
   rules:
-    # The limits of the six limit rules. A limit rule has no limit of its own
+    # The limits of the seven limit rules. A limit rule has no limit of its own
     # and reports nothing without one. A project gives a rule another limit
     # under the `assay:` key of its own options file, and a limit of its own
     # leaves the `exclude` of the rule as it is here.
@@ -402,6 +403,7 @@ assay:
         - integration_test/**
         - test_driver/**
     max_cyclomatic_complexity: {max: 10}
+    max_cognitive_complexity: {max: 15}
     max_nesting_depth: {max: 3}
     max_parameters: {max: 4}
     max_file_length:

@@ -140,6 +140,9 @@ final class HtmlReporter implements Reporter {
       '</span>'
       '<span><span class="sample quiet">$_quietSample</span> over its '
       'limit, silenced by a suppression</span>'
+      '<span><span class="sample quiet">$_takenOverSample</span> over its '
+      'limit, taken over by the violation of another limit rule at the '
+      'function</span>'
       '<span><span class="tag">no limit here</span> the limit rule '
       'excludes the file</span>'
       '${withCoverage ? coverageLegend : ''}'
@@ -149,6 +152,9 @@ final class HtmlReporter implements Reporter {
 
   static const _quietSample =
       '&#9651; 72 / 60<span class="tag">suppressed</span>';
+
+  static const _takenOverSample =
+      '&#9651; 72 / 60<span class="tag">taken over</span>';
 
   /// The policy of the page: nothing may be loaded, and only the page's own
   /// style sheet and script may apply, each named by its hash.

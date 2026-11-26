@@ -44,7 +44,7 @@ class App extends StatelessWidget {
       Text('${parsed('1')} ${notYet()} ${status(paid: true)}'),
       Text('${total([retries])} ${labelOf('code', retries)}'),
       Text('${address('a', 'b', 'c', 'd', 'e', 'f', 'g')} ${sumOf([])}'),
-      Text('${isEarly('a')} ${song()}'),
+      Text('${isEarly('a')} ${song()} ${marksOf([], 0, 1)}'),
       Text('${Size(1, 2).width} ${Size(1, 2).height} ${Size(1, 2).area}'),
       Text('${same(retries)} ${scores('a')} ${marked(true)} ${next(null)}'),
       Text('${unchanged([], [])} ${allowed(true)} ${known('a')}'),

@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 146 rules of assay, each with its tier, the kind of '
+    test('lists the 147 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -195,6 +195,12 @@ void main() {
             Tier.advisory,
             RuleScope.dart,
             Preset.recommended,
+          ),
+          (
+            'max_cognitive_complexity',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
           ),
           (
             'max_nesting_depth',
@@ -826,19 +832,19 @@ void main() {
       );
     });
 
-    test('holds 120 rules for any Dart code and 26 for code that uses '
-        'Flutter, 35 of them blocking and 111 advisory', () {
+    test('holds 121 rules for any Dart code and 26 for code that uses '
+        'Flutter, 35 of them blocking and 112 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(146));
-      expect(count((rule) => rule.scope == RuleScope.dart), 120);
+      expect(ruleRegistry.rules, hasLength(147));
+      expect(count((rule) => rule.scope == RuleScope.dart), 121);
       expect(count((rule) => rule.scope == RuleScope.flutter), 26);
       expect(count((rule) => rule.tier == Tier.blocking), 35);
-      expect(count((rule) => rule.tier == Tier.advisory), 111);
+      expect(count((rule) => rule.tier == Tier.advisory), 112);
     });
 
-    test('gives a limit rule no limit of its own: each of the six has the '
+    test('gives a limit rule no limit of its own: each of the seven has the '
         'rule parameter max, which is no limit until a preset or the project '
         'gives one', () {
       final limitRules = {
@@ -850,6 +856,7 @@ void main() {
       expect(limitRules.keys, [
         'max_function_length',
         'max_cyclomatic_complexity',
+        'max_cognitive_complexity',
         'max_nesting_depth',
         'max_parameters',
         'max_file_length',
@@ -873,10 +880,12 @@ void main() {
       expect(ruleRegistry.find('AVOID_NON_NULL_ASSERTION'), isNull);
     });
 
-    test('has two rules that take over the violations of another, each of a '
-        'broader rule at the same place: incomplete_enum_map_lookup those of '
+    test('has three rules that take over the violations of others, each at '
+        'the same place: incomplete_enum_map_lookup those of '
         'avoid_non_null_assertion, late_field_never_assigned those of '
-        'avoid_late', () {
+        'avoid_late, each a broader rule, and max_cognitive_complexity those '
+        'of max_cyclomatic_complexity and max_nesting_depth, which limit '
+        'other metrics of the same function', () {
       expect(
         {
           for (final rule in ruleRegistry.rules)
@@ -885,6 +894,10 @@ void main() {
         {
           'incomplete_enum_map_lookup': {'avoid_non_null_assertion'},
           'late_field_never_assigned': {'avoid_late'},
+          'max_cognitive_complexity': {
+            'max_cyclomatic_complexity',
+            'max_nesting_depth',
+          },
         },
       );
     });
