@@ -13,6 +13,12 @@ import 'package:yaml/yaml.dart';
 /// `dependency_overrides` of a pubspec, [isPubspec], are the names of
 /// packages and bind nothing, though the address of a hosted package below
 /// them is read.
+///
+/// A list or a map that aliases reach again is walked once, as what it
+/// binds is the same wherever it is reached, but where its keys are the
+/// names of packages once and bind once: a document of aliases of aliases
+/// takes no longer than its text. A text is judged at each place it is
+/// reached, under the name it has there.
 List<ShippedSecret> secretsInDocument(
   YamlNode document, {
   required bool isPubspec,
@@ -33,6 +39,13 @@ final class _Walk {
   final _Found _found;
   final bool _isPubspec;
 
+  /// The lists and maps walked, by whether their keys were the names of
+  /// packages: each is walked once in either way.
+  final ({Set<YamlNode> binding, Set<YamlNode> naming}) _walked = (
+    binding: Set.identity(),
+    naming: Set.identity(),
+  );
+
   /// The sections of a pubspec whose keys are the names of packages.
   static const _dependencies = {
     'dependencies',
@@ -45,14 +58,17 @@ final class _Walk {
   void of(YamlNode node, {required String? name, required int depth}) {
     switch (node) {
       case YamlMap(:final nodes):
+        final namesPackages = _namesPackages(name, depth);
+        if (!_firstWalkOf(node, namesPackages: namesPackages)) return;
         for (final MapEntry(:key, :value) in nodes.entries) {
           final keyName = switch (key) {
             YamlScalar(value: final String text) => text,
             _ => null,
           };
-          of(value, name: _bindingOf(keyName, name, depth), depth: depth + 1);
+          of(value, name: namesPackages ? null : keyName, depth: depth + 1);
         }
       case YamlList(:final nodes):
+        if (!_firstWalkOf(node, namesPackages: false)) return;
         for (final item in nodes) {
           of(item, name: null, depth: depth + 1);
         }
@@ -61,11 +77,17 @@ final class _Walk {
     }
   }
 
-  /// The name that [key], a key of a map under the key [parent], binds its
-  /// value to, [depth] maps below the top: none for the name of a package
-  /// in a section of the dependencies of a pubspec.
-  String? _bindingOf(String? key, String? parent, int depth) =>
-      _isPubspec && depth == 1 && _dependencies.contains(parent) ? null : key;
+  /// Whether the keys of a map under the key [parent], [depth] maps below
+  /// the top, are the names of packages, which bind nothing: those of a
+  /// section of the dependencies of a pubspec.
+  bool _namesPackages(String? parent, int depth) =>
+      _isPubspec && depth == 1 && _dependencies.contains(parent);
+
+  /// Whether [node], a list or a map, is walked here for the first time
+  /// with its keys as the names of packages, [namesPackages], or not; it
+  /// is walked now.
+  bool _firstWalkOf(YamlNode node, {required bool namesPackages}) =>
+      (namesPackages ? _walked.naming : _walked.binding).add(node);
 
   /// Keeps what [text], a value written [at] these offsets under the key
   /// [name], holds of a secret: a credential of its shape, else a secret
