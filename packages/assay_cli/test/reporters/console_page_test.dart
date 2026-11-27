@@ -232,10 +232,10 @@ below
         ], 40),
         ['- 9 |     if (a  &&  b) {'],
       );
-      expect(
-        _set(const [Span.verbatim('  return  first + second;')], 16),
-        ['  return  first', '+ second;'],
-      );
+      expect(_set(const [Span.verbatim('  return  first + second;')], 16), [
+        '  return  first',
+        '+ second;',
+      ]);
       expect(_set(const [Span('a'), Span.verbatim('')], 10), ['a']);
     });
   });
@@ -349,13 +349,7 @@ below
           ],
           indent: 2,
         ).linesIn(ConsoleStyle.plain, 20),
-        [
-          '  Key  Value',
-          '  ----------',
-          'a check',
-          '  max  60',
-          'far out',
-        ],
+        ['  Key  Value', '  ----------', 'a check', '  max  60', 'far out'],
       );
     });
 

@@ -128,24 +128,18 @@ void main() {
       final run = await _run(['config'], project);
 
       expect(run.exitCode, 0);
-      expect(
-        run.out,
-        contains(
-          '\n'
-          '  Versions  assay_cli $assayVersion != assay_lints $older  !\n'
-          '            They differ, so the editor and the command line can '
-          'disagree. Run\n'
-          '            `dart pub global activate assay_cli $older` to bring '
-          'them into line.\n'
-          '\n',
-        ),
-      );
+      expect(rowsOfBox(run.out, 'assay config').skip(2), [
+        'Versions  assay_cli $assayVersion != assay_lints $older  !',
+        '          They differ, so the editor and the command line can '
+            'disagree. Run',
+        '          `dart pub global activate assay_cli $older` to bring them '
+            'into line.',
+      ]);
       expect(run.err, warning);
       expect(
         (await _run(['config', '--color=always'], project)).out,
         contains(
-          'assay_cli $assayVersion ≠ assay_lints $older  '
-          '\x1B[33m!\x1B[0m\n',
+          '\x1B[33massay_cli $assayVersion ≠ assay_lints $older  !\x1B[0m',
         ),
       );
     });
@@ -214,13 +208,8 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(
-        run.out,
-        contains(
-          '\n'
-          '  Versions  assay_cli $assayVersion = assay_lints $assayVersion  '
-          'ok\n'
-          '\n',
-        ),
+        rowsOfBox(run.out, 'assay config').last,
+        'Versions  assay_cli $assayVersion = assay_lints $assayVersion  ok',
       );
       expect(run.err, isEmpty);
     });
@@ -247,13 +236,9 @@ void main() {
       final run = await _run(['config'], project);
 
       expect(
-        run.out,
-        contains(
-          '\n'
-          '  Versions  assay_cli $assayVersion * the project resolves no '
-          'assay_lints package\n'
-          '\n',
-        ),
+        rowsOfBox(run.out, 'assay config').last,
+        'Versions  assay_cli $assayVersion * the project resolves no '
+        'assay_lints package',
       );
       expect(run.err, isEmpty);
     });
@@ -280,11 +265,9 @@ void main() {
       final run = await _run(['config'], project);
 
       expect(
-        run.out,
-        contains(
-          '  Versions  assay_cli $assayVersion * the project resolves no '
-          'assay_lints package\n',
-        ),
+        rowsOfBox(run.out, 'assay config').last,
+        'Versions  assay_cli $assayVersion * the project resolves no '
+        'assay_lints package',
       );
       expect(run.err, isNot(contains('warning')));
     });

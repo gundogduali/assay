@@ -206,7 +206,8 @@ void main() {
         'include: package:assay_lints/strict.yaml\n',
       );
       expect(config.exitCode, 0, reason: config.err);
-      expect(config.out, startsWith('assay config\n\n  Preset    strict\n'));
+      expect(config.out, startsWith('+- assay config ---'));
+      expect(config.out, contains('\n| Preset    strict '));
     });
 
     test('a package that resolves an assay_lints of another version than '

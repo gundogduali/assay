@@ -106,8 +106,8 @@ $_agentPlugin
       expect(run.exitCode, 0);
       expect(_read(root, _options), 'include: package:assay_lints/core.yaml\n');
       expect(config.exitCode, 0);
-      expect(config.out, contains('\n  Preset    core\n'));
-      expect(config.out, contains('\nok No configuration errors\n'));
+      expect(rowsOfBox(config.out, 'assay config'), contains('Preset    core'));
+      expect(titlesIn(config.out).last, 'ok No configuration errors');
       expect(config.err, isEmpty);
     });
 

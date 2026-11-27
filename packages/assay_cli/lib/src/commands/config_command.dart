@@ -66,7 +66,7 @@ final class ConfigCommand extends AssayCommand {
           project,
           environment.rules,
           versionAgreementWith(project),
-          style,
+          page,
           command: 'assay $name',
           verbose: arguments?.flag(_verboseFlag) ?? false,
         ),

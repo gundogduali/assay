@@ -165,10 +165,10 @@ void main() {
       stringContainsInOrder([
         'avoid_dynamic',
         'off in $seen',
-        '($seen)',
         'old/**',
-        '($seen)',
+        seen,
         'gen/**',
+        seen,
       ]),
     );
     expect(run.out, isNot(contains('\x1B[31mRules')));

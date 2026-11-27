@@ -81,7 +81,8 @@ void main() {
       final run = await program.run(['config'], workingDirectory: root);
 
       expect(run.exitCode, 0, reason: run.err);
-      expect(config, startsWith('assay config\n\n  Preset    core '));
+      expect(config, startsWith('+- assay config ---'));
+      expect(config, contains('\n| Preset    core '));
       expect(run.out, config);
     });
 

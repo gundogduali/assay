@@ -552,29 +552,34 @@ void main() {
       expect(
         config.out,
         allOf(
-          startsWith(
-            'assay config\n'
-            '\n'
-            '  Preset    recommended (development variant)\n'
-            '  Options   analysis_options.yaml\n'
-            '  Versions  assay_cli $assayVersion = assay_lints '
-            '$assayVersion  ok\n',
-          ),
-          contains('Rules  [109 on * 0 off * 38 not in the rule map]\n'),
+          startsWith('+- assay config ---'),
+          contains('\n| Preset    recommended (development variant) '),
+          contains('\n| Options   analysis_options.yaml '),
           contains(
-            '  + max_file_length                              advisory\n'
-            '      exclude: ["test/**","integration_test/**",'
-            '"test_driver/**"]\n'
-            '      max: 64\n',
+            '\n| Versions  assay_cli $assayVersion = assay_lints '
+            '$assayVersion  ok ',
           ),
-          contains(
-            'Asset checks  [3 on * 0 off]\n'
-            '  + unused_assets\n'
-            '  + oversized_assets\n'
-            '      max_kb: {"1.0x":1,"2.0x":1000,"3.0x":1500}\n'
-            '  + missing_asset_variants\n',
-          ),
-          endsWith('ok No configuration errors\n'),
+          contains(' 109 on * 0 off * 38 not in the rule map -+\n'),
+        ),
+      );
+      expect(
+        config.out,
+        allOf(
+          stringContainsInOrder([
+            '\n| +  max_file_length                              advisory ',
+            '\n|      exclude: ["test/**","integration_test/**",'
+                '"test_driver/**"] ',
+            '\n|      max: 64 ',
+          ]),
+          stringContainsInOrder([
+            '\n+- Asset checks -',
+            ' 3 on * 0 off -+\n',
+            '\n| + unused_assets ',
+            '\n| + oversized_assets ',
+            '\n|   max_kb  {"1.0x":1,"2.0x":1000,"3.0x":1500} ',
+            '\n| + missing_asset_variants ',
+          ]),
+          contains('\n+- ok No configuration errors -'),
         ),
       );
       expect(growing.exitCode, 0, reason: growing.err);

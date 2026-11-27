@@ -1,6 +1,9 @@
 /// What the tests of the text written for a person ask of it.
 library;
 
+import 'package:assay_cli/assay_cli.dart';
+import 'package:test/test.dart';
+
 /// [text] without the escape codes that colour it.
 String withoutColour(String text) =>
     text.replaceAll(RegExp('\x1B\\[[0-9;]*m'), '');
@@ -68,3 +71,29 @@ String unframed(String text) => [
     else if (!RegExp('^[╭╰+][─-]').hasMatch(line))
       line,
 ].join('\n');
+
+/// Expects every line of a box of [text] to take [width] columns on a
+/// terminal, as its frame does, and no other line of it to take more.
+void expectBoxesOfWidth(String text, int width) {
+  final lines = text.split('\n');
+  final inBoxes = [
+    for (final line in lines)
+      if (RegExp('^(\x1B\\[[0-9]+m)*[╭│╰+|]').hasMatch(line)) line,
+  ];
+  expect(inBoxes, isNotEmpty);
+  expect(inBoxes.map(ConsoleStyle.columnsOf), everyElement(width));
+  expect(
+    lines.map(ConsoleStyle.columnsOf),
+    everyElement(lessThanOrEqualTo(width)),
+  );
+}
+
+/// The forms of a text for a person to read, each by the options of a
+/// command that ask for it on a terminal, with whether the person asked
+/// every program for no colour: the form for a terminal, the one without
+/// colour and the plain form.
+const List<({String name, String colour, bool noColour})> formsOnATerminal = [
+  (name: 'terminal', colour: 'always', noColour: false),
+  (name: 'terminalWithoutColour', colour: 'auto', noColour: true),
+  (name: 'plain', colour: 'never', noColour: false),
+];
