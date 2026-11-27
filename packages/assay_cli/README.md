@@ -167,10 +167,11 @@ that a program reads.
 
 ## Judging an AI agent's changes
 
-The agent plugin `assay-agent` holds an AI coding agent to the gate at the
-end of each turn: while the gate fails, the agent is told what fails and
-works on. It is installed apart, in the agent, and runs this program; its
-readme, `plugins/assay-agent/README.md` in the repository of assay, says how.
+The agent plugin `assay-agent`, for Claude Code and Codex, holds an AI
+coding agent to the gate at the end of each turn: while the gate fails, the
+agent is told what fails and works on. It is installed apart, in the agent,
+and runs this program; its readme, `plugins/assay-agent/README.md` in the
+repository of assay, says how.
 
 ## In CI
 

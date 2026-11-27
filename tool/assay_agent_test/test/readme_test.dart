@@ -1,5 +1,6 @@
 /// The readme of the agent plugin says what the plugin is: the names it is
-/// installed by, its setting, its hooks and where it keeps its state.
+/// installed by in Claude Code and in Codex, the setting of each agent, the
+/// hooks and where it keeps its state.
 library;
 
 import 'dart:convert';
@@ -9,12 +10,20 @@ import 'package:assay_agent/assay_agent.dart';
 import 'package:test/test.dart';
 
 import 'support/activated_assay.dart';
+import 'support/codex_wiring.dart';
 import 'support/files.dart';
 import 'support/plugin_runs.dart';
 
 Map<String, Object?> _json(String root, String file) =>
     jsonDecode(File(pathIn(root, file)).readAsStringSync())
         as Map<String, Object?>;
+
+/// The source that [readme] adds as a marketplace with [command], in the
+/// first line that starts with it.
+String? _marketplaceSource(String readme, String command) => RegExp(
+  '^${RegExp.escape(command)} (\\S+)\$',
+  multiLine: true,
+).firstMatch(readme)?.group(1);
 
 void main() {
   final readme = File(pathIn(pluginRoot(), 'README.md')).readAsStringSync();
@@ -34,20 +43,54 @@ void main() {
     );
   });
 
-  test('names the setting of the manifest, how assay is found and the '
-      'result schema it reads', () {
+  test('installs the plugin in Codex by the names of its manifest for Codex '
+      'and of the marketplace of Codex, from the same repository', () {
+    final manifest = _json(pluginRoot(), '.codex-plugin/plugin.json');
+    final marketplace = _json(
+      workspaceRoot(),
+      '.agents/plugins/marketplace.json',
+    );
+
+    expect(
+      readme,
+      contains('codex plugin add ${manifest['name']}@${marketplace['name']}\n'),
+    );
+    expect(
+      _marketplaceSource(readme, 'codex plugin marketplace add'),
+      allOf(isNotNull, _marketplaceSource(readme, '/plugin marketplace add')),
+    );
+  });
+
+  test('names the setting of each agent, that of the manifest for Claude '
+      'Code and the variable of Codex, how assay is found and the result '
+      'schema it reads', () {
     final manifest = _json(pluginRoot(), '.claude-plugin/plugin.json');
     final settings = manifest['userConfig'] as Map<String, Object?>? ?? {};
 
     for (final setting in settings.keys) {
       expect(readme, contains('`$setting`'));
     }
+    expect(readme, contains('`${const CodexAdapter().assaySetting.variable}`'));
     expect(readme, contains('assay version --json'));
     expect(readme, contains('`${GateResult.schema}`'));
   });
 
+  test('names the tools after which each agent runs the hook after an '
+      'edit', () {
+    final claudeCode = wiredHooks()[ClaudeCodeHook.afterEdit]?.matcher;
+    final codex = codexWiredHooks(
+      codexPluginRoot(),
+    )[CodexHook.afterEdit]?.matcher;
+
+    expect([claudeCode, codex], everyElement(isNotNull));
+    for (final tool in [...?claudeCode?.split('|'), ?codex]) {
+      expect(readme, contains('`$tool`'), reason: tool);
+    }
+  });
+
   test('names the hooks it has, where it keeps its state and how long', () {
     expect(wiredHooks(), hasLength(3));
+    expect(codexWiredHooks(codexPluginRoot()), hasLength(3));
     for (final place in [
       SessionStore.directory,
       MarkFiles.directory,

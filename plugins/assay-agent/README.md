@@ -1,9 +1,9 @@
 # assay-agent
 
-The agent plugin of assay for Claude Code. At the end of each turn it runs
-the gate of assay on the Dart files the session changed and hands what it
-finds back to the agent: while the gate fails, the agent is told what fails
-and works on.
+The agent plugin of assay for Claude Code and Codex. At the end of each
+turn it runs the gate of assay on the Dart files the session changed and
+hands what it finds back to the agent: while the gate fails, the agent is
+told what fails and works on.
 
 The plugin does not hold assay itself. It runs the program `assay` of the
 package `assay_cli`, installed on the machine, and reads its JSON result;
@@ -18,10 +18,12 @@ The plugin has three hooks:
   repository, the baseline and the options files, and the whole-project
   results that stand already: those of the cross-file checks and of the
   project-file checks. It prints nothing.
-- **After each edit** (the tools Edit and Write) it records the touched file
-  in the session's ledger, with what a Dart file held before the first
-  touch. That ledger is what says what changed in a project with no git
-  repository. It prints nothing.
+- **After each edit** (the tools `Edit` and `Write` of Claude Code, and
+  `apply_patch` of Codex, one patch of which can add, update, move and
+  delete several files) it records each touched file in the session's
+  ledger, with what a Dart file held before the first touch. That ledger
+  is what says what changed in a project with no git repository. It prints
+  nothing.
 - **At turn end** it runs `assay gate --scope changed --since <the mark>`
   and decides from the result:
   - The gate fails (a blocking violation in a changed file, a changed file
@@ -41,7 +43,8 @@ The plugin has three hooks:
     change copied, with the places of the other copies, and a secret or a
     weak setting of the platform the change wrote into a file the app ships
     or is built with): it is handed to the agent once in the session, and
-    the turn ends.
+    the turn ends. Under Codex it is shown to the person instead (see
+    "Under Codex").
   - The agent stops again without changing anything since it was blocked:
     it is let go, and the person is told that the gate still fails. This
     holds for a block on a suppression or a coverage-ignore comment too, so
@@ -91,19 +94,35 @@ Claude Code:
 A checkout of the repository works as a marketplace too:
 `/plugin marketplace add /absolute/path/to/assay`.
 
+In Codex, from a terminal:
+
+```text
+codex plugin marketplace add gundogduali/assay
+codex plugin add assay-agent@assay
+```
+
+A checkout of the repository works as a marketplace of Codex too:
+`codex plugin marketplace add /absolute/path/to/assay`. Codex runs the
+hooks of a plugin only once the person has trusted them: at the review it
+offers when it starts, or with `/hooks` in a session. It asks again after
+every update of the plugin. Until they are trusted, nothing of the plugin
+runs, and the plugin cannot say so. The plugin follows Codex 0.172.0.
+
 The plugin judges a project that has adopted assay: a preset included in
 `analysis_options.yaml` and the program `assay` installed, as the readme of
 `assay_cli` describes.
 
 ## Requirements
 
-- **The Dart SDK on PATH** of Claude Code. The first hook builds the
+- **The Dart SDK on PATH** of the agent's hooks. The first hook builds the
   plugin's own program with `dart compile exe` into the plugin's data
   directory, once per version and offline; that takes some seconds, and
   every later hook starts the built program at once. Where `dart` is not on
   PATH, the person is told once in the session and nothing is judged.
 - **The program `assay`**, found in this order:
-  1. the setting `assay_command`, where it is set;
+  1. the command the person set, where it is set: the setting
+     `assay_command` under Claude Code, the environment variable
+     `ASSAY_COMMAND` under Codex;
   2. `assay` on PATH;
   3. `assay` in the `bin` directory of the pub cache: `$PUB_CACHE/bin`, or
      `~/.pub-cache/bin`, or on Windows `%LOCALAPPDATA%\Pub\Cache\bin`, where
@@ -116,7 +135,7 @@ The plugin judges a project that has adopted assay: a preset included in
   an `assay_cli` that writes an earlier one is such a program: update the
   program and the plugin together.
 
-## The setting `assay_command`
+## The command of assay
 
 The whole command line that runs assay, split into words without a shell,
 for an `assay` that is neither on PATH nor in the pub cache. For example:
@@ -125,8 +144,17 @@ for an `assay` that is neither on PATH nor in the pub cache. For example:
 dart pub global run assay_cli:assay
 ```
 
-Claude Code asks for it when the plugin is enabled; leave it empty to have
-the plugin look for `assay` itself.
+- **Claude Code** asks for it as the setting `assay_command` when the
+  plugin is enabled; leave it empty to have the plugin look for `assay`
+  itself.
+- **Codex** has no settings for a plugin: set the environment variable
+  `ASSAY_COMMAND` where Codex is started, as with
+  `export ASSAY_COMMAND='dart pub global run assay_cli:assay'` before
+  `codex`, or in the login profile of the shell; Codex hands its
+  environment to the hooks.
+
+The plugin reads the one of the agent it runs for: `ASSAY_COMMAND` under
+Codex, the setting under Claude Code.
 
 ## State
 
@@ -142,21 +170,79 @@ What the plugin keeps of a session is in the project, under
 Housekeeping removes what a session left once nothing was written for it in
 14 days. `.dart_tool/` is ignored by git in a Dart project already.
 
+## Under Codex
+
+The plugin judges a Codex session as it judges one of Claude Code, with
+the same message. What differs:
+
+- **The project** is the directory the session works in, where Codex was
+  started or the one `--cd` names: start Codex in the root of the package,
+  which holds `pubspec.yaml`.
+- **The news of a gate that passes goes to the person alone.** Codex's
+  hook at turn end hands the agent a text only as the reason of a block,
+  which makes the agent work on. So the message of a gate that passes with
+  something new is shown to the person, as a warning, whole where it is
+  within 1,500 characters and else cut at the end of a line, with the path
+  of the full report; the agent is handed nothing and stops. What the
+  message covered counts as handed over, so the next turn end in the same
+  state passes in silence. A gate that fails later hands the agent the
+  whole message, as under Claude Code.
+- **The bound of eight.** Codex continues a turn on every block, with no
+  limit of its own. Where the gate cannot say what the change holds, as
+  where a changed file cannot be read, the plugin cannot tell whether the
+  agent changed anything and blocks at every turn end; under Codex it holds
+  the agent at eight such turn ends in a row, lets it go at the next and
+  tells the person that the gate still fails, and so at every such turn end
+  after it, until the gate passes or blocks in a state it can compare. It
+  counts turn ends whatever the agent did between them, where Claude Code's
+  own limit of eight starts again whenever the agent calls a tool.
+- **The login shell.** Codex runs each hook with the person's shell as a
+  login shell, so the login profile runs before every hook. A line it
+  prints on standard output comes before the answer and spoils it: a
+  failing gate then does not block. What the profile takes adds to every
+  hook.
+- **Hooks run outside Codex's sandbox** once they are trusted: the plugin
+  and `assay` write `.dart_tool/` of the project, the baseline file where
+  the gate removes entries from it, and the plugin's data directory,
+  whatever the sandbox of the session allows.
+- **In a project with no git repository** the ledger holds the files of
+  each patch that applied. Codex runs no hook after a patch that failed,
+  also one that failed after it had changed some files: those are judged
+  only once a later patch names them. A file a patch adds where the person
+  had one is taken for a new file, since Codex does not say that it wrote
+  over one: its older suppressions count as new and block the turn end as
+  new ones do, as those of a file that Claude Code's `Write` writes over
+  do.
+- **Plugin hooks in the command-line program.** Codex's documentation names
+  lifecycle hooks of plugins for its desktop app; that the command-line
+  program runs them is known from its source.
+
 ## Windows
 
-The hooks run the POSIX launcher `scripts/run.sh` where Claude Code runs
-them with Git Bash, and the PowerShell launcher `scripts/run.ps1`, written
-for Windows PowerShell 5.1, where it runs them with PowerShell. Both build
-the same program and pass the hook's input to it as it came. The program
+Under Claude Code, the hooks run the POSIX launcher `scripts/run.sh` where
+Claude Code runs them with Git Bash, and the PowerShell launcher
+`scripts/run.ps1`, written for Windows PowerShell 5.1, where it runs them
+with PowerShell. Under Codex, `cmd.exe` runs the Windows command of the
+hooks file, which runs the PowerShell launcher. Both launchers build the
+same program and pass the hook's input to it as it came. The program
 `assay` is `assay.exe`, `assay.bat` or `assay.cmd`, as pub installs it.
+Under Codex neither the PowerShell launcher nor its command was tried on
+Windows.
 
 ## Troubleshooting
 
 - **Nothing is judged.** Look in `.dart_tool/assay_agent/hooks.log` of the
   project: a hook that failed writes why there. A failure of a launcher, as
-  a build that failed, is told to the person in Claude Code once in a
-  session; a build that failed is tried again after ten minutes, and its
-  output is in `build.log` of the plugin's data directory.
+  a build that failed, is told to the person once in a session; a build
+  that failed is tried again after ten minutes, and its output is in
+  `build.log` of the plugin's data directory.
+- **Nothing runs under Codex.** Codex runs no hook the person has not
+  trusted: trust them at the review Codex offers when it starts, or with
+  `/hooks`, and again after every update of the plugin. Under a policy that
+  admits managed hooks only, the plugin's hooks never run. `codex exec`
+  offers no review, so hooks not trusted before do not run there. Where no
+  hook runs, the plugin can tell nobody, and `.dart_tool/assay_agent/`
+  holds nothing of the session.
 - **The message is cut.** The message to the agent is held to its budget;
   the full report under `.dart_tool/assay_agent/reports/` has everything,
   and the message names its path.
@@ -167,4 +253,8 @@ the same program and pass the hook's input to it as it came. The program
   `--since` the gate judges the change since the commit that is checked
   out, which is not the session's change where the session committed.
 - **An update does not arrive.** Claude Code keeps an installed plugin by its
-  version: update the marketplace and the plugin with `/plugin`.
+  version: update the marketplace and the plugin with `/plugin`. Codex runs
+  a copy of the plugin in its cache, kept by its version: refresh the
+  marketplace with `codex plugin marketplace upgrade assay`, or update the
+  checkout that is the marketplace, and Codex copies the plugin again when
+  it finds another version there. Then trust its hooks again.
