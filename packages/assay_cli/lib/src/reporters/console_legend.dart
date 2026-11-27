@@ -1,4 +1,9 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/reporters/console_box.dart';
+import 'package:assay_cli/src/reporters/console_spans.dart';
+import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/reporters/console_table.dart';
+import 'package:assay_cli/src/reporters/console_violations.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 
 /// The rules that are violated, each with what is said once for it.
@@ -70,4 +75,44 @@ final class LegendEntry {
     message: message == violation.message ? message : null,
     howToFix: howToFix == violation.howToFix ? howToFix : null,
   );
+}
+
+/// The box of the rules of [legend], titled [title], `Rules` or `Checks`,
+/// or `null` where it has none: a row for each rule with its tier and the
+/// number of its violations, and below it, two columns in, its message
+/// and its how-to-fix text where every violation of the rule has the same
+/// one. An empty how-to-fix text is no row.
+ConsoleBox? legendBox(ConsoleStyle style, Legend legend, String title) {
+  if (legend.entries.isEmpty) return null;
+  final name = title == 'Rules' ? 'Rule' : 'Check';
+  return ConsoleBox(title, [
+    ConsoleTable(
+      [
+        TableColumn(name),
+        const TableColumn('Tier'),
+        const TableColumn.right('Count'),
+      ],
+      [
+        for (final (index, entry) in legend.entries.indexed) ...[
+          if (index > 0) const GapRow(),
+          CellRow([
+            Span(entry.rule),
+            Span(
+              entry.tier.name,
+              paint: entry.tier == Tier.blocking ? style.red : style.yellow,
+            ),
+            Span('${entry.count}'),
+          ]),
+          if (entry.message case final message?)
+            TextRow([Span(message)], indent: 2),
+          if (entry.howToFix case final howToFix? when howToFix.isNotEmpty)
+            TextRow(
+              fixSpans(style, howToFix),
+              indent: 2,
+              hanging: style.arrow.length + 1,
+            ),
+        ],
+      ],
+    ),
+  ]);
 }

@@ -8,6 +8,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/json_values.dart';
 import '../support/temporary_project.dart';
@@ -173,10 +174,10 @@ void main() {
       final console = await _assetsOnTheConsole(files);
 
       expect(_unusedIn(result), isEmpty);
+      expect(titlesIn(console), contains('Not checked'));
       expect(
-        console.replaceAll(RegExp(r'\s+'), ' '),
+        unbroken(rowsOfBox(console, 'Not checked').join(' ')),
         allOf(
-          contains('Not checked'),
           contains(
             '`pubspec.yaml` names no package, so it is not known whether the '
             'package is published: `unused_assets` judges no asset.',

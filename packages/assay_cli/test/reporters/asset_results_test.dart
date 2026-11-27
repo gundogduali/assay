@@ -41,37 +41,34 @@ final AssayResult _result = ResultParts(
 
 void main() {
   group('a result of an asset check, whose file is not Dart source,', () {
-    test('is a row without a line and a column under its file in the '
-        'console report for a terminal', () {
+    test('is a row without a line and a column, with a dash in their '
+        'place, under its file in the console report for a terminal', () {
       const onTerminal = ConsoleReporter(
         style: ConsoleStyle.terminalWithoutColour,
       );
 
-      expect(onTerminal.report(_result), '''
-assay check · no preset · 0 rules · 3 files
+      final text = onTerminal.report(_result);
 
-assets/data.json                         [1]
-  ! unused_assets
-
-assets/logo.png                          [1]
-  ! oversized_assets
-
-lib/a.dart                               [1]
-  ! 40:1  max_function_length
-
-Rules
-  unused_assets        [×1 advisory]
-    No Dart source of the project names the asset.
-    → Delete the file.
-  oversized_assets     [×1 advisory]
-    The 1.0x image is 612 kB, over its limit of 500 kB.
-    → Compress the image.
-  max_function_length  [×1 advisory]
-    The function is 72 lines long; the limit is 60.
-    → Split the function.
-
-✓ PASS  0 blocking · 3 advisory · 3 of 3 files
-''');
+      expect(rowsOfBox(text, 'Violations'), [
+        '   Line  Rule                 Tier',
+        '   ───────────────────────────────────',
+        'assets/data.json  1 violation',
+        '!  —     unused_assets        advisory',
+        '',
+        'assets/logo.png  1 violation',
+        '!  —     oversized_assets     advisory',
+        '',
+        'lib/a.dart  1 violation',
+        '!  40:1  max_function_length  advisory',
+      ]);
+      expect(rowsOfBox(text, 'Rules').skip(2).take(3), [
+        'unused_assets        advisory      1',
+        '  No Dart source of the project names the asset.',
+        '  → Delete the file.',
+      ]);
+      expect(rowsOfBox(text, '✓ PASS'), [
+        '0 blocking · 3 advisory · 3 of 3 files',
+      ]);
       expect(
         withoutColour(
           const ConsoleReporter(style: ConsoleStyle.terminal).report(_result),
@@ -95,31 +92,37 @@ Rules
       ];
 
       expect(
-        const ConsoleReporter().report(_result),
-        contains('''
-assets/data.json                         [1]
-  ! unused_assets
-
-assets/logo.png                          [1]
-  ! oversized_assets
-
-lib/a.dart                               [1]
-  ! 40:1  max_function_length
-'''),
+        rowsOfBox(
+          const ConsoleReporter().report(_result),
+          'Violations',
+        ).skip(2),
+        [
+          'assets/data.json  1 violation',
+          '!  -     unused_assets        advisory',
+          '',
+          'assets/logo.png  1 violation',
+          '!  -     oversized_assets     advisory',
+          '',
+          'lib/a.dart  1 violation',
+          '!  40:1  max_function_length  advisory',
+        ],
       );
       expect(
-        const ConsoleReporter().report(
-          ResultParts(violations: [first, second]).result,
-        ),
-        contains('''
-assets/a.png                             [1]
-  ! missing_asset_variants
-    The image assets/a.png has no 3.0x variant.
-
-assets/b.png                             [1]
-  ! missing_asset_variants
-    The image assets/b.png has no 3.0x variant.
-'''),
+        rowsOfBox(
+          const ConsoleReporter().report(
+            ResultParts(violations: [first, second]).result,
+          ),
+          'Violations',
+        ).skip(2),
+        [
+          'assets/a.png  1 violation',
+          '!  -     missing_asset_variants  advisory',
+          '         The image assets/a.png has no 3.0x variant.',
+          '',
+          'assets/b.png  1 violation',
+          '!  -     missing_asset_variants  advisory',
+          '         The image assets/b.png has no 3.0x variant.',
+        ],
       );
     });
 

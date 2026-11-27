@@ -26,42 +26,48 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.err, isEmpty);
+      expect(titlesIn(run.out), [
+        'assay cross-file',
+        'Not judged',
+        'Violations',
+        'Checks',
+        'ok PASS',
+      ]);
+      expect(rowsOfBox(run.out, 'assay cross-file'), [
+        'Preset  strict (development variant)',
+        'Checks  unused_code, unused_files, unused_l10n, unnecessary_nullable, '
+            'duplicated_code',
+        'Files   3',
+      ]);
       expect(
-        run.out,
-        startsWith(
-          'assay cross-file * strict (development variant) * 5 checks * '
-          '3 files\n'
-          '\n'
-          'lib/broken.dart                          '
-          '[not judged * 1 compile error]\n',
-        ),
+        rowsOfBox(run.out, 'Not judged')[2],
+        'lib/broken.dart  not judged * 1 compile error',
       );
-      expect(
-        run.out,
-        contains(
-          'lib/unused.dart                          [1]\n'
-          '  ! 1:1  unused_files\n'
-          '\n'
-          'Checks\n'
-          '  unused_files  [x1 advisory]\n'
-          '    No entry point reaches this file through imports, exports or '
-          'parts.\n'
-          '    -> Delete the file if nothing needs it, or import it where it '
-          'is used.\n',
-        ),
-      );
+      expect(rowsOfBox(run.out, 'Violations').skip(2), [
+        'lib/unused.dart  1 violation',
+        '!  1:1   unused_files  advisory',
+      ]);
+      expect(rowsOfBox(run.out, 'Checks').skip(2), [
+        'unused_files  advisory      1',
+        '  No entry point reaches this file through imports, exports or '
+            'parts.',
+        '  -> Delete the file if nothing needs it, or import it where it is '
+            'used.',
+      ]);
+      expect(rowsOfBox(run.out, 'ok PASS'), [
+        '0 blocking * 1 advisory * 1 of 3 files * 1 not judged',
+      ]);
       expect(
         run.out,
         matches(
           RegExp(
-            r'\nok PASS  0 blocking \* 1 advisory \* 1 of 3 files \* '
-            r'1 not judged\n'
+            r'-\+\n'
             r'The cross-file pass read 4 Dart files and took \d+\.\d s\.\n$',
           ),
         ),
       );
       expect(nonAsciiIn(run.out), isEmpty);
-      expect(widestLine(run.out), lessThanOrEqualTo(80));
+      expect(widestLine(run.out), 100);
     });
 
     test(
@@ -185,14 +191,13 @@ void main() {
       expect(jsonObject(result['crossFileChecks'])['checks'], [
         {'name': 'unused_files', 'status': 'off'},
       ]);
-      expect(
-        console.out,
-        startsWith(
-          'assay cross-file * strict (development variant) * 4 checks * '
-          '3 files\n'
-          '  Checks switched off: unused_files\n',
-        ),
-      );
+      expect(rowsOfBox(console.out, 'assay cross-file'), [
+        'Preset        strict (development variant)',
+        'Checks        unused_code, unused_l10n, unnecessary_nullable, '
+            'duplicated_code',
+        'Files         3',
+        'Switched off  unused_files',
+      ]);
     });
 
     test('runs unused_code alone when it is named', () async {
@@ -368,30 +373,28 @@ void main() {
 
       expect(run.exitCode, 0, reason: run.err);
       expect(
-        run.out,
-        startsWith(
-          'assay cross-file * strict (development variant) * 1 check * '
-          '3 files\n'
-          '\n'
-          'lib/screens/detail.dart                  [1]\n'
-          '  ! 4:21  duplicated_code\n'
-          '          This block of 29 lines is duplicated at '
-          'lib/screens/home.dart:4-32.\n'
-          '\n'
-          'lib/screens/home.dart                    [1]\n'
-          '  ! 4:19  duplicated_code\n'
-          '          This block of 29 lines is duplicated at '
-          'lib/screens/detail.dart:4-32.\n'
-          '\n'
-          'Checks\n'
-          '  duplicated_code  [x2 advisory]\n'
-          '    -> Move the shared code into one function, widget or class, '
-          'and use it from\n'
-          '       each place.\n'
-          '\n'
-          'ok PASS  0 blocking * 2 advisory * 2 of 3 files\n',
-        ),
+        rowsOfBox(run.out, 'assay cross-file')[1],
+        'Checks  duplicated_code',
       );
+      expect(rowsOfBox(run.out, 'Violations').skip(2), [
+        'lib/screens/detail.dart  1 violation',
+        '!  4:21  duplicated_code  advisory',
+        '         This block of 29 lines is duplicated at '
+            'lib/screens/home.dart:4-32.',
+        '',
+        'lib/screens/home.dart  1 violation',
+        '!  4:19  duplicated_code  advisory',
+        '         This block of 29 lines is duplicated at '
+            'lib/screens/detail.dart:4-32.',
+      ]);
+      expect(rowsOfBox(run.out, 'Checks').skip(2), [
+        'duplicated_code  advisory      2',
+        '  -> Move the shared code into one function, widget or class, and '
+            'use it from each place.',
+      ]);
+      expect(rowsOfBox(run.out, 'ok PASS'), [
+        '0 blocking * 2 advisory * 2 of 3 files',
+      ]);
     });
 
     test('exits with 2 and runs nothing on a configuration error', () async {
@@ -439,16 +442,19 @@ void main() {
         [for (final violation in result.violations) violation.file],
         ['lib/unused.dart'],
       );
+      final text = const ConsoleReporter().report(result);
       expect(
-        const ConsoleReporter().report(result),
-        contains(
-          'Checks that failed  [1]\n'
-          '  x unused_code\n'
-          '    The check failed with `Bad state: The check broke.`. That is a '
-          'defect of the\n'
-          '    check, not of the project.\n',
-        ),
+        boxesIn(
+          text,
+        ).firstWhere((box) => box.title == 'Checks that failed').right,
+        '1',
       );
+      expect(rowsOfBox(text, 'Checks that failed'), [
+        'x unused_code',
+        '  The check failed with `Bad state: The check broke.`. That is a '
+            'defect of the check, not of the',
+        '  project.',
+      ]);
     });
   });
 }

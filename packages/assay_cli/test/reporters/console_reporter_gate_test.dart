@@ -19,6 +19,10 @@ import '../support/violations.dart';
 String _reportOf(GateInput input) =>
     const ConsoleReporter().report(decideGate(input).result);
 
+/// The rows of the box titled [title] in the console report of [input].
+List<String> _rowsIn(GateInput input, String title) =>
+    rowsOfBox(_reportOf(input), title);
+
 void main() {
   group('the console report of the gate on a change', () {
     final everything = InputParts(
@@ -71,67 +75,99 @@ void main() {
     ).input;
 
     test('prints everything the gate judged and reports: the scope in '
-        'the first line, the files that are not judged, the violations, '
+        'the head, the files that are not judged, the violations, '
         'the rules, baseline growth, the new suppressions, the new '
         'coverage-ignore comments, the configuration changes, the verdict '
         'and what to do next', () {
       expect(_reportOf(everything), '''
-assay gate * core * 1 rule * 2 changed files
++- assay gate -------------------------------------------------------------------------------------+
+| Preset  core                                                                                     |
+| Rules   1                                                                                        |
+| Files   2 changed                                                                                |
++--------------------------------------------------------------------------------------------------+
 
-lib/broken.dart                          [not judged * 1 compile error]
-  x 3:15  invalid_assignment
-          A value of type 'String' can't be assigned to 'int'.
++- Not judged --------------------------------------------------------------------------- 2 files -+
+|    Line  Code                                                                                    |
+|    ------------------------                                                                      |
+| lib/broken.dart  not judged * 1 compile error                                                    |
+| x  3:15  invalid_assignment                                                                      |
+|          A value of type 'String' can't be assigned to 'int'.                                    |
+|                                                                                                  |
+| lib/elsewhere.dart  not judged * 1 compile error * not a changed file                            |
+| !  3:15  invalid_assignment                                                                      |
+|          A value of type 'String' can't be assigned to 'int'.                                    |
++--------------------------------------------------------------------------------------------------+
 
-lib/elsewhere.dart                       [not judged * 1 compile error * not a changed file]
-  ! 3:15  invalid_assignment
-          A value of type 'String' can't be assigned to 'int'.
++- Violations ---------------------------------------------------------------------- 3 in 2 files -+
+|    Line  Rule                 Tier                                                               |
+|    -----------------------------------                                                           |
+| lib/a.dart  2 violations                                                                         |
+| x  12:9  avoid_dynamic        blocking                                                           |
+| !  40:1  max_function_length  advisory                                                           |
+|                                                                                                  |
+| lib/untouched.dart  1 violation                                                                  |
+| !  5:1   unused_code          advisory                                                           |
++--------------------------------------------------------------------------------------------------+
 
-lib/a.dart                               [2]
-  x 12:9  avoid_dynamic
-  ! 40:1  max_function_length
++- Rules ------------------------------------------------------------------------------------------+
+| Rule                 Tier      Count                                                             |
+| ------------------------------------                                                             |
+| avoid_dynamic        blocking      1                                                             |
+|   The type is dynamic.                                                                           |
+|   -> Name the type.                                                                              |
+|                                                                                                  |
+| max_function_length  advisory      1                                                             |
+|   The function is 72 lines long; the limit is 60.                                                |
+|   -> Split the function.                                                                         |
+|                                                                                                  |
+| unused_code          advisory      1                                                             |
+|   Nothing uses this function.                                                                    |
+|   -> Remove it, or use it.                                                                       |
++--------------------------------------------------------------------------------------------------+
 
-lib/untouched.dart                       [1]
-  ! 5:1  unused_code
++- Baseline growth -------------------------------------------------------------------- 2 entries -+
+| File              Rule                                                                           |
+| -------------------------------                                                                  |
+| growth record 2 of 2026-11-22T10:00:00.000Z, 2 entries added                                     |
+| lib/grown_0.dart  avoid_dynamic                                                                  |
+| lib/grown_1.dart  avoid_dynamic                                                                  |
++--------------------------------------------------------------------------------------------------+
 
-Rules
-  avoid_dynamic        [x1 blocking]
-    The type is dynamic.
-    -> Name the type.
-  max_function_length  [x1 advisory]
-    The function is 72 lines long; the limit is 60.
-    -> Split the function.
-  unused_code          [x1 advisory]
-    Nothing uses this function.
-    -> Remove it, or use it.
++- New suppressions ---------------------------------------------------------------- 3 in 2 files -+
+| Line  Form             Codes                Justification                                        |
+| ------------------------------------------------------------                                     |
+| lib/a.dart                                                                                       |
+|    2  ignore_for_file  unused_import        no justification                                     |
+|   20  ignore           assay/avoid_dynamic  justified                                            |
+|                                                                                                  |
+| lib/broken.dart                                                                                  |
+|    7  ignore           assay/avoid_dynamic  justified                                            |
++--------------------------------------------------------------------------------------------------+
 
-Baseline growth  [2]
-  growth record 2 of 2026-11-22T10:00:00.000Z, 2 entries added
-    lib/grown_0.dart: avoid_dynamic
-    lib/grown_1.dart: avoid_dynamic
++- New coverage-ignore comments ---------------------------------------------------- 4 in 2 files -+
+| Line  Comment                                                                                    |
+| ---------------------------                                                                      |
+| lib/a.dart                                                                                       |
+|    8  coverage:ignore-start                                                                      |
+|   12  coverage:ignore-end                                                                        |
+|   30  coverage:ignore-line                                                                       |
+|                                                                                                  |
+| lib/broken.dart                                                                                  |
+|   30  coverage:ignore-file                                                                       |
++--------------------------------------------------------------------------------------------------+
 
-New suppressions  [3]
-  lib/a.dart
-    2 ignore_for_file: unused_import - no justification
-    20 ignore: assay/avoid_dynamic - justified
-  lib/broken.dart
-    7 ignore: assay/avoid_dynamic - justified
++- Configuration changes ---------------------------------------------------------------------- 2 -+
+| Key                                        Before     After                                      |
+| -----------------------------------------------------------                                      |
+| assay.rules.avoid_dynamic.enabled          true       false                                      |
+| assay.rules.max_function_length.max_lines  (not set)  200                                        |
++--------------------------------------------------------------------------------------------------+
 
-New coverage-ignore comments  [4]
-  lib/a.dart
-    8 coverage:ignore-start
-    12 coverage:ignore-end
-    30 coverage:ignore-line
-  lib/broken.dart
-    30 coverage:ignore-file
-
-Configuration changes  [2]
-  assay.rules.avoid_dynamic.enabled: true -> false
-  assay.rules.max_function_length.max_lines: (not set) -> 200
-
-x FAIL  1 blocking * 2 advisory * 2 of 2 files * 2 not judged
-  Next: fix the compile errors and the blocking violations and remove the
-        entries added to the baseline, then run `assay gate --scope changed`
-        again.
++- x FAIL -----------------------------------------------------------------------------------------+
+| 1 blocking * 2 advisory * 2 of 2 files * 2 not judged                                            |
+| -> Next: fix the compile errors and the blocking violations and remove the entries added to the  |
+|    baseline, then run `assay gate --scope changed` again.                                        |
++--------------------------------------------------------------------------------------------------+
 ''');
     });
 
@@ -143,8 +179,8 @@ x FAIL  1 blocking * 2 advisory * 2 of 2 files * 2 not judged
       expect(text, withoutColour(text));
     });
 
-    test('counts the changed files that are judged in the first line, and '
-        'has no block that is empty', () {
+    test('counts the changed files in the head, and has no box that is '
+        'empty', () {
       final text = _reportOf(
         InputParts(
           files: [judged('lib/a.dart'), judged('lib/b.dart')],
@@ -152,11 +188,15 @@ x FAIL  1 blocking * 2 advisory * 2 of 2 files * 2 not judged
         ).input,
       );
 
-      expect(text, '''
-assay gate * core * 1 rule * 2 changed files
-
-ok PASS  0 blocking * 0 advisory * 0 of 2 files
-''');
+      expect(titlesIn(text), ['assay gate', 'ok PASS']);
+      expect(rowsOfBox(text, 'assay gate'), [
+        'Preset  core',
+        'Rules   1',
+        'Files   2 changed',
+      ]);
+      expect(rowsOfBox(text, 'ok PASS'), [
+        '0 blocking * 0 advisory * 0 of 2 files',
+      ]);
     });
 
     test('says of a blocking violation in a changed file that it is in '
@@ -180,15 +220,13 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files
         ).input,
       );
 
-      expect(
-        text,
-        contains('''
-lib/a.dart                               [3]
-  x 3:9  avoid_dynamic  [in the baseline; blocks because its file was changed]
-  x 4:9  avoid_dynamic  [fix available]
-  x 5:9  avoid_dynamic
-'''),
-      );
+      expect(rowsOfBox(text, 'Violations').skip(2), [
+        'lib/a.dart  3 violations',
+        'x  3:9   avoid_dynamic  blocking  in the baseline; blocks because its '
+            'file was changed',
+        'x  4:9   avoid_dynamic  blocking  fix available',
+        'x  5:9   avoid_dynamic  blocking',
+      ]);
     });
 
     test('lists a violation the baseline knows in a changed file all the '
@@ -202,28 +240,20 @@ lib/a.dart                               [3]
         violations: [known, knownAdvisory],
         baseline: baselineWith(known: [known, knownAdvisory]),
       ).input;
-      const listed = '''
-assay gate * core * 1 rule * 1 changed file
+      final listed = _rowsIn(input, 'Violations');
 
-lib/a.dart                               [2]
-  x 3:9   avoid_dynamic  [in the baseline; blocks because its file was changed]
-  ! 40:1  max_function_length  [in the baseline]
-
-Rules
-  avoid_dynamic        [x1 blocking]
-    The type is dynamic.
-    -> Name the type.
-  max_function_length  [x1 advisory]
-    The function is 72 lines long; the limit is 60.
-    -> Split the function.
-
-x FAIL  1 blocking * 1 advisory * 1 of 1 file
-  Next: fix the blocking violations, then run `assay gate --scope changed`
-        again.
-''';
-
-      expect(_reportOf(input), listed);
-      expect(decideGate(input).fullReport, listed);
+      expect(listed.skip(2), [
+        'lib/a.dart  2 violations',
+        'x  3:9   avoid_dynamic        blocking  in the baseline; blocks '
+            'because its file was changed',
+        '!  40:1  max_function_length  advisory  in the baseline',
+      ]);
+      expect(_rowsIn(input, 'x FAIL'), [
+        '1 blocking * 1 advisory * 1 of 1 file',
+        '-> Next: fix the blocking violations, then run '
+            '`assay gate --scope changed` again.',
+      ]);
+      expect(_reportOf(input), decideGate(input).fullReport);
     });
 
     test('leaves out a result of a cross-file check that the baseline '
@@ -231,47 +261,41 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file
         'counts it apart, as the other reporters write it; the full report '
         'lists it, marked', () {
       final result = gateResultAgainstBaseline(ResultScope.changed);
-      const head = '''
-assay gate * core * 1 rule * 1 changed file
+      final report = const ConsoleReporter().report(result);
+      final full = const ConsoleReporter.fullReport().report(result);
 
-lib/old.dart                             [2]
-  x 3:9  avoid_dynamic  [in the baseline; blocks because its file was changed]
-  x 4:9  avoid_dynamic
-''';
-      const rules = '''
-  avoid_dynamic  [x2 blocking]
-    The type is dynamic.
-    -> Name the type.
-''';
-      const verdict = '''
-x FAIL  2 blocking * 0 advisory * 1 of 2 files * 1 in the baseline
-  Next: fix the blocking violations, then run `assay gate --scope changed`
-        again.
-  Removed 1 entry that no longer matches from assay_baseline.json.
-''';
-
-      expect(const ConsoleReporter().report(result), '''
-$head
-! 1 known violation  in the baseline * listed in $reportPath
-
-Rules
-$rules
-$verdict''');
-      expect(const ConsoleReporter.fullReport().report(result), '''
-$head
-lib/untouched.dart                       [1]
-  ! 5:1  unused_code  [in the baseline]
-
-Rules
-$rules  unused_code    [x1 advisory]
-    Nothing uses this function.
-    -> Remove it, or use it.
-
-x FAIL  2 blocking * 0 advisory * 2 of 2 files * 1 in the baseline
-  Next: fix the blocking violations, then run `assay gate --scope changed`
-        again.
-  Removed 1 entry that no longer matches from assay_baseline.json.
-''');
+      expect(rowsOfBox(report, 'Violations').skip(2), [
+        'lib/old.dart  2 violations',
+        'x  3:9   avoid_dynamic  blocking  in the baseline; blocks because its '
+            'file was changed',
+        'x  4:9   avoid_dynamic  blocking',
+      ]);
+      expect(rowsOfBox(report, 'x FAIL'), [
+        '2 blocking * 0 advisory * 1 of 2 files * 1 in the baseline',
+        '! 1 known violation  in the baseline * listed in $reportPath',
+        '-> Next: fix the blocking violations, then run '
+            '`assay gate --scope changed` again.',
+        'Removed 1 entry that no longer matches from assay_baseline.json.',
+      ]);
+      expect(rowsOfBox(full, 'Violations').skip(2), [
+        'lib/old.dart  2 violations',
+        'x  3:9   avoid_dynamic  blocking  in the baseline; blocks because its '
+            'file was changed',
+        'x  4:9   avoid_dynamic  blocking',
+        '',
+        'lib/untouched.dart  1 violation',
+        '!  5:1   unused_code    advisory  in the baseline',
+      ]);
+      expect(
+        rowsOfBox(full, 'Rules').skip(2).last,
+        '  -> Remove it, or use it.',
+      );
+      expect(rowsOfBox(full, 'x FAIL'), [
+        '2 blocking * 0 advisory * 2 of 2 files * 1 in the baseline',
+        '-> Next: fix the blocking violations, then run '
+            '`assay gate --scope changed` again.',
+        'Removed 1 entry that no longer matches from assay_baseline.json.',
+      ]);
       expect(
         const LineSplitter()
             .convert(const GithubReporter().report(result))
@@ -290,14 +314,11 @@ x FAIL  2 blocking * 0 advisory * 2 of 2 files * 1 in the baseline
         ).input,
       );
 
-      expect(
-        text,
-        endsWith('''
-x FAIL  0 blocking * 0 advisory * 0 of 1 file
-  Next: remove the entries added to the baseline, then run
-        `assay gate --scope changed` again.
-'''),
-      );
+      expect(rowsOfBox(text, 'x FAIL'), [
+        '0 blocking * 0 advisory * 0 of 1 file',
+        '-> Next: remove the entries added to the baseline, then run '
+            '`assay gate --scope changed` again.',
+      ]);
     });
 
     test('tells to meet the gate conditions when a condition alone fails '
@@ -324,17 +345,15 @@ x FAIL  0 blocking * 0 advisory * 0 of 1 file
         ),
       );
 
-      expect(
-        text,
-        endsWith('''
-x FAIL  0 blocking * 0 advisory * 0 of 1 file
-  Next: meet the gate conditions, then run `assay gate --scope changed` again.
-'''),
-      );
+      expect(rowsOfBox(text, 'x FAIL'), [
+        '0 blocking * 0 advisory * 0 of 1 file',
+        '-> Next: meet the gate conditions, then run '
+            '`assay gate --scope changed` again.',
+      ]);
     });
 
-    test('says what the run removed from the baseline, in a line below '
-        'the verdict, and prints no block on the baseline', () {
+    test('says what the run removed from the baseline, in the verdict, and '
+        'draws no box on the baseline', () {
       final known = violationIn('lib/a.dart', line: 3);
       final text = const ConsoleReporter().report(
         decideGate(
@@ -355,33 +374,31 @@ x FAIL  0 blocking * 0 advisory * 0 of 1 file
         ),
       );
 
-      expect(
-        text,
-        endsWith('''
-x FAIL  1 blocking * 0 advisory * 1 of 1 file
-  Next: fix the blocking violations, then run `assay gate --scope changed`
-        again.
-  Removed 1 entry that no longer matches from assay_baseline.json.
-'''),
-      );
-      expect(text, isNot(contains('Baseline  [')));
+      expect(rowsOfBox(text, 'x FAIL'), [
+        '1 blocking * 0 advisory * 1 of 1 file',
+        '-> Next: fix the blocking violations, then run '
+            '`assay gate --scope changed` again.',
+        'Removed 1 entry that no longer matches from assay_baseline.json.',
+      ]);
+      expect(titlesIn(text), isNot(contains('Baseline')));
     });
 
-    test('prints the marks and the chips of the gate in the form for a '
-        'terminal too', () {
+    test('draws the same boxes in the form for a terminal, with its '
+        'marks', () {
       final text = const ConsoleReporter(
         style: ConsoleStyle.terminalWithoutColour,
       ).report(decideGate(everything).result);
 
+      expect(text, startsWith('╭─ assay gate ─'));
       expect(
-        text,
-        startsWith('assay gate · core · 1 rule · 2 changed files\n'),
+        rowsOfBox(text, 'Not judged'),
+        contains(
+          'lib/elsewhere.dart  not judged · 1 compile error · not a changed '
+          'file',
+        ),
       );
-      expect(
-        text,
-        contains('[not judged · 1 compile error · not a changed file]'),
-      );
-      expect(text, contains('true → false'));
+      expect(rowsOfBox(text, '✗ FAIL').last, startsWith('  baseline, then'));
+      expect(withoutColour(_reportOf(everything)), isNot(contains('→')));
     });
   });
 
@@ -400,68 +417,59 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
       baseline: baselineWith(known: [known, knownAdvisory], added: 1),
     ).input;
 
-    test('names the scope in the first line, lists what the baseline does '
-        'not know, counts what it knows in one line below the list, which '
-        'names the full report, and closes with a line on the files no '
-        'change touched', () {
-      expect(_reportOf(project), '''
-assay gate * core * 1 rule * 2 files in the whole project
+    test('names the scope in the head, lists what the baseline does not '
+        'know, counts what it knows in the verdict, which names the full '
+        'report, and closes with a line on the files no change '
+        'touched', () {
+      final text = _reportOf(project);
 
-lib/new.dart                             [2]
-  x 12:9  avoid_dynamic
-  ! 40:1  max_function_length
-
-! 2 known violations  in the baseline * listed in .dart_tool/assay/reports/gate-changed.txt
-
-Rules
-  avoid_dynamic        [x1 blocking]
-    The type is dynamic.
-    -> Name the type.
-  max_function_length  [x1 advisory]
-    The function is 72 lines long; the limit is 60.
-    -> Split the function.
-
-Baseline growth  [1]
-  growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added
-    lib/grown_0.dart: avoid_dynamic
-
-x FAIL  1 blocking * 1 advisory * 1 of 2 files * 2 in the baseline
-  Next: fix the blocking violations, then run `assay gate` again.
-  Files that no change touched are judged only here, in the project judgement:
-  the gate on a change judges the changed files.
-''');
+      expect(
+        rowsOfBox(text, 'assay gate').last,
+        'Files   2 in the whole project',
+      );
+      expect(rowsOfBox(text, 'Violations').skip(2), [
+        'lib/new.dart  2 violations',
+        'x  12:9  avoid_dynamic        blocking',
+        '!  40:1  max_function_length  advisory',
+      ]);
+      expect(rowsOfBox(text, 'x FAIL'), [
+        '1 blocking * 1 advisory * 1 of 2 files * 2 in the baseline',
+        '! 2 known violations  in the baseline * listed in '
+            '.dart_tool/assay/reports/gate-changed.txt',
+        '-> Next: fix the blocking violations, then run `assay gate` again.',
+        'Files that no change touched are judged only here, in the project '
+            'judgement: the gate on a',
+        'change judges the changed files.',
+      ]);
+      expect(titlesIn(text), [
+        'assay gate',
+        'Violations',
+        'Rules',
+        'Baseline growth',
+        'x FAIL',
+      ]);
     });
 
     test('lists every violation in the full report, each one the baseline '
         'knows with its mark, and has no line that counts them there', () {
-      expect(decideGate(project).fullReport, '''
-assay gate * core * 1 rule * 2 files in the whole project
+      final full = decideGate(project).fullReport;
 
-lib/new.dart                             [2]
-  x 12:9  avoid_dynamic
-  ! 40:1  max_function_length
-
-lib/old.dart                             [2]
-  x 12:9  avoid_dynamic  [in the baseline]
-  ! 40:1  max_function_length  [in the baseline]
-
-Rules
-  avoid_dynamic        [x2 blocking]
-    The type is dynamic.
-    -> Name the type.
-  max_function_length  [x2 advisory]
-    The function is 72 lines long; the limit is 60.
-    -> Split the function.
-
-Baseline growth  [1]
-  growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added
-    lib/grown_0.dart: avoid_dynamic
-
-x FAIL  1 blocking * 1 advisory * 2 of 2 files * 2 in the baseline
-  Next: fix the blocking violations, then run `assay gate` again.
-  Files that no change touched are judged only here, in the project judgement:
-  the gate on a change judges the changed files.
-''');
+      expect(rowsOfBox(full, 'Violations').skip(2), [
+        'lib/new.dart  2 violations',
+        'x  12:9  avoid_dynamic        blocking',
+        '!  40:1  max_function_length  advisory',
+        '',
+        'lib/old.dart  2 violations',
+        'x  12:9  avoid_dynamic        blocking  in the baseline',
+        '!  40:1  max_function_length  advisory  in the baseline',
+      ]);
+      expect(rowsOfBox(full, 'x FAIL'), [
+        '1 blocking * 1 advisory * 2 of 2 files * 2 in the baseline',
+        '-> Next: fix the blocking violations, then run `assay gate` again.',
+        'Files that no change touched are judged only here, in the project '
+            'judgement: the gate on a',
+        'change judges the changed files.',
+      ]);
     });
 
     test('counts one violation the baseline knows in the singular, and '
@@ -475,16 +483,12 @@ x FAIL  1 blocking * 1 advisory * 2 of 2 files * 2 in the baseline
         ).input,
       );
 
-      expect(
-        text,
-        startsWith('''
-assay gate * core * 1 rule * 1 file in the whole project
-
-! 1 known violation  in the baseline * listed in .dart_tool/assay/reports/gate-changed.txt
-
-ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
-'''),
-      );
+      expect(titlesIn(text), ['assay gate', 'ok PASS']);
+      expect(rowsOfBox(text, 'ok PASS').take(2), [
+        '0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline',
+        '! 1 known violation  in the baseline * listed in '
+            '.dart_tool/assay/reports/gate-changed.txt',
+      ]);
     });
 
     test('has no such line when the baseline knows none of the '
@@ -499,20 +503,25 @@ ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
       );
 
       expect(text, isNot(contains('known violation')));
-      expect(text, contains('x FAIL  1 blocking * 0 advisory * 1 of 1 file\n'));
+      expect(
+        rowsOfBox(text, 'x FAIL').first,
+        '1 blocking * 0 advisory * 1 of 1 file',
+      );
     });
 
-    test('draws that line as a warning on a terminal: the mark and the '
+    test('draws that row as a warning on a terminal: the mark and the '
         'count in the colour of what makes nothing fail', () {
+      const terminal = ConsoleStyle.terminal;
       final text = const ConsoleReporter(
-        style: ConsoleStyle.terminal,
+        style: terminal,
       ).report(decideGate(project).result);
 
       expect(
         text,
         contains(
-          '\n\n\x1B[33m! 2 known violations\x1B[0m  in the baseline · listed '
-          'in .dart_tool/assay/reports/gate-changed.txt\n\n',
+          '${terminal.red('│')} ${terminal.yellow('! 2 known violations')}  '
+          'in the baseline · listed in '
+          '.dart_tool/assay/reports/gate-changed.txt ',
         ),
       );
       expect(withoutColour(text), isNot(contains('lib/old.dart')));
@@ -569,33 +578,27 @@ ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
         ],
       );
 
-      expect(
-        text,
-        endsWith('''
-Baseline  [4 entries]
-  removed in this run: 1 entry that no longer matches
-  growth records:
-    1  2026-11-20T12:00:00Z  132 added
-    2  2026-11-22T09:30:00Z  1 added
-
-ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
-  Files that no change touched are judged only here, in the project judgement:
-  the gate on a change judges the changed files.
-'''),
-      );
+      expect(boxesIn(text)[1].right, '4 entries');
+      expect(rowsOfBox(text, 'Baseline'), [
+        'Removed in this run  1 entry that no longer matches',
+        '',
+        'Growth record  Time                  Added',
+        '------------------------------------------',
+        '            1  2026-11-20T12:00:00Z    132',
+        '            2  2026-11-22T09:30:00Z      1',
+      ]);
+      expect(titlesIn(text), ['assay gate', 'Baseline', 'ok PASS']);
     });
 
     test('says so when the run removed nothing and the baseline file has '
         'no growth record, and counts one entry in the singular', () {
-      expect(
-        againstBaseline(size: 1),
-        contains('''
-Baseline  [1 entry]
-  removed in this run: none
-  growth records: none
+      final text = againstBaseline(size: 1);
 
-'''),
-      );
+      expect(boxesIn(text)[1].right, '1 entry');
+      expect(rowsOfBox(text, 'Baseline'), [
+        'Removed in this run  none',
+        'Growth records       none',
+      ]);
     });
 
     test('says how many entries were added since the previous commit, '
@@ -608,35 +611,39 @@ Baseline  [1 entry]
         ),
       );
 
-      expect(
-        text,
-        contains('''
-Baseline  [4 entries]
-  removed in this run: 2 entries that no longer match
-  added since the previous commit 0123456789ab: 1 entry
-
-Baseline growth  [1]
-  growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added
-    lib/grown_0.dart: avoid_dynamic
-
-'''),
-      );
+      expect(rowsOfBox(text, 'Baseline'), [
+        'Removed in this run  2 entries that no longer match',
+        'Added since          the previous commit 0123456789ab: 1 entry',
+      ]);
+      expect(rowsOfBox(text, 'Baseline growth'), [
+        'File              Rule',
+        '-------------------------------',
+        'growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added',
+        'lib/grown_0.dart  avoid_dynamic',
+      ]);
+      expect(titlesIn(text), [
+        'assay gate',
+        'Baseline',
+        'Baseline growth',
+        'ok PASS',
+      ]);
     });
 
     test('says that nothing was added since the previous commit', () {
       expect(
-        againstBaseline(
-          sincePreviousCommit: const BaselineGrowthSince(
-            commit: '0123456789abcdef0123456789abcdef01234567',
-            added: 0,
+        rowsOfBox(
+          againstBaseline(
+            sincePreviousCommit: const BaselineGrowthSince(
+              commit: '0123456789abcdef0123456789abcdef01234567',
+              added: 0,
+            ),
           ),
+          'Baseline',
         ),
-        contains('''
-Baseline  [4 entries]
-  removed in this run: none
-  added since the previous commit 0123456789ab: none
-
-'''),
+        [
+          'Removed in this run  none',
+          'Added since          the previous commit 0123456789ab: none',
+        ],
       );
     });
 
@@ -650,14 +657,14 @@ Baseline  [4 entries]
         ).input,
       );
 
-      expect(
-        text,
-        endsWith('''
-ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
-  Files that no change touched are judged only here, in the project judgement:
-  the gate on a change judges the changed files.
-'''),
-      );
+      expect(rowsOfBox(text, 'ok PASS'), [
+        '0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline',
+        '! 1 known violation  in the baseline * listed in '
+            '.dart_tool/assay/reports/gate-changed.txt',
+        'Files that no change touched are judged only here, in the project '
+            'judgement: the gate on a',
+        'change judges the changed files.',
+      ]);
     });
   });
 
@@ -698,19 +705,23 @@ ok PASS  0 blocking * 0 advisory * 0 of 1 file * 1 in the baseline
         ).input,
       );
 
-      expect(text, '''
-assay gate * core * 1 rule * 1 changed file
-
-Gate conditions  [1 failed * 1 passed]
-  coverage on the new lines  62.5%  least 80%  failed
-  coverage overall           72.0%  least 70%  passed
-  Line coverage: 72 of 100 coverable lines ran (72.0%), 10 of 16 new ones
-    (62.5%), by the report coverage/lcov.info
-
-x FAIL  0 blocking * 0 advisory * 0 of 1 file
-  Next: raise the coverage of the new lines to 80% (3 more lines covered), then
-        run `assay gate --scope changed --coverage coverage/lcov.info` again.
-''');
+      expect(boxesIn(text)[1].right, '1 failed * 1 passed');
+      expect(rowsOfBox(text, 'Gate conditions'), [
+        'Condition                  Share  Threshold  Status',
+        '---------------------------------------------------',
+        'coverage on the new lines  62.5%  least 80%  failed',
+        'coverage overall           72.0%  least 70%  passed',
+        '',
+        'Line coverage  72 of 100 coverable lines ran (72.0%), 10 of 16 new '
+            'ones (62.5%), by the report',
+        '               coverage/lcov.info',
+      ]);
+      expect(rowsOfBox(text, 'x FAIL'), [
+        '0 blocking * 0 advisory * 0 of 1 file',
+        '-> Next: raise the coverage of the new lines to 80% (3 more lines '
+            'covered), then run',
+        '   `assay gate --scope changed --coverage coverage/lcov.info` again.',
+      ]);
     });
 
     test('says why a condition was not judged below it, and has no line of '
@@ -728,16 +739,13 @@ x FAIL  0 blocking * 0 advisory * 0 of 1 file
         ).input,
       );
 
-      expect(
-        text,
-        contains('''
-Gate conditions  [1 not judged]
-  coverage on the new lines  -  least 80%  not judged
-    no coverage report was given (`--coverage`)
-
-ok PASS  0 blocking * 0 advisory * 0 of 1 file
-'''),
-      );
+      expect(boxesIn(text)[1].right, '1 not judged');
+      expect(rowsOfBox(text, 'Gate conditions'), [
+        'Condition                  Share  Threshold  Status',
+        '-------------------------------------------------------',
+        'coverage on the new lines      -  least 80%  not judged',
+        '  no coverage report was given (`--coverage`)',
+      ]);
     });
 
     test('says that no condition is written where the gate was given a '
@@ -750,15 +758,13 @@ ok PASS  0 blocking * 0 advisory * 0 of 1 file
         ).input,
       );
 
-      expect(
-        text,
-        contains('''
-Gate conditions  [none]
-  No condition is written under `assay.gate`.
-  Line coverage: 72 of 100 coverable lines ran (72.0%), by the report
-    coverage/lcov.info
-'''),
-      );
+      expect(boxesIn(text)[1].right, 'none');
+      expect(rowsOfBox(text, 'Gate conditions'), [
+        'No condition is written under `assay.gate`.',
+        '',
+        'Line coverage  72 of 100 coverable lines ran (72.0%), by the report '
+            'coverage/lcov.info',
+      ]);
     });
 
     test('says how far to raise the coverage of the project, and by one '
@@ -780,15 +786,12 @@ Gate conditions  [none]
         ).input,
       );
 
-      expect(
-        text,
-        contains(
-          '  Next: fix the blocking violations and raise the coverage of the '
-          'project to\n'
-          '        72.5% (1 more line covered), then run\n'
-          '        `assay gate --coverage coverage/lcov.info` again.\n',
-        ),
-      );
+      expect(rowsOfBox(text, 'x FAIL').sublist(1, 3), [
+        '-> Next: fix the blocking violations and raise the coverage of the '
+            'project to 72.5% (1 more line',
+        '   covered), then run `assay gate --coverage coverage/lcov.info` '
+            'again.',
+      ]);
     });
 
     test('lists a ceiling with the most its share may reach, then the '
@@ -807,21 +810,26 @@ Gate conditions  [none]
         gate.withRun(GateRunFacts(askedForDuplication: true)),
       );
 
-      expect(const ConsoleReporter().report(asked), '''
-assay gate * core * 1 rule * 1 changed file
+      final text = const ConsoleReporter().report(asked);
 
-Gate conditions  [2 failed]
-  duplication on the new lines  3.0%  most 2.5%  failed
-  duplication overall           5.7%  most 5%    failed
-  Duplication: 57 of 1000 code lines duplicated (5.7%), 12 of 400 new ones
-    (3.0%), in blocks of at least 100 tokens and 10 lines
-
-x FAIL  0 blocking * 0 advisory * 0 of 1 file
-  Next: lower the duplication of the new lines to 2.5% (2 fewer duplicated
-        lines) and lower the duplication of the project to 5% (7 fewer
-        duplicated lines), then run `assay gate --scope changed --duplication`
-        again.
-''');
+      expect(rowsOfBox(text, 'Gate conditions'), [
+        'Condition                     Share  Threshold  Status',
+        '------------------------------------------------------',
+        'duplication on the new lines   3.0%  most 2.5%  failed',
+        'duplication overall            5.7%  most 5%    failed',
+        '',
+        'Duplication  57 of 1000 code lines duplicated (5.7%), 12 of 400 new '
+            'ones (3.0%), in blocks of at',
+        '             least 100 tokens and 10 lines',
+      ]);
+      expect(rowsOfBox(text, 'x FAIL'), [
+        '0 blocking * 0 advisory * 0 of 1 file',
+        '-> Next: lower the duplication of the new lines to 2.5% (2 fewer '
+            'duplicated lines) and lower the',
+        '   duplication of the project to 5% (7 fewer duplicated lines), then '
+            'run',
+        '   `assay gate --scope changed --duplication` again.',
+      ]);
     });
 
     test('shows the share of a condition with as many decimals as its '
@@ -848,13 +856,10 @@ x FAIL  0 blocking * 0 advisory * 0 of 1 file
         ).result,
       );
 
-      expect(
-        text,
-        allOf(
-          contains('duplication overall  5.01%   most 5.05%    passed'),
-          contains('coverage overall     80.24%  least 80.25%  failed'),
-        ),
-      );
+      expect(rowsOfBox(text, 'Gate conditions').skip(2), [
+        'duplication overall   5.01%  most 5.05%    passed',
+        'coverage overall     80.24%  least 80.25%  failed',
+      ]);
     });
 
     test('says one fewer duplicated line, and lists the duplicated code of '
@@ -885,15 +890,13 @@ x FAIL  0 blocking * 0 advisory * 0 of 1 file
       );
 
       expect(failed, contains('(1 fewer duplicated line)'));
-      expect(
-        none,
-        contains('''
-Gate conditions  [none]
-  No condition is written under `assay.gate`.
-  Duplication: 57 of 1000 code lines duplicated (5.7%), in blocks of at least
-    100 tokens and 10 lines
-'''),
-      );
+      expect(rowsOfBox(none, 'Gate conditions'), [
+        'No condition is written under `assay.gate`.',
+        '',
+        'Duplication  57 of 1000 code lines duplicated (5.7%), in blocks of '
+            'at least 100 tokens and 10',
+        '             lines',
+      ]);
     });
 
     test('has no block where there is no condition and no report', () {

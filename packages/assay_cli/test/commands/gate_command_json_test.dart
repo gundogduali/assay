@@ -328,7 +328,7 @@ void main() {
 
       expect(run.exitCode, 1);
       expect(
-        unbroken(run.out),
+        unbroken(unframed(run.out)),
         contains('then run `assay gate --scope changed --since $_mark` again'),
       );
     });

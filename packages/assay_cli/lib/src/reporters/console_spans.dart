@@ -155,10 +155,10 @@ final class _Setter {
   }
 }
 
-/// Where [text], which is wider than [room] columns, is cut: after the
-/// last slash or before the last space that leaves the first piece no
-/// wider than [room], and else after the last character that does. The
-/// first piece holds one character at least.
+/// Where [text], which is wider than [room] columns, is cut: before the
+/// last space, or where it has none after the last slash, that leaves the
+/// first piece no wider than [room], and else after the last character
+/// that does. The first piece holds one character at least.
 int _cutOf(String text, int room) {
   final soft = _softCutOf(text, room);
   if (soft > 0) return soft;
@@ -166,17 +166,19 @@ int _cutOf(String text, int room) {
   return hard > 0 ? hard : String.fromCharCode(text.runes.first).length;
 }
 
-/// Where [text] is cut after a slash or before a space so that the first
-/// piece is no wider than [room] columns, as late as can be; 0 where it
-/// cannot be.
-int _softCutOf(String text, int room) => _cuts(text, room).fold(
-  0,
-  (latest, cut) => switch (cut) {
-    (final at, '/') => at,
-    (final at, ' ') when at > 1 => at - 1,
-    _ => latest,
-  },
-);
+/// Where [text] is cut so that the first piece is no wider than [room]
+/// columns, as late as can be: before a space, as between the words of a
+/// command between backticks, and where there is none, after a slash; 0
+/// where it cannot be.
+int _softCutOf(String text, int room) {
+  var space = 0;
+  var slash = 0;
+  for (final (at, character) in _cuts(text, room)) {
+    if (character == ' ' && at > 1) space = at - 1;
+    if (character == '/') slash = at;
+  }
+  return space > 0 ? space : slash;
+}
 
 /// The places after each character of [text] while what stands before
 /// them is no wider than [room] columns, each with that character.

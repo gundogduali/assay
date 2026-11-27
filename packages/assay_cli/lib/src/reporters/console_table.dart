@@ -45,15 +45,24 @@ final class CellRow extends TableRow {
 /// box: a sub-heading, such as a path over its rows, or a text under a
 /// row, such as a message.
 final class TextRow extends TableRow {
-  /// Creates the row of [spans] that starts at the column at [under], and
-  /// whose later lines start [hanging] columns further in.
-  const TextRow(this.spans, {this.under = 0, this.hanging = 0});
+  /// Creates the row of [spans] that starts [indent] columns after the
+  /// start of the column at [under], and whose later lines start [hanging]
+  /// columns further in.
+  const TextRow(
+    this.spans, {
+    this.under = 0,
+    this.indent = 0,
+    this.hanging = 0,
+  });
 
   /// The pieces of the text.
   final List<Span> spans;
 
   /// The index of the column the text starts at.
   final int under;
+
+  /// The columns between the start of that column and the text.
+  final int indent;
 
   /// The columns before every line after the first, beyond the start.
   final int hanging;
@@ -240,7 +249,7 @@ final class _Layout {
 
   /// The lines of [row], from the start of its column to [width].
   List<String> text(TextRow row, int width) {
-    final start = startOf(row.under);
+    final start = startOf(row.under) + row.indent;
     return [
       for (final line in setIn(row.spans, width - start, hanging: row.hanging))
         '${' ' * start}$line'.trimRight(),

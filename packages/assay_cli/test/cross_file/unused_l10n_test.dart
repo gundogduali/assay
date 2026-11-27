@@ -11,6 +11,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/json_schema.dart';
 import '../support/json_values.dart';
@@ -352,13 +353,13 @@ class EnglishMessages extends Messages {
       ], await _project('easy_localization_project'));
 
       expect(
-        run,
-        contains(
-          'assets/translations/en.json              [3]\n'
-          '  ! 8:5   unused_l10n\n'
-          '          Nothing in the project uses the translation key '
-          '`home.unusedNested`.\n',
-        ),
+        rowsOfBox(run, 'Violations'),
+        containsAllInOrder([
+          'assets/translations/en.json  3 violations',
+          '!  8:5   unused_l10n  advisory',
+          '         Nothing in the project uses the translation key '
+              '`home.unusedNested`.',
+        ]),
       );
     });
   });

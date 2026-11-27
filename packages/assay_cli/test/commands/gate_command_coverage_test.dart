@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/json_schema.dart';
 import '../support/json_values.dart';
@@ -256,28 +257,36 @@ void main() {
           notRun: [for (var line = 700; line <= 1000; line++) line],
         ),
       );
-      const block =
-          'Gate conditions  [1 failed]\n'
-          '  coverage overall  69.9%  least 70%  failed\n'
-          '  Line coverage: 699 of 1000 coverable lines ran (69.9%), by the '
-          'report\n'
-          '    coverage/lcov.info\n';
+      const rows = [
+        'Condition         Share  Threshold  Status',
+        '------------------------------------------',
+        'coverage overall  69.9%  least 70%  failed',
+        '',
+        'Line coverage  699 of 1000 coverable lines ran (69.9%), by the report '
+            'coverage/lcov.info',
+      ];
 
       final run = await runGate(root, ['--coverage', _report]);
 
       expect(run.exitCode, 1);
-      expect(run.out, contains(block));
+      expect(rowsOfBox(run.out, 'Gate conditions'), rows);
       expect(
-        run.out,
-        contains(
-          '  Next: raise the coverage of the project to 70% (1 more line '
-          'covered), then run\n'
-          '        `assay gate --coverage coverage/lcov.info` again.\n',
-        ),
+        boxesIn(
+          run.out,
+        ).firstWhere((box) => box.title == 'Gate conditions').right,
+        '1 failed',
       );
+      expect(rowsOfBox(run.out, 'x FAIL').sublist(1, 3), [
+        '-> Next: raise the coverage of the project to 70% (1 more line '
+            'covered), then run',
+        '   `assay gate --coverage coverage/lcov.info` again.',
+      ]);
       expect(
-        fullReportOf(root, '.dart_tool/assay/reports/gate-project.txt'),
-        contains(block),
+        rowsOfBox(
+          fullReportOf(root, '.dart_tool/assay/reports/gate-project.txt'),
+          'Gate conditions',
+        ),
+        rows,
       );
     });
 

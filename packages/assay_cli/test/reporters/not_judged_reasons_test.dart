@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/gate_inputs.dart';
 import '../support/json_values.dart';
 import '../support/results.dart';
@@ -38,11 +39,20 @@ AssayResult _resultWith(String code) => ResultParts(
 ).result;
 
 /// What [reporter] writes for a result with [code], with a mark in the
-/// place of the code and of what is made of it.
-String _written(Reporter reporter, String code) => reporter
-    .report(_resultWith(code))
-    .replaceAll(code, '<code>')
-    .replaceAll(RegExp('"fingerprint": "[0-9a-f]{64}"'), '"fingerprint": ""');
+/// place of the code and of what is made of it. The console report sets
+/// its columns as wide as their widest text, a code among them, so its
+/// runs of spaces and of the characters of a frame or a rule count as one.
+String _written(Reporter reporter, String code) {
+  final written = reporter
+      .report(_resultWith(code))
+      .replaceAll(code, '<code>')
+      .replaceAll(RegExp('"fingerprint": "[0-9a-f]{64}"'), '"fingerprint": ""');
+  return reporter is ConsoleReporter
+      ? written
+            .replaceAll(RegExp(' {2,}'), ' ')
+            .replaceAll(RegExp('-{2,}'), '-')
+      : written;
+}
 
 void main() {
   const reporters = <String, Reporter>{
@@ -90,20 +100,21 @@ void main() {
       expect(result.filesNotJudged, 1);
     });
 
-    test('is a block of the console report with each reason below its '
-        'code, and counts as not judged in the verdict line', () {
-      expect(
-        const ConsoleReporter().report(result),
-        contains('''
-lib/failing.dart                         [not judged * 2 compile errors]
-  x 1:1  rule_failed
-         assay could not judge this file: the rule `breaks` failed while it
-         judged the file, with `Bad state: The rule broke.` That is a defect of
-         the rule, not of the file.
-  x 1:1  rule_failed
-         Another reason.
-'''),
-      );
+    test('is in the box of the files not judged in the console report, with '
+        'each reason below its code, and counts as not judged in the verdict '
+        'line', () {
+      expect(rowsOfBox(const ConsoleReporter().report(result), 'Not judged'), [
+        '   Line  Code',
+        '   -----------------',
+        'lib/failing.dart  not judged * 2 compile errors',
+        'x  1:1   rule_failed',
+        '         assay could not judge this file: the rule `breaks` failed '
+            'while it judged the file,',
+        '         with `Bad state: The rule broke.` That is a defect of the '
+            'rule, not of the file.',
+        'x  1:1   rule_failed',
+        '         Another reason.',
+      ]);
       expect(
         const ConsoleReporter().verdict(result),
         'x FAIL  1 blocking * 0 advisory * 1 of 1 file * 1 not judged',

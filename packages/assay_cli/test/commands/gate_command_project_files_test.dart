@@ -193,7 +193,7 @@ void main() {
       expect(
         fullReportOf(root, '.dart_tool/assay/reports/gate-project.txt'),
         allOf(
-          contains('$_manifest  [4]\n'),
+          contains('| $_manifest  4 violations '),
           contains('debuggable_app'),
           matches(RegExp(r'\* project-file checks \d+\.\d s \*')),
         ),

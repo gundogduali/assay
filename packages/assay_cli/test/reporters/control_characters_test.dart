@@ -178,10 +178,10 @@ void main() {
     test('is shown by the console reporter in a form that is seen, in the '
         'heading of a file, in a row and in a message', () {
       final written = const ConsoleReporter().report(_gateResult(_hostile));
-      expect(written, contains('\nlib/$_seen.dart  '));
-      expect(written, contains(' rule_$_seen\n'));
-      expect(written, contains('The message says $_seen.\n'));
-      expect(written, contains(' code_$_seen\n'));
+      expect(written, contains('| lib/$_seen.dart  '));
+      expect(written, contains(' rule_$_seen  blocking'));
+      expect(written, contains('The message says $_seen. '));
+      expect(written, contains(' code_$_seen '));
     });
 
     test('is shown by the Markdown reporter in a form that is seen, in the '

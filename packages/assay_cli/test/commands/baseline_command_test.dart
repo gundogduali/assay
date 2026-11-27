@@ -336,16 +336,13 @@ assay baseline update * core * 2 rules * 2 files
         final run = await runIn(project, arguments);
 
         expect(run.exitCode, 2, reason: '$arguments');
+        expect(rowsOfBox(run.out, 'x Configuration errors').take(2), [
+          'assay_baseline.json',
+          startsWith('  The baseline file cannot be read: it is not JSON ('),
+        ], reason: '$arguments');
         expect(
-          run.out,
-          allOf(
-            contains(
-              '\nConfiguration errors  [1]\n'
-              '  x assay_baseline.json\n'
-              '    The baseline file cannot be read: it is not JSON (',
-            ),
-            contains('x FAIL  1 configuration error * nothing was judged\n'),
-          ),
+          rowsOfBox(run.out, 'x FAIL').first,
+          '1 configuration error * nothing was judged',
           reason: '$arguments',
         );
         expect(
@@ -371,9 +368,14 @@ assay baseline update * core * 2 rules * 2 files
       final run = await runIn(project, ['baseline', 'update', '--add']);
 
       expect(run.exitCode, 2);
-      expect(run.out, contains('\nConfiguration errors  [1]\n'));
       expect(
-        unbroken(run.out),
+        boxesIn(
+          run.out,
+        ).firstWhere((box) => box.title == 'x Configuration errors').right,
+        '1',
+      );
+      expect(
+        unbroken(unframed(run.out)),
         endsWith(
           'Next: correct the configuration errors, then run '
           '`assay baseline update --add` again. ',
@@ -545,9 +547,9 @@ assay baseline status * core * 2 rules * 2 files
 
       expect(run.exitCode, 2);
       expect(
-        unbroken(run.out),
+        unbroken(unframed(run.out)),
         contains(
-          'x assay_baseline.json The baseline file cannot be read: it is '
+          'assay_baseline.json The baseline file cannot be read: it is '
           'written as `assay.baseline/2`, and this version of assay reads '
           '`assay.baseline/1`. ',
         ),

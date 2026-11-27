@@ -1,32 +1,36 @@
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/fingerprint/fingerprint.dart';
+import 'package:assay_cli/src/reporters/console_box.dart';
 import 'package:assay_cli/src/reporters/console_cross_file.dart';
 import 'package:assay_cli/src/reporters/console_gate_blocks.dart';
 import 'package:assay_cli/src/reporters/console_legend.dart';
 import 'package:assay_cli/src/reporters/console_metrics.dart';
 import 'package:assay_cli/src/reporters/console_page.dart';
+import 'package:assay_cli/src/reporters/console_result_head.dart';
 import 'package:assay_cli/src/reporters/console_rows.dart';
+import 'package:assay_cli/src/reporters/console_spans.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/reporters/console_violations.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
-import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 
-/// The console reporter: a result as text for a person to read.
+/// The console reporter: a result as text for a person to read, in titled
+/// boxes of one width.
 ///
-/// It prints, in this order:
+/// It draws, in this order:
 ///
-/// - one line with the command, the adopted preset, the number of rules
-///   that are on and the number of files judged, and below it the rules
-///   that are switched off, when there are any;
+/// - the head, titled with the command: the adopted preset, the number of
+///   rules that are on, or the checks that ran, the number of files judged
+///   with their scope, and the rules or the checks that are switched off,
+///   when there are any;
 /// - the configuration errors, each with its file and its key;
 /// - the files that are not judged, each with its compile errors;
-/// - the files with violations, each violation by its place and its rule,
-///   a result of an asset check, of a file that has no line, by its rule;
-/// - one line with the number of the violations that the baseline knows
-///   and the report does not list, and with where they are listed;
+/// - the violations, under the file each is in, each by its place, its
+///   rule, its tier and what the gate says of it; a result of a file as a
+///   whole, as an asset check gives, has no line;
 /// - the rules that are violated, each once, with how often and in which
 ///   tier, and with its message and its how-to-fix text;
 /// - for the project judgement of the gate against a baseline: the size of
@@ -38,40 +42,41 @@ import 'package:assay_cli/src/result/verdict.dart';
 ///   their growth records, the suppressions and the coverage-ignore
 ///   comments the change added, the changes it made to the configuration,
 ///   and the gate conditions with the line coverage;
-/// - the verdict with the counts, one line that says what to do next when
-///   the judgement fails, and one that says what the run removed from the
-///   baseline when it removed anything and no block above says it.
+/// - for a run of whole-project checks, the checks that failed and what
+///   they did not judge;
+/// - the verdict with the counts, the number of the violations that the
+///   baseline knows and the report does not list with where they are
+///   listed, what to do next when the judgement fails, what the run removed
+///   from the baseline when it removed anything and no box above says it,
+///   and for the project judgement of the gate a line on the files that no
+///   change touched;
+/// - below it, for a run of whole-project checks, what it read and how long
+///   it took.
 ///
 /// A result judged against a baseline lists the violations the baseline
-/// does not let pass. Those it knows and lets pass are counted, in the line
-/// below the list and in the verdict line, and are not printed one by one:
-/// the line names the full report for a result of the gate, and the command
-/// that lists them for any other. On a change the baseline does not apply
-/// to a changed file, so no violation of a rule is left out there: one the
-/// baseline knows stays in the list, with what the gate says of it. It
-/// applies to a whole-project result there as well, of a cross-file or a
-/// project-file check, which is left out and counted like any other it
-/// knows.
+/// does not let pass. Those it knows and lets pass are counted in the
+/// verdict and are not listed one by one: the verdict names the full
+/// report for a result of the gate, and the command that lists them for
+/// any other. On a change the baseline does not apply to a changed file,
+/// so no violation of a rule is left out there: one the baseline knows
+/// stays in the list, with what the gate says of it. It applies to a
+/// whole-project result there as well, of a cross-file or a project-file
+/// check, which is left out and counted like any other it knows.
 ///
 /// The full report of the gate, which [ConsoleReporter.fullReport] writes,
 /// lists every violation, each one the baseline knows marked, and has no
-/// such line: nothing in it is cut.
+/// such count of what it leaves out: nothing in it is cut.
 ///
-/// A result of the gate names its scope in the first line, and the project
-/// judgement closes with a line on the files that no change touched.
-///
-/// A block with nothing in it is left out, so a clean project is the first
-/// line and the verdict. The message and the how-to-fix text of a rule are
+/// A box with nothing in it is left out, so a clean project is the head
+/// and the verdict. The message and the how-to-fix text of a rule are
 /// printed once, with the rule, and not with each violation. Where the
 /// violations of one rule differ in either text, each of them carries its
 /// own instead. A how-to-fix text that is empty is not printed at all.
-/// The related places of a violation, the other copies of a duplicated
-/// region, are not printed apart: its message names them.
 ///
-/// The text is drawn in the [style] it is created with. Whatever comes
-/// from what the project holds, a path, a rule, a key or a message, is
-/// shown without a character a terminal would act on, and makes no line of
-/// its own.
+/// The text is drawn in the [style] it is created with, and every box is
+/// [width] columns wide; no line is wider. Whatever comes from what the
+/// project holds, a path, a rule, a key or a message, is shown without a
+/// character a terminal would act on, and makes no line of its own.
 final class ConsoleReporter implements Reporter {
   /// Creates the reporter. It writes in [style], which is the plain form
   /// unless given, and its boxes are [width] columns wide, the width of a
@@ -99,56 +104,70 @@ final class ConsoleReporter implements Reporter {
   /// lets pass.
   final bool _listsKnown;
 
-  /// The column in which the chip of a file stands, unless the path of the
-  /// file reaches it.
-  static const _chipColumn = 41;
-
   @override
   String report(AssayResult result) {
     if (result.metrics case final metrics?) {
       return ConsoleMetrics(style).report(result, metrics);
     }
+    final page = ConsolePage(style, width: width);
     final byFile = violationsByFile(_listed(result));
     final legend = Legend.of(byFile.values.expand((inFile) => inFile));
-    final ofGate = ConsoleGateBlocks(style);
-    final blocks = [
-      head(result),
-      ?style.configurationErrors([
-        for (final error in result.configuration.errors)
-          (file: error.file, key: error.key, message: error.message),
-      ]),
-      for (final file in sortedByKey(result.files, (file) => file.path))
-        if (file.status == FileStatus.notJudged)
-          _notJudged(
-            file.path,
-            result.compileErrors,
-            fails: result.failsByNotJudged(file),
-          ),
-      for (final MapEntry(key: file, value: inFile) in byFile.entries)
-        _violationsIn(file, inFile, legend, result),
-      ?_knownNotListed(result),
-      ?_rules(legend, result),
-      ...ofGate.blocksOf(result),
-      if (result.checksRun case final report?)
-        ...ConsoleCrossFile(style).blocksOf(report),
-      _closing(result, ofGate),
-    ];
-    return '${blocks.join('\n\n')}\n';
+    final files = ViolationBoxes(style, result);
+    final head = ResultHead(style);
+    return page.drawn(
+      [
+        head.box(result),
+        ?head.configurationErrors([
+          for (final error in result.configuration.errors)
+            (file: error.file, key: error.key, message: error.message),
+        ]),
+        ?files.notJudged(),
+        ?files.violations(byFile, legend),
+        ?legendBox(
+          style,
+          legend,
+          result.checksRun == null ? 'Rules' : 'Checks',
+        ),
+        ...ConsoleGateBlocks(style).boxesOf(result),
+        if (result.checksRun case final report?)
+          ...ConsoleCrossFile(style).boxesOf(report),
+        _verdictBox(result),
+      ],
+      below: [
+        for (final line in ConsoleCrossFile(style).belowTheVerdict(result))
+          ...page.lines([Span(line, paint: style.dim)]),
+      ],
+    );
   }
 
-  /// The last block of the report of [result]: the verdict, and the lines
-  /// below it.
-  String _closing(AssayResult result, ConsoleGateBlocks ofGate) => [
-    verdict(result),
-    ...?ofGate.next(result),
-    ...?ofGate.removedFromBaseline(result),
-    ...?ofGate.closing(result),
-    ...ConsoleCrossFile(style).belowTheVerdict(result),
-  ].join('\n');
+  /// The box of the verdict of [result]: its counts, what the report does
+  /// not list, what to do next, what the run removed from the baseline and
+  /// the closing line of the project judgement, each where there is one.
+  ConsoleBox _verdictBox(AssayResult result) {
+    final passes = result.verdict == Verdict.pass;
+    return ConsoleBox(
+      passes ? '${style.passMark} PASS' : '${style.failMark} FAIL',
+      [
+        BoxText.of(style.joined(_counts(result))),
+        ?_knownNotListed(result),
+        if (ConsoleGateBlocks.next(result) case final next?)
+          BoxText([
+            Span(style.arrow),
+            Span(next),
+          ], hanging: style.arrow.length + 1),
+        if (ConsoleGateBlocks.removedFromBaseline(result) case final removed?)
+          BoxText.of(removed, paint: style.dim),
+        if (ConsoleGateBlocks.closing(result) case final closing?)
+          BoxText.of(closing, paint: style.dim),
+      ],
+      tone: passes ? BoxTone.inOrder : BoxTone.failing,
+    );
+  }
 
   /// The verdict line of [result]: the verdict and the counts, or the
-  /// number of configuration errors when nothing was judged. The metric
-  /// report has no verdict, and its last line stands in its place.
+  /// number of configuration errors when nothing was judged, as standard
+  /// error and the GitHub reporter write it. The metric report has no
+  /// verdict, and its last line stands in its place.
   String verdict(AssayResult result) {
     if (result.metrics case final metrics?) {
       return ConsoleMetrics(style).closing(result, metrics);
@@ -157,7 +176,22 @@ final class ConsoleReporter implements Reporter {
       Verdict.pass => style.green('${style.passMark} PASS'),
       Verdict.fail => style.red('${style.failMark} FAIL'),
     };
+    return '$verdict  ${style.joined(_counts(result))}';
+  }
+
+  /// The counts of the verdict of [result]: of the blocking and the
+  /// advisory violations, of the files with violations among those judged,
+  /// of the files not judged, and of the violations the baseline knows
+  /// where it applies; or the number of configuration errors when nothing
+  /// was judged.
+  List<String> _counts(AssayResult result) {
     final errors = result.configuration.errors.length;
+    if (errors > 0) {
+      return [
+        ConsoleStyle.count(errors, 'configuration error'),
+        'nothing was judged',
+      ];
+    }
     final withViolations = {
       for (final violation in _listed(result)) violation.file,
     }.length;
@@ -169,42 +203,31 @@ final class ConsoleReporter implements Reporter {
               violation.tier == tier && !known.contains(violation.fingerprint),
         )
         .length;
-    final counts = errors > 0
-        ? [
-            ConsoleStyle.count(errors, 'configuration error'),
-            'nothing was judged',
-          ]
-        : [
-            '${notKnown(Tier.blocking)} blocking',
-            '${notKnown(Tier.advisory)} advisory',
-            '$withViolations of '
-                '${ConsoleStyle.count(result.filesJudged, 'file')}',
-            if (result.filesNotJudged > 0)
-              '${result.filesNotJudged} not judged',
-            if (known.isNotEmpty) '${known.length} $inBaseline',
-          ];
-    return '$verdict  ${style.joined(counts)}';
+    return [
+      '${notKnown(Tier.blocking)} blocking',
+      '${notKnown(Tier.advisory)} advisory',
+      '$withViolations of ${ConsoleStyle.count(result.filesJudged, 'file')}',
+      if (result.filesNotJudged > 0) '${result.filesNotJudged} not judged',
+      if (known.isNotEmpty) '${known.length} $inBaseline',
+    ];
   }
 
   /// The first line of [result], and the rules that are switched off below
-  /// it: the command, the adopted preset, the number of rules that are on
-  /// and the number of files judged, or on a change the number of changed
-  /// files, of which the verdict line says how many are not judged. For
-  /// the result of the cross-file checks or of the asset checks it names
-  /// the checks that ran in place of the rules, and the checks that are
-  /// switched off.
+  /// it, as the commands write a line of a result that is not a report:
+  /// the command, the adopted preset, the number of rules that are on and
+  /// the number of files judged, or on a change the number of changed
+  /// files. For the result of the cross-file checks or of the asset checks
+  /// it names the number of checks that ran in place of the rules, and the
+  /// checks that are switched off.
   String head(AssayResult result) {
     final configuration = result.configuration;
-    final preset = configuration.preset;
     final files = ConsoleStyle.count(result.filesJudged, 'file');
     final checksRun = result.checksRun;
     final parts = [
-      if (preset == null)
+      if (configuration.preset == null)
         'no preset'
-      else if (configuration.presetIsDevelopmentVariant)
-        '${ConsoleStyle.shown(preset)} (development variant)'
       else
-        ConsoleStyle.shown(preset),
+        ConsoleStyle.shown(ResultHead.presetText(result)),
       if (checksRun != null)
         ConsoleCrossFile.checksRun(checksRun)
       else
@@ -245,34 +268,6 @@ final class ConsoleReporter implements Reporter {
     );
   }
 
-  /// The block of [file], which is not judged, with its compile errors.
-  /// [fails] says whether the judgement fails by it: it does not for a file
-  /// that is not a changed file, on a change.
-  String _notJudged(
-    String file,
-    List<CompileError> compileErrors, {
-    required bool fails,
-  }) {
-    final errors = compileErrors.where((error) => error.file == file).toList()
-      ..sort((a, b) => compareRanges(a.range, b.range));
-    final width = widthOfPlaces(errors.map((error) => error.range));
-    final chip = style.joined([
-      'not judged',
-      ConsoleStyle.count(errors.length, 'compile error'),
-      if (!fails) 'not a changed file',
-    ]);
-    final paint = fails ? style.red : style.yellow;
-    final mark = fails ? style.failMark : style.noticeMark;
-    return [
-      style.heading(file, paint('[$chip]'), column: _chipColumn),
-      for (final error in errors) ...[
-        '  ${paint(mark)} ${placeOf(error.range, width)}  '
-            '${ConsoleStyle.shown(error.code)}',
-        ...style.wrapped(error.message, first: belowTheName(width)),
-      ],
-    ].join('\n');
-  }
-
   /// The fingerprints of the violations of [result] that the baseline
   /// knows and does not let fail: those it knows among the violations it
   /// applies to. On a change it applies to no violation of a rule, so they
@@ -295,100 +290,21 @@ final class ConsoleReporter implements Reporter {
     );
   }
 
-  /// The line on the violations of [result] that the baseline knows and the
+  /// The row on the violations of [result] that the baseline knows and the
   /// report does not list, or `null` when it leaves none out: their number,
   /// and where they are listed. That is the full report for a result of the
   /// gate, and for any other the command that judges without the baseline.
-  String? _knownNotListed(AssayResult result) {
+  BoxText? _knownNotListed(AssayResult result) {
     final known = _knownWhereTheBaselineApplies(result).length;
     if (_listsKnown || known == 0) return null;
     final count = ConsoleStyle.count(known, 'known violation');
-    final listed = ConsoleStyle.shown(switch (result.gate) {
+    final listed = switch (result.gate) {
       final gate? => 'listed in ${gate.reportPath}',
       null => 'listed by `assay ${result.command} --no-baseline`',
-    });
-    return '${style.yellow('${style.noticeMark} $count')}  '
-        '${style.joined([inBaseline, listed])}';
+    };
+    return BoxText([
+      Span('${style.noticeMark} $count', paint: style.yellow),
+      Span(style.joined([inBaseline, listed]), gap: 2),
+    ]);
   }
-
-  /// What the gate says of [violation] in particular, in its row.
-  static List<String> _marksOf(ResultViolation violation, AssayResult result) {
-    final known = result.inBaseline.contains(violation.fingerprint);
-    final blocksAllTheSame =
-        result.scope == ResultScope.changed &&
-        violation.tier == Tier.blocking &&
-        !violation.source.isWholeProject;
-    return [
-      if (known && blocksAllTheSame)
-        inBaselineOfChangedFile
-      else if (known)
-        inBaseline,
-      if (violation.fixAvailable) fixAvailable,
-    ];
-  }
-
-  /// The block of the violations [inFile], which are those of [file].
-  String _violationsIn(
-    String file,
-    List<ResultViolation> inFile,
-    Legend legend,
-    AssayResult result,
-  ) {
-    final width = widthOfPlacesOf(inFile);
-    return [
-      style.heading(file, style.chip('${inFile.length}'), column: _chipColumn),
-      for (final violation in inFile) ...[
-        '  ${_markOf(violation.tier)} ${placeInRowOf(violation, width)}'
-            '${ConsoleStyle.shown(violation.rule)}'
-            '${[for (final mark in _marksOf(violation, result)) '  ${style.chip(mark)}'].join()}',
-        if (legend.of(violation.rule).message == null)
-          ...style.wrapped(
-            violation.message,
-            first: belowTheNameOf(violation, width),
-          ),
-        if (legend.of(violation.rule).howToFix == null)
-          ..._fix(violation.howToFix, belowTheNameOf(violation, width)),
-      ],
-    ].join('\n');
-  }
-
-  /// The block of the rules that are violated, or `null` when none is: of
-  /// the checks that found something, for the result of the cross-file
-  /// checks or of the asset checks, [result].
-  String? _rules(Legend legend, AssayResult result) {
-    if (legend.entries.isEmpty) return null;
-    final names = [
-      for (final entry in legend.entries) ConsoleStyle.shown(entry.rule),
-    ];
-    final widest = names
-        .map((name) => name.length)
-        .reduce((widest, width) => width > widest ? width : widest);
-    return [
-      style.bold(result.checksRun == null ? 'Rules' : 'Checks'),
-      for (final (index, entry) in legend.entries.indexed) ...[
-        '  ${names[index].padRight(widest)}  '
-            '${style.chip('${style.times}${entry.count} ${entry.tier.name}')}',
-        if (entry.message case final message?)
-          ...style.wrapped(message, first: '    '),
-        if (entry.howToFix case final howToFix?) ..._fix(howToFix, '    '),
-      ],
-    ].join('\n');
-  }
-
-  /// A how-to-fix text behind the arrow, its first line starting with
-  /// [indent]. An empty text is no line: a violation from the standard
-  /// analysis command has one when the command gave no correction.
-  List<String> _fix(String howToFix, String indent) => howToFix.isEmpty
-      ? const []
-      : style.wrapped(
-          '${style.arrow} $howToFix',
-          first: indent,
-          rest: '$indent${' ' * (style.arrow.length + 1)}',
-          paint: style.dim,
-        );
-
-  String _markOf(Tier tier) => switch (tier) {
-    Tier.blocking => style.red(style.failMark),
-    Tier.advisory => style.yellow(style.noticeMark),
-  };
 }

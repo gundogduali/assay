@@ -32,6 +32,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
+import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/hosts.dart';
 import '../support/json_schema.dart';
@@ -537,13 +538,16 @@ void main() {
       final judged = await runs.assay(project, ['gate', '--scope', 'project']);
 
       expect(before.exitCode, 1, reason: before.err);
-      expect(before.out, contains('\nx FAIL  $counted * '));
+      expect(rowsOfBox(before.out, 'x FAIL').first, startsWith('$counted * '));
       expect(adopting.exitCode, 0, reason: adopting.err);
       expect(adopted.entries, hasLength(_entriesOfTheFixture));
       expect(known.exitCode, 0, reason: known.err);
-      expect(known.out, contains('\nok PASS  0 blocking * 0 advisory * '));
+      expect(
+        rowsOfBox(known.out, 'ok PASS').first,
+        startsWith('0 blocking * 0 advisory * '),
+      );
       expect(everything.exitCode, 1, reason: everything.err);
-      expect(everything.out, contains('\nx FAIL  $counted'));
+      expect(rowsOfBox(everything.out, 'x FAIL').first, startsWith(counted));
       expect(config.exitCode, 0, reason: config.err);
       expect(
         config.out,
@@ -576,19 +580,26 @@ void main() {
       expect(growing.exitCode, 0, reason: growing.err);
       expect(judged.exitCode, 0, reason: judged.err);
       expect(
-        judged.out,
+        boxesIn(judged.out).firstWhere((box) => box.title == 'Baseline').right,
+        '${_entriesOfTheFixture + 1} entries',
+      );
+      expect(rowsOfBox(judged.out, 'Baseline'), [
+        'Removed in this run  none',
+        '',
+        'Growth record  Time                  Added',
+        '------------------------------------------',
         matches(
           RegExp(
-            '\nBaseline  \\[${_entriesOfTheFixture + 1} entries\\]\n'
-            '  removed in this run: none\n'
-            '  growth records:\n'
-            r'    1  \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ  '
-            '$_entriesOfTheFixture added\n'
-            r'    2  \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ  1 added\n',
+            r'^ +1  \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ +'
+            '$_entriesOfTheFixture\$',
           ),
         ),
+        matches(RegExp(r'^ +2  \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ +1$')),
+      ]);
+      expect(
+        rowsOfBox(judged.out, 'ok PASS').first,
+        startsWith('0 blocking * 0 advisory * '),
       );
-      expect(judged.out, contains('\nok PASS  0 blocking * 0 advisory * '));
     });
 
     test('in a throwaway repository, as CI judges it, one run of `gate '
@@ -628,18 +639,19 @@ void main() {
 
       expect(adopting.exitCode, 0, reason: adopting.err);
       expect(judged.exitCode, 1, reason: judged.err);
+      expect(rowsOfBox(judged.out, 'Baseline'), [
+        'Removed in this run  none',
+        'Added since          the previous commit ${before.substring(0, 12)}: '
+            '$_entriesOfTheFixture entries',
+      ]);
       expect(
-        judged.out,
-        allOf(
-          contains(
-            '\nBaseline  [$_entriesOfTheFixture entries]\n'
-            '  removed in this run: none\n'
-            '  added since the previous commit ${before.substring(0, 12)}: '
-            '$_entriesOfTheFixture entries\n',
-          ),
-          contains('lib/greetings.dart'),
-          contains('\nx FAIL  1 blocking * 0 advisory * '),
-        ),
+        boxesIn(judged.out).firstWhere((box) => box.title == 'Baseline').right,
+        '$_entriesOfTheFixture entries',
+      );
+      expect(judged.out, contains('lib/greetings.dart'));
+      expect(
+        rowsOfBox(judged.out, 'x FAIL').first,
+        startsWith('1 blocking * 0 advisory * '),
       );
       final sarif = jsonDecode(project.read('reports/assay.sarif'));
       expect(sarifMismatches(sarif), isEmpty);

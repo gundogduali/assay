@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/baseline_project.dart';
+import '../support/console_text.dart';
 import '../support/json_schema.dart';
 import '../support/json_values.dart';
 import '../support/test_rules.dart';
@@ -89,17 +90,16 @@ void main() {
 
   group('check, in a project whose baseline holds every violation,', () {
     test('passes, lists no violation and counts those the baseline '
-        'holds, in a line that names the command that lists them', () async {
+        'holds, in a row that names the command that lists them', () async {
       final run = await runIn(project, ['check']);
 
       expect(run.exitCode, 0);
-      expect(run.out, '''
-assay check * core * 2 rules * 2 files
-
-! 3 known violations  in the baseline * listed by `assay check --no-baseline`
-
-ok PASS  0 blocking * 0 advisory * 0 of 2 files * 3 in the baseline
-''');
+      expect(titlesIn(run.out), ['assay check', 'ok PASS']);
+      expect(rowsOfBox(run.out, 'ok PASS'), [
+        '0 blocking * 0 advisory * 0 of 2 files * 3 in the baseline',
+        '! 3 known violations  in the baseline * listed by '
+            '`assay check --no-baseline`',
+      ]);
       expect(run.err, isEmpty);
     });
 
@@ -146,23 +146,16 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files * 3 in the baseline
       final run = await runIn(project, ['check']);
 
       expect(run.exitCode, 1);
-      expect(run.out, '''
-assay check * core * 2 rules * 2 files
-
-lib/old.dart                             [1]
-  x 4:31  avoid_non_null_assertion
-
-! 3 known violations  in the baseline * listed by `assay check --no-baseline`
-
-Rules
-  avoid_non_null_assertion  [x1 blocking]
-    The '!' operator throws at run time when the value is null.
-    -> Handle the null case: test for null, or use '??', '?.' or a null-check
-       pattern.
-
-x FAIL  1 blocking * 0 advisory * 1 of 2 files * 3 in the baseline
-  Next: fix the blocking violations, then run `assay check` again.
-''');
+      expect(rowsOfBox(run.out, 'Violations').skip(2), [
+        'lib/old.dart  1 violation',
+        'x  4:31  avoid_non_null_assertion  blocking',
+      ]);
+      expect(rowsOfBox(run.out, 'x FAIL'), [
+        '1 blocking * 0 advisory * 1 of 2 files * 3 in the baseline',
+        '! 3 known violations  in the baseline * listed by '
+            '`assay check --no-baseline`',
+        '-> Next: fix the blocking violations, then run `assay check` again.',
+      ]);
     });
 
     test('says of each violation whether it is known or new, and adds '
@@ -194,14 +187,13 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files * 3 in the baseline
       final run = await runIn(project, ['check']);
 
       expect(run.exitCode, 0);
-      expect(run.out, '''
-assay check * core * 2 rules * 2 files
-
-! 2 known violations  in the baseline * listed by `assay check --no-baseline`
-
-ok PASS  0 blocking * 0 advisory * 0 of 2 files * 2 in the baseline
-  Removed 1 entry that no longer matches from assay_baseline.json.
-''');
+      expect(titlesIn(run.out), ['assay check', 'ok PASS']);
+      expect(rowsOfBox(run.out, 'ok PASS'), [
+        '0 blocking * 0 advisory * 0 of 2 files * 2 in the baseline',
+        '! 2 known violations  in the baseline * listed by '
+            '`assay check --no-baseline`',
+        'Removed 1 entry that no longer matches from assay_baseline.json.',
+      ]);
       expect(baselineOf(project).entries, {
         entryFor('avoid_non_null_assertion', firstAssertion),
         entryFor('report_named_functions', namedFunction),
@@ -276,11 +268,8 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files * 2 in the baseline
 
       expect(run.exitCode, 0);
       expect(
-        run.out,
-        endsWith(
-          '  Removed 3 entries that no longer match from '
-          'assay_baseline.json.\n',
-        ),
+        rowsOfBox(run.out, 'ok PASS').last,
+        'Removed 3 entries that no longer match from assay_baseline.json.',
       );
       expect(baselineOf(project).size, 0);
     });
@@ -451,26 +440,26 @@ ok PASS  0 blocking * 0 advisory * 0 of 2 files * 2 in the baseline
       final run = await runIn(project, ['check', '--no-baseline']);
 
       expect(run.exitCode, 1);
-      expect(run.out, '''
-assay check * core * 2 rules * 2 files
-
-lib/old.dart                             [3]
-  x 1:31  avoid_non_null_assertion
-  x 2:32  avoid_non_null_assertion
-  ! 3:1   report_named_functions
-
-Rules
-  avoid_non_null_assertion  [x2 blocking]
-    The '!' operator throws at run time when the value is null.
-    -> Handle the null case: test for null, or use '??', '?.' or a null-check
-       pattern.
-  report_named_functions    [x1 advisory]
-    A function has a reported name.
-    -> Rename the function.
-
-x FAIL  2 blocking * 1 advisory * 1 of 2 files
-  Next: fix the blocking violations, then run `assay check` again.
-''');
+      expect(rowsOfBox(run.out, 'Violations').skip(2), [
+        'lib/old.dart  3 violations',
+        'x  1:31  avoid_non_null_assertion  blocking',
+        'x  2:32  avoid_non_null_assertion  blocking',
+        '!  3:1   report_named_functions    advisory',
+      ]);
+      expect(rowsOfBox(run.out, 'Rules').skip(2), [
+        'avoid_non_null_assertion  blocking      2',
+        "  The '!' operator throws at run time when the value is null.",
+        "  -> Handle the null case: test for null, or use '??', '?.' or a "
+            'null-check pattern.',
+        '',
+        'report_named_functions    advisory      1',
+        '  A function has a reported name.',
+        '  -> Rename the function.',
+      ]);
+      expect(rowsOfBox(run.out, 'x FAIL'), [
+        '2 blocking * 1 advisory * 1 of 2 files',
+        '-> Next: fix the blocking violations, then run `assay check` again.',
+      ]);
     });
 
     test('writes a result that names no baseline', () async {
@@ -503,6 +492,7 @@ x FAIL  2 blocking * 1 advisory * 1 of 2 files
 
       expect(run.exitCode, 1);
       expect(run.out, isNot(contains('Configuration errors')));
+      expect(titlesIn(run.out), contains('Violations'));
     });
   });
 
@@ -522,22 +512,22 @@ x FAIL  2 blocking * 1 advisory * 1 of 2 files
         final run = await runIn(project, ['check']);
 
         expect(run.exitCode, 2);
-        expect(
-          run.out,
-          allOf(
-            startsWith('assay check * core * 2 rules * 0 files\n'),
-            contains(
-              '\nConfiguration errors  [1]\n'
-              '  x assay_baseline.json\n'
-              '    The baseline file cannot be read: ',
-            ),
-            isNot(contains('avoid_non_null_assertion')),
-            endsWith('''
-x FAIL  1 configuration error * nothing was judged
-  Next: correct the configuration errors, then run `assay check` again.
-'''),
-          ),
-        );
+        expect(titlesIn(run.out), [
+          'assay check',
+          'x Configuration errors',
+          'x FAIL',
+        ]);
+        expect(rowsOfBox(run.out, 'assay check').last, 'Files   0');
+        expect(rowsOfBox(run.out, 'x Configuration errors').take(2), [
+          'assay_baseline.json',
+          startsWith('  The baseline file cannot be read: '),
+        ]);
+        expect(run.out, isNot(contains('avoid_non_null_assertion')));
+        expect(rowsOfBox(run.out, 'x FAIL'), [
+          '1 configuration error * nothing was judged',
+          '-> Next: correct the configuration errors, then run `assay check` '
+              'again.',
+        ]);
         expect(baselineFileOf(project).readAsStringSync(), text);
       });
     }
@@ -568,7 +558,10 @@ x FAIL  1 configuration error * nothing was judged
       final run = await runIn(project, ['check']);
 
       expect(run.exitCode, 2);
-      expect(run.out, contains('  x assay_baseline.json\n'));
+      expect(
+        rowsOfBox(run.out, 'x Configuration errors').first,
+        'assay_baseline.json',
+      );
     });
   });
 
@@ -585,11 +578,8 @@ x FAIL  1 configuration error * nothing was judged
 
       expect(run.exitCode, 3);
       expect(
-        run.out,
-        endsWith(
-          'ok PASS  0 blocking * 0 advisory * 0 of 2 files * 1 in the '
-          'baseline\n',
-        ),
+        rowsOfBox(run.out, 'ok PASS').first,
+        '0 blocking * 0 advisory * 0 of 2 files * 1 in the baseline',
       );
       expect(run.err.split('\n'), [
         startsWith(

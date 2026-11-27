@@ -10,6 +10,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/temporary_project.dart';
 
@@ -41,13 +42,10 @@ void main() {
       ]);
 
       expect(run.exitCode, 2);
-      expect(
-        run.out,
-        contains(
-          '  x analysis_options.yaml: assay.rules.$_ruleSeen\n'
-          '    assay has no rule named `$_ruleSeen`.',
-        ),
-      );
+      expect(rowsOfBox(run.out, 'x Configuration errors'), [
+        'analysis_options.yaml: assay.rules.$_ruleSeen',
+        '  assay has no rule named `$_ruleSeen`.',
+      ]);
       expect(_acting.allMatches(run.out), isEmpty);
     });
 
@@ -59,8 +57,16 @@ void main() {
         'always',
       ]);
 
-      expect(run.out, contains('assay.rules.$_ruleSeen\n'));
-      expect(run.out, contains('\x1B[31m✗ FAIL\x1B[0m'));
+      expect(
+        rowsOfBox(run.out, '✗ Configuration errors').first,
+        'analysis_options.yaml: assay.rules.$_ruleSeen',
+      );
+      expect(
+        run.out,
+        contains(
+          ConsoleStyle.terminal.bold(ConsoleStyle.terminal.red('✗ FAIL')),
+        ),
+      );
       expect(
         _acting.allMatches(run.out.replaceAll(ConsoleStyle.ownCodes, '')),
         isEmpty,
@@ -186,7 +192,7 @@ void main() {
     final missing = await runProgram(root, ['check', 'lib/gone\x1B[2J.dart']);
 
     expect(run.exitCode, 1);
-    expect(run.out, contains('\nlib/$seen  '));
+    expect(run.out, contains('| lib/$seen  1 violation '));
     expect(_acting.allMatches(run.out), isEmpty);
     expect(missing.exitCode, 2);
     expect(

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/json_values.dart';
 
@@ -41,32 +42,27 @@ void main() {
         'under a blanket form', () async {
       final run = await check();
 
-      expect(run.out, '''
-assay check * core (development variant) * 11 rules * 5 files
-
-lib/bare_name.dart                       [1]
-  x 7:3  suppression_requires_justification
-
-lib/blanket_form.dart                    [1]
-  x 5:24  suppression_requires_justification
-
-lib/for_file.dart                        [1]
-  x 5:24  suppression_requires_justification
-
-lib/for_one_location.dart                [1]
-  x 4:3  suppression_requires_justification
-
-Rules
-  suppression_requires_justification  [x4 blocking]
-    This suppression has no justification: the line directly above it is not a
-    plain comment that says why it is needed.
-    -> Fix what the suppression hides and delete it, or write the reason in a
-       '//' comment on the line directly above the suppression (above the code
-       line, when the suppression ends one); each suppression needs its own.
-
-x FAIL  4 blocking * 0 advisory * 4 of 5 files
-  Next: fix the blocking violations, then run `assay check` again.
-''');
+      expect(rowsOfBox(run.out, 'Violations').skip(2), [
+        'lib/bare_name.dart  1 violation',
+        'x  7:3   suppression_requires_justification  blocking',
+        '',
+        'lib/blanket_form.dart  1 violation',
+        'x  5:24  suppression_requires_justification  blocking',
+        '',
+        'lib/for_file.dart  1 violation',
+        'x  5:24  suppression_requires_justification  blocking',
+        '',
+        'lib/for_one_location.dart  1 violation',
+        'x  4:3   suppression_requires_justification  blocking',
+      ]);
+      expect(
+        rowsOfBox(run.out, 'Rules')[2],
+        'suppression_requires_justification  blocking      4',
+      );
+      expect(rowsOfBox(run.out, 'x FAIL'), [
+        '4 blocking * 0 advisory * 4 of 5 files',
+        '-> Next: fix the blocking violations, then run `assay check` again.',
+      ]);
       expect(run.err, isEmpty);
     });
 

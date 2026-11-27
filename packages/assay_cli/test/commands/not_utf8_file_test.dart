@@ -12,6 +12,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/temporary_project.dart';
 import '../support/throwaway_repository.dart';
@@ -96,7 +97,10 @@ void main() {
       expect(run.out, contains('"filesNotJudged": 1'));
       expect(run.out, contains('"code": "file_is_not_utf8"'));
       expect(console.exitCode, 1);
-      expect(console.out, contains('[not judged * 1 compile error]'));
+      expect(
+        rowsOfBox(console.out, 'Not judged'),
+        contains('lib/latin.dart  not judged * 1 compile error'),
+      );
       expect(console.out, contains('file_is_not_utf8'));
     });
 

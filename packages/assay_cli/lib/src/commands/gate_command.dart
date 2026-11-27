@@ -8,6 +8,7 @@ import 'package:assay_cli/src/gate/change_since.dart';
 import 'package:assay_cli/src/gate/gate.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/reporters/console_spans.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
 import 'package:assay_cli/src/result/verdict.dart';
 
@@ -259,12 +260,13 @@ final class GateCommand extends AssayCommand {
     );
     if (toStandardOutput) {
       environment.out.writeln();
+      final page = this.page;
       for (final note in [
         ...run.notes,
         'Full report: ${run.outcome.reportPath}',
       ]) {
-        style
-            .wrapped(note, first: '  ', paint: style.dim)
+        page
+            .lines([Span(note, paint: style.dim)])
             .forEach(environment.out.writeln);
       }
     }

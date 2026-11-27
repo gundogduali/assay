@@ -376,37 +376,44 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(
-        run.out,
-        contains('''
-Baseline  [1 entry]
-  removed in this run: 1 entry that no longer matches
-  growth records:
-    1  2026-11-20T12:00:00Z  2 added
-
-ok PASS  0 blocking * 0 advisory * 0 of 3 files * 1 in the baseline
-'''),
+        boxesIn(run.out).firstWhere((box) => box.title == 'Baseline').right,
+        '1 entry',
+      );
+      expect(rowsOfBox(run.out, 'Baseline'), [
+        'Removed in this run  1 entry that no longer matches',
+        '',
+        'Growth record  Time                  Added',
+        '------------------------------------------',
+        '            1  2026-11-20T12:00:00Z      2',
+      ]);
+      expect(
+        rowsOfBox(run.out, 'ok PASS').first,
+        '0 blocking * 0 advisory * 0 of 3 files * 1 in the baseline',
       );
       expect(
-        fullReportOf(root, '.dart_tool/assay/reports/gate-project.txt'),
-        contains('Baseline  [1 entry]\n'),
+        rowsOfBox(
+          fullReportOf(root, '.dart_tool/assay/reports/gate-project.txt'),
+          'Baseline',
+        ).first,
+        'Removed in this run  1 entry that no longer matches',
       );
     });
 
     test('leaves the known violations out of what it prints and counts '
-        'them in one line, which names the full report, and lists each of '
+        'them in the verdict, which names the full report, and lists each of '
         'them in the full report, marked', () async {
       final run = await _gate(root, const []);
 
       expect(run.exitCode, 0);
+      expect(titlesIn(run.out), ['assay gate', 'Baseline', 'ok PASS']);
       expect(
-        run.out,
-        startsWith('''
-assay gate * core * 11 rules * 3 files in the whole project
-
-! 2 known violations  in the baseline * listed in .dart_tool/assay/reports/gate-project.txt
-
-Baseline  [2 entries]
-'''),
+        rowsOfBox(run.out, 'assay gate').last,
+        'Files   3 in the whole project',
+      );
+      expect(
+        rowsOfBox(run.out, 'ok PASS')[1],
+        '! 2 known violations  in the baseline * listed in '
+        '.dart_tool/assay/reports/gate-project.txt',
       );
       final report = fullReportOf(
         root,
@@ -414,14 +421,13 @@ Baseline  [2 entries]
       );
       expect(report, isNot(contains('known violation')));
       expect(
-        report,
+        unbroken(unframed(report)),
         stringContainsInOrder([
           'lib/old.dart',
-          'avoid_non_null_assertion  [in the baseline]\n',
+          'avoid_non_null_assertion blocking in the baseline ',
           'lib/saving.dart',
-          'unawaited_futures  [in the baseline]\n',
-          'ok PASS  0 blocking * 0 advisory * 2 of 3 files * 2 in the '
-              'baseline\n',
+          'unawaited_futures blocking in the baseline ',
+          '0 blocking * 0 advisory * 2 of 3 files * 2 in the baseline ',
         ]),
       );
     });
@@ -630,19 +636,18 @@ Baseline  [2 entries]
       final run = await _gate(repository.root, const []);
 
       expect(run.exitCode, 0);
+      expect(rowsOfBox(run.out, 'Baseline'), [
+        'Removed in this run  none',
+        'Added since          the previous commit '
+            '${adopted.substring(0, 12)}: 1 entry',
+      ]);
+      expect(rowsOfBox(run.out, 'Baseline growth').skip(2), [
+        'growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added',
+        'lib/new.dart  avoid_non_null_assertion',
+      ]);
       expect(
-        run.out,
-        contains('''
-Baseline  [3 entries]
-  removed in this run: none
-  added since the previous commit ${adopted.substring(0, 12)}: 1 entry
-
-Baseline growth  [1]
-  growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added
-    lib/new.dart: avoid_non_null_assertion
-
-ok PASS  0 blocking * 0 advisory * 0 of 4 files * 3 in the baseline
-'''),
+        rowsOfBox(run.out, 'ok PASS').first,
+        '0 blocking * 0 advisory * 0 of 4 files * 3 in the baseline',
       );
     });
 
@@ -658,11 +663,9 @@ ok PASS  0 blocking * 0 advisory * 0 of 4 files * 3 in the baseline
 
       expect(run.exitCode, 0);
       expect(
-        run.out,
-        contains(
-          '  added since the previous commit ${adopted.substring(0, 12)}: '
-          'none\n',
-        ),
+        rowsOfBox(run.out, 'Baseline').last,
+        'Added since          the previous commit '
+        '${adopted.substring(0, 12)}: none',
       );
       expect(run.out, isNot(contains('Baseline growth')));
     });
@@ -679,8 +682,19 @@ ok PASS  0 blocking * 0 advisory * 0 of 4 files * 3 in the baseline
 
       expect(run.exitCode, 0);
       expect(run.result, containsPair('failedBecause', isEmpty));
-      expect(console.out, contains('  added since the previous commit '));
-      expect(console.out, contains(': 2 entries\n\nBaseline growth  [2]\n'));
+      expect(
+        rowsOfBox(console.out, 'Baseline').last,
+        allOf(
+          startsWith('Added since          the previous commit '),
+          endsWith(': 2 entries'),
+        ),
+      );
+      expect(
+        boxesIn(
+          console.out,
+        ).firstWhere((box) => box.title == 'Baseline growth').right,
+        '2 entries',
+      );
     });
 
     test('the growth records of the file where the commit that is checked '
@@ -690,15 +704,13 @@ ok PASS  0 blocking * 0 advisory * 0 of 4 files * 3 in the baseline
       final run = await _gate(repository.root, const []);
 
       expect(run.exitCode, 0);
-      expect(
-        run.out,
-        contains('''
-Baseline  [2 entries]
-  removed in this run: none
-  growth records:
-    1  2026-11-20T12:00:00Z  2 added
-'''),
-      );
+      expect(rowsOfBox(run.out, 'Baseline'), [
+        'Removed in this run  none',
+        '',
+        'Growth record  Time                  Added',
+        '------------------------------------------',
+        '            1  2026-11-20T12:00:00Z      2',
+      ]);
     });
   });
 
@@ -897,7 +909,7 @@ Baseline  [2 entries]
 
       expect(run.exitCode, 0);
       expect(
-        unbroken(run.out),
+        unbroken(unframed(run.out)),
         contains(
           'Baseline: what the baseline held before the change cannot be '
           'read, so it is not known which entries the change added, and '
@@ -938,7 +950,7 @@ Baseline  [2 entries]
 
       expect(run.exitCode, 0);
       expect(
-        unbroken(run.out),
+        unbroken(unframed(run.out)),
         contains(
           'Baseline: what the baseline held before the change cannot be '
           'read, so it is not known which entries the change added, and '
@@ -947,7 +959,9 @@ Baseline  [2 entries]
       );
       expect(
         unbroken(
-          fullReportOf(root, '.dart_tool/assay/reports/gate-changed.txt'),
+          unframed(
+            fullReportOf(root, '.dart_tool/assay/reports/gate-changed.txt'),
+          ),
         ),
         contains('none counts as added.'),
       );

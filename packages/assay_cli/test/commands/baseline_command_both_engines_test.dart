@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/baseline_project.dart';
+import '../support/console_text.dart';
 import '../support/standard_analysis.dart';
 import '../support/violations.dart';
 
@@ -248,11 +249,8 @@ ok Baseline updated  4 entries * 1 removed
 
       expect(run.exitCode, 0);
       expect(
-        run.out,
-        endsWith(
-          '\nok PASS  0 blocking * 0 advisory * 0 of 4 files * 3 in the '
-          'baseline\n',
-        ),
+        rowsOfBox(run.out, 'ok PASS').first,
+        '0 blocking * 0 advisory * 0 of 4 files * 3 in the baseline',
       );
       expect(before, contains('"rule": "unawaited_futures"'));
       expect(baselineFileOf(project).readAsStringSync(), before);

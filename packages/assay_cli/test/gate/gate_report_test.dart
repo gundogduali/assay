@@ -44,28 +44,28 @@ void main() {
     );
 
     test('is the console form of the result with nothing cut', () {
+      final report = outcome.fullReport;
       final rows = RegExp(
-        r'^  x \d+:9 +avoid_dynamic$',
+        r'^\| x  \d+:9 +avoid_dynamic  blocking +\|$',
         multiLine: true,
-      ).allMatches(outcome.fullReport);
+      ).allMatches(report);
       expect(rows, hasLength(400));
       for (final violation in [many.first, many.last]) {
-        expect(outcome.fullReport, contains(violation.message));
+        expect(report, contains(violation.message));
       }
+      expect(report, startsWith('+- assay gate -'));
+      expect(rowsOfBox(report, 'New suppressions'), hasLength(4));
+      expect(rowsOfBox(report, 'New coverage-ignore comments'), [
+        'Line  Comment',
+        '--------------------------',
+        'lib/a.dart',
+        '  30  coverage:ignore-line',
+      ]);
+      expect(rowsOfBox(report, 'x FAIL').first, startsWith('400 blocking'));
       expect(
-        outcome.fullReport,
-        startsWith('assay gate * core * 1 rule * 1 changed file\n'),
+        report.trimRight().split('\n').map((line) => line.length),
+        everyElement(anyOf(0, 100)),
       );
-      expect(outcome.fullReport, contains('New suppressions  [1]'));
-      expect(
-        outcome.fullReport,
-        contains(
-          'New coverage-ignore comments  [1]\n'
-          '  lib/a.dart\n'
-          '    30 coverage:ignore-line\n',
-        ),
-      );
-      expect(outcome.fullReport, contains('x FAIL  400 blocking'));
     });
 
     test('is in the plain form: ASCII characters only and no escape '

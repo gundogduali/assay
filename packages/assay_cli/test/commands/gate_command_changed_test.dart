@@ -289,29 +289,29 @@ void main() {
       final run = await runGate(root, ['--scope', 'changed', ..._since(root)]);
 
       expect(run.exitCode, 1);
-      expect(run.out, '''
-assay gate * core * 11 rules * 1 changed file
-
-lib/violating.dart                       [1]
-  x 1:35  avoid_non_null_assertion
-
-Rules
-  avoid_non_null_assertion  [x1 blocking]
-    The '!' operator throws at run time when the value is null.
-    -> Handle the null case: test for null, or use '??', '?.' or a null-check
-       pattern.
-
-x FAIL  1 blocking * 0 advisory * 1 of 1 file
-  Next: fix the blocking violations, then run
-        `assay gate --scope changed --since $listedChangeMark --changes $listedChangeList`
-        again.
-
-  Changed files: from the list of changes at
-  `$listedChangeList`, since the mark at
-  `$listedChangeMark`, as the project is in no git repository. 1
-  changed file, 1 judged: the Dart files that the configuration does not
-  exclude. The other files of the change: 1 that is no Dart file.
-  Full report: $_report
+      expect(titlesIn(run.out), [
+        'assay gate',
+        'Violations',
+        'Rules',
+        'x FAIL',
+      ]);
+      expect(rowsOfBox(run.out, 'assay gate').last, 'Files   1 changed');
+      expect(rowsOfBox(run.out, 'Violations').skip(2), [
+        'lib/violating.dart  1 violation',
+        'x  1:35  avoid_non_null_assertion  blocking',
+      ]);
+      expect(rowsOfBox(run.out, 'x FAIL'), [
+        '1 blocking * 0 advisory * 1 of 1 file',
+        '-> Next: fix the blocking violations, then run `assay gate --scope '
+            'changed --since',
+        '   $listedChangeMark --changes $listedChangeList` again.',
+      ]);
+      expect(run.out.split('\n\n').last, '''
+Changed files: from the list of changes at `$listedChangeList`, since the mark at
+`$listedChangeMark`, as the project is in no git repository. 1 changed file, 1 judged:
+the Dart files that the configuration does not exclude. The other files of the change: 1 that is no
+Dart file.
+Full report: $_report
 ''');
     });
 
@@ -322,10 +322,10 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
       await runGate(root, [..._changed, ..._since(root)]);
 
       expect(
-        unbroken(fullReportOf(root, _report)),
+        unbroken(unframed(fullReportOf(root, _report))),
         matches(
           RegExp(
-            r'^assay gate \* core \* 11 rules \* 1 changed file .* '
+            '^Preset core Rules 11 Files 1 changed .* '
             'Changed files: from the list of changes at `.*`, since the mark '
             r'at `.*`, as the project is in no git repository\. 1 changed '
             'file, 1 '
@@ -338,7 +338,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
       );
     });
 
-    test('the same counts under the same names in the first line of the '
+    test('the same counts under the same names in the head of the '
         'full report, in what it says of the changed files and in the '
         'message, where the one changed Dart file does not compile: one '
         'changed file, none judged, one not judged', () async {
@@ -351,16 +351,12 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
 
       await runGate(root, [..._changed, ..._since(root)]);
 
-      final report = unbroken(fullReportOf(root, _report));
+      final full = fullReportOf(root, _report);
+      final report = unbroken(unframed(full));
+      expect(rowsOfBox(full, 'assay gate').last, 'Files   1 changed');
       expect(
-        report,
-        startsWith('assay gate * core * 11 rules * 1 changed file '),
-      );
-      expect(
-        report,
-        contains(
-          'x FAIL 0 blocking * 0 advisory * 0 of 0 files * 1 not judged ',
-        ),
+        rowsOfBox(full, 'x FAIL').first,
+        '0 blocking * 0 advisory * 0 of 0 files * 1 not judged',
       );
       expect(
         report,
@@ -378,16 +374,15 @@ x FAIL  1 blocking * 0 advisory * 1 of 1 file
       final run = await runGate(root, ['--scope', 'changed', ..._since(root)]);
 
       expect(run.exitCode, 0);
-      expect(run.out, '''
-assay gate * core * 11 rules * 0 changed files
-
-ok PASS  0 blocking * 0 advisory * 0 of 0 files
-
-  Changed files: from the list of changes at
-  `$listedChangeList`, since the mark at
-  `$listedChangeMark`, as the project is in no git repository.
-  None changed.
-  Full report: $_report
+      expect(titlesIn(run.out), ['assay gate', 'ok PASS']);
+      expect(rowsOfBox(run.out, 'assay gate').last, 'Files   0 changed');
+      expect(rowsOfBox(run.out, 'ok PASS'), [
+        '0 blocking * 0 advisory * 0 of 0 files',
+      ]);
+      expect(run.out.split('\n\n').last, '''
+Changed files: from the list of changes at `$listedChangeList`, since the mark at
+`$listedChangeMark`, as the project is in no git repository. None changed.
+Full report: $_report
 ''');
     });
   });

@@ -54,21 +54,25 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(
-        run.out,
-        startsWith('assay project-files * strict (development variant) * '),
+        rowsOfBox(run.out, 'assay project-files').first,
+        'Preset  strict (development variant)',
+      );
+      expect(
+        rowsOfBox(run.out, 'ok PASS').single,
+        matches(RegExp(r'^0 blocking \* \d+ advisory \* \d+ of \d+ files?$')),
       );
       expect(
         run.out,
         matches(
           RegExp(
-            r'\nok PASS  0 blocking \* \d+ advisory \* \d+ of \d+ files?\n'
+            r'-\+\n'
             r'The project-file checks read (no file|\d+ files?) and took '
             r'\d+\.\d s\.\n$',
           ),
         ),
       );
       expect(nonAsciiIn(run.out), isEmpty);
-      expect(widestLine(run.out), lessThanOrEqualTo(80));
+      expect(widestLine(run.out), 100);
     });
 
     test('ends with a usage error on a name that is not one of the checks, '
@@ -100,23 +104,26 @@ void main() {
       ], shipping);
 
       expect(run.exitCode, 0, reason: run.err);
+      final rows = rowsOfBox(run.out, 'Violations');
       expect(
-        run.out,
-        contains(
-          '\n  ! 1:12  secret_in_shipped_file\n'
-          "          This is a secret bound to 'API_SECRET' in a file the app "
-          'ships:\n',
-        ),
+        rows,
+        containsAllInOrder([
+          '!  1:12  secret_in_shipped_file  advisory',
+          startsWith(
+            "         This is a secret bound to 'API_SECRET' in a file the app "
+            'ships:',
+          ),
+          '!  -     secret_in_shipped_file  advisory',
+          startsWith(
+            '         This is a key store, shipped as an asset: whoever has '
+            'the app has the keys',
+          ),
+        ]),
       );
       expect(
-        run.out,
-        contains(
-          '\n  ! secret_in_shipped_file\n'
-          '    This is a key store, shipped as an asset: whoever has the app '
-          'has the keys\n',
-        ),
+        rowsOfBox(run.out, 'Checks'),
+        contains('secret_in_shipped_file  advisory      2'),
       );
-      expect(run.out, contains('  secret_in_shipped_file  [x2 advisory]\n'));
     });
 
     test('is listed among the commands of the program', () async {

@@ -10,6 +10,7 @@ library;
 
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/copied_code.dart';
 import '../support/gate_runs.dart';
 import '../support/json_schema.dart';
@@ -132,10 +133,10 @@ void main() {
 
       expect(run.exitCode, 1);
       expect(
-        run.out.replaceAll(RegExp(r'\s+'), ' '),
+        unbroken(unframed(run.out)),
         allOf(
           contains(
-            'Duplication: 58 of 1150 code lines duplicated (5.1%), in blocks '
+            'Duplication 58 of 1150 code lines duplicated (5.1%), in blocks '
             'of at least 100 tokens and 10 lines',
           ),
           contains(

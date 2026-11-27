@@ -2,17 +2,20 @@ import 'package:assay_cli/src/coverage/file_coverage.dart';
 import 'package:assay_cli/src/coverage/gate_coverage.dart';
 import 'package:assay_cli/src/duplication/gate_duplication.dart';
 import 'package:assay_cli/src/duplication/project_duplication.dart';
+import 'package:assay_cli/src/reporters/console_box.dart';
 import 'package:assay_cli/src/reporters/console_coverage.dart';
+import 'package:assay_cli/src/reporters/console_spans.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/reporters/console_table.dart';
 import 'package:assay_cli/src/result/condition_outcome.dart';
 import 'package:assay_cli/src/result/gate_details.dart';
 
-/// The block of the gate conditions in the console report of the gate,
+/// The box of the gate conditions in the console report of the gate,
 /// where the configuration writes one, the gate was given a coverage report
-/// or it measured the duplicated code: a heading with how many conditions
-/// passed, failed and were not judged, a row for each condition, a line
-/// with the line coverage by the report, and a line with the duplicated
-/// code.
+/// or it measured the duplicated code: a title with how many conditions
+/// passed, failed and were not judged, a table with a row for each
+/// condition, and below it the line coverage by the report and the
+/// duplicated code.
 ///
 /// A row names what the condition measures and counts, the share measured,
 /// its threshold and its status, and below it why it was not judged, where
@@ -27,33 +30,43 @@ final class ConditionsBlock {
   /// The gate's part of the result the block is of.
   final GateDetails gate;
 
-  /// The block, or `null` where there is no condition, no coverage and no
+  /// The box, or `null` where there is no condition, no coverage and no
   /// duplication.
-  String? block() {
+  ConsoleBox? box() {
     final conditions = gate.conditions;
     final coverage = gate.coverage;
     final duplication = gate.duplication;
     if (conditions.isEmpty && coverage == null && duplication == null) {
       return null;
     }
-    return [
-      '${style.bold('Gate conditions')}  ${style.chip(_chip())}',
-      if (conditions.isEmpty)
-        style.dim('  No condition is written under `assay.gate`.'),
-      ..._rows(),
+    final measured = [
       if (coverage != null)
-        ...style.wrapped(
-          'Line coverage: ${coverageLine(coverage)}',
-          first: '  ',
-          rest: '    ',
-        ),
+        CellRow([
+          Span('Line coverage', paint: style.dim),
+          Span(coverageLine(coverage)),
+        ]),
       if (duplication != null)
-        ...style.wrapped(
-          'Duplication: ${duplicationLine(duplication)}',
-          first: '  ',
-          rest: '    ',
-        ),
-    ].join('\n');
+        CellRow([
+          Span('Duplication', paint: style.dim),
+          Span(duplicationLine(duplication)),
+        ]),
+    ];
+    return ConsoleBox('Gate conditions', [
+      if (conditions.isEmpty)
+        BoxText.of(
+          'No condition is written under `assay.gate`.',
+          paint: style.dim,
+        )
+      else
+        _table(),
+      if (measured.isNotEmpty) ...[
+        const BoxGap(),
+        ConsoleTable(const [
+          TableColumn(''),
+          TableColumn('', flexible: true),
+        ], measured),
+      ],
+    ], right: _counts());
   }
 
   /// The steps that a person takes about the conditions that failed, one
@@ -85,9 +98,9 @@ final class ConditionsBlock {
     };
   }
 
-  /// What the heading says: how many conditions are of each status, or
-  /// that there is none.
-  String _chip() {
+  /// What the title says: how many conditions are of each status, or that
+  /// there is none.
+  String _counts() {
     int of(ConditionStatus status) =>
         gate.conditions.where((condition) => condition.status == status).length;
     final counts = [
@@ -101,38 +114,34 @@ final class ConditionsBlock {
     return counts.isEmpty ? 'none' : style.joined(counts);
   }
 
-  /// The row of each condition, its columns set under each other, with why
-  /// it was not judged below it.
-  List<String> _rows() {
-    final conditions = gate.conditions;
-    final names = [for (final condition in conditions) nameOf(condition)];
-    final values = [
-      for (final condition in conditions)
-        switch (condition.value) {
-          final value? => CoverageBlock.percentText(
-            value,
-            decimals: condition.decimals,
-          ),
-          null => '-',
-        },
-    ];
-    final thresholds = [
-      for (final condition in conditions)
-        '${condition.bound.key} ${condition.threshold}%',
-    ];
-    int widest(List<String> texts) =>
-        texts.fold(0, (wide, text) => text.length > wide ? text.length : wide);
-    return [
-      for (final (index, condition) in conditions.indexed) ...[
-        '  ${names[index].padRight(widest(names))}  '
-            '${values[index].padRight(widest(values))}  '
-            '${thresholds[index].padRight(widest(thresholds))}  '
-            '${_statusOf(condition.status)}',
+  /// The table of the conditions: a row for each, with why it was not
+  /// judged below it.
+  ConsoleTable _table() => ConsoleTable(
+    const [
+      TableColumn('Condition'),
+      TableColumn.right('Share'),
+      TableColumn('Threshold'),
+      TableColumn('Status'),
+    ],
+    [
+      for (final condition in gate.conditions) ...[
+        CellRow([
+          Span(nameOf(condition)),
+          Span(switch (condition.value) {
+            final value? => CoverageBlock.percentText(
+              value,
+              decimals: condition.decimals,
+            ),
+            null => '-',
+          }),
+          Span('${condition.bound.key} ${condition.threshold}%'),
+          _statusOf(condition.status),
+        ]),
         if (condition.why case final why?)
-          ...style.wrapped(why, first: '    ', paint: style.dim),
+          TextRow([Span(why, paint: style.dim)], indent: 2),
       ],
-    ];
-  }
+    ],
+  );
 
   /// What [condition] measures and counts, as `coverage on the new lines`.
   static String nameOf(ConditionOutcome condition) =>
@@ -141,10 +150,10 @@ final class ConditionsBlock {
         ConditionTarget.overall => '${condition.metric} overall',
       });
 
-  String _statusOf(ConditionStatus status) => switch (status) {
-    ConditionStatus.passed => style.green('passed'),
-    ConditionStatus.failed => style.red('failed'),
-    ConditionStatus.notJudged => style.yellow('not judged'),
+  Span _statusOf(ConditionStatus status) => switch (status) {
+    ConditionStatus.passed => Span('passed', paint: style.green),
+    ConditionStatus.failed => Span('failed', paint: style.red),
+    ConditionStatus.notJudged => Span('not judged', paint: style.yellow),
   };
 
   /// The line coverage by the report, and on a change that of the new

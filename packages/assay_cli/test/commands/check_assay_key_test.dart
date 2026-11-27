@@ -1,6 +1,7 @@
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/hosts.dart';
 import '../support/json_values.dart';
@@ -34,8 +35,8 @@ void main() {
       });
     });
 
-    test('names the rule that is switched off below the first line of the '
-        'console report', () async {
+    test('names the rule that is switched off in the head of the console '
+        'report', () async {
       final out = StringBuffer();
 
       await runAssay(
@@ -47,23 +48,16 @@ void main() {
         ),
       );
 
-      expect(
-        '$out',
-        startsWith(
-          'assay check * core (development variant) * 10 rules * 3 files\n'
-          '  Rules switched off: avoid_dynamic\n'
-          '\n',
-        ),
-      );
-      expect(
-        '$out',
-        endsWith(
-          '\n'
-          'x FAIL  1 blocking * 0 advisory * 1 of 3 files\n'
-          '  Next: fix the blocking violations, then run `assay check` '
-          'again.\n',
-        ),
-      );
+      expect(rowsOfBox('$out', 'assay check'), [
+        'Preset        core (development variant)',
+        'Rules         10',
+        'Files         3',
+        'Switched off  avoid_dynamic',
+      ]);
+      expect(rowsOfBox('$out', 'x FAIL'), [
+        '1 blocking * 0 advisory * 1 of 3 files',
+        '-> Next: fix the blocking violations, then run `assay check` again.',
+      ]);
     });
   });
 

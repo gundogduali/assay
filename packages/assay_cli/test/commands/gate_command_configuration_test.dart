@@ -123,13 +123,11 @@ void main() {
       expect(run.result?['verdict'], 'pass');
       expect(run.result?['failedBecause'], isEmpty);
       expect(run.result?['configurationChanges'], [_switchedOff]);
-      expect(
-        fullReportOf(root, _report),
-        contains(
-          'Configuration changes  [1]\n'
-          '  assay.rules.avoid_dynamic.enabled: true -> false',
-        ),
-      );
+      expect(rowsOfBox(fullReportOf(root, _report), 'Configuration changes'), [
+        'Key                                Before  After',
+        '------------------------------------------------',
+        'assay.rules.avoid_dynamic.enabled  true    false',
+      ]);
     });
 
     test('lists a move from the strict preset down to the recommended one '
@@ -513,10 +511,12 @@ linter:
           'after': false,
         },
       ]);
-      const listed = '  linter.rules.unawaited_futures: true -> false';
       expect(
-        fullReportOf(repository.root, _report),
-        contains('Configuration changes  [1]\n$listed'),
+        rowsOfBox(
+          fullReportOf(repository.root, _report),
+          'Configuration changes',
+        ).last,
+        'linter.rules.unawaited_futures  true    false',
       );
     });
 

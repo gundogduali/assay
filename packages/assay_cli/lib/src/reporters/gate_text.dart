@@ -8,7 +8,6 @@ import 'dart:convert';
 import 'package:assay/assay.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/printable.dart';
-import 'package:assay_cli/src/result/gate_details.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 
 /// What is said of a blocking violation in a changed file that is in the
@@ -31,37 +30,31 @@ const projectJudgementClosing =
 
 /// [suppression] in one line: the line it is on, its form, the codes it
 /// names and whether it has a justification.
-String suppressionText(Suppression suppression) {
-  final form = switch (suppression.scope) {
-    SuppressionScope.line => 'ignore',
-    SuppressionScope.file => 'ignore_for_file',
-  };
-  final justified = suppression.isJustified ? 'justified' : 'no justification';
-  return printable(
-    '${suppression.line} $form: ${suppression.codes.join(', ')} - $justified',
-  );
-}
+String suppressionText(Suppression suppression) => printable(
+  '${suppression.line} ${suppressionFormText(suppression)}: '
+  '${suppression.codes.join(', ')} - ${justificationText(suppression)}',
+);
+
+/// The form of [suppression]: `ignore` or `ignore_for_file`.
+String suppressionFormText(Suppression suppression) =>
+    switch (suppression.scope) {
+      SuppressionScope.line => 'ignore',
+      SuppressionScope.file => 'ignore_for_file',
+    };
+
+/// Whether [suppression] has a justification, in words.
+String justificationText(Suppression suppression) =>
+    suppression.isJustified ? 'justified' : 'no justification';
 
 /// [ignore], a coverage-ignore comment, in one line: the line it is on and
 /// its form.
 String coverageIgnoreText(CoverageIgnore ignore) =>
     '${ignore.line} coverage:ignore-${ignore.kind.name}';
 
-/// [change] in one line: its key, and its value before and after with
-/// [arrow] between them.
-String configurationChangeText(
-  ConfigurationChange change, {
-  String arrow = '->',
-}) => printable(
-  '${change.key}: ${_valueOf(change.before)} $arrow ${_valueOf(change.after)}',
-);
-
-String _valueOf(Object? value) =>
+/// [value], the value of a key of the configuration before or after a
+/// change, as JSON writes it, or `(not set)` for a key that has none.
+String configurationValueText(Object? value) =>
     value == null ? '(not set)' : jsonEncode(value);
-
-/// [entry], an entry added to the baseline, in one line.
-String growthEntryText(BaselineGrowthEntry entry) =>
-    printable('${entry.file}: ${entry.rule}');
 
 /// The [entries] added to the baseline, each under the line of its growth
 /// record: those of [records] first, then the records an entry names and

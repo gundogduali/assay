@@ -15,6 +15,8 @@ import 'package:assay_cli/src/gate/gate_input.dart';
 import 'package:assay_cli/src/gate/gate_reports.dart';
 import 'package:assay_cli/src/gate/gate_run.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/reporters/console_page.dart';
+import 'package:assay_cli/src/reporters/console_spans.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/result/gate_run_facts.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -176,7 +178,7 @@ final class OpenGateRun {
         anywhere: _fullReport != null,
         closing: [
           for (final note in notes)
-            ...ConsoleStyle.plain.wrapped(note, first: ''),
+            ...const ConsolePage(ConsoleStyle.plain).lines([Span(note)]),
           decided.timings.text,
           '',
         ].join('\n'),

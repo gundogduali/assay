@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
+import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/gate_runs.dart';
 import '../support/listed_change.dart';
@@ -96,7 +97,10 @@ void main() {
       ], await _projectResolvingPresets(version: older, source: _violating));
 
       expect(passing.exitCode, 0);
-      expect(passing.out, contains('\nok PASS  0 blocking * '));
+      expect(
+        rowsOfBox(passing.out, 'ok PASS').first,
+        startsWith('0 blocking * '),
+      );
       expect(failing.exitCode, 1);
       expect(failing.out, contains('avoid_non_null_assertion'));
       expect(failing.err, warning);
@@ -406,7 +410,11 @@ void main() {
       expect(run.exitCode, 1);
       expect(run.out, contains('avoid_non_null_assertion'));
       expect(run.out, isNot(contains('onfiguration error')));
-      expect(run.out, startsWith('assay check * core * 11 rules * 1 file\n'));
+      expect(rowsOfBox(run.out, 'assay check'), [
+        'Preset  core',
+        'Rules   11',
+        'Files   1',
+      ]);
       expect(run.err, isEmpty);
     });
   });

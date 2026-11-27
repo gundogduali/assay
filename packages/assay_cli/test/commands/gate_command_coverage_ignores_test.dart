@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/json_schema.dart';
 import '../support/listed_change.dart';
@@ -185,11 +186,13 @@ void main() {
         'report', () async {
       final root = await _project();
       _editsInChange(root, 'lib/logs.dart', '$_logs$_region');
-      const block =
-          'New coverage-ignore comments  [2]\n'
-          '  lib/logs.dart\n'
-          '    2 coverage:ignore-start\n'
-          '    4 coverage:ignore-end\n';
+      const rows = [
+        'Line  Comment',
+        '---------------------------',
+        'lib/logs.dart',
+        '   2  coverage:ignore-start',
+        '   4  coverage:ignore-end',
+      ];
 
       final run = await runGate(root, [
         '--scope',
@@ -198,10 +201,13 @@ void main() {
       ]);
 
       expect(run.exitCode, 0);
-      expect(run.out, contains(block));
+      expect(rowsOfBox(run.out, 'New coverage-ignore comments'), rows);
       expect(
-        fullReportOf(root, '.dart_tool/assay/reports/gate-changed.txt'),
-        contains(block),
+        rowsOfBox(
+          fullReportOf(root, '.dart_tool/assay/reports/gate-changed.txt'),
+          'New coverage-ignore comments',
+        ),
+        rows,
       );
     });
   });

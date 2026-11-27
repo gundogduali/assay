@@ -24,57 +24,57 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.err, isEmpty);
-      expect(
-        run.out,
-        startsWith(
-          'assay assets * strict (development variant) * 3 checks * 3 files\n'
-          '\n'
-          'assets/2.0x/only_variant.png             [1]\n'
-          '  ! missing_asset_variants\n'
-          '    The base file `assets/only_variant.png` of the 2.0x variant does '
-          'not exist,\n'
-          '    and the image has no 3.0x variant.\n'
-          '\n'
-          'assets/logo.png                          [1]\n'
-          '  ! missing_asset_variants\n'
-          '    The image has no 2.0x and no 3.0x variant.\n'
-          '\n'
-          'assets/old.png                           [2]\n'
-          '  ! missing_asset_variants\n'
-          '    The image has no 3.0x variant.\n'
-          '  ! unused_assets\n'
-          '\n'
-          'Checks\n'
-          '  missing_asset_variants  [x3 advisory]\n'
-          '    -> Add the files the image lacks: each missing variant in its '
-          'resolution\n'
-          '       directory, and the base file, the 1.0x image by whose path '
-          'the image is\n'
-          "       loaded; or add the image's path to the check's exclude if it "
-          'is meant for\n'
-          '       fewer resolutions.\n'
-          '  unused_assets           [x1 advisory]\n'
-          '    No Dart source of the project names the asset '
-          '`assets/old.png`, nor its\n'
-          '    variant.\n'
-          '    -> Delete the file and its variants if nothing needs them, or '
-          'add the path\n'
-          "       to the check's exclude when it is used in a way the check "
-          'cannot see.\n',
-        ),
-      );
+      expect(rowsOfBox(run.out, 'assay assets'), [
+        'Preset  strict (development variant)',
+        'Checks  unused_assets, oversized_assets, missing_asset_variants',
+        'Files   3',
+      ]);
+      expect(rowsOfBox(run.out, 'Violations').skip(2), [
+        'assets/2.0x/only_variant.png  1 violation',
+        '!  -     missing_asset_variants  advisory',
+        '         The base file `assets/only_variant.png` of the 2.0x variant '
+            'does not exist, and the',
+        '         image has no 3.0x variant.',
+        '',
+        'assets/logo.png  1 violation',
+        '!  -     missing_asset_variants  advisory',
+        '         The image has no 2.0x and no 3.0x variant.',
+        '',
+        'assets/old.png  2 violations',
+        '!  -     missing_asset_variants  advisory',
+        '         The image has no 3.0x variant.',
+        '!  -     unused_assets           advisory',
+      ]);
+      expect(rowsOfBox(run.out, 'Checks').skip(2), [
+        'missing_asset_variants  advisory      3',
+        '  -> Add the files the image lacks: each missing variant in its '
+            'resolution directory, and the',
+        '     base file, the 1.0x image by whose path the image is loaded; or '
+            "add the image's path to the",
+        "     check's exclude if it is meant for fewer resolutions.",
+        '',
+        'unused_assets           advisory      1',
+        '  No Dart source of the project names the asset `assets/old.png`, '
+            'nor its variant.',
+        '  -> Delete the file and its variants if nothing needs them, or add '
+            "the path to the check's",
+        '     exclude when it is used in a way the check cannot see.',
+      ]);
+      expect(rowsOfBox(run.out, 'ok PASS'), [
+        '0 blocking * 4 advisory * 3 of 3 files',
+      ]);
       expect(
         run.out,
         matches(
           RegExp(
-            r'\nok PASS  0 blocking \* 4 advisory \* 3 of 3 files\n'
+            r'-\+\n'
             r'The asset inventory holds 3 assets, and the run took \d+\.\d '
             r's\.\nReading 2 Dart files for what they name took \d+\.\d s\.\n$',
           ),
         ),
       );
       expect(nonAsciiIn(run.out), isEmpty);
-      expect(widestLine(run.out), lessThanOrEqualTo(80));
+      expect(widestLine(run.out), 100);
     });
 
     test('writes the result schema with the command assets, the checks it '
@@ -257,14 +257,12 @@ void main() {
         {'name': 'unused_assets', 'status': 'off'},
       ]);
       expect(report['filesRead'], 0);
-      expect(
-        console.out,
-        startsWith(
-          'assay assets * strict (development variant) * 2 checks * '
-          '3 files\n'
-          '  Checks switched off: unused_assets\n',
-        ),
-      );
+      expect(rowsOfBox(console.out, 'assay assets'), [
+        'Preset        strict (development variant)',
+        'Checks        oversized_assets, missing_asset_variants',
+        'Files         3',
+        'Switched off  unused_assets',
+      ]);
       expect(console.out, contains('No Dart file was read for what it names.'));
     });
 
@@ -315,7 +313,7 @@ void main() {
       );
       expect(
         const ConsoleReporter().report(result),
-        contains('Checks that failed  [1]\n  x oversized_assets\n'),
+        contains('| x oversized_assets '),
       );
     });
   });

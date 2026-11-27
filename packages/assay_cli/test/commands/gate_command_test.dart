@@ -542,26 +542,38 @@ void main() {
       final run = await runGate(root, []);
 
       expect(run.out, '''
-assay gate * core * 11 rules * 2 files in the whole project
++- assay gate -------------------------------------------------------------------------------------+
+| Preset  core                                                                                     |
+| Rules   11                                                                                       |
+| Files   2 in the whole project                                                                   |
++--------------------------------------------------------------------------------------------------+
 
-lib/violating.dart                       [1]
-  x 1:35  avoid_non_null_assertion
++- Violations ----------------------------------------------------------------------- 1 in 1 file -+
+|    Line  Rule                      Tier                                                          |
+|    ----------------------------------------                                                      |
+| lib/violating.dart  1 violation                                                                  |
+| x  1:35  avoid_non_null_assertion  blocking                                                      |
++--------------------------------------------------------------------------------------------------+
 
-Rules
-  avoid_non_null_assertion  [x1 blocking]
-    The '!' operator throws at run time when the value is null.
-    -> Handle the null case: test for null, or use '??', '?.' or a null-check
-       pattern.
++- Rules ------------------------------------------------------------------------------------------+
+| Rule                      Tier      Count                                                        |
+| -----------------------------------------                                                        |
+| avoid_non_null_assertion  blocking      1                                                        |
+|   The '!' operator throws at run time when the value is null.                                    |
+|   -> Handle the null case: test for null, or use '??', '?.' or a null-check pattern.             |
++--------------------------------------------------------------------------------------------------+
 
-x FAIL  1 blocking * 0 advisory * 1 of 2 files
-  Next: fix the blocking violations, then run `assay gate` again.
-  Files that no change touched are judged only here, in the project judgement:
-  the gate on a change judges the changed files.
++- x FAIL -----------------------------------------------------------------------------------------+
+| 1 blocking * 0 advisory * 1 of 2 files                                                           |
+| -> Next: fix the blocking violations, then run `assay gate` again.                               |
+| Files that no change touched are judged only here, in the project judgement: the gate on a       |
+| change judges the changed files.                                                                 |
++--------------------------------------------------------------------------------------------------+
 
-  Full report: $_projectReport
+Full report: $_projectReport
 ''');
       expect(nonAsciiIn(run.out), isEmpty);
-      expect(widestLine(run.out), lessThanOrEqualTo(80));
+      expect(widestLine(run.out), 100);
     });
 
     test('with colour and Unicode marks when it is asked for them', () async {
@@ -570,7 +582,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
       final run = await runGate(root, ['--color', 'always']);
 
       expect(run.out, contains('\x1B['));
-      expect(withoutColour(run.out), contains('✗ FAIL  1 blocking · '));
+      expect(rowsOfBox(run.out, '✗ FAIL').first, startsWith('1 blocking · '));
     });
 
     test('with every reporter it is asked for, each to its file or to '
@@ -585,7 +597,7 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
       ]);
 
       expect(run.exitCode, 1);
-      expect(run.out, startsWith('assay gate * core * 11 rules * '));
+      expect(run.out, startsWith('+- assay gate -'));
       final written = File(p.join(root, 'build', 'gate.json'));
       expect(written.readAsStringSync(), contains('"command": "gate"'));
     });
@@ -620,10 +632,14 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
       ]);
 
       final report = fullReportOf(root, _projectReport);
-      expect(report, startsWith('assay gate * core * 11 rules * 2 files in '));
+      expect(report, startsWith('+- assay gate -'));
       expect(
-        report,
-        contains('x FAIL  1 blocking * 0 advisory * 1 of 2 files'),
+        rowsOfBox(report, 'assay gate').last,
+        'Files   2 in the whole project',
+      );
+      expect(
+        rowsOfBox(report, 'x FAIL').first,
+        '1 blocking * 0 advisory * 1 of 2 files',
       );
       expect(nonAsciiIn(report), isEmpty);
       expect(
@@ -652,8 +668,8 @@ x FAIL  1 blocking * 0 advisory * 1 of 2 files
       expect(run.exitCode, 0);
       final report = fullReportOf(root, _projectReport);
       expect(
-        report,
-        contains('ok PASS  0 blocking * 0 advisory * 0 of 2 files'),
+        rowsOfBox(report, 'ok PASS').first,
+        '0 blocking * 0 advisory * 0 of 2 files',
       );
       expect(report, isNot(contains('avoid_non_null_assertion')));
     });

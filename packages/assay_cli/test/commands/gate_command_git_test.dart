@@ -342,9 +342,9 @@ void main() {
 
       expect(byHand.exitCode, 1);
       expect(
-        unbroken(byHand.out),
+        unbroken(unframed(byHand.out)),
         allOf(
-          contains('assay gate * core * 11 rules * 2 changed files '),
+          contains('Preset core Rules 11 Files 2 changed '),
           contains(
             'Changed files: from git, in a repository with no commit, so '
             'every file counts as changed. ',
