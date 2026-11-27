@@ -119,8 +119,9 @@ below
       );
     });
 
-    test('colours its frame as secondary text and its title bold, and a '
-        'box of what is in order green and one of what fails red', () {
+    test('colours its frame as secondary text and its title bold, a box of '
+        'what is in order green, one of what fails red and one of what '
+        'makes nothing fail yellow', () {
       const terminal = ConsoleStyle.terminal;
       String top(BoxTone tone) =>
           ConsoleBox('T', const [], tone: tone).linesIn(terminal, 10).first;
@@ -139,6 +140,11 @@ below
         top(BoxTone.failing),
         '${terminal.red('╭─')} ${terminal.bold(terminal.red('T'))} '
         '${terminal.red('────╮')}',
+      );
+      expect(
+        top(BoxTone.notice),
+        '${terminal.yellow('╭─')} ${terminal.bold(terminal.yellow('T'))} '
+        '${terminal.yellow('────╮')}',
       );
     });
 
@@ -216,6 +222,22 @@ below
     test('is one empty line where there is none', () {
       expect(_set(const [], 10), ['']);
     });
+
+    test('keeps the spaces of a verbatim piece, as of a line of code, and '
+        'breaks it only where it fits on no line', () {
+      expect(
+        _set(const [
+          Span.verbatim('- 9 |'),
+          Span.verbatim('    if (a  &&  b) {'),
+        ], 40),
+        ['- 9 |     if (a  &&  b) {'],
+      );
+      expect(
+        _set(const [Span.verbatim('  return  first + second;')], 16),
+        ['  return  first', '+ second;'],
+      );
+      expect(_set(const [Span('a'), Span.verbatim('')], 10), ['a']);
+    });
   });
 
   group('a table', () {
@@ -285,6 +307,55 @@ below
           ],
         ).linesIn(ConsoleStyle.plain, 40),
         ['Preset  strict', 'Files   42'],
+      );
+    });
+
+    test('breaks a text between its words before it breaks a word, and a '
+        'name of a column inside its column where the columns are narrower '
+        'than their names', () {
+      final lines = const ConsoleTable(
+        [
+          TableColumn('Metric'),
+          TableColumn.right('Over limit'),
+          TableColumn('Name'),
+        ],
+        [
+          CellRow([
+            Span('cyclomatic complexity'),
+            Span('2'),
+            Span('ARatherLongName'),
+          ]),
+        ],
+      ).linesIn(ConsoleStyle.plain, 30);
+
+      expect(lines, [
+        'Metric       Over  Name',
+        '            limit',
+        '------------------------------',
+        'cyclomatic      2  ARatherLong',
+        'complexity         Name',
+      ]);
+    });
+
+    test('starts a row of text before its column, and never before the left '
+        'of the box, by a negative indent', () {
+      expect(
+        const ConsoleTable(
+          [TableColumn('Key'), TableColumn('Value')],
+          [
+            TextRow([Span('a check')], indent: -2),
+            CellRow([Span('max'), Span('60')]),
+            TextRow([Span('far out')], indent: -9),
+          ],
+          indent: 2,
+        ).linesIn(ConsoleStyle.plain, 20),
+        [
+          '  Key  Value',
+          '  ----------',
+          'a check',
+          '  max  60',
+          'far out',
+        ],
       );
     });
 

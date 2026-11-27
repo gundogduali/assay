@@ -71,6 +71,10 @@ enum BoxTone {
   /// The box of what fails, such as a verdict that fails or the
   /// configuration errors: red.
   failing,
+
+  /// The box of what is reported and makes nothing fail, such as a
+  /// baseline whose entries no longer all match: yellow.
+  notice,
 }
 
 /// A titled box of rows, as wide as the page it is drawn on.
@@ -192,6 +196,7 @@ final class _Frame {
     BoxTone.plain => style.dim(text),
     BoxTone.inOrder => style.green(text),
     BoxTone.failing => style.red(text),
+    BoxTone.notice => style.yellow(text),
   };
 
   /// [text], the title, in its colour.
@@ -199,5 +204,6 @@ final class _Frame {
     BoxTone.plain => style.bold(text),
     BoxTone.inOrder => style.bold(style.green(text)),
     BoxTone.failing => style.bold(style.red(text)),
+    BoxTone.notice => style.bold(style.yellow(text)),
   };
 }

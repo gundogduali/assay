@@ -1,8 +1,8 @@
 import 'package:assay_cli/src/reporters/console_box.dart';
 import 'package:assay_cli/src/reporters/console_cross_file.dart';
+import 'package:assay_cli/src/reporters/console_fields.dart';
 import 'package:assay_cli/src/reporters/console_spans.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
-import 'package:assay_cli/src/reporters/console_table.dart';
 import 'package:assay_cli/src/result/cross_file_report.dart';
 import 'package:assay_cli/src/result/result.dart';
 import 'package:assay_cli/src/result/verdict.dart';
@@ -31,21 +31,29 @@ final class ResultHead {
         : ConsoleCrossFile.switchedOff(checksRun);
     final ran = checksRun?.namesWith(CrossFileCheckStatus.ran);
     return ConsoleBox('assay ${result.command}', [
-      ConsoleTable(
-        const [TableColumn(''), TableColumn('', flexible: true)],
-        [
-          _field('Preset', presetText(result)),
-          if (ran == null)
-            _field('Rules', '${configuration.rulesOn.length}')
-          else
-            _field('Checks', ran.isEmpty ? 'none' : ran.join(', ')),
-          _field('Files', _filesText(result)),
-          if (off.isNotEmpty)
-            _field('Switched off', off.join(', '), paint: style.dim),
-        ],
-      ),
+      fieldTable(style, [
+        field('Preset', presetText(result)),
+        if (ran == null)
+          field('Rules', '${configuration.rulesOn.length}')
+        else
+          field('Checks', ran.isEmpty ? 'none' : ran.join(', ')),
+        field('Files', _filesText(result)),
+        if (off.isNotEmpty)
+          field('Switched off', off.join(', '), paint: style.dim),
+      ]),
     ]);
   }
+
+  /// The head of [result], a result of the metric report, titled with its
+  /// command: the adopted preset and the number of files measured, or in
+  /// the given paths.
+  ConsoleBox measuredBox(AssayResult result) =>
+      ConsoleBox('assay ${result.command}', [
+        fieldTable(style, [
+          field('Preset', presetText(result)),
+          field('Files', _filesText(result)),
+        ]),
+      ]);
 
   /// The adopted preset of [result], and whether it is the development
   /// variant.
@@ -72,9 +80,6 @@ final class ResultHead {
       ResultScope.paths => '$judged in the given paths',
     };
   }
-
-  CellRow _field(String label, String value, {Paint? paint}) =>
-      CellRow([Span(label, paint: style.dim), Span(value, paint: paint)]);
 
   /// The box of the configuration errors [errors], or `null` where there
   /// is none: each by its options file and its key, with its message

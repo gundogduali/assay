@@ -26,48 +26,52 @@ void main() {
       expect(run.err, isEmpty);
     });
 
-    test('prints the files not measured, the summary and the values the '
-        'highest first, in a form that fits a terminal', () {
+    test('draws the files not measured, the summary and the values the '
+        'highest first, each in a box, in a form that fits a terminal', () {
+      expect(titlesIn(run.out).take(3), [
+        'assay metrics',
+        'Not measured',
+        'Metrics',
+      ]);
+      expect(rowsOfBox(run.out, 'assay metrics'), [
+        'Preset  strict (development variant)',
+        'Files   3',
+      ]);
       expect(
-        run.out,
-        startsWith(
-          'assay metrics * strict (development variant) * 3 files\n'
-          '\n'
-          'lib/broken.dart                          '
-          '[not measured * 1 compile error]\n',
-        ),
+        rowsOfBox(run.out, 'Not measured')[2],
+        'lib/broken.dart  not measured * 1 compile error',
       );
-      expect(
-        run.out,
-        contains('''
-Metric                 limit  measured  highest  over limit
-cyclomatic complexity     10        16       11           1
-cognitive complexity      15        16       16           1
-function length           40        16       46           1
-nesting depth              3        16        4  2 (1 taken over)
-parameter count            4        16        5  2 (1 suppressed)
-methods per class       none         2        2           -
-file length               30         3      113  2 (1 suppressed)
-'''),
-      );
-      expect(
-        run.out,
-        contains('''
-Function length                          [limit 40 * 1 over * 16 functions]
-  No limit in test/**, integration_test/**, test_driver/**
-    46  test/long_test.dart:1:6  main  [no limit here]
-  ! 45  lib/over_limits.dart:53:14  longList
-'''),
-      );
+      expect(rowsOfBox(run.out, 'Metrics'), [
+        'Metric                 Limit  Measured  Highest  Over limit',
+        '-' * 75,
+        'cyclomatic complexity     10        16       11           1',
+        'cognitive complexity      15        16       16           1',
+        'function length           40        16       46           1',
+        'nesting depth              3        16        4           2  '
+            '(1 taken over)',
+        'parameter count            4        16        5           2  '
+            '(1 suppressed)',
+        'methods per class       none         2        2           -',
+        'file length               30         3      113           2  '
+            '(1 suppressed)',
+      ]);
+      expect(rowsOfBox(run.out, 'Function length').take(6), [
+        'No limit in test/**, integration_test/**, test_driver/**',
+        '',
+        '   Value  File                  Line   Name',
+        '   ${'-' * 63}',
+        '      46  test/long_test.dart   1:6    main          no limit here',
+        '!     45  lib/over_limits.dart  53:14  longList',
+      ]);
       expect(
         run.out,
         endsWith(
-          '3 files measured * 1 not measured * 9 values over their '
+          '\n3 files measured * 1 not measured * 9 values over their '
           'limit\n',
         ),
       );
       expect(nonAsciiIn(run.out), isEmpty);
-      expect(widestLine(run.out), lessThanOrEqualTo(80));
+      expect(widestLine(run.out), 100);
     });
   });
 
@@ -120,7 +124,7 @@ Function length                          [limit 40 * 1 over * 16 functions]
       );
 
       expect(run.exitCode, 0);
-      expect(run.out, startsWith('assay metrics * strict'));
+      expect(titlesIn(run.out).first, 'assay metrics');
       final page = File(file).readAsStringSync();
       expect(page, startsWith('<!DOCTYPE html>'));
       expect(page, contains('<title>assay metric report: metrics_project'));
@@ -206,7 +210,7 @@ Function length                          [limit 40 * 1 over * 16 functions]
       expect(
         run.out,
         contains(
-          '  ! 4  lib/over_limits.dart:99:5  nestedCount  [taken over]\n',
+          '| !      4  lib/over_limits.dart  99:5   nestedCount    taken over ',
         ),
       );
       expect(
@@ -273,13 +277,10 @@ Function length                          [limit 40 * 1 over * 16 functions]
       );
 
       expect(run.exitCode, 0);
-      expect(
-        run.out,
-        startsWith(
-          'assay metrics * strict (development variant) * 1 file in the '
-          'given paths\n',
-        ),
-      );
+      expect(rowsOfBox(run.out, 'assay metrics'), [
+        'Preset  strict (development variant)',
+        'Files   1 in the given paths',
+      ]);
     });
 
     test('refuses a reporter that does not write the metric report, as a '
@@ -327,10 +328,11 @@ Function length                          [limit 40 * 1 over * 16 functions]
         final run = await _run(['metrics'], workingDirectory: project);
 
         expect(run.exitCode, 2);
-        expect(run.out, contains('Configuration errors  [1]'));
+        expect(boxesIn(run.out)[1].title, 'x Configuration errors');
+        expect(boxesIn(run.out)[1].right, '1');
         expect(
           run.out,
-          endsWith('x 1 configuration error, nothing was measured\n'),
+          endsWith('+\nx 1 configuration error, nothing was measured\n'),
         );
       },
     );
@@ -379,13 +381,12 @@ Map<String, int> _cognitiveInHtml(String page) {
 }
 
 /// The cognitive complexity of each function that the console report [text]
-/// lists in the block of the metric, by its file and its name.
+/// lists in the box of the metric, by its file and its name.
 Map<String, int> _cognitiveInConsole(String text) => {
-  for (final row in RegExp(
-    r'^  [ !] +(\d+)  (\S+):\d+:\d+  (.+)$',
-    multiLine: true,
-  ).allMatches(text.split('\n\nCognitive complexity ')[1].split('\n\n')[0]))
-    '${row[2]} ${row[3]}': int.parse(row[1] ?? ''),
+  for (final row in rowsOfBox(text, 'Cognitive complexity'))
+    if (RegExp(r'^[ !] +(\d+)  (\S+) +\d+:\d+ +(.+)$').firstMatch(row)
+        case final match?)
+      '${match[2]} ${match[3]}': int.parse(match[1] ?? ''),
 };
 
 /// The function named [name] in the file at [path] of the JSON report

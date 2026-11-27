@@ -1,5 +1,5 @@
 /// How the console reporter sets the rows of a file: the order of the
-/// violations, and the place each row starts with.
+/// violations, and what the gate says of each.
 library;
 
 import 'package:assay/assay.dart';
@@ -39,28 +39,6 @@ int compareRanges(ViolationRange a, ViolationRange b) {
 /// [items] in the order of what [key] gives for each.
 List<T> sortedByKey<T>(Iterable<T> items, String Function(T) key) =>
     items.toList()..sort((a, b) => key(a).compareTo(key(b)));
-
-String _location(ViolationRange range) =>
-    '${range.startLine}:${range.startColumn}';
-
-/// How wide the widest place of [ranges] is, as a row writes it.
-int widthOfPlaces(Iterable<ViolationRange> ranges) => ranges
-    .map((range) => _location(range).length)
-    .fold(0, (widest, width) => width > widest ? width : widest);
-
-/// The place of [range] as a row writes it: the line and the column where
-/// it starts, [width] wide.
-String placeOf(ViolationRange range, int width) =>
-    _location(range).padRight(width);
-
-/// What a line starts with that stands below the name in a row whose
-/// place is [width] wide.
-String belowTheName(int width) => ' ' * (width + _besideThePlace);
-
-/// The characters of a row before its name that are not its place: two
-/// spaces, the mark and a space before the place, and two spaces after
-/// it.
-const _besideThePlace = 6;
 
 /// What the gate says of [violation] of [result] in particular, in its
 /// row: that the baseline knows it, and on a change, for a blocking

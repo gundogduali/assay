@@ -1,84 +1,87 @@
 import 'package:assay_cli/src/coverage/file_coverage.dart';
 import 'package:assay_cli/src/coverage/project_coverage.dart';
+import 'package:assay_cli/src/reporters/console_box.dart';
+import 'package:assay_cli/src/reporters/console_spans.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/reporters/console_table.dart';
 
-/// The block of the line coverage in the console form of the metric
-/// report, where `metrics` was given a coverage report: a heading with the
-/// share of the coverable lines that ran and the number of files measured,
-/// a line with the counts and the report, what the figure leaves aside, and
-/// the files with the lowest share.
+/// The box of the line coverage in the console form of the metric report,
+/// where `metrics` was given a coverage report: titled with the share of
+/// the coverable lines that ran and the number of files measured on the
+/// right, a row with the counts and the report, what the figure leaves
+/// aside, and a table of the files with the lowest share.
 ///
-/// What it leaves aside is said on a line of its own where there is any:
+/// What it leaves aside is said on a row of its own where there is any:
 /// the files measured that the report does not list, which count as not
 /// run, the stale ones, and the lines coverage-ignore comments take out;
 /// and on another the files the report lists that are not measured, those
-/// that are no longer there among them. Of the
-/// files that have a coverable line, the [shown] with the lowest share are
-/// listed, the lowest first, each with its share, its covered and coverable
-/// lines and its path, marked where the report does not list it and where
-/// it is stale; a last line counts the files left out, which the JSON form
-/// lists.
+/// that are no longer there among them. Of the files that have a coverable
+/// line, the [shown] with the lowest share are listed, the lowest first,
+/// each with its share, its covered and coverable lines and its path,
+/// marked where the report does not list it and where it is stale; a last
+/// row counts the files left out, which the JSON form lists.
 final class CoverageBlock {
-  /// Creates the block of [coverage], drawn in [style].
+  /// Creates the box of [coverage], drawn in [style].
   const CoverageBlock(this.style, this.coverage);
 
   /// The marks and the colour the text is drawn with.
   final ConsoleStyle style;
 
-  /// The coverage the block is of.
+  /// The coverage the box is of.
   final ProjectCoverage coverage;
 
   /// How many files are listed at most.
   static const shown = 10;
 
-  /// The column in which the chip of the heading stands.
-  static const _chipColumn = 41;
-
-  /// The block.
-  String block() {
+  /// The box.
+  ConsoleBox box() {
     final files = lowestFirst(coverage.files);
     final listed = files.take(shown).toList();
     final left = files.length - listed.length;
-    return [
-      _heading(),
-      ...style.wrapped(_counts(), first: '  '),
-      ..._asideLines(),
-      ..._rowsOf(listed),
-      if (left > 0)
-        style.dim(
-          '  ${ConsoleStyle.count(left, 'more file')}, listed by '
-          '`assay metrics --reporter json`',
-        ),
-    ].join('\n');
-  }
-
-  String _heading() {
-    final chip = style.joined([
-      switch (coverage.total.percent) {
-        final percent? => percentText(percent),
-        null => 'no coverable line',
-      },
-      ConsoleStyle.count(coverage.files.length, 'file'),
-    ]);
-    return style.heading(
+    return ConsoleBox(
       'Line coverage',
-      style.chip(chip),
-      column: _chipColumn,
+      [
+        BoxText.of(_counts()),
+        ..._aside(),
+        if (listed.isNotEmpty) ...[const BoxGap(), _table(listed, left)],
+      ],
+      right: style.joined([
+        switch (coverage.total.percent) {
+          final percent? => percentText(percent),
+          null => 'no coverable line',
+        },
+        ConsoleStyle.count(coverage.files.length, 'file'),
+      ]),
     );
   }
 
+  /// The table of [listed], the files with the lowest share, and a row
+  /// that counts the [left] that are not listed, where there are any.
+  ConsoleTable _table(List<FileCoverage> listed, int left) => ConsoleTable(
+    const [
+      TableColumn.right('Coverage'),
+      TableColumn.right('Lines'),
+      TableColumn('File'),
+      TableColumn(''),
+    ],
+    [
+      for (final file in listed) _rowOf(file),
+      if (left > 0) moreFilesRow(style, left),
+    ],
+  );
+
   String _counts() {
-    final report = ConsoleStyle.shown(coverage.report);
     if (coverage.files.isEmpty) {
-      return 'No file under lib/ was measured, by the report $report';
+      return 'No file under lib/ was measured, by the report '
+          '${coverage.report}';
     }
     final total = coverage.total;
     return '${total.covered} of ${total.coverable} coverable lines ran, by '
-        'the report $report';
+        'the report ${coverage.report}';
   }
 
-  /// The lines on what the figure leaves aside, or none.
-  List<String> _asideLines() {
+  /// The rows on what the figure leaves aside, or none.
+  List<BoxText> _aside() {
     final files = coverage.files;
     final stale = files.where((file) => file.stale).length;
     final ignored = files.fold(0, (sum, file) => sum + file.ignored.length);
@@ -97,55 +100,29 @@ final class CoverageBlock {
     ];
     return [
       if (measured.isNotEmpty)
-        ...style.wrapped(style.joined(measured), first: '  ', paint: style.dim),
+        BoxText.of(style.joined(measured), paint: style.dim),
       if (notMeasured.isNotEmpty)
-        ...style.wrapped(
+        BoxText.of(
           'Listed in the report and not measured: ${notMeasured.join(', ')}',
-          first: '  ',
           paint: style.dim,
         ),
     ];
   }
 
-  /// The rows of [files], their shares, counts and paths set in columns.
-  List<String> _rowsOf(List<FileCoverage> files) {
-    String widest(Iterable<String> texts) =>
-        texts.fold('', (wide, text) => text.length > wide.length ? text : wide);
-    final percents = [
-      for (final file in files) percentText(file.count.percent ?? 0),
-    ];
-    final percentWidth = widest(percents).length;
-    final coveredWidth = widest(files.map((f) => '${f.covered.length}')).length;
-    final coverableWidth = widest(
-      files.map((f) => '${f.coverable.length}'),
-    ).length;
-    return [
-      for (final (index, file) in files.indexed)
-        ..._rowOf(
-          file,
-          start:
-              '    ${percents[index].padLeft(percentWidth)}  '
-              '${'${file.covered.length}'.padLeft(coveredWidth)}/'
-              '${'${file.coverable.length}'.padRight(coverableWidth)}  ',
-        ),
-    ];
-  }
-
-  /// The row of [file] after [start], its share and counts: its path and
-  /// its marks, which go on the line below where they do not fit beside it.
-  List<String> _rowOf(FileCoverage file, {required String start}) {
-    final path = ConsoleStyle.shown(file.path);
-    final marks = [
-      if (!file.inReport) style.chip('not in the report'),
-      if (file.stale) style.chip('stale'),
-    ].join('  ');
-    final oneLine = '$start$path  $marks'.trimRight();
-    if (marks.isEmpty ||
-        ConsoleStyle.columnsOf(oneLine) <= ConsoleStyle.lineWidth) {
-      return [oneLine];
-    }
-    return ['$start$path', '${' ' * ConsoleStyle.columnsOf(start)}$marks'];
-  }
+  /// The row of [file]: its share, its covered and coverable lines, its
+  /// path, and whether the report lists it and whether it is stale.
+  CellRow _rowOf(FileCoverage file) => CellRow([
+    Span(percentText(file.count.percent ?? 0)),
+    Span('${file.covered.length}/${file.coverable.length}'),
+    Span(file.path),
+    Span(
+      style.joined([
+        if (!file.inReport) 'not in the report',
+        if (file.stale) 'stale',
+      ]),
+      paint: style.dim,
+    ),
+  ]);
 
   /// The files of [files] that have a coverable line, the lowest share
   /// first; of two equal shares the one with more lines that did not run,
@@ -166,6 +143,16 @@ final class CoverageBlock {
     final byLeft = (b.coverable - b.covered).compareTo(a.coverable - a.covered);
     return byLeft != 0 ? byLeft : one.path.compareTo(other.path);
   }
+
+  /// The row that counts the [left] files a table of the metric report
+  /// does not list, which the JSON form lists.
+  static TextRow moreFilesRow(ConsoleStyle style, int left) => TextRow([
+    Span(
+      '${ConsoleStyle.count(left, 'more file')}, listed by '
+      '`assay metrics --reporter json`',
+      paint: style.dim,
+    ),
+  ]);
 
   /// [percent], a share in percent, as the console writes it: to one
   /// decimal, as `72.4%`, or to [decimals] decimals, as the share of a

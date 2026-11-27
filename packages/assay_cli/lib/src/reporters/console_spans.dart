@@ -18,7 +18,13 @@ typedef Paint = String Function(String text);
 final class Span {
   /// Creates the piece [text], painted with [paint] where it is given,
   /// [gap] spaces after the piece before it on the same line.
-  const Span(this.text, {this.paint, this.gap = 1});
+  const Span(this.text, {this.paint, this.gap = 1}) : keepsSpaces = false;
+
+  /// Creates the piece [text] that keeps its spaces, as a line of code
+  /// does: it is set as one word, which a line breaks inside only where it
+  /// fits on no line, and an empty [text] is nothing.
+  const Span.verbatim(this.text, {this.paint, this.gap = 1})
+    : keepsSpaces = true;
 
   /// The text, as it comes.
   final String text;
@@ -29,6 +35,9 @@ final class Span {
   /// How many spaces stand between the piece and the one before it, where
   /// both are on one line.
   final int gap;
+
+  /// Whether the spaces of [text] are kept, so that it is one word.
+  final bool keepsSpaces;
 }
 
 /// The lines that [spans] make, set in [width] columns, counted as
@@ -82,10 +91,13 @@ final class _Word {
 
 List<_Word> _wordsOf(List<Span> spans) => [
   for (final span in spans)
-    for (final (index, word) in unbreakableWords(
-      ConsoleStyle.shown(span.text),
-    ).indexed)
-      _Word(word, span.paint, index == 0 ? span.gap : 1),
+    if (!span.keepsSpaces)
+      for (final (index, word) in unbreakableWords(
+        ConsoleStyle.shown(span.text),
+      ).indexed)
+        _Word(word, span.paint, index == 0 ? span.gap : 1)
+    else if (span.text.isNotEmpty)
+      _Word(ConsoleStyle.shown(span.text), span.paint, span.gap),
 ];
 
 /// The lines of a text while they are set.

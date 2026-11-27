@@ -88,40 +88,69 @@ final class ViolationBoxes {
   /// compile errors, or `null` where every file is judged. A file that is
   /// not a changed file, on a change, does not make the judgement fail,
   /// and is marked as what makes nothing fail.
-  ConsoleBox? notJudged() {
+  ConsoleBox? notJudged() => _unjudged(
+    'Not judged',
+    'not judged',
+    result.failsByNotJudged,
+    whyNotFailing: 'not a changed file',
+  );
+
+  /// The box of the files of [result], a result of the metric report,
+  /// that are not measured, each with its compile errors, or `null` where
+  /// every file is measured. A file not measured makes nothing fail.
+  ConsoleBox? notMeasured() =>
+      _unjudged('Not measured', 'not measured', (file) => false);
+
+  /// The box titled [title] of the files of [result] that are not judged,
+  /// each said to be [state], with its compile errors, or `null` where
+  /// every file is judged. A file that [fails] says does not make the
+  /// judgement fail is marked as what makes nothing fail, and said to be
+  /// [whyNotFailing] where it is given.
+  ConsoleBox? _unjudged(
+    String title,
+    String state,
+    bool Function(ResultFile file) fails, {
+    String? whyNotFailing,
+  }) {
     final files = [
       for (final file in sortedByKey(result.files, (file) => file.path))
         if (file.status == FileStatus.notJudged) file,
     ];
     if (files.isEmpty) return null;
-    return ConsoleBox('Not judged', [
+    return ConsoleBox(title, [
       ConsoleTable(_columns('Code'), [
         for (final (index, file) in files.indexed) ...[
           if (index > 0) const GapRow(),
-          ..._notJudgedRows(file),
+          ..._notJudgedRows(
+            file,
+            fails: fails(file),
+            facts: (errors) => [
+              state,
+              ConsoleStyle.count(errors, 'compile error'),
+              if (!fails(file)) ?whyNotFailing,
+            ],
+          ),
         ],
       ]),
     ], right: ConsoleStyle.count(files.length, 'file'));
   }
 
-  List<TableRow> _notJudgedRows(ResultFile file) {
+  /// The rows of [file], which is not judged: its sub-heading with the
+  /// [facts] of its number of compile errors, and its compile errors,
+  /// marked as what makes the judgement fail where it [fails].
+  List<TableRow> _notJudgedRows(
+    ResultFile file, {
+    required bool fails,
+    required List<String> Function(int errors) facts,
+  }) {
     final errors =
         result.compileErrors.where((error) => error.file == file.path).toList()
           ..sort((a, b) => compareRanges(a.range, b.range));
-    final fails = result.failsByNotJudged(file);
     final paint = fails ? style.red : style.yellow;
     final mark = fails ? style.failMark : style.noticeMark;
     return [
       _fileRow(file.path, [
-        Span(
-          style.joined([
-            'not judged',
-            ConsoleStyle.count(errors.length, 'compile error'),
-            if (!fails) 'not a changed file',
-          ]),
-          paint: paint,
-          gap: 2,
-        ),
+        Span(style.joined(facts(errors.length)), paint: paint, gap: 2),
       ]),
       for (final error in errors) ...[
         CellRow([

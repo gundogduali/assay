@@ -837,14 +837,16 @@ void main() {
       expect(
         measured.out,
         allOf(
-          startsWith(
-            'assay metrics * recommended (development variant) * 31 files\n',
-          ),
-          contains('  ! 16  lib/limits.dart:30:6  isEarly\n'),
-          contains('  ! 64  lib/long_function.dart:2:8  song\n'),
-          contains(
-            '    91.4%  21/23  lib/order_card.dart\n'
-            '    91.4%  21/23  lib/return_card.dart\n',
+          startsWith('+- assay metrics ---'),
+          contains('| Preset  recommended (development variant) '),
+          contains('| Files   31 '),
+          matches(RegExp(r'\| ! +16  lib/limits\.dart +30:6 +isEarly ')),
+          matches(RegExp(r'\| ! +64  lib/long_function\.dart +2:8 +song ')),
+          matches(
+            RegExp(
+              r'\| +91\.4% +21/23  lib/order_card\.dart +\|\n'
+              r'\| +91\.4% +21/23  lib/return_card\.dart +\|\n',
+            ),
           ),
         ),
       );

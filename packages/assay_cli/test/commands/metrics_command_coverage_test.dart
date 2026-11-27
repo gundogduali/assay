@@ -11,6 +11,7 @@ import 'package:assay_cli/assay_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/json_schema.dart';
 import '../support/json_values.dart';
@@ -68,23 +69,31 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.err, isEmpty);
+      final boxes = boxesIn(run.out);
+      expect(boxes.map((box) => box.title).skip(boxes.length - 2), [
+        'Line coverage',
+        'Duplication',
+      ]);
+      expect(boxes[boxes.length - 2].right, '40.0% * 3 files');
+      expect(rowsOfBox(run.out, 'Line coverage'), [
+        '6 of 15 coverable lines ran, by the report coverage/lcov.info',
+        '1 file not in the report, counted as not run',
+        'Listed in the report and not measured: 1 file of the project',
+        '',
+        'Coverage  Lines  File',
+        '-' * 61,
+        '    0.0%    0/5  lib/feature/unlisted.dart  not in the report',
+        '   40.0%    2/5  lib/feature/half.dart',
+        '   80.0%    4/5  lib/listed.dart',
+      ]);
+      expect(boxes.last.right, '0.0% * 3 files');
+      expect(rowsOfBox(run.out, 'Duplication'), [
+        '0 of 21 code lines are duplicated, in 0 regions',
+        '0 blocks of at least 100 tokens and 10 lines, sought across lib/',
+      ]);
       expect(
         run.out,
-        contains('''
-Line coverage                            [40.0% * 3 files]
-  6 of 15 coverable lines ran, by the report coverage/lcov.info
-  1 file not in the report, counted as not run
-  Listed in the report and not measured: 1 file of the project
-     0.0%  0/5  lib/feature/unlisted.dart  [not in the report]
-    40.0%  2/5  lib/feature/half.dart
-    80.0%  4/5  lib/listed.dart
-
-Duplication                              [0.0% * 3 files]
-  0 of 21 code lines are duplicated, in 0 regions
-  0 blocks of at least 100 tokens and 10 lines, sought across lib/
-
-4 files measured * 0 values over their limit
-'''),
+        endsWith('+\n4 files measured * 0 values over their limit\n'),
       );
     });
 

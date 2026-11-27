@@ -41,20 +41,23 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.err, isEmpty);
+      expect(boxesIn(run.out).last.title, 'Duplication');
+      expect(boxesIn(run.out).last.right, '80.6% * 4 files');
+      expect(rowsOfBox(run.out, 'Duplication'), [
+        '58 of 72 code lines are duplicated, in 2 regions',
+        '1 block of at least 100 tokens and 10 lines, sought across lib/',
+        '',
+        'Duplicated  Lines  File',
+        '-' * 42,
+        '     96.7%  29/30  lib/feature/detail.dart',
+        '     96.7%  29/30  lib/screens/home.dart',
+      ]);
       expect(
         run.out,
-        endsWith('''
-Duplication                              [80.6% * 4 files]
-  58 of 72 code lines are duplicated, in 2 regions
-  1 block of at least 100 tokens and 10 lines, sought across lib/
-    96.7%  29/30  lib/feature/detail.dart
-    96.7%  29/30  lib/screens/home.dart
-
-5 files measured * 0 values over their limit
-'''),
+        endsWith('+\n5 files measured * 0 values over their limit\n'),
       );
       expect(nonAsciiIn(run.out), isEmpty);
-      expect(widestLine(run.out), lessThanOrEqualTo(80));
+      expect(widestLine(run.out), 100);
     });
 
     test('writes the same numbers in the JSON report, which matches the '

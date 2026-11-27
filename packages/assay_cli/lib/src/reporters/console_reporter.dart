@@ -111,7 +111,9 @@ final class ConsoleReporter implements Reporter {
   @override
   String report(AssayResult result) {
     if (result.metrics case final metrics?) {
-      return ConsoleMetrics(style).report(result, metrics);
+      return ConsoleMetrics(
+        ConsolePage(style, width: width),
+      ).report(result, metrics);
     }
     final page = ConsolePage(style, width: width);
     final (:grouped, :inRows) = _byView(_listed(result).toList());
@@ -201,7 +203,9 @@ final class ConsoleReporter implements Reporter {
   /// verdict, and its last line stands in its place.
   String verdict(AssayResult result) {
     if (result.metrics case final metrics?) {
-      return ConsoleMetrics(style).closing(result, metrics);
+      return ConsoleMetrics(
+        ConsolePage(style, width: width),
+      ).closing(result, metrics);
     }
     final verdict = switch (result.verdict) {
       Verdict.pass => style.green('${style.passMark} PASS'),

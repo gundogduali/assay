@@ -120,7 +120,7 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.err, warning);
-      expect(run.out, startsWith('assay metrics * '));
+      expect(run.out, startsWith('+- assay metrics ---'));
     });
 
     test('config prints both versions and the same fact, warns on standard '

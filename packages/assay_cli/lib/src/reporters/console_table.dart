@@ -47,7 +47,9 @@ final class CellRow extends TableRow {
 final class TextRow extends TableRow {
   /// Creates the row of [spans] that starts [indent] columns after the
   /// start of the column at [under], and whose later lines start [hanging]
-  /// columns further in.
+  /// columns further in. A negative [indent] starts the row before its
+  /// column, as a sub-heading over the rows of a table drawn some columns
+  /// in stands out of it, and never before the left of the box.
   const TextRow(
     this.spans, {
     this.under = 0,
@@ -108,9 +110,11 @@ final class ConsoleTable implements BoxPart {
     final layout = _Layout(this, widths, style);
     return [
       if (columns.any((column) => column.name.isNotEmpty)) ...[
-        layout.cells([
+        // A name breaks inside its column, as any cell does, where the
+        // columns are narrower than their names.
+        ...layout.cells([
           for (final column in columns) Span(column.name, paint: style.dim),
-        ]).single,
+        ]),
         layout.rule(),
       ],
       for (final row in rows)
@@ -149,6 +153,11 @@ final class ConsoleTable implements BoxPart {
   /// [widths] made narrower until they and [gaps] fit in [available]
   /// columns, and the column at [flexible], where there is one, made as
   /// wide as the width left.
+  ///
+  /// The widest column is made narrower first, but at first no column
+  /// narrower than the widest word of its text, so that text breaks between
+  /// its words; only where that is not enough is a word broken, a path
+  /// after a slash.
   List<int> _narrowedTo(
     List<int> widths,
     int available,
@@ -159,10 +168,16 @@ final class ConsoleTable implements BoxPart {
       widths[flexible] = min(widths[flexible], _narrowestFlexible);
     }
     int total() => widths.fold(gaps, (sum, width) => sum + width);
-    while (total() > available) {
-      final narrowed = _widestOf(widths, but: flexible);
-      if (widths[narrowed] <= 1) break;
-      widths[narrowed]--;
+    final pieces = [
+      for (final (index, column) in columns.indexed)
+        _widestPiece(index, column),
+    ];
+    for (final floors in [pieces, List.filled(widths.length, 1)]) {
+      while (total() > available) {
+        final narrowed = _widestOf(widths, floors, but: flexible);
+        if (narrowed == null) break;
+        widths[narrowed]--;
+      }
     }
     if (flexible >= 0 && total() < available) {
       widths[flexible] += available - total();
@@ -179,15 +194,32 @@ final class ConsoleTable implements BoxPart {
         ConsoleStyle.columnsOf(ConsoleStyle.shown(_textAt(row, index))),
   ].reduce(max);
 
-  /// The index of the widest of [widths] but the one at [but], or [but]
-  /// itself where every other is one column wide or less.
-  static int _widestOf(List<int> widths, {required int but}) {
-    var widest = but;
+  /// The width of the widest word of the text of the column at [index],
+  /// [column], with its name: a piece that a line breaks inside only as a
+  /// last resort. A path is one word here, which breaks after a slash once
+  /// the words of every column are whole.
+  int _widestPiece(int index, TableColumn column) =>
+      [
+            column.name,
+            for (final row in rows)
+              if (row is CellRow) ConsoleStyle.shown(_textAt(row, index)),
+          ]
+          .expand((text) => text.split(' '))
+          .fold(1, (widest, word) => max(widest, ConsoleStyle.columnsOf(word)));
+
+  /// The index of the widest of [widths] but the one at [but] that is
+  /// wider than its floor among [floors], or `null` where none is.
+  static int? _widestOf(
+    List<int> widths,
+    List<int> floors, {
+    required int but,
+  }) {
+    int? widest;
     for (final (index, width) in widths.indexed) {
-      if (index == but || width <= 1) continue;
-      if (widest == but || width > widths[widest]) widest = index;
+      if (index == but || width <= floors[index]) continue;
+      if (widest == null || width > widths[widest]) widest = index;
     }
-    return widest < 0 ? 0 : widest;
+    return widest;
   }
 }
 
@@ -249,7 +281,7 @@ final class _Layout {
 
   /// The lines of [row], from the start of its column to [width].
   List<String> text(TextRow row, int width) {
-    final start = startOf(row.under) + row.indent;
+    final start = max(0, startOf(row.under) + row.indent);
     return [
       for (final line in setIn(row.spans, width - start, hanging: row.hanging))
         '${' ' * start}$line'.trimRight(),

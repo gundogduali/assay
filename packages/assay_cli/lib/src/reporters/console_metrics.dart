@@ -1,21 +1,24 @@
+import 'package:assay_cli/src/reporters/console_box.dart';
 import 'package:assay_cli/src/reporters/console_coverage.dart';
 import 'package:assay_cli/src/reporters/console_duplication.dart';
 import 'package:assay_cli/src/reporters/console_metric_items.dart';
-import 'package:assay_cli/src/reporters/console_rows.dart';
+import 'package:assay_cli/src/reporters/console_page.dart';
+import 'package:assay_cli/src/reporters/console_result_head.dart';
+import 'package:assay_cli/src/reporters/console_spans.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/reporters/console_table.dart';
+import 'package:assay_cli/src/reporters/console_violations.dart';
 import 'package:assay_cli/src/result/metric_report.dart';
 import 'package:assay_cli/src/result/metric_values.dart';
 import 'package:assay_cli/src/result/result.dart';
-import 'package:assay_cli/src/result/result_file.dart';
-import 'package:assay_cli/src/result/verdict.dart';
 
 /// The metric report as the console reporter writes it, for a person to
-/// read.
+/// read, in titled boxes of one width.
 ///
-/// It prints, in this order:
+/// It draws, in this order:
 ///
-/// - one line with the command, the adopted preset and the number of files
-///   measured;
+/// - the head, titled with the command: the adopted preset and the number
+///   of files measured;
 /// - the configuration errors, each with its file and its key;
 /// - the files that are not measured, each with its compile errors;
 /// - the summary: for each metric the limit, how many functions, classes or
@@ -29,158 +32,118 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// - where the check `duplicated_code` is on, the duplicated code: the
 ///   total and the files with most duplicated lines, see
 ///   [DuplicationBlock];
-/// - one line with the counts.
+/// - below the last box, one line with the counts.
 ///
-/// A block with nothing in it is left out. Under a configuration error
-/// nothing is measured, and the report is the first line, the errors and
-/// a line that says so.
+/// A box with nothing in it is left out. Under a configuration error
+/// nothing is measured, and the report is the head, the errors and a line
+/// that says so.
 final class ConsoleMetrics {
-  /// Creates the report in [style].
-  const ConsoleMetrics(this.style);
+  /// Creates the report drawn on [page].
+  const ConsoleMetrics(this.page);
+
+  /// What the report is drawn on: its style and its width.
+  final ConsolePage page;
 
   /// The marks and the colour the text is drawn with.
-  final ConsoleStyle style;
-
-  /// The column in which the chip of a file or a metric stands.
-  static const chipColumn = 41;
-
-  /// The width of the column of the names of the metrics in the summary.
-  static const _labelWidth = 21;
+  ConsoleStyle get style => page.style;
 
   /// [result], a result of the metric report, as text.
   String report(AssayResult result, MetricReport metrics) {
     final errors = result.configuration.errors;
-    final blocks = [
-      _head(result),
-      ?style.configurationErrors([
+    final head = ResultHead(style);
+    final (text, paint) = _closing(result, metrics);
+    return page.drawn([
+      head.measuredBox(result),
+      ?head.configurationErrors([
         for (final error in errors)
           (file: error.file, key: error.key, message: error.message),
       ]),
       if (errors.isEmpty) ...[
-        for (final file in sortedByKey(result.files, (file) => file.path))
-          if (file.status == FileStatus.notJudged)
-            _notMeasured(file.path, result.compileErrors),
+        ?ViolationBoxes(style, result).notMeasured(),
         _summary(metrics),
         for (final metric in Metric.values)
-          ?MetricItems(style, metrics, metric).block(),
+          ?MetricItems(style, metrics, metric).box(),
         if (metrics.coverage case final coverage?)
-          CoverageBlock(style, coverage).block(),
+          CoverageBlock(style, coverage).box(),
         if (metrics.duplication case final duplication?)
-          DuplicationBlock(style, duplication).block(),
+          DuplicationBlock(style, duplication).box(),
       ],
-      closing(result, metrics),
-    ];
-    return '${blocks.join('\n\n')}\n';
+    ], below: page.lines([Span(text, paint: paint)]));
   }
 
-  String _head(AssayResult result) {
-    final configuration = result.configuration;
-    final preset = configuration.preset;
-    final files = ConsoleStyle.count(result.filesJudged, 'file');
-    final parts = [
-      if (preset == null)
-        'no preset'
-      else if (configuration.presetIsDevelopmentVariant)
-        '${ConsoleStyle.shown(preset)} (development variant)'
-      else
-        ConsoleStyle.shown(preset),
-      if (result.scope == ResultScope.paths)
-        '$files in the given paths'
-      else
-        files,
-    ];
-    return '${style.bold('assay ${result.command}')}'
-        '${style.dim('${style.separator}${style.joined(parts)}')}';
-  }
-
-  /// The block of [file], which is not measured, with its compile errors
-  /// among [compileErrors].
-  String _notMeasured(String file, List<CompileError> compileErrors) {
-    final errors = compileErrors.where((error) => error.file == file).toList()
-      ..sort((a, b) => compareRanges(a.range, b.range));
-    final width = widthOfPlaces(errors.map((error) => error.range));
-    final chip = style.joined([
-      'not measured',
-      ConsoleStyle.count(errors.length, 'compile error'),
-    ]);
-    return [
-      style.heading(file, style.yellow('[$chip]'), column: chipColumn),
-      for (final error in errors) ...[
-        '  ${style.yellow(style.noticeMark)} ${placeOf(error.range, width)}  '
-            '${ConsoleStyle.shown(error.code)}',
-        ...style.wrapped(error.message, first: belowTheName(width)),
+  /// The box of the summaries of [metrics], one row for each metric.
+  ConsoleBox _summary(MetricReport metrics) => ConsoleBox('Metrics', [
+    ConsoleTable(
+      const [
+        TableColumn('Metric'),
+        TableColumn.right('Limit'),
+        TableColumn.right('Measured'),
+        TableColumn.right('Highest'),
+        TableColumn.right('Over limit'),
+        TableColumn(''),
       ],
-    ].join('\n');
-  }
+      [
+        for (final summary in metrics.summaries)
+          CellRow([
+            Span(summary.metric.label),
+            Span('${metrics.limitOf(summary.metric).max.max ?? 'none'}'),
+            Span('${summary.measured}'),
+            Span('${summary.highest?.value.value ?? '-'}'),
+            ..._overLimit(summary),
+          ]),
+      ],
+    ),
+  ]);
 
-  /// The table of the summaries of [metrics], one row for each metric.
-  String _summary(MetricReport metrics) {
-    String row(List<String> cells) => [
-      cells.first.padRight(_labelWidth),
-      for (final (index, cell) in cells.skip(1).indexed)
-        '${' ' * (_headings[index + 1].length - ConsoleStyle.columnsOf(cell))}'
-            '$cell',
-    ].join('  ').trimRight();
-
-    return [
-      style.dim(row(_headings)),
-      for (final summary in metrics.summaries)
-        row([
-          summary.metric.label,
-          '${metrics.limitOf(summary.metric).max.max ?? 'none'}',
-          '${summary.measured}',
-          '${summary.highest?.value.value ?? '-'}',
-          _overLimit(summary),
-        ]),
-    ].join('\n');
-  }
-
-  static const _headings = [
-    'Metric',
-    'limit',
-    'measured',
-    'highest',
-    'over limit',
-  ];
-
-  /// The cell of [summary] that says how many values are over their limit:
-  /// the number, with the number of those a suppression silences and of
-  /// those taken over; a dash for a metric that has no limit anywhere.
-  String _overLimit(MetricSummary summary) {
-    if (summary.metric.limitRule == null) return '-';
-    final over = '${summary.overLimit}';
-    final painted = summary.overLimit > 0 ? style.yellow(over) : over;
+  /// The cells of [summary] that say how many values are over their limit:
+  /// the number, or a dash for a metric that has no limit anywhere, and
+  /// the number of those a suppression silences and of those taken over.
+  List<Span> _overLimit(MetricSummary summary) {
+    if (summary.metric.limitRule == null) return const [Span('-')];
+    final over = summary.overLimit;
     final unreported = [
       if (summary.suppressed > 0) '${summary.suppressed} suppressed',
       if (summary.takenOver > 0) '${summary.takenOver} taken over',
     ];
-    if (unreported.isEmpty) return painted;
-    return '$painted (${unreported.join(', ')})';
+    return [
+      Span('$over', paint: over > 0 ? style.yellow : null),
+      if (unreported.isNotEmpty)
+        Span('(${unreported.join(', ')})', paint: style.dim),
+    ];
   }
 
   /// The last line of the report of [result], which carries [metrics]: the
   /// number of files measured and not measured, and of the values over
   /// their limit; or, under a configuration error, that nothing was
-  /// measured.
+  /// measured. It is the line that standard error writes in the place of
+  /// a verdict.
   String closing(AssayResult result, MetricReport metrics) {
+    final (text, paint) = _closing(result, metrics);
+    return paint(text);
+  }
+
+  /// The text of the [closing] line, and what paints it.
+  (String, Paint) _closing(AssayResult result, MetricReport metrics) {
     final errors = result.configuration.errors.length;
     if (errors > 0) {
-      return style.red(
+      return (
         '${style.failMark} '
-        '${ConsoleStyle.count(errors, 'configuration error')}, nothing was '
-        'measured',
+            '${ConsoleStyle.count(errors, 'configuration error')}, nothing '
+            'was measured',
+        style.red,
       );
     }
     final over = metrics.summaries.fold(
       0,
       (count, summary) => count + summary.overLimit,
     );
-    return style.dim(
+    return (
       style.joined([
         '${ConsoleStyle.count(result.filesJudged, 'file')} measured',
         if (result.filesNotJudged > 0) '${result.filesNotJudged} not measured',
         '${ConsoleStyle.count(over, 'value')} over their limit',
       ]),
+      style.dim,
     );
   }
 }
