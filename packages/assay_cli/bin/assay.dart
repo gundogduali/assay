@@ -10,6 +10,7 @@ Future<void> main(List<String> arguments) async {
     out: stdout,
     err: stderr,
     outIsTerminal: stdout.hasTerminal && stdout.supportsAnsiEscapes,
+    terminalColumns: stdout.hasTerminal ? stdout.terminalColumns : null,
     // The convention of https://no-color.org: set to anything but nothing.
     noColour: Platform.environment['NO_COLOR']?.isNotEmpty ?? false,
   );

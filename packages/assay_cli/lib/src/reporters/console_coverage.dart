@@ -141,7 +141,7 @@ final class CoverageBlock {
     ].join('  ');
     final oneLine = '$start$path  $marks'.trimRight();
     if (marks.isEmpty ||
-        ConsoleStyle.columnsOf(oneLine) <= ConsoleStyle.width) {
+        ConsoleStyle.columnsOf(oneLine) <= ConsoleStyle.lineWidth) {
       return [oneLine];
     }
     return ['$start$path', '${' ' * ConsoleStyle.columnsOf(start)}$marks'];

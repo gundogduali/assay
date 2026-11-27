@@ -6,7 +6,6 @@ import 'package:assay_cli/src/engine/opened_file.dart';
 import 'package:assay_cli/src/fix/fix_plan.dart';
 import 'package:assay_cli/src/fix/fix_writing.dart';
 import 'package:assay_cli/src/project/project.dart';
-import 'package:assay_cli/src/reporters/console_reporter.dart';
 
 /// `fix [paths…]`: applies every available fix in the project, or in the
 /// given paths, through assay's engine.
@@ -89,9 +88,7 @@ final class FixCommand extends AssayCommand {
         rules: environment.rules,
       ).plan(project, configuration, paths: paths, fixedRules: fixedRules);
       if (plan.judged.configuration.errors.isNotEmpty) {
-        environment.out.writeln(
-          ConsoleReporter(style: style).report(plan.judged),
-        );
+        environment.out.writeln(consoleReporter.report(plan.judged));
         return ExitCodes.configurationOrUsageError;
       }
       final report = FixReport(style);

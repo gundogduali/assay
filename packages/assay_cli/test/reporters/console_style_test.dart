@@ -228,8 +228,10 @@ void main() {
           style.onMark,
           style.offMark,
           style.differs,
+          style.through,
+          style.noLine,
         ],
-        ['x', 'ok', '!', '->', ' * ', 'x', '+', '-', '!='],
+        ['x', 'ok', '!', '->', ' * ', 'x', '+', '-', '!=', '-', '-'],
       );
     });
 
@@ -249,8 +251,10 @@ void main() {
             style.onMark,
             style.offMark,
             style.differs,
+            style.through,
+            style.noLine,
           ],
-          ['✗', '✓', '!', '→', ' · ', '×', '●', '○', '≠'],
+          ['✗', '✓', '!', '→', ' · ', '×', '●', '○', '≠', '–', '—'],
         );
       }
     });

@@ -1,3 +1,4 @@
+import 'package:assay_cli/src/reporters/console_page.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/github_reporter.dart';
@@ -11,16 +12,17 @@ import 'package:assay_cli/src/reporters/sarif_reporter.dart';
 /// The reporters a command can be asked for, by the name the `--reporter`
 /// option takes. A reporter is added here.
 ///
-/// A reporter is built for where its report goes: the style is the one of
-/// that place, which only a reporter that writes for a person uses.
-final Map<String, Reporter Function(ConsoleStyle style)> reporters = {
-  'console': (style) => ConsoleReporter(style: style),
-  'json': (style) => const JsonReporter(),
-  'sarif': (style) => const SarifReporter(),
-  'gitlab': (style) => const GitlabReporter(),
-  'github': (style) => const GithubReporter(),
-  'markdown': (style) => const MarkdownReporter(),
-  'html': (style) => HtmlReporter(),
+/// A reporter is built for where its report goes: the page is the one of
+/// that place, its style and its width, which only a reporter that writes
+/// for a person uses.
+final Map<String, Reporter Function(ConsolePage page)> reporters = {
+  'console': (page) => ConsoleReporter(style: page.style, width: page.width),
+  'json': (page) => const JsonReporter(),
+  'sarif': (page) => const SarifReporter(),
+  'gitlab': (page) => const GitlabReporter(),
+  'github': (page) => const GithubReporter(),
+  'markdown': (page) => const MarkdownReporter(),
+  'html': (page) => HtmlReporter(),
 };
 
 /// The reporters that write the metric report only. A command that judges
@@ -87,11 +89,12 @@ final class ReportTarget {
   /// and not lines that can stand beside others in one stream.
   bool get isOneDocument => documentReporters.contains(reporter);
 
-  /// The reporter of this target. [style] is the style of standard output;
-  /// a report that goes to a file is always in the plain form.
-  Reporter reporterFor({required ConsoleStyle style}) {
+  /// The reporter of this target. [page] is the page of standard output;
+  /// a report that goes to a file is always in the plain form, as wide as
+  /// a page that is no terminal.
+  Reporter reporterFor({required ConsolePage page}) {
     final create = reporters[reporter];
     if (create == null) throw StateError('No reporter is named `$reporter`.');
-    return create(file == null ? style : ConsoleStyle.plain);
+    return create(file == null ? page : const ConsolePage(ConsoleStyle.plain));
   }
 }

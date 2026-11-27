@@ -68,7 +68,7 @@ final class TrendConsole implements TrendReporter {
             : '$_headIndent${style.joined([...line, part])}',
       );
       // The package stays on the first line, beside the command.
-      if (width <= ConsoleStyle.width || line.isEmpty) {
+      if (width <= ConsoleStyle.lineWidth || line.isEmpty) {
         line.add(part);
       } else {
         lines.add([part]);

@@ -96,7 +96,8 @@ final class MetricItems {
       if (_limitExcludedFor(item)) style.chip('no limit here'),
     ].join('  ');
     final oneLine = '$start$place  $name'.trimRight();
-    if (name.isEmpty || ConsoleStyle.columnsOf(oneLine) <= ConsoleStyle.width) {
+    if (name.isEmpty ||
+        ConsoleStyle.columnsOf(oneLine) <= ConsoleStyle.lineWidth) {
       return [oneLine];
     }
     return ['$start$place', '${' ' * ConsoleStyle.columnsOf(start)}$name'];

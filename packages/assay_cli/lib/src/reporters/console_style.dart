@@ -1,4 +1,5 @@
 import 'package:assay_cli/src/printable.dart';
+import 'package:assay_cli/src/reporters/console_spans.dart';
 
 /// The form of the text the program writes for a person to read: the marks
 /// it is drawn with, and whether it carries colour.
@@ -50,9 +51,12 @@ enum ConsoleStyle {
   /// Whether the text carries colour.
   final bool colour;
 
-  /// The widest a line of running text is made. A word that is longer, such
-  /// as a path, is never broken: it makes its line longer.
-  static const width = 80;
+  /// The widest a line of running text outside a box is made, by
+  /// [wrapped]: a message on standard error and a text that is not drawn
+  /// in boxes. A word that is longer, such as a path, is never broken
+  /// there: it makes its line longer. A box is as wide as its page, see
+  /// `ConsolePage`.
+  static const lineWidth = 80;
 
   /// The escape codes the styles draw with, and no other: bold, secondary
   /// text, the three colours, and the code that ends each of them.
@@ -99,6 +103,13 @@ enum ConsoleStyle {
   /// The sign between two versions that differ.
   String get differs => unicode ? '≠' : '!=';
 
+  /// The sign between the first and the last line of a range, as `56–149`.
+  String get through => unicode ? '–' : '-';
+
+  /// What stands in the place of a line where there is none, as for a
+  /// result of a file as a whole.
+  String get noLine => unicode ? '—' : '-';
+
   /// [text] in bold.
   String bold(String text) => _paint(text, _bold);
 
@@ -131,7 +142,7 @@ enum ConsoleStyle {
     return '${bold(seen)}${' ' * (gap < 2 ? 2 : gap)}$chip';
   }
 
-  /// [text] as lines no wider than [width], broken between words. What
+  /// [text] as lines no wider than [lineWidth], broken between words. What
   /// stands between two backticks, such as a command, is kept on one line.
   /// The text is [shown], and so makes no line of its own.
   ///
@@ -160,9 +171,9 @@ enum ConsoleStyle {
       taken = columnsOf(start);
     }
 
-    for (final word in _unbreakable(shown(text))) {
+    for (final word in unbreakableWords(shown(text))) {
       final columns = columnsOf(word);
-      if (line.isNotEmpty && taken + 1 + columns > width) end();
+      if (line.isNotEmpty && taken + 1 + columns > lineWidth) end();
       if (line.isNotEmpty) {
         line.write(' ');
         taken++;
@@ -236,22 +247,6 @@ enum ConsoleStyle {
         ...wrapped(error.message, first: '    '),
       ],
     ].join('\n');
-  }
-
-  /// The parts of [text] that a line is not broken in: its words, and
-  /// what stands between two backticks with the words that touch it.
-  static List<String> _unbreakable(String text) {
-    final parts = <String>[];
-    var inCode = false;
-    for (final word in text.split(' ').where((word) => word.isNotEmpty)) {
-      if (inCode) {
-        parts.last = '${parts.last} $word';
-      } else {
-        parts.add(word);
-      }
-      if ('`'.allMatches(word).length.isOdd) inCode = !inCode;
-    }
-    return parts;
   }
 
   /// [count] of what [noun] names, as `1 file` or `3 files`.

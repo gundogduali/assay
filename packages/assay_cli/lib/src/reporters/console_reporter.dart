@@ -4,12 +4,12 @@ import 'package:assay_cli/src/reporters/console_cross_file.dart';
 import 'package:assay_cli/src/reporters/console_gate_blocks.dart';
 import 'package:assay_cli/src/reporters/console_legend.dart';
 import 'package:assay_cli/src/reporters/console_metrics.dart';
+import 'package:assay_cli/src/reporters/console_page.dart';
 import 'package:assay_cli/src/reporters/console_rows.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/gate_text.dart';
 import 'package:assay_cli/src/reporters/reporter.dart';
 import 'package:assay_cli/src/result/result.dart';
-import 'package:assay_cli/src/result/result_baseline.dart';
 import 'package:assay_cli/src/result/result_file.dart';
 import 'package:assay_cli/src/result/result_violation.dart';
 import 'package:assay_cli/src/result/verdict.dart';
@@ -74,19 +74,26 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// its own.
 final class ConsoleReporter implements Reporter {
   /// Creates the reporter. It writes in [style], which is the plain form
-  /// unless given.
-  const ConsoleReporter({this.style = ConsoleStyle.plain})
-    : _listsKnown = false;
+  /// unless given, and its boxes are [width] columns wide, the width of a
+  /// page that is no terminal unless given.
+  const ConsoleReporter({
+    this.style = ConsoleStyle.plain,
+    this.width = ConsolePage.notTerminalWidth,
+  }) : _listsKnown = false;
 
   /// Creates the reporter of the full report of the gate: it lists the
   /// violations the baseline knows with the others, each marked, and writes
-  /// in the plain form.
+  /// in the plain form, as wide as a page that is no terminal.
   const ConsoleReporter.fullReport()
     : style = ConsoleStyle.plain,
+      width = ConsolePage.notTerminalWidth,
       _listsKnown = true;
 
   /// The marks and the colour the text is drawn with.
   final ConsoleStyle style;
+
+  /// The columns of each box of the report.
+  final int width;
 
   /// Whether the report lists the violations that the baseline knows and
   /// lets pass.
@@ -367,14 +374,6 @@ final class ConsoleReporter implements Reporter {
       ],
     ].join('\n');
   }
-
-  /// The rows of [records], growth records of a baseline file: each with
-  /// its sequence number, its time and the number of entries added, behind
-  /// [indent].
-  static List<String> growthRecordRows(
-    List<BaselineGrowthRecord> records, {
-    String indent = '  ',
-  }) => rowsOfGrowthRecords(records, indent: indent);
 
   /// A how-to-fix text behind the arrow, its first line starting with
   /// [indent]. An empty text is no line: a violation from the standard

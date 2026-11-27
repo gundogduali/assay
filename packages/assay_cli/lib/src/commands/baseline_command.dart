@@ -13,6 +13,7 @@ import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/reporters/console_gate_blocks.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/result/result.dart';
@@ -123,7 +124,7 @@ abstract class _BaselineSubcommand extends AssayCommand {
   }
 
   /// The reporter whose first line the command prints.
-  ConsoleReporter get reporter => ConsoleReporter(style: style);
+  ConsoleReporter get reporter => consoleReporter;
 
   /// Prints [blocks] with an empty line between each two.
   void printBlocks(List<String> blocks) =>
@@ -211,7 +212,7 @@ final class _StatusCommand extends _BaselineSubcommand {
     return [
       '${style.bold('Growth records')}  '
           '${style.chip('${baseline.growth.length}')}',
-      ...ConsoleReporter.growthRecordRows(baseline.growth),
+      ...rowsOfGrowthRecords(baseline.growth),
     ].join('\n');
   }
 }

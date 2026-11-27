@@ -9,6 +9,7 @@ import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/commands/version_agreement.dart';
 import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/reporters/console_page.dart';
 import 'package:assay_cli/src/reporters/console_reporter.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
@@ -167,6 +168,18 @@ abstract class AssayCommand extends Command<int> {
     noColour: environment.noColour,
   );
 
+  /// What the command draws on standard output for a person to read: in
+  /// its [style], as wide as the terminal that standard output is, within
+  /// bounds, and as wide as a page that goes elsewhere where it is none.
+  ConsolePage get page =>
+      ConsolePage.of(style, terminalColumns: environment.terminalColumns);
+
+  /// The console reporter of standard output: drawn on its [page].
+  ConsoleReporter get consoleReporter {
+    final page = this.page;
+    return ConsoleReporter(style: page.style, width: page.width);
+  }
+
   /// Whether the program and [project] have the same version of assay.
   /// When they differ, one line on standard error says so; nothing else
   /// changes, and the exit code of the command stays its own.
@@ -251,7 +264,7 @@ abstract class AssayCommand extends Command<int> {
   ) {
     final failures = <String>[];
     for (final target in targets) {
-      final report = target.reporterFor(style: style).report(result);
+      final report = target.reporterFor(page: page).report(result);
       final file = target.file;
       if (file == null) {
         environment.out.writeAsItIs(report);

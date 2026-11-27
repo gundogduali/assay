@@ -20,6 +20,7 @@ final class CommandEnvironment {
     required StringSink out,
     required StringSink err,
     this.outIsTerminal = false,
+    this.terminalColumns,
     this.noColour = false,
     RuleRegistry? rules,
     this.now = DateTime.now,
@@ -46,6 +47,10 @@ final class CommandEnvironment {
 
   /// Whether standard output is a terminal that shows colour.
   final bool outIsTerminal;
+
+  /// The columns of the terminal that standard output is, or `null` where
+  /// it is none: what makes the width of the text a command writes there.
+  final int? terminalColumns;
 
   /// Whether the person asked every program for no colour, through the
   /// environment variable `NO_COLOR`.
