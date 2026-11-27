@@ -11,6 +11,7 @@ import 'package:assay_agent/src/session/project_marker.dart';
 import 'package:assay_agent/src/session/session_observation.dart';
 import 'package:assay_agent/src/turn_end/assay_gate.dart';
 import 'package:assay_agent/src/turn_end/gate_program.dart';
+import 'package:assay_agent/src/turn_end/told_record.dart';
 import 'package:assay_agent/src/turn_end/turn_end.dart';
 import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 
@@ -166,9 +167,9 @@ final class AgentHooks {
   /// can be answered with, and the agent is answered as [adapter] gives the
   /// answer its form.
   Future<HookOutcome> turnEnd(String input) async {
-    final String session;
+    final EndingTurn turn;
     try {
-      session = adapter.readTurnEnd(input);
+      turn = adapter.readTurnEnd(input);
     } on FormatException catch (exception) {
       return _couldNotRun(
         '${exception.message}.',
@@ -178,7 +179,7 @@ final class AgentHooks {
       );
     }
     try {
-      final answer = await _turnEndAnswer(session);
+      final answer = await _turnEndAnswer(turn);
       return HookOutcome(
         adapter.answerTo(answer),
         recordAnswered: answer.recordAnswered,
@@ -194,7 +195,8 @@ final class AgentHooks {
     }
   }
 
-  Future<TurnEndAnswer> _turnEndAnswer(String session) async {
+  Future<TurnEndAnswer> _turnEndAnswer(EndingTurn turn) async {
+    final session = turn.session;
     TurnEndAnswer without(String notice) => turnEndWithoutAssay(
       projectRoot: projectRoot,
       session: session,
@@ -221,7 +223,7 @@ final class AgentHooks {
         setting: setting,
         capabilities: adapter.capabilities,
         now: now,
-      ).answer(session),
+      ).answer(session, continued: turn.continued),
       UnusableAssay(:final reason) => without(
         assayUnusableNotice(reason, setting: setting),
       ),

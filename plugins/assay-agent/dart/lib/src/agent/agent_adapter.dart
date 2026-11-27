@@ -8,8 +8,8 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 /// It translates in both directions and does nothing else: the input of
 /// the agent's hook at session start becomes a [SessionStart], the input
 /// of its hook after an edit becomes the touches of files it tells of,
-/// each a [FileTouch], the input of its turn-end hook becomes the session
-/// whose turn ends, and the answer of the turn end becomes a [HookAnswer].
+/// each a [FileTouch], the input of its turn-end hook becomes the
+/// [EndingTurn], and the answer of the turn end becomes a [HookAnswer].
 /// It also says what the agent hands the hooks besides their inputs: the
 /// setting that names the program assay, and the project root; and what
 /// the agent can be answered with at turn end, its [AgentCapabilities]. It
@@ -21,11 +21,11 @@ abstract interface class AgentAdapter {
   /// Throws a [FormatException] when [input] is not such an input.
   SessionStart readSessionStart(String input);
 
-  /// The identifier of the session whose turn ends, as [input], the input
-  /// of the agent's turn-end hook, names it.
+  /// What [input], the input of the agent's turn-end hook, says of the
+  /// turn that ends.
   ///
   /// Throws a [FormatException] when [input] is not such an input.
-  String readTurnEnd(String input);
+  EndingTurn readTurnEnd(String input);
 
   /// The touches of files that [input] tells of, the input of the agent's
   /// hook after an edit, in the order in which the edit made them, all in
@@ -100,6 +100,23 @@ final class SessionStart {
   /// does; an agent starts such a session again, and what it did before
   /// lies before this start.
   final bool opens;
+}
+
+/// What the input of an agent's turn-end hook says: whose turn ends, and
+/// whether a block of a turn-end hook already continued the turn.
+final class EndingTurn {
+  /// Creates what a turn-end hook input says of the turn of [session].
+  const EndingTurn(this.session, {this.continued});
+
+  /// The identifier the agent gives the session whose turn ends.
+  final String session;
+
+  /// Whether a block at an earlier turn end of the turn continued it:
+  /// `false` at the first turn end of a turn, which the person's prompt
+  /// started, and `true` at the turn ends after a block held the agent.
+  /// `null` where the agent does not say, or its adapter does not read it:
+  /// the turn end then holds the agent as it does across turns.
+  final bool? continued;
 }
 
 /// What a hook answers its agent with: what it writes and how it ends.

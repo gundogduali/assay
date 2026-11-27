@@ -17,7 +17,8 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 /// every other field may be missing, so that a field Codex adds or drops
 /// in a later version breaks nothing. Of the input at session start the
 /// adapter reads `source` besides, which says how the session started. Of
-/// the input at turn end it reads nothing else. Of the input after a tool
+/// the input at turn end it reads `stop_hook_active` besides, which says
+/// whether a block continued the turn. Of the input after a tool
 /// it reads `tool_name`, and of the tool `apply_patch`, the one with which
 /// Codex edits files, `tool_input.command`: the text of the patch, which
 /// [Patch.read] reads.
@@ -68,12 +69,22 @@ final class CodexAdapter implements AgentAdapter {
     );
   }
 
-  /// The session whose turn ends. Whether Codex already continued the turn
-  /// because of an earlier block, `stop_hook_active`, is not read: the
-  /// gate judges at every turn end.
+  /// The session whose turn ends, and whether Codex already continued the
+  /// turn because of an earlier block, `stop_hook_active`: false at the
+  /// first turn end of a turn, which Codex starts at every prompt of the
+  /// person, and true at every turn end after a block of the turn. A value
+  /// that is no boolean says nothing.
   @override
-  String readTurnEnd(String input) =>
-      readHookInput(input, event: _turnEnd).session;
+  EndingTurn readTurnEnd(String input) {
+    final (:session, :content) = readHookInput(input, event: _turnEnd);
+    return EndingTurn(
+      session,
+      continued: switch (content['stop_hook_active']) {
+        final bool active => active,
+        _ => null,
+      },
+    );
+  }
 
   /// The touches of files that [input] tells of: one for each file the
   /// patch of `apply_patch` names, in its order, and none for any other
@@ -174,8 +185,8 @@ final class CodexAdapter implements AgentAdapter {
   /// a block, which Codex makes the prompt of a continuation of the turn:
   /// the news of a gate that passes is shown to the person alone. And Codex
   /// continues a turn on every block, without a count: the turn end itself
-  /// releases the agent after eight blocks in a row with no state to
-  /// compare.
+  /// releases the agent after eight blocks in a row of one turn with no
+  /// state to compare.
   @override
   AgentCapabilities get capabilities => const AgentCapabilities(
     handsNewsToAgent: false,

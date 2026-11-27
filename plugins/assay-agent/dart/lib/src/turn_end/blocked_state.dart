@@ -178,23 +178,80 @@ enum Release {
   noStateInARow,
 }
 
+/// What the per-session store keeps of how the agent of a session was held
+/// at the turn ends before, as the turn end that comes reads it: the state
+/// the agent was last blocked in, whether a block in it can release the
+/// agent, and how many turn ends in a row held it with no state to compare.
+///
+/// Where the agent says whether a block already continued the turn that
+/// ends, the first turn end of a turn, which the person's prompt started,
+/// starts the count of the blocks with no state again, so that the bound
+/// holds the agent so long in one turn. And where the last turn end held
+/// the agent in a state and no turn end of the turn it was to continue
+/// followed, as where another hook ended that turn, the agent may not have
+/// been handed the message, and the first turn end of a later turn in that
+/// state holds it once more. Where the agent does not say, the count goes
+/// on across turns and a block in the same state releases the agent.
+final class KeptHold {
+  const KeptHold._({
+    required this.blocked,
+    required this.sameStateReleases,
+    required this.withoutStateInARow,
+    required this.tellsTurns,
+  });
+
+  /// What [state], the state of a session in the per-session store, keeps
+  /// for a turn end in a turn that a block already continued as
+  /// [continued] says: `false` at the first turn end of a turn, and `null`
+  /// where the agent does not say.
+  factory KeptHold.of(SessionState state, {bool? continued}) {
+    final startsTurn = continued == false;
+    return KeptHold._(
+      blocked: BlockedState.of(state),
+      sameStateReleases: !startsTurn || state[AgentHold.heldEntry] != true,
+      withoutStateInARow: startsTurn ? 0 : AgentHold._countIn(state),
+      tellsTurns: continued != null,
+    );
+  }
+
+  /// The state the agent was last blocked in, or `null`.
+  final BlockedState? blocked;
+
+  /// Whether a block in [blocked] releases the agent.
+  final bool sameStateReleases;
+
+  /// At how many turn ends in a row before, of this turn where the agent
+  /// says what its turns are, the agent was held with no state to compare.
+  final int withoutStateInARow;
+
+  /// Whether the agent says whether a block continued the turn that ends.
+  final bool tellsTurns;
+}
+
 /// Whether the turn end of a session holds its agent, and what the session
 /// keeps of it for the turn ends after it.
 ///
 /// A message that blocks holds the agent once in a state: in the state it
-/// was last blocked in, it is released. Where there is no state to
-/// compare, the turn end cannot tell whether the agent changed anything,
-/// and holds it every time, unless its agent bounds such blocks in a row:
-/// once the agent was held at as many turn ends in a row with no state as
-/// the bound, every turn end with no state releases it, until one passes
-/// or blocks with a state. A turn end that answers nothing, as one whose
+/// was last blocked in, it is released, but where [KeptHold] says that the
+/// block may not have reached it. Where there is no state to compare, the
+/// turn end cannot tell whether the agent changed anything, and holds it
+/// every time, unless its agent bounds such blocks in a row: once the agent
+/// was held at as many turn ends in a row with no state as the bound, every
+/// turn end with no state releases it, until one passes or blocks with a
+/// state, or a turn starts. A turn end that answers nothing, as one whose
 /// gate could not run, records nothing, and the count goes on.
 ///
 /// The count is an entry of the per-session store of its own, beside the
 /// state of the last block, and kept only for an agent that declares a
-/// bound.
+/// bound; that a block in a state held the agent is another, kept only for
+/// an agent that says whether a block continued the turn.
 final class AgentHold {
-  const AgentHold._({this.state, this.release, this.withoutStateInARow = 0});
+  const AgentHold._({
+    this.state,
+    this.release,
+    this.withoutStateInARow = 0,
+    this.held = false,
+  });
 
   /// The hold of the turn end of a session whose per-session store keeps
   /// [kept], where the gate found [result] and the message [blocks] or
@@ -202,17 +259,21 @@ final class AgentHold {
   /// compare, or that bounds them itself where it is `null`.
   factory AgentHold.of(
     GateResult result,
-    SessionState kept, {
+    KeptHold kept, {
     required bool blocks,
     required int? bound,
   }) {
     if (!blocks) return const AgentHold._();
     if (BlockedState.blocking(result) case final state?) {
-      final same = state.digest == BlockedState.of(kept)?.digest;
-      return AgentHold._(state: state, release: same ? .sameState : null);
+      final same = state.digest == kept.blocked?.digest;
+      if (same && kept.sameStateReleases) {
+        return AgentHold._(state: state, release: .sameState);
+      }
+      // Held once more in the same state, the agent is held once only.
+      return AgentHold._(state: state, held: kept.tellsTurns && !same);
     }
     if (bound == null) return const AgentHold._();
-    final before = _countIn(kept);
+    final before = kept.withoutStateInARow;
     return before < bound
         ? AgentHold._(withoutStateInARow: before + 1)
         : AgentHold._(release: .noStateInARow, withoutStateInARow: before);
@@ -232,23 +293,40 @@ final class AgentHold {
   /// bound.
   final int withoutStateInARow;
 
+  /// Whether the agent is held in a state it was not held in at the turn
+  /// end before, for an agent that says whether a block continued the
+  /// turn: the first turn end of a later turn in that state then holds it
+  /// once more where no turn end of this turn followed.
+  final bool held;
+
   /// The name of the entry of the per-session store that holds the count.
   static const entry = 'blocksWithoutState';
 
+  /// The name of the entry of the per-session store that says that the
+  /// last block in a state held the agent.
+  static const heldEntry = 'heldInBlockedState';
+
   /// [state], the state of a session in the per-session store, with what
   /// this hold keeps for the turn ends after it: the state the agent is
-  /// blocked in, which takes the place of the one before, or none; and the
-  /// count of the blocks in a row with no state, or none.
+  /// blocked in, which takes the place of the one before, or none; the
+  /// count of the blocks in a row with no state, or none; and whether the
+  /// block held the agent in its state.
   ///
   /// It is what a gate run hands to [SessionStore.update].
   SessionState storedIn(SessionState state) {
     final blocked =
         this.state?.storedIn(state) ?? BlockedState.forgottenIn(state);
-    if (withoutStateInARow > 0) {
-      return blocked.withEntry(entry, withoutStateInARow);
-    }
-    return blocked[entry] == null ? blocked : blocked.withEntry(entry, null);
+    final counted = withoutStateInARow > 0
+        ? blocked.withEntry(entry, withoutStateInARow)
+        : _without(blocked, entry);
+    return held
+        ? counted.withEntry(heldEntry, true)
+        : _without(counted, heldEntry);
   }
+
+  /// [state] without its entry [name], or [state] itself where it has none.
+  static SessionState _without(SessionState state, String name) =>
+      state[name] == null ? state : state.withEntry(name, null);
 
   /// The count that the per-session store keeps in [state]; 0 where it
   /// keeps none, or an entry that is no count, so that the agent is never

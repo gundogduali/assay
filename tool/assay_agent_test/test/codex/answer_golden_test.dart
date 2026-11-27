@@ -33,6 +33,11 @@ const List<({String state, int exitCode, bool blocks, bool shown})> _states = [
   (state: 'silent_pass', exitCode: 0, blocks: false, shown: false),
 ];
 
+/// The states whose turn end is in the turn that the block before
+/// continued: the release. The passes are the first turn ends of the turns
+/// after it, which the person's prompts started.
+const _continuing = {'still_failing'};
+
 /// What the hook at turn end prints for Codex in [state].
 String _answerOf(String state) => File(
   pathIn(
@@ -71,7 +76,10 @@ void main() {
         exitCode: exitCode,
       );
       final outcome = await hooks.turnEnd(
-        codexStopInput({'session_id': _session}),
+        codexStopInput({
+          'session_id': _session,
+          'stop_hook_active': _continuing.contains(state),
+        }),
       );
       outcome.recordAnswered();
 

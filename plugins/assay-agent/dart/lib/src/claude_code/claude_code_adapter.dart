@@ -61,9 +61,12 @@ final class ClaudeCodeAdapter implements AgentAdapter {
     );
   }
 
+  /// The session whose turn ends. Whether Claude Code already continued
+  /// the turn because of an earlier block, `stop_hook_active`, is not read:
+  /// Claude Code bounds its continuations itself.
   @override
-  String readTurnEnd(String input) =>
-      readHookInput(input, event: _turnEnd).session;
+  EndingTurn readTurnEnd(String input) =>
+      EndingTurn(readHookInput(input, event: _turnEnd).session);
 
   /// The touch of a file that [input] tells of, alone, as a tool of Claude
   /// Code touches one file; and none for a tool that is not known to write

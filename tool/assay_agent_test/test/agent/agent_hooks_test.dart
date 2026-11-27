@@ -59,7 +59,7 @@ final class _OtherAgent implements AgentAdapter {
       _claudeCode.readSessionStart(input);
 
   @override
-  String readTurnEnd(String input) => _claudeCode.readTurnEnd(input);
+  EndingTurn readTurnEnd(String input) => _claudeCode.readTurnEnd(input);
 
   @override
   List<FileTouch> readFileTouches(String input) => touches;

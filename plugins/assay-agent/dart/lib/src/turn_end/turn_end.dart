@@ -49,9 +49,10 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 ///
 /// It blocks an agent once in a state: a gate that fails in the state the
 /// agent was last blocked in releases it, and the person is told that the
-/// gate still fails. Where there is no state to compare it blocks every
-/// time, unless the agent allows only so many such blocks in a row (see
-/// [AgentHold]). A gate that passes hands over only what was not delivered
+/// gate still fails; unless no turn end of the turn the block continued
+/// followed it, where the agent says so. Where there is no state to
+/// compare it blocks every time, unless the agent allows only so many such
+/// blocks in a row (see [AgentHold]). A gate that passes hands over only what was not delivered
 /// before in the session, and nothing where nothing is new; to an agent
 /// that cannot be handed it without being held it hands nothing, and the
 /// person is shown it instead. A gate that could not run releases the
@@ -96,12 +97,14 @@ final class TurnEnd {
   final DateTime Function() now;
 
   /// The answer to the turn end of the session [session], by the
-  /// identifier the agent gives it.
+  /// identifier the agent gives it; [continued] says whether a block
+  /// already continued the turn, where the agent says it (see
+  /// [EndingTurn.continued]).
   ///
   /// Nothing is written to the per-session store here but the first
   /// observation of a session. What the session keeps of the answer is
   /// written by [TurnEndAnswer.recordAnswered], once the answer is out.
-  Future<TurnEndAnswer> answer(String session) async {
+  Future<TurnEndAnswer> answer(String session, {bool? continued}) async {
     try {
       final observation = await observeSession(
         projectRoot: projectRoot,
@@ -109,7 +112,7 @@ final class TurnEnd {
         by: SessionObserver.turnEnd,
         means: ObservedSession.meansAtTurnEnd(marker, now: now),
       );
-      return await _judged(ObservedSession(session, observation));
+      return await _judged(ObservedSession(session, observation), continued);
     } on MarkFailure catch (failure) {
       if (failure.endedBy case final signal?) {
         return TurnEndAnswer(TurnEndKind.ended, endedBy: signal);
@@ -125,8 +128,12 @@ final class TurnEnd {
     }
   }
 
-  /// The answer to the turn end of [session], judged by the gate.
-  Future<TurnEndAnswer> _judged(ObservedSession session) async {
+  /// The answer to the turn end of [session], judged by the gate, in a
+  /// turn that a block continued as [continued] says.
+  Future<TurnEndAnswer> _judged(
+    ObservedSession session,
+    bool? continued,
+  ) async {
     final mark = session.observation.mark;
     if (mark == null) {
       return _couldNotRun(
@@ -158,12 +165,13 @@ final class TurnEnd {
         TurnEndKind.ended,
         endedBy: signal,
       ),
-      GateFinished() => _answerTo(outcome, session, mark),
+      GateFinished() => _answerTo(outcome, session, mark, continued),
     };
   }
 
   /// The answer to the turn end of [session] where the gate ran and ended
-  /// as [finished] says, judging the change since [mark].
+  /// as [finished] says, judging the change since [mark], in a turn that a
+  /// block continued as [continued] says.
   ///
   /// A gate that wrote its result is answered by it, also where it ended
   /// as one that could not run because it could not write a baseline file
@@ -175,6 +183,7 @@ final class TurnEnd {
     GateFinished finished,
     ObservedSession session,
     SessionMark mark,
+    bool? continued,
   ) async {
     final said = finished.errors.trim();
     final exitCode = finished.exitCode;
@@ -206,7 +215,12 @@ final class TurnEnd {
             said.isNotEmpty
         ? notWrittenNotice(said)
         : null;
-    return _decided(result, session, notWritten: notWritten);
+    return _decided(
+      result,
+      session,
+      continued: continued,
+      notWritten: notWritten,
+    );
   }
 
   /// Whether [finished], a run of the gate that wrote no result, ended
@@ -248,11 +262,13 @@ final class TurnEnd {
   }
 
   /// The answer to the turn end of [session] where the gate found
-  /// [result]; [notWritten] is what the person is told of what the gate
-  /// could not write, where there is something.
+  /// [result], in a turn that a block continued as [continued] says;
+  /// [notWritten] is what the person is told of what the gate could not
+  /// write, where there is something.
   TurnEndAnswer _decided(
     GateResult result,
     ObservedSession session, {
+    required bool? continued,
     String? notWritten,
   }) {
     final store = SessionStore(projectRoot);
@@ -269,7 +285,7 @@ final class TurnEnd {
     );
     final hold = AgentHold.of(
       result,
-      kept,
+      KeptHold.of(kept, continued: continued),
       blocks: message.blocks,
       bound: capabilities.blocksWithoutStateInARow,
     );
@@ -361,30 +377,4 @@ final class TurnEnd {
         session: session,
         notice: notice,
       );
-}
-
-/// The answer to the turn end of [session] in the project at
-/// [projectRoot] where the program assay cannot be used, as [notice] tells
-/// the person: it could not be started, is not found, or does not write
-/// the result schema the plugin reads. The person is told once in the
-/// session, and the agent is let go every time.
-TurnEndAnswer turnEndWithoutAssay({
-  required String projectRoot,
-  required String session,
-  required String notice,
-}) {
-  final store = SessionStore(projectRoot);
-  bool toldBefore;
-  try {
-    toldBefore = ToldRecord.of(store.read(session)).assayMissing;
-  } on SessionStoreException {
-    toldBefore = false;
-  }
-  if (toldBefore) return TurnEndAnswer(TurnEndKind.couldNotRun);
-  return TurnEndAnswer(
-    TurnEndKind.couldNotRun,
-    toPerson: [notice],
-    record: () =>
-        store.update(session, const ToldRecord(assayMissing: true).storedIn),
-  );
 }

@@ -65,12 +65,22 @@ TurnEnd _turnEnd(
 );
 
 /// Answers the turn end of [_session] and records the answer, as an agent
-/// adapter does once the answer is out.
-Future<TurnEndAnswer> _answered(TurnEnd turnEnd) async {
-  final answer = await turnEnd.answer(_session);
+/// adapter does once the answer is out; [continued] says whether a block
+/// already continued the turn, where the agent says so.
+Future<TurnEndAnswer> _answered(TurnEnd turnEnd, {bool? continued}) async {
+  final answer = await turnEnd.answer(_session, continued: continued);
   answer.recordAnswered();
   return answer;
 }
+
+/// The kinds of the answers to the turn ends of one turn of [turnEnd]: the
+/// first, which the person's prompt started, and [continuations] more, each
+/// after the block before it continued the turn.
+Future<List<TurnEndKind>> _turn(TurnEnd turnEnd, int continuations) async => [
+  (await _answered(turnEnd, continued: false)).kind,
+  for (var turn = 0; turn < continuations; turn++)
+    (await _answered(turnEnd, continued: true)).kind,
+];
 
 /// The kinds of the answers to [count] turn ends in a row of [turnEnd].
 Future<List<TurnEndKind>> _kindsOf(TurnEnd turnEnd, int count) async => [
@@ -240,6 +250,121 @@ void main() {
     });
   });
 
+  group('the turn end of an agent that allows eight blocks in a row with no '
+      'state to compare and says whether a block continued the turn', () {
+    test('bounds the blocks of one turn: eight blocks and a release in a '
+        'turn, and a block at the first turn end of the next, which the '
+        "person's prompt started", () async {
+      final turnEnd = _turnEnd(
+        await _projectWithSession(),
+        FakeGate.finding(_withoutState.last, exitCode: 1),
+      );
+
+      final first = await _turn(turnEnd, 9);
+      final second = await _turn(turnEnd, 8);
+
+      expect(first, [
+        ...List.filled(8, TurnEndKind.block),
+        TurnEndKind.stillFailing,
+        TurnEndKind.stillFailing,
+      ]);
+      expect(second, [
+        ...List.filled(8, TurnEndKind.block),
+        TurnEndKind.stillFailing,
+      ]);
+    });
+
+    test('counts on across the turn ends that a block continued', () async {
+      final turnEnd = _turnEnd(
+        await _projectWithSession(),
+        FakeGate.finding(_withoutState.first, exitCode: 1),
+      );
+      await _turn(turnEnd, 4);
+
+      expect(await _kindsOf(turnEnd, 3), List.filled(3, TurnEndKind.block));
+      expect((await _answered(turnEnd)).kind, TurnEndKind.stillFailing);
+    });
+  });
+
+  group('the turn end of an agent that says whether a block continued the '
+      'turn, in the state the agent was last blocked in', () {
+    test('releases the agent at the turn end that the block continued, as '
+        'for every agent, and at the first turn end of a later turn', () async {
+      final turnEnd = _turnEnd(
+        await _projectWithSession(),
+        FakeGate.finding(_fails, exitCode: 1),
+      );
+
+      expect(await _turn(turnEnd, 1), [
+        TurnEndKind.block,
+        TurnEndKind.stillFailing,
+      ]);
+      expect(await _turn(turnEnd, 0), [TurnEndKind.stillFailing]);
+    });
+
+    test('blocks again once at the first turn end of a later turn where no '
+        'turn end of the turn the block was to continue followed it, as '
+        'where another hook ended that turn: the agent may not have been '
+        'handed the message', () async {
+      final turnEnd = _turnEnd(
+        await _projectWithSession(),
+        FakeGate.finding(_fails, exitCode: 1),
+      );
+
+      final kinds = [
+        ...await _turn(turnEnd, 0),
+        ...await _turn(turnEnd, 0),
+        ...await _turn(turnEnd, 0),
+      ];
+      final again = await _answered(turnEnd, continued: false);
+
+      expect(kinds, [
+        TurnEndKind.block,
+        TurnEndKind.block,
+        TurnEndKind.stillFailing,
+      ]);
+      expect(again.kind, TurnEndKind.stillFailing);
+      expect(again.toPerson, [
+        startsWith(
+          'assay gate: STILL FAILING - 3 blocking, 0 advisory, 1 '
+          'whole-project result, 2 changed files\n'
+          'The agent stopped without changing anything since it was last '
+          'told what fails',
+        ),
+      ]);
+    });
+
+    test('that blocked again releases the agent at the turn end the block '
+        'continued', () async {
+      final turnEnd = _turnEnd(
+        await _projectWithSession(),
+        FakeGate.finding(_fails, exitCode: 1),
+      );
+      await _turn(turnEnd, 0);
+
+      expect(await _turn(turnEnd, 1), [
+        TurnEndKind.block,
+        TurnEndKind.stillFailing,
+      ]);
+    });
+
+    test('blocks again in a state of its own after a pass, whatever the turn '
+        'it is in', () async {
+      final gate = FakeGate.finding(_fails, exitCode: 1);
+      final turnEnd = _turnEnd(await _projectWithSession(), gate);
+      await _turn(turnEnd, 1);
+
+      gate.outcome = FakeGate.finished(_passesWithNews);
+      await _answered(turnEnd, continued: false);
+      gate.outcome = FakeGate.finished(_fails, exitCode: 1);
+
+      expect(await _turn(turnEnd, 1), [
+        TurnEndKind.block,
+        TurnEndKind.stillFailing,
+      ]);
+    });
+  });
+
   group("the turn end with Claude Code's capabilities", () {
     const claudeCode = ClaudeCodeAdapter();
 
@@ -266,6 +391,23 @@ void main() {
       );
 
       expect(await _kindsOf(turnEnd, 12), List.filled(12, TurnEndKind.block));
+    });
+
+    test("keeps nothing in the per-session store of Claude Code's sessions "
+        'but what it kept before', () async {
+      final root = await _projectWithSession();
+      final turnEnd = _turnEnd(
+        root,
+        FakeGate.finding(_fails, exitCode: 1),
+        capabilities: claudeCode.capabilities,
+      );
+
+      await _answered(turnEnd);
+
+      final kept = SessionStore(root).read(_session);
+      expect(kept['blockedState'], isA<String>());
+      expect(kept['blocksWithoutState'], isNull);
+      expect(kept['heldInBlockedState'], isNull);
     });
   });
 }

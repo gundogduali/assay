@@ -236,23 +236,30 @@ void main() {
 
   group("what Claude Code's hook input at turn end says", () {
     test('the session whose turn ends', () {
-      expect(_adapter.readTurnEnd(_hookInput()), 'abc123');
+      expect(_adapter.readTurnEnd(_hookInput()).session, 'abc123');
     });
 
     test('the same whether or not the agent is already continuing because '
-        'of an earlier block: the gate judges on every call', () {
-      expect(
-        _adapter.readTurnEnd(_hookInput({'stop_hook_active': true})),
-        'abc123',
-      );
+        'of an earlier block, which is not read: the gate judges on every '
+        'call, and Claude Code bounds its continuations itself', () {
+      for (final active in [false, true]) {
+        final turn = _adapter.readTurnEnd(
+          _hookInput({'stop_hook_active': active}),
+        );
+
+        expect(turn.session, 'abc123');
+        expect(turn.continued, isNull);
+      }
     });
 
     test('is read without the fields the judgement does not need: the '
         'directory the agent works in and whether it is continuing', () {
       expect(
-        _adapter.readTurnEnd(
-          jsonEncode({'session_id': 'abc123', 'hook_event_name': 'Stop'}),
-        ),
+        _adapter
+            .readTurnEnd(
+              jsonEncode({'session_id': 'abc123', 'hook_event_name': 'Stop'}),
+            )
+            .session,
         'abc123',
       );
     });

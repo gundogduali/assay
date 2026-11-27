@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:assay_agent/src/session/session_store.dart';
+import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 
 /// The session's record of what the gate has told the person at turn end:
 /// what is said once in a session, and not at every turn end after it.
@@ -76,4 +77,30 @@ final class ToldRecord {
   @override
   String toString() =>
       'ToldRecord($firstSeenLate, $afterEditFailures, $assayMissing)';
+}
+
+/// The answer to the turn end of [session] in the project at
+/// [projectRoot] where the program assay cannot be used, as [notice] tells
+/// the person: it could not be started, is not found, or does not write
+/// the result schema the plugin reads. The person is told once in the
+/// session, and the agent is let go every time.
+TurnEndAnswer turnEndWithoutAssay({
+  required String projectRoot,
+  required String session,
+  required String notice,
+}) {
+  final store = SessionStore(projectRoot);
+  bool toldBefore;
+  try {
+    toldBefore = ToldRecord.of(store.read(session)).assayMissing;
+  } on SessionStoreException {
+    toldBefore = false;
+  }
+  if (toldBefore) return TurnEndAnswer(TurnEndKind.couldNotRun);
+  return TurnEndAnswer(
+    TurnEndKind.couldNotRun,
+    toPerson: [notice],
+    record: () =>
+        store.update(session, const ToldRecord(assayMissing: true).storedIn),
+  );
 }

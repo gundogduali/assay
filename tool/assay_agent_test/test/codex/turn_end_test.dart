@@ -205,37 +205,54 @@ void main() {
   });
 
   group("what Codex's hook input at turn end says, as of $codexTag,", () {
-    test('the session whose turn ends', () {
-      expect(_adapter.readTurnEnd(codexStopInput()), codexSession);
+    test('the session whose turn ends, and that no block continued the turn '
+        "yet: the first turn end of a turn, which the person's prompt "
+        'started', () {
+      final turn = _adapter.readTurnEnd(codexStopInput());
+
+      expect(turn.session, codexSession);
+      expect(turn.continued, isFalse);
     });
 
-    test('the same whether or not Codex already continued the turn because '
-        'of an earlier block: the gate judges on every call', () {
-      expect(
-        _adapter.readTurnEnd(codexStopInput({'stop_hook_active': true})),
-        codexSession,
+    test('that Codex already continued the turn because of an earlier '
+        'block, by `stop_hook_active`', () {
+      final turn = _adapter.readTurnEnd(
+        codexStopInput({'stop_hook_active': true}),
       );
+
+      expect(turn.session, codexSession);
+      expect(turn.continued, isTrue);
     });
 
     test('is read without the fields the judgement does not need, with no '
         'transcript and no last message, and with a field it does not '
         'know', () {
-      expect(
-        _adapter.readTurnEnd(
-          jsonEncode({'session_id': codexSession, 'hook_event_name': 'Stop'}),
-        ),
-        codexSession,
+      final least = _adapter.readTurnEnd(
+        jsonEncode({'session_id': codexSession, 'hook_event_name': 'Stop'}),
       );
-      expect(
-        _adapter.readTurnEnd(
-          codexStopInput({
-            'transcript_path': null,
-            'last_assistant_message': null,
-            'a_field_of_a_later_version': [1, 2],
-          }),
-        ),
-        codexSession,
+      final more = _adapter.readTurnEnd(
+        codexStopInput({
+          'transcript_path': null,
+          'last_assistant_message': null,
+          'a_field_of_a_later_version': [1, 2],
+        }),
       );
+
+      expect([least.session, more.session], [codexSession, codexSession]);
+      expect([least.continued, more.continued], [null, isFalse]);
+    });
+
+    test('says nothing of a continuation where `stop_hook_active` is no '
+        'boolean', () {
+      for (final active in [null, 'true', 1]) {
+        expect(
+          _adapter
+              .readTurnEnd(codexStopInput({'stop_hook_active': active}))
+              .continued,
+          isNull,
+          reason: '$active',
+        );
+      }
     });
 
     test('is malformed when it is not a JSON object', () {

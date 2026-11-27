@@ -187,15 +187,24 @@ the same message. What differs:
   message covered counts as handed over, so the next turn end in the same
   state passes in silence. A gate that fails later hands the agent the
   whole message, as under Claude Code.
-- **The bound of eight.** Codex continues a turn on every block, with no
-  limit of its own. Where the gate cannot say what the change holds, as
-  where a changed file cannot be read, the plugin cannot tell whether the
-  agent changed anything and blocks at every turn end; under Codex it holds
-  the agent at eight such turn ends in a row, lets it go at the next and
-  tells the person that the gate still fails, and so at every such turn end
-  after it, until the gate passes or blocks in a state it can compare. It
-  counts turn ends whatever the agent did between them, where Claude Code's
-  own limit of eight starts again whenever the agent calls a tool.
+- **The bound of eight, per turn.** Codex continues a turn on every
+  block, with no limit of its own. Where the gate cannot say what the
+  change holds, as where a changed file cannot be read, the plugin cannot
+  tell whether the agent changed anything and blocks at every turn end;
+  under Codex it holds the agent at eight such turn ends in a row of one
+  turn, lets it go at the next and tells the person that the gate still
+  fails, and so at every such turn end after it in that turn, until the
+  gate passes or blocks in a state it can compare. The person's next
+  prompt starts a turn, and the count starts again: Codex says in its hook
+  input (`stop_hook_active`) whether a block already continued the turn.
+  It counts turn ends whatever the agent did between them, where Claude
+  Code's own limit of eight starts again whenever the agent calls a tool.
+- **A block no turn end followed.** In the state the agent was last
+  blocked in, the next turn end lets it go, as under Claude Code. Where no
+  turn end of its turn followed the block, as where another hook ended
+  the turn with `continue: false` or the turn was interrupted, the agent
+  may not have been handed the message: the first turn end of a later turn
+  in that state holds it once more, and the one after lets it go.
 - **The login shell.** Codex runs each hook with the person's shell as a
   login shell, so the login profile runs before every hook. A line it
   prints on standard output comes before the answer and spoils it: a
