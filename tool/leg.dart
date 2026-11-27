@@ -95,11 +95,14 @@ const _wrongUsage = 64;
 
 /// The packages whose end-to-end tests the leg runs, one after the other:
 /// the program's, and those of the agent plugin, which play sessions of
-/// Claude Code through the plugin's hooks with the program activated.
+/// Claude Code and of Codex through the plugin's hooks with the program
+/// activated.
 const _endToEnd = ['packages/assay_cli', 'tool/assay_agent_test'];
 
-/// The files of the end-to-end tests of the hooks in a package, the
-/// longest of those tests, which can run side by side.
+/// The files of the end-to-end tests of the hooks of Claude Code in a
+/// package, the longest of those tests, which can run side by side: the
+/// most end-to-end test files run at once, so that the others, as the one
+/// of the sessions of Codex, wait for one of them.
 const _filesOfTheHooks = 3;
 
 /// How many test files a step of tests runs at the same time in a lane

@@ -1,7 +1,8 @@
-/// Sessions of Claude Code played against a project, hook by hook, through
+/// Sessions of an agent played against a project, hook by hook, through
 /// the agent plugin with the real program assay: a project in a temporary
-/// directory, and a session that runs the plugin's hooks as Claude Code
-/// does, each with a sample of its hook input on standard input.
+/// directory, and a session that runs the plugin's hooks as the agent
+/// does, each with a sample of its hook input on standard input. The agent
+/// is the one of the [PluginRuns] of the project: Claude Code, or Codex.
 library;
 
 import 'dart:convert';
@@ -10,6 +11,8 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 import 'activated_assay.dart';
+import 'agent_dialect.dart';
+import 'codex_patch.dart';
 import 'files.dart';
 import 'plugin_runs.dart';
 import 'turn_end_answers.dart';
@@ -26,7 +29,7 @@ int entriesIn(String baseline) => switch (jsonDecode(baseline)) {
   final other => fail('Not a baseline: $other'),
 };
 
-/// A project in which sessions of Claude Code run the hooks of the agent
+/// A project in which sessions of an agent run the hooks of the agent
 /// plugin, in a temporary directory outside the project of assay.
 final class HookedProject {
   HookedProject._(this._runs, {required this.root, required this.repository});
@@ -103,8 +106,9 @@ final class HookedProject {
   /// [id], in which the plugin finds assay by [route]. No hook has run for
   /// it yet. The agent works in the directory [workingIn] of the project,
   /// a path relative to its root with forward slashes, which is the root
-  /// unless given: Claude Code starts a hook in the directory the agent is
-  /// working in.
+  /// unless given: an agent starts a hook in the directory it is working
+  /// in. Claude Code names the project root to the hook besides; under
+  /// Codex the directory is the project root.
   PlayedSession session(
     String id, {
     String workingIn = '.',
@@ -172,19 +176,20 @@ final class ThrowawayRepository {
   String get currentCommit => git(['rev-parse', 'HEAD']);
 }
 
-/// One session of Claude Code in a [HookedProject]: what the agent does in
-/// it, and the hooks that Claude Code runs as it does.
+/// One session of an agent in a [HookedProject]: what the agent does in
+/// it, and the hooks that the agent runs as it does.
 ///
-/// Each hook is the command that the hooks file of the plugin holds, run
-/// by `sh -c` in the directory the agent works in, with a sample of the
-/// hook input of its event on standard input. The fields of the samples
-/// are the ones the hook documentation of Claude Code names.
+/// Each hook is the command that the hooks file of the plugin for the
+/// agent holds, run by `sh -c` in the directory the agent works in, as the
+/// agent runs it, with a sample of the hook input of its event on standard
+/// input. The fields of the samples are the ones the hook documentation of
+/// the agent names.
 final class PlayedSession {
   PlayedSession._(this._project, this.id, this._workingDirectory, this._route);
 
   final HookedProject _project;
 
-  /// The identifier Claude Code gives the session.
+  /// The identifier the agent gives the session.
   final String id;
 
   final String _workingDirectory;
@@ -193,108 +198,105 @@ final class PlayedSession {
 
   var _turnEnds = 0;
 
-  /// What every hook input holds, for the event [event], and [more].
-  String _input(String event, Map<String, Object?> more) => jsonEncode({
-    'session_id': id,
-    'transcript_path': '/Users/someone/.claude/projects/p/$id.jsonl',
-    'cwd': _workingDirectory,
-    'permission_mode': 'default',
-    'hook_event_name': event,
-    ...more,
-  });
+  AgentDialect get _dialect => _project.runs.dialect;
+
+  HookPlace get _place => (session: id, workingDirectory: _workingDirectory);
 
   /// Runs the command of [hook] from the hooks file with [input].
-  Future<ActivatedRun> _run(ClaudeCodeHook hook, String input) {
-    final command =
-        wiredHooks()[hook]?.command ?? fail('The plugin wires no $hook.');
-    return _project.runs.program.start(
-      ['sh', '-c', command],
-      workingDirectory: _workingDirectory,
-      variables: _project.runs.variables(_project.root, route: _route),
-      input: input,
-    );
-  }
+  Future<ActivatedRun> _run(PluginHook hook, String input) =>
+      _project.runs.program.start(
+        [
+          'sh',
+          '-c',
+          _dialect.commandOf(hook, pluginData: _project.runs.pluginData),
+        ],
+        workingDirectory: _workingDirectory,
+        variables: _project.runs.variables(_project.root, route: _route),
+        input: input,
+      );
 
   /// Runs [hook], one of the two that judge nothing, with [input]: it
   /// ends with 0 and prints nothing at all.
-  Future<void> _runSilently(ClaudeCodeHook hook, String input) async {
+  Future<void> _runSilently(PluginHook hook, String input) async {
     final run = await _run(hook, input);
     if (run.exitCode != 0 || run.out.isNotEmpty || run.err.isNotEmpty) {
       fail(
-        'The hook ${hook.event} ended with ${run.exitCode} and wrote:\n'
+        'The hook ${hook.name} ended with ${run.exitCode} and wrote:\n'
         '${run.out}\n${run.err}',
       );
     }
   }
 
   /// The session starts: the hook at session start runs. [source] is how
-  /// it started, as Claude Code names it: `startup` for a new session.
+  /// it started, as the agent names it: `startup` for a new session.
   Future<void> start({String source = 'startup'}) => _runSilently(
-    ClaudeCodeHook.sessionStart,
-    _input('SessionStart', {'source': source, 'model': 'a-model'}),
+    PluginHook.sessionStart,
+    _dialect.sessionStartInput(_place, source),
   );
 
-  /// The agent writes [content] to the file at [path] with its tool
-  /// `Write`, and the hook after an edit runs. [path] is relative to the
-  /// project root, with forward slashes.
+  /// The agent writes [content] to the file at [path] with its edit tool,
+  /// and the hook after an edit runs. [path] is relative to the project
+  /// root, with forward slashes. Claude Code's agent writes with its tool
+  /// `Write`; Codex's adds the file with a patch, or updates the whole of
+  /// it where it is there.
   Future<void> write(String path, String content) async {
-    final file = pathIn(_project.root, path);
-    final existedBefore = File(file).existsSync();
+    final file = File(pathIn(_project.root, path));
+    final before = file.existsSync() ? file.readAsStringSync() : null;
     writeFile(_project.root, path, content);
-    await _afterTool(
-      'Write',
-      {'file_path': file, 'content': content},
-      {'filePath': file, 'type': existedBefore ? 'update' : 'create'},
+    await _afterEdit(
+      PlayedWrite(
+        path: file.path,
+        relative: path,
+        before: before,
+        content: content,
+      ),
     );
   }
 
   /// The agent replaces [replace], which the file at [path] holds once,
-  /// with [by], with its tool `Edit`, and the hook after an edit runs.
+  /// with [by], with its edit tool, and the hook after an edit runs.
+  /// Claude Code's agent replaces it with its tool `Edit`; Codex's updates
+  /// the lines it stands in with a patch.
   Future<void> edit(
     String path, {
     required String replace,
     required String by,
   }) async {
-    final file = pathIn(_project.root, path);
-    final before = File(file).readAsStringSync();
+    final file = File(pathIn(_project.root, path));
+    final before = file.readAsStringSync();
     if (replace.allMatches(before).length != 1) {
       fail('$path does not hold `$replace` once:\n$before');
     }
-    File(file).writeAsStringSync(before.replaceFirst(replace, by));
-    await _afterTool(
-      'Edit',
-      {
-        'file_path': file,
-        'old_string': replace,
-        'new_string': by,
-        'replace_all': false,
-      },
-      {
-        'filePath': file,
-        'oldString': replace,
-        'newString': by,
-        'replaceAll': false,
-      },
+    file.writeAsStringSync(before.replaceFirst(replace, by));
+    await _afterEdit(
+      PlayedReplacement(
+        path: file.path,
+        relative: path,
+        before: before,
+        replace: replace,
+        by: by,
+      ),
     );
   }
 
-  Future<void> _afterTool(
-    String tool,
-    Map<String, Object?> toolInput,
-    Map<String, Object?> toolResponse,
-  ) => _runSilently(
-    ClaudeCodeHook.afterEdit,
-    _input('PostToolUse', {
-      'tool_name': tool,
-      'tool_input': toolInput,
-      'tool_response': toolResponse,
-      'tool_use_id': 'toolu_01ABC123',
-      'duration_ms': 12,
-    }),
-  );
+  /// Codex's agent applies [patch] with its tool `apply_patch`, and the
+  /// hook after an edit runs.
+  Future<void> patch(CodexPatch patch) async {
+    patch.applyIn(_project.root);
+    await _afterEdit(PlayedPatch(patch));
+  }
 
-  /// The turn ends: the turn-end hook runs, and its answer is read. The
-  /// time it took is printed.
+  /// Codex's agent applies [patch], which fails after its first [applied]
+  /// hunks, as a patch does whose next hunk cannot be written: those are
+  /// applied, and Codex runs no hook after a tool that failed.
+  void patchFailing(CodexPatch patch, {required int applied}) =>
+      patch.applyIn(_project.root, count: applied);
+
+  Future<void> _afterEdit(PlayedEdit edit) =>
+      _runSilently(PluginHook.afterEdit, _dialect.afterEditInput(_place, edit));
+
+  /// The turn ends: the turn-end hook runs, and its answer is read as the
+  /// agent reads it. The time it took is printed.
   ///
   /// With [alreadyContinuing] the hook input says that the agent is going
   /// on because of an earlier block. With [input] the hook is given that
@@ -306,27 +308,23 @@ final class PlayedSession {
     _project.refuseAShippedPreset();
     final watch = Stopwatch()..start();
     final run = await _run(
-      ClaudeCodeHook.turnEnd,
+      PluginHook.turnEnd,
       input ??
-          _input('Stop', {
-            'stop_hook_active': alreadyContinuing,
-            'last_assistant_message': 'I have completed the refactoring.',
-            'background_tasks': <Object?>[],
-            'session_crons': <Object?>[],
-          }),
+          _dialect.turnEndInput(_place, alreadyContinuing: alreadyContinuing),
     );
     watch.stop();
     final answer = TurnEndAnswer.read(
       run,
       took: watch.elapsed,
       root: _project.root,
+      said: _dialect.saidIn,
     );
     _project.runs.addTurnEndTime(watch.elapsed);
     _turnEnds++;
     // The test run shows these lines: the times are what they are for.
     // ignore: avoid_print
     print(
-      'turn end $_turnEnds of the session $id'
+      'turn end $_turnEnds of the session $id of ${_dialect.agent}'
       '${_project.repository == null ? '' : ', in a repository'}, assay '
       '${_route.name}: '
       '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s, $answer',

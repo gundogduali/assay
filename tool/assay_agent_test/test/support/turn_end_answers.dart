@@ -1,5 +1,6 @@
-/// The answer of the turn-end hook of the agent plugin, read as Claude Code
-/// reads it, and the matchers of the answers the tests expect.
+/// The answer of the turn-end hook of the agent plugin, read as the agent
+/// whose session is played reads it, and the matchers of the answers the
+/// tests expect.
 library;
 
 import 'dart:convert';
@@ -18,30 +19,36 @@ enum Agent {
   blocked,
 
   /// It reads the message of the gate as additional context and goes on
-  /// for one round.
+  /// for one round. Claude Code's agent alone is handed news: Codex shows
+  /// it to the person.
   handedNews,
 
   /// It stops, and was handed nothing.
   stops,
 }
 
-/// The answer of the turn-end hook, read as Claude Code reads it.
+/// What the answer of the turn-end hook says, as an agent reads it: what
+/// the agent does, the message of the gate it is given, and what the
+/// person is shown.
+typedef SaidAtTurnEnd = ({Agent agent, String? message, String? toPerson});
+
+/// The answer of the turn-end hook, read as the agent reads it.
 final class TurnEndAnswer {
   /// Reads [run], a run of the turn-end hook that took [took], in the
-  /// project at [root].
+  /// project at [root], whose standard output [said] reads as the agent
+  /// reads it.
   ///
   /// It holds the hook to the protocol on the way. The hook ends with 0.
-  /// Standard output holds nothing, or one JSON object on one line: the
-  /// decision that blocks with its reason, the additional context of the
-  /// event, a message for the person, or one of the first two with such a
-  /// message. A message for the agent is within the budget of the gate
-  /// and ends with the path of a full report that exists. A message for
-  /// the person is within its own budget. Standard error holds nothing,
-  /// or the notice of a gate that could not run.
+  /// Standard output is what the agent reads as an answer. A message for
+  /// the agent is within the budget of the gate and ends with the path of
+  /// a full report that exists. A message for the person is within its own
+  /// budget. Standard error holds nothing, or the notice of a gate that
+  /// could not run.
   factory TurnEndAnswer.read(
     ActivatedRun run, {
     required Duration took,
     required String root,
+    required SaidAtTurnEnd Function(String out) said,
   }) {
     if (run.exitCode != 0) {
       fail(
@@ -49,7 +56,7 @@ final class TurnEndAnswer {
         '${run.err}',
       );
     }
-    final (:agent, :message, :toPerson) = _saidIn(run.out);
+    final (:agent, :message, :toPerson) = said(run.out);
     final fullReport = message == null ? null : _fullReportOf(message, root);
     if (toPerson != null && toPerson.length > personNoticeBudget) {
       fail(
@@ -105,61 +112,6 @@ final class TurnEndAnswer {
   String get fullReport =>
       _fullReport ?? fail('The agent was given no message: $this.');
 
-  /// What [out], the standard output of the turn-end hook, says: what the
-  /// agent does, the message of the gate it is given, and what the person
-  /// is shown. Nothing on standard output lets the agent stop.
-  static ({Agent agent, String? message, String? toPerson}) _saidIn(
-    String out,
-  ) {
-    if (out.isEmpty) return (agent: Agent.stops, message: null, toPerson: null);
-    final decision = {..._objectIn(out)};
-    final toPerson = switch (decision.remove('systemMessage')) {
-      final String text => text,
-      null => null,
-      _ => _unknown(out),
-    };
-    return switch (decision) {
-      {'decision': 'block', 'reason': final String reason}
-          when decision.length == 2 =>
-        (agent: Agent.blocked, message: reason, toPerson: toPerson),
-      {
-        'hookSpecificOutput':
-            {
-              'hookEventName': 'Stop',
-              'additionalContext': final String context,
-            } &&
-            final Map<String, Object?> specific,
-      }
-          when decision.length == 1 && specific.length == 2 =>
-        (agent: Agent.handedNews, message: context, toPerson: toPerson),
-      final rest when rest.isEmpty && toPerson != null => (
-        agent: Agent.stops,
-        message: null,
-        toPerson: toPerson,
-      ),
-      _ => _unknown(out),
-    };
-  }
-
-  /// The one JSON object that [out] holds on one line, the standard output
-  /// of the turn-end hook where it is not empty.
-  static Map<String, Object?> _objectIn(String out) {
-    if (!out.endsWith('\n') || LineSplitter.split(out).length != 1) {
-      _unknown(out);
-    }
-    final Object? answer;
-    try {
-      answer = jsonDecode(out);
-    } on FormatException {
-      _unknown(out);
-    }
-    if (answer is! Map<String, Object?> || answer.isEmpty) _unknown(out);
-    return answer;
-  }
-
-  /// Fails the test, because [out] is not what the turn-end hook may print.
-  static Never _unknown(String out) => fail('The turn-end hook printed:\n$out');
-
   /// The full report that [message], a message of the gate for the agent,
   /// names in its last line, as the file in the project at [root] holds
   /// it. The message is within the budget of the gate.
@@ -191,6 +143,61 @@ final class TurnEndAnswer {
     Agent.stops => 'the agent stops, the person is shown a notice',
   };
 }
+
+/// What [out], the standard output of the turn-end hook, says, read as
+/// Claude Code reads it: nothing, which lets the agent stop, or one JSON
+/// object on one line: the decision that blocks with its reason, the
+/// additional context of the event, a message for the person, or one of
+/// the first two with such a message.
+SaidAtTurnEnd saidToClaudeCode(String out) {
+  if (out.isEmpty) return (agent: Agent.stops, message: null, toPerson: null);
+  final decision = {..._objectIn(out)};
+  final toPerson = switch (decision.remove('systemMessage')) {
+    final String text => text,
+    null => null,
+    _ => _unknown(out),
+  };
+  return switch (decision) {
+    {'decision': 'block', 'reason': final String reason}
+        when decision.length == 2 =>
+      (agent: Agent.blocked, message: reason, toPerson: toPerson),
+    {
+      'hookSpecificOutput':
+          {
+            'hookEventName': 'Stop',
+            'additionalContext': final String context,
+          } &&
+          final Map<String, Object?> specific,
+    }
+        when decision.length == 1 && specific.length == 2 =>
+      (agent: Agent.handedNews, message: context, toPerson: toPerson),
+    final rest when rest.isEmpty && toPerson != null => (
+      agent: Agent.stops,
+      message: null,
+      toPerson: toPerson,
+    ),
+    _ => _unknown(out),
+  };
+}
+
+/// The one JSON object that [out] holds on one line, the standard output
+/// of the turn-end hook where it is not empty.
+Map<String, Object?> _objectIn(String out) {
+  if (!out.endsWith('\n') || LineSplitter.split(out).length != 1) {
+    _unknown(out);
+  }
+  final Object? answer;
+  try {
+    answer = jsonDecode(out);
+  } on FormatException {
+    _unknown(out);
+  }
+  if (answer is! Map<String, Object?> || answer.isEmpty) _unknown(out);
+  return answer;
+}
+
+/// Fails the test, because [out] is not what the turn-end hook may print.
+Never _unknown(String out) => fail('The turn-end hook printed:\n$out');
 
 Matcher _answers(Agent agent, Object? message, Object? toPerson) =>
     isA<TurnEndAnswer>()

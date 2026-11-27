@@ -4,11 +4,12 @@
 /// activated once into a throwaway pub cache, and one state directory for
 /// every analysis server that a gate of those tests starts.
 ///
-/// The hooks are the commands that the plugin's hooks file for Claude Code
-/// holds, run by `sh` as Claude Code runs them, with the variables Claude
-/// Code gives a hook of a plugin: `CLAUDE_PLUGIN_ROOT`,
-/// `CLAUDE_PLUGIN_DATA` and `CLAUDE_PROJECT_DIR`, and the setting
-/// `assay_command` where a test sets it.
+/// The hooks are the commands that the plugin's hooks file for the agent
+/// of the file holds, run by `sh` as the agent runs them, with the
+/// variables the agent gives a hook of a plugin, and the agent's setting
+/// of the command of assay where a test sets it: Claude Code's unless the
+/// file plays the sessions of another agent. `agent_dialect.dart` says how
+/// each agent does it.
 library;
 
 import 'dart:convert';
@@ -17,6 +18,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 import 'activated_assay.dart';
+import 'agent_dialect.dart';
 import 'files.dart';
 import 'played_session.dart';
 
@@ -51,14 +53,16 @@ enum AssayRoute {
   /// names, which is not on PATH.
   inThePubCache,
 
-  /// By the setting `assay_command` of the plugin, as `dart pub global run
-  /// assay_cli:assay`, with neither PATH nor the pub cache looked in.
+  /// By the agent's setting of the command of assay, as `dart pub global
+  /// run assay_cli:assay`, with neither PATH nor the pub cache looked in:
+  /// the setting `assay_command` of the plugin under Claude Code, the
+  /// environment variable `ASSAY_COMMAND` under Codex.
   bySetting,
 }
 
-/// The command line that the setting `assay_command` holds in a session
-/// whose route is [AssayRoute.bySetting]: the activated program, started
-/// through the Dart tool.
+/// The command line that the agent's setting of the command of assay holds
+/// in a session whose route is [AssayRoute.bySetting]: the activated
+/// program, started through the Dart tool.
 const assayCommandSetting = 'dart pub global run assay_cli:assay';
 
 /// The root of the agent plugin of this checkout.
@@ -88,11 +92,12 @@ Map<ClaudeCodeHook, ({String command, String? matcher})> wiredHooks() {
 /// The agent plugin, the program and the analysis servers of the tests of
 /// one file.
 final class PluginRuns {
-  /// Creates the runs of the tests declared after it. It is created where
-  /// the tests of a file are declared, in `main`: before the first of
-  /// those tests it activates the program and has the launcher build the
-  /// plugin's program, and it deletes what it made when they are over.
-  PluginRuns() {
+  /// Creates the runs of the tests declared after it, which play sessions
+  /// of the agent [dialect] tells of. It is created where the tests of a
+  /// file are declared, in `main`: before the first of those tests it
+  /// activates the program and has the launcher build the plugin's
+  /// program, and it deletes what it made when they are over.
+  PluginRuns({this.dialect = const ClaudeCodeDialect()}) {
     setUpAll(() async {
       _program = await activateAssay();
       _analyzerState = temporaryDirectoryOfTheFile('assay_agent_state_');
@@ -101,6 +106,9 @@ final class PluginRuns {
     });
     tearDownAll(_printTimes);
   }
+
+  /// The agent whose sessions the tests play.
+  final AgentDialect dialect;
 
   ActivatedAssay? _program;
 
@@ -120,8 +128,8 @@ final class PluginRuns {
       _analyzerState ??
       fail('The state directory is made before the first test.');
 
-  /// The data directory of the plugin, `CLAUDE_PLUGIN_DATA`, which every
-  /// session of the tests shares, as the sessions of one person do.
+  /// The data directory of the plugin, which every session of the tests
+  /// shares, as the sessions of one person do.
   String get pluginData =>
       _data ?? fail('The data directory is made before the first test.');
 
@@ -144,12 +152,12 @@ final class PluginRuns {
 
   /// The variables of a hook, or of a run of assay, in the project at
   /// [root], with assay reached by [route]: those of the tests without any
-  /// that names a repository or a configuration of git, or a setting of a
-  /// plugin, and with the variables that Claude Code gives a hook of a
-  /// plugin.
+  /// that names a repository or a configuration of git, or that a hook of
+  /// the plugin reads under an agent, and with the variables that the
+  /// agent gives a hook of a plugin.
   Map<String, String> variables(String root, {required AssayRoute route}) => {
     for (final MapEntry(:key, :value) in Platform.environment.entries)
-      if (!key.toUpperCase().startsWith('GIT_') && !key.startsWith('CLAUDE_'))
+      if (!key.toUpperCase().startsWith('GIT_') && !isAgentVariable(key))
         key: value,
     ...program.environment(onPath: route == AssayRoute.onPath),
     // Neither the configuration of git of the person who runs the tests
@@ -161,15 +169,13 @@ final class PluginRuns {
     // directory. The program runs with a throwaway pub cache, so the state
     // is a throwaway one as well.
     'ANALYZER_STATE_LOCATION_OVERRIDE': analyzerState,
-    'CLAUDE_PLUGIN_ROOT': pluginRoot(),
-    'CLAUDE_PLUGIN_DATA': pluginData,
-    'CLAUDE_PROJECT_DIR': root,
-    if (route == AssayRoute.bySetting)
-      'CLAUDE_PLUGIN_OPTION_ASSAY_COMMAND': assayCommandSetting,
+    ...dialect.variablesOf(root: root, pluginData: pluginData, route: route),
   };
 
   /// Has the launcher build the plugin's program into [pluginData], once
-  /// for the file: `run.sh --version` builds it and prints its version.
+  /// for the file: `run.sh --version` builds it and prints its version. It
+  /// takes the data directory by Claude Code's name, which Codex sets as
+  /// well.
   Future<void> _build() async {
     final built = await program.start(
       ['sh', pathIn(pluginRoot(), 'scripts/run.sh'), '--version'],
@@ -201,7 +207,7 @@ final class PluginRuns {
     // The test run shows this line: the times are what it is for.
     // ignore: avoid_print
     print(
-      'turn-end hooks of the agent plugin on Dart '
+      'turn-end hooks of the agent plugin under ${dialect.agent} on Dart '
       '${Platform.version.split(' ').first}: ${sorted.length} calls, from '
       '${seconds(sorted.first)} to ${seconds(sorted.last)}, half of them '
       'within ${seconds(sorted[sorted.length ~/ 2])}. The longest is the '
