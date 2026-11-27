@@ -16,7 +16,8 @@ import 'package:assay_agent/src/session/session_store.dart';
 /// first touch of a file is recorded with its path, the time, and what it
 /// was before: that it did not exist; for a Dart file that existed, the
 /// text it held before an edit or a patch, which is recovered from the
-/// file and the texts the edit or each part of the patch replaced; and for
+/// file and the texts the edit or each part of the patch replaced, and
+/// which a file the patch moved held at its old path; and for
 /// a file that is no Dart source, that what it held is not kept. Where the
 /// earlier text cannot be recovered, as of a file that was overwritten or
 /// removed, the record says before-state unknown. A later touch of the

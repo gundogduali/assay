@@ -83,8 +83,10 @@ final class CodexAdapter implements AgentAdapter {
   /// A file the patch adds is a new file. A file it updates was patched,
   /// and a file it updates several times was patched once by all of their
   /// chunks in their order, as the hook runs once the whole patch applied.
-  /// A file it moves is removed at its old path and is a new file at the
-  /// new one. A file it deletes is removed. A patch that names its own
+  /// A file it moves is removed at its old path, and at the new one it is
+  /// the file patched by the chunks of its update: undoing them gives what
+  /// it held at the old path, so that a file that only moved holds nothing
+  /// new. A file it deletes is removed. A patch that names its own
   /// environment touches no file of the project: the hook cannot tell
   /// which directory that environment holds.
   ///
@@ -124,28 +126,29 @@ final class CodexAdapter implements AgentAdapter {
           yield (path, const FileRemoved());
         case UpdateFileHunk(:final path, movedTo: final movedTo?):
           yield (path, const FileRemoved());
-          yield (movedTo, const FileWritten(existedBefore: false));
+          yield (movedTo, PatchApplied(_replacing([hunk])));
         case UpdateFileHunk(:final path):
           // A later update of a file already patched is in the first.
           if (patched.add(path)) {
-            yield (path, PatchApplied(_replacementsOf(patch, path)));
+            yield (path, PatchApplied(_replacing(_inPlace(patch, path))));
           }
       }
     }
   }
 
-  /// The replacements of every update of [patch] that patches the file at
-  /// [path] where it stands, in their order; a chunk that only names lines
-  /// that stay replaces nothing.
-  static List<TextReplaced> _replacementsOf(Patch patch, String path) => [
-    for (final hunk in patch.hunks)
-      if (hunk case UpdateFileHunk(
-        movedTo: null,
-        path: final patched,
-        :final chunks,
-      ) when patched == path)
-        for (final chunk in chunks)
-          if (chunk.before != chunk.after) chunk,
+  /// The updates of [patch] that patch the file at [path] where it stands,
+  /// in their order.
+  static Iterable<UpdateFileHunk> _inPlace(Patch patch, String path) => patch
+      .hunks
+      .whereType<UpdateFileHunk>()
+      .where((update) => update.movedTo == null && update.path == path);
+
+  /// The replacements of [updates], in their order; a chunk that only
+  /// names lines that stay replaces nothing.
+  static List<TextReplaced> _replacing(Iterable<UpdateFileHunk> updates) => [
+    for (final update in updates)
+      for (final chunk in update.chunks)
+        if (chunk.before != chunk.after) chunk,
   ];
 
   /// The environment variable `ASSAY_COMMAND`, which the person sets where

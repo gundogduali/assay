@@ -37,6 +37,9 @@ const _suppressed =
 /// [_suppressed] with a function after it.
 const _updated = '$_suppressed\nint sum(int a, int b) => a + b;\n';
 
+/// [_suppressed] with another function after it.
+const _moving = "$_suppressed\nString welcome() => 'hello';\n";
+
 /// What the session ledger of the session [session] in [project] says of
 /// each file: what it was before the session first touched it, as the
 /// list of changes that the turn end hands the gate gives it.
@@ -52,6 +55,7 @@ void main() {
     _blockFixAndNews(runs);
     _newSuppression(runs);
     _oneLedgerPatch(runs);
+    _movedWithANewSuppression(runs);
     _addedOverAFile(runs);
     _failedPatch(runs);
   }, testOn: posixShell);
@@ -162,16 +166,17 @@ void _newSuppression(PluginRuns runs) {
 void _oneLedgerPatch(PluginRuns runs) {
   test('in no repository, with assay found by the environment variable '
       'ASSAY_COMMAND, one patch adds a file, updates another in two chunks, '
-      'one of them by the lines of an older suppression, moves a third and '
-      'deletes a fourth: the session ledger holds what each was before it, '
-      'and the turn end judges the change from the ledger, blocking the '
-      'agent for the violation the update added and not for the older '
-      'suppression; a patch that fixes it lets the agent stop without a '
-      'word', () async {
+      'one of them by the lines of an older suppression, moves and edits a '
+      'third, which holds an older suppression too, and deletes a fourth: '
+      'the session ledger holds what each was before it, the moved file what '
+      'it held at its old path, and the turn end judges the change from the '
+      'ledger, blocking the agent for the violation the update added and not '
+      'for either older suppression; a patch that fixes it lets the agent '
+      'stop without a word', () async {
     final project = await runs.setUpProject('hooked_project', (root) {
       writeHookedProject(root);
       writeFile(root, 'lib/updated.dart', _updated);
-      writeFile(root, 'lib/moved.dart', "String welcome() => 'hello';\n");
+      writeFile(root, 'lib/moved.dart', _moving);
       writeFile(root, 'lib/deleted.dart', "String farewell() => 'bye';\n");
     });
     final id = _session(3);
@@ -195,10 +200,7 @@ void _oneLedgerPatch(PluginRuns runs) {
           ),
         ]),
         UpdatedFile('lib/moved.dart', [
-          PatchChunk(
-            "String welcome() => 'hello';\n",
-            "String greeting() => 'hello';\n",
-          ),
+          PatchChunk.replacing(_moving, replace: 'welcome', by: 'greeting'),
         ], movedTo: 'lib/renamed.dart'),
         const DeletedFile('lib/deleted.dart'),
       ]),
@@ -228,7 +230,7 @@ void _oneLedgerPatch(PluginRuns runs) {
         },
         {
           'path': 'lib/renamed.dart',
-          'before': {'absent': true},
+          'before': {'text': _moving},
         },
         {
           'path': 'lib/updated.dart',
@@ -265,6 +267,72 @@ void _oneLedgerPatch(PluginRuns runs) {
       containsPair('command', assayCommandSetting.split(' ')),
     );
     expect(released, letsTheAgentStopWithoutAWord);
+  });
+}
+
+void _movedWithANewSuppression(PluginRuns runs) {
+  test('in no repository, a patch that moves a file with an older '
+      'suppression and adds a suppression to it blocks the turn end for the '
+      'one it added alone; the next turn end in the same state lets the '
+      'agent stop and shows the person that the gate still fails', () async {
+    final project = await runs.setUpProject('hooked_project', (root) {
+      writeHookedProject(root);
+      writeFile(root, 'lib/standing.dart', _suppressed);
+    });
+    final id = _session(6);
+    final session = project.session(id);
+    const counts = '0 blocking, 0 advisory, 1 new suppression, 1 changed file';
+
+    await session.start();
+    await session.patch(
+      CodexPatch([
+        UpdatedFile('lib/standing.dart', [
+          PatchChunk.replacing(
+            _suppressed,
+            replace: 'text!.length;\n',
+            by:
+                'text!.length;\n'
+                '\n'
+                '// The caller has checked this text too.\n'
+                '${assertionSuppression}int sizeOf(String? text) => '
+                'text!.length;\n',
+          ),
+        ], movedTo: 'lib/moved_here.dart'),
+      ]),
+    );
+    final ledger = _ledgerOf(project, id);
+    final blocked = await session.turnEnd();
+    final sameState = await session.turnEnd(alreadyContinuing: true);
+
+    expect(ledger, {
+      'changed': [
+        {
+          'path': 'lib/moved_here.dart',
+          'before': {'text': _suppressed},
+        },
+        {
+          'path': 'lib/standing.dart',
+          'before': {'unknown': true},
+        },
+      ],
+    });
+    expect(
+      blocked,
+      blocksWith(
+        allOf(
+          startsWith(gateHead('PASS - blocked: new suppressions (1)', counts)),
+          contains(
+            'New suppressions (1) - $suppressionsBlock\n'
+            'lib/moved_here.dart\n'
+            '  6 ignore: assay/avoid_non_null_assertion - justified\n',
+          ),
+        ),
+      ),
+    );
+    expect(
+      sameState,
+      letsTheAgentStopAndShowsThePerson(stillFailing(counts, session: id)),
+    );
   });
 }
 

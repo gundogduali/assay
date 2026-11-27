@@ -81,8 +81,9 @@ void main() {
   group("what Codex's hook input after `apply_patch` says of the touches, "
       'as of $codexTag', () {
     test('one for each file of the patch, in its order: a new file for an '
-        'addition, the replacements of an update, a removal and a new file '
-        'for a move, and a removal for a deletion', () {
+        'addition, the replacements of an update, a removal at the old path '
+        'and the replacements of the update at the new one for a move, and a '
+        'removal for a deletion', () {
       final touches = _adapter.readFileTouches(
         codexPatchInput(
           _patch([
@@ -114,8 +115,36 @@ void main() {
             ]),
           ),
           _touch('lib/old_name.dart', const FileRemoved()),
-          _touch('lib/new_name.dart', const FileWritten(existedBefore: false)),
+          _touch(
+            'lib/new_name.dart',
+            PatchApplied(const [
+              TextReplaced(before: 'int m = 1;\n', after: 'int m = 2;\n'),
+            ]),
+          ),
           _touch('/work/project/lib/gone.dart', const FileRemoved()),
+        ]),
+      );
+    });
+
+    test('for a move whose chunks only name lines that stay, a removal at '
+        'the old path and a patch that replaced nothing at the new one: the '
+        'file only moved', () {
+      final touches = _adapter.readFileTouches(
+        codexPatchInput(
+          _patch([
+            '*** Update File: lib/old_name.dart',
+            '*** Move to: lib/new_name.dart',
+            '@@',
+            ' int m = 1;',
+          ]),
+        ),
+      );
+
+      expect(
+        _described(touches),
+        _described([
+          _touch('lib/old_name.dart', const FileRemoved()),
+          _touch('lib/new_name.dart', PatchApplied(const [])),
         ]),
       );
     });
@@ -296,8 +325,9 @@ void main() {
     };
 
     test('what each file of one patch was before it: a new file, the text '
-        'of a file updated in two chunks, a file moved away and the new file '
-        'it became, and a file deleted', () async {
+        'of a file updated in two chunks, a file moved away and, at the path '
+        'it was moved to, the text it held at the old one, and a file '
+        'deleted', () async {
       final root = temporaryDirectory();
       final hooks = await startedHooks(root);
       // The project as the patch left it.
@@ -338,12 +368,71 @@ void main() {
         isA<BeforeText>().having((it) => it.text, 'text', _kept),
       );
       expect(ledger['lib/old_name.dart'], isA<UnknownBeforeState>());
-      expect(ledger['lib/new_name.dart'], isA<NoBeforeState>());
+      expect(
+        ledger['lib/new_name.dart'],
+        isA<BeforeText>().having((it) => it.text, 'text', 'int m = 1;\n'),
+      );
       expect(ledger['lib/gone.dart'], isA<UnknownBeforeState>());
       expect(
         HookLog(root).failuresOf(HookLog.afterEdit, since: DateTime.utc(2000)),
         0,
       );
+    });
+
+    test('for a file moved with an older suppression, the text with the '
+        'suppression, so that it is not new where it now stands; for a file '
+        'that only moved, its text as it stands', () async {
+      final root = temporaryDirectory();
+      final hooks = await startedHooks(root);
+      writeFile(root, 'lib/renamed.dart', _keptPatched);
+      writeFile(root, 'lib/same.dart', 'int s = 1;\n');
+
+      await hooks.afterEdit(
+        codexPatchInput(
+          _patch([
+            _keptPatch.first,
+            '*** Move to: lib/renamed.dart',
+            ..._keptPatch.skip(1),
+            '*** Update File: lib/kept_name.dart',
+            '*** Move to: lib/same.dart',
+            '@@',
+            ' int s = 1;',
+          ]),
+        ),
+      );
+
+      final ledger = ledgerOf(root);
+      expect(
+        ledger['lib/renamed.dart'],
+        isA<BeforeText>().having((it) => it.text, 'text', _kept),
+      );
+      expect(
+        ledger['lib/same.dart'],
+        isA<BeforeText>().having((it) => it.text, 'text', 'int s = 1;\n'),
+      );
+      expect(ledger['lib/kept.dart'], isA<UnknownBeforeState>());
+      expect(ledger['lib/kept_name.dart'], isA<UnknownBeforeState>());
+    });
+
+    test('for a file moved whose patched lines do not stand once where it '
+        'now stands, a before-state that is not known', () async {
+      final root = temporaryDirectory();
+      final hooks = await startedHooks(root);
+      writeFile(root, 'lib/renamed.dart', 'int m = 2;\nint m = 2;\n');
+
+      await hooks.afterEdit(
+        codexPatchInput(
+          _patch([
+            '*** Update File: lib/moved.dart',
+            '*** Move to: lib/renamed.dart',
+            '@@',
+            '-int m = 1;',
+            '+int m = 2;',
+          ]),
+        ),
+      );
+
+      expect(ledgerOf(root)['lib/renamed.dart'], isA<UnknownBeforeState>());
     });
 
     test('nothing for a text that is no patch, and logs it as a failure of '

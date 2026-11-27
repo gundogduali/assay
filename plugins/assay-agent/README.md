@@ -206,13 +206,22 @@ the same message. What differs:
   the gate removes entries from it, and the plugin's data directory,
   whatever the sandbox of the session allows.
 - **In a project with no git repository** the ledger holds the files of
-  each patch that applied. Codex runs no hook after a patch that failed,
-  also one that failed after it had changed some files: those are judged
-  only once a later patch names them. A file a patch adds where the person
-  had one is taken for a new file, since Codex does not say that it wrote
-  over one: its older suppressions count as new and block the turn end as
-  new ones do, as those of a file that Claude Code's `Write` writes over
-  do.
+  each patch that applied. A file a patch moves holds at its new path what
+  it held at the old one, so its older suppressions are not new there.
+  Codex runs no hook after a patch that failed, also one that failed after
+  it had changed some files: those are judged only once a later patch
+  names them. A file a patch adds where the person had one is taken for a
+  new file, since Codex does not say that it wrote over one: its older
+  suppressions count as new and block the turn end as new ones do, as
+  those of a file that Claude Code's `Write` writes over do.
+- **A move in a git repository.** There the gate takes the change from
+  git, which sees a move only where it tracks the new path: a file a patch
+  moves is a file removed and a new file git does not track yet, so its
+  older suppressions and coverage-ignore comments count as new and block
+  the turn end once, and the same state then lets the agent go, as after
+  any block. Where the new path is tracked first, with `git add` or
+  `git add -N`, git sees the move and the file holds nothing new. A file
+  moved with `mv` in a shell is the same under Claude Code.
 - **Plugin hooks in the command-line program.** Codex's documentation names
   lifecycle hooks of plugins for its desktop app; that the command-line
   program runs them is known from its source.

@@ -67,10 +67,11 @@ final class FileWritten extends FileChange {
 }
 
 /// The agent applied a patch to a file that existed: it replaced texts in
-/// several places of it at once. With the texts the content before the
-/// patch can be recovered from the file as it is afterwards, by undoing the
-/// replacements from the last to the first, where the text each put in
-/// stands in one place.
+/// several places of it at once, and may have moved it to the path it is
+/// touched at. With the texts the content before the patch, which a moved
+/// file held at its old path, can be recovered from the file as it is
+/// afterwards, by undoing the replacements from the last to the first,
+/// where the text each put in stands in one place.
 final class PatchApplied extends FileChange {
   /// Creates the patch that made [replacements], in the order in which
   /// they stand in the file.

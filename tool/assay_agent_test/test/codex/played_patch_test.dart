@@ -114,10 +114,15 @@ void main() {
           file: 'lib/moved.dart',
           change: FileRemoved(),
         ),
-        const FileTouch(
+        FileTouch(
           session: codexSession,
           file: 'lib/renamed.dart',
-          change: FileWritten(existedBefore: false),
+          change: PatchApplied(const [
+            TextReplaced(
+              before: 'int one() => 1;\n',
+              after: 'int first() => 1;\n',
+            ),
+          ]),
         ),
         const FileTouch(
           session: codexSession,
@@ -130,7 +135,8 @@ void main() {
 
   test('a played patch applied to a project and told to the hook after an '
       'edit as Codex tells it leaves in the session ledger what each file was '
-      'before it: the text of the updated file as it was', () async {
+      'before it: the text of the updated file as it was, and the text of the '
+      'moved file as it was at its old path', () async {
     final root = temporaryDirectory();
     writeFile(root, 'lib/updated.dart', _updated);
     writeFile(root, 'lib/moved.dart', 'int one() => 1;\n');
@@ -178,7 +184,7 @@ void main() {
           },
           {
             'path': 'lib/renamed.dart',
-            'before': {'absent': true},
+            'before': {'text': 'int one() => 1;\n'},
           },
           {
             'path': 'lib/updated.dart',
