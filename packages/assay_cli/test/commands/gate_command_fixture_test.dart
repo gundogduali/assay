@@ -22,6 +22,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/fixtures.dart';
 import '../support/gate_runs.dart';
 import '../support/listed_change.dart';
@@ -545,15 +546,19 @@ void main() {
       expect(_entriesOf(root), ['avoid_non_null_assertion lib/untouched.dart']);
       expect(passing.exitCode, 0);
       expect(
-        passing.out,
-        contains('''
-Baseline  [1 entry]
-  removed in this run: none
-  growth records:
-    1  2026-11-22T10:00:00Z  2 added
-
-ok PASS  0 blocking * 0 advisory * 0 of 4 files * 1 in the baseline
-'''),
+        boxesIn(passing.out).firstWhere((box) => box.title == 'Baseline').right,
+        '1 entry',
+      );
+      expect(rowsOfBox(passing.out, 'Baseline'), [
+        'Removed in this run  none',
+        '',
+        'Growth record  Time                  Added',
+        '-' * 42,
+        '            1  2026-11-22T10:00:00Z      2',
+      ]);
+      expect(
+        rowsOfBox(passing.out, 'ok PASS').first,
+        '0 blocking * 0 advisory * 0 of 4 files * 1 in the baseline',
       );
     });
 
