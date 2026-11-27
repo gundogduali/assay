@@ -1,3 +1,12 @@
+# Every limit of a test here is three times what it would be: that of a
+# test without a tag, 30 seconds by default, and those of the tags below. A
+# test file that resolves source starts the analyzer anew in its isolate,
+# and the first of its tests that resolves pays for that: about a second on
+# a machine that is idle, some five times as long under a load of fifty, and
+# once, beside the other work of a leg, longer than 30 seconds. A test that
+# hangs still fails, later.
+timeout: 3x
+
 # The tests tagged `slow` run the real standard analysis command, and the
 # analysis server compiles the plugin on first use. The quick run leaves them
 # out:
