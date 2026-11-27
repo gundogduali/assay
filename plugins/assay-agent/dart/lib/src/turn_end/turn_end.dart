@@ -295,7 +295,7 @@ final class TurnEnd {
       toAgent: _handsTheMessage(kind) ? message.text : null,
       toPerson: [
         ?_firstNotice(kind, hold, message, result.reportPath),
-        if (late) firstSeenLateNotice(observation),
+        if (late) _firstSeenLate(session),
         if (failures > told.afterEditFailures)
           afterEditFailuresNotice(failures),
         ?notWritten,
@@ -310,6 +310,18 @@ final class TurnEnd {
       ),
     );
   }
+
+  /// The notice that [session] was first seen late, with the failures of
+  /// the hook after an edit in it before that: such a failure is what can
+  /// have left it unseen, as one where no mark could be taken.
+  String _firstSeenLate(ObservedSession session) => firstSeenLateNotice(
+    session.observation,
+    afterEditFailures: HookLog(projectRoot).failuresOf(
+      HookLog.afterEdit,
+      before: session.observation.firstObserved,
+      session: session.id,
+    ),
+  );
 
   /// Whether the message of the gate is handed to the agent in an answer
   /// of [kind]: to a block, and to a pass with something new where the

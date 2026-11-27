@@ -165,7 +165,8 @@ What the plugin keeps of a session is in the project, under
 - `marks/`: the mark taken at the start of each session;
 - `reports/`: the full report of the last gate of each session, which the
   message names;
-- `hooks.log`: the failures of the hooks.
+- `hooks.log`: the failures of the hooks, each with its session where the
+  hook knew it.
 
 Housekeeping removes what a session left once nothing was written for it in
 14 days. `.dart_tool/` is ignored by git in a Dart project already.
@@ -265,7 +266,9 @@ Windows.
 ## Troubleshooting
 
 - **Nothing is judged.** Look in `.dart_tool/assay_agent/hooks.log` of the
-  project: a hook that failed writes why there. A failure of a launcher, as
+  project: a hook that failed writes why there. Where the hook after an edit
+  failed before the session was first seen, the turn end says so in its
+  notice that the session was first seen late. A failure of a launcher, as
   a build that failed, is told to the person once in a session; a build
   that failed is tried again after ten minutes, and its output is in
   `build.log` of the plugin's data directory.

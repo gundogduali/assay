@@ -218,6 +218,37 @@ void main() {
       expect(second.toPerson, isEmpty);
     });
 
+    test('tells the person, of a session it sees first, how often the hook '
+        'after an edit failed in that session before, which left the '
+        'session unseen, and of no failure of another session or of one '
+        'whose session is not known', () async {
+      final root = temporaryDirectory();
+      final earlier = _started.subtract(const Duration(minutes: 1));
+      HookLog(root, now: () => earlier)
+        ..add(HookLog.afterEdit, 'no mark', session: _session)
+        ..add(HookLog.afterEdit, 'no mark, again', session: _session)
+        ..add(HookLog.afterEdit, 'no mark', session: 'session-2')
+        ..add(HookLog.afterEdit, 'The hook input is not JSON');
+      final turnEnd = _turnEnd(root, FakeGate.finding(_passesWithNews));
+
+      final first = await _answered(turnEnd);
+      final second = await _answered(turnEnd);
+
+      expect(first.toPerson, [
+        allOf(
+          startsWith(
+            'assay gate: this session was first seen at 2026-11-24 09:00:00 '
+            'UTC, by the turn-end hook, so commits made earlier in this '
+            'session were not judged.\n'
+            'Before that, the hook after an edit failed 2 times in this '
+            'session; `.dart_tool/assay_agent/hooks.log` says why.\n'
+            'To avoid this, ',
+          ),
+        ),
+      ]);
+      expect(second.toPerson, isEmpty);
+    });
+
     test('hands the list of changes from the session ledger where the mark '
         'was taken in no repository', () async {
       final root = temporaryDirectory();

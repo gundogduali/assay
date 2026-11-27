@@ -142,13 +142,19 @@ String newsNotice(GateMessage message, String reportPath) {
 ///
 /// Its first line says when the session was first seen, by which hook
 /// where the per-session store says so, and that commits made earlier in
-/// the session were not judged. Its second line says how to avoid it with
-/// what a user of the agent plugin can do, which wires its hooks itself:
-/// have the plugin enabled and assay installed before a session starts,
-/// keep the state of the plugin, and read why a hook at session start
-/// failed in the log of the hooks. The gate judges all the same, against
-/// the session base it has.
-String firstSeenLateNotice(SessionObservation observation) {
+/// the session were not judged. Where the hook after an edit failed
+/// [afterEditFailures] times in the session before that, a line says so
+/// and where the log says why: a failure there is what left the session
+/// unseen. Its last line says how to avoid it with what a user of the
+/// agent plugin can do, which wires its hooks itself: have the plugin
+/// enabled and assay installed before a session starts, keep the state of
+/// the plugin, and read why a hook at session start failed in the log of
+/// the hooks. The gate judges all the same, against the session base it
+/// has.
+String firstSeenLateNotice(
+  SessionObservation observation, {
+  int afterEditFailures = 0,
+}) {
   // The date and the time of day to the second, as a person reads them:
   // what stands before and after the `T`, without the parts of a second.
   final [day, time] = observation.firstObserved.toUtc().toIso8601String().split(
@@ -170,17 +176,24 @@ String firstSeenLateNotice(SessionObservation observation) {
       : 'To avoid this, enable the agent plugin and install assay before a '
             'session starts, and $keepTheStore; a hook at session start that '
             'failed says why in `${HookLog.path}`.';
+  final failed = afterEditFailures == 0
+      ? ''
+      : 'Before that, the hook after an edit failed '
+            '${_times(afterEditFailures)} in this session; `${HookLog.path}` '
+            'says why.\n';
   return 'assay gate: this session was first seen at $moment$by, so commits '
-      'made earlier in this session were not judged.\n$avoid';
+      'made earlier in this session were not judged.\n$failed$avoid';
 }
+
+/// [count] as a number of times: `1 time`, `2 times`.
+String _times(int count) => '$count ${count == 1 ? 'time' : 'times'}';
 
 /// The notice that the hook after an edit failed [failures] times since
 /// the session was first seen, in one line that names its log. The hook
 /// itself never says so: it prints nothing and lets the agent go on.
 String afterEditFailuresNotice(int failures) =>
-    'assay gate: the hook after an edit failed $failures '
-    "${failures == 1 ? 'time' : 'times'} since this session was first "
-    'seen; see `${HookLog.path}`.';
+    'assay gate: the hook after an edit failed ${_times(failures)} since '
+    'this session was first seen; see `${HookLog.path}`.';
 
 /// The notice of a gate that could not run at turn end because the
 /// program assay could not be started, for [reason]: a notice that could

@@ -86,6 +86,14 @@ final class HookedProject {
   /// the agent, which no hook sees.
   void write(String path, String content) => writeFile(root, path, content);
 
+  /// The failures that the hooks that answer nothing logged in the
+  /// project, the lines of the plugin's log of the hooks: none where there
+  /// is no log.
+  String hookFailures() {
+    final log = File(pathIn(root, '.dart_tool/assay_agent/hooks.log'));
+    return log.existsSync() ? log.readAsStringSync() : '';
+  }
+
   /// Commits what the project holds, where it is in a repository: what a
   /// person did before a session starts.
   void checkIn() => repository?.commit();

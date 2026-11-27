@@ -670,10 +670,15 @@ void _seenLate(PluginRuns runs, {required bool inRepository}) {
     final session = project.session('seen-late');
 
     await session.write('lib/feature.dart', assertion);
+    // A hook after an edit that failed did not see the session first, and
+    // logged why: the test shows it where it fails, as the project is gone
+    // once the test is over.
+    final failures = project.hookFailures();
     final blocked = await session.turnEnd();
     await session.write('lib/feature.dart', assertionFixed);
     final released = await session.turnEnd(alreadyContinuing: true);
 
+    expect(failures, isEmpty, reason: 'The hook after an edit failed.');
     expect(
       blocked,
       blocksWith(

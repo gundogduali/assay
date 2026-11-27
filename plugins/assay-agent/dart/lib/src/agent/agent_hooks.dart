@@ -99,9 +99,12 @@ final class AgentHooks {
   /// holds is left as it is, which is how a session that is resumed keeps
   /// its mark.
   Future<HookOutcome> sessionStart(String input) async {
+    String? session;
     try {
       final start = adapter.readSessionStart(input);
-      if (await _usable(start.session) case final usable?) {
+      session = start.session;
+      if (await _usable(start.session, HookLog.sessionStart)
+          case final usable?) {
         await observeSession(
           projectRoot: projectRoot,
           session: start.session,
@@ -114,7 +117,7 @@ final class AgentHooks {
       keepHouse(projectRoot: projectRoot, current: start.session, now: now());
     } on Object catch (error) {
       // Whatever fails here fails the hook alone, never the session.
-      _log(HookLog.sessionStart, error);
+      _log(HookLog.sessionStart, error, session: session);
     }
     return HookOutcome.nothing;
   }
@@ -125,16 +128,22 @@ final class AgentHooks {
   /// so a file that one edit touches twice keeps what it was before the
   /// first. A tool that writes no file and a file outside the project are
   /// not recorded.
+  ///
+  /// A failure is logged with the session where [input] named it, so that
+  /// the turn end that sees the session first can tell the person of a
+  /// failure that left it unseen.
   Future<HookOutcome> afterEdit(String input) async {
+    String? session;
     try {
       final touches = adapter.readFileTouches(input);
       if (touches.isEmpty) return HookOutcome.nothing;
-      if (await _usable(touches.first.session) case final usable?) {
+      session = touches.first.session;
+      if (await _usable(session, HookLog.afterEdit) case final usable?) {
         await _recordEach(touches, _means(usable));
       }
     } on Object catch (error) {
       // Whatever fails here fails the hook alone, never the agent's edit.
-      _log(HookLog.afterEdit, error);
+      _log(HookLog.afterEdit, error, session: session);
     }
     return HookOutcome.nothing;
   }
@@ -157,7 +166,7 @@ final class AgentHooks {
       } on MarkFailure {
         rethrow;
       } on Object catch (error) {
-        _log(HookLog.afterEdit, error);
+        _log(HookLog.afterEdit, error, session: touch.session);
       }
     }
   }
@@ -235,8 +244,10 @@ final class AgentHooks {
 
   /// The command that runs the program assay for [session], where it is
   /// found and can be used; `null` where it cannot, which the turn end
-  /// tells the person of.
-  Future<List<String>?> _usable(String session) async {
+  /// tells the person of. A program that was found and could not be
+  /// started is a failure of the hook named [hook] as well, and is logged:
+  /// the turn end tells only of one that it cannot start itself.
+  Future<List<String>?> _usable(String session, String hook) async {
     if (assay.find(adapter.assaySetting) case FoundAssay(:final command)) {
       final checked = await checkAssayOnce(
         projectRoot: projectRoot,
@@ -245,6 +256,9 @@ final class AgentHooks {
         check: assay.check,
       );
       if (checked is UsableAssay) return command;
+      if (checked case AssayNotStartable(:final reason)) {
+        _log(hook, reason, session: session);
+      }
     }
     return null;
   }
@@ -264,9 +278,9 @@ final class AgentHooks {
     ),
   );
 
-  void _log(String hook, Object error) =>
+  void _log(String hook, Object error, {String? session}) =>
       HookLog(projectRoot, now: now).add(hook, switch (error) {
         FormatException(:final message) => message,
         _ => '$error',
-      });
+      }, session: session);
 }

@@ -150,6 +150,33 @@ void main() {
       );
     });
 
+    test('says, where the hook after an edit failed in the session before '
+        'it was first seen, how often, and where the log says why', () {
+      expect(
+        firstSeenLateNotice(
+          seenBy(SessionObserver.turnEnd),
+          afterEditFailures: 2,
+        ),
+        'assay gate: this session was first seen at 2026-11-22 09:05:07 '
+        'UTC, by the turn-end hook, so commits made earlier in this '
+        'session were not judged.\n'
+        'Before that, the hook after an edit failed 2 times in this '
+        'session; `.dart_tool/assay_agent/hooks.log` says why.\n'
+        'To avoid this, enable the agent plugin and install assay before a '
+        'session starts, and do not remove `.dart_tool/assay_agent` during '
+        'a session; a hook at session start that failed says why in '
+        '`.dart_tool/assay_agent/hooks.log`.',
+      );
+      expect(
+        firstSeenLateNotice(
+          seenBy(SessionObserver.afterEdit),
+          afterEditFailures: 1,
+        ).split('\n')[1],
+        'Before that, the hook after an edit failed 1 time in this '
+        'session; `.dart_tool/assay_agent/hooks.log` says why.',
+      );
+    });
+
     test('tells a user of the agent plugin nothing to wire, as the plugin '
         'wires its hooks itself', () {
       for (final hook in [...SessionObserver.values, null]) {
@@ -187,7 +214,7 @@ void main() {
     test('is within the budget of a notice', () {
       for (final hook in [...SessionObserver.values, null]) {
         expect(
-          firstSeenLateNotice(seenBy(hook)).length,
+          firstSeenLateNotice(seenBy(hook), afterEditFailures: 123456).length,
           lessThan(personNoticeBudget),
         );
       }

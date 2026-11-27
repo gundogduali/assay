@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:assay_agent/assay_agent.dart';
 import 'package:test/test.dart';
@@ -346,6 +347,30 @@ void main() {
         1,
       );
     });
+
+    test('logs a failure with the session it was told of, so that the turn '
+        'end that sees the session first tells it; a malformed input names '
+        'no session', () async {
+      final root = temporaryDirectory();
+      final failing = FakeMarker(failure: const MarkFailure('no mark'));
+      final hooks = _hooks(root, marker: failing);
+
+      _expectNothing(await hooks.afterEdit(_written(pathIn(root, 'a.dart'))));
+      _expectNothing(await hooks.afterEdit('no JSON'));
+      _expectNothing(await _hooks(root, marker: failing).sessionStart(_start));
+
+      final log = HookLog(root);
+      final now = DateTime.now().add(const Duration(minutes: 1));
+      expect(log.failuresOf(HookLog.afterEdit, since: DateTime.utc(2000)), 2);
+      expect(
+        log.failuresOf(HookLog.afterEdit, before: now, session: _session),
+        1,
+      );
+      expect(
+        log.failuresOf(HookLog.sessionStart, before: now, session: _session),
+        1,
+      );
+    });
   });
 
   group('with an agent whose setting is another one', () {
@@ -414,6 +439,32 @@ void main() {
         ),
       });
       _expectNothing(second);
+    });
+
+    test('the hooks at session start and after an edit log, with the '
+        'session, a program that was found and could not be started, and '
+        'nothing of one that was not found', () async {
+      final root = temporaryDirectory();
+      final now = DateTime.now().add(const Duration(minutes: 1));
+      int failuresOf(String hook) =>
+          HookLog(root).failuresOf(hook, before: now, session: _session);
+
+      final notFound = _hooks(root, find: (_) => const AssayNotFound('no'));
+      _expectNothing(await notFound.sessionStart(_start));
+      _expectNothing(await notFound.afterEdit(_written('lib/a.dart')));
+      final notStarted = _hooks(
+        root,
+        check: (_) async => const AssayNotStartable('`assay` is gone'),
+      );
+      _expectNothing(await notStarted.sessionStart(_start));
+      _expectNothing(await notStarted.afterEdit(_written('lib/a.dart')));
+
+      expect(failuresOf(HookLog.sessionStart), 1);
+      expect(failuresOf(HookLog.afterEdit), 1);
+      expect(
+        File(pathIn(root, HookLog.path)).readAsStringSync(),
+        contains('after-edit s-$_session: `assay` is gone\n'),
+      );
     });
   });
 
