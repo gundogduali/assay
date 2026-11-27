@@ -127,7 +127,7 @@ void main() {
       ], behind: '| head -n 1');
       final closed = await runBehind(failing, ['check'], behind: '>&-');
 
-      expect(oneLine.out, startsWith('assay check * core'));
+      expect(oneLine.out, startsWith('+- assay check -'));
       expect(oneLine.exitCode, 1, reason: oneLine.err);
       expect(oneLine.err, isEmpty);
       expect(closed.exitCode, 1, reason: closed.err);

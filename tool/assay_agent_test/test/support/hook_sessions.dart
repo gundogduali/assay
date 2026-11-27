@@ -251,11 +251,11 @@ void _blockAndFix(PluginRuns runs, {required bool inRepository}) {
       allOf(
         matches(
           RegExp(
-            r'^assay gate \* recommended \(development variant\) \* '
-            r'\d+ rules \* 1 changed file ',
+            r'^\+- assay gate -+\+ \| Preset recommended \(development '
+            r'variant\) \| \| Rules \d+ \| \| Files 1 changed \| ',
           ),
         ),
-        contains('x 1:35 avoid_non_null_assertion'),
+        contains('| x 1:35 avoid_non_null_assertion blocking |'),
         matches(
           inRepository
               ? RegExp(

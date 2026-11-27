@@ -579,7 +579,7 @@ void main() {
             '\n|   max_kb  {"1.0x":1,"2.0x":1000,"3.0x":1500} ',
             '\n| + missing_asset_variants ',
           ]),
-          contains('\n+- ok No configuration errors -'),
+          contains('\n| ok No configuration errors '),
         ),
       );
       expect(growing.exitCode, 0, reason: growing.err);

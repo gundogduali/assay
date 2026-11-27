@@ -245,7 +245,7 @@ void _compileError(PluginRuns runs) {
     );
     expect(
       inOneLine(notJudged.fullReport),
-      contains('lib/broken.dart [not judged * 1 compile error]'),
+      contains('| lib/broken.dart not judged * 1 compile error |'),
     );
     expect(
       judged,
@@ -431,7 +431,7 @@ void _budget(PluginRuns runs) {
     expect(listed, greaterThan(100));
     expect(
       RegExp(
-        r'^\s+x \d+:\d+\s+avoid_non_null_assertion$',
+        r'^\| x +\d+:\d+ +avoid_non_null_assertion +blocking +\|$',
         multiLine: true,
       ).allMatches(blocked.fullReport),
       hasLength(violations),

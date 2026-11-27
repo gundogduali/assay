@@ -243,8 +243,8 @@ void main() {
       expect(
         config.out,
         contains(
-          '  Versions  assay_cli $assayVersion != assay_lints '
-          '$_otherVersion  !\n',
+          '| Versions  assay_cli $assayVersion != assay_lints '
+          '$_otherVersion  !  ',
         ),
       );
       expect(config.err, warning);

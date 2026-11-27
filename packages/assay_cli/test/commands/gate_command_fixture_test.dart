@@ -465,8 +465,11 @@ void main() {
       ]);
       expect(
         fullReportOf(root, '.dart_tool/assay/reports/gate-project.txt'),
-        contains(
-          'assay gate * core (development variant) * 11 rules * 4 files',
+        allOf(
+          startsWith('+- assay gate -'),
+          contains('| Preset  core (development variant) '),
+          contains('| Rules   11 '),
+          contains('| Files   4 in the whole project '),
         ),
       );
     });
