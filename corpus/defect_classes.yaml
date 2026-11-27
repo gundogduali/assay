@@ -454,6 +454,22 @@ classes:
   context_used_after_async_gap: >-
     A BuildContext is used after an asynchronous gap without checking that
     its widget is still mounted, so it can reach a widget that is gone.
+  dead_declaration: >-
+    A declaration that nothing in the project uses, such as a class, a
+    function, a member or a constant, so it can go without changing what
+    the code does.
+  unreachable_file: >-
+    A Dart file that no entry point of the package reaches through its
+    imports, so nothing ever runs it.
+  unused_translation: >-
+    An entry of a localization file that no code reads, so its text is
+    translated and shipped for nothing.
+  needlessly_nullable_parameter: >-
+    A parameter is declared nullable although every call passes a value,
+    so the tests for null that it asks for are never needed.
+  duplicated_code: >-
+    A stretch of code is repeated in another place with little or nothing
+    changed, so a change to one is easily missed in the other.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
