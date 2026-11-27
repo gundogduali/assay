@@ -5,6 +5,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:assay_cli/src/reporters/console_page.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/html_style.dart';
 import 'package:assay_cli/src/snapshot/snapshot_file.dart';
@@ -16,13 +17,14 @@ import 'package:assay_cli/src/trend/trend_style.dart';
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/markup.dart';
 import '../support/snapshots.dart';
 import '../support/trend_pages.dart';
 
 /// The console form of the trend of three commits, in the plain form.
 final String _console = const TrendConsole(
-  ConsoleStyle.plain,
+  ConsolePage(ConsoleStyle.plain),
 ).report(threeCommits);
 
 void main() {
@@ -122,12 +124,11 @@ void main() {
 
     test('gives the latest value of each series with how it moved since the '
         'first point, as the console form gives them', () {
-      final lines = between(
+      final lines = rowsOfBox(
         _console,
-        'From the first point to the last\n',
-        '\n\n',
-      ).split('\n').skip(1).where((line) => line.isNotEmpty);
-      final row = RegExp(r'^  (.+?)  +(\S+) -> +(\S+)(?:  \((.+)\))?$');
+        'From the first point to the last',
+      ).skip(2);
+      final row = RegExp(r'^(.+?)  +(\S+)  +(\S+)(?:  (.+))?$');
 
       expect(lines, hasLength(TrendSeries.all.length));
       for (final line in lines) {
@@ -158,8 +159,8 @@ void main() {
     test('sets every point in a table with the numbers of the console '
         'form, and a dash where a point holds no value', () {
       final consoleRows = [
-        for (final line in _console.split('\n'))
-          if (line.startsWith('2026-11-')) line.split(RegExp(' +')),
+        for (final row in rowsOfBox(_console, 'Points'))
+          if (row.startsWith('2026-11-')) row.split(RegExp(' +')),
       ];
       final rows = textsOf(rowsOf(page, 'points'));
 

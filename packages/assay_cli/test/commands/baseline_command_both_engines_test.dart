@@ -104,13 +104,11 @@ void main() {
           ],
         ).toText(),
       );
-      expect(
-        run.out,
-        endsWith('''
-ok Baseline created  5 entries * growth record 1
-  Next: commit `assay_baseline.json`.
-'''),
-      );
+      expect(titlesIn(run.out).last, 'ok Baseline created');
+      expect(rowsOfBox(run.out, 'ok Baseline created'), [
+        '5 entries * growth record 1',
+        '-> Next: commit `assay_baseline.json`.',
+      ]);
     });
 
     test('the standard analysis command is run once, on the whole '
@@ -138,13 +136,11 @@ ok Baseline created  5 entries * growth record 1
 
       expect(run.exitCode, 0);
       expect(baselineOf(project).entries, [_ofAdvisoryLint, _ofBlockingLint]);
-      expect(
-        run.out,
-        endsWith('''
-ok Baseline created  2 entries * growth record 1 * 1 file not judged
-  Next: commit `assay_baseline.json`.
-'''),
-      );
+      expect(titlesIn(run.out).last, 'ok Baseline created');
+      expect(rowsOfBox(run.out, 'ok Baseline created'), [
+        '2 entries * growth record 1 * 1 file not judged',
+        '-> Next: commit `assay_baseline.json`.',
+      ]);
     });
 
     test('it exits with 3 and writes no baseline when the standard '
@@ -190,13 +186,11 @@ ok Baseline created  2 entries * growth record 1 * 1 file not judged
         _ofAdvisoryLint,
         ...entriesOfTheFirstDay(),
       ]);
-      expect(
-        run.out,
-        endsWith('''
-ok Baseline updated  4 entries * 1 removed
-  Next: commit `assay_baseline.json`.
-'''),
-      );
+      expect(titlesIn(run.out).last, 'ok Baseline updated');
+      expect(rowsOfBox(run.out, 'ok Baseline updated'), [
+        '4 entries * 1 removed',
+        '-> Next: commit `assay_baseline.json`.',
+      ]);
     });
 
     test('baseline update leaves alone the entries of a file that only '
@@ -215,10 +209,10 @@ ok Baseline updated  4 entries * 1 removed
 
       expect(run.exitCode, 0);
       expect(baselineFileOf(project).readAsStringSync(), before);
-      expect(
-        run.out,
-        endsWith('\nok Baseline unchanged  5 entries * 1 file not judged\n'),
-      );
+      expect(titlesIn(run.out).last, 'ok Baseline unchanged');
+      expect(rowsOfBox(run.out, 'ok Baseline unchanged'), [
+        '5 entries * 1 file not judged',
+      ]);
     });
 
     test('baseline status counts the entry of an SDK lint that no longer '
@@ -231,13 +225,11 @@ ok Baseline updated  4 entries * 1 removed
       ], analysis: _reporting(project, advisory: false));
 
       expect(run.exitCode, 0);
-      expect(
-        run.out,
-        endsWith('''
-! Baseline  5 entries * 1 no longer matches
-  Next: run `assay baseline update` to remove it.
-'''),
-      );
+      expect(titlesIn(run.out).last, '! Baseline');
+      expect(rowsOfBox(run.out, '! Baseline'), [
+        '5 entries * 1 no longer matches',
+        '-> Next: run `assay baseline update` to remove it.',
+      ]);
       expect(baselineFileOf(project).readAsStringSync(), before);
     });
 

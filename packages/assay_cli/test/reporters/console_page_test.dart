@@ -353,6 +353,21 @@ below
       );
     });
 
+    test('says how wide it is where none of its cells is broken: its '
+        'columns that take any width, two apart, and its indent', () {
+      expect(table.naturalWidth, 1 + 2 + 6 + 2 + 5 + 2 + 8);
+      expect(
+        const ConsoleTable(
+          [TableColumn(''), TableColumn('A'), TableColumn('')],
+          [
+            CellRow([Span(''), Span('abc')]),
+          ],
+          indent: 2,
+        ).naturalWidth,
+        5,
+      );
+    });
+
     test('colours its header row and its rule as secondary text', () {
       const terminal = ConsoleStyle.terminal;
 

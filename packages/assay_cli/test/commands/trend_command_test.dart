@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
 import '../support/gate_runs.dart';
 import '../support/snapshots.dart';
 import '../support/temporary_project.dart';
@@ -55,16 +56,18 @@ void main() {
 
       expect(run.exitCode, 0, reason: run.err);
       expect(run.err, isEmpty);
+      expect(rowsOfBox(run.out, 'assay trend'), [
+        'Package    gift_list',
+        'Branch     main',
+        'Points     3 from 2026-11-01 to 2026-11-04',
+        'Snapshots  5',
+        'Skipped    1 file',
+      ]);
       expect(
-        run.out,
-        startsWith(
-          'assay trend * gift_list on main * 3 points from 2026-11-01 to '
-          '2026-11-04\n  5 snapshots * 1 file skipped\n',
+        rowsOfBox(run.out, 'Events'),
+        contains(
+          startsWith('2026-11-02  2b2b2b2  The baseline grew by 8 entries'),
         ),
-      );
-      expect(
-        run.out,
-        contains('2026-11-02  2b2b2b2  The baseline grew by 8 entries'),
       );
       expect(run.out, isNot(contains('3c3c3c3')));
     });
@@ -87,8 +90,12 @@ void main() {
 
       expect(run.exitCode, 0, reason: run.err);
       final written = File(p.join(root, 'build', 'trend.txt'));
-      expect(written.readAsStringSync(), startsWith('assay trend * gift_list'));
-      expect(run.out, startsWith('\x1B[1massay trend\x1B[0m'));
+      expect(written.readAsStringSync(), startsWith('+- assay trend ---'));
+      expect(
+        rowsOfBox(written.readAsStringSync(), 'assay trend').first,
+        'Package    gift_list',
+      );
+      expect(run.out, startsWith('\x1B[2m╭─\x1B[0m \x1B[1massay trend\x1B[0m'));
     });
 
     test('ends with 3 where a report file cannot be written, after the '
@@ -111,7 +118,7 @@ void main() {
         run.err,
         contains('assay could not write the report to `blocked/trend.txt`'),
       );
-      expect(run.out, startsWith('assay trend * gift_list'));
+      expect(rowsOfBox(run.out, 'assay trend').first, 'Package    gift_list');
     });
 
     test('is a usage error with no path, a path that names nothing, or no '
@@ -198,23 +205,24 @@ void main() {
       ]);
 
       expect(run.exitCode, 0, reason: run.err);
-      expect(
-        run.out,
-        startsWith(
-          'assay trend * gift_list on main * 2 points from 2026-11-01 to '
-          '2026-11-03\n  2 snapshots * 3 passed by\n\nPassed by\n'
-          '  1 snapshot of a newer version (`assay.snapshot/2`), which a '
-          'later version of\n'
-          '    assay reads\n'
-          '  Line 1 of the file `lacking.jsonl` holds no snapshot that this '
-          'version of\n'
-          '    assay reads: it is not JSON.\n'
-          '  Line 3 of the file `lacking.jsonl` holds no snapshot that this '
-          'version of\n'
-          '    assay reads: the field `command` is missing or is not one of '
-          'gate, metrics.\n\n',
-        ),
-      );
+      expect(rowsOfBox(run.out, 'assay trend'), [
+        'Package    gift_list',
+        'Branch     main',
+        'Points     2 from 2026-11-01 to 2026-11-03',
+        'Snapshots  2',
+        'Passed by  3 records',
+      ]);
+      expect(titlesIn(run.out).skip(1).first, 'Passed by');
+      expect(rowsOfBox(run.out, 'Passed by'), [
+        '1 snapshot of a newer version (`assay.snapshot/2`), which a later '
+            'version of assay reads',
+        'Line 1 of the file `lacking.jsonl` holds no snapshot that this '
+            'version of assay reads: it is not',
+        '  JSON.',
+        'Line 3 of the file `lacking.jsonl` holds no snapshot that this '
+            'version of assay reads: the field',
+        '  `command` is missing or is not one of gate, metrics.',
+      ]);
     });
 
     test('shows the package of the latest snapshot and passes by and counts '
@@ -237,14 +245,16 @@ void main() {
       ]);
 
       expect(run.exitCode, 0, reason: run.err);
-      expect(
-        run.out,
-        startsWith(
-          'assay trend * gift_list on main * 2 points from 2026-11-01 to '
-          '2026-11-03\n  2 snapshots * 1 passed by\n\nPassed by\n'
-          '  1 snapshot of the package `gift_list_app`\n',
-        ),
-      );
+      expect(rowsOfBox(run.out, 'assay trend'), [
+        'Package    gift_list',
+        'Branch     main',
+        'Points     2 from 2026-11-01 to 2026-11-03',
+        'Snapshots  2',
+        'Passed by  1 record',
+      ]);
+      expect(rowsOfBox(run.out, 'Passed by'), [
+        '1 snapshot of the package `gift_list_app`',
+      ]);
     });
 
     test('never opens a named pipe: one named is refused, one in a '
@@ -260,7 +270,10 @@ void main() {
       expect(named.exitCode, 2);
       expect(named.err, contains('is no regular file and no directory'));
       expect(inDirectory.exitCode, 0, reason: inDirectory.err);
-      expect(inDirectory.out, contains('1 snapshot\n  1 file skipped\n'));
+      expect(rowsOfBox(inDirectory.out, 'assay trend').skip(3), [
+        'Snapshots  1',
+        'Skipped    1 file',
+      ]);
     }, testOn: '!windows');
 
     test('writes the page in HTML to a file beside the console form on '
@@ -295,7 +308,10 @@ void main() {
       ]);
 
       expect(run.exitCode, 0, reason: run.err);
-      expect(run.out, startsWith('assay trend * gift_list on main'));
+      expect(rowsOfBox(run.out, 'assay trend').take(2), [
+        'Package    gift_list',
+        'Branch     main',
+      ]);
       final page = File(p.join(root, 'build', 'trend.html')).readAsStringSync();
       expect(page, startsWith('<!DOCTYPE html>\n'));
       expect(page, contains('<title>assay trend: gift_list</title>'));
@@ -381,12 +397,16 @@ void main() {
 
       expect(run.exitCode, 0, reason: run.err);
       expect(Directory(snapshots).listSync(), hasLength(4));
-      expect(run.out, contains('temporary_project on main * 2 points'));
-      expect(run.out, contains('4 snapshots'));
+      expect(rowsOfBox(run.out, 'assay trend').take(4), [
+        'Package    temporary_project',
+        'Branch     main',
+        startsWith('Points     2 from '),
+        'Snapshots  4',
+      ]);
       final rows = [
-        for (final line in run.out.split('\n'))
-          if (RegExp(r'^\d{4}-\d\d-\d\d  [0-9a-f]{7}  ').hasMatch(line))
-            line.split(RegExp(' +')).sublist(1, 4),
+        for (final row in rowsOfBox(run.out, 'Points'))
+          if (RegExp(r'^\d{4}-\d\d-\d\d  [0-9a-f]{7}  ').hasMatch(row))
+            row.split(RegExp(' +')).sublist(1, 4),
       ];
       expect(rows, [
         [first.substring(0, 7), 'fail', '1'],

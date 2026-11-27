@@ -91,21 +91,57 @@ Future<ProgramOutcome> runIn(
   List<String> arguments, {
   DateTime? now,
   RecordedRuns? analysis,
-}) async {
-  final answered = analysis ?? RecordedRuns(stdout: reportOf(const []));
+}) => _run(
+  arguments,
+  (out, err) => CommandEnvironment(
+    workingDirectory: project,
+    out: out,
+    err: err,
+    rules: baselineRules,
+    now: () => now ?? theFirstDay,
+    secondEngine: (rules) => SecondEngine(
+      rules: rules,
+      run: (analysis ?? RecordedRuns(stdout: reportOf(const []))).run,
+    ),
+  ),
+);
+
+/// Runs the command-line program as [runIn] does, at the first day, with
+/// standard output a terminal of [columns] columns whose person asked for
+/// no colour where [noColour] says so.
+Future<ProgramOutcome> runOnATerminal(
+  String project,
+  List<String> arguments, {
+  required int columns,
+  required bool noColour,
+}) => _run(
+  arguments,
+  (out, err) => CommandEnvironment(
+    workingDirectory: project,
+    out: out,
+    err: err,
+    rules: baselineRules,
+    now: () => theFirstDay,
+    secondEngine: (rules) => SecondEngine(
+      rules: rules,
+      run: RecordedRuns(stdout: reportOf(const [])).run,
+    ),
+    outIsTerminal: true,
+    noColour: noColour,
+    terminalColumns: columns,
+  ),
+);
+
+/// Runs the command-line program with [arguments] in the environment that
+/// [environment] makes of what collects standard output and standard
+/// error.
+Future<ProgramOutcome> _run(
+  List<String> arguments,
+  CommandEnvironment Function(StringSink out, StringSink err) environment,
+) async {
   final out = StringBuffer();
   final err = StringBuffer();
-  final exitCode = await runAssay(
-    arguments,
-    CommandEnvironment(
-      workingDirectory: project,
-      out: out,
-      err: err,
-      rules: baselineRules,
-      now: () => now ?? theFirstDay,
-      secondEngine: (rules) => SecondEngine(rules: rules, run: answered.run),
-    ),
-  );
+  final exitCode = await runAssay(arguments, environment(out, err));
   return (exitCode: exitCode, out: '$out', err: '$err');
 }
 

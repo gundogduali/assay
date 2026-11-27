@@ -126,6 +126,19 @@ final class ConsoleTable implements BoxPart {
     ];
   }
 
+  /// The columns the table takes where none of its cells is broken: each
+  /// column as wide as its widest text and its name, two spaces between
+  /// two, and the indent before them. A table drawn wider than that is not
+  /// narrowed.
+  int get naturalWidth {
+    final widths = <int>[
+      for (final (index, column) in columns.indexed)
+        if (_naturalWidth(index, column) case final width when width > 0) width,
+    ];
+    final cells = widths.fold(0, (sum, width) => sum + width);
+    return indent + cells + _gap * max<int>(0, widths.length - 1);
+  }
+
   /// The text of the cell of [row] at [column], empty where it has none.
   static String _textAt(CellRow row, int column) =>
       column < row.cells.length ? row.cells[column].text : '';

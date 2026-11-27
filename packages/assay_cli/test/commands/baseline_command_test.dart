@@ -47,10 +47,16 @@ void main() {
       final run = await runIn(project, ['baseline', 'update', '--add']);
 
       expect(run.out, '''
-assay baseline update --add * core * 2 rules * 2 files
++- assay baseline update --add --------------------------------------------------------------------+
+| Preset  core                                                                                     |
+| Rules   2                                                                                        |
+| Files   2                                                                                        |
++--------------------------------------------------------------------------------------------------+
 
-ok Baseline created  3 entries * growth record 1
-  Next: commit `assay_baseline.json`.
++- ok Baseline created ----------------------------------------------------------------------------+
+| 3 entries * growth record 1                                                                      |
+| -> Next: commit `assay_baseline.json`.                                                           |
++--------------------------------------------------------------------------------------------------+
 ''');
       expect(run.err, isEmpty);
     });
@@ -68,8 +74,10 @@ ok Baseline created  3 entries * growth record 1
       expect(
         run.out,
         endsWith('''
-ok Baseline created  3 entries * growth record 1 * 1 file not judged
-  Next: commit `assay_baseline.json`.
++- ok Baseline created ----------------------------------------------------------------------------+
+| 3 entries * growth record 1 * 1 file not judged                                                  |
+| -> Next: commit `assay_baseline.json`.                                                           |
++--------------------------------------------------------------------------------------------------+
 '''),
       );
     });
@@ -90,8 +98,10 @@ ok Baseline created  3 entries * growth record 1 * 1 file not judged
       expect(
         run.out,
         endsWith('''
-ok Baseline created  0 entries
-  Next: commit `assay_baseline.json`.
++- ok Baseline created ----------------------------------------------------------------------------+
+| 0 entries                                                                                        |
+| -> Next: commit `assay_baseline.json`.                                                           |
++--------------------------------------------------------------------------------------------------+
 '''),
       );
     });
@@ -137,8 +147,10 @@ ok Baseline created  0 entries
       expect(
         run.out,
         endsWith('''
-ok Baseline updated  4 entries * 1 added * growth record 2
-  Next: commit `assay_baseline.json`.
++- ok Baseline updated ----------------------------------------------------------------------------+
+| 4 entries * 1 added * growth record 2                                                            |
+| -> Next: commit `assay_baseline.json`.                                                           |
++--------------------------------------------------------------------------------------------------+
 '''),
       );
     });
@@ -158,9 +170,15 @@ ok Baseline updated  4 entries * 1 added * growth record 2
       expect(baselineFileOf(project).readAsStringSync(), before);
       expect(baselineFileOf(project).lastModifiedSync(), writtenAt);
       expect(run.out, '''
-assay baseline update --add * core * 2 rules * 2 files
++- assay baseline update --add --------------------------------------------------------------------+
+| Preset  core                                                                                     |
+| Rules   2                                                                                        |
+| Files   2                                                                                        |
++--------------------------------------------------------------------------------------------------+
 
-ok Baseline unchanged  3 entries
++- ok Baseline unchanged --------------------------------------------------------------------------+
+| 3 entries                                                                                        |
++--------------------------------------------------------------------------------------------------+
 ''');
     });
 
@@ -181,8 +199,10 @@ ok Baseline unchanged  3 entries
       expect(
         run.out,
         endsWith('''
-ok Baseline updated  3 entries * 1 removed * 1 added * growth record 2
-  Next: commit `assay_baseline.json`.
++- ok Baseline updated ----------------------------------------------------------------------------+
+| 3 entries * 1 removed * 1 added * growth record 2                                                |
+| -> Next: commit `assay_baseline.json`.                                                           |
++--------------------------------------------------------------------------------------------------+
 '''),
       );
       expect(baselineOf(project).entries, {
@@ -209,10 +229,16 @@ ok Baseline updated  3 entries * 1 removed * 1 added * growth record 2
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay baseline update * core * 2 rules * 2 files
++- assay baseline update --------------------------------------------------------------------------+
+| Preset  core                                                                                     |
+| Rules   2                                                                                        |
+| Files   2                                                                                        |
++--------------------------------------------------------------------------------------------------+
 
-ok Baseline updated  1 entry * 2 removed
-  Next: commit `assay_baseline.json`.
++- ok Baseline updated ----------------------------------------------------------------------------+
+| 1 entry * 2 removed                                                                              |
+| -> Next: commit `assay_baseline.json`.                                                           |
++--------------------------------------------------------------------------------------------------+
 ''');
       expect(baselineOf(project).entries, [
         entryFor('avoid_non_null_assertion', firstAssertion),
@@ -252,7 +278,10 @@ ok Baseline updated  1 entry * 2 removed
       );
 
       expect(exitCode, 0);
-      expect('$out', contains('ok Baseline updated  2 entries * 2 removed\n'));
+      expect(rowsOfBox('$out', 'ok Baseline updated'), [
+        '2 entries * 2 removed',
+        '-> Next: commit `assay_baseline.json`.',
+      ]);
       expect(baselineOf(project).entries, [
         entryFor(
           'avoid_non_null_assertion',
@@ -277,7 +306,8 @@ ok Baseline updated  1 entry * 2 removed
       final run = await runIn(project, ['baseline', 'update']);
 
       expect(run.exitCode, 0);
-      expect(run.out, endsWith('\nok Baseline unchanged  3 entries\n'));
+      expect(titlesIn(run.out).last, 'ok Baseline unchanged');
+      expect(rowsOfBox(run.out, 'ok Baseline unchanged'), ['3 entries']);
       expect(baselineFileOf(project).readAsStringSync(), before);
     });
 
@@ -289,8 +319,10 @@ ok Baseline updated  1 entry * 2 removed
       expect(
         run.out,
         endsWith('''
-ok Baseline updated  0 entries * 3 removed
-  Next: commit `assay_baseline.json`.
++- ok Baseline updated ----------------------------------------------------------------------------+
+| 0 entries * 3 removed                                                                            |
+| -> Next: commit `assay_baseline.json`.                                                           |
++--------------------------------------------------------------------------------------------------+
 '''),
       );
       expect(baselineOf(project).size, 0);
@@ -302,10 +334,10 @@ ok Baseline updated  0 entries * 3 removed
 
       final run = await runIn(project, ['baseline', 'update']);
 
-      expect(
-        run.out,
-        endsWith('\nok Baseline unchanged  3 entries * 1 file not judged\n'),
-      );
+      expect(titlesIn(run.out).last, 'ok Baseline unchanged');
+      expect(rowsOfBox(run.out, 'ok Baseline unchanged'), [
+        '3 entries * 1 file not judged',
+      ]);
       expect(baselineFileOf(project).readAsStringSync(), before);
     });
 
@@ -317,10 +349,16 @@ ok Baseline updated  0 entries * 3 removed
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay baseline update * core * 2 rules * 2 files
++- assay baseline update --------------------------------------------------------------------------+
+| Preset  core                                                                                     |
+| Rules   2                                                                                        |
+| Files   2                                                                                        |
++--------------------------------------------------------------------------------------------------+
 
-! No baseline  assay_baseline.json does not exist
-  Next: run `assay baseline update --add` to create one.
++- ! No baseline ----------------------------------------------------------------------------------+
+| assay_baseline.json does not exist                                                               |
+| -> Next: run `assay baseline update --add` to create one.                                        |
++--------------------------------------------------------------------------------------------------+
 ''');
       expect(baselineFileOf(without).existsSync(), isFalse);
     });
@@ -438,14 +476,23 @@ assay baseline update * core * 2 rules * 2 files
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay baseline status * core * 2 rules * 2 files
++- assay baseline status --------------------------------------------------------------------------+
+| Preset  core                                                                                     |
+| Rules   2                                                                                        |
+| Files   2                                                                                        |
++--------------------------------------------------------------------------------------------------+
 
-Growth records  [2]
-  1  2026-11-20T12:00:00Z  3 added
-  2  2026-11-22T09:30:00Z  1 added
++- Growth records ----------------------------------------------------------------------------- 2 -+
+| #  When                  Added                                                                   |
+| ------------------------------                                                                   |
+| 1  2026-11-20T12:00:00Z      3                                                                   |
+| 2  2026-11-22T09:30:00Z      1                                                                   |
++--------------------------------------------------------------------------------------------------+
 
-! Baseline  4 entries * 2 no longer match
-  Next: run `assay baseline update` to remove them.
++- ! Baseline -------------------------------------------------------------------------------------+
+| 4 entries * 2 no longer match                                                                    |
+| -> Next: run `assay baseline update` to remove them.                                             |
++--------------------------------------------------------------------------------------------------+
 ''');
       expect(run.err, isEmpty);
     });
@@ -459,8 +506,10 @@ Growth records  [2]
       expect(
         run.out,
         endsWith('''
-! Baseline  3 entries * 2 no longer match
-  Next: run `assay baseline update` to remove them.
++- ! Baseline -------------------------------------------------------------------------------------+
+| 3 entries * 2 no longer match                                                                    |
+| -> Next: run `assay baseline update` to remove them.                                             |
++--------------------------------------------------------------------------------------------------+
 '''),
       );
       expect(baselineFileOf(project).readAsStringSync(), before);
@@ -471,12 +520,21 @@ Growth records  [2]
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay baseline status * core * 2 rules * 2 files
++- assay baseline status --------------------------------------------------------------------------+
+| Preset  core                                                                                     |
+| Rules   2                                                                                        |
+| Files   2                                                                                        |
++--------------------------------------------------------------------------------------------------+
 
-Growth records  [1]
-  1  2026-11-20T12:00:00Z  3 added
++- Growth records ----------------------------------------------------------------------------- 1 -+
+| #  When                  Added                                                                   |
+| ------------------------------                                                                   |
+| 1  2026-11-20T12:00:00Z      3                                                                   |
++--------------------------------------------------------------------------------------------------+
 
-ok Baseline  3 entries * 0 no longer match
++- ok Baseline ------------------------------------------------------------------------------------+
+| 3 entries * 0 no longer match                                                                    |
++--------------------------------------------------------------------------------------------------+
 ''');
     });
 
@@ -496,8 +554,10 @@ ok Baseline  3 entries * 0 no longer match
       expect(
         run.out,
         endsWith('''
-! Baseline  4 entries * 1 no longer matches * 3 not judged
-  Next: run `assay baseline update` to remove it.
++- ! Baseline -------------------------------------------------------------------------------------+
+| 4 entries * 1 no longer matches * 3 not judged                                                   |
+| -> Next: run `assay baseline update` to remove it.                                               |
++--------------------------------------------------------------------------------------------------+
 '''),
       );
     });
@@ -513,13 +573,22 @@ ok Baseline  3 entries * 0 no longer match
 
       expect(run.out, contains('\x1B['));
       expect(withoutColour(run.out), '''
-assay baseline status · core · 2 rules · 2 files
+╭─ assay baseline status ──────────────────────────────────────────────────────────────────────────╮
+│ Preset  core                                                                                     │
+│ Rules   2                                                                                        │
+│ Files   2                                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-Growth records  [1]
-  1  2026-11-20T12:00:00Z  3 added
+╭─ Growth records ───────────────────────────────────────────────────────────────────────────── 1 ─╮
+│ #  When                  Added                                                                   │
+│ ──────────────────────────────                                                                   │
+│ 1  2026-11-20T12:00:00Z      3                                                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-! Baseline  3 entries · 2 no longer match
-  Next: run `assay baseline update` to remove them.
+╭─ ! Baseline ─────────────────────────────────────────────────────────────────────────────────────╮
+│ 3 entries · 2 no longer match                                                                    │
+│ → Next: run `assay baseline update` to remove them.                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ''');
     });
 
@@ -530,10 +599,16 @@ Growth records  [1]
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay baseline status * core * 2 rules * 2 files
++- assay baseline status --------------------------------------------------------------------------+
+| Preset  core                                                                                     |
+| Rules   2                                                                                        |
+| Files   2                                                                                        |
++--------------------------------------------------------------------------------------------------+
 
-! No baseline  assay_baseline.json does not exist
-  Next: run `assay baseline update --add` to create one.
++- ! No baseline ----------------------------------------------------------------------------------+
+| assay_baseline.json does not exist                                                               |
+| -> Next: run `assay baseline update --add` to create one.                                        |
++--------------------------------------------------------------------------------------------------+
 ''');
     });
 
@@ -556,11 +631,23 @@ assay baseline status * core * 2 rules * 2 files
       );
     });
 
-    test('writes no line wider than 80 columns', () async {
-      final run = await runIn(project, ['baseline', 'status']);
+    for (final width in [60, 100, 120]) {
+      for (final form in formsOnATerminal) {
+        test('makes every line of a box as wide as its frame on a terminal '
+            'of $width columns, in the form ${form.name}', () async {
+          writeIn(project, 'lib/old.dart', firstAssertion);
 
-      expect(widestLine(run.out), lessThanOrEqualTo(80));
-    });
+          final run = await runOnATerminal(
+            project,
+            ['baseline', 'status', '--color', form.colour],
+            columns: width,
+            noColour: form.noColour,
+          );
+
+          expectBoxesOfWidth(run.out, width);
+        });
+      }
+    }
   });
 
   group('baseline update, when standard output is closed,', () {

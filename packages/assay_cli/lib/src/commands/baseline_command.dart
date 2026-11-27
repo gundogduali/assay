@@ -13,8 +13,10 @@ import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/engine/engine.dart';
 import 'package:assay_cli/src/gate/both_engines.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/reporters/console_box.dart';
 import 'package:assay_cli/src/reporters/console_gate_blocks.dart';
-import 'package:assay_cli/src/reporters/console_reporter.dart';
+import 'package:assay_cli/src/reporters/console_result_head.dart';
+import 'package:assay_cli/src/reporters/console_spans.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/result/result.dart';
 
@@ -106,7 +108,7 @@ abstract class _BaselineSubcommand extends AssayCommand {
     final result = judged.merged();
     if (result.configuration.errors.isNotEmpty) {
       // Nothing was judged, so nothing is known of the baseline.
-      environment.out.writeAsItIs(reporter.report(result));
+      environment.out.writeAsItIs(consoleReporter.report(result));
       return ExitCodes.configurationOrUsageError;
     }
     return conclude(
@@ -123,34 +125,41 @@ abstract class _BaselineSubcommand extends AssayCommand {
     );
   }
 
-  /// The reporter whose first line the command prints.
-  ConsoleReporter get reporter => consoleReporter;
+  /// Prints [boxes] below the head of [result], the box that names the
+  /// command, the preset, the rules and the files.
+  void printBoxes(AssayResult result, List<ConsoleBox> boxes) => environment.out
+      .write(page.drawn([ResultHead(style).box(result), ...boxes]));
 
-  /// Prints [blocks] with an empty line between each two.
-  void printBlocks(List<String> blocks) =>
-      environment.out.writeln(blocks.join('\n\n'));
-
-  /// The summary line: [mark], [title] and the [parts], and below it what
-  /// to do [next], when there is something to do.
-  String summaryLine(
-    String mark,
+  /// The last box: titled [title] behind the mark of what is in order,
+  /// green, where [inOrder], and else behind that of what is reported and
+  /// makes nothing fail, yellow; with the [parts] in a row and below them
+  /// what to do [next], when there is something to do.
+  ConsoleBox summaryBox(
     String title,
     List<String> parts, {
     String? next,
-  }) => [
-    '$mark ${style.bold(title)}  ${style.joined(parts)}',
-    if (next != null) ...style.wrapped(next, first: '  Next: '),
-  ].join('\n');
+    bool inOrder = true,
+  }) => ConsoleBox(
+    '${inOrder ? style.passMark : style.noticeMark} $title',
+    [
+      BoxText.of(style.joined(parts)),
+      if (next != null)
+        BoxText([
+          Span(style.arrow),
+          Span('Next: $next'),
+        ], hanging: style.arrow.length + 1),
+    ],
+    tone: inOrder ? BoxTone.inOrder : BoxTone.notice,
+  );
 
   /// What the command prints and returns in a project without a baseline.
   int concludeWithoutBaseline(AssayResult result) {
-    printBlocks([
-      reporter.head(result),
-      summaryLine(
-        style.yellow(style.noticeMark),
+    printBoxes(result, [
+      summaryBox(
         'No baseline',
         ['${Baseline.fileName} does not exist'],
         next: 'run `assay baseline update --add` to create one.',
+        inOrder: false,
       ),
     ]);
     return ExitCodes.pass;
@@ -180,13 +189,9 @@ final class _StatusCommand extends _BaselineSubcommand {
     if (baseline == null) return concludeWithoutBaseline(result);
     final match = matchOf(baseline);
     final stale = match.noLongerMatching.length;
-    printBlocks([
-      reporter.head(result),
+    printBoxes(result, [
       ?_growthRecords(baseline),
-      summaryLine(
-        stale == 0
-            ? style.green(style.passMark)
-            : style.yellow(style.noticeMark),
+      summaryBox(
         'Baseline',
         [
           entriesText(baseline.size),
@@ -199,21 +204,20 @@ final class _StatusCommand extends _BaselineSubcommand {
           1 => 'run `assay baseline update` to remove it.',
           _ => 'run `assay baseline update` to remove them.',
         },
+        inOrder: stale == 0,
       ),
     ]);
     return ExitCodes.pass;
   }
 
-  /// The block of the growth records of [baseline], or `null` when it has
+  /// The box of the growth records of [baseline], or `null` when it has
   /// none: each with its sequence number, its time and the number of
   /// entries added.
-  String? _growthRecords(Baseline baseline) {
+  ConsoleBox? _growthRecords(Baseline baseline) {
     if (baseline.growth.isEmpty) return null;
-    return [
-      '${style.bold('Growth records')}  '
-          '${style.chip('${baseline.growth.length}')}',
-      ...rowsOfGrowthRecords(baseline.growth),
-    ].join('\n');
+    return ConsoleBox('Growth records', [
+      growthRecordTable(baseline.growth, number: '#', time: 'When'),
+    ], right: '${baseline.growth.length}');
   }
 }
 
@@ -272,10 +276,8 @@ final class _UpdateCommand extends _BaselineSubcommand {
       );
       return ExitCodes.couldNotRun;
     }
-    printBlocks([
-      reporter.head(result),
-      summaryLine(
-        style.green(style.passMark),
+    printBoxes(result, [
+      summaryBox(
         'Baseline ${update.outcome}',
         [
           ...update.parts,

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:assay_cli/src/commands/assay_command.dart';
 import 'package:assay_cli/src/commands/exit_codes.dart';
 import 'package:assay_cli/src/failure_text.dart';
+import 'package:assay_cli/src/reporters/console_page.dart';
 import 'package:assay_cli/src/reporters/console_style.dart';
 import 'package:assay_cli/src/reporters/report_target.dart';
 import 'package:assay_cli/src/trend/trend.dart';
@@ -82,7 +83,7 @@ final class TrendCommand extends AssayCommand {
       final file = target.file;
       final report = _reporterOf(
         target.reporter,
-        file == null ? style : ConsoleStyle.plain,
+        file == null ? page : const ConsolePage(ConsoleStyle.plain),
       ).report(trend);
       if (file == null) {
         environment.out.writeAsItIs(report);
@@ -103,11 +104,11 @@ final class TrendCommand extends AssayCommand {
     return failures.isEmpty ? ExitCodes.pass : ExitCodes.couldNotRun;
   }
 
-  /// The reporter of a trend named [name], one the option takes, in
-  /// [style].
-  static TrendReporter _reporterOf(String name, ConsoleStyle style) {
+  /// The reporter of a trend named [name], one the option takes, drawn on
+  /// [page].
+  static TrendReporter _reporterOf(String name, ConsolePage page) {
     final create = trendReporters[name];
     if (create == null) throw StateError('No trend reporter is `$name`.');
-    return create(style);
+    return create(page);
   }
 }

@@ -1,5 +1,4 @@
 import 'package:assay_cli/src/printable.dart';
-import 'package:assay_cli/src/reporters/console_spans.dart';
 
 /// The form of the text the program writes for a person to read: the marks
 /// it is drawn with, and whether it carries colour.
@@ -50,13 +49,6 @@ enum ConsoleStyle {
 
   /// Whether the text carries colour.
   final bool colour;
-
-  /// The widest a line of running text outside a box is made, by
-  /// [wrapped]: a message on standard error and a text that is not drawn
-  /// in boxes. A word that is longer, such as a path, is never broken
-  /// there: it makes its line longer. A box is as wide as its page, see
-  /// `ConsolePage`.
-  static const lineWidth = 80;
 
   /// The escape codes the styles draw with, and no other: bold, secondary
   /// text, the three colours, and the code that ends each of them.
@@ -128,63 +120,6 @@ enum ConsoleStyle {
   /// [parts] on one line, with the [separator] between them.
   String joined(Iterable<String> parts) => parts.join(separator);
 
-  /// A count chip: [text] in square brackets, as secondary text.
-  String chip(String text) => dim('[$text]');
-
-  /// The line that heads a block: [title], then [chip] in the column where
-  /// the chips of such lines stand, [column], counted as [columnsOf]
-  /// counts. A title that reaches the column pushes its chip to the right;
-  /// nothing is cut. The title is
-  /// [shown].
-  String heading(String title, String chip, {required int column}) {
-    final seen = shown(title);
-    final gap = column - columnsOf(seen);
-    return '${bold(seen)}${' ' * (gap < 2 ? 2 : gap)}$chip';
-  }
-
-  /// [text] as lines no wider than [lineWidth], broken between words. What
-  /// stands between two backticks, such as a command, is kept on one line.
-  /// The text is [shown], and so makes no line of its own.
-  ///
-  /// The first line starts with [first] and every later line with [rest],
-  /// which is as many spaces as [first] is wide unless given. [paint] is
-  /// applied to the words of each line and not to what the line starts
-  /// with. A width is counted in columns, see [columnsOf]: what colours
-  /// [first] takes none.
-  List<String> wrapped(
-    String text, {
-    required String first,
-    String? rest,
-    String Function(String)? paint,
-  }) {
-    final later = rest ?? (' ' * columnsOf(first));
-    final lines = <String>[];
-    var start = first;
-    var line = StringBuffer();
-    // The columns the line takes so far, with what it starts with.
-    var taken = columnsOf(start);
-    void end() {
-      final words = '$line';
-      lines.add('$start${paint == null ? words : paint(words)}');
-      start = later;
-      line = StringBuffer();
-      taken = columnsOf(start);
-    }
-
-    for (final word in unbreakableWords(shown(text))) {
-      final columns = columnsOf(word);
-      if (line.isNotEmpty && taken + 1 + columns > lineWidth) end();
-      if (line.isNotEmpty) {
-        line.write(' ');
-        taken++;
-      }
-      line.write(word);
-      taken += columns;
-    }
-    if (line.isNotEmpty || lines.isEmpty) end();
-    return lines;
-  }
-
   /// How many columns of a terminal [text] takes, a text of one line: two
   /// for a character that is drawn wide, as the characters of Chinese,
   /// Japanese and Korean and most emoji are, none for a mark that joins
@@ -232,22 +167,6 @@ enum ConsoleStyle {
     (0x1F900, 0x1F9FF),
     (0x20000, 0x3FFFD),
   ];
-
-  /// The block of the configuration errors [errors], or `null` when there
-  /// is none: a heading with their number, and each error by its options
-  /// file and its key, with its message below.
-  String? configurationErrors(
-    Iterable<({String file, String? key, String message})> errors,
-  ) {
-    if (errors.isEmpty) return null;
-    return [
-      '${bold('Configuration errors')}  ${chip('${errors.length}')}',
-      for (final error in errors) ...[
-        '  ${red(failMark)} ${shown([error.file, ?error.key].join(': '))}',
-        ...wrapped(error.message, first: '    '),
-      ],
-    ].join('\n');
-  }
 
   /// [count] of what [noun] names, as `1 file` or `3 files`.
   static String count(int count, String noun) =>

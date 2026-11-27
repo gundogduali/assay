@@ -319,35 +319,25 @@ final class ConsoleGateBlocks {
 }
 
 /// The table of [records], growth records of a baseline file: each with
-/// its sequence number, its time and the number of entries added.
-ConsoleTable growthRecordTable(List<BaselineGrowthRecord> records) =>
-    ConsoleTable(
-      const [
-        TableColumn.right('Growth record'),
-        TableColumn('Time'),
-        TableColumn.right('Added'),
-      ],
-      [
-        for (final record in records)
-          CellRow([
-            Span('${record.seq}'),
-            Span(growthTimeText(record.at)),
-            Span('${record.added}'),
-          ]),
-      ],
-    );
-
-/// The rows of [records], growth records of a baseline file, as lines of a
-/// text that is not drawn in boxes: each with its sequence number, its time
-/// and the number of entries added, two columns in.
-List<String> rowsOfGrowthRecords(List<BaselineGrowthRecord> records) {
-  const indent = '  ';
-  final width = records
-      .map((record) => '${record.seq}'.length)
-      .fold(0, (widest, width) => width > widest ? width : widest);
-  return [
+/// its sequence number, its time and the number of entries added. The
+/// columns of the number and of the time are headed [number] and [time]:
+/// in a box of the growth records alone, `#` and `When` say enough.
+ConsoleTable growthRecordTable(
+  List<BaselineGrowthRecord> records, {
+  String number = 'Growth record',
+  String time = 'Time',
+}) => ConsoleTable(
+  [
+    TableColumn.right(number),
+    TableColumn(time),
+    const TableColumn.right('Added'),
+  ],
+  [
     for (final record in records)
-      '$indent${'${record.seq}'.padLeft(width)}  '
-          '${growthTimeText(record.at)}  ${record.added} added',
-  ];
-}
+      CellRow([
+        Span('${record.seq}'),
+        Span(growthTimeText(record.at)),
+        Span('${record.added}'),
+      ]),
+  ],
+);

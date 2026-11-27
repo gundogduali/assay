@@ -247,62 +247,6 @@ final class ConsoleReporter implements Reporter {
     ];
   }
 
-  /// The first line of [result], and the rules that are switched off below
-  /// it, as the commands write a line of a result that is not a report:
-  /// the command, the adopted preset, the number of rules that are on and
-  /// the number of files judged, or on a change the number of changed
-  /// files. For the result of the cross-file checks or of the asset checks
-  /// it names the number of checks that ran in place of the rules, and the
-  /// checks that are switched off.
-  String head(AssayResult result) {
-    final configuration = result.configuration;
-    final files = ConsoleStyle.count(result.filesJudged, 'file');
-    final checksRun = result.checksRun;
-    final parts = [
-      if (configuration.preset == null)
-        'no preset'
-      else
-        ConsoleStyle.shown(ResultHead.presetText(result)),
-      if (checksRun != null)
-        ConsoleCrossFile.checksRun(checksRun)
-      else
-        ConsoleStyle.count(configuration.rulesOn.length, 'rule'),
-      switch (result.scope) {
-        ResultScope.project when result.gate != null =>
-          '$files in the whole project',
-        ResultScope.project => files,
-        // Every changed file, judged or not.
-        ResultScope.changed => ConsoleStyle.count(
-          result.files.where((file) => file.changed).length,
-          'changed file',
-        ),
-        ResultScope.paths => '$files in the given paths',
-      },
-    ];
-    return [
-      '${style.bold('assay ${result.command}')}'
-          '${style.dim('${style.separator}${style.joined(parts)}')}',
-      ..._switchedOff(result),
-    ].join('\n');
-  }
-
-  /// The lines below the first line of [result] that name the rules that
-  /// are switched off, or for the result of the cross-file checks or of
-  /// the asset checks the checks; none when nothing is.
-  List<String> _switchedOff(AssayResult result) {
-    final checksRun = result.checksRun;
-    final (label, off) = checksRun == null
-        ? ('Rules switched off: ', result.configuration.rulesOff)
-        : ('Checks switched off: ', ConsoleCrossFile.switchedOff(checksRun));
-    if (off.isEmpty) return const [];
-    return style.wrapped(
-      '$label${off.join(', ')}',
-      first: '  ',
-      rest: ' ' * (2 + label.length),
-      paint: style.dim,
-    );
-  }
-
   /// The fingerprints of the violations of [result] that the baseline
   /// knows and does not let fail: those it knows among the violations it
   /// applies to. On a change it applies to no violation of a rule, so they
