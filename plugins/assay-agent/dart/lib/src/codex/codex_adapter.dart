@@ -1,6 +1,5 @@
-import 'dart:convert';
-
 import 'package:assay_agent/src/agent/agent_adapter.dart';
+import 'package:assay_agent/src/agent/json_hooks.dart';
 import 'package:assay_agent/src/assay_program/assay_location.dart';
 import 'package:assay_agent/src/codex/apply_patch.dart';
 import 'package:assay_agent/src/ledger/file_touch.dart';
@@ -60,10 +59,12 @@ final class CodexAdapter implements AgentAdapter {
   /// session is then not held to have been observed from its start.
   @override
   SessionStart readSessionStart(String input) {
-    final (:session, :content) = _read(input, event: _sessionStart);
+    final (:session, :content) = readHookInput(input, event: _sessionStart);
     return SessionStart(
       session: session,
-      opens: _opening.contains(_textOf(content, 'source', _theInput)),
+      opens: _opening.contains(
+        hookInputText(content, 'source', hookInputPlace),
+      ),
     );
   }
 
@@ -71,7 +72,8 @@ final class CodexAdapter implements AgentAdapter {
   /// because of an earlier block, `stop_hook_active`, is not read: the
   /// gate judges at every turn end.
   @override
-  String readTurnEnd(String input) => _read(input, event: _turnEnd).session;
+  String readTurnEnd(String input) =>
+      readHookInput(input, event: _turnEnd).session;
 
   /// The touches of files that [input] tells of: one for each file the
   /// patch of `apply_patch` names, in its order, and none for any other
@@ -91,8 +93,10 @@ final class CodexAdapter implements AgentAdapter {
   /// event is none: before a tool ran, the file does not hold the edit yet.
   @override
   List<FileTouch> readFileTouches(String input) {
-    final (:session, :content) = _read(input, event: _afterTool);
-    if (_textOf(content, 'tool_name', _theInput) != _editTool) return const [];
+    final (:session, :content) = readHookInput(input, event: _afterTool);
+    if (hookInputText(content, 'tool_name', hookInputPlace) != _editTool) {
+      return const [];
+    }
     final toolInput = content['tool_input'];
     if (toolInput is! Map<String, Object?>) {
       throw const FormatException(
@@ -100,7 +104,7 @@ final class CodexAdapter implements AgentAdapter {
       );
     }
     final patch = Patch.read(
-      _textOf(toolInput, 'command', 'The `tool_input` of `$_editTool`'),
+      hookInputText(toolInput, 'command', 'The `tool_input` of `$_editTool`'),
     );
     if (patch.environment != null) return const [];
     return [
@@ -180,54 +184,6 @@ final class CodexAdapter implements AgentAdapter {
   /// itself, so that the agent of either is held as long.
   static const _blocksInARow = 8;
 
-  /// What every hook input of Codex holds, read from [input], the input of
-  /// a hook of [event]: the identifier of the session, and the JSON object
-  /// the input is.
-  ///
-  /// Throws a [FormatException] when [input] is no JSON object, is the
-  /// input of another event, or names no session.
-  static ({String session, Map<String, Object?> content}) _read(
-    String input, {
-    required String event,
-  }) {
-    final Object? content;
-    try {
-      content = jsonDecode(input);
-    } on FormatException catch (exception) {
-      throw FormatException(
-        'The hook input is not JSON (${exception.message})',
-      );
-    }
-    if (content is! Map<String, Object?>) {
-      throw const FormatException('The hook input is not a JSON object');
-    }
-    final named = content['hook_event_name'];
-    if (named != event) {
-      throw FormatException(
-        'The hook input is the one of the event `$named`, and not of '
-        '`$event`',
-      );
-    }
-    final session = _textOf(content, 'session_id', _theInput);
-    if (session.isEmpty) {
-      throw const FormatException('The hook input names an empty `session_id`');
-    }
-    return (session: session, content: content);
-  }
-
-  static const _theInput = 'The hook input';
-
-  /// The text that [object], which [place] names, holds under [name].
-  static String _textOf(
-    Map<String, Object?> object,
-    String name,
-    String place,
-  ) => switch (object[name]) {
-    final String text => text,
-    null => throw FormatException('$place has no `$name`'),
-    _ => throw FormatException('$place has a `$name` that is not a text'),
-  };
-
   /// The answer to [answer], with the exit code 0 in every case but a run
   /// that was ended: only with 0 does Codex read what the hook printed as
   /// its decision; 2 would block the agent with standard error as the
@@ -243,7 +199,7 @@ final class CodexAdapter implements AgentAdapter {
   /// what the person is told, since the agent takes none.
   ///
   /// What the person is told goes into the same object as its
-  /// [_forPerson] field, which Codex shows as a warning. Codex reads the
+  /// `systemMessage` field, which Codex shows as a warning. Codex reads the
   /// object strictly: a field that is not one of its event's makes the
   /// whole answer invalid, and so there is never one. Where the gate could
   /// not run, what the person is told is on standard error as well, before
@@ -256,50 +212,5 @@ final class CodexAdapter implements AgentAdapter {
   /// A run that was ended answers nothing, and ends with the exit code of
   /// a program that its signal ended, which is never 2.
   @override
-  HookAnswer answerTo(TurnEndAnswer answer) {
-    final toPerson = answer.toPerson.join('\n');
-    final decision = _decisionOf(answer, {
-      if (toPerson.isNotEmpty) _forPerson: toPerson,
-    });
-    final couldNotRun = answer.kind == TurnEndKind.couldNotRun;
-    return HookAnswer(
-      exitCode: switch (answer) {
-        TurnEndAnswer(kind: TurnEndKind.ended, endedBy: final signal?) =>
-          _endedBy + signal.signalNumber,
-        _ => 0,
-      },
-      out: decision.isEmpty ? '' : '${jsonEncode(decision)}\n',
-      err: [
-        for (final warning in answer.warnings) '$warning\n',
-        if (couldNotRun && toPerson.isNotEmpty) '$toPerson\n',
-      ].join(),
-    );
-  }
-
-  /// The JSON object that the hook prints for [answer], with [shown] as
-  /// what the person is shown; empty where it prints nothing.
-  static Map<String, Object?> _decisionOf(
-    TurnEndAnswer answer,
-    Map<String, Object?> shown,
-  ) => switch (answer.kind) {
-    TurnEndKind.block => {
-      'decision': 'block',
-      'reason': answer.toAgent ?? '',
-      ...shown,
-    },
-    TurnEndKind.passWithNews ||
-    TurnEndKind.silentPass ||
-    TurnEndKind.stillFailing ||
-    TurnEndKind.couldNotRun => shown,
-    TurnEndKind.ended => const {},
-  };
-
-  /// What the exit code of a program that a signal ended is, before the
-  /// number of the signal is added, as a POSIX shell gives it.
-  static const _endedBy = 128;
-
-  /// The field of the JSON object a hook prints whose text Codex shows to
-  /// the person as a warning; the event at turn end takes it beside a
-  /// block.
-  static const _forPerson = 'systemMessage';
+  HookAnswer answerTo(TurnEndAnswer answer) => jsonTurnEndAnswer(answer);
 }

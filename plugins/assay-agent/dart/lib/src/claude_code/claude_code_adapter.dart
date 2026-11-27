@@ -1,6 +1,5 @@
-import 'dart:convert';
-
 import 'package:assay_agent/src/agent/agent_adapter.dart';
+import 'package:assay_agent/src/agent/json_hooks.dart';
 import 'package:assay_agent/src/assay_program/assay_location.dart';
 import 'package:assay_agent/src/ledger/file_touch.dart';
 import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
@@ -53,15 +52,18 @@ final class ClaudeCodeAdapter implements AgentAdapter {
   /// session is then not held to have been observed from its start.
   @override
   SessionStart readSessionStart(String input) {
-    final (:session, :content) = _read(input, event: _sessionStart);
+    final (:session, :content) = readHookInput(input, event: _sessionStart);
     return SessionStart(
       session: session,
-      opens: _opening.contains(_textOf(content, 'source', _theInput)),
+      opens: _opening.contains(
+        hookInputText(content, 'source', hookInputPlace),
+      ),
     );
   }
 
   @override
-  String readTurnEnd(String input) => _read(input, event: _turnEnd).session;
+  String readTurnEnd(String input) =>
+      readHookInput(input, event: _turnEnd).session;
 
   /// The touch of a file that [input] tells of, alone, as a tool of Claude
   /// Code touches one file; and none for a tool that is not known to write
@@ -76,8 +78,8 @@ final class ClaudeCodeAdapter implements AgentAdapter {
   /// The touch of a file that [input] tells of, or `null` for a tool that
   /// is not known to write a file.
   static FileTouch? _touchOf(String input) {
-    final (:session, :content) = _read(input, event: _afterTool);
-    final tool = _textOf(content, 'tool_name', _theInput);
+    final (:session, :content) = readHookInput(input, event: _afterTool);
+    final tool = hookInputText(content, 'tool_name', hookInputPlace);
     final toolInput = content['tool_input'];
     if (toolInput is! Map<String, Object?>) {
       throw const FormatException(
@@ -89,8 +91,8 @@ final class ClaudeCodeAdapter implements AgentAdapter {
     switch (tool) {
       case 'Edit':
         change = TextReplaced(
-          before: _textOf(toolInput, 'old_string', place),
-          after: _textOf(toolInput, 'new_string', place),
+          before: hookInputText(toolInput, 'old_string', place),
+          after: hookInputText(toolInput, 'new_string', place),
         );
       case 'Write':
         change = FileWritten(
@@ -104,7 +106,7 @@ final class ClaudeCodeAdapter implements AgentAdapter {
     }
     return FileTouch(
       session: session,
-      file: _textOf(toolInput, 'file_path', place),
+      file: hookInputText(toolInput, 'file_path', place),
       change: change,
     );
   }
@@ -138,54 +140,6 @@ final class ClaudeCodeAdapter implements AgentAdapter {
   AgentCapabilities get capabilities =>
       const AgentCapabilities(handsNewsToAgent: true);
 
-  /// What every hook input of Claude Code holds, read from [input], the
-  /// input of a hook of [event]: the identifier of the session, and the
-  /// JSON object the input is.
-  ///
-  /// Throws a [FormatException] when [input] is no JSON object, is the
-  /// input of another event, or names no session.
-  static ({String session, Map<String, Object?> content}) _read(
-    String input, {
-    required String event,
-  }) {
-    final Object? content;
-    try {
-      content = jsonDecode(input);
-    } on FormatException catch (exception) {
-      throw FormatException(
-        'The hook input is not JSON (${exception.message})',
-      );
-    }
-    if (content is! Map<String, Object?>) {
-      throw const FormatException('The hook input is not a JSON object');
-    }
-    final named = content['hook_event_name'];
-    if (named != event) {
-      throw FormatException(
-        'The hook input is the one of the event `$named`, and not of '
-        '`$event`',
-      );
-    }
-    final session = _textOf(content, 'session_id', _theInput);
-    if (session.isEmpty) {
-      throw const FormatException('The hook input names an empty `session_id`');
-    }
-    return (session: session, content: content);
-  }
-
-  static const _theInput = 'The hook input';
-
-  /// The text that [object], which [place] names, holds under [name].
-  static String _textOf(
-    Map<String, Object?> object,
-    String name,
-    String place,
-  ) => switch (object[name]) {
-    final String text => text,
-    null => throw FormatException('$place has no `$name`'),
-    _ => throw FormatException('$place has a `$name` that is not a text'),
-  };
-
   /// The answer to [answer], with the exit code 0 in every case but a run
   /// that was ended: only with 0 does Claude Code read what the hook
   /// printed as its decision, and 2 would block the agent with standard
@@ -202,12 +156,16 @@ final class ClaudeCodeAdapter implements AgentAdapter {
   /// else: nothing keeps the agent from stopping, and nothing reaches it.
   ///
   /// What the person is told goes into the same object as its
-  /// [_forPerson] field, and is the whole object where the agent is told
-  /// nothing. Where the gate could not run it is on standard error as
-  /// well, which Claude Code shows neither to the agent nor to the person
-  /// when a hook ends with 0: it is in the debug log of Claude Code, and
-  /// before whoever starts the hook by hand. The warnings of the run are
-  /// on standard error, one to a line, before it.
+  /// `systemMessage` field, which Claude Code shows to the person as a
+  /// warning, and is the whole object where the agent is told nothing.
+  /// Every event that does not discard what a hook prints takes that
+  /// field, beside whatever else the object decides; the event at turn end
+  /// is one of them. Like additional context it is cut down to a preview
+  /// above 10,000 characters. Where the gate could not run it is on
+  /// standard error as well, which Claude Code shows neither to the agent
+  /// nor to the person when a hook ends with 0: it is in the debug log of
+  /// Claude Code, and before whoever starts the hook by hand. The warnings
+  /// of the run are on standard error, one to a line, before it.
   ///
   /// The object is all there is on standard output, on one line: with
   /// anything else around it Claude Code reads the output as plain text,
@@ -218,57 +176,13 @@ final class ClaudeCodeAdapter implements AgentAdapter {
   /// A run that was ended answers nothing, and ends with the exit code of
   /// a program that its signal ended, which is never 2.
   @override
-  HookAnswer answerTo(TurnEndAnswer answer) {
-    final toPerson = answer.toPerson.join('\n');
-    final decision = _decisionOf(answer, {
-      if (toPerson.isNotEmpty) _forPerson: toPerson,
-    });
-    final couldNotRun = answer.kind == TurnEndKind.couldNotRun;
-    return HookAnswer(
-      exitCode: switch (answer) {
-        TurnEndAnswer(kind: TurnEndKind.ended, endedBy: final signal?) =>
-          _endedBy + signal.signalNumber,
-        _ => 0,
+  HookAnswer answerTo(TurnEndAnswer answer) => jsonTurnEndAnswer(
+    answer,
+    newsToAgent: (message) => {
+      'hookSpecificOutput': {
+        'hookEventName': _turnEnd,
+        'additionalContext': message,
       },
-      out: decision.isEmpty ? '' : '${jsonEncode(decision)}\n',
-      err: [
-        for (final warning in answer.warnings) '$warning\n',
-        if (couldNotRun && toPerson.isNotEmpty) '$toPerson\n',
-      ].join(),
-    );
-  }
-
-  /// The JSON object that the hook prints for [answer], with [shown] as
-  /// what the person is shown; empty where it prints nothing.
-  static Map<String, Object?> _decisionOf(
-    TurnEndAnswer answer,
-    Map<String, Object?> shown,
-  ) {
-    final toAgent = answer.toAgent ?? '';
-    return switch (answer.kind) {
-      TurnEndKind.block => {'decision': 'block', 'reason': toAgent, ...shown},
-      TurnEndKind.passWithNews => {
-        'hookSpecificOutput': {
-          'hookEventName': _turnEnd,
-          'additionalContext': toAgent,
-        },
-        ...shown,
-      },
-      TurnEndKind.silentPass ||
-      TurnEndKind.stillFailing ||
-      TurnEndKind.couldNotRun => shown,
-      TurnEndKind.ended => const {},
-    };
-  }
-
-  /// What the exit code of a program that a signal ended is, before the
-  /// number of the signal is added, as a POSIX shell gives it.
-  static const _endedBy = 128;
-
-  /// The field of the JSON object a hook prints whose text Claude Code
-  /// shows to the person as a warning. Every event that does not discard
-  /// what a hook prints takes it, beside whatever else the object decides;
-  /// the event at turn end is one of them. Like additional context it is
-  /// cut down to a preview above 10,000 characters.
-  static const _forPerson = 'systemMessage';
+    },
+  );
 }
