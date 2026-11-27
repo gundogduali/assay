@@ -121,8 +121,9 @@ Future<JudgedSample> judgeSample(
 
 /// What [result], the result of judging the package of [sample] as the
 /// project [project], holds for the measurement: every violation as a
-/// report, and every file that is not judged with its first compile error.
-/// The text of a reported line is read from [provider].
+/// report, every file that is not judged with its first compile error, and
+/// the files that are judged. The text of a reported line is read from
+/// [provider].
 JudgedSample _judged(
   CorpusSample sample,
   AssayResult result,
@@ -140,18 +141,14 @@ JudgedSample _judged(
     sample: sample,
     reports: [
       for (final violation in result.violations)
-        Report(
-          rule: violation.rule,
-          file: violation.file,
-          line: violation.range.startLine,
-          column: violation.range.startColumn,
-          endLine: violation.range.endLine,
-          text: _lineOf(
-            provider,
-            project.absolutePath(violation.file),
+        Report.of(
+          violation,
+          text: reportedLine(
+            provider
+                .getFile(project.absolutePath(violation.file))
+                .readAsStringSync(),
             violation.range.startLine,
           ),
-          fingerprint: violation.fingerprint.published,
         ),
     ],
     notJudged: [
@@ -162,12 +159,9 @@ JudgedSample _judged(
             firstError: firstErrors[file.path] ?? 'It does not compile.',
           ),
     ],
+    judgedFiles: [
+      for (final file in result.files)
+        if (file.status == FileStatus.judged) file.path,
+    ],
   );
-}
-
-/// The text of the one-based [line] of the file at [path], with each run of
-/// whitespace collapsed to one space.
-String _lineOf(ResourceProvider provider, String path, int line) {
-  final lines = provider.getFile(path).readAsStringSync().split('\n');
-  return line < 1 || line > lines.length ? '' : normalisedLine(lines[line - 1]);
 }

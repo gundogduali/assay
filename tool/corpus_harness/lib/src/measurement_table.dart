@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:assay/assay.dart';
+import 'package:assay_cli/assay_cli.dart';
 import 'package:corpus_harness/src/corpus.dart';
 import 'package:corpus_harness/src/measurement.dart';
 import 'package:corpus_harness/src/ship_gate.dart';
@@ -13,6 +14,7 @@ final class MeasurementRun {
   /// Creates the description of a measurement run.
   const MeasurementRun({
     required this.assayVersion,
+    required this.dartVersion,
     required this.corpusState,
     required this.corpusName,
     required this.date,
@@ -21,6 +23,10 @@ final class MeasurementRun {
 
   /// The version of assay that judged the samples.
   final String assayVersion;
+
+  /// The version of the Dart SDK whose standard analysis command judged the
+  /// blocking SDK lints.
+  final String dartVersion;
 
   /// The identifier of the state the corpus was in.
   final String corpusState;
@@ -35,10 +41,10 @@ final class MeasurementRun {
   final int corpusTasks;
 }
 
-/// The table of the measurement run [run], as Markdown: per rule its
-/// reports, its false-positive rate, its catch rate and whether it meets
-/// the ship gate, under the assay version and the identifier of the corpus
-/// state.
+/// The table of the measurement run [run], as Markdown: per rule, and per
+/// blocking SDK lint, its reports, its false-positive rate, its catch rate
+/// and whether it meets the ship gate, under the assay version, the version
+/// of the Dart SDK and the identifier of the corpus state.
 ///
 /// After the table come every report that still lacks an adjudication, in a
 /// form to copy into the sample's adjudication file, the files that are not
@@ -47,31 +53,14 @@ String renderMeasurementTable(
   CorpusMeasurement measurement,
   MeasurementRun run,
 ) {
-  final MeasurementRun(:corpusName, :corpusTasks) = run;
-  final samples = [for (final judged in measurement.samples) judged.sample];
-  final tasksWithSamples = {for (final sample in samples) sample.task};
-  final providers = {
-    for (final sample in samples) sample.provenance.provider,
-  }.toList()..sort();
-  final blocking = ShipGate.thresholdPercentOf(Tier.blocking);
-  final advisory = ShipGate.thresholdPercentOf(Tier.advisory);
-
+  final corpusName = run.corpusName;
   final lines = <String>[
     '# Corpus measurement of ${run.date}',
     '',
-    '| | |',
-    '|---|---|',
-    '| assay version | ${run.assayVersion} |',
-    '| Corpus state | `${run.corpusState}` |',
-    '| Corpus | `$corpusName` |',
-    '| Corpus samples | ${samples.length}, of ${tasksWithSamples.length} of '
-        'the $corpusTasks corpus tasks |',
-    '| Providers | ${providers.isEmpty ? 'none' : providers.join(', ')} |',
-    '| Ship gate (provisional numbers) | every report adjudicated; at least '
-        '${ShipGate.minimumReports} reports; false-positive rate at or below '
-        '$blocking% for a blocking rule, $advisory% for an advisory rule |',
+    ..._head(measurement, run),
     '',
     ..._rules(measurement.rules),
+    ..._sdkLints(measurement.rules),
     '## Reports that lack an adjudication',
     '',
     ..._pending(measurement.pending, corpusName),
@@ -88,12 +77,73 @@ String renderMeasurementTable(
   return lines.join('\n');
 }
 
-/// The section on the rules: one row for each of [rules], and below the
-/// rows what the columns mean.
+/// The table at the head of the table of [run], which measured
+/// [measurement]: what was measured, on what, and by which ship gate.
+List<String> _head(CorpusMeasurement measurement, MeasurementRun run) {
+  final samples = [for (final judged in measurement.samples) judged.sample];
+  final tasksWithSamples = {for (final sample in samples) sample.task};
+  final providers = {
+    for (final sample in samples) sample.provenance.provider,
+  }.toList()..sort();
+  final blocking = ShipGate.thresholdPercentOf(Tier.blocking);
+  final advisory = ShipGate.thresholdPercentOf(Tier.advisory);
+  return [
+    '| | |',
+    '|---|---|',
+    '| assay version | ${run.assayVersion} |',
+    '| Dart SDK of the standard analysis command | ${run.dartVersion} |',
+    '| Corpus state | `${run.corpusState}` |',
+    '| Corpus | `${run.corpusName}` |',
+    '| Corpus samples | ${samples.length}, of ${tasksWithSamples.length} of '
+        'the ${run.corpusTasks} corpus tasks |',
+    '| Providers | ${providers.isEmpty ? 'none' : providers.join(', ')} |',
+    '| Ship gate (provisional numbers) | every report adjudicated; at least '
+        '${ShipGate.minimumReports} reports; false-positive rate at or below '
+        '$blocking% for a blocking rule, $advisory% for an advisory rule; a '
+        'blocking SDK lint is held to the threshold of a blocking rule |',
+  ];
+}
+
+/// The section on the rules of assay among [rules]: one row for each, and
+/// below the rows what the columns mean.
 List<String> _rules(List<RuleMeasurement> rules) => [
   '## Rules',
   '',
-  '| Rule | Tier | Reports | On a label | Adjudicated real '
+  ..._rows('Rule', [
+    for (final rule in rules)
+      if (rule.rule.source == ViolationSource.assay) rule,
+  ]),
+  '',
+  'A report on a labelled defect of a class its rule names is a true '
+      'report. The false-positive rate is the reports adjudicated false '
+      'over all reports of the rule. The catch rate is the labelled '
+      'defects of the classes the rule names that the rule reports, over '
+      'all such labelled defects; it is reported and is not a condition '
+      'of the ship gate.',
+  '',
+];
+
+/// The section on the blocking SDK lints among [rules], which the standard
+/// analysis command judged: one row for each.
+List<String> _sdkLints(List<RuleMeasurement> rules) => [
+  '## Blocking SDK lints',
+  '',
+  ..._rows('SDK lint', [
+    for (final rule in rules)
+      if (rule.rule.source == ViolationSource.sdk) rule,
+  ]),
+  '',
+  'The standard analysis command judged each corpus sample, in the files '
+      "that assay's engine judged, under the SDK lints, severities and "
+      'language modes of the strict preset, whatever the options files of '
+      'the sample say. The columns mean what they mean for a rule.',
+  '',
+];
+
+/// The rows of [rules] under a header whose first column names [what] a
+/// row is.
+List<String> _rows(String what, List<RuleMeasurement> rules) => [
+  '| $what | Tier | Reports | On a label | Adjudicated real '
       '| Adjudicated false | Not adjudicated | False-positive rate '
       '| Catch rate | Ship gate |',
   '|---|---|---:|---:|---:|---:|---:|---:|---:|---|',
@@ -103,14 +153,6 @@ List<String> _rules(List<RuleMeasurement> rules) => [
         '| ${rule.adjudicatedFalse} | ${rule.notAdjudicated} '
         '| ${_rate(rule.falsePositiveRate)} | ${_rate(rule.catchRate)} '
         '| ${_shipGate(rule)} |',
-  '',
-  'A report on a labelled defect of a class its rule names is a true '
-      'report. The false-positive rate is the reports adjudicated false '
-      'over all reports of the rule. The catch rate is the labelled '
-      'defects of the classes the rule names that the rule reports, over '
-      'all such labelled defects; it is reported and is not a condition '
-      'of the ship gate.',
-  '',
 ];
 
 String _rate(Rate? rate) =>
@@ -176,10 +218,10 @@ List<String> _notJudged(List<JudgedSample> samples, String corpusName) {
   ];
   if (lines.isEmpty) return const ['None.'];
   return [
-    'A file that does not compile is not judged: no rule was applied to it, '
-        'it has no report, and a labelled defect in it counts as not '
-        'caught. A package whose dependencies were not fetched does not '
-        'compile.',
+    'A file that does not compile is not judged: no rule and no SDK lint '
+        'was applied to it, it has no report, and a labelled defect in it '
+        'counts as not caught. A package whose dependencies were not fetched '
+        'does not compile.',
     '',
     ...lines,
   ];

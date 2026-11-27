@@ -1,6 +1,6 @@
 # The corpus
 
-The corpus is the labelled collection of AI-written Dart and Flutter code against which every rule of assay is measured before it ships. It is ours: a fixed list of corpus tasks is given to coding agents of at least two providers, each output is stored as a corpus sample with the agent, model, date and task that produced it, and its defects are labelled by hand.
+The corpus is the labelled collection of AI-written Dart and Flutter code against which every rule of assay, and every blocking SDK lint, is measured before it ships. It is ours: a fixed list of corpus tasks is given to coding agents of at least two providers, each output is stored as a corpus sample with the agent, model, date and task that produced it, and its defects are labelled by hand.
 
 The corpus lives here, outside the packages. No package publishes it. Everything in it is under the MIT licence (`LICENSE`), and nothing in it may be copied from a third party.
 
@@ -10,7 +10,7 @@ This file describes the layout, the file formats and the corpus harness, and end
 
 | Location | Content |
 |---|---|
-| `defect_classes.yaml` | The defect classes a label can name, and the classes each rule is meant to catch. |
+| `defect_classes.yaml` | The defect classes a label can name, and the classes each rule and each blocking SDK lint is meant to catch. |
 | `tasks/<task>/` | One corpus task: `task.yaml`, `assignment.md` and, for some, a starter project in `starter/`. |
 | `samples/<task>/<agent>-<model>-<date>-<n>/` | One corpus sample: `provenance.yaml`, the agent's output in `package/`, `labels.yaml` and `adjudications.yaml`. |
 | `measurements/` | One table per measurement run, written by the corpus harness. |
@@ -91,9 +91,9 @@ An adjudication decides one report that falls on no label: a real defect or a fa
 
 ## Defect classes
 
-`defect_classes.yaml` has two parts. `classes` lists every defect class with what it means. `rules` names, for each rule of assay, the classes it is meant to catch. A class says what is wrong with the code in the words of someone who reads it; classes that no rule names yet are for the rules to come. `other` is for a defect of no class.
+`defect_classes.yaml` has three parts. `classes` lists every defect class with what it means. `rules` names, for each rule of assay, the classes it is meant to catch, and `sdk_lints` does the same for each blocking SDK lint: an SDK lint that the strict preset switches on and raises to a warning. A class says what is wrong with the code in the words of someone who reads it; classes that no rule names yet are for the rules to come. `other` is for a defect of no class.
 
-A rule that is added to assay has to name its classes here, or the validator fails.
+A rule that is added to assay, and an SDK lint that the strict preset makes blocking, has to name its classes here, or the validator fails.
 
 ## The corpus harness
 
@@ -115,12 +115,14 @@ Checks the corpus without judging any code, and exits with 1 and one line per pr
 - **Provenance.** The six fields; `task` equal to the directory the sample is under; a real date; and the directory name equal to `<agent>-<model>-<date>-<n>`.
 - **Labels.** `complete: true`; per label the seven fields, a file that exists in `package/`, a line range inside that file, a defect class of the list; no label twice.
 - **Adjudications.** Per adjudication the six required fields, a fingerprint of 64 hexadecimal characters, a verdict of the two; no fingerprint twice.
-- **Defect classes.** Every rule of assay names at least one class; every class a rule names is in the list; no name under `rules` is not a rule.
+- **Defect classes.** Every rule of assay names at least one class under `rules`, and every blocking SDK lint under `sdk_lints`; every class they name is in the list; no name under `rules` is not a rule, and no name under `sdk_lints` is not a blocking SDK lint.
 - A field that a record does not have is a problem as well, so a mistyped name does not pass.
 
 ### `measure`
 
 Validates first and measures nothing when the corpus is not valid. Then it judges every sample's `package/` with assay's engine, with every rule of the rule registry on, each with its default rule parameters, whatever the sample's own options file says about rules. One thing is taken from the sample: what its own options files exclude from analysis (`analyzer.exclude`, in its root options file and in the files that file includes) is not judged. A generated file that a sample excludes gives no report and is not listed as not judged. assay's default excluded paths, the common generated-file patterns, apply to every sample as well. It calls no agent and no model.
+
+The blocking SDK lints are judged beside the rules by the standard analysis command (`dart analyze`) of the Dart SDK that runs the harness. The sample is not written: the command runs on a copy of its package in a temporary directory, whose one options file holds the SDK lints, the severities and the language modes of the strict preset of `assay_lints`, and nothing else of the preset (no plugin, so no analysis server fetches anything). What the sample's own options files say is left aside, as for the rules. The command reports on the files that assay's engine judged and on no other, so that what the sample excludes and what does not compile is left out of both. The copy keeps the sample's fetched dependencies (`.dart_tool/package_config.json`) and is deleted after the run. A blocking SDK lint is measured as a blocking rule, by the classes it names under `sdk_lints`. When the command cannot run, the measurement fails with exit code 3 and writes no table.
 
 - A report on a labelled defect of a class its rule names is a **true report**: the label is in the same file and shares at least one line with the report.
 - Every other report is what its adjudication says, or still lacks one.
@@ -128,10 +130,10 @@ Validates first and measures nothing when the corpus is not valid. Then it judge
 - **Catch rate**: the labelled defects of the classes the rule names that the rule reports, over all such labelled defects. It is reported and is not a condition for shipping.
 - **Ship gate**: a rule ships when every one of its reports is adjudicated, it has at least 10 reports, and its false-positive rate is at or below the ship threshold of its tier: 5% for a blocking rule, 20% for an advisory rule. These numbers are provisional and are kept in one place, `tool/corpus_harness/lib/src/ship_gate.dart`.
 
-The run writes one table to `measurements/<date>-<first 12 characters of the corpus state>.md` and prints it. The table has the assay version, the corpus state, and per rule: tier, reports, how many are on a label, adjudicated real, adjudicated false and not adjudicated, the false-positive rate, the catch rate, and the ship gate as `met` or `not met:` with each condition that fails. Under it:
+The run writes one table to `measurements/<date>-<first 12 characters of the corpus state>.md` and prints it. The table has the assay version, the version of the Dart SDK whose standard analysis command judged the SDK lints, the corpus state, and per rule, and in a section of its own per blocking SDK lint: tier, reports, how many are on a label, adjudicated real, adjudicated false and not adjudicated, the false-positive rate, the catch rate, and the ship gate as `met` or `not met:` with each condition that fails. Under it:
 
 - **Reports that lack an adjudication**, per sample, as entries to copy into that sample's `adjudications.yaml`.
-- **Files not judged**: files that do not compile. No rule is applied to them, and a labelled defect in them counts as not caught.
+- **Files not judged**: files that do not compile. No rule and no SDK lint is applied to them, and a labelled defect in them counts as not caught.
 - **Adjudications that decide nothing**: the fingerprint matches no report any more, or the report is on a label.
 
 The corpus state is one digest of `defect_classes.yaml`, `tasks/` and `samples/`: every file with its path and content, without what tools leave behind (directories named `build`, and anything whose name starts with a dot). The same files give the same state on every machine.
@@ -155,7 +157,7 @@ These steps need a person. Generating, labelling and adjudicating are never left
 2. Copy the whole content of the working directory into `package/` in it. Leave out only what tools left behind: `.git/`, `.dart_tool/`, `build/` and any `.gitignore` (inside this repository it would hide parts of the sample from version control). Change nothing else: no formatting, no fix, no renaming.
 3. Write `provenance.yaml` as shown above.
 4. Create `labels.yaml` with `complete: false` and `labels: []`, and `adjudications.yaml` with `adjudications: []`.
-5. In `package/`, run `dart pub get` for a Dart task or `flutter pub get` for a Flutter task. The measurement resolves the sample's files as the analyzer does and needs its dependencies for that. If this writes a `pubspec.lock` that the agent's output did not have, keep it and commit it with the sample: it records the resolution the measurement ran on.
+5. In `package/`, run `dart pub get` for a Dart task or `flutter pub get` for a Flutter task. The measurement resolves the sample's files as the analyzer does, for the rules and for the SDK lints, and needs its dependencies for that. If this writes a `pubspec.lock` that the agent's output did not have, keep it and commit it with the sample: it records the resolution the measurement ran on.
 
 ### 3. Label
 

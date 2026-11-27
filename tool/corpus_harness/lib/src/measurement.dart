@@ -1,23 +1,36 @@
 import 'package:assay/assay.dart';
+import 'package:assay_cli/assay_cli.dart';
 import 'package:corpus_harness/src/corpus.dart';
 import 'package:corpus_harness/src/ship_gate.dart';
 import 'package:meta/meta.dart';
 
-/// A rule as the measurement needs it: its name and its tier.
+/// A rule as the measurement needs it: its name, its tier and what judges
+/// it. A blocking SDK lint is measured as a rule of the blocking tier.
 @immutable
 final class MeasuredRule {
-  /// Creates the record of the rule named [name].
-  const MeasuredRule({required this.name, required this.tier});
+  /// Creates the record of the rule named [name], a rule of assay unless
+  /// [source] says otherwise.
+  const MeasuredRule({
+    required this.name,
+    required this.tier,
+    this.source = ViolationSource.assay,
+  });
 
-  /// The name of the rule.
+  /// The name of the rule, or the code of the SDK lint.
   final String name;
 
   /// The tier of the rule, which decides its ship threshold.
   final Tier tier;
+
+  /// What judges it: [ViolationSource.assay] for a rule of assay, judged by
+  /// assay's engine, and [ViolationSource.sdk] for an SDK lint, judged by
+  /// the standard analysis command.
+  final ViolationSource source;
 }
 
-/// One report of a rule on a corpus sample: a violation that assay's engine
-/// found in the sample's package.
+/// One report of a rule on a corpus sample: a violation that assay's engine,
+/// or for an SDK lint the standard analysis command, found in the sample's
+/// package.
 @immutable
 final class Report {
   /// Creates a report.
@@ -30,6 +43,18 @@ final class Report {
     required this.text,
     required this.fingerprint,
   });
+
+  /// The report of [violation], whose first line has the text [text].
+  Report.of(ResultViolation violation, {required String text})
+    : this(
+        rule: violation.rule,
+        file: violation.file,
+        line: violation.range.startLine,
+        column: violation.range.startColumn,
+        endLine: violation.range.endLine,
+        text: text,
+        fingerprint: violation.fingerprint.published,
+      );
 
   /// The name of the rule that reported.
   final String rule;
@@ -68,7 +93,8 @@ final class NotJudgedFile {
   final String firstError;
 }
 
-/// A corpus sample with what assay's engine found in it.
+/// A corpus sample with what assay's engine, and the standard analysis
+/// command, found in it.
 @immutable
 final class JudgedSample {
   /// Creates the record of [sample]. Its lists are kept in the order given.
@@ -76,8 +102,10 @@ final class JudgedSample {
     required this.sample,
     required Iterable<Report> reports,
     required Iterable<NotJudgedFile> notJudged,
+    Iterable<String> judgedFiles = const [],
   }) : reports = List.unmodifiable(reports),
-       notJudged = List.unmodifiable(notJudged);
+       notJudged = List.unmodifiable(notJudged),
+       judgedFiles = List.unmodifiable(judgedFiles);
 
   /// The sample.
   final CorpusSample sample;
@@ -87,6 +115,18 @@ final class JudgedSample {
 
   /// The files of the sample that do not compile.
   final List<NotJudgedFile> notJudged;
+
+  /// The files of the sample that assay's engine judged, each relative to
+  /// the root of the sample's package, with forward slashes.
+  final List<String> judgedFiles;
+}
+
+/// The text of the one-based [line] of [content] as a report holds it, with
+/// each run of whitespace collapsed to one space: empty for a line that
+/// [content] does not have.
+String reportedLine(String content, int line) {
+  final lines = content.split('\n');
+  return line < 1 || line > lines.length ? '' : normalisedLine(lines[line - 1]);
 }
 
 /// A share: [part] out of [whole].

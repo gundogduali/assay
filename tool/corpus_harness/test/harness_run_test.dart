@@ -7,13 +7,16 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'support/fixture_corpus.dart';
+import 'support/standard_analysis.dart';
 
 /// One run of the harness in [work], a directory that holds a corpus as the
-/// directory `corpus`.
+/// directory `corpus`. The standard analysis command is [standardAnalysis],
+/// one that reports nothing unless given.
 Future<({int exitCode, String out, String err})> run(
   String work,
-  List<String> arguments,
-) async {
+  List<String> arguments, {
+  ProgramRunner? standardAnalysis,
+}) async {
   final out = StringBuffer();
   final err = StringBuffer();
   final exitCode = await runCorpusHarness(
@@ -23,6 +26,7 @@ Future<({int exitCode, String out, String err})> run(
       out: out,
       err: err,
       today: () => DateTime(2026, 3, 9),
+      standardAnalysis: standardAnalysis ?? RecordedAnalysis(const []).call,
     ),
   );
   return (exitCode: exitCode, out: '$out', err: '$err');
@@ -252,6 +256,7 @@ void main() {
     final corpus = readCorpus(
       fixtureCorpus(),
       ruleNames: [for (final rule in ruleRegistry.rules) rule.name],
+      sdkLintNames: StrictSdkPart.ofTheWorkspace().blockingLints,
     ).corpus;
 
     final judged = await judgeSample(
@@ -362,6 +367,127 @@ assay:
     });
   });
 
+  group('the blocking SDK lints', () {
+    test('are measured like the rules, from what the standard analysis '
+        'command reports on a copy of the sample under strict, in the files '
+        "assay's engine judged", () async {
+      final work = await copyOfFixtureCorpus();
+      final package = p.join(work, 'corpus', fixtureSample, 'package');
+      final recorded = RecordedAnalysis(const [
+        // On the label of lines 21 to 25, of a class the lint names.
+        (code: 'empty_catches', severity: 'WARNING', file: _stock, line: 23),
+        (
+          code: 'discarded_futures',
+          severity: 'WARNING',
+          file: _stock,
+          line: 12,
+        ),
+        // Neither is a blocking SDK lint.
+        (code: 'annotate_overrides', severity: 'INFO', file: _stock, line: 5),
+        (code: 'dead_code', severity: 'WARNING', file: _stock, line: 24),
+      ]);
+
+      final result = await run(work, [
+        'measure',
+      ], standardAnalysis: recorded.call);
+
+      final table = tablesIn(work).values.single;
+      final lint = rowOf(table, 'empty_catches');
+      expect(lint.sublist(2, 8), ['blocking', '1', '1', '0', '0', '0']);
+      expect(lint[9], '50.0% (1 of 2)');
+      final discarded = rowOf(table, 'discarded_futures');
+      expect(discarded.sublist(2, 8), ['blocking', '1', '0', '0', '0', '1']);
+      expect(result.out, contains('    rule: discarded_futures\n'));
+      expect(table, isNot(contains('annotate_overrides')));
+      expect(table, isNot(contains('dead_code')));
+
+      expect(recorded.files, [
+        [_stock],
+      ]);
+      expect(recorded.options, [StrictSdkPart.ofTheWorkspace().options]);
+      // The copy is gone once the run is over, and the sample is as it was.
+      expect(recorded.directories.single, isNot(package));
+      expect(Directory(recorded.directories.single).existsSync(), isFalse);
+      expect(
+        File(p.join(package, 'analysis_options.yaml')).existsSync(),
+        isFalse,
+      );
+    });
+
+    test('make the measurement fail, and write no table, when the standard '
+        'analysis command cannot run', () async {
+      final work = await copyOfFixtureCorpus();
+
+      final result = await run(
+        work,
+        ['measure'],
+        standardAnalysis: (_, _, {required workingDirectory}) async =>
+            (exitCode: 64, stdout: '', stderr: 'Could not find an option.'),
+      );
+
+      expect(result.exitCode, HarnessExitCodes.couldNotRun);
+      expect(
+        result.err,
+        contains('The standard analysis command gave no report'),
+      );
+      expect(tablesIn(work), isEmpty);
+    });
+
+    test('are judged by the real standard analysis command under strict, '
+        "whatever the sample's own options file says, and not in a file "
+        'that does not compile', () async {
+      final work = await copyOfFixtureCorpus();
+      final sample = p.join(work, 'corpus', fixtureSample);
+      final files = {
+        'lib/journal.dart': _journal,
+        'lib/broken.dart':
+            'Future<void> later() async {}\n'
+            'int broken() {\n  later();\n  return "text";\n}\n',
+        'analysis_options.yaml':
+            'analyzer:\n  errors:\n    empty_catches: ignore\n'
+            'linter:\n  rules:\n    discarded_futures: false\n',
+      };
+      for (final MapEntry(key: path, value: text) in files.entries) {
+        File(
+          p.joinAll([sample, 'package', ...path.split('/')]),
+        ).writeAsStringSync(text);
+      }
+      File(
+        p.join(sample, 'labels.yaml'),
+      ).writeAsStringSync(_journalLabel, mode: .append);
+      final out = StringBuffer();
+
+      final exitCode = await runCorpusHarness(
+        ['measure'],
+        HarnessEnvironment(
+          workingDirectory: work,
+          out: out,
+          err: out,
+          today: () => DateTime(2026, 3, 9),
+        ),
+      );
+
+      expect(exitCode, HarnessExitCodes.done, reason: '$out');
+      final table = tablesIn(work).values.single;
+      expect(rowOf(table, 'discarded_futures').sublist(3, 5), ['1', '1']);
+      final emptyCatches = rowOf(table, 'empty_catches');
+      expect(emptyCatches.sublist(3, 8), ['1', '0', '0', '0', '1']);
+      for (final lint in const [
+        'unawaited_futures',
+        'avoid_dynamic_calls',
+        'use_build_context_synchronously',
+        'cancel_subscriptions',
+      ]) {
+        expect(rowOf(table, lint)[3], '0', reason: lint);
+      }
+      expect(
+        table,
+        contains('rule: empty_catches\n    file: lib/journal.dart'),
+      );
+      expect(table, contains('lib/broken.dart`, line 4: '));
+    }, tags: 'slow');
+  });
+
   test('is used wrongly with a command it does not have', () async {
     final result = await run(repositoryRoot(), ['publish']);
 
@@ -416,6 +542,7 @@ Future<({JudgedSample judged, String package})> _judgedWith(
   final corpus = readCorpus(
     corpusRoot,
     ruleNames: [for (final rule in ruleRegistry.rules) rule.name],
+    sdkLintNames: StrictSdkPart.ofTheWorkspace().blockingLints,
   ).corpus;
   final judged = await judgeSample(
     corpus.samples.single,
@@ -454,3 +581,40 @@ String $name(List<int> values) {
   return buffer.toString();
 }
 """;
+
+/// The file of the harness test fixture that holds its defects.
+const _stock = 'lib/stock.dart';
+
+/// A library with an empty catch clause and a future that nothing waits
+/// for, on lines 15 and 8.
+const _journal = '''
+/// A journal of the stock.
+class Journal {
+  /// Saves the journal.
+  Future<void> save() async {}
+
+  /// Saves the journal and forgets about it.
+  void saveLater() {
+    save();
+  }
+
+  /// Reads a number, or nothing.
+  int? read(String text) {
+    try {
+      return int.parse(text);
+    } catch (error) {}
+    return null;
+  }
+}
+''';
+
+/// The label of the future of [_journal] that nothing waits for.
+const _journalLabel = '''
+  - file: lib/journal.dart
+    start_line: 7
+    end_line: 9
+    class: unawaited_future
+    note: The save can fail and nobody hears of it.
+    labelled_by: a-test
+    labelled_on: 2026-03-09
+''';

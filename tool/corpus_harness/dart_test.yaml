@@ -1,0 +1,7 @@
+# The tests tagged `slow` run the real standard analysis command, which
+# starts an analysis server. The quick run leaves them out:
+#
+#   dart test --exclude-tags slow
+tags:
+  slow:
+    timeout: 5m

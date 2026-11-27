@@ -25,6 +25,7 @@ void main() {
   final reading = readCorpus(
     root,
     ruleNames: [for (final rule in ruleRegistry.rules) rule.name],
+    sdkLintNames: StrictSdkPart.ofTheWorkspace().blockingLints,
   );
   final tasks = reading.corpus.tasks;
 

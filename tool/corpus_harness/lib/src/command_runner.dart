@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:analyzer/file_system/file_system.dart';
 import 'package:analyzer/file_system/physical_file_system.dart';
 import 'package:args/command_runner.dart';
@@ -10,6 +12,8 @@ import 'package:corpus_harness/src/measure.dart';
 import 'package:corpus_harness/src/measurement.dart';
 import 'package:corpus_harness/src/measurement_table.dart';
 import 'package:corpus_harness/src/sample_judge.dart';
+import 'package:corpus_harness/src/sdk_lint_judge.dart';
+import 'package:corpus_harness/src/strict_sdk_part.dart';
 import 'package:path/path.dart' as p;
 
 /// The exit codes of the corpus harness.
@@ -51,13 +55,16 @@ Future<int> runCorpusHarness(
 }
 
 /// What the corpus harness is run with: where it runs and where it writes,
-/// the rules it measures, its clock and the file system the corpus is on.
+/// the rules it measures, its clock, the file system the corpus is on and
+/// how it runs the standard analysis command.
 final class HarnessEnvironment {
   /// Creates the environment of one run of the harness in
   /// [workingDirectory], which writes to [out] and [err].
   ///
   /// Unless given, the [rules] are assay's rule registry, [today] is the
-  /// clock of the machine and [resourceProvider] is the disk.
+  /// clock of the machine, [resourceProvider] is the disk and
+  /// [standardAnalysis] starts the standard analysis command as a new
+  /// process of the operating system.
   HarnessEnvironment({
     required this.workingDirectory,
     required this.out,
@@ -65,6 +72,7 @@ final class HarnessEnvironment {
     RuleRegistry? rules,
     this.today = DateTime.now,
     ResourceProvider? resourceProvider,
+    this.standardAnalysis,
   }) : rules = rules ?? ruleRegistry,
        resourceProvider = resourceProvider ?? PhysicalResourceProvider.INSTANCE;
 
@@ -86,6 +94,10 @@ final class HarnessEnvironment {
 
   /// The file system the corpus is on.
   final ResourceProvider resourceProvider;
+
+  /// What runs the standard analysis command, which judges the blocking SDK
+  /// lints, or `null` for a new process of the operating system.
+  final ProgramRunner? standardAnalysis;
 }
 
 /// The harness in its environment: what its commands ask of it.
@@ -96,7 +108,8 @@ final class _Harness {
       err = environment.err,
       rules = environment.rules,
       today = environment.today,
-      provider = environment.resourceProvider;
+      provider = environment.resourceProvider,
+      standardAnalysis = environment.standardAnalysis;
 
   final String workingDirectory;
   final StringSink out;
@@ -104,6 +117,24 @@ final class _Harness {
   final RuleRegistry rules;
   final DateTime Function() today;
   final ResourceProvider provider;
+  final ProgramRunner? standardAnalysis;
+
+  /// The SDK part of the strict preset, which names the blocking SDK lints
+  /// that are measured beside the rules.
+  late final StrictSdkPart sdkPart = StrictSdkPart.ofTheWorkspace();
+
+  /// What the measurement measures: every rule of [rules], each with its
+  /// tier, and every blocking SDK lint, as a rule of the blocking tier.
+  List<MeasuredRule> get measured => [
+    for (final rule in rules.rules)
+      MeasuredRule(name: rule.name, tier: rule.tier),
+    for (final lint in sdkPart.blockingLints)
+      MeasuredRule(
+        name: lint,
+        tier: Tier.blocking,
+        source: ViolationSource.sdk,
+      ),
+  ];
 
   p.Context get _context => provider.pathContext;
 
@@ -124,6 +155,7 @@ final class _Harness {
     final reading = readCorpus(
       root,
       ruleNames: [for (final rule in rules.rules) rule.name],
+      sdkLintNames: sdkPart.blockingLints,
       resourceProvider: provider,
     );
     if (reading.isValid) return reading.corpus;
@@ -142,7 +174,8 @@ final class _Runner extends CommandRunner<int> {
   _Runner(this._harness)
     : super(
         'dart run corpus_harness:corpus',
-        'Validates the corpus and measures every rule of assay on it.',
+        'Validates the corpus and measures every rule of assay, and every '
+            'blocking SDK lint, on it.',
       ) {
     addCommand(_ValidateCommand(_harness));
     addCommand(_MeasureCommand(_harness));
@@ -206,7 +239,8 @@ final class _MeasureCommand extends _CorpusCommand {
 
   @override
   String get description =>
-      "Judges every corpus sample with assay's engine and writes the "
+      "Judges every corpus sample with assay's engine, and with the "
+      'standard analysis command for the blocking SDK lints, and writes the '
       'measurement table: per rule its reports, false-positive rate, catch '
       'rate and ship gate, and every report that lacks an adjudication.';
 
@@ -227,6 +261,7 @@ final class _MeasureCommand extends _CorpusCommand {
       measurement,
       MeasurementRun(
         assayVersion: assayVersion,
+        dartVersion: Platform.version.split(' ').first,
         corpusState: state,
         corpusName: name,
         date: date,
@@ -247,22 +282,29 @@ final class _MeasureCommand extends _CorpusCommand {
   }
 
   /// Judges every sample of [corpus], the corpus at the directory [root],
-  /// and measures every rule on them.
+  /// and measures every rule and every blocking SDK lint on them.
+  ///
+  /// The standard analysis command judges the files that assay's engine
+  /// judged, with the Dart SDK that runs the harness.
   Future<CorpusMeasurement> _measured(Corpus corpus, String root) async {
+    final sdkLints = SdkLintJudging(
+      sdkPart: harness.sdkPart,
+      engine: SecondEngine(rules: harness.rules, run: harness.standardAnalysis),
+    );
     final judged = [
       for (final sample in corpus.samples)
-        await judgeSample(
-          sample,
+        await sdkLints.judge(
+          await judgeSample(
+            sample,
+            corpusRoot: root,
+            rules: harness.rules,
+            resourceProvider: harness.provider,
+          ),
           corpusRoot: root,
-          rules: harness.rules,
-          resourceProvider: harness.provider,
         ),
     ];
     return measure(
-      rules: [
-        for (final rule in harness.rules.rules)
-          MeasuredRule(name: rule.name, tier: rule.tier),
-      ],
+      rules: harness.measured,
       defectClasses: corpus.defectClasses,
       samples: judged,
     );

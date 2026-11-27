@@ -8,6 +8,10 @@ import 'package:path/path.dart' as p;
 /// The names of the rules the memory corpus is validated against.
 const memoryCorpusRules = ['avoid_dynamic', 'avoid_swallowed_errors'];
 
+/// The names of the blocking SDK lints the memory corpus is validated
+/// against.
+const memoryCorpusSdkLints = ['empty_catches'];
+
 /// The directory of the one sample of [validCorpusFiles].
 const sampleDirectory =
     'samples/01-word-count/some-agent-some-model-1.5-2026-01-05-1';
@@ -27,6 +31,8 @@ classes:
 rules:
   avoid_dynamic: [untyped_value]
   avoid_swallowed_errors: [swallowed_error]
+sdk_lints:
+  empty_catches: [swallowed_error]
 ''',
   'tasks/01-word-count/task.yaml': '''
 id: 01-word-count
@@ -113,6 +119,7 @@ CorpusReading readMemoryCorpus([Map<String, String?> changes = const {}]) {
   return readCorpus(
     root,
     ruleNames: memoryCorpusRules,
+    sdkLintNames: memoryCorpusSdkLints,
     resourceProvider: provider,
   );
 }

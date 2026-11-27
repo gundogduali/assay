@@ -12,8 +12,8 @@ abstract final class CorpusLayout {
   /// The directory of the measurement tables, one per measurement run.
   static const measurements = 'measurements';
 
-  /// The file that lists the defect classes and the classes each rule is
-  /// meant to catch.
+  /// The file that lists the defect classes and the classes each rule and
+  /// each blocking SDK lint is meant to catch.
   static const defectClasses = 'defect_classes.yaml';
 
   /// The description of a corpus task, in its directory.
@@ -236,10 +236,12 @@ final class CorpusSample {
 }
 
 /// The list of defect classes, and the classes each rule is meant to catch.
+/// A blocking SDK lint that the measurement judges is a rule here.
 @immutable
 final class DefectClasses {
   /// Creates the list. [classes] holds each defect class with what it means;
-  /// [ofRule] holds, by rule name, the classes the rule is meant to catch.
+  /// [ofRule] holds, by rule name or by the code of the SDK lint, the
+  /// classes the rule is meant to catch.
   DefectClasses({
     required Map<String, String> classes,
     required Map<String, List<String>> ofRule,

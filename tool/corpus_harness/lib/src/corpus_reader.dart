@@ -34,19 +34,26 @@ final class CorpusReading {
 /// the required fields of every record, and that every reference is to a
 /// task, a file, a line or a defect class that exists.
 ///
-/// [ruleNames] are the names of assay's rules: each has to name the defect
-/// classes it is meant to catch. [resourceProvider] is the file system the
-/// corpus is read from; it is the one on disk unless given.
+/// [ruleNames] are the names of assay's rules and [sdkLintNames] those of
+/// the blocking SDK lints that the measurement judges beside them: each has
+/// to name the defect classes it is meant to catch. [resourceProvider] is
+/// the file system the corpus is read from; it is the one on disk unless
+/// given.
 CorpusReading readCorpus(
   String root, {
   required Iterable<String> ruleNames,
+  required Iterable<String> sdkLintNames,
   ResourceProvider? resourceProvider,
 }) {
   final files = CorpusFiles(
     root,
     resourceProvider ?? PhysicalResourceProvider.INSTANCE,
   );
-  final defectClasses = readDefectClasses(files, ruleNames.toList());
+  final defectClasses = readDefectClasses(
+    files,
+    ruleNames: ruleNames.toList(),
+    sdkLintNames: sdkLintNames.toList(),
+  );
   final tasks = readTasks(files);
   final samples = readSamples(files, defectClasses);
   return CorpusReading(

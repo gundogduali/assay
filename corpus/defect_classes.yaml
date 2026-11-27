@@ -1,10 +1,12 @@
-# The defect classes of the corpus, and the classes each rule of assay is
-# meant to catch.
+# The defect classes of the corpus, and the classes each rule of assay and
+# each blocking SDK lint is meant to catch.
 #
 # A label in a corpus sample names one class of `classes`. A report of a rule
 # that falls on a labelled defect of a class the rule names under `rules` is
 # a true report; the catch rate of the rule counts the labelled defects of
-# those classes.
+# those classes. The blocking SDK lints, which the standard analysis command
+# judges under the strict preset, name theirs under `sdk_lints` and are
+# measured the same way.
 #
 # A class describes what is wrong with the code, in the words of someone who
 # reads it, and not what a rule looks for. Classes that no rule names yet are
@@ -442,6 +444,16 @@ classes:
   secret_in_log: >-
     A password, a token or another credential is written to the log, where
     other apps, crash reports and support tools read it.
+  unawaited_future: >-
+    A future is started and neither awaited, nor kept, nor marked as meant
+    to run on its own, so its failure goes uncaught and nothing waits for it
+    to end.
+  call_on_dynamic_value: >-
+    A member of a value whose type is dynamic is called or read, so a
+    missing member or a wrong argument is found only at run time.
+  context_used_after_async_gap: >-
+    A BuildContext is used after an asynchronous gap without checking that
+    its widget is still mounted, so it can reach a widget that is gone.
   other: >-
     A defect of none of the classes above. The note says what it is.
 
@@ -593,3 +605,13 @@ rules:
   javascript_channel_open_to_any_page: [exposed_webview_bridge]
   link_parameter_opened_unchecked: [unchecked_link_target]
   secret_in_plain_preferences: [cleartext_secret_storage]
+
+# The SDK lints that the strict preset raises to a warning, which makes them
+# blocking. Each is measured like a rule of the blocking tier.
+sdk_lints:
+  empty_catches: [swallowed_error]
+  unawaited_futures: [unawaited_future]
+  discarded_futures: [unawaited_future]
+  avoid_dynamic_calls: [call_on_dynamic_value]
+  use_build_context_synchronously: [context_used_after_async_gap]
+  cancel_subscriptions: [resource_not_released]

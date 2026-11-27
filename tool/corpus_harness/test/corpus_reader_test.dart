@@ -62,8 +62,8 @@ void main() {
       expect(adjudication.verdict, AdjudicationVerdict.falsePositive);
     });
 
-    test('is read with its defect classes and the classes each rule '
-        'names', () {
+    test('is read with its defect classes and the classes each rule and '
+        'each blocking SDK lint names', () {
       final classes = reading.corpus.defectClasses;
       expect(classes.classes.keys, [
         'untyped_value',
@@ -71,6 +71,7 @@ void main() {
         'other',
       ]);
       expect(classes.classesOf('avoid_dynamic'), ['untyped_value']);
+      expect(classes.classesOf('empty_catches'), ['swallowed_error']);
     });
 
     test('may have no sample yet', () {
@@ -354,9 +355,40 @@ void main() {
     });
 
     test('names no rule that does not exist', () {
-      final text = '${validCorpusFiles()[file]}  avoid_everything: [other]\n';
+      final text = edited(
+        file,
+        'sdk_lints:',
+        '  avoid_everything: [other]\nsdk_lints:',
+      );
 
       expect(problemsWith(file, text), [problem(file, 'avoid_everything')]);
+    });
+
+    test('has every blocking SDK lint name the classes it is meant to '
+        'catch, under a section of its own', () {
+      final text = edited(
+        file,
+        'sdk_lints:\n  empty_catches: [swallowed_error]\n',
+        '  empty_catches: [swallowed_error]\nsdk_lints: {}\n',
+      );
+
+      expect(problemsWith(file, text), [
+        problem(file, '`empty_catches` is not a rule of assay'),
+        problem(file, 'The SDK lint `empty_catches` names no defect class'),
+      ]);
+    });
+
+    test('names under the SDK lints only those the measurement judges, and '
+        'no rule of assay', () {
+      final text =
+          '${validCorpusFiles()[file]}'
+          '  avoid_print: [other]\n'
+          '  avoid_dynamic: [untyped_value]\n';
+
+      expect(problemsWith(file, text), [
+        problem(file, '`avoid_print` is not a blocking SDK lint'),
+        problem(file, '`avoid_dynamic` is not a blocking SDK lint'),
+      ]);
     });
   });
 

@@ -6,53 +6,113 @@ import 'package:yaml/yaml.dart';
 final _className = RegExp(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$');
 
 /// The list of defect classes of the corpus in [files], or `null` with a
-/// problem when its file cannot be read. [ruleNames] are the names of
-/// assay's rules: each has to name the defect classes it is meant to catch.
-DefectClasses? readDefectClasses(CorpusFiles files, List<String> ruleNames) {
-  const path = CorpusLayout.defectClasses;
-  final map = files.readMap(path);
+/// problem when its file cannot be read.
+///
+/// [ruleNames] are the names of assay's rules, and [sdkLintNames] those of
+/// the blocking SDK lints that the measurement judges beside them: each
+/// has to name the defect classes it is meant to catch, the rules under
+/// `rules` and the SDK lints under `sdk_lints`.
+DefectClasses? readDefectClasses(
+  CorpusFiles files, {
+  required List<String> ruleNames,
+  required List<String> sdkLintNames,
+}) {
+  final map = files.readMap(CorpusLayout.defectClasses);
   if (map == null) return null;
 
   final fields = RecordFields(
     map,
-    path,
+    CorpusLayout.defectClasses,
     'the list of defect classes',
     files.problem,
   );
   final written = fields.map('classes');
   final rules = fields.map('rules');
+  final sdkLints = fields.map('sdk_lints');
   fields.finish();
 
-  final classes = _classesIn(written ?? YamlMap(), files);
-  final ofRule = <String, List<String>>{};
-  for (final MapEntry(:key, :value) in (rules ?? YamlMap()).nodes.entries) {
-    final rule = '${key is YamlScalar ? key.value : key}';
-    if (!ruleNames.contains(rule)) {
-      files.problem(path, '`$rule` is not a rule of assay.');
-      continue;
-    }
-    ofRule[rule] = _classesNamedFor(rule, value, classes, files);
-  }
-  if (rules != null) _checkEveryRuleNamesOne(files, ruleNames, ofRule);
-  return DefectClasses(classes: classes, ofRule: ofRule);
+  final sections = _Sections(files, _classesIn(written ?? YamlMap(), files));
+  return DefectClasses(
+    classes: sections.classes,
+    ofRule: {
+      if (rules != null) ...sections.ofEach(rules, ruleNames, _rulesOfAssay),
+      if (sdkLints != null)
+        ...sections.ofEach(sdkLints, sdkLintNames, _sdkLints),
+    },
+  );
 }
 
-/// Notes as a problem each of [ruleNames] for which [ofRule] holds no
-/// defect class.
-void _checkEveryRuleNamesOne(
-  CorpusFiles files,
-  List<String> ruleNames,
-  Map<String, List<String>> ofRule,
-) {
-  for (final rule in ruleNames) {
-    if (ofRule[rule]?.isEmpty ?? true) {
-      files.problem(
-        CorpusLayout.defectClasses,
-        'The rule `$rule` names no defect class it is '
-        'meant to catch.',
-      );
+/// What a section of the list of defect classes names the classes of: what
+/// one of them is, and how a sentence names one.
+typedef _Kind = ({String what, String one});
+
+const _Kind _rulesOfAssay = (what: 'a rule of assay', one: 'The rule');
+
+const _Kind _sdkLints = (
+  what: 'a blocking SDK lint that the measurement judges',
+  one: 'The SDK lint',
+);
+
+/// The reading of the sections of the list of defect classes in [files]
+/// that name, for each rule or SDK lint, the classes of [classes] it is
+/// meant to catch.
+final class _Sections {
+  _Sections(this.files, this.classes);
+
+  final CorpusFiles files;
+
+  /// Every defect class of the list by its name, with what it means.
+  final Map<String, String> classes;
+
+  /// The defect classes that [section] names for each of [names], the
+  /// rules or SDK lints of [kind], by name. A name that is none of [names]
+  /// is a problem, and so is each of [names] that names no class.
+  Map<String, List<String>> ofEach(
+    YamlMap section,
+    List<String> names,
+    _Kind kind,
+  ) {
+    final ofEach = <String, List<String>>{};
+    for (final MapEntry(:key, :value) in section.nodes.entries) {
+      final name = '${key is YamlScalar ? key.value : key}';
+      if (names.contains(name)) {
+        ofEach[name] = _namedFor(name, value, kind);
+      } else {
+        _problem('`$name` is not ${kind.what}.');
+      }
     }
+    for (final name in names) {
+      if (ofEach[name]?.isEmpty ?? true) {
+        _problem(
+          '${kind.one} `$name` names no defect class it is meant to catch.',
+        );
+      }
+    }
+    return ofEach;
   }
+
+  /// The defect classes that [written] names for [name], a rule or an SDK
+  /// lint of [kind]: those of [classes]. A name that is none of them is a
+  /// problem.
+  List<String> _namedFor(String name, YamlNode written, _Kind kind) {
+    final named = <String>[];
+    if (written is! YamlList) return named;
+    for (final node in written.nodes) {
+      final value = node.value;
+      if (value is String && classes.containsKey(value)) {
+        named.add(value);
+      } else {
+        _problem(
+          '${kind.one} `$name` names `$value`, which is not a defect class '
+          'of the list.',
+        );
+      }
+    }
+    return named;
+  }
+
+  void _problem(String message) =>
+      files.problem(CorpusLayout.defectClasses, message);
 }
 
 /// The defect classes that [written] holds, the `classes` of the list of
@@ -81,30 +141,4 @@ Map<String, String> _classesIn(YamlMap written, CorpusFiles files) {
     }
   }
   return classes;
-}
-
-/// The defect classes that [written] names for [rule] in the list of
-/// defect classes: those of [classes]. A name that is none of them is a
-/// problem.
-List<String> _classesNamedFor(
-  String rule,
-  YamlNode written,
-  Map<String, String> classes,
-  CorpusFiles files,
-) {
-  final named = <String>[];
-  if (written is! YamlList) return named;
-  for (final node in written.nodes) {
-    final name = node.value;
-    if (name is String && classes.containsKey(name)) {
-      named.add(name);
-    } else {
-      files.problem(
-        CorpusLayout.defectClasses,
-        'The rule `$rule` names `$name`, which is not a '
-        'defect class of the list.',
-      );
-    }
-  }
-  return named;
 }
