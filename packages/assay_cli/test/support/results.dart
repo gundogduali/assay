@@ -380,3 +380,121 @@ AssayResult resultWithEverything() => ResultParts(
     ),
   ],
 ).result;
+
+/// A region of `duplicated_code` in [file] from [first] to [last], whose
+/// code is copied at [copies], each a file and its first and last lines.
+ResultViolation duplicatedRegion(
+  String file,
+  int first,
+  int last, {
+  required List<(String, int, int)> copies,
+}) {
+  ViolationRange lines(int first, int last) => ViolationRange(
+    startLine: first,
+    startColumn: 1,
+    endLine: last,
+    endColumn: 2,
+  );
+  const of = Reported.duplicatedCode();
+  final region = lines(first, last);
+  final related = [
+    for (final (file, first, last) in copies)
+      RelatedPlace(file: file, range: lines(first, last)),
+  ];
+  final count = last - first + 1;
+  return ResultViolation(
+    rule: of.rule,
+    source: of.source,
+    tier: of.tier,
+    file: file,
+    range: region,
+    message:
+        'This block of $count lines is duplicated at '
+        '${[for (final place in related) '${place.file}:${place.range.startLine}-${place.range.endLine}'].join(', ')}.',
+    howToFix: of.howToFix,
+    fingerprint: Fingerprint(
+      rule: of.rule,
+      file: file,
+      lineDigest: 'the line $first',
+      ordinal: 0,
+    ),
+    relatedPlaces: related,
+  );
+}
+
+/// The result of `cross-file duplicated_code` that the grouped view was
+/// drawn for: 13 regions in 11 files of 287, which make 6 groups, one of
+/// three places with two in one file, and one of two places in one file.
+/// A copy of the code of a region in another file can lie inside the
+/// region of that file, as one region holds the code of two others.
+AssayResult duplicationOfTheMockup() {
+  const widgets = 'lib/product/ui/widgets/button';
+  const detailMenu = '$widgets/item_detail_overflow_menu_button.dart';
+  const menu = '$widgets/item_overflow_menu_button.dart';
+  const itemContext =
+      'lib/presentation/item_detail/view/item_detail_context.dart';
+  const listContext =
+      'lib/presentation/list_detail/view/list_detail_context.dart';
+  const favorites = 'lib/presentation/favorites/view/favorites_view.dart';
+  const lists = 'lib/presentation/lists/widgets/lists_success_widget.dart';
+  const createBody =
+      'lib/presentation/create_item/widgets/create_item_body.dart';
+  const editBody = 'lib/presentation/edit_item/widgets/edit_item_body.dart';
+  const mixin = 'lib/core/mixins/repository_mixin.dart';
+  const createContext =
+      'lib/presentation/create_item/view/create_item_context.dart';
+  const editContext = 'lib/presentation/edit_item/view/edit_item_context.dart';
+  final violations = [
+    duplicatedRegion(
+      detailMenu,
+      56,
+      149,
+      copies: [(menu, 66, 101), (menu, 113, 171)],
+    ),
+    duplicatedRegion(menu, 66, 101, copies: [(detailMenu, 56, 91)]),
+    duplicatedRegion(menu, 113, 171, copies: [(detailMenu, 91, 149)]),
+    duplicatedRegion(itemContext, 60, 98, copies: [(listContext, 71, 109)]),
+    duplicatedRegion(listContext, 71, 109, copies: [(itemContext, 60, 98)]),
+    duplicatedRegion(favorites, 137, 171, copies: [(lists, 28, 62)]),
+    duplicatedRegion(lists, 28, 62, copies: [(favorites, 137, 171)]),
+    duplicatedRegion(createBody, 492, 522, copies: [(editBody, 83, 113)]),
+    duplicatedRegion(editBody, 83, 113, copies: [(createBody, 492, 522)]),
+    duplicatedRegion(mixin, 11, 22, copies: [(mixin, 26, 37)]),
+    duplicatedRegion(mixin, 26, 37, copies: [(mixin, 11, 22)]),
+    duplicatedRegion(createContext, 43, 52, copies: [(editContext, 25, 34)]),
+    duplicatedRegion(editContext, 25, 34, copies: [(createContext, 43, 52)]),
+  ];
+  final paths = {for (final violation in violations) violation.file};
+  return AssayResult(
+    command: 'cross-file',
+    scope: ResultScope.project,
+    configuration: ResultConfiguration(
+      optionsFile: 'analysis_options.yaml',
+      preset: 'strict',
+      presetIsDevelopmentVariant: true,
+      rulesOn: const [],
+      rulesOff: const [],
+      errors: const [],
+    ),
+    files: [
+      for (final path in paths)
+        ResultFile(path: path, status: FileStatus.judged),
+      for (var index = paths.length; index < 287; index++)
+        ResultFile(
+          path: 'lib/other/file_$index.dart',
+          status: FileStatus.judged,
+        ),
+    ],
+    compileErrors: const [],
+    violations: violations,
+    hiddenViolations: const [],
+    suppressions: const [],
+    crossFile: CrossFileReport(
+      checks: const [
+        CrossFileCheckOutcome('duplicated_code', CrossFileCheckStatus.ran),
+      ],
+      filesRead: 298,
+      took: const Duration(milliseconds: 10500),
+    ),
+  );
+}

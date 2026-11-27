@@ -362,8 +362,8 @@ void main() {
       );
     });
 
-    test('runs duplicated_code alone when it is named, and prints each '
-        'region with the places of the other copies', () async {
+    test('runs duplicated_code alone when it is named, and prints the two '
+        'copies as one group of two places', () async {
       final project = await projectWithCopies({
         'lib/screens/home.dart': summaryLibrary('homeSummary'),
         'lib/screens/detail.dart': summaryLibrary('detailSummary'),
@@ -376,21 +376,19 @@ void main() {
         rowsOfBox(run.out, 'assay cross-file')[1],
         'Checks  duplicated_code',
       );
-      expect(rowsOfBox(run.out, 'Violations').skip(2), [
-        'lib/screens/detail.dart  1 violation',
-        '!  4:21  duplicated_code  advisory',
-        '         This block of 29 lines is duplicated at '
-            'lib/screens/home.dart:4-32.',
-        '',
-        'lib/screens/home.dart  1 violation',
-        '!  4:19  duplicated_code  advisory',
-        '         This block of 29 lines is duplicated at '
-            'lib/screens/detail.dart:4-32.',
+      expect(titlesIn(run.out), [
+        'assay cross-file',
+        '! duplicated_code * advisory',
+        'ok PASS',
       ]);
-      expect(rowsOfBox(run.out, 'Checks').skip(2), [
-        'duplicated_code  advisory      2',
-        '  -> Move the shared code into one function, widget or class, and '
-            'use it from each place.',
+      expect(boxesIn(run.out)[1].right, '1 group * 2 places');
+      expect(rowsOfBox(run.out, '! duplicated_code * advisory').skip(2), [
+        ' 1  2 places',
+        '    lib/screens/detail.dart${' ' * 55}4-32  29 lines',
+        '    lib/screens/home.dart${' ' * 57}4-32  29 lines',
+        '',
+        '-> Move the shared code into one function, widget or class, and use '
+            'it from each place.',
       ]);
       expect(rowsOfBox(run.out, 'ok PASS'), [
         '0 blocking * 2 advisory * 2 of 3 files',

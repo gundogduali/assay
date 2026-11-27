@@ -3,6 +3,7 @@ import 'package:assay_cli/src/fingerprint/fingerprint.dart';
 import 'package:assay_cli/src/reporters/console_box.dart';
 import 'package:assay_cli/src/reporters/console_cross_file.dart';
 import 'package:assay_cli/src/reporters/console_gate_blocks.dart';
+import 'package:assay_cli/src/reporters/console_grouped_view.dart';
 import 'package:assay_cli/src/reporters/console_legend.dart';
 import 'package:assay_cli/src/reporters/console_metrics.dart';
 import 'package:assay_cli/src/reporters/console_page.dart';
@@ -31,6 +32,9 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// - the violations, under the file each is in, each by its place, its
 ///   rule, its tier and what the gate says of it; a result of a file as a
 ///   whole, as an asset check gives, has no line;
+/// - for each rule whose violations name related places, the other copies
+///   of a duplicated region, a box of its own that groups the places they
+///   connect, see [GroupedView];
 /// - the rules that are violated, each once, with how often and in which
 ///   tier, and with its message and its how-to-fix text;
 /// - for the project judgement of the gate against a baseline: the size of
@@ -110,7 +114,8 @@ final class ConsoleReporter implements Reporter {
       return ConsoleMetrics(style).report(result, metrics);
     }
     final page = ConsolePage(style, width: width);
-    final byFile = violationsByFile(_listed(result));
+    final (:grouped, :inRows) = _byView(_listed(result).toList());
+    final byFile = violationsByFile(inRows);
     final legend = Legend.of(byFile.values.expand((inFile) => inFile));
     final files = ViolationBoxes(style, result);
     final head = ResultHead(style);
@@ -123,6 +128,7 @@ final class ConsoleReporter implements Reporter {
         ]),
         ?files.notJudged(),
         ?files.violations(byFile, legend),
+        for (final ofRule in grouped) GroupedView(style, result).box(ofRule),
         ?legendBox(
           style,
           legend,
@@ -136,6 +142,31 @@ final class ConsoleReporter implements Reporter {
       below: [
         for (final line in ConsoleCrossFile(style).belowTheVerdict(result))
           ...page.lines([Span(line, paint: style.dim)]),
+      ],
+    );
+  }
+
+  /// [listed], the violations the report lists, apart by how they are
+  /// shown: those of each rule whose violations name related places, in
+  /// a grouped view of the rule, the rules in the order of their names;
+  /// and the others, in rows.
+  static ({List<List<ResultViolation>> grouped, List<ResultViolation> inRows})
+  _byView(List<ResultViolation> listed) {
+    final byRule = <String, List<ResultViolation>>{};
+    for (final violation in listed) {
+      (byRule[violation.rule] ??= []).add(violation);
+    }
+    final grouped = {
+      for (final MapEntry(key: rule, value: ofRule) in byRule.entries)
+        if (GroupedView.groups(ofRule)) rule: ofRule,
+    };
+    return (
+      grouped: [
+        for (final rule in grouped.keys.toList()..sort()) ?grouped[rule],
+      ],
+      inRows: [
+        for (final violation in listed)
+          if (!grouped.containsKey(violation.rule)) violation,
       ],
     );
   }

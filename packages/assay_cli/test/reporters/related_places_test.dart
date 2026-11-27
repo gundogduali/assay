@@ -1,5 +1,7 @@
 /// What the reporters whose format has no place for the related places of
-/// a violation make of them: they write its message, which names them.
+/// a violation make of them: they write its message, which names them. The
+/// console reporter has a place for them, its grouped view, see
+/// `console_grouped_view_test.dart`.
 library;
 
 import 'package:assay_cli/assay_cli.dart';
@@ -40,8 +42,6 @@ void main() {
   });
 
   final reporters = <String, Reporter>{
-    'the console reporter': const ConsoleReporter(),
-    'the full report of the gate': const ConsoleReporter.fullReport(),
     'the GitHub reporter': const GithubReporter(),
     'the GitLab reporter': const GitlabReporter(),
     'the Markdown reporter': const MarkdownReporter(),
