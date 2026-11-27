@@ -1,6 +1,8 @@
 import 'package:assay_cli/assay_cli.dart';
 import 'package:test/test.dart';
 
+import '../support/console_text.dart';
+
 /// The lines of [box] drawn 40 columns wide in [style].
 List<String> _drawn(
   ConsoleBox box, {
@@ -119,12 +121,34 @@ below
       );
     });
 
+    test('has its title as its one row where it has no rows of its own, '
+        'so that it is never an empty frame', () {
+      expect(
+        const ConsoleBox(
+          'ok 1 file changed.',
+          [],
+        ).linesIn(ConsoleStyle.plain, 30),
+        [
+          '+----------------------------+',
+          '| ok 1 file changed.         |',
+          '+----------------------------+',
+        ],
+      );
+      final done = const ConsoleBox(
+        '✓ Done',
+        [],
+      ).linesIn(ConsoleStyle.terminal, 30).join('\n');
+      expect(titlesIn(done), ['✓ Done']);
+      expect(rowsOfBox(done, '✓ Done'), isEmpty);
+    });
+
     test('colours its frame as secondary text and its title bold, a box of '
         'what is in order green, one of what fails red and one of what '
         'makes nothing fail yellow', () {
       const terminal = ConsoleStyle.terminal;
-      String top(BoxTone tone) =>
-          ConsoleBox('T', const [], tone: tone).linesIn(terminal, 10).first;
+      String top(BoxTone tone) => ConsoleBox('T', const [
+        BoxGap(),
+      ], tone: tone).linesIn(terminal, 10).first;
 
       expect(
         top(BoxTone.plain),

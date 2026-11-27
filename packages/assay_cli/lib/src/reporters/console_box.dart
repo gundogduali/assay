@@ -88,7 +88,14 @@ enum BoxTone {
 /// The plain form draws it with `+`, `-` and `|`. A row has one column of
 /// space inside each side. A title and a text on the right that do not fit
 /// in the top line move into the rows, where they are set like any text,
-/// so that no line of a box is wider than the box.
+/// so that no line of a box is wider than the box. A box with no rows has
+/// its title as its one row, so that it is never an empty frame:
+///
+/// ```text
+/// ╭─────────────────────────────────╮
+/// │ ✓ 1 file changed.               │
+/// ╰─────────────────────────────────╯
+/// ```
 final class ConsoleBox {
   /// Creates the box titled [title] with the rows of [parts], and [right]
   /// at the right of its top line where it is given.
@@ -139,7 +146,8 @@ final class ConsoleBox {
   static const _besideTheRight = 3;
 
   /// The top line of the box, and the parts that the title or the text on
-  /// the right move into the rows where they do not fit in it.
+  /// the right move into the rows where they do not fit in it, or where the
+  /// box has no rows of its own.
   (String, List<BoxPart>) _topLine(_Frame frame, int width) {
     final title = ConsoleStyle.shown(this.title);
     final right = switch (this.right) {
@@ -154,7 +162,7 @@ final class ConsoleBox {
         : ConsoleStyle.columnsOf(right) + _besideTheRight;
     final h = frame.horizontal;
     final start = '${frame.paint('${frame.topLeft}$h')} ${frame.title(title)} ';
-    if (right != null && fill - rightColumns >= 1) {
+    if (parts.isNotEmpty && right != null && fill - rightColumns >= 1) {
       return (
         '$start${frame.paint(h * (fill - rightColumns))} $right '
             '${frame.paint('$h${frame.topRight}')}',
@@ -164,7 +172,7 @@ final class ConsoleBox {
     final rightRow = [
       if (right != null) BoxText([Span(right)], toTheRight: true),
     ];
-    if (fill >= 1) {
+    if (parts.isNotEmpty && fill >= 1) {
       return ('$start${frame.paint('${h * fill}${frame.topRight}')}', rightRow);
     }
     return (

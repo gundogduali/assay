@@ -288,7 +288,7 @@ ${_rulesNotInCore.replaceAll('-  ', '○  ')}''');
       expect(
         forced.out,
         contains(
-          '\x1B[32m╭─\x1B[0m \x1B[1m\x1B[32m✓ No configuration errors'
+          '\x1B[32m│\x1B[0m \x1B[1m\x1B[32m✓ No configuration errors'
           '\x1B[0m\x1B[0m ',
         ),
       );

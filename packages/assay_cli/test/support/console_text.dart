@@ -26,25 +26,45 @@ String unbroken(String text) => text.replaceAll(RegExp(r'\s+'), ' ');
 
 /// The boxes of [text], a console report, in their order: each by its
 /// title, with its rows between the frame, without the frame and the
-/// space inside it, and without the spaces at their ends. The colour of
-/// [text] is taken out first.
+/// space inside it, and without the spaces at their ends. A box whose top
+/// line holds no title, as a box with no rows of its own, is titled by its
+/// first row. The colour of [text] is taken out first.
 List<({String title, String? right, List<String> rows})> boxesIn(String text) {
   final boxes = <({String title, String? right, List<String> rows})>[];
   List<String>? rows;
+  var titleInRows = false;
   for (final line in withoutColour(text).split('\n')) {
-    final top = RegExp(
-      r'^[╭+][─-] (.*?) [─-]+(?: (.*) [─-])?[╮+]$',
-    ).firstMatch(line);
-    if (top != null && rows == null) {
+    final top = rows == null ? _topOf(line) : null;
+    if (top != null) {
       rows = [];
-      boxes.add((title: top[1] ?? '', right: top[2], rows: rows));
+      boxes.add((title: top.title ?? '', right: top.right, rows: rows));
+      titleInRows = top.title == null;
     } else if (rows != null && RegExp(r'^[╰+][─-]+[╯+]$').hasMatch(line)) {
       rows = null;
     } else if (rows != null && RegExp('^[│|] ').hasMatch(line)) {
-      rows.add(line.substring(2, line.length - 2).trimRight());
+      final row = line.substring(2, line.length - 2).trimRight();
+      if (titleInRows) {
+        boxes.last = (title: row, right: null, rows: rows);
+        titleInRows = false;
+      } else {
+        rows.add(row);
+      }
     }
   }
   return boxes;
+}
+
+/// What the top line [line] of a box says: its title and its text on the
+/// right, with no title where the line is only the frame; `null` where
+/// [line] is no top line.
+({String? title, String? right})? _topOf(String line) {
+  final top = RegExp(
+    r'^[╭+][─-] (.*?) [─-]+(?: (.*) [─-])?[╮+]$',
+  ).firstMatch(line);
+  if (top != null) return (title: top[1] ?? '', right: top[2]);
+  return RegExp(r'^[╭+][─-]+[╮+]$').hasMatch(line)
+      ? (title: null, right: null)
+      : null;
 }
 
 /// The rows of the box of [text] whose title is [title].

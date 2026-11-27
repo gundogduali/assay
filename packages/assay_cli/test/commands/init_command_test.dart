@@ -614,7 +614,7 @@ plugins:
     expect(coloured.out, contains('\x1B[31m✗\x1B[0m  Left as it is: '));
     expect(
       coloured.out,
-      contains('\x1B[31m╭─\x1B[0m \x1B[1m\x1B[31m✗ 1 file not changed'),
+      contains('\x1B[31m│\x1B[0m \x1B[1m\x1B[31m✗ 1 file not changed'),
     );
   });
 }
