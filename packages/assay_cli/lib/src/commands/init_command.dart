@@ -8,6 +8,10 @@ import 'package:assay_cli/src/failure_text.dart';
 import 'package:assay_cli/src/init/edited_file.dart';
 import 'package:assay_cli/src/init/preset_adoption.dart';
 import 'package:assay_cli/src/project/project.dart';
+import 'package:assay_cli/src/reporters/console_box.dart';
+import 'package:assay_cli/src/reporters/console_spans.dart';
+import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/reporters/console_table.dart';
 import 'package:path/path.dart' as p;
 
 /// `init`: sets a project up for assay in one command.
@@ -108,16 +112,29 @@ final class InitCommand extends AssayCommand {
         : ExitCodes.pass;
   }
 
-  /// Prints what was done with each of [files], a summary, and where the
+  /// Prints what was done with each of [files], in a box of the files
+  /// below the head, a last box that sums it up, and below it where the
   /// judgement of the changes of an AI agent is found.
-  void _print(List<InitFileReport> files) => environment.out.writeln(
-    [
-      style.bold('assay $name'),
-      for (final file in files) file.printedIn(this),
-      _summaryOf(files),
-      style.wrapped(agentPluginLine, first: '').join('\n'),
-    ].join('\n\n'),
-  );
+  void _print(List<InitFileReport> files) {
+    final page = this.page;
+    environment.out.write(
+      page.drawn([
+        ConsoleBox('assay $name', const []),
+        ConsoleBox('Files', [
+          ConsoleTable(
+            const [TableColumn(''), TableColumn('', flexible: true)],
+            [
+              for (final (index, file) in files.indexed) ...[
+                if (index > 0) const GapRow(),
+                ...file.rowsIn(style),
+              ],
+            ],
+          ),
+        ], right: ConsoleStyle.count(files.length, 'file')),
+        _summaryOf(files),
+      ], below: page.lines([const Span(agentPluginLine)])),
+    );
+  }
 
   /// The line that says where the judgement of the changes of an AI agent
   /// at the end of each of its turns is found: in the agent plugin, which
@@ -226,8 +243,9 @@ final class InitCommand extends AssayCommand {
     }
   }
 
-  /// The last line: how many files were changed and how many refused.
-  String _summaryOf(List<InitFileReport> files) {
+  /// The last box: how many files were changed and how many refused, in
+  /// its title.
+  ConsoleBox _summaryOf(List<InitFileReport> files) {
     int count(bool Function(InitOutcome outcome) test) =>
         files.where((file) => test(file.outcome)).length;
     final written = count(
@@ -236,13 +254,20 @@ final class InitCommand extends AssayCommand {
     );
     final refused = count((outcome) => outcome == InitOutcome.refused);
     if (refused > 0) {
-      return '${style.red(style.failMark)} '
-          '${_files(refused)} not changed, see above'
-          '${written == 0 ? '' : '; ${_files(written)} changed'}.';
+      return ConsoleBox(
+        '${style.failMark} ${_files(refused)} not changed, see above'
+        '${written == 0 ? '' : '; ${_files(written)} changed'}.',
+        const [],
+        tone: BoxTone.failing,
+      );
     }
-    return written == 0
-        ? '${style.green(style.passMark)} Nothing to change.'
-        : '${style.green(style.passMark)} ${_files(written)} changed.';
+    return ConsoleBox(
+      written == 0
+          ? '${style.passMark} Nothing to change.'
+          : '${style.passMark} ${_files(written)} changed.',
+      const [],
+      tone: BoxTone.inOrder,
+    );
   }
 
   static String _files(int count) => count == 1 ? '1 file' : '$count files';

@@ -26,30 +26,40 @@ void main() {
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay fix * recommended (development variant) * 109 rules * 4 files
++- assay fix --------------------------------------------------------------------------------------+
+| Preset  recommended (development variant)                                                        |
+| Rules   109                                                                                      |
+| Files   4                                                                                        |
++--------------------------------------------------------------------------------------------------+
 
-lib/names.dart                           [3 to fix]
-  + 3:3   no_commented_out_code: Delete the commented-out code
-      - 3 |   /* names.clear(); */
-  + 5:17  no_commented_out_code: Delete the commented-out code
-      - 5 |   store(names); // print(names);
-      + 5 |   store(names);
-  + 11:1  no_commented_out_code: Delete the commented-out code
-      - 10 |
-      - 11 | // void load() {
-      - 12 | //   store([]);
-      - 13 | // }
++- To fix -------------------------------------------------------------------------- 4 in 2 files -+
+|    Line  Rule                   Fix                                                              |
+|    --------------------------------------------------------------------------------------------- |
+| lib/names.dart  3 to fix                                                                         |
+| +  3:3   no_commented_out_code  Delete the commented-out code                                    |
+|          - 3 |   /* names.clear(); */                                                            |
+| +  5:17  no_commented_out_code  Delete the commented-out code                                    |
+|          - 5 |   store(names); // print(names);                                                  |
+|          + 5 |   store(names);                                                                   |
+| +  11:1  no_commented_out_code  Delete the commented-out code                                    |
+|          - 10 |                                                                                  |
+|          - 11 | // void load() {                                                                 |
+|          - 12 | //   store([]);                                                                  |
+|          - 13 | // }                                                                             |
+|                                                                                                  |
+| lib/prices.dart  1 to fix                                                                        |
+| +  7:3   no_commented_out_code  Delete the commented-out code                                    |
+|          - 7 |   // for (var index = 0; index < prices.length; index++) {                        |
+|          - 8 |   //   sum += prices[index];                                                      |
+|          - 9 |   // }                                                                            |
++--------------------------------------------------------------------------------------------------+
 
-lib/prices.dart                          [1 to fix]
-  + 7:3  no_commented_out_code: Delete the commented-out code
-      - 7 |   // for (var index = 0; index < prices.length; index++) {
-      - 8 |   //   sum += prices[index];
-      - 9 |   // }
-
-Dry run  Would fix 4 violations in 2 files. Nothing was written.
++- Dry run ----------------------------------------------------------------------------------------+
+| Would fix 4 violations in 2 files. Nothing was written.                                          |
++--------------------------------------------------------------------------------------------------+
 ''');
       expect(run.err, isEmpty);
-      expect(widestLine(run.out), lessThanOrEqualTo(80));
+      expectBoxesOfWidth(run.out, 100);
       expect(_filesOf(root), before);
     });
 
@@ -62,17 +72,27 @@ Dry run  Would fix 4 violations in 2 files. Nothing was written.
 
       expect(run.exitCode, 0);
       expect(run.out, '''
-assay fix * recommended (development variant) * 109 rules * 4 files
++- assay fix --------------------------------------------------------------------------------------+
+| Preset  recommended (development variant)                                                        |
+| Rules   109                                                                                      |
+| Files   4                                                                                        |
++--------------------------------------------------------------------------------------------------+
 
-lib/names.dart                           [3 fixed]
-  + 3:3   no_commented_out_code: Delete the commented-out code
-  + 5:17  no_commented_out_code: Delete the commented-out code
-  + 11:1  no_commented_out_code: Delete the commented-out code
++- Fixed --------------------------------------------------------------------------- 4 in 2 files -+
+|    Line  Rule                   Fix                                                              |
+|    --------------------------------------------------------------------------------------------- |
+| lib/names.dart  3 fixed                                                                          |
+| +  3:3   no_commented_out_code  Delete the commented-out code                                    |
+| +  5:17  no_commented_out_code  Delete the commented-out code                                    |
+| +  11:1  no_commented_out_code  Delete the commented-out code                                    |
+|                                                                                                  |
+| lib/prices.dart  1 fixed                                                                         |
+| +  7:3   no_commented_out_code  Delete the commented-out code                                    |
++--------------------------------------------------------------------------------------------------+
 
-lib/prices.dart                          [1 fixed]
-  + 7:3  no_commented_out_code: Delete the commented-out code
-
-Done  Fixed 4 violations in 2 files.
++- ok Done ----------------------------------------------------------------------------------------+
+| Fixed 4 violations in 2 files.                                                                   |
++--------------------------------------------------------------------------------------------------+
 ''');
       expect(run.err, isEmpty);
       final after = _filesOf(root);
@@ -125,9 +145,15 @@ int total(List<int> prices) {
 
       expect(again.exitCode, 0);
       expect(again.out, '''
-assay fix * recommended (development variant) * 109 rules * 4 files
++- assay fix --------------------------------------------------------------------------------------+
+| Preset  recommended (development variant)                                                        |
+| Rules   109                                                                                      |
+| Files   4                                                                                        |
++--------------------------------------------------------------------------------------------------+
 
-Done  Nothing was fixed.
++- ok Done ----------------------------------------------------------------------------------------+
+| Nothing was fixed.                                                                               |
++--------------------------------------------------------------------------------------------------+
 ''');
       expect(_filesOf(root), fixed);
     });
@@ -143,7 +169,7 @@ Done  Nothing was fixed.
       ], root);
 
       expect(run.exitCode, 0);
-      expect(run.out, contains('Done  Fixed 1 violation in 1 file.'));
+      expect(rowsOfBox(run.out, 'ok Done'), ['Fixed 1 violation in 1 file.']);
       final after = _filesOf(root);
       expect(after['lib/prices.dart'], isNot(before['lib/prices.dart']));
       expect(after['lib/names.dart'], before['lib/names.dart']);
@@ -175,18 +201,23 @@ Done  Nothing was fixed.
       expect(
         run.out,
         endsWith('''
++- To fix --------------------------------------------------------------------------- 1 in 1 file -+
+|    Line  Rule                  Fix                                                               |
+|    --------------------------------------------------------------------------------------------- |
+| lib/counter.dart  1 to fix                                                                       |
+| +  15:5  setstate_after_await  Add 'if (!mounted) return;' before the call                       |
+|          - 15 |     setState(() {                                                                |
+|          + 15 |     if (!mounted) return;                                                        |
+|          + 16 |     setState(() {                                                                |
++--------------------------------------------------------------------------------------------------+
 
-lib/counter.dart                         [1 to fix]
-  + 15:5  setstate_after_await: Add 'if (!mounted) return;' before the call
-      - 15 |     setState(() {
-      + 15 |     if (!mounted) return;
-      + 16 |     setState(() {
-
-Dry run  Would fix 1 violation in 1 file. Nothing was written.
++- Dry run ----------------------------------------------------------------------------------------+
+| Would fix 1 violation in 1 file. Nothing was written.                                            |
++--------------------------------------------------------------------------------------------------+
 '''),
       );
       expect(run.err, isEmpty);
-      expect(widestLine(run.out), lessThanOrEqualTo(80));
+      expectBoxesOfWidth(run.out, 100);
       expect(_filesOf(root), before);
     });
 
@@ -197,7 +228,7 @@ Dry run  Would fix 1 violation in 1 file. Nothing was written.
       final run = await _run(['fix', '--rule', 'setstate_after_await'], root);
 
       expect(run.exitCode, 0);
-      expect(run.out, contains('Done  Fixed 1 violation in 1 file.'));
+      expect(rowsOfBox(run.out, 'ok Done'), ['Fixed 1 violation in 1 file.']);
       final after = _filesOf(root);
       expect(
         after['lib/counter.dart'],
@@ -235,7 +266,7 @@ Dry run  Would fix 1 violation in 1 file. Nothing was written.
       final run = await _run(['fix'], root);
 
       expect(run.exitCode, 0);
-      expect(run.out, endsWith('Done  Fixed 3 violations in 1 file.\n'));
+      expect(rowsOfBox(run.out, 'ok Done'), ['Fixed 3 violations in 1 file.']);
       expect(run.err, isEmpty);
       expect(_filesOf(root)['lib/search.dart'], _searchFixed);
 
@@ -246,7 +277,7 @@ Dry run  Would fix 1 violation in 1 file. Nothing was written.
       expect(check.exitCode, 0);
 
       final again = await _run(['fix'], root);
-      expect(again.out, endsWith('Done  Nothing was fixed.\n'));
+      expect(rowsOfBox(again.out, 'ok Done'), ['Nothing was fixed.']);
     });
 
     test('with --rule dispose_owned_resources --dry-run prints the dispose '
@@ -264,25 +295,62 @@ Dry run  Would fix 1 violation in 1 file. Nothing was written.
       expect(
         run.out,
         endsWith('''
++- To fix --------------------------------------------------------------------------- 1 in 1 file -+
+|    Line  Rule                     Fix                                                            |
+|    --------------------------------------------------------------------------------------------- |
+| lib/search.dart  1 to fix                                                                        |
+| +  13:9  dispose_owned_resources  Release the State's resources in 'dispose'                     |
+|          - 14 |   int _searches = 0;                                                             |
+|          + 14 |   int _searches = 0;                                                             |
+|          + 15 |                                                                                  |
+|          + 16 |   @override                                                                      |
+|          + 17 |   void dispose() {                                                               |
+|          + 18 |     _query.dispose();                                                            |
+|          + 19 |     super.dispose();                                                             |
+|          + 20 |   }                                                                              |
++--------------------------------------------------------------------------------------------------+
 
-lib/search.dart                          [1 to fix]
-  + 13:9  dispose_owned_resources: Release the State's resources in 'dispose'
-      - 14 |   int _searches = 0;
-      + 14 |   int _searches = 0;
-      + 15 |
-      + 16 |   @override
-      + 17 |   void dispose() {
-      + 18 |     _query.dispose();
-      + 19 |     super.dispose();
-      + 20 |   }
-
-Dry run  Would fix 1 violation in 1 file. Nothing was written.
++- Dry run ----------------------------------------------------------------------------------------+
+| Would fix 1 violation in 1 file. Nothing was written.                                            |
++--------------------------------------------------------------------------------------------------+
 '''),
       );
       expect(run.err, isEmpty);
-      expect(widestLine(run.out), lessThanOrEqualTo(80));
+      expectBoxesOfWidth(run.out, 100);
       expect(_filesOf(root), before);
     });
+  });
+
+  group('fix --dry-run, on a terminal,', () {
+    late String root;
+
+    setUpAll(() async {
+      root = await copyOfFixture('fix_project', name: 'fix_project_widths');
+    });
+
+    for (final width in [60, 100, 120]) {
+      for (final form in formsOnATerminal) {
+        test('makes every line of a box as wide as its frame on a terminal '
+            'of $width columns, in the form ${form.name}, and breaks a line '
+            'of code that does not fit', () async {
+          final out = StringBuffer();
+          await runAssay(
+            ['fix', '--dry-run', '--color', form.colour],
+            CommandEnvironment(
+              workingDirectory: root,
+              out: out,
+              err: StringBuffer(),
+              outIsTerminal: true,
+              noColour: form.noColour,
+              terminalColumns: width,
+            ),
+          );
+
+          expectBoxesOfWidth('$out', width);
+          expect(withoutColour('$out'), contains('prices.length;'));
+        });
+      }
+    }
   });
 
   group('fix', () {

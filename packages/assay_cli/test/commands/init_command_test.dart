@@ -26,11 +26,11 @@ dev_dependencies:
 
 const _options = 'analysis_options.yaml';
 
-/// What `init` says last, wrapped as it prints it: that the judgement of
-/// the changes of an AI agent is the agent plugin's.
+/// What `init` says last, below its boxes and wrapped as it prints it:
+/// that the judgement of the changes of an AI agent is the agent plugin's.
 const _agentPlugin =
     "To judge an AI agent's changes at the end of each turn, install the "
-    'agent plugin\nof assay: it is separate from this program.';
+    'agent plugin of assay: it is\nseparate from this program.';
 
 /// A project with a pubspec and [files], which has the `assay_lints`
 /// package among its packages.
@@ -72,17 +72,16 @@ void main() {
         _read(root, _options),
         'include: package:assay_lints/recommended.yaml\n',
       );
-      expect(run.out, '''
-assay init
-
-analysis_options.yaml  [created]
-  + Its `include:` names `package:assay_lints/recommended.yaml`: the project
-    adopts the preset recommended.
-
-ok 1 file changed.
-
-$_agentPlugin
-''');
+      expect(titlesIn(run.out), ['assay init', 'Files', 'ok 1 file changed.']);
+      expect(
+        rowsOfBox(run.out, 'Files').first,
+        'analysis_options.yaml  created',
+      );
+      expect(_saidOf(run.out), [
+        '+ Its `include:` names `package:assay_lints/recommended.yaml`: '
+            'the project adopts the preset recommended.',
+      ]);
+      expect(run.out, endsWith('+\n$_agentPlugin\n'));
     });
 
     test('creates nothing else, and changes nothing in the pubspec', () async {
@@ -132,16 +131,19 @@ $_agentPlugin
 
       expect(again.exitCode, 0);
       expect(_filesOf(root), before);
-      expect(again.out, '''
-assay init
-
-analysis_options.yaml  [no change]
-  = It includes `package:assay_lints/recommended.yaml` already.
-
-ok Nothing to change.
-
-$_agentPlugin
-''');
+      expect(titlesIn(again.out), [
+        'assay init',
+        'Files',
+        'ok Nothing to change.',
+      ]);
+      expect(
+        rowsOfBox(again.out, 'Files').first,
+        'analysis_options.yaml  no change',
+      );
+      expect(_saidOf(again.out), [
+        '= It includes `package:assay_lints/recommended.yaml` already.',
+      ]);
+      expect(again.out, endsWith('+\n$_agentPlugin\n'));
     });
   });
 
@@ -172,7 +174,10 @@ analyzer:
   exclude:
     - lib/generated/**  # written by a tool
 ''');
-      expect(run.out, contains('analysis_options.yaml  [changed]\n'));
+      expect(
+        rowsOfBox(run.out, 'Files').first,
+        'analysis_options.yaml  changed',
+      );
     });
 
     test('puts the preset in the place of another preset of assay, and '
@@ -188,18 +193,17 @@ analyzer:
         _read(root, _options),
         'include: package:assay_lints/strict.yaml\n',
       );
-      expect(run.out, '''
-assay init
-
-analysis_options.yaml  [changed]
-  + Its `include:` names `package:assay_lints/strict.yaml` in the place of
-    `package:assay_lints/core.yaml`: the project adopts the preset strict, and
-    no longer core.
-
-ok 1 file changed.
-
-$_agentPlugin
-''');
+      expect(titlesIn(run.out), ['assay init', 'Files', 'ok 1 file changed.']);
+      expect(
+        rowsOfBox(run.out, 'Files').first,
+        'analysis_options.yaml  changed',
+      );
+      expect(_saidOf(run.out), [
+        '+ Its `include:` names `package:assay_lints/strict.yaml` in the '
+            'place of `package:assay_lints/core.yaml`: the project adopts the '
+            'preset strict, and no longer core.',
+      ]);
+      expect(run.out, endsWith('+\n$_agentPlugin\n'));
     });
 
     test('keeps the preset of assay the file includes when no preset is '
@@ -216,12 +220,12 @@ $_agentPlugin
         'include: package:assay_lints/strict.yaml\n',
       );
       expect(
-        run.out,
-        contains(
-          'analysis_options.yaml  [no change]\n'
-          '  = It includes `package:assay_lints/strict.yaml` already.\n',
-        ),
+        rowsOfBox(run.out, 'Files').first,
+        'analysis_options.yaml  no change',
       );
+      expect(_saidOf(run.out), [
+        '= It includes `package:assay_lints/strict.yaml` already.',
+      ]);
     });
 
     test('changes nothing in a file with a plugins.assay entry, explains '
@@ -240,19 +244,22 @@ plugins:
 
       expect(run.exitCode, 2);
       expect(_read(root, _options), options);
-      expect(run.out, '''
-assay init
-
-analysis_options.yaml  [not changed]
-  x Left as it is: it has a `plugins.assay` entry of its own, which would
-    replace the preset's entry whole and with it the list of the rules that are
-    on. Remove the entry; a rule is switched off or tuned under the `assay:`
-    key.
-
-x 1 file not changed, see above.
-
-$_agentPlugin
-''');
+      expect(titlesIn(run.out), [
+        'assay init',
+        'Files',
+        'x 1 file not changed, see above.',
+      ]);
+      expect(
+        rowsOfBox(run.out, 'Files').first,
+        'analysis_options.yaml  not changed',
+      );
+      expect(_saidOf(run.out), [
+        'x Left as it is: it has a `plugins.assay` entry of its own, which '
+            "would replace the preset's entry whole and with it the list of "
+            'the rules that are on. Remove the entry; a rule is switched off '
+            'or tuned under the `assay:` key.',
+      ]);
+      expect(run.out, endsWith('+\n$_agentPlugin\n'));
     });
 
     test('never writes a plugins.assay entry', () async {
@@ -275,8 +282,8 @@ $_agentPlugin
       expect(run.exitCode, 2);
       expect(_read(root, _options), options);
       expect(
-        unbroken(run.out),
-        contains('x Left as it is: it cannot be read as YAML ('),
+        _saidOf(run.out),
+        contains(startsWith('x Left as it is: it cannot be read as YAML (')),
       );
     });
   });
@@ -298,20 +305,20 @@ $_agentPlugin
       expect(_read(root, _options), 'include: package:assay_lints/core.yaml\n');
       expect(_read(root, 'pubspec.yaml'), pubspec);
       expect(_filesOf(root).keys, unorderedEquals(['pubspec.yaml', _options]));
-      expect(run.out, '''
-assay init
-
-analysis_options.yaml  [created]
-  + Its `include:` names `package:assay_lints/core.yaml`: the project adopts the
-    preset core.
-  ! The preset cannot be read until the project has the package `assay_lints`.
-    Add it as a development dependency: `dart pub add dev:assay_lints`, or
-    `flutter pub add dev:assay_lints` in a project that uses Flutter.
-
-ok 1 file changed.
-
-$_agentPlugin
-''');
+      expect(titlesIn(run.out), ['assay init', 'Files', 'ok 1 file changed.']);
+      expect(
+        rowsOfBox(run.out, 'Files').first,
+        'analysis_options.yaml  created',
+      );
+      expect(_saidOf(run.out), [
+        '+ Its `include:` names `package:assay_lints/core.yaml`: the '
+            'project adopts the preset core.',
+        '! The preset cannot be read until the project has the package '
+            '`assay_lints`. Add it as a development dependency: `dart pub add '
+            'dev:assay_lints`, or `flutter pub add dev:assay_lints` in a '
+            'project that uses Flutter.',
+      ]);
+      expect(run.out, endsWith('+\n$_agentPlugin\n'));
     });
 
     test('says the same on a second run, which changes nothing', () async {
@@ -324,8 +331,14 @@ $_agentPlugin
       final again = await _init(root);
 
       expect(again.exitCode, 0);
-      expect(again.out, contains('analysis_options.yaml  [no change]\n'));
-      expect(again.out, contains('  ! The preset cannot be read until'));
+      expect(
+        rowsOfBox(again.out, 'Files').first,
+        'analysis_options.yaml  no change',
+      );
+      expect(
+        _saidOf(again.out),
+        contains(startsWith('! The preset cannot be read until')),
+      );
     });
   });
 
@@ -414,7 +427,7 @@ $_agentPlugin
         ...mark,
         ...utf8.encode('include: package:assay_lints/recommended.yaml\n'),
       ]);
-      expect(again.out, contains('Nothing to change.'));
+      expect(titlesIn(again.out).last, 'ok Nothing to change.');
       expect(bytesOf(root, _options), written);
     });
 
@@ -496,7 +509,10 @@ $_agentPlugin
       final run = await _init(root);
 
       expect(run.exitCode, 2);
-      expect(run.out, contains('  x Left as it is: it cannot be written: '));
+      expect(
+        _saidOf(run.out),
+        contains(startsWith('x Left as it is: it cannot be written: ')),
+      );
       expect(_read(root, _options), before);
       expect(modeOf(fileOf(root, _options)), '444');
       expect(keptBy(root), isEmpty);
@@ -548,11 +564,38 @@ $_agentPlugin
 
     expect(run.exitCode, 2);
     expect(
-      run.out,
-      contains('  x Left as it is: it cannot be read: it is not valid UTF-8'),
+      _saidOf(run.out),
+      contains(
+        startsWith('x Left as it is: it cannot be read: it is not valid UTF-8'),
+      ),
     );
     expect(options.readAsBytesSync(), [...'# caf'.codeUnits, 0xE9, 0x0A]);
   });
+
+  for (final width in [60, 100, 120]) {
+    for (final form in formsOnATerminal) {
+      test('init makes every line of a box as wide as its frame on a '
+          'terminal of $width columns, in the form ${form.name}', () async {
+        final root = await _project({
+          _options: 'plugins:\n  assay:\n    version: 0.1.0-dev\n',
+        });
+        final out = StringBuffer();
+        await runAssay(
+          ['init', '--color', form.colour],
+          CommandEnvironment(
+            workingDirectory: root,
+            out: out,
+            err: StringBuffer(),
+            outIsTerminal: true,
+            noColour: form.noColour,
+            terminalColumns: width,
+          ),
+        );
+
+        expectBoxesOfWidth('$out', width);
+      });
+    }
+  }
 
   test('init writes ASCII characters only where standard output is no '
       'terminal, and marks a file and a line with colour on one', () async {
@@ -566,8 +609,27 @@ $_agentPlugin
     expect(nonAsciiIn(plain.out), isEmpty);
     expect(
       coloured.out,
-      contains('\x1B[1manalysis_options.yaml\x1B[0m  \x1B[2m[not changed]'),
+      contains('\x1B[1manalysis_options.yaml\x1B[0m  \x1B[2mnot changed'),
     );
-    expect(withoutColour(coloured.out), contains('  x Left as it is: '));
+    expect(coloured.out, contains('\x1B[31m✗\x1B[0m  Left as it is: '));
+    expect(
+      coloured.out,
+      contains('\x1B[31m╭─\x1B[0m \x1B[1m\x1B[31m✗ 1 file not changed'),
+    );
   });
+}
+
+/// What the box of the files of [text] says of its file, below the
+/// sub-heading of the file: each thing behind its mark, its lines joined,
+/// wherever the box broke them.
+List<String> _saidOf(String text) {
+  final said = <String>[];
+  for (final row in rowsOfBox(withoutColour(text), 'Files').skip(1)) {
+    if (row.startsWith('   ')) {
+      said.last = '${said.last} ${row.trim()}';
+    } else if (row.isNotEmpty) {
+      said.add('${row[0]} ${row.substring(3)}');
+    }
+  }
+  return said;
 }

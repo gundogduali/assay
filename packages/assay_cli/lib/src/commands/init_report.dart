@@ -1,4 +1,6 @@
-import 'package:assay_cli/src/commands/assay_command.dart';
+import 'package:assay_cli/src/reporters/console_spans.dart';
+import 'package:assay_cli/src/reporters/console_style.dart';
+import 'package:assay_cli/src/reporters/console_table.dart';
 
 /// What `init` did with one file.
 enum InitOutcome {
@@ -90,27 +92,28 @@ final class InitFileReport {
   InitFileReport withLine(InitLine line) =>
       InitFileReport(file, outcome, [...lines, line]);
 
-  /// The block of the file, in the style of [command].
-  String printedIn(AssayCommand command) {
-    final style = command.style;
-    // Each mark is one character wide, so that the lines below a mark
-    // start where its sentence starts, whatever colours the mark.
-    String markOf(InitLineKind kind) => switch (kind) {
-      InitLineKind.added => style.green('+'),
-      InitLineKind.same => style.dim('='),
-      InitLineKind.notice => style.yellow(style.noticeMark),
-      InitLineKind.refused => style.red('x'),
-    };
-    return [
-      '${style.bold(file)}  ${style.chip(outcome.label)}',
-      for (final line in lines) ...[
-        ...style.wrapped(
-          line.text,
-          first: '  ${markOf(line.kind)} ',
-          rest: '    ',
-        ),
-        if (line.code case final code?) '      $code',
-      ],
-    ].join('\n');
-  }
+  /// The rows of the file in a table of a mark and a text, drawn in
+  /// [style]: the file as a sub-heading with its outcome, and below it
+  /// every change, everything that was there already, and the reason of a
+  /// refusal, each behind its mark, with the command line that belongs to
+  /// it below it.
+  List<TableRow> rowsIn(ConsoleStyle style) => [
+    TextRow([
+      Span(file, paint: style.bold),
+      Span(outcome.label, paint: style.dim, gap: 2),
+    ]),
+    for (final line in lines) ...[
+      CellRow([
+        switch (line.kind) {
+          InitLineKind.added => Span('+', paint: style.green),
+          InitLineKind.same => Span('=', paint: style.dim),
+          InitLineKind.notice => Span(style.noticeMark, paint: style.yellow),
+          InitLineKind.refused => Span(style.failMark, paint: style.red),
+        },
+        Span(line.text),
+      ]),
+      if (line.code case final code?)
+        TextRow([Span(code)], under: 1, indent: 2),
+    ],
+  ];
 }

@@ -921,11 +921,11 @@ void main() {
       expect(
         dryRun.out,
         allOf(
-          contains('  + 50:17  duplicate_pattern_alternative: '),
-          contains('  + 28:3  no_commented_out_code: '),
-          contains('  + 13:9  dispose_owned_resources: '),
-          contains('  + 18:5  setstate_after_await: '),
-          contains('  + 31:32  cast_to_extension_type: '),
+          _fixRow('50:17', 'duplicate_pattern_alternative'),
+          _fixRow('28:3', 'no_commented_out_code'),
+          _fixRow('13:9', 'dispose_owned_resources'),
+          _fixRow('18:5', 'setstate_after_await'),
+          _fixRow('31:32', 'cast_to_extension_type'),
           contains('Would fix $fixes. Nothing was written.'),
         ),
       );
@@ -934,52 +934,52 @@ void main() {
         allOf(
           fixedUnless(
             'return_unawaited_in_try',
-            contains('  + 22:12  return_unawaited_in_try: '),
-            isNot(contains('return_unawaited_in_try: ')),
+            _fixRow('22:12', 'return_unawaited_in_try'),
+            isNot(contains('return_unawaited_in_try ')),
           ),
-          contains('  + 36:5   complete_error_without_stack_trace: '),
-          contains('  + 47:30  tear_off_in_string: '),
-          contains('  + 15:23  media_query_of_for_one_property: '),
-          contains('  + 17:7   gesture_detector_without_handler: '),
-          contains('  + 46:5   lifecycle_super_call_order: '),
+          _fixRow('36:5', 'complete_error_without_stack_trace'),
+          _fixRow('47:30', 'tear_off_in_string'),
+          _fixRow('15:23', 'media_query_of_for_one_property'),
+          _fixRow('17:7', 'gesture_detector_without_handler'),
+          _fixRow('46:5', 'lifecycle_super_call_order'),
         ),
       );
       expect(
         dryRun.out,
         allOf(
-          contains('  + 4:5   missing_throw: '),
-          contains('  + 10:7  overwritten_before_read: '),
-          contains('  + 1:8  doubled_slash_in_uri: '),
-          contains('  + 18:7  duplicate_test_assertion: '),
-          contains('  + 28:32  weak_random_for_secret: '),
+          _fixRow('4:5', 'missing_throw'),
+          _fixRow('10:7', 'overwritten_before_read'),
+          _fixRow('1:8', 'doubled_slash_in_uri'),
+          _fixRow('18:7', 'duplicate_test_assertion'),
+          _fixRow('28:32', 'weak_random_for_secret'),
         ),
       );
       expect(
         dryRun.out,
         allOf(
-          contains('  + 11:47  call_method_written_out: '),
-          contains('  + 34:9   local_variable_only_copied: '),
-          contains('  + 53:5   catch_only_rethrows: '),
+          _fixRow('11:47', 'call_method_written_out'),
+          _fixRow('34:9', 'local_variable_only_copied'),
+          _fixRow('53:5', 'catch_only_rethrows'),
         ),
       );
       expect(
         dryRun.out,
         allOf(
-          contains('  + 10:31  mixin_applied_again: '),
-          contains('  + 15:3   inline_pragma_without_body: '),
-          contains('  + 33:54  contains_on_map_keys: '),
+          _fixRow('10:31', 'mixin_applied_again'),
+          _fixRow('15:3', 'inline_pragma_without_body'),
+          _fixRow('33:54', 'contains_on_map_keys'),
         ),
       );
       expect(
         dryRun.out,
         allOf(
-          contains('  + 5:35   where_tested_for_emptiness: '),
+          _fixRow('5:35', 'where_tested_for_emptiness'),
           fixedUnless(
             'null_guarded_spread',
-            contains('  + 13:3   null_guarded_spread: '),
-            isNot(contains('null_guarded_spread: ')),
+            _fixRow('13:3', 'null_guarded_spread'),
+            isNot(contains('null_guarded_spread ')),
           ),
-          contains('  + 25:3   wildcard_type_matches_everything: '),
+          _fixRow('25:3', 'wildcard_type_matches_everything'),
         ),
       );
       expect(unchanged, before);
@@ -1161,3 +1161,10 @@ void main() {
     });
   });
 }
+
+/// Matches a console report of `assay fix` that has the row of the fix at
+/// [place] of the violation of [rule]: its mark, its place and its rule, in
+/// the columns of the table, in the plain form.
+Matcher _fixRow(String place, String rule) => matches(
+  RegExp('\\| \\+ +${RegExp.escape(place)} +${RegExp.escape(rule)} '),
+);

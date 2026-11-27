@@ -200,7 +200,7 @@ void main() {
       );
 
       expect(init.exitCode, 0, reason: init.err);
-      expect(init.out, contains('analysis_options.yaml  [created]'));
+      expect(init.out, contains('\n| analysis_options.yaml  created '));
       expect(
         project.read(optionsFile),
         'include: package:assay_lints/strict.yaml\n',

@@ -91,9 +91,9 @@ final class FixCommand extends AssayCommand {
         environment.out.writeln(consoleReporter.report(plan.judged));
         return ExitCodes.configurationOrUsageError;
       }
-      final report = FixReport(style);
+      final report = FixReport(page);
       if (arguments.flag(_dryRunFlag)) {
-        environment.out.writeln(report.dryRun(plan));
+        environment.out.write(report.dryRun(plan));
         return ExitCodes.pass;
       }
       final written = await writeFixes(
@@ -102,7 +102,7 @@ final class FixCommand extends AssayCommand {
         configuration,
         environment.rules,
       );
-      environment.out.writeln(report.run(plan, written));
+      environment.out.write(report.run(plan, written));
       return await _exitCodeOf(written);
     } finally {
       await project.dispose();
