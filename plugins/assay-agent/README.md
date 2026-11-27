@@ -215,14 +215,29 @@ the same message. What differs:
   the gate removes entries from it, and the plugin's data directory,
   whatever the sandbox of the session allows.
 - **In a project with no git repository** the ledger holds the files of
-  each patch that applied. A file a patch moves holds at its new path what
-  it held at the old one, so its older suppressions are not new there.
-  Codex runs no hook after a patch that failed, also one that failed after
-  it had changed some files: those are judged only once a later patch
-  names them. A file a patch adds where the person had one is taken for a
-  new file, since Codex does not say that it wrote over one: its older
-  suppressions count as new and block the turn end as new ones do, as
-  those of a file that Claude Code's `Write` writes over do.
+  each patch of the tool `apply_patch` that applied. A file a patch moves
+  holds at its new path what it held at the old one, so its older
+  suppressions are not new there. Four things the ledger cannot tell:
+  - A patch the agent runs through the shell, as `apply_patch <<'EOF'`
+    sent as a command: Codex applies it itself and runs no hook after it
+    at all, so its files are never recorded, as a file a shell command
+    writes is not.
+  - A patch that failed after it had changed some files: Codex runs no
+    hook after a tool that failed, so those files are judged only once a
+    later patch names them. The ledger then holds such a file as the
+    failed patch left it, so a suppression that patch added to a file that
+    was there counts as one that stood: it is not new.
+  - A patch that names an environment of its own (`*** Environment ID:`)
+    records nothing, also where that is the session's own: the hook cannot
+    tell the session's environment from another's, and recording the paths
+    of another machine here could block wrongly.
+  - A file a patch adds where the person had one is taken for a new file,
+    since Codex does not say that it wrote over one: its older
+    suppressions count as new and block the turn end as new ones do, as
+    those of a file that Claude Code's `Write` writes over do.
+
+  In a repository the gate asks git, which sees what changed in the
+  project whatever wrote it.
 - **A move in a git repository.** There the gate takes the change from
   git, which sees a move only where it tracks the new path: a file a patch
   moves is a file removed and a new file git does not track yet, so its
