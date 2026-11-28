@@ -10,7 +10,8 @@ import 'package:meta/meta.dart';
 
 /// The option `--compare-with <file or directory>` of `gate`: the snapshots
 /// that the run is compared with, for the Markdown summary, which says how
-/// the project moved since their latest point.
+/// the project moved since one of their points: that of the commit a change
+/// is judged since, where they hold one, else their latest.
 ///
 /// They are read before either engine runs, so that snapshots that cannot
 /// be read end the run before anything is judged, and before a snapshot of
@@ -31,10 +32,12 @@ final class CompareWithOption {
     name,
     valueHelp: 'file or directory',
     help:
-        'Compare the run with the latest point of the snapshots in this file '
-        'or directory, which --snapshot wrote, by a path absolute or relative '
-        'to the project root: the Markdown summary says how the project '
-        'moved since. Where it holds no snapshot, the summary says so.',
+        'Compare the run with a point of the snapshots in this file or '
+        'directory, which --snapshot wrote, by a path absolute or relative '
+        'to the project root: the point of the commit given with --base '
+        'where they hold one, else their latest. The Markdown summary says '
+        'how the project moved since. Where it holds no snapshot, the '
+        'summary says so.',
   );
 
   /// The option as [arguments] give it, or `null` where they do not.

@@ -43,8 +43,10 @@ final class InitCommand extends AssayCommand {
       valueHelp: 'preset',
       allowed: [for (final preset in Preset.values) preset.name],
       allowedHelp: {
-        Preset.core.name: 'The blocking rules only.',
-        Preset.recommended.name: 'Every rule, with moderate limits.',
+        Preset.core.name:
+            'Blocking rules only: those that do not wait in a later preset.',
+        Preset.recommended.name:
+            'Every rule but those that wait in strict, with moderate limits.',
         Preset.strict.name: 'Every rule, with tight limits.',
       },
     );
