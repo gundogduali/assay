@@ -67,7 +67,7 @@ The program reads the preset from the project's own `assay_lints`, so fetch the 
 > include: /absolute/path/to/assay/development_variants/recommended.yaml
 > ```
 >
-> and install the program from the same checkout with `dart pub global activate --source path /absolute/path/to/assay/packages/assay_cli`. The program reports such a preset as `recommended (development variant)`.
+> and install the program from the same checkout: `dart pub global activate` with its `--source path` option and the directory `packages/assay_cli` of the checkout. The program reports such a preset as `recommended (development variant)`.
 
 [Getting started](https://assay-docs.vercel.app/getting-started/) covers each step, and [Adopting assay in an existing project](https://assay-docs.vercel.app/guides/existing-project/) a project that already has violations.
 
