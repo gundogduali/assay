@@ -56,6 +56,21 @@ void main() {
       ]);
     });
 
+    test('breaks the row on the known violations on a narrow page with its '
+        'later lines under its text, after the mark', () {
+      final text = const ConsoleReporter(
+        width: 60,
+      ).report(resultAgainstBaseline());
+
+      final rows = rowsOfBox(text, 'x FAIL');
+      final at = rows.indexWhere((row) => row.startsWith('! '));
+      expect(rows.sublist(at, at + 2), [
+        '! 2 known violations  in the baseline * listed by',
+        '  `assay check --no-baseline`',
+      ]);
+      expectBoxesOfWidth(text, 60);
+    });
+
     test('has no row on what the baseline holds when it holds none of '
         'the violations', () {
       final all = resultAgainstBaseline();

@@ -894,82 +894,46 @@ analyzer:
           '+  javascript_channel_open_to_any_page          advisory\n'
           '+  link_parameter_opened_unchecked              advisory\n'
           '+  secret_in_plain_preferences                  advisory\n'
-          '-  max_cognitive_complexity                     advisory  '
-          'not in the rule map\n'
-          '-  ambiguous_if_null_grouping                   advisory  '
-          'not in the rule map\n'
-          '-  catch_all_case_on_closed_type                advisory  '
-          'not in the rule map\n'
-          '-  unused_type_parameter                        advisory  '
-          'not in the rule map\n'
-          '-  type_parameter_shadows_type                  advisory  '
-          'not in the rule map\n'
-          '-  nullable_to_string                           advisory  '
-          'not in the rule map\n'
-          '-  nested_future                                advisory  '
-          'not in the rule map\n'
-          '-  async_callback_to_void_parameter             advisory  '
-          'not in the rule map\n'
-          '-  always_returns_null                          advisory  '
-          'not in the rule map\n'
-          '-  always_returns_same_constant                 advisory  '
-          'not in the rule map\n'
-          '-  loop_over_known_empty                        advisory  '
-          'not in the rule map\n'
-          '-  constant_index_in_indexed_loop               advisory  '
-          'not in the rule map\n'
-          '-  empty_block                                  advisory  '
-          'not in the rule map\n'
-          '-  getter_hides_super_field                     advisory  '
-          'not in the rule map\n'
-          '-  top_level_shadows_inherited_member           advisory  '
-          'not in the rule map\n'
-          '-  copy_with_misses_field                       advisory  '
-          'not in the rule map\n'
-          '-  else_after_leaving_branch                    advisory  '
-          'not in the rule map\n'
-          '-  uneven_digit_groups                          advisory  '
-          'not in the rule map\n'
-          '-  inferable_type_arguments_written_out         advisory  '
-          'not in the rule map\n'
-          '-  chained_assignment                           advisory  '
-          'not in the rule map\n'
-          '-  record_inside_record                         advisory  '
-          'not in the rule map\n'
-          '-  shorthand_inside_shorthand                   advisory  '
-          'not in the rule map\n'
-          '-  named_positional_record_field                advisory  '
-          'not in the rule map\n'
-          '-  getter_renames_representation                advisory  '
-          'not in the rule map\n'
-          '-  local_declared_outside_its_block             advisory  '
-          'not in the rule map\n'
-          '-  mergeable_switch_cases                       advisory  '
-          'not in the rule map\n'
-          '-  enum_compared_in_if_chain                    advisory  '
-          'not in the rule map\n'
-          '-  static_field_without_shorthand               advisory  '
-          'not in the rule map\n'
-          '-  constructor_could_be_const                   advisory  '
-          'not in the rule map\n'
-          '-  public_representation_field                  advisory  '
-          'not in the rule map\n'
-          '-  private_exception_thrown                     advisory  '
-          'not in the rule map\n'
-          '-  duplicate_enum_constant                      advisory  '
-          'not in the rule map\n'
-          '-  element_read_from_filter                     advisory  '
-          'not in the rule map\n'
-          '-  render_object_setter_without_equality_check  advisory  '
-          'not in the rule map\n'
-          '-  state_changed_outside_set_state              advisory  '
-          'not in the rule map\n'
-          '-  several_public_widgets_in_file               advisory  '
-          'not in the rule map\n'
-          '-  gap_boxes_instead_of_spacing                 advisory  '
-          'not in the rule map\n'
-          '-  image_without_semantics                      advisory  '
-          'not in the rule map\n'
+          '\n'
+          'Not in the rule map  38 rules\n'
+          '-  max_cognitive_complexity                     advisory\n'
+          '-  ambiguous_if_null_grouping                   advisory\n'
+          '-  catch_all_case_on_closed_type                advisory\n'
+          '-  unused_type_parameter                        advisory\n'
+          '-  type_parameter_shadows_type                  advisory\n'
+          '-  nullable_to_string                           advisory\n'
+          '-  nested_future                                advisory\n'
+          '-  async_callback_to_void_parameter             advisory\n'
+          '-  always_returns_null                          advisory\n'
+          '-  always_returns_same_constant                 advisory\n'
+          '-  loop_over_known_empty                        advisory\n'
+          '-  constant_index_in_indexed_loop               advisory\n'
+          '-  empty_block                                  advisory\n'
+          '-  getter_hides_super_field                     advisory\n'
+          '-  top_level_shadows_inherited_member           advisory\n'
+          '-  copy_with_misses_field                       advisory\n'
+          '-  else_after_leaving_branch                    advisory\n'
+          '-  uneven_digit_groups                          advisory\n'
+          '-  inferable_type_arguments_written_out         advisory\n'
+          '-  chained_assignment                           advisory\n'
+          '-  record_inside_record                         advisory\n'
+          '-  shorthand_inside_shorthand                   advisory\n'
+          '-  named_positional_record_field                advisory\n'
+          '-  getter_renames_representation                advisory\n'
+          '-  local_declared_outside_its_block             advisory\n'
+          '-  mergeable_switch_cases                       advisory\n'
+          '-  enum_compared_in_if_chain                    advisory\n'
+          '-  static_field_without_shorthand               advisory\n'
+          '-  constructor_could_be_const                   advisory\n'
+          '-  public_representation_field                  advisory\n'
+          '-  private_exception_thrown                     advisory\n'
+          '-  duplicate_enum_constant                      advisory\n'
+          '-  element_read_from_filter                     advisory\n'
+          '-  render_object_setter_without_equality_check  advisory\n'
+          '-  state_changed_outside_set_state              advisory\n'
+          '-  several_public_widgets_in_file               advisory\n'
+          '-  gap_boxes_instead_of_spacing                 advisory\n'
+          '-  image_without_semantics                      advisory\n'
           '\n',
         ),
       );
@@ -1054,8 +1018,15 @@ plugins:
       );
       expect(rowsOfBox(summary.out, 'Rules').skip(2).take(2), [
         '+  max_parameters                               advisory',
-        startsWith('-  avoid_dynamic  '),
+        '',
       ]);
+      expect(
+        rowsOfBox(summary.out, 'Rules'),
+        containsAllInOrder([
+          'Not in the rule map  146 rules',
+          '-  avoid_dynamic                                blocking',
+        ]),
+      );
     });
 
     test('exits with 2 on a configuration error, names each error with its '
@@ -1309,8 +1280,8 @@ plugins:
       expect(run.exitCode, 2);
       expect(rowsOfBox(run.out, 'assay config'), contains('Preset    none'));
       expect(
-        _rowsOf(run.out).replaceAll('/\n', '/'),
-        contains('\n${developmentVariantAddress('core')}: plugins.assay\n'),
+        unbroken(_rowsOf(run.out).replaceAll('/\n', '/')),
+        contains(' ${developmentVariantAddress('core')}: plugins.assay '),
       );
       expect(
         unbroken(unframed(run.out)),
@@ -1340,15 +1311,16 @@ plugins:
         _rightOf(run.out, 'Rules'),
         '0 on * 0 off * 147 not in the rule map',
       );
-      expect(rowsOfBox(run.out, 'Rules').skip(2).take(8), [
-        '-  avoid_dynamic                                blocking  not in the rule map',
-        '-  avoid_non_null_assertion                     blocking  not in the rule map',
-        '-  avoid_swallowed_errors                       blocking  not in the rule map',
-        '-  no_placeholder_implementation                blocking  not in the rule map',
-        '-  suppression_requires_justification           blocking  not in the rule map',
-        '-  no_equal_branches                            blocking  not in the rule map',
-        '-  test_requires_assertion                      blocking  not in the rule map',
-        '-  no_trivial_assertion                         blocking  not in the rule map',
+      expect(rowsOfBox(run.out, 'Rules').skip(2).take(9), [
+        'Not in the rule map  147 rules',
+        '-  avoid_dynamic                                blocking',
+        '-  avoid_non_null_assertion                     blocking',
+        '-  avoid_swallowed_errors                       blocking',
+        '-  no_placeholder_implementation                blocking',
+        '-  suppression_requires_justification           blocking',
+        '-  no_equal_branches                            blocking',
+        '-  test_requires_assertion                      blocking',
+        '-  no_trivial_assertion                         blocking',
       ]);
       expect(
         unbroken(run.out),
@@ -1429,11 +1401,11 @@ plugins:
 /// The counts on the right of the box of the rules of the core preset.
 const _coreCounts = '11 on * 0 off * 136 not in the rule map';
 
-/// The header of the table of the rules, in the plain form, where a rule
-/// is not in the rule map.
+/// The header of the table of the rules, in the plain form, where no rule
+/// is switched off, so that no rule has a note after its tier.
 final _rulesHeader =
     '   Rule                                         Tier\n'
-    '   ${'-' * 74}';
+    '   ${'-' * 53}';
 
 /// The rows of the rules of the core preset below `avoid_dynamic`, in the
 /// plain form, where none carries a rule parameter that is printed.
@@ -1470,142 +1442,144 @@ const _imageExtensions = '["png","jpg","jpeg","gif","webp","bmp","wbmp"]';
 /// blocking rules and the advisory ones, in the plain form and without
 /// the line break after the last.
 const _rulesNotInCore = '''
--  identical_operands                           blocking  not in the rule map
--  duplicate_map_key                            blocking  not in the rule map
--  assignment_as_condition                      blocking  not in the rule map
--  impossible_type_test                         blocking  not in the rule map
--  json_cast_to_typed_collection                blocking  not in the rule map
--  recursive_to_string                          blocking  not in the rule map
--  return_unawaited_in_try                      blocking  not in the rule map
--  for_loop_updates_wrong_variable              blocking  not in the rule map
--  missing_throw                                blocking  not in the rule map
--  test_file_not_collected                      blocking  not in the rule map
--  misspelled_pragma                            blocking  not in the rule map
--  receiver_passed_to_itself                    blocking  not in the rule map
--  future_awaited_too_late                      blocking  not in the rule map
--  incomplete_enum_map_lookup                   blocking  not in the rule map
--  subscription_never_cancelled                 blocking  not in the rule map
--  late_field_never_assigned                    blocking  not in the rule map
--  certificate_check_switched_off               blocking  not in the rule map
--  cleartext_request                            blocking  not in the rule map
--  hard_coded_credential                        blocking  not in the rule map
--  deterministic_encryption                     blocking  not in the rule map
--  avoid_late                                   advisory  not in the rule map
--  no_commented_out_code                        advisory  not in the rule map
--  avoid_unused_parameters                      advisory  not in the rule map
--  no_magic_number                              advisory  not in the rule map
--  avoid_global_mutable_state                   advisory  not in the rule map
--  max_function_length                          advisory  not in the rule map
--  max_cyclomatic_complexity                    advisory  not in the rule map
--  max_cognitive_complexity                     advisory  not in the rule map
--  max_nesting_depth                            advisory  not in the rule map
--  max_parameters                               advisory  not in the rule map
--  max_file_length                              advisory  not in the rule map
--  duplicate_pattern_alternative                advisory  not in the rule map
--  collection_identity_comparison               advisory  not in the rule map
--  duplicate_cascade_assignment                 advisory  not in the rule map
--  constant_condition                           advisory  not in the rule map
--  accessor_reads_other_field                   advisory  not in the rule map
--  unencodable_value_in_to_json                 advisory  not in the rule map
--  cast_to_extension_type                       advisory  not in the rule map
--  enum_value_by_index                          advisory  not in the rule map
--  null_into_non_nullable_future                advisory  not in the rule map
--  complete_error_without_stack_trace           advisory  not in the rule map
--  stringified_async_value                      advisory  not in the rule map
--  tear_off_in_string                           advisory  not in the rule map
--  default_to_string                            advisory  not in the rule map
--  thrown_object_without_to_string              advisory  not in the rule map
--  loop_exits_on_first_pass                     advisory  not in the rule map
--  overwritten_before_read                      advisory  not in the rule map
--  private_field_never_assigned                 advisory  not in the rule map
--  unreachable_extension_member                 advisory  not in the rule map
--  override_changes_default_value               advisory  not in the rule map
--  doubled_slash_in_uri                         advisory  not in the rule map
--  duplicate_test_name                          advisory  not in the rule map
--  duplicate_test_assertion                     advisory  not in the rule map
--  empty_test_group                             advisory  not in the rule map
--  call_method_written_out                      advisory  not in the rule map
--  one_element_collection_read_back             advisory  not in the rule map
--  compare_to_for_equality                      advisory  not in the rule map
--  continue_at_loop_end                         advisory  not in the rule map
--  empty_enum_constant_arguments                advisory  not in the rule map
--  extends_object_written_out                   advisory  not in the rule map
--  local_variable_only_copied                   advisory  not in the rule map
--  foldable_negation                            advisory  not in the rule map
--  return_at_function_end                       advisory  not in the rule map
--  super_call_written_out                       advisory  not in the rule map
--  type_filter_keeps_everything                 advisory  not in the rule map
--  cast_to_own_type                             advisory  not in the rule map
--  catch_only_rethrows                          advisory  not in the rule map
--  mixin_applied_again                          advisory  not in the rule map
--  spread_of_empty_collection                   advisory  not in the rule map
--  keyword_on_wildcard                          advisory  not in the rule map
--  contains_on_map_keys                         advisory  not in the rule map
--  inline_pragma_without_body                   advisory  not in the rule map
--  where_tested_for_emptiness                   advisory  not in the rule map
--  typed_source_copied_with_from                advisory  not in the rule map
--  null_guarded_spread                          advisory  not in the rule map
--  pattern_only_tests_null                      advisory  not in the rule map
--  wildcard_type_matches_everything             advisory  not in the rule map
--  duplicate_local_value                        advisory  not in the rule map
--  ambiguous_if_null_grouping                   advisory  not in the rule map
--  catch_all_case_on_closed_type                advisory  not in the rule map
--  unused_type_parameter                        advisory  not in the rule map
--  type_parameter_shadows_type                  advisory  not in the rule map
--  nullable_to_string                           advisory  not in the rule map
--  nested_future                                advisory  not in the rule map
--  async_callback_to_void_parameter             advisory  not in the rule map
--  always_returns_null                          advisory  not in the rule map
--  always_returns_same_constant                 advisory  not in the rule map
--  loop_over_known_empty                        advisory  not in the rule map
--  constant_index_in_indexed_loop               advisory  not in the rule map
--  empty_block                                  advisory  not in the rule map
--  getter_hides_super_field                     advisory  not in the rule map
--  top_level_shadows_inherited_member           advisory  not in the rule map
--  copy_with_misses_field                       advisory  not in the rule map
--  else_after_leaving_branch                    advisory  not in the rule map
--  uneven_digit_groups                          advisory  not in the rule map
--  inferable_type_arguments_written_out         advisory  not in the rule map
--  chained_assignment                           advisory  not in the rule map
--  record_inside_record                         advisory  not in the rule map
--  shorthand_inside_shorthand                   advisory  not in the rule map
--  named_positional_record_field                advisory  not in the rule map
--  getter_renames_representation                advisory  not in the rule map
--  local_declared_outside_its_block             advisory  not in the rule map
--  mergeable_switch_cases                       advisory  not in the rule map
--  enum_compared_in_if_chain                    advisory  not in the rule map
--  static_field_without_shorthand               advisory  not in the rule map
--  constructor_could_be_const                   advisory  not in the rule map
--  public_representation_field                  advisory  not in the rule map
--  private_exception_thrown                     advisory  not in the rule map
--  duplicate_enum_constant                      advisory  not in the rule map
--  element_read_from_filter                     advisory  not in the rule map
--  weak_random_for_secret                       advisory  not in the rule map
--  weak_hash_for_secret                         advisory  not in the rule map
--  secret_in_log                                advisory  not in the rule map
--  flexible_outside_flex                        blocking  not in the rule map
--  widget_builds_itself                         blocking  not in the rule map
--  widget_access_in_state_constructor           blocking  not in the rule map
--  lookup_through_outer_context                 blocking  not in the rule map
--  avoid_widget_returning_methods               advisory  not in the rule map
--  max_widget_nesting                           advisory  not in the rule map
--  avoid_shrink_wrap_in_scrollables             advisory  not in the rule map
--  listener_never_removed                       advisory  not in the rule map
--  lifecycle_super_call_order                   advisory  not in the rule map
--  update_render_object_misses_property         advisory  not in the rule map
--  text_field_without_value_channel             advisory  not in the rule map
--  gesture_detector_without_handler             advisory  not in the rule map
--  media_query_of_for_one_property              advisory  not in the rule map
--  opacity_around_image                         advisory  not in the rule map
--  stateful_widget_without_state                advisory  not in the rule map
--  render_object_setter_without_equality_check  advisory  not in the rule map
--  state_changed_outside_set_state              advisory  not in the rule map
--  several_public_widgets_in_file               advisory  not in the rule map
--  gap_boxes_instead_of_spacing                 advisory  not in the rule map
--  image_without_semantics                      advisory  not in the rule map
--  javascript_channel_open_to_any_page          advisory  not in the rule map
--  link_parameter_opened_unchecked              advisory  not in the rule map
--  secret_in_plain_preferences                  advisory  not in the rule map''';
+
+Not in the rule map  136 rules
+-  identical_operands                           blocking
+-  duplicate_map_key                            blocking
+-  assignment_as_condition                      blocking
+-  impossible_type_test                         blocking
+-  json_cast_to_typed_collection                blocking
+-  recursive_to_string                          blocking
+-  return_unawaited_in_try                      blocking
+-  for_loop_updates_wrong_variable              blocking
+-  missing_throw                                blocking
+-  test_file_not_collected                      blocking
+-  misspelled_pragma                            blocking
+-  receiver_passed_to_itself                    blocking
+-  future_awaited_too_late                      blocking
+-  incomplete_enum_map_lookup                   blocking
+-  subscription_never_cancelled                 blocking
+-  late_field_never_assigned                    blocking
+-  certificate_check_switched_off               blocking
+-  cleartext_request                            blocking
+-  hard_coded_credential                        blocking
+-  deterministic_encryption                     blocking
+-  avoid_late                                   advisory
+-  no_commented_out_code                        advisory
+-  avoid_unused_parameters                      advisory
+-  no_magic_number                              advisory
+-  avoid_global_mutable_state                   advisory
+-  max_function_length                          advisory
+-  max_cyclomatic_complexity                    advisory
+-  max_cognitive_complexity                     advisory
+-  max_nesting_depth                            advisory
+-  max_parameters                               advisory
+-  max_file_length                              advisory
+-  duplicate_pattern_alternative                advisory
+-  collection_identity_comparison               advisory
+-  duplicate_cascade_assignment                 advisory
+-  constant_condition                           advisory
+-  accessor_reads_other_field                   advisory
+-  unencodable_value_in_to_json                 advisory
+-  cast_to_extension_type                       advisory
+-  enum_value_by_index                          advisory
+-  null_into_non_nullable_future                advisory
+-  complete_error_without_stack_trace           advisory
+-  stringified_async_value                      advisory
+-  tear_off_in_string                           advisory
+-  default_to_string                            advisory
+-  thrown_object_without_to_string              advisory
+-  loop_exits_on_first_pass                     advisory
+-  overwritten_before_read                      advisory
+-  private_field_never_assigned                 advisory
+-  unreachable_extension_member                 advisory
+-  override_changes_default_value               advisory
+-  doubled_slash_in_uri                         advisory
+-  duplicate_test_name                          advisory
+-  duplicate_test_assertion                     advisory
+-  empty_test_group                             advisory
+-  call_method_written_out                      advisory
+-  one_element_collection_read_back             advisory
+-  compare_to_for_equality                      advisory
+-  continue_at_loop_end                         advisory
+-  empty_enum_constant_arguments                advisory
+-  extends_object_written_out                   advisory
+-  local_variable_only_copied                   advisory
+-  foldable_negation                            advisory
+-  return_at_function_end                       advisory
+-  super_call_written_out                       advisory
+-  type_filter_keeps_everything                 advisory
+-  cast_to_own_type                             advisory
+-  catch_only_rethrows                          advisory
+-  mixin_applied_again                          advisory
+-  spread_of_empty_collection                   advisory
+-  keyword_on_wildcard                          advisory
+-  contains_on_map_keys                         advisory
+-  inline_pragma_without_body                   advisory
+-  where_tested_for_emptiness                   advisory
+-  typed_source_copied_with_from                advisory
+-  null_guarded_spread                          advisory
+-  pattern_only_tests_null                      advisory
+-  wildcard_type_matches_everything             advisory
+-  duplicate_local_value                        advisory
+-  ambiguous_if_null_grouping                   advisory
+-  catch_all_case_on_closed_type                advisory
+-  unused_type_parameter                        advisory
+-  type_parameter_shadows_type                  advisory
+-  nullable_to_string                           advisory
+-  nested_future                                advisory
+-  async_callback_to_void_parameter             advisory
+-  always_returns_null                          advisory
+-  always_returns_same_constant                 advisory
+-  loop_over_known_empty                        advisory
+-  constant_index_in_indexed_loop               advisory
+-  empty_block                                  advisory
+-  getter_hides_super_field                     advisory
+-  top_level_shadows_inherited_member           advisory
+-  copy_with_misses_field                       advisory
+-  else_after_leaving_branch                    advisory
+-  uneven_digit_groups                          advisory
+-  inferable_type_arguments_written_out         advisory
+-  chained_assignment                           advisory
+-  record_inside_record                         advisory
+-  shorthand_inside_shorthand                   advisory
+-  named_positional_record_field                advisory
+-  getter_renames_representation                advisory
+-  local_declared_outside_its_block             advisory
+-  mergeable_switch_cases                       advisory
+-  enum_compared_in_if_chain                    advisory
+-  static_field_without_shorthand               advisory
+-  constructor_could_be_const                   advisory
+-  public_representation_field                  advisory
+-  private_exception_thrown                     advisory
+-  duplicate_enum_constant                      advisory
+-  element_read_from_filter                     advisory
+-  weak_random_for_secret                       advisory
+-  weak_hash_for_secret                         advisory
+-  secret_in_log                                advisory
+-  flexible_outside_flex                        blocking
+-  widget_builds_itself                         blocking
+-  widget_access_in_state_constructor           blocking
+-  lookup_through_outer_context                 blocking
+-  avoid_widget_returning_methods               advisory
+-  max_widget_nesting                           advisory
+-  avoid_shrink_wrap_in_scrollables             advisory
+-  listener_never_removed                       advisory
+-  lifecycle_super_call_order                   advisory
+-  update_render_object_misses_property         advisory
+-  text_field_without_value_channel             advisory
+-  gesture_detector_without_handler             advisory
+-  media_query_of_for_one_property              advisory
+-  opacity_around_image                         advisory
+-  stateful_widget_without_state                advisory
+-  render_object_setter_without_equality_check  advisory
+-  state_changed_outside_set_state              advisory
+-  several_public_widgets_in_file               advisory
+-  gap_boxes_instead_of_spacing                 advisory
+-  image_without_semantics                      advisory
+-  javascript_channel_open_to_any_page          advisory
+-  link_parameter_opened_unchecked              advisory
+-  secret_in_plain_preferences                  advisory''';
 
 typedef _Run = ({int exitCode, String out, String err});
 

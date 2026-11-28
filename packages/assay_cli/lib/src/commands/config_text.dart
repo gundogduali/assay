@@ -146,12 +146,10 @@ final class PrintedConfiguration {
               rule,
               'off in ${_settings.fileOf(rule.state)}',
             ),
-          for (final rule in notInRuleMap)
-            _ruleRow(
-              Span(_style.offMark, paint: _style.dim),
-              rule,
-              _notInRuleMap,
-            ),
+          ..._notInRuleMapRows(
+            notInRuleMap,
+            afterOthers: on.isNotEmpty || off.isNotEmpty,
+          ),
         ]),
       ],
       right: _style.joined([
@@ -162,8 +160,30 @@ final class PrintedConfiguration {
     );
   }
 
+  /// The rows of [rules], which the rule map does not switch on: a
+  /// sub-heading with their number, a blank row before it [afterOthers],
+  /// and under it each rule with its tier.
+  List<TableRow> _notInRuleMapRows(
+    List<RuleConfiguration> rules, {
+    required bool afterOthers,
+  }) => [
+    if (rules.isNotEmpty) ...[
+      if (afterOthers) const GapRow(),
+      TextRow([
+        Span('Not in the rule map', paint: _style.bold),
+        Span(
+          ConsoleStyle.count(rules.length, 'rule'),
+          paint: _style.dim,
+          gap: 2,
+        ),
+      ]),
+      for (final rule in rules)
+        _ruleRow(Span(_style.offMark, paint: _style.dim), rule),
+    ],
+  ];
+
   /// The columns of the table of the rules: the mark of whether a rule is
-  /// on, its name, its tier, and why it is not on.
+  /// on, its name, its tier, and why it is off.
   static const _ruleColumns = [
     TableColumn(''),
     TableColumn('Rule'),

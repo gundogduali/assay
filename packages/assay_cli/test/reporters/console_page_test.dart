@@ -320,6 +320,30 @@ below
       expect(_widths(lines), everyElement(lessThanOrEqualTo(31)));
     });
 
+    test('breaks a path after a slash before it breaks a word, where that '
+        'makes the table fit, and keeps the path whole where a word breaks '
+        'anyway', () {
+      List<String> linesOf(String name, int width) => ConsoleTable(
+        const [TableColumn('File'), TableColumn('Name')],
+        [
+          CellRow([const Span('lib/over_limits.dart'), Span(name)]),
+        ],
+      ).linesIn(ConsoleStyle.plain, width);
+
+      expect(linesOf('suppressedParameters', 38), [
+        'File              Name',
+        '-' * 38,
+        'lib/              suppressedParameters',
+        'over_limits.dart',
+      ]);
+      expect(linesOf('ARatherLongClassNameThatTakesUpTheWidth.aMethod', 46), [
+        'File                  Name',
+        '-' * 46,
+        'lib/over_limits.dart  ARatherLongClassNameThat',
+        '                      TakesUpTheWidth.aMethod',
+      ]);
+    });
+
     test('leaves out a column with no name and no text, and has no header '
         'row where no column has a name', () {
       expect(

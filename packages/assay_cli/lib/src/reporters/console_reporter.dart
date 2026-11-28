@@ -284,6 +284,6 @@ final class ConsoleReporter implements Reporter {
     return BoxText([
       Span('${style.noticeMark} $count', paint: style.yellow),
       Span(style.joined([inBaseline, listed]), gap: 2),
-    ]);
+    ], hanging: style.noticeMark.length + 1);
   }
 }

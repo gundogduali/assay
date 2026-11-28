@@ -104,6 +104,10 @@ final class ConsoleTable implements BoxPart {
   /// The narrowest a flexible column is made before the others are.
   static const _narrowestFlexible = 12;
 
+  /// Where a text breaks into the pieces of a path: at a space, and after
+  /// a slash.
+  static final _afterSpaceOrSlash = RegExp(' |(?<=/)');
+
   @override
   List<String> linesIn(ConsoleStyle style, int width) {
     final widths = _widthsIn(width - indent);
@@ -169,8 +173,10 @@ final class ConsoleTable implements BoxPart {
   ///
   /// The widest column is made narrower first, but at first no column
   /// narrower than the widest word of its text, so that text breaks between
-  /// its words; only where that is not enough is a word broken, a path
-  /// after a slash.
+  /// its words; where that is not enough, no path narrower than the widest
+  /// of its directories and its file name, where that makes the table fit,
+  /// so that a path breaks after a slash and no word breaks inside; and
+  /// only where that does not fit either is a word broken.
   List<int> _narrowedTo(
     List<int> widths,
     int available,
@@ -180,20 +186,29 @@ final class ConsoleTable implements BoxPart {
     if (flexible >= 0) {
       widths[flexible] = min(widths[flexible], _narrowestFlexible);
     }
-    int total() => widths.fold(gaps, (sum, width) => sum + width);
-    final pieces = [
-      for (final (index, column) in columns.indexed)
-        _widestPiece(index, column),
-    ];
-    for (final floors in [pieces, List.filled(widths.length, 1)]) {
-      while (total() > available) {
+    int total(List<int> widths) => widths.fold(gaps, (sum, w) => sum + w);
+    void narrow(List<int> widths, Pattern breaks) {
+      final floors = [
+        for (final (index, column) in columns.indexed)
+          _widestPiece(index, column, breaks),
+      ];
+      while (total(widths) > available) {
         final narrowed = _widestOf(widths, floors, but: flexible);
         if (narrowed == null) break;
         widths[narrowed]--;
       }
     }
-    if (flexible >= 0 && total() < available) {
-      widths[flexible] += available - total();
+
+    narrow(widths, ' ');
+    final pathsBroken = [...widths];
+    narrow(pathsBroken, _afterSpaceOrSlash);
+    if (total(pathsBroken) <= available) {
+      widths.setAll(0, pathsBroken);
+    } else {
+      narrow(widths, '');
+    }
+    if (flexible >= 0 && total(widths) < available) {
+      widths[flexible] += available - total(widths);
     }
     return widths;
   }
@@ -207,17 +222,19 @@ final class ConsoleTable implements BoxPart {
         ConsoleStyle.columnsOf(ConsoleStyle.shown(_textAt(row, index))),
   ].reduce(max);
 
-  /// The width of the widest word of the text of the column at [index],
-  /// [column], with its name: a piece that a line breaks inside only as a
-  /// last resort. A path is one word here, which breaks after a slash once
-  /// the words of every column are whole.
-  int _widestPiece(int index, TableColumn column) =>
+  /// The width of the widest piece of the text of the column at [index],
+  /// [column], with its name, the text broken at [breaks]: a piece that a
+  /// line breaks inside only once no column can be made narrower down to
+  /// its widest piece. Broken at spaces, a path is one piece; broken after
+  /// a slash too, its pieces are its directories and its file name, so that
+  /// a path breaks after a slash before any word breaks inside.
+  int _widestPiece(int index, TableColumn column, Pattern breaks) =>
       [
             column.name,
             for (final row in rows)
               if (row is CellRow) ConsoleStyle.shown(_textAt(row, index)),
           ]
-          .expand((text) => text.split(' '))
+          .expand((text) => text.split(breaks))
           .fold(1, (widest, word) => max(widest, ConsoleStyle.columnsOf(word)));
 
   /// The index of the widest of [widths] but the one at [but] that is

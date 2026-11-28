@@ -16,7 +16,8 @@ import 'package:assay_cli/src/result/metric_values.dart';
 /// value, its file, its line and its name; a value over its limit that a
 /// suppression silences says so, as does one whose violation the violation
 /// of another limit rule at the same function takes over, and a value in a
-/// file the limit rule's `exclude` covers. A metric of whole files, such
+/// file the limit rule's `exclude` covers, after the name, or under the row
+/// where the table would not fit the box with it there. A metric of whole files, such
 /// as the file length, has no line and no name, and no columns for them.
 final class MetricItems {
   /// Creates the box of [metric] in [report], drawn in [style].
@@ -47,15 +48,12 @@ final class MetricItems {
       '${label[0].toUpperCase()}${label.substring(1)}',
       [
         if (_excluded() case final excluded?) ...[excluded, const BoxGap()],
-        ConsoleTable(_columns(named: named), [
-          for (final item in shown) _rowOf(item, named: named),
-          if (left > 0)
-            TextRow([
-              Span(
-                '${ConsoleStyle.count(left, 'more value')}, listed by '
-                '`assay metrics --reporter json`',
-                paint: style.dim,
-              ),
+        _ValueTable([
+          for (final marksBelow in [false, true])
+            ConsoleTable(_columns(named: named), [
+              for (final item in shown)
+                ..._rowsOf(item, named: named, marksBelow: marksBelow),
+              if (left > 0) _leftOutRow(left),
             ]),
         ]),
       ],
@@ -95,28 +93,73 @@ final class MetricItems {
     const TableColumn(''),
   ];
 
-  /// The row of [item], among values that are [named] or not.
-  CellRow _rowOf(MeasuredItem item, {required bool named}) {
+  /// The row of [item], among values that are [named] or not, with what is
+  /// said of the value in its last cell, or [marksBelow] in a row under it.
+  List<TableRow> _rowsOf(
+    MeasuredItem item, {
+    required bool named,
+    required bool marksBelow,
+  }) {
     final value = item.value;
     final paint = value.isOverLimit ? style.yellow : null;
-    final marks = [
-      if (value.suppressed) 'suppressed',
-      if (value.takenOverBy != null) 'taken over',
-      if (_limitExcludedFor(item)) 'no limit here',
+    final marks = _marksOf(item);
+    return [
+      CellRow([
+        Span(value.isOverLimit ? style.noticeMark : '', paint: paint),
+        Span('${value.value}', paint: paint),
+        Span(item.file),
+        if (named) ...[
+          Span(
+            item.name == null ? style.noLine : '${item.line}:${item.column}',
+          ),
+          Span(item.name ?? ''),
+        ],
+        if (!marksBelow) marks,
+      ]),
+      if (marksBelow && marks.text.isNotEmpty) TextRow([marks], under: 2),
     ];
-    return CellRow([
-      Span(value.isOverLimit ? style.noticeMark : '', paint: paint),
-      Span('${value.value}', paint: paint),
-      Span(item.file),
-      if (named) ...[
-        Span(item.name == null ? style.noLine : '${item.line}:${item.column}'),
-        Span(item.name ?? ''),
-      ],
-      Span(style.joined(marks), paint: style.dim),
-    ]);
   }
+
+  /// What is said of the value of [item], dim: that a suppression silences
+  /// it, that the violation of another limit rule takes it over, and that
+  /// its file has no limit; empty where none is.
+  Span _marksOf(MeasuredItem item) => Span(
+    style.joined([
+      if (item.value.suppressed) 'suppressed',
+      if (item.value.takenOverBy != null) 'taken over',
+      if (_limitExcludedFor(item)) 'no limit here',
+    ]),
+    paint: style.dim,
+  );
+
+  /// The last row, on the [left] values that the box leaves out.
+  TextRow _leftOutRow(int left) => TextRow([
+    Span(
+      '${ConsoleStyle.count(left, 'more value')}, listed by '
+      '`assay metrics --reporter json`',
+      paint: style.dim,
+    ),
+  ]);
 
   bool _limitExcludedFor(MeasuredItem item) => report.files.any(
     (file) => file.path == item.file && file.limitsExcluded.contains(metric),
   );
+}
+
+/// The table of the values, of the two [tables] that are the same but for
+/// where they say what is said of a value: the first, which says it in a
+/// column of its own, where it fits the box without a broken cell, and the
+/// second, which says it under the row of the value, where it does not,
+/// so that the files and the names keep the width.
+final class _ValueTable implements BoxPart {
+  const _ValueTable(this.tables);
+
+  final List<ConsoleTable> tables;
+
+  @override
+  List<String> linesIn(ConsoleStyle style, int width) =>
+      (tables.first.naturalWidth <= width ? tables.first : tables.last).linesIn(
+        style,
+        width,
+      );
 }

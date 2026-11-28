@@ -221,6 +221,23 @@ void main() {
       expect(_widths(text), everyElement(lessThanOrEqualTo(60)));
     });
 
+    test('says what is said of a value under its row where the table would '
+        'not fit the box with it after the name, and draws no line wider '
+        'than its box', () {
+      final narrow = const ConsoleReporter(
+        style: ConsoleStyle.terminalWithoutColour,
+        width: 60,
+      ).report(result);
+
+      expect(rowsOfBox(narrow, 'Parameter count').skip(2), [
+        '!      5  lib/cart.dart        40:3  Cart.add',
+        '          suppressed',
+        '       1  lib/cart.dart        5:3   Cart.total',
+        '       0  test/cart_test.dart  3:3   main',
+      ]);
+      expectBoxesOfWidth(narrow, 60);
+    });
+
     test('shows a file name and a function name that carry characters a '
         'terminal would act on, and passes none of them on', () {
       final text = const ConsoleReporter().report(
