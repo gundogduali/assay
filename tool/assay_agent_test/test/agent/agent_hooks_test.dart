@@ -547,5 +547,30 @@ void main() {
         ),
       });
     });
+
+    test('answers an input after a byte order mark as it answers the input '
+        'alone, for each agent: `{}`, as Windows PowerShell hands it on, is '
+        'not the input of the turn end', () async {
+      for (final adapter in const [ClaudeCodeAdapter(), CodexAdapter()]) {
+        Future<HookAnswer> answerTo(String input) async => (await _hooksOf(
+          temporaryDirectory(),
+          adapter: adapter,
+        ).turnEnd(input)).answer;
+
+        final marked = await answerTo('\uFEFF{}');
+        final alone = await answerTo('{}');
+
+        expect(
+          (marked.exitCode, marked.out, marked.err),
+          (alone.exitCode, alone.out, alone.err),
+        );
+        expect(jsonDecode(marked.out), {
+          'systemMessage': startsWith(
+            'assay gate: COULD NOT RUN - The hook input is the one of the '
+            'event `null`, and not of `Stop`.',
+          ),
+        });
+      }
+    });
   });
 }

@@ -314,18 +314,72 @@ void main() {
       'agent, and reads what they have in common in one way:', () {
     String input(Map<String, Object?> fields) => jsonEncode(fields);
 
+    /// Why [read] refuses its input; null where it reads it.
+    String? saidBy(void Function() read) {
+      try {
+        read();
+      } on FormatException catch (exception) {
+        return exception.message;
+      }
+      return null;
+    }
+
+    test('an input after a byte order mark is read as the input alone by '
+        'each, and is malformed for the same reason where the input alone '
+        'is: Windows PowerShell writes a mark before what it hands a '
+        'program on standard input where the code page of the console is '
+        'UTF-8, and decoding UTF-8 drops only the first', () {
+      const mark = '\uFEFF';
+      final started = _adapter.readSessionStart(
+        mark +
+            input({
+              'session_id': 'abc123',
+              'hook_event_name': 'SessionStart',
+              'source': 'startup',
+            }),
+      );
+      final turn = _adapter.readTurnEnd('$mark${_hookInput()}');
+      final touches = _adapter.readFileTouches(
+        mark +
+            input({
+              'session_id': 'abc123',
+              'hook_event_name': 'PostToolUse',
+              'tool_name': 'Write',
+              'tool_input': {
+                'file_path': '/work/project/lib/a.dart',
+                'content': 'int a = 1;\n',
+              },
+            }),
+      );
+
+      expect((started.session, started.opens), ('abc123', true));
+      expect(turn.session, 'abc123');
+      expect(
+        [for (final FileTouch(:session, :file) in touches) (session, file)],
+        [('abc123', '/work/project/lib/a.dart')],
+      );
+      for (final malformed in ['{}', '[]', 'no JSON', '']) {
+        for (final read in [
+          _adapter.readSessionStart,
+          _adapter.readTurnEnd,
+          _adapter.readFileTouches,
+        ]) {
+          expect(
+            saidBy(() => read('$mark$malformed')),
+            saidBy(() => read(malformed)),
+            reason: malformed,
+          );
+        }
+      }
+      expect(
+        saidBy(() => _adapter.readTurnEnd('$mark{}')),
+        'The hook input is the one of the event `null`, and not of `Stop`',
+      );
+    });
+
     test('an input that is no JSON object, names no session or is the one '
         'of another event is malformed for each, in the same words but for '
         'the event', () {
-      String? saidBy(void Function() read) {
-        try {
-          read();
-        } on FormatException catch (exception) {
-          return exception.message;
-        }
-        return null;
-      }
-
       for (final malformed in [
         'no JSON',
         '[]',

@@ -9,6 +9,12 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 /// [input], the input of a hook of [event], the identifier of the session,
 /// and the JSON object the input is.
 ///
+/// The input is read after one byte order mark that it begins with:
+/// Windows PowerShell writes one before what it hands a program on
+/// standard input where the code page of the console is UTF-8, and where
+/// the input passed through it twice, as through the launcher on Windows
+/// after PowerShell wrote it, decoding UTF-8 drops only the first.
+///
 /// Throws a [FormatException] when [input] is no JSON object, is the input
 /// of another event, or names no session.
 ({String session, Map<String, Object?> content}) readHookInput(
@@ -17,7 +23,9 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
 }) {
   final Object? content;
   try {
-    content = jsonDecode(input);
+    content = jsonDecode(
+      input.startsWith(_byteOrderMark) ? input.substring(1) : input,
+    );
   } on FormatException catch (exception) {
     throw FormatException('The hook input is not JSON (${exception.message})');
   }
@@ -36,6 +44,9 @@ import 'package:assay_agent/src/turn_end/turn_end_answer.dart';
   }
   return (session: session, content: content);
 }
+
+/// The byte order mark, U+FEFF, as a character of the decoded input.
+const _byteOrderMark = '\uFEFF';
 
 /// How the reasons of [hookInputText] name the hook input itself.
 const hookInputPlace = 'The hook input';
