@@ -20,7 +20,7 @@
 # of its own, so the project does not depend on `assay`.
 plugins:
   assay:
-    version: 0.1.0-dev
+    version: 0.1.0
     diagnostics:
       avoid_dynamic: true
       avoid_non_null_assertion: true

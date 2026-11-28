@@ -1,3 +1,10 @@
-## 0.1.0-dev
+## 0.1.0
 
-- First development version.
+- First release: the command-line program `assay`, with the commands `check`, `gate`, `mark`, `init`, `config`, `baseline`, `fix`, `metrics`, `trend`, `cross-file`, `assets`, `project-files` and `version`.
+- The gate judges the whole project against the baseline, or with `--scope changed` the files a change touched, with assay's rules, the SDK lints and the compiler.
+- The baseline records the violations a project already has, so that the gate fails only on new ones.
+- Reporters: `console`, `json`, `sarif`, `gitlab`, `github` and `markdown`, and `html` for `metrics` and `trend`.
+- `assay fix` applies the fixes of the 47 rules that have one; `assay metrics` lists the values of the seven metrics, the duplicated code and, given a coverage report, the line coverage.
+- Five cross-file checks, three asset checks and five project-file checks, all advisory.
+- Snapshots of a run of `gate` or `metrics`, and `assay trend`, which shows how they moved.
+- `assay version --json` names the result schema `assay.result/3`, which the agent plugin for Claude Code and Codex reads when it runs the gate at the end of each turn.
