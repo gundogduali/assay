@@ -3,6 +3,15 @@ description: >-
   The presets of assay: the options files a project includes to adopt
   assay's rules. It holds no code and depends on no package.
 version: 0.1.0-dev
+repository: https://github.com/gundogduali/assay/tree/main/packages/assay_lints
+issue_tracker: https://github.com/gundogduali/assay/issues
+documentation: https://assay-docs.vercel.app
+topics:
+  - lints
+  - analysis-options
+  - static-analysis
+  - code-quality
+  - flutter
 publish_to: none
 resolution: workspace
 

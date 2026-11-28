@@ -3,6 +3,15 @@ description: >-
   Rules and metrics that hold Dart and Flutter code to strict, measurable
   standards, as an analyzer plugin.
 version: 0.1.0-dev
+repository: https://github.com/gundogduali/assay/tree/main/packages/assay
+issue_tracker: https://github.com/gundogduali/assay/issues
+documentation: https://assay-docs.vercel.app
+topics:
+  - lints
+  - static-analysis
+  - analyzer-plugin
+  - code-quality
+  - metrics
 publish_to: none
 resolution: workspace
 

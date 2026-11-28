@@ -3,6 +3,15 @@ description: >-
   The command-line program of assay: its own engine, the gate and the
   commands.
 version: 0.1.0-dev
+repository: https://github.com/gundogduali/assay/tree/main/packages/assay_cli
+issue_tracker: https://github.com/gundogduali/assay/issues
+documentation: https://assay-docs.vercel.app
+topics:
+  - cli
+  - static-analysis
+  - code-quality
+  - ci
+  - metrics
 publish_to: none
 resolution: workspace
 
