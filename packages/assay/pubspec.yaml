@@ -7,7 +7,7 @@ repository: https://github.com/gundogduali/assay/tree/main/packages/assay
 issue_tracker: https://github.com/gundogduali/assay/issues
 documentation: https://assay-docs.vercel.app
 topics:
-  - lints
+  - linter
   - static-analysis
   - analyzer-plugin
   - code-quality
