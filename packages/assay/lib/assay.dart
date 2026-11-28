@@ -5,7 +5,8 @@
 /// assay's rules. With it,
 /// what both hosts share: the configuration reader and the configuration it
 /// returns, the options files a project is read from, the excluded paths of a
-/// configuration, and the suppression scanner.
+/// configuration with the header by which a file declares itself generated
+/// code, and the suppression scanner.
 library;
 
 // A fix writes its edits through the analyzer's edit builder for a Dart
@@ -19,6 +20,7 @@ export 'src/configuration/configuration_reader.dart';
 export 'src/configuration/cross_file_check.dart';
 export 'src/configuration/exclusions.dart';
 export 'src/configuration/gate_conditions.dart';
+export 'src/configuration/generated_code.dart';
 export 'src/configuration/options_files.dart';
 export 'src/configuration/path_globs.dart';
 export 'src/configuration/preset_content.dart';

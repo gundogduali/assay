@@ -1,14 +1,23 @@
 import 'package:assay/src/configuration/asset_check.dart';
 import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/configuration/cross_file_check.dart';
+import 'package:assay/src/configuration/generated_code.dart';
 import 'package:assay/src/configuration/path_globs.dart';
 import 'package:assay/src/configuration/project_file_check.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 /// The excluded paths of a configuration: where no rule judges, where a
 /// single rule is silent, and where a single cross-file check, asset check
 /// or project-file check places no result.
+///
+/// Generated code is excluded as well. The default of `assay.exclude`
+/// covers the common generated files by their names; beside it, a Dart
+/// file that declares itself generated code in its leading comment is
+/// excluded whatever its name (see [declaresGeneratedCode]). That holds
+/// whatever the configuration says: it is no path glob, and a project's
+/// own `assay.exclude` does not replace it.
 ///
 /// Both hosts ask it, so that a file is excluded in one exactly when it is
 /// excluded in the other.
@@ -17,11 +26,12 @@ final class Exclusions {
   ///
   /// [pathOf] gives the path of the options file at an address, or `null`
   /// when the address is of no file: the configuration names its files by
-  /// address, and its caller is the one who knows where they are.
-  /// [isPackageRoot] says whether the directory at an absolute path is the
-  /// root of a package, which is one that holds a `pubspec.yaml`; unless it
-  /// is given, no directory is. [pathContext] is the path style of that file
-  /// system; it is the one of the running platform unless given.
+  /// address, and its caller is the one who knows where they are. [files]
+  /// answers what the excluded paths ask of the file system the project is
+  /// on; unless it is given, no directory is the root of a package and no
+  /// file can be read, so that a file declares itself generated code only
+  /// by the text a caller of [excludesFile] holds. [pathContext] is the
+  /// path style of that file system.
   ///
   /// The path globs of `assay.exclude` and of a rule's `exclude` are read
   /// from the project root, the directory of the project's root options
@@ -42,9 +52,9 @@ final class Exclusions {
     Configuration configuration, {
     required String? Function(Uri address) pathOf,
     required p.Context pathContext,
-    bool Function(String directory)? isPackageRoot,
+    FileSystemAnswers files = const FileSystemAnswers(),
   }) : _context = pathContext,
-       _isPackageRoot = isPackageRoot ?? _noPackageRoot {
+       _files = files {
     final context = _context;
     String? directoryOf(Uri? file) {
       final path = file == null ? null : pathOf(file);
@@ -106,7 +116,11 @@ final class Exclusions {
   }
 
   final p.Context _context;
-  final bool Function(String directory) _isPackageRoot;
+  final FileSystemAnswers _files;
+
+  /// Whether each Dart file whose start was read declares itself generated
+  /// code, by its absolute path: several callers ask about the same file.
+  final Map<String, bool> _generated = {};
 
   /// The path globs of `assay.exclude`, or `null` when the root options
   /// file is at no path.
@@ -134,10 +148,29 @@ final class Exclusions {
   final Map<String, Map<String, List<String>>> _packageRoots = {};
 
   /// Whether no rule judges the file at the absolute [path]: `assay.exclude`
-  /// or `analyzer.exclude` covers it.
-  bool excludesFile(String path) =>
+  /// or `analyzer.exclude` covers it, or it is a Dart file that declares
+  /// itself generated code in its leading comment (see
+  /// [declaresGeneratedCode]).
+  ///
+  /// [text] is the text of the file where the caller holds it, as the
+  /// analyzer host does for the file it analyzes; otherwise the start of
+  /// the file is read, once, and only where no path glob covers the file.
+  bool excludesFile(String path, {String? text}) =>
       _covers(_ofAssay, path) ||
-      _ofTheAnalyzer.any((globs) => globs.matches(path));
+      _ofTheAnalyzer.any((globs) => globs.matches(path)) ||
+      _isGeneratedCode(path, text);
+
+  /// Whether the file at the absolute [path] is a Dart file that declares
+  /// itself generated code: by [text], its text, where it is given, and
+  /// else by the start of the file.
+  bool _isGeneratedCode(String path, String? text) {
+    if (_context.extension(path) != '.dart') return false;
+    if (text != null) return declaresGeneratedCode(text);
+    return _generated[path] ??= switch (_files.leadingTextOf(path)) {
+      final start? => declaresGeneratedCode(start),
+      null => false,
+    };
+  }
 
   /// Whether the rule named [rule] is silent in the file at the absolute
   /// [path]: the rule's own `exclude` covers it.
@@ -184,12 +217,35 @@ final class Exclusions {
   List<String> _packageRootsOf(String directory, {required String below}) {
     if (!_context.isWithin(below, directory)) return const [];
     return (_packageRoots[below] ??= {})[directory] ??= [
-      if (_isPackageRoot(directory)) directory,
+      if (_files.isPackageRoot(directory)) directory,
       ..._packageRootsOf(_context.dirname(directory), below: below),
     ];
   }
+}
+
+/// What the excluded paths of a project ask of the file system the project
+/// is on, each of a directory or a file by its absolute path.
+@immutable
+final class FileSystemAnswers {
+  /// Creates the answers of [isPackageRoot] and [leadingTextOf]. Unless it
+  /// is given, the first says of no directory that it is the root of a
+  /// package, and the second reads no file.
+  const FileSystemAnswers({
+    this.isPackageRoot = _noPackageRoot,
+    this.leadingTextOf = _noText,
+  });
+
+  /// Whether the directory at an absolute path is the root of a package,
+  /// which is one that holds a `pubspec.yaml`.
+  final bool Function(String directory) isPackageRoot;
+
+  /// The start of the Dart file at an absolute path, as much of it as
+  /// [declaresGeneratedCode] reads, or `null` where it cannot be read.
+  final String? Function(String path) leadingTextOf;
 
   static bool _noPackageRoot(String directory) => false;
+
+  static String? _noText(String path) => null;
 }
 
 /// Path globs of assay, with the directories they are read from.

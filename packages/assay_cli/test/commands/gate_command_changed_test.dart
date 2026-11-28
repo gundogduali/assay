@@ -230,6 +230,40 @@ void main() {
       expect(filesOf(run.result), isEmpty);
       expect(analysis.calls, isEmpty);
     });
+
+    test('passes as well when every changed file is generated code, by its '
+        'name or by the header that declares it generated code, and counts '
+        'both among the files that the configuration excludes', () async {
+      const generated =
+          '// GENERATED CODE - DO NOT MODIFY BY HAND\n\n'
+          '// ignore_for_file: some_lint\n\n'
+          '$assertion';
+      final root = await _project({
+        'lib/model.g.dart': assertion,
+        'lib/model.mapper.dart': generated,
+      });
+      _touch(root, 'lib/model.g.dart');
+      _touch(root, 'lib/model.mapper.dart');
+      final analysis = RecordedRuns(stdout: reportOf(const []));
+
+      final run = await runGate(root, [
+        ..._changed,
+        ..._since(root),
+      ], setup: RunSetup(analysis: analysis));
+
+      expect(run.exitCode, 0);
+      expect(filesOf(run.result), isEmpty);
+      expect(violationsOf(run.result), isEmpty);
+      expect(analysis.calls, isEmpty);
+      expect(
+        unbroken(unframed(fullReportOf(root, _report))),
+        contains(
+          '0 changed files, 0 judged: the Dart files that the configuration '
+          'does not exclude. The other files of the change: 2 that the '
+          'configuration excludes. ',
+        ),
+      );
+    });
   });
 
   group('gate --scope changed, on a configuration error,', () {

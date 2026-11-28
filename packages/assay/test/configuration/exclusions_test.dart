@@ -17,14 +17,14 @@ plugins:
 ''',
   };
 
-  /// The excluded paths of a project whose root options file holds [text].
-  /// [included] holds the text of every other options file, by address, and
-  /// [packageRoots] the directories that hold a pubspec. The root options
-  /// file is at [at], which is the one of `/project` unless given.
-  Exclusions exclusionsOf(
+  /// The excluded paths of a project whose root options file holds [text],
+  /// on a file system that answers as [files] does. [included] holds the
+  /// text of every other options file, by address. The root options file
+  /// is at [at], which is the one of `/project` unless given.
+  Exclusions exclusionsOn(
+    FileSystemAnswers files,
     String text, {
     Map<String, String> included = const {},
-    Set<String> packageRoots = const {},
     Uri? at,
   }) {
     final configuration = readConfiguration(
@@ -41,10 +41,26 @@ plugins:
         'package' => '/cache/${address.path}',
         _ => null,
       },
-      isPackageRoot: packageRoots.contains,
+      files: files,
       pathContext: p.posix,
     );
   }
+
+  /// The excluded paths of a project whose root options file holds [text],
+  /// on a file system where [packageRoots] are the directories that hold a
+  /// pubspec and no file can be read. [included] and [at] are as for
+  /// [exclusionsOn].
+  Exclusions exclusionsOf(
+    String text, {
+    Map<String, String> included = const {},
+    Set<String> packageRoots = const {},
+    Uri? at,
+  }) => exclusionsOn(
+    FileSystemAnswers(isPackageRoot: packageRoots.contains),
+    text,
+    included: included,
+    at: at,
+  );
 
   // The project of each test adopts a preset that switches the one rule on.
   const adoptsPreset = 'include: package:assay_lints/core.yaml\n';
@@ -335,6 +351,83 @@ analyzer:
 
       expect(exclusions.excludesFile('/project/lib/a.dart'), isFalse);
       expect(exclusions.excludesFile('/project/lib/a.g.dart'), isFalse);
+    });
+  });
+
+  group('the excluded paths of a configuration, for a Dart file that '
+      'declares itself generated code in its leading comment,', () {
+    const header = '// GENERATED CODE - DO NOT MODIFY BY HAND\n';
+    const mapper = '/project/lib/model.mapper.dart';
+    const files = {
+      mapper: '$header// ignore_for_file: unused_element\n\nclass Model {}\n',
+      '/project/lib/model.dart': '// The model.\n\nclass Model {}\n',
+      '/project/lib/late.dart': 'class Late {}\n$header',
+      '/project/assets/notes.txt': header,
+    };
+
+    /// The excluded paths of a project whose root options file holds
+    /// [text], on a file system that holds [files].
+    Exclusions readingFiles(String text) => exclusionsOn(
+      FileSystemAnswers(leadingTextOf: (path) => files[path]),
+      text,
+    );
+
+    test('exclude it, whatever its name, as the default excludes a '
+        'generated file by its name', () {
+      final exclusions = readingFiles(adoptsPreset);
+
+      expect(exclusions.excludesFile(mapper), isTrue);
+      expect(exclusions.excludesFile('/project/lib/model.dart'), isFalse);
+      expect(exclusions.excludesFile('/project/lib/late.dart'), isFalse);
+    });
+
+    test("still exclude it where the project's own `assay.exclude` replaces "
+        'the default, and where that list is empty', () {
+      for (final own in ['["lib/legacy/**"]', '[]']) {
+        final exclusions = readingFiles('''
+$adoptsPreset
+assay:
+  exclude: $own
+''');
+
+        expect(exclusions.excludesFile(mapper), isTrue, reason: own);
+        expect(
+          exclusions.excludesFile('/project/lib/model.g.dart'),
+          isFalse,
+          reason: own,
+        );
+      }
+    });
+
+    test('read the text that the caller holds in place of the file', () {
+      final exclusions = readingFiles(adoptsPreset);
+
+      expect(
+        exclusions.excludesFile('/project/lib/model.dart', text: header),
+        isTrue,
+      );
+      expect(
+        exclusions.excludesFile(mapper, text: 'class Model {}\n'),
+        isFalse,
+      );
+    });
+
+    test('exclude no file that is not a Dart file, and none that cannot be '
+        'read', () {
+      final exclusions = readingFiles(adoptsPreset);
+
+      expect(exclusions.excludesFile('/project/assets/notes.txt'), isFalse);
+      expect(exclusions.excludesFile('/project/lib/missing.dart'), isFalse);
+    });
+
+    test("leave a rule's own `exclude` as it is, which says where a single "
+        'rule is silent', () {
+      final exclusions = readingFiles(adoptsPreset);
+
+      expect(
+        exclusions.excludesFileFor('avoid_non_null_assertion', mapper),
+        isFalse,
+      );
     });
   });
 

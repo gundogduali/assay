@@ -66,5 +66,39 @@ void main() {
         allOf(startsWith('invalidInclude: '), contains('cannot be read')),
       ]);
     });
+
+    test('exclude a Dart file that declares itself generated code in its '
+        'leading comment, of which only the start is read', () {
+      File(rootOptions()).writeAsStringSync('');
+      final generated = p.join(project.path, 'lib', 'model.mapper.dart');
+      final written = p.join(project.path, 'lib', 'model.dart');
+      final code = 'int value = 1;\n' * 100000;
+      File(generated)
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('// GENERATED CODE - DO NOT MODIFY BY HAND\n$code');
+      File(written).writeAsStringSync('// The model.\n$code');
+      final files = OptionsFiles(
+        rootOptionsFile: rootOptions(),
+        resourceProvider: PhysicalResourceProvider.INSTANCE,
+        packageFileOf: (_) => null,
+      );
+      final exclusions = files.exclusionsOf(
+        files.readConfiguration(ruleRegistry),
+      );
+
+      expect(exclusions.excludesFile(generated), isTrue);
+      expect(exclusions.excludesFile(written), isFalse);
+      expect(
+        leadingTextOfFile(PhysicalResourceProvider.INSTANCE, generated),
+        hasLength(lessThan(code.length ~/ 10)),
+      );
+      expect(
+        leadingTextOfFile(
+          PhysicalResourceProvider.INSTANCE,
+          p.join(project.path, 'lib', 'missing.dart'),
+        ),
+        isNull,
+      );
+    });
   });
 }

@@ -8,9 +8,9 @@ import 'package:assay_cli/src/result/result_file.dart';
 import 'package:meta/meta.dart';
 
 /// How the cross-file pass reads one Dart file of a project: whether
-/// `assay.exclude` or `analyzer.exclude` covers it, and the dictionary the
-/// tokens of its code are read with, where the detection of duplicated code
-/// reads the file, or `null`.
+/// `assay.exclude` or `analyzer.exclude` covers it, or it declares itself
+/// generated code, and the dictionary the tokens of its code are read with,
+/// where the detection of duplicated code reads the file, or `null`.
 typedef FileReading = ({bool isExcluded, TokenDictionary? words});
 
 /// What the cross-file pass collected of one Dart file of a project: the
@@ -85,9 +85,10 @@ final class FileFacts {
   /// slashes: the form a result names a file in.
   final String file;
 
-  /// Whether `assay.exclude` or `analyzer.exclude` covers the file. The
-  /// pass reads such a file all the same, so that a use from it counts,
-  /// and no result is placed in it.
+  /// Whether `assay.exclude` or `analyzer.exclude` covers the file, or it
+  /// declares itself generated code in its leading comment: no rule judges
+  /// it. The pass reads such a file all the same, so that a use from it
+  /// counts, and no result is placed in it.
   final bool isExcluded;
 
   /// Why the file is not judged: its compile errors, or why it could not

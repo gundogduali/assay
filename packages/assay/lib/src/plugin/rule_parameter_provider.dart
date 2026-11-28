@@ -14,7 +14,7 @@ import 'package:assay/src/rule_core/sdk_diagnostic.dart';
 abstract interface class RuleParameterProvider {
   /// The rule parameters under which [rule] judges [unit], or `null` when
   /// [rule] does not judge it: the rule is switched off for the project, or
-  /// the file is in an excluded path.
+  /// the file is in an excluded path or declares itself generated code.
   ///
   /// The analyzer runs a rule only where its own reading of the rule map
   /// switches the rule on, so this need not say whether the rule map does.

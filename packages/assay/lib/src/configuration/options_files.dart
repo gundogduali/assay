@@ -2,6 +2,7 @@ import 'package:analyzer/file_system/file_system.dart';
 import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/configuration/configuration_reader.dart' as reader;
 import 'package:assay/src/configuration/exclusions.dart';
+import 'package:assay/src/configuration/generated_code.dart';
 import 'package:assay/src/rule_registry.dart';
 import 'package:path/path.dart' as p;
 
@@ -81,12 +82,17 @@ final class OptionsFiles {
 
   /// The excluded paths of [configuration], a configuration of this project.
   /// The root of a package is a directory that holds a pubspec on this file
-  /// system.
+  /// system, and the start of a Dart file, which says whether it declares
+  /// itself generated code, is read from this file system as well (see
+  /// [leadingTextOfFile]).
   Exclusions exclusionsOf(Configuration configuration) => Exclusions(
     configuration,
     pathOf: pathOf,
-    isPackageRoot: (directory) =>
-        _provider.getFile(_pathContext.join(directory, pubspecName)).exists,
+    files: FileSystemAnswers(
+      isPackageRoot: (directory) =>
+          _provider.getFile(_pathContext.join(directory, pubspecName)).exists,
+      leadingTextOf: (path) => leadingTextOfFile(_provider, path),
+    ),
     pathContext: _pathContext,
   );
 

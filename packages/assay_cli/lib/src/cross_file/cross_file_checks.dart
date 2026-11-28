@@ -33,14 +33,15 @@ const List<CrossFileAnalysis> crossFileAnalyses = [
 ///
 /// Every result is a violation with the source `cross_file`, the check's
 /// name as its rule, the advisory tier and a fingerprint. No result is
-/// placed in a file that `assay.exclude` or `analyzer.exclude` covers,
-/// except a result of `unused_l10n` in a generated localization class, nor
-/// in one that the check's own `exclude` covers. Nor is a result kept whose
-/// defect a diagnostic of the SDK reports itself at the same place, the
-/// one the result names by its `reportedBySdk`, where the engine's `sdk`,
-/// the release whose standard analysis runs beside it, reports that
-/// diagnostic under the configuration: the place is left to the SDK, so
-/// that the gate, which runs both, reports one violation there. The files
+/// placed in a file that `assay.exclude` or `analyzer.exclude` covers, or
+/// that declares itself generated code, except a result of `unused_l10n`
+/// in a generated localization class, nor in one that the check's own
+/// `exclude` covers. Nor is a result kept whose defect a diagnostic of the
+/// SDK reports itself at the same place, the one the result names by its
+/// `reportedBySdk`, where the engine's `sdk`, the release whose standard
+/// analysis runs beside it, reports that diagnostic under the
+/// configuration: the place is left to the SDK, so that the gate, which
+/// runs both, reports one violation there. The files
 /// of the result are the files `check` judges, each judged, or not judged
 /// with why not; the pass reads the files in excluded paths as well, and
 /// they are not among them.

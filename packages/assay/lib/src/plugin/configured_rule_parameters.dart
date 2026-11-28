@@ -21,10 +21,11 @@ import 'package:assay/src/rule_registry.dart';
 /// The analyzer applies the rule map itself: it runs a rule only where its
 /// own reading of the options switches the rule on. So this provider only
 /// takes away. A rule that `enabled: false` switches off judges no file, and
-/// no rule judges a file in an excluded path. A configuration error takes
-/// nothing away: the configuration then holds the preset's value, or the
-/// default, for the entry in error, and no rule is switched off because of
-/// it. That holds for a `plugins.assay` entry outside a preset as well, and
+/// no rule judges a file in an excluded path, nor a file that declares
+/// itself generated code in its leading comment, read from the text the
+/// analyzer analyzes. A configuration error takes nothing away: the
+/// configuration then holds the preset's value, or the default, for the
+/// entry in error, and no rule is switched off because of it. That holds for a `plugins.assay` entry outside a preset as well, and
 /// for a file named like a preset that cannot be compared with it: the
 /// analyzer host cannot show the error, and every rule the analyzer runs
 /// still judges.
@@ -64,7 +65,7 @@ final class ConfiguredRuleParameters implements RuleParameterProvider {
 
   @override
   RuleParameters? parametersFor(Rule rule, ResolvedUnit unit) =>
-      _projectOf(unit).parametersFor(rule, unit.path);
+      _projectOf(unit).parametersFor(rule, unit);
 
   @override
   bool switchesOn(Rule rule, ResolvedUnit unit) =>
@@ -128,11 +129,15 @@ final class _ProjectConfiguration {
   /// same file in turn.
   final Map<String, bool> _excluded = {};
 
-  RuleParameters? parametersFor(Rule rule, String path) {
+  RuleParameters? parametersFor(Rule rule, ResolvedUnit unit) {
     final configured = _configuration.rule(rule.name);
     if (configured == null) return RuleParameters(rule.parameterSchema);
     if (configured.state.value == RuleState.switchedOff) return null;
-    if ((_excluded[path] ??= _exclusions.excludesFile(path)) ||
+    final path = unit.path;
+    if ((_excluded[path] ??= _exclusions.excludesFile(
+          path,
+          text: unit.content,
+        )) ||
         _exclusions.excludesFileFor(rule.name, path)) {
       return null;
     }

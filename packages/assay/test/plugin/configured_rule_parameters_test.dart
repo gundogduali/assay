@@ -169,6 +169,38 @@ assay:
       );
     });
 
+    test('reports nothing in a file that declares itself generated code in '
+        'its leading comment, whatever its name and whatever assay.exclude '
+        'holds, and still reports in the same code without the '
+        'header', () async {
+      const suppressed = '\n// ignore_for_file: some_lint\n\n$dynamicVariable';
+      const generated =
+          '// GENERATED CODE - DO NOT MODIFY BY HAND\n$suppressed';
+      const written = '// The model.\n$suppressed';
+      for (final options in [
+        'include: package:assay_lints/core.yaml\n',
+        'include: package:assay_lints/core.yaml\nassay:\n  exclude: []\n',
+      ]) {
+        for (final rule in const <Rule>[
+          AvoidDynamic(),
+          SuppressionRequiresJustification(),
+        ]) {
+          await inProject(_Project(options), rule: rule, (host) async {
+            expect(
+              await host.violationsAt('lib/model.mapper.dart', generated),
+              isEmpty,
+              reason: '${rule.name}\n$options',
+            );
+            expect(
+              await host.violationsAt('lib/model.dart', written),
+              hasLength(1),
+              reason: '${rule.name}\n$options',
+            );
+          });
+        }
+      }
+    });
+
     test('hands the rule a rule parameter that the project sets', () async {
       await inProject(
         const _Project('''

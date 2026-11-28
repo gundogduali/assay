@@ -230,7 +230,9 @@ final class Project {
 
   /// The absolute paths of the files of the project that are judged under
   /// [configuration], a configuration of this project, in the order of
-  /// their relative paths: the [dartFiles] that are in no excluded path.
+  /// their relative paths: the [dartFiles] that are in no excluded path and
+  /// do not declare themselves generated code (see
+  /// [Exclusions.excludesFile]).
   ///
   /// It is the one answer to which files assay's engine judges, for a
   /// judgement of the whole project and for the changed files that the gate
@@ -259,8 +261,9 @@ final class Project {
   /// What says of a file, by its path relative to the project root with
   /// forward slashes, whether it is source of the project under
   /// [configuration]: in no directory that holds no file of the project,
-  /// and in no excluded path. A Dart file of which it says so is one of
-  /// the [judgedFiles] where it is there to be found.
+  /// in no excluded path, and no Dart file that declares itself generated
+  /// code. A Dart file of which it says so is one of the [judgedFiles]
+  /// where it is there to be found.
   bool Function(String file) sourceUnder(Configuration configuration) {
     final exclusions = exclusionsOf(configuration);
     return (file) =>

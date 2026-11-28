@@ -2,6 +2,7 @@ import 'package:assay/src/configuration/asset_check.dart';
 import 'package:assay/src/configuration/configuration_error.dart';
 import 'package:assay/src/configuration/cross_file_check.dart';
 import 'package:assay/src/configuration/gate_conditions.dart';
+import 'package:assay/src/configuration/generated_code.dart';
 import 'package:assay/src/configuration/project_file_check.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
@@ -12,6 +13,10 @@ import 'package:meta/meta.dart';
 ///
 /// The last two are the generated localization output: the file names
 /// Flutter's localization generator writes by default, in any directory.
+///
+/// A generated file of another name is excluded by its header, whatever
+/// `assay.exclude` holds: a Dart file that declares itself generated code
+/// in its leading comment (see [declaresGeneratedCode]).
 const List<String> defaultExcludePatterns = [
   '**/*.g.dart',
   '**/*.freezed.dart',
@@ -209,7 +214,9 @@ final class Configuration {
   final Uri? ruleMapFile;
 
   /// The path globs of `assay.exclude`: the paths no rule and no metric
-  /// judges, and where no cross-file result is placed.
+  /// judges, and where no cross-file result is placed. Neither is judged a
+  /// Dart file that declares itself generated code, whatever they are (see
+  /// [declaresGeneratedCode]).
   final ConfiguredValue<List<String>> exclude;
 
   /// The path globs of `analyzer.exclude`, from every file of the `include:`
