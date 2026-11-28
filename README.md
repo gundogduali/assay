@@ -39,7 +39,7 @@ assay brings 147 rules, ten of them for security, seven metrics, five cross-file
 ```sh
 dart pub add dev:assay_lints          # flutter pub add dev:assay_lints in a Flutter project
 dart pub global activate assay_cli    # the program, once per machine
-assay init                            # includes the preset recommended in analysis_options.yaml
+assay init                            # includes the preset recommended
 assay check
 ```
 
