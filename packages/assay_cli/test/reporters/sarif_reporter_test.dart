@@ -100,13 +100,13 @@ void main() {
       expect(_rulesOf(run), [
         {
           'id': 'avoid_dynamic',
-          'helpUri': 'https://assay.invalid/rules/avoid_dynamic',
+          'helpUri': 'https://assay-docs.vercel.app/rules/avoid_dynamic',
           'defaultConfiguration': {'level': 'error'},
           'properties': {'tier': 'blocking', 'source': 'assay'},
         },
         {
           'id': 'max_function_length',
-          'helpUri': 'https://assay.invalid/rules/max_function_length',
+          'helpUri': 'https://assay-docs.vercel.app/rules/max_function_length',
           'defaultConfiguration': {'level': 'note'},
           'properties': {'tier': 'advisory', 'source': 'assay'},
         },

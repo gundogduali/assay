@@ -1016,7 +1016,7 @@ void main() {
       for (final rule in ruleRegistry.rules) {
         expect(
           rule.documentationAddress.toString(),
-          'https://assay.invalid/rules/${rule.name}',
+          'https://assay-docs.vercel.app/rules/${rule.name}',
         );
       }
     });
@@ -1059,11 +1059,11 @@ void main() {
       'its name', () {
     expect(
       ruleDocumentationAddress('some_rule').toString(),
-      'https://assay.invalid/rules/some_rule',
+      'https://assay-docs.vercel.app/rules/some_rule',
     );
     expect(
       const _Named('some_rule').documentationAddress.toString(),
-      'https://assay.invalid/rules/some_rule',
+      'https://assay-docs.vercel.app/rules/some_rule',
     );
   });
 }

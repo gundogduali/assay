@@ -33,7 +33,8 @@ void main() {
         'tier and its source', () {
       expect(rules.first, {
         'id': 'certificate_check_switched_off',
-        'helpUri': 'https://assay.invalid/rules/certificate_check_switched_off',
+        'helpUri':
+            'https://assay-docs.vercel.app/rules/certificate_check_switched_off',
         'defaultConfiguration': {'level': 'error'},
         'properties': {
           'tier': 'blocking',

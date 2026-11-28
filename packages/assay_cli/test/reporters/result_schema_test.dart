@@ -778,7 +778,7 @@ void main() {
       final added = _written(resultWithEverything());
       added['elapsedMilliseconds'] = 12;
       jsonObject(jsonList(added['violations']).first)['documentation'] =
-          'https://assay.invalid/rules/avoid_dynamic';
+          'https://assay-docs.vercel.app/rules/avoid_dynamic';
 
       expect(mismatches(added, schema), isEmpty);
     });
