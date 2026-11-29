@@ -95,6 +95,52 @@ Object? contentOf(Box box) => box._content;
         ),
       );
     });
+
+    test('a private static field of a class, a mixin, an enum, an extension '
+        'and an extension type', () async {
+      await expectReported(
+        '''
+class Registry {
+  static int? _count;
+
+  static int read() => _count ?? 0;
+}
+
+mixin Counting {
+  static String? _label;
+
+  String label() => _label ?? 'none';
+}
+
+enum Mode {
+  light;
+
+  static Mode? _current;
+
+  static Mode get current => _current ?? light;
+}
+
+extension Parsing on String {
+  static int? _parsed;
+
+  int parsed() => _parsed ?? 0;
+}
+
+extension type Id(int value) {
+  static int? _next;
+
+  static int next() => _next ?? 0;
+}
+
+class Kinds {
+  static int? _shared;
+}
+
+int? sharedOf() => Kinds._shared;
+''',
+        ['_count', '_label', '_current', '_parsed', '_next', '_shared'],
+      );
+    });
   });
 
   group('private_field_never_assigned is silent for', () {
@@ -179,22 +225,60 @@ void setD(Model model) {
     });
 
     test("a field that is not read, which is the analyzer's unused_field, "
-        'a field with an initializer, a late field, a static field, a public '
-        'field and an abstract one', () async {
+        'a field with an initializer, a late field, a public field and an '
+        'abstract one', () async {
       await expectReported('''
 abstract class Kinds {
   int? _unread;
   int? _initial = null;
   late int _later;
-  static int? _shared;
   int? open;
   abstract int? _abstract;
 
-  int sum() =>
-      (_initial ?? 0) + _later + (_shared ?? 0) + (open ?? 0) +
-      (_abstract ?? 0);
+  int sum() => (_initial ?? 0) + _later + (open ?? 0) + (_abstract ?? 0);
 }
 ''', []);
+    });
+
+    test('a private static field assigned by its bare name, on its class, by '
+        'an increment or in a part, one that is not read, one with an '
+        'initializer, a late one and an external one', () async {
+      await expectReported(
+        '''
+part 'setter.dart';
+
+class Shared {
+  static int? _bare;
+  static int? _onClass;
+  static int? _stepped;
+  static int? _inPart;
+  static int? _unread;
+  static int? _initial = null;
+  static late int _later;
+  external static int? _external;
+
+  static void start() => _bare = 0;
+
+  static void step() => _stepped = (_stepped ?? 0) + 1;
+
+  static int sum() =>
+      (_bare ?? 0) + (_onClass ?? 0) + (_stepped ?? 0) + (_inPart ?? 0) +
+      (_initial ?? 0) + _later + (_external ?? 0);
+}
+
+void fill() => Shared._onClass = 1;
+''',
+        [],
+        placed: const Placed(
+          beside: {
+            'lib/setter.dart': '''
+part of 'source.dart';
+
+void fillInPart() => Shared._inPart = 2;
+''',
+          },
+        ),
+      );
     });
 
     test('a field of a class that declares noSuchMethod', () async {

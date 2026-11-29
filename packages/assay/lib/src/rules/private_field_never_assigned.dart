@@ -10,8 +10,10 @@ import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/library_writes.dart';
 
-/// Reports a private instance field that has no initializer, that nothing
-/// in its library assigns, and that is read: every read of it gets null.
+/// Reports a private field that has no initializer, that nothing in its
+/// library assigns, and that is read: every read of it gets null. The field
+/// is an instance field or a static one, of a class, a mixin, an enum, an
+/// extension or an extension type.
 ///
 /// What a half-done change leaves behind: the code that gave the field its
 /// value went, and the code that reads it stayed and handles a value that
@@ -23,10 +25,10 @@ import 'package:assay/src/rules/library_writes.dart';
 /// any declaration of the same name counts: an assignment, an increment, a
 /// field formal parameter or a field initializer of a constructor. A field
 /// that is not read is left to the analyzer's `unused_field`; a `late`
-/// field to `avoid_late`, which says that nothing assigns it; a static
-/// field to `avoid_global_mutable_state`; a field with an initializer to
-/// `prefer_final_fields`. An abstract or an external field is not
-/// reported, nor a field of a class that declares a `noSuchMethod`.
+/// field to `avoid_late`, which says that nothing assigns it; a field with
+/// an initializer to `prefer_final_fields`. An abstract or an external
+/// field is not reported, nor a field of a class that declares a
+/// `noSuchMethod`.
 ///
 /// A violation covers the name of the field.
 final class PrivateFieldNeverAssigned extends Rule {
@@ -76,8 +78,8 @@ final class PrivateFieldNeverAssigned extends Rule {
   }
 }
 
-/// Collects each private instance field without an initializer that is no
-/// `late`, abstract or external field, by its name.
+/// Collects each private field, of an instance or static, without an
+/// initializer that is no `late`, abstract or external field, by its name.
 final class _Candidates extends RecursiveAstVisitor<void> {
   _Candidates(this._found);
 
@@ -85,8 +87,7 @@ final class _Candidates extends RecursiveAstVisitor<void> {
 
   @override
   void visitFieldDeclaration(FieldDeclaration node) {
-    if (node.isStatic ||
-        node.abstractKeyword != null ||
+    if (node.abstractKeyword != null ||
         node.externalKeyword != null ||
         node.fields.isLate ||
         _declaresNoSuchMethod(node.parent)) {

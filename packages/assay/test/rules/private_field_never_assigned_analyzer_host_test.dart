@@ -34,6 +34,39 @@ class Holder {
       );
     });
 
+    test('a private static field that nothing assigns and that is '
+        'read', () async {
+      await expectViolations(
+        '''
+abstract final class AppErrorBinding {
+  static bool? _installed;
+
+  static bool get installed => _installed ?? false;
+}
+''',
+        ['_installed'],
+      );
+    });
+
+    test('nothing for a private static field that its class or a function '
+        'of the library assigns', () async {
+      await expectViolations('''
+abstract final class AppErrorBinding {
+  static bool? _installed;
+  static int? _calls;
+
+  static void install() {
+    if (_installed ?? false) return;
+    _installed = true;
+  }
+
+  static int get calls => _calls ?? 0;
+}
+
+void count() => AppErrorBinding._calls = 1;
+''', []);
+    });
+
     test('nothing for a field that a part of the library assigns', () async {
       await inAnalyzerHost(rule, (host) async {
         host.newFile('${host.testPackageLibPath}/setter.dart', '''
