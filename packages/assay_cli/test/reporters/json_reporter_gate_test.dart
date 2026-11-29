@@ -62,6 +62,29 @@ void main() {
       ]);
     });
 
+    test('names advisory_violation among the ways in which the gate fails '
+        'where assay.gate.fail_on_advisory is true, and keeps the tier of '
+        'the violation advisory', () {
+      final failing = _decoded(
+        decideGate(
+          InputParts(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            violations: [advisoryIn('lib/a.dart')],
+            failsOnAdvisory: true,
+          ).input,
+        ).result,
+      );
+
+      expect(failing['verdict'], 'fail');
+      expect(failing['failedBecause'], ['advisory_violation']);
+      expect(
+        jsonObject(jsonList(failing['violations']).single)['tier'],
+        'advisory',
+      );
+      expect(failing['conditions'], isEmpty);
+    });
+
     test('counts what the gate found', () {
       expect(written['summary'], {
         'filesJudged': 2,

@@ -159,6 +159,15 @@ final class AssayResult {
         : BaselineState.notKnown;
   }
 
+  /// Whether [violation], one of [violations], fails the judgement where
+  /// the baseline does not let it pass: a violation of a blocking rule, and
+  /// of an advisory one where the gate fails on advisory violations
+  /// ([GateDetails.failsOnAdvisory]). A whole-project result, of a
+  /// cross-file or a project-file check, never does.
+  bool blocks(ResultViolation violation) =>
+      violation.tier == Tier.blocking ||
+      ((gate?.failsOnAdvisory ?? false) && !violation.source.isWholeProject);
+
   /// Whether the judgement fails by [file], one of [files] that is not
   /// judged: it does not on a change for a file that is not a changed
   /// file, where the gate fails by the changed files only.

@@ -146,6 +146,33 @@ Scope: whole project - preset: core - 1 rule - 2 files judged
       );
     });
 
+    test('writes that the gate fails on the advisory violations where '
+        'assay.gate.fail_on_advisory asks it to, and tells to fix them with '
+        'the blocking ones', () {
+      final text = _report(
+        _gate(
+          InputParts(
+            files: [judged('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+            violations: [violationIn('lib/a.dart'), advisoryIn('lib/a.dart')],
+            failsOnAdvisory: true,
+          ),
+        ),
+      );
+
+      expect(
+        text,
+        contains('''
+Fails because of:
+
+- blocking violations (`blocking_violation`)
+- advisory violations, as `assay.gate.fail_on_advisory` asks (`advisory_violation`)
+
+Next: fix the blocking and the advisory violations, then run `assay gate --scope changed` again.
+'''),
+      );
+    });
+
     test('lists the gate conditions with what each measured, its threshold '
         'and its status, why one was not judged, the line coverage by the '
         'report, and what to raise to pass', () {

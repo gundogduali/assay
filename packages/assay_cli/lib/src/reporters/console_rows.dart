@@ -41,14 +41,15 @@ List<T> sortedByKey<T>(Iterable<T> items, String Function(T) key) =>
     items.toList()..sort((a, b) => key(a).compareTo(key(b)));
 
 /// What the gate says of [violation] of [result] in particular, in its
-/// row: that the baseline knows it, and on a change, for a blocking
-/// violation in a changed file, that it blocks all the same; and that a
+/// row: that the baseline knows it, and on a change, for a violation in a
+/// changed file that fails the gate, blocking or advisory where the gate
+/// fails on advisory violations, that it blocks all the same; and that a
 /// fix removes it.
 List<String> marksOf(ResultViolation violation, AssayResult result) {
   final known = result.inBaseline.contains(violation.fingerprint);
   final blocksAllTheSame =
       result.scope == ResultScope.changed &&
-      violation.tier == Tier.blocking &&
+      result.blocks(violation) &&
       !violation.source.isWholeProject;
   return [
     if (known && blocksAllTheSame)

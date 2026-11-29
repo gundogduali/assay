@@ -39,6 +39,7 @@ final class InputParts {
     this.wholeProject,
     this.configurationErrors = const [],
     this.packagesNotFetched = false,
+    this.failsOnAdvisory = false,
     this.standing,
     this.conditions = const [],
     this.coverage,
@@ -75,6 +76,9 @@ final class InputParts {
   final List<ResultConfigurationError> configurationErrors;
   final bool packagesNotFetched;
 
+  /// Whether the configuration sets `assay.gate.fail_on_advisory`.
+  final bool failsOnAdvisory;
+
   /// The cross-file mark the change is judged against.
   final CrossFileMark? standing;
 
@@ -107,6 +111,7 @@ final class InputParts {
     wholeProject: wholeProject ?? WholeProjectResults.none,
     configurationErrors: configurationErrors,
     packagesNotFetched: packagesNotFetched,
+    failsOnAdvisory: failsOnAdvisory,
     standing: standing,
     conditions: conditions,
     coverage: coverage,

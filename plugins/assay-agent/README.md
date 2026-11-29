@@ -26,7 +26,8 @@ The plugin has three hooks:
   nothing.
 - **At turn end** it runs `assay gate --scope changed --since <the mark>`
   and decides from the result:
-  - The gate fails (a blocking violation in a changed file, a changed file
+  - The gate fails (a blocking violation in a changed file, an advisory one
+    where the project sets `assay.gate.fail_on_advisory`, a changed file
     that does not compile, entries the change added to the baseline, a
     configuration error): the turn is blocked, and the agent gets the
     message of what fails and how to fix it.

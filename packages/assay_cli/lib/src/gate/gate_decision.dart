@@ -50,13 +50,16 @@ final class GateOutcome {
 /// violation that the baseline does not know, on a file that does not
 /// compile and on a configuration error.
 ///
-/// In either it fails on a gate condition that failed. Under a
-/// configuration in error, where nothing is judged, it lists no condition,
-/// no coverage and no duplication.
+/// In either it fails on a gate condition that failed, and, where
+/// `assay.gate.fail_on_advisory` is `true`, on an advisory violation where
+/// a blocking one would fail it. Under a configuration in error, where
+/// nothing is judged, it lists no condition, no coverage and no
+/// duplication.
 ///
-/// Advisory violations, new suppressions, new coverage-ignore comments,
-/// configuration changes, whole-project results and conditions that were
-/// not judged never fail it.
+/// Advisory violations unless `assay.gate.fail_on_advisory` says so, new
+/// suppressions, new coverage-ignore comments, configuration changes,
+/// whole-project results and conditions that were not judged never fail
+/// it.
 GateOutcome decideGate(GateInput input) {
   final judged = _Judged.of(input);
   final parts = _partsOf(input, judged);
@@ -88,6 +91,7 @@ GateOutcome decideGate(GateInput input) {
         newCoverageIgnores: parts.listed.newCoverageIgnores,
         configurationChanges: input.configurationChanges,
         reportPath: input.reportPath,
+        failsOnAdvisory: input.failsOnAdvisory,
         conditions: parts.listed.conditions,
         coverage: parts.listed.coverage,
         duplication: parts.listed.duplication,
@@ -165,23 +169,28 @@ typedef _Listed = ({
 });
 
 /// The ways in which the gate fails for [input] by what was judged: a
-/// blocking violation, a file that does not compile, and on a change what
-/// the change added to the baseline. [inBaseline] holds the fingerprints of
+/// blocking violation, an advisory one where the gate fails on advisory
+/// violations, a file that does not compile, and on a change what the
+/// change added to the baseline. [inBaseline] holds the fingerprints of
 /// the violations the baseline knows, which fail nothing in the project
-/// judgement.
+/// judgement. A whole-project result fails nothing.
 List<FailureReason> _failuresOf(
   GateInput input,
   _Judged judged,
   Set<Fingerprint> inBaseline,
 ) {
   final ofAChange = input.scope == ResultScope.changed;
-  bool fails(ResultViolation violation) =>
-      violation.tier == Tier.blocking &&
+  bool fails(ResultViolation violation, Tier tier) =>
+      violation.tier == tier &&
       !violation.source.isWholeProject &&
       (ofAChange || !inBaseline.contains(violation.fingerprint));
 
   return [
-    if (judged.violations.any(fails)) FailureReason.blockingViolation,
+    if (judged.violations.any((violation) => fails(violation, Tier.blocking)))
+      FailureReason.blockingViolation,
+    if (input.failsOnAdvisory &&
+        judged.violations.any((violation) => fails(violation, Tier.advisory)))
+      FailureReason.advisoryViolation,
     if (judged.files.any(
       (file) =>
           file.status == FileStatus.notJudged && judged.isInScope(file.path),

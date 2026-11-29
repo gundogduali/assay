@@ -177,6 +177,50 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
       );
     });
 
+    test('writes an advisory violation that fails the gate as an error, '
+        'after the blocking ones, where assay.gate.fail_on_advisory is '
+        'true: one the baseline does not know in the project judgement, and '
+        'a whole-project result and one the baseline knows as a notice', () {
+      final known = advisoryIn('lib/old.dart');
+      final lines = _lines(
+        decideGate(
+          InputParts(
+            scope: ResultScope.project,
+            files: [judged('lib/old.dart'), judged('lib/new.dart')],
+            violations: [
+              known,
+              advisoryIn('lib/new.dart'),
+              violationIn('lib/new.dart'),
+            ],
+            baseline: baselineWith(known: [known]),
+            wholeProject: WholeProjectResults(
+              violations: [crossFileIn('lib/untouched.dart')],
+            ),
+            failsOnAdvisory: true,
+          ).input,
+        ).result.withBaseline(
+          ResultBaseline(
+            file: 'assay_baseline.json',
+            size: 1,
+            removedNow: 0,
+            growth: const [],
+            known: [known.fingerprint],
+          ),
+        ),
+      );
+
+      expect(
+        [for (final line in lines.take(4)) _commandOf(line)],
+        [
+          '::error file=lib/new.dart,line=12,col=9,title=avoid_dynamic',
+          '::error file=lib/new.dart,line=40,col=1,title=max_function_length',
+          '::notice file=lib/untouched.dart,line=5,col=1,title=unused_code',
+          '::notice file=lib/old.dart,line=40,col=1,'
+              'title=max_function_length (in the baseline)',
+        ],
+      );
+    });
+
     test('writes no error for a result that passes because the baseline '
         'knows every blocking violation of it', () {
       final known = violationIn('lib/old.dart', line: 3);

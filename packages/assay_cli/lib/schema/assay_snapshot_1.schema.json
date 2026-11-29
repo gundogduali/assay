@@ -120,6 +120,7 @@
           "items": {
             "enum": [
               "blocking_violation",
+              "advisory_violation",
               "compile_error",
               "baseline_growth",
               "configuration_error",

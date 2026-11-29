@@ -100,7 +100,7 @@ assay mark --out .dart_tool/assay/mark.json         # before a piece of work
 assay gate --scope changed --since=.dart_tool/assay/mark.json   # after it
 ```
 
-It fails on a blocking violation in a changed file, on a changed file that does not compile, on entries the change added to the baseline, and on a configuration error. Advisory violations, new suppressions and configuration changes are reported and fail nothing. See [The two judgements](https://assay-docs.vercel.app/two-judgements/).
+It fails on a blocking violation in a changed file, on a changed file that does not compile, on entries the change added to the baseline, and on a configuration error. Advisory violations, new suppressions and configuration changes are reported and fail nothing; a project that sets `assay.gate.fail_on_advisory: true` makes an advisory violation fail the gate where a blocking one would. See [The two judgements](https://assay-docs.vercel.app/two-judgements/).
 
 ## In CI
 

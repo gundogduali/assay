@@ -10,8 +10,10 @@ import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
 
-/// What is said of a blocking violation in a changed file that is in the
-/// baseline: the baseline does not apply to a changed file.
+/// What is said of a violation in a changed file that is in the baseline
+/// and fails the gate, a blocking one, or an advisory one where the gate
+/// fails on advisory violations: the baseline does not apply to a changed
+/// file.
 const inBaselineOfChangedFile =
     'in the baseline; blocks because its file was changed';
 

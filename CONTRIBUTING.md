@@ -82,7 +82,7 @@ A rule is written once and runs in both hosts: the analyzer plugin, in the edito
 
 1. **The rule class.** A file `packages/assay/lib/src/rules/<rule_name>.dart` holds a `final class` that extends `Rule` (`lib/src/rule_core/rule.dart`), with a `const` constructor and no state. It declares:
    - `name`: the rule's name, in lower case with underscores, the same as its file's;
-   - `tier`: `Tier.blocking`, whose violations fail the gate, or `Tier.advisory`, whose violations are reported and never fail it. The tier is fixed in the rule; no preset and no project changes it;
+   - `tier`: `Tier.blocking`, whose violations fail the gate, or `Tier.advisory`, whose violations are reported and fail it only where the project sets `assay.gate.fail_on_advisory`. The tier is fixed in the rule; no preset and no project changes it;
    - `scope`: `RuleScope.dart` for any Dart code, or `RuleScope.flutter` for code that uses Flutter;
    - `message` and `howToFix`: one line each, what is wrong at a violation and how to fix it;
    - `violationsIn(unit, parameters)`: it walks the resolved syntax tree of the file and returns the violations, built with `violationAt` or `violationBetween` at the place of each.

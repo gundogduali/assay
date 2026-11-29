@@ -1,4 +1,3 @@
-import 'package:assay/assay.dart';
 import 'package:assay_cli/src/reporters/console_box.dart';
 import 'package:assay_cli/src/reporters/console_legend.dart';
 import 'package:assay_cli/src/reporters/console_rows.dart';
@@ -27,7 +26,9 @@ final class ViolationBoxes {
   static const _names = 2;
 
   /// The box of the violations [byFile], those of each file, or `null`
-  /// where there is none. A row has the mark of the tier, the place, the
+  /// where there is none. A row has the mark of what fails the judgement,
+  /// a blocking violation and an advisory one where the gate fails on
+  /// advisory violations, or of what is only reported, the place, the
   /// rule, the tier and what the gate says of the violation; a violation
   /// of a file as a whole has no line. Where the violations of one rule
   /// differ in their message or their how-to-fix text, which [legend]
@@ -59,11 +60,12 @@ final class ViolationBoxes {
   /// The rows of [violation], and below it its message and its how-to-fix
   /// text where [legend] has none for its rule.
   List<TableRow> _rowsOf(ResultViolation violation, Legend legend) {
-    final paint = _paintOf(violation.tier);
+    final blocks = result.blocks(violation);
+    final paint = blocks ? style.red : style.yellow;
     final entry = legend.of(violation.rule);
     return [
       CellRow([
-        Span(_markOf(violation.tier), paint: paint),
+        Span(blocks ? style.failMark : style.noticeMark, paint: paint),
         Span(
           violation.isOfWholeFile
               ? style.noLine
@@ -178,11 +180,6 @@ final class ViolationBoxes {
   /// The sub-heading of [file], with [facts] behind its path.
   TextRow _fileRow(String file, List<Span> facts) =>
       TextRow([Span(file, paint: style.bold), ...facts]);
-
-  String _markOf(Tier tier) =>
-      tier == Tier.blocking ? style.failMark : style.noticeMark;
-
-  Paint _paintOf(Tier tier) => tier == Tier.blocking ? style.red : style.yellow;
 }
 
 /// [howToFix] behind the arrow, as secondary text.

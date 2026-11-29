@@ -40,7 +40,10 @@ import 'package:assay_cli/src/result/verdict.dart';
 ///   and its title says that its file is not a changed file.
 /// - A violation is at its file, line and column, with its rule as the
 ///   title: an `error` for a blocking rule and a `notice` for an advisory
-///   one. Its text is its message and, on a line below, its how-to-fix
+///   one, unless the gate fails on advisory violations, as
+///   `assay.gate.fail_on_advisory` asks: then a violation of an advisory
+///   rule is an `error` as well, and a whole-project result, of a cross-file
+///   or a project-file check, stays a `notice`. Its text is its message and, on a line below, its how-to-fix
 ///   text, where it has one. A result of an asset check is of its file as
 ///   a whole, an image or another file that is not Dart source: it has no
 ///   line and no column, and GitHub shows it on the file, as it shows a
@@ -49,15 +52,17 @@ import 'package:assay_cli/src/result/verdict.dart';
 /// - A violation that the baseline knows fails no judgement, so it is a
 ///   `notice` whatever its tier, and its title says that it is in the
 ///   baseline. On a change the baseline does not apply to a violation of a
-///   rule in a changed file: a blocking one fails the gate also when the
+///   rule in a changed file: a blocking one, and an advisory one where the
+///   gate fails on advisory violations, fails the gate also when the
 ///   baseline holds it, and is an `error` like any other.
 ///
 /// An `error` is therefore what makes a judgement fail, and nothing else.
 /// The platform shows a limited number of annotations, so that comes
 /// first: the configuration errors, the gate conditions that failed, the
-/// growth of the baseline, the compile errors that fail the judgement and
-/// the violations of blocking rules, then the compile errors that do not
-/// fail it, and then the violations of advisory rules. The format has no
+/// growth of the baseline, the compile errors that fail the judgement, the
+/// violations of blocking rules and those of advisory rules that fail it,
+/// then the compile errors that do not fail it, and then the other
+/// violations of advisory rules. The format has no
 /// place for what the baseline says of a violation, so every violation is
 /// written, one the baseline knows after the others of its tier. A
 /// violation that a suppression hides is left out, and so is what only the
@@ -129,10 +134,11 @@ final class GithubReporter implements Reporter {
         ).command,
       ..._compileErrors(result, failing: true),
       ..._violations(result, Tier.blocking, known: false),
+      ..._violations(result, Tier.advisory, known: false, failing: true),
       ..._compileErrors(result, failing: false),
       ..._violations(result, Tier.blocking, known: true),
-      for (final known in const [false, true])
-        ..._violations(result, Tier.advisory, known: known),
+      ..._violations(result, Tier.advisory, known: false, failing: false),
+      ..._violations(result, Tier.advisory, known: true),
       _closing(result),
     ];
     return '${lines.join('\n')}\n';
@@ -210,16 +216,23 @@ final class GithubReporter implements Reporter {
   }
 
   /// The commands of the violations of [result] of a rule of [tier] that
-  /// the baseline knows, or of those it does not, as [known] says.
+  /// the baseline knows, or of those it does not, as [known] says; of
+  /// those only that fail the judgement, or that do not, where [failing]
+  /// is given.
   static Iterable<String> _violations(
     AssayResult result,
     Tier tier, {
     required bool known,
+    bool? failing,
   }) => [
     for (final violation in result.violations)
-      if (violation.tier == tier && _isKnown(violation, result) == known)
+      if (violation.tier == tier &&
+          _isKnown(violation, result) == known &&
+          (failing == null ||
+              (_commandOf(violation, result, known: known) == _error) ==
+                  failing))
         _Annotation(
-          _commandOf(tier, known: known),
+          _commandOf(violation, result, known: known),
           file: violation.file,
           range: violation.isOfWholeFile ? null : violation.range,
           title: known ? '${violation.rule} ($inBaseline)' : violation.rule,
@@ -227,13 +240,16 @@ final class GithubReporter implements Reporter {
         ).command,
   ];
 
-  /// The command of a violation of a rule of [tier], which the baseline
-  /// knows or does not, as [known] says. This is the one place that maps
-  /// the tiers to the commands of the format.
-  static String _commandOf(Tier tier, {required bool known}) => switch (tier) {
-    Tier.blocking when !known => _error,
-    Tier.blocking || Tier.advisory => _notice,
-  };
+  /// The command of [violation] of [result], which the baseline knows or
+  /// does not, as [known] says: an `error` where it fails the judgement,
+  /// as a blocking one does, and an advisory one where the gate fails on
+  /// advisory violations. This is the one place that maps the violations
+  /// to the commands of the format.
+  static String _commandOf(
+    ResultViolation violation,
+    AssayResult result, {
+    required bool known,
+  }) => !known && result.blocks(violation) ? _error : _notice;
 
   /// Whether the baseline applies to [violation], one of [result], and
   /// knows it.

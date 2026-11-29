@@ -1,4 +1,3 @@
-import 'package:assay/assay.dart';
 import 'package:assay_cli/src/reporters/console_box.dart';
 import 'package:assay_cli/src/reporters/console_place_groups.dart';
 import 'package:assay_cli/src/reporters/console_rows.dart';
@@ -39,9 +38,7 @@ final class GroupedView {
     final first = violations.first;
     final groups = placeGroupsOf(violations);
     final places = groups.fold(0, (sum, group) => sum + group.places.length);
-    final mark = first.tier == Tier.blocking
-        ? style.failMark
-        : style.noticeMark;
+    final mark = result.blocks(first) ? style.failMark : style.noticeMark;
     return ConsoleBox(
       style.joined(['$mark ${first.rule}', first.tier.name]),
       [

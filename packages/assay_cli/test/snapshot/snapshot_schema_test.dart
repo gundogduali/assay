@@ -15,6 +15,7 @@ import 'package:test/test.dart';
 import '../support/gate_inputs.dart';
 import '../support/json_schema.dart';
 import '../support/metric_reports.dart';
+import '../support/violations.dart';
 
 /// The pattern of a moment in UTC to the second.
 const _moment = r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$';
@@ -61,8 +62,8 @@ final Map<String, String> _fieldsOfVersion1 = {
   'gate.verdict': 'pass | fail',
   'gate.failedBecause': 'array',
   'gate.failedBecause[]':
-      'blocking_violation | compile_error | baseline_growth | '
-      'configuration_error | gate_condition',
+      'blocking_violation | advisory_violation | compile_error | '
+      'baseline_growth | configuration_error | gate_condition',
   'gate.conditions': 'array',
   'gate.conditions[].metric': 'string',
   'gate.conditions[].on': 'new_lines | overall',
@@ -151,6 +152,19 @@ Map<String, Map<String, Object?>> _records() => {
   ),
   'the gate with its conditions, the coverage and the duplication':
       snapshotJson(snapshotOf(_gateWithShares(), _atNoCommit)),
+  'the gate that fails on an advisory violation': snapshotJson(
+    snapshotOf(
+      decideGate(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+          violations: [advisoryIn('lib/a.dart')],
+          failsOnAdvisory: true,
+        ).input,
+      ).result,
+      _atACommit,
+    ),
+  ),
   'the gate under a configuration error': snapshotJson(
     snapshotOf(
       decideGate(

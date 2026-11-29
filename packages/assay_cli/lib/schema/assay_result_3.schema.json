@@ -66,11 +66,12 @@
       "enum": ["pass", "fail"]
     },
     "failedBecause": {
-      "description": "The ways in which the judgement fails. Empty when it passes. `gate_condition`: a condition of the gate under `assay.gate` is not met; only the gate judges one.",
+      "description": "The ways in which the judgement fails. Empty when it passes. `gate_condition`: a condition of the gate under `assay.gate` is not met; only the gate judges one. `advisory_violation`: an advisory violation, where `assay.gate.fail_on_advisory` asks the gate to fail on one; only the gate judges it.",
       "type": "array",
       "items": {
         "enum": [
           "blocking_violation",
+          "advisory_violation",
           "compile_error",
           "baseline_growth",
           "configuration_error",

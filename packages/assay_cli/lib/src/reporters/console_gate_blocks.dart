@@ -266,8 +266,7 @@ final class ConsoleGateBlocks {
     };
     final toFix = [
       if (reasons.contains(FailureReason.compileError)) 'the compile errors',
-      if (reasons.contains(FailureReason.blockingViolation))
-        'the blocking violations',
+      ?violationsToFix(reasons),
     ];
     return [
       if (toFix.isNotEmpty) 'fix ${toFix.join(' and ')}',
@@ -279,6 +278,28 @@ final class ConsoleGateBlocks {
             : conditionSteps,
     ];
   }
+
+  /// The violations that [reasons] say are to be fixed: the blocking ones,
+  /// the advisory ones where the gate fails on them, or both; `null` where
+  /// no violation fails the judgement.
+  static String? violationsToFix(List<FailureReason> reasons) => switch ((
+    reasons.contains(FailureReason.blockingViolation),
+    reasons.contains(FailureReason.advisoryViolation),
+  )) {
+    (true, true) => 'the blocking and the advisory violations',
+    (true, false) => 'the blocking violations',
+    (false, true) => 'the advisory violations',
+    (false, false) => null,
+  };
+
+  /// What the verdict of [result] says of the advisory violations where
+  /// they fail it, as the project's `assay.gate.fail_on_advisory` asks;
+  /// `null` where none does.
+  static String? advisoryFails(AssayResult result) =>
+      result.failedBecause.contains(FailureReason.advisoryViolation)
+      ? 'The project sets `assay.gate.fail_on_advisory`: its advisory '
+            'violations fail the gate as blocking ones do.'
+      : null;
 
   /// [word], a word of a command, as a shell takes it as one word: in
   /// single quotes where it holds anything but the characters of a plain

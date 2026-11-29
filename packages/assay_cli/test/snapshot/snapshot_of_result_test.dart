@@ -273,6 +273,35 @@ void main() {
     });
   });
 
+  group('The snapshot of the gate where assay.gate.fail_on_advisory is '
+      'true', () {
+    test('records that the gate failed on an advisory violation that the '
+        'baseline does not know', () {
+      final known = advisoryIn('lib/old.dart');
+      final record = _recordOf(
+        decideGate(
+          InputParts(
+            scope: ResultScope.project,
+            files: [judged('lib/old.dart'), judged('lib/new.dart')],
+            violations: [known, advisoryIn('lib/new.dart')],
+            baseline: baselineWith(known: [known]),
+            failsOnAdvisory: true,
+          ).input,
+        ).result,
+      );
+
+      expect(record['gate'], {
+        'verdict': 'fail',
+        'failedBecause': ['advisory_violation'],
+        'conditions': <Object?>[],
+      });
+      expect(jsonObject(record['violations'])['advisory'], {
+        'new': 1,
+        'known': 1,
+      });
+    });
+  });
+
   group('The snapshot of the metric report', () {
     test('holds the code lines and the limit, the number measured, the sum, '
         'the highest, over limit, suppressed and taken over of each of the '

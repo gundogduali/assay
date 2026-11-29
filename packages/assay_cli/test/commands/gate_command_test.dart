@@ -168,6 +168,55 @@ void main() {
       ]);
     });
 
+    test('it fails on an advisory SDK lint where assay.gate.fail_on_advisory '
+        'is true, with a result of the result schema, and says so in the '
+        'console report', () async {
+      final root = await _project({
+        'analysis_options.yaml':
+            '${adoptsCore}assay:\n  gate:\n    fail_on_advisory: true\n',
+        'lib/violating.dart': assertionFixed,
+        'lib/lints.dart': 'const greeting = "hello";\n',
+      });
+      RecordedRuns advisoryOnly() => RecordedRuns(
+        stdout: reportOf([
+          diagnostic(
+            code: 'prefer_single_quotes',
+            file: p.join(root, 'lib', 'lints.dart'),
+            at: rangeAt(1, 18, 2),
+          ),
+        ]),
+        exitCode: 1,
+      );
+
+      final json = await runGate(root, [
+        '--reporter',
+        'json',
+      ], setup: RunSetup(analysis: advisoryOnly()));
+      final console = await runGate(
+        root,
+        [],
+        setup: RunSetup(analysis: advisoryOnly()),
+      );
+
+      expect(json.exitCode, 1);
+      expect(
+        json.result,
+        containsPair('failedBecause', ['advisory_violation']),
+      );
+      expect(violationsOf(json.result), [
+        'advisory sdk prefer_single_quotes lib/lints.dart:1:18',
+      ]);
+      expect(mismatches(json.result, readResultSchema()), isEmpty);
+      expect(console.exitCode, 1);
+      expect(
+        rowsOfBox(console.out, 'x FAIL').join(' '),
+        contains(
+          'The project sets `assay.gate.fail_on_advisory`: its advisory '
+          'violations fail the gate as',
+        ),
+      );
+    });
+
     test("it reports a violation of a rule of assay once, from assay's own "
         'engine, also when the standard analysis command reports it '
         'too', () async {

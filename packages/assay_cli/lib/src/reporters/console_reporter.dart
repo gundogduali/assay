@@ -174,8 +174,9 @@ final class ConsoleReporter implements Reporter {
   }
 
   /// The box of the verdict of [result]: its counts, what the report does
-  /// not list, what to do next, what the run removed from the baseline and
-  /// the closing line of the project judgement, each where there is one.
+  /// not list, that the advisory violations fail it, what to do next, what
+  /// the run removed from the baseline and the closing line of the project
+  /// judgement, each where there is one.
   ConsoleBox _verdictBox(AssayResult result) {
     final passes = result.verdict == Verdict.pass;
     return ConsoleBox(
@@ -183,6 +184,8 @@ final class ConsoleReporter implements Reporter {
       [
         BoxText.of(style.joined(_counts(result))),
         ?_knownNotListed(result),
+        if (ConsoleGateBlocks.advisoryFails(result) case final fails?)
+          BoxText.of(fails),
         if (ConsoleGateBlocks.next(result) case final next?)
           BoxText([
             Span(style.arrow),

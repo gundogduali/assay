@@ -96,6 +96,7 @@ final class GateDetails {
     required Iterable<NewCoverageIgnore> newCoverageIgnores,
     required Iterable<ConfigurationChange> configurationChanges,
     required this.reportPath,
+    this.failsOnAdvisory = false,
     Iterable<ConditionOutcome> conditions = const [],
     this.coverage,
     this.duplication,
@@ -141,6 +142,11 @@ final class GateDetails {
   /// forward slashes, or absolute where it is outside the project: the
   /// console form of the result, with nothing cut.
   final String reportPath;
+
+  /// Whether the gate fails on an advisory violation as it does on a
+  /// blocking one, as `assay.gate.fail_on_advisory` asks: where it does,
+  /// an advisory violation fails it where a blocking one would.
+  final bool failsOnAdvisory;
 
   /// What became of each gate condition the configuration writes, in the
   /// order of the conditions. A failed one fails the gate.
@@ -189,6 +195,7 @@ final class GateDetails {
         newCoverageIgnores: newCoverageIgnores,
         configurationChanges: configurationChanges,
         reportPath: reportPath,
+        failsOnAdvisory: failsOnAdvisory,
         conditions: conditions,
         coverage: coverage,
         duplication: duplication,

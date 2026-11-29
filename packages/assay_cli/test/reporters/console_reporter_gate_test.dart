@@ -256,6 +256,52 @@ void main() {
       expect(_reportOf(input), decideGate(input).fullReport);
     });
 
+    test('marks an advisory violation in a changed file as one that fails '
+        'the gate where assay.gate.fail_on_advisory is true, one the '
+        'baseline knows as blocking all the same, and says in the verdict '
+        'that the setting makes it fail; a whole-project result stays one '
+        'that fails nothing', () {
+      final known = violationIn(
+        'lib/a.dart',
+        line: 3,
+        of: const Reported.advisory(),
+      );
+      final input = InputParts(
+        files: [judged('lib/a.dart')],
+        changedFiles: ['lib/a.dart'],
+        violations: [known, advisoryIn('lib/a.dart')],
+        baseline: baselineWith(known: [known]),
+        wholeProject: WholeProjectResults(
+          violations: [crossFileIn('lib/untouched.dart')],
+        ),
+        failsOnAdvisory: true,
+      ).input;
+      final full = decideGate(input).fullReport;
+
+      expect(_rowsIn(input, 'Violations').skip(2), [
+        'lib/a.dart  2 violations',
+        'x  3:9   max_function_length  advisory  in the baseline; blocks '
+            'because its file was changed',
+        'x  40:1  max_function_length  advisory',
+        '',
+        'lib/untouched.dart  1 violation',
+        '!  5:1   unused_code          advisory',
+      ]);
+      expect(_rowsIn(input, 'x FAIL'), [
+        '0 blocking * 3 advisory * 2 of 2 files',
+        'The project sets `assay.gate.fail_on_advisory`: its advisory '
+            'violations fail the gate as',
+        'blocking ones do.',
+        '-> Next: fix the advisory violations, then run '
+            '`assay gate --scope changed` again.',
+      ]);
+      expect(rowsOfBox(full, 'Violations').skip(3).take(2), [
+        'x  3:9   max_function_length  advisory  in the baseline; blocks '
+            'because its file was changed',
+        'x  40:1  max_function_length  advisory',
+      ]);
+    });
+
     test('leaves out a result of a cross-file check that the baseline '
         'knows, to which the baseline applies on a change as well, and '
         'counts it apart, as the other reporters write it; the full report '
@@ -469,6 +515,46 @@ void main() {
         'Files that no change touched are judged only here, in the project '
             'judgement: the gate on a',
         'change judges the changed files.',
+      ]);
+    });
+
+    test('marks a new advisory violation as one that fails the gate where '
+        'assay.gate.fail_on_advisory is true, one the baseline knows in the '
+        'full report as a blocking one is, and tells to fix both', () {
+      final failing = InputParts(
+        scope: ResultScope.project,
+        files: [judged('lib/old.dart'), judged('lib/new.dart')],
+        violations: [
+          known,
+          knownAdvisory,
+          violationIn('lib/new.dart'),
+          advisoryIn('lib/new.dart'),
+        ],
+        baseline: baselineWith(known: [known, knownAdvisory]),
+        failsOnAdvisory: true,
+      ).input;
+      final text = _reportOf(failing);
+      final full = decideGate(failing).fullReport;
+
+      expect(rowsOfBox(text, 'Violations').skip(2), [
+        'lib/new.dart  2 violations',
+        'x  12:9  avoid_dynamic        blocking',
+        'x  40:1  max_function_length  advisory',
+      ]);
+      expect(rowsOfBox(text, 'x FAIL').take(5), [
+        '1 blocking * 1 advisory * 1 of 2 files * 2 in the baseline',
+        '! 2 known violations  in the baseline * listed in '
+            '.dart_tool/assay/reports/gate-changed.txt',
+        'The project sets `assay.gate.fail_on_advisory`: its advisory '
+            'violations fail the gate as',
+        'blocking ones do.',
+        '-> Next: fix the blocking and the advisory violations, then run '
+            '`assay gate` again.',
+      ]);
+      expect(rowsOfBox(full, 'Violations').skip(6), [
+        'lib/old.dart  2 violations',
+        'x  12:9  avoid_dynamic        blocking  in the baseline',
+        'x  40:1  max_function_length  advisory  in the baseline',
       ]);
     });
 

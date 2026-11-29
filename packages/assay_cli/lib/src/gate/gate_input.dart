@@ -83,6 +83,7 @@ final class GateInput {
     WholeProjectResults? wholeProject,
     Iterable<ResultConfigurationError> configurationErrors = const [],
     this.packagesNotFetched = false,
+    this.failsOnAdvisory = false,
     CrossFileMark? standing,
     Iterable<ConditionOutcome> conditions = const [],
     this.coverage,
@@ -157,6 +158,10 @@ final class GateInput {
   /// then says to fetch them, where it would say to correct the
   /// configuration; the gate fails on the configuration error all the same.
   final bool packagesNotFetched;
+
+  /// Whether the gate fails on an advisory violation where a blocking one
+  /// would fail it, as `assay.gate.fail_on_advisory` asks.
+  final bool failsOnAdvisory;
 
   /// The whole-project results that stood at the start of the change: the
   /// result marks them, and the full report lists them. Not read in the

@@ -186,6 +186,48 @@ void main() {
     });
   });
 
+  group('gate --scope changed, where assay.gate.fail_on_advisory is '
+      'true,', () {
+    test('fails on an advisory SDK lint in a changed file, and not on one '
+        'in a file that is not a changed file', () async {
+      final root = await _project({
+        'analysis_options.yaml':
+            '${adoptsCore}assay:\n  gate:\n    fail_on_advisory: true\n',
+      });
+      _touch(root, 'lib/clean.dart');
+      RecordedRuns advisoryIn(String file) => RecordedRuns(
+        stdout: reportOf([
+          diagnostic(
+            code: 'prefer_single_quotes',
+            file: p.join(root, 'lib', file),
+          ),
+        ]),
+        exitCode: 1,
+      );
+
+      final changed = await runGate(root, [
+        ..._changed,
+        ..._since(root),
+      ], setup: RunSetup(analysis: advisoryIn('clean.dart')));
+      final elsewhere = await runGate(root, [
+        ..._changed,
+        ..._since(root),
+      ], setup: RunSetup(analysis: advisoryIn('untouched.dart')));
+
+      expect(changed.exitCode, 1);
+      expect(changed.result, containsPair('verdict', 'fail'));
+      expect(
+        changed.result,
+        containsPair('failedBecause', ['advisory_violation']),
+      );
+      expect(violationsOf(changed.result), [
+        'advisory sdk prefer_single_quotes lib/clean.dart:1:1',
+      ]);
+      expect(elsewhere.exitCode, 0);
+      expect(violationsOf(elsewhere.result), isEmpty);
+    });
+  });
+
   group('gate --scope changed, with no changed files,', () {
     test('passes, and runs no engine: neither '
         'engine is given an empty list, which would mean the whole '

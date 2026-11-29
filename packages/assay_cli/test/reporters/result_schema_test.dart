@@ -44,8 +44,8 @@ const Map<String, String> _fieldsOfVersion3 = {
   'verdict': 'pass | fail',
   'failedBecause': 'array',
   'failedBecause[]':
-      'blocking_violation | compile_error | baseline_growth | '
-      'configuration_error | gate_condition',
+      'blocking_violation | advisory_violation | compile_error | '
+      'baseline_growth | configuration_error | gate_condition',
   'config': 'object',
   'config.optionsFile': 'string',
   'config.preset': 'core | recommended | strict | null',
@@ -734,6 +734,30 @@ void main() {
       jsonList(changed['failedBecause']).add('gate_condition');
 
       expect(mismatches(changed, schema), isEmpty);
+    });
+
+    test('takes a judgement that fails by an advisory violation, as the '
+        'gate decides it where assay.gate.fail_on_advisory is true, in '
+        'either judgement', () {
+      for (final scope in const [ResultScope.changed, ResultScope.project]) {
+        final written = _written(
+          decideGate(
+            InputParts(
+              scope: scope,
+              files: [judged('lib/a.dart')],
+              changedFiles: ['lib/a.dart'],
+              violations: [violationIn('lib/a.dart'), advisoryIn('lib/a.dart')],
+              failsOnAdvisory: true,
+            ).input,
+          ).result,
+        );
+
+        expect(written['failedBecause'], [
+          'blocking_violation',
+          'advisory_violation',
+        ], reason: scope.key);
+        expect(mismatches(written, schema), isEmpty, reason: scope.key);
+      }
     });
 
     test('fails when a new coverage-ignore comment is of a kind the schema '

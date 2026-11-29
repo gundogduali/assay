@@ -118,6 +118,8 @@ final class MarkdownReporter implements Reporter {
   /// What [reason] is, in the list of why a judgement fails.
   static String _reasonText(FailureReason reason) => switch (reason) {
     FailureReason.blockingViolation => 'blocking violations',
+    FailureReason.advisoryViolation =>
+      'advisory violations, as `assay.gate.fail_on_advisory` asks',
     FailureReason.compileError => 'files that do not compile',
     FailureReason.baselineGrowth => 'entries added to the baseline',
     FailureReason.configurationError => 'configuration errors',

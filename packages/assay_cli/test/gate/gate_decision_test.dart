@@ -1,3 +1,4 @@
+import 'package:assay/assay.dart' show Tier;
 import 'package:assay_cli/assay_cli.dart';
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/coverage/gate_coverage.dart';
@@ -490,6 +491,142 @@ void main() {
         () => const InputParts(scope: ResultScope.paths).input,
         throwsArgumentError,
       );
+    });
+  });
+
+  group('where assay.gate.fail_on_advisory is true the gate', () {
+    test('fails on a change on an advisory violation in a changed file, '
+        'whether the baseline knows it or not, and says so in its details', () {
+      final known = advisoryIn('lib/old.dart');
+      final outcome = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart'), judged('lib/old.dart')],
+          violations: [advisoryIn('lib/a.dart'), known],
+          changedFiles: ['lib/a.dart', 'lib/old.dart'],
+          baseline: baselineWith(known: [known]),
+          failsOnAdvisory: true,
+        ).input,
+      );
+      final onlyKnown = decideGate(
+        InputParts(
+          files: [judged('lib/old.dart')],
+          violations: [known],
+          changedFiles: ['lib/old.dart'],
+          baseline: baselineWith(known: [known]),
+          failsOnAdvisory: true,
+        ).input,
+      );
+
+      expect(outcome.result.verdict, Verdict.fail);
+      expect(outcome.result.failedBecause, [FailureReason.advisoryViolation]);
+      expect(outcome.result.gate?.failsOnAdvisory, isTrue);
+      expect(onlyKnown.result.failedBecause, [FailureReason.advisoryViolation]);
+    });
+
+    test('does not fail on a change on an advisory violation in a file '
+        'that is not a changed file, nor on a whole-project result', () {
+      final outcome = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart'), judged('lib/untouched.dart')],
+          violations: [advisoryIn('lib/untouched.dart')],
+          changedFiles: ['lib/a.dart'],
+          wholeProject: WholeProjectResults(
+            violations: [crossFileIn('lib/a.dart')],
+          ),
+          failsOnAdvisory: true,
+        ).input,
+      );
+
+      expect(outcome.result.verdict, Verdict.pass);
+      expect(outcome.result.failedBecause, isEmpty);
+    });
+
+    test('fails the project judgement on an advisory violation that the '
+        'baseline does not know, and not on one it knows', () {
+      final known = advisoryIn('lib/old.dart');
+      Verdict verdictWith(List<ResultViolation> violations) => decideGate(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/old.dart'), judged('lib/new.dart')],
+          violations: violations,
+          baseline: baselineWith(known: [known]),
+          failsOnAdvisory: true,
+        ).input,
+      ).result.verdict;
+      final outcome = decideGate(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/old.dart'), judged('lib/new.dart')],
+          violations: [known, advisoryIn('lib/new.dart')],
+          baseline: baselineWith(known: [known]),
+          failsOnAdvisory: true,
+        ).input,
+      );
+
+      expect(outcome.result.failedBecause, [FailureReason.advisoryViolation]);
+      expect(verdictWith([known]), Verdict.pass);
+    });
+
+    test('does not fail the project judgement on a whole-project result '
+        'that the baseline does not know', () {
+      final outcome = decideGate(
+        InputParts(
+          scope: ResultScope.project,
+          files: [judged('lib/a.dart')],
+          wholeProject: WholeProjectResults(
+            violations: [
+              crossFileIn('lib/a.dart'),
+              violationIn(
+                _manifest,
+                of: const Reported(
+                  rule: 'debuggable_app',
+                  source: ViolationSource.projectFile,
+                  tier: Tier.advisory,
+                  message: 'The app is debuggable.',
+                ),
+              ),
+            ],
+          ),
+          failsOnAdvisory: true,
+        ).input,
+      );
+
+      expect(outcome.result.verdict, Verdict.pass);
+    });
+
+    test('names the blocking and the advisory violations both, in the '
+        'order of the result schema', () {
+      final outcome = decideGate(
+        InputParts(
+          files: [judged('lib/a.dart'), notJudged('lib/broken.dart')],
+          compileErrors: [compileErrorIn('lib/broken.dart')],
+          violations: [violationIn('lib/a.dart'), advisoryIn('lib/a.dart')],
+          changedFiles: ['lib/a.dart', 'lib/broken.dart'],
+          failsOnAdvisory: true,
+        ).input,
+      );
+
+      expect(
+        [for (final reason in outcome.result.failedBecause) reason.key],
+        ['blocking_violation', 'advisory_violation', 'compile_error'],
+      );
+    });
+
+    test('and where it is false, does not fail on advisory violations, '
+        'and says so in its details', () {
+      for (final scope in const [ResultScope.changed, ResultScope.project]) {
+        final outcome = decideGate(
+          InputParts(
+            scope: scope,
+            files: [judged('lib/a.dart')],
+            violations: [advisoryIn('lib/a.dart')],
+            changedFiles: ['lib/a.dart'],
+          ).input,
+        );
+
+        expect(outcome.result.verdict, Verdict.pass, reason: scope.key);
+        expect(outcome.result.gate?.failsOnAdvisory, isFalse);
+      }
     });
   });
 

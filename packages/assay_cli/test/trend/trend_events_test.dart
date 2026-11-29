@@ -227,6 +227,23 @@ void main() {
       );
     });
 
+    test('say that the gate failed on an advisory violation, where '
+        'assay.gate.fail_on_advisory made it fail, with the reason as the '
+        'result names it', () {
+      expect(
+        _eventsOf([
+          gateRecord('1a1a1a1', 1),
+          gateRecord('2b2b2b2', 2, _failed(['advisory_violation'])),
+          gateRecord('3c3c3c3', 3),
+        ]),
+        [
+          '2b2b2b2 The gate failed (advisory_violation); it passed at '
+              '1a1a1a1.',
+          '3c3c3c3 The gate passed; it failed at 2b2b2b2.',
+        ],
+      );
+    });
+
     test('say that a condition failed and passed again, between the points '
         'that judged it', () {
       expect(

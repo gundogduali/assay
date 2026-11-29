@@ -12,7 +12,7 @@
 
 The analyzer plugin of assay: the rules and metrics that hold Dart and Flutter code to strict, measurable standards, in the editor and in `dart analyze`.
 
-Each rule is blocking or advisory: a blocking violation fails the gate, an advisory one never does. The same rules judge in the editor, in `dart analyze` and in the command-line program [`assay_cli`](https://github.com/gundogduali/assay/tree/main/packages/assay_cli), which holds a change to the gate in CI and at the end of an AI coding agent's turn.
+Each rule is blocking or advisory: a blocking violation fails the gate, an advisory one does not, unless the project sets `assay.gate.fail_on_advisory`. The same rules judge in the editor, in `dart analyze` and in the command-line program [`assay_cli`](https://github.com/gundogduali/assay/tree/main/packages/assay_cli), which holds a change to the gate in CI and at the end of an AI coding agent's turn.
 
 **Learn more at [assay-docs.vercel.app](https://assay-docs.vercel.app)!**
 

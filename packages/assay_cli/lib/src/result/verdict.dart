@@ -12,6 +12,11 @@ enum FailureReason {
   /// A blocking rule is violated.
   blockingViolation('blocking_violation'),
 
+  /// An advisory rule is violated where `assay.gate.fail_on_advisory` asks
+  /// the gate to fail on an advisory violation as it does on a blocking
+  /// one. Only the gate judges one.
+  advisoryViolation('advisory_violation'),
+
   /// A file does not compile.
   compileError('compile_error'),
 
