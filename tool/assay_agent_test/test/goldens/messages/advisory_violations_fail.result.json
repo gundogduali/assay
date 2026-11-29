@@ -1,0 +1,102 @@
+{
+  "schema": "assay.result/3",
+  "tool": {
+    "name": "assay",
+    "version": "0.1.0"
+  },
+  "command": "gate",
+  "scope": "changed",
+  "verdict": "fail",
+  "failedBecause": [
+    "advisory_violation"
+  ],
+  "config": {
+    "optionsFile": "analysis_options.yaml",
+    "preset": "recommended",
+    "packagesNotFetched": false,
+    "rulesOff": [],
+    "errors": []
+  },
+  "summary": {
+    "filesJudged": 2,
+    "filesNotJudged": 0,
+    "blocking": 0,
+    "advisory": 2,
+    "newSuppressions": 0,
+    "newCoverageIgnores": 0,
+    "inBaseline": 1,
+    "crossFile": 0,
+    "projectFile": 0
+  },
+  "files": [
+    {
+      "path": "lib/counter.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    },
+    {
+      "path": "lib/state.dart",
+      "changed": true,
+      "status": "judged",
+      "notJudgedBecause": []
+    }
+  ],
+  "compileErrors": [],
+  "violations": [
+    {
+      "rule": "avoid_global_mutable_state",
+      "source": "assay",
+      "tier": "advisory",
+      "file": "lib/counter.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 5,
+        "endLine": 1,
+        "endColumn": 10
+      },
+      "message": "This top-level or static variable can be assigned from anywhere in the program: it is global mutable state.",
+      "howToFix": "Make the variable 'final' or 'const', or keep the state in an object that is passed to the code that needs it.",
+      "fingerprint": "31d8ce9895db31fb90304128abbe408c0eabc83dacefa163dd9962975a7eb60e",
+      "baseline": null,
+      "inBaseline": true,
+      "inMark": false,
+      "fixAvailable": false
+    },
+    {
+      "rule": "avoid_global_mutable_state",
+      "source": "assay",
+      "tier": "advisory",
+      "file": "lib/state.dart",
+      "range": {
+        "startLine": 1,
+        "startColumn": 5,
+        "endLine": 1,
+        "endColumn": 11
+      },
+      "message": "This top-level or static variable can be assigned from anywhere in the program: it is global mutable state.",
+      "howToFix": "Make the variable 'final' or 'const', or keep the state in an object that is passed to the code that needs it.",
+      "fingerprint": "2341620ab57b1c8668cc0ef855a5c6f4e90cc9ff7c060e3c132a1eb53a539708",
+      "baseline": null,
+      "inBaseline": false,
+      "inMark": false,
+      "fixAvailable": false
+    }
+  ],
+  "suppressions": [],
+  "configurationChanges": [],
+  "report": {
+    "path": ".dart_tool/assay/reports/gate-changed.txt"
+  },
+  "change": null,
+  "newSuppressions": [],
+  "newCoverageIgnores": [],
+  "conditions": [],
+  "baselineGrowth": {
+    "entries": [],
+    "records": []
+  },
+  "crossFilePass": "not_run",
+  "notes": [],
+  "warnings": []
+}

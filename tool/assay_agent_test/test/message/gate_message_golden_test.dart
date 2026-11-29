@@ -43,6 +43,14 @@
 /// that stood, which lets the release build be debugged, and its message
 /// by the plugin. Only the result the change made is handed over, under
 /// "Whole project", and the turn end is not blocked.
+///
+/// The state `advisory_violations_fail` came after it: its result was
+/// written by the decision of the gate of `assay_cli` in process, with its
+/// JSON reporter, on a change of two files of a project that sets
+/// `assay.gate.fail_on_advisory: true`, each with an advisory violation,
+/// one of which the baseline holds; and its message by the plugin. The
+/// advisory violations fail the gate, so the message lists them as what to
+/// fix, the one in the baseline too, as its file was changed.
 library;
 
 import 'dart:convert';
@@ -72,6 +80,7 @@ const _states = [
   'suppressions_and_coverage_ignores',
   'duplicated_code',
   'project_file',
+  'advisory_violations_fail',
 ];
 
 String _golden(String name) => File(

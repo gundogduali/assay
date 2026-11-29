@@ -8,8 +8,10 @@ import 'package:assay_agent/src/printable.dart';
 import 'package:assay_agent/src/result/result_items.dart';
 import 'package:assay_agent/src/result/result_kinds.dart';
 
-/// What is said of a blocking violation in a changed file that is in the
-/// baseline: the baseline does not apply to a changed file.
+/// What is said of a violation in a changed file that is in the baseline
+/// and fails the gate, a blocking one, or an advisory one where the
+/// project's `assay.gate.fail_on_advisory` asks: the baseline does not
+/// apply to a changed file.
 const inBaselineOfChangedFile =
     'in the baseline; blocks because its file was changed';
 

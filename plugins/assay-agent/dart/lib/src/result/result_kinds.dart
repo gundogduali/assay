@@ -38,6 +38,12 @@ enum FailureReason {
   /// A blocking rule is violated.
   blockingViolation('blocking_violation'),
 
+  /// An advisory rule is violated where the project's
+  /// `assay.gate.fail_on_advisory` asks the gate to fail on an advisory
+  /// violation as it does on a blocking one: at turn end one in a changed
+  /// file.
+  advisoryViolation('advisory_violation'),
+
   /// A file does not compile.
   compileError('compile_error'),
 
@@ -109,7 +115,8 @@ enum Tier {
   /// The violation fails the gate.
   blocking('blocking'),
 
-  /// The violation is reported and fails nothing.
+  /// The violation is reported and fails nothing, unless the project's
+  /// `assay.gate.fail_on_advisory` asks the gate to fail on it.
   advisory('advisory');
 
   const Tier(this.key);

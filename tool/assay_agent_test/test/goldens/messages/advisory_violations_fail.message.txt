@@ -1,0 +1,11 @@
+assay gate: FAIL - scope: changed files - 0 blocking, 2 advisory, 2 changed files
+Next: fix the advisory violations. The gate judges again when the turn ends.
+
+Advisory violations in changed files (2) - they fail the gate, as the project sets `assay.gate.fail_on_advisory`
+lib/counter.dart
+  1:5 avoid_global_mutable_state [in the baseline; blocks because its file was changed]: This top-level or static variable can be assigned from anywhere in the program: it is global mutable state.
+    fix: Make the variable 'final' or 'const', or keep the state in an object that is passed to the code that needs it.
+lib/state.dart
+  1:5 avoid_global_mutable_state
+
+Full report: .dart_tool/assay/reports/gate-changed.txt

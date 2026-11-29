@@ -53,6 +53,9 @@ final class GateMessage {
 /// file; baseline growth; the new suppressions, the new coverage-ignore
 /// comments and the configuration changes; the advisory violations; the
 /// whole-project results; and a foot line with the path of the full report.
+/// Where the gate fails on the advisory violations, as the project's
+/// `assay.gate.fail_on_advisory` asks, they come right after the blocking
+/// ones, and their part says that they fail the gate.
 /// A part with nothing in it is left out. The message and the how-to-fix
 /// text of a rule are said once, with the first violation of the rule, and
 /// again only where they differ.
@@ -104,6 +107,11 @@ final class _Composer {
   bool get _atTurnEnd => _selected.atTurnEnd;
 
   bool get _passes => parts.failedBecause.isEmpty;
+
+  /// Whether the gate fails on the advisory violations, as the project's
+  /// `assay.gate.fail_on_advisory` asks.
+  bool get _advisoryFails =>
+      parts.failedBecause.contains(FailureReason.advisoryViolation);
 
   /// Whether the message holds the agent.
   bool get _blocks => !_passes || _change.blocks;
@@ -223,8 +231,15 @@ final class _Composer {
     final reasons = parts.failedBecause;
     final toFix = [
       if (reasons.contains(FailureReason.compileError)) 'the compile errors',
-      if (reasons.contains(FailureReason.blockingViolation))
-        'the blocking violations',
+      ?switch ((
+        reasons.contains(FailureReason.blockingViolation),
+        _advisoryFails,
+      )) {
+        (true, true) => 'the blocking and the advisory violations',
+        (true, false) => 'the blocking violations',
+        (false, true) => 'the advisory violations',
+        (false, false) => null,
+      },
     ];
     return [
       // Nothing in a file of the project is wrong when the packages were not
@@ -251,9 +266,10 @@ final class _Composer {
     _configurationErrors(),
     _compileErrors(),
     _blockingViolations(),
+    if (_advisoryFails) _advisoryViolations(),
     if (_atTurnEnd) _baselineGrowth(),
     ..._change.sections(),
-    _advisoryViolations(),
+    if (!_advisoryFails) _advisoryViolations(),
     _wholeProject(),
   ];
 
@@ -309,13 +325,23 @@ final class _Composer {
 
   MessageSection _advisoryViolations() => MessageSection(
     _atTurnEnd ? 'Advisory violations in changed files' : 'Advisory violations',
-    note: 'they do not fail the gate',
+    note: _advisoryFails
+        ? 'they fail the gate, as the project sets '
+              '`assay.gate.fail_on_advisory`'
+        : 'they do not fail the gate',
     deliverable: true,
     items: [
       for (final violation in MessageSelection.sortedViolations(
         _selected.advisory,
       ))
-        ViolationItem(violation, key: violation.fingerprint),
+        ViolationItem(
+          violation,
+          key: violation.fingerprint,
+          marks: [
+            if (_advisoryFails && _atTurnEnd && violation.inBaseline)
+              inBaselineOfChangedFile,
+          ],
+        ),
     ],
   );
 

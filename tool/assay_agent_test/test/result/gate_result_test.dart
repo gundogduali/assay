@@ -196,6 +196,32 @@ void main() {
       expect(message.text, contains('meet the gate conditions'));
     });
 
+    test('holds a gate that fails by an advisory violation, where the '
+        'project sets assay.gate.fail_on_advisory, and tells the agent to '
+        'fix the advisory violations, with the blocking ones where both '
+        'fail', () {
+      final advisory = GateResult.of(_decoded('advisory_violations_fail'));
+      final both = GateResult.of(
+        _with(
+          _decoded('advisory_violations_fail'),
+          ['failedBecause'],
+          ['blocking_violation', 'advisory_violation'],
+        ),
+      );
+
+      expect(advisory.failedBecause, [FailureReason.advisoryViolation]);
+      expect(
+        composeGateMessage(advisory, .empty).message.text.split('\n')[1],
+        'Next: fix the advisory violations. The gate judges again when the '
+        'turn ends.',
+      );
+      expect(
+        composeGateMessage(both, .empty).message.text.split('\n')[1],
+        'Next: fix the blocking and the advisory violations. The gate judges '
+        'again when the turn ends.',
+      );
+    });
+
     test('lets a field be that it does not know, as a later release of the '
         'same schema may add one', () {
       final more = _with(
