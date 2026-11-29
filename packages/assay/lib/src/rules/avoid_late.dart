@@ -23,7 +23,9 @@ import 'package:assay/src/rules/unassigned_late_variables.dart';
 /// statement of its own directly in the body of a synchronous `initState`,
 /// and no statement before it can return. Flutter calls `initState` once,
 /// before anything else of the state runs. An assignment in a method that
-/// `initState` calls does not count.
+/// `initState` calls does not count. The same holds for a field of a mixin
+/// whose `on` clause names such a `State`, which the `initState` of the
+/// mixin itself assigns.
 ///
 /// With [allowFinal], a `late final` variable with no initializer is not
 /// reported: it can be assigned only once.
@@ -109,8 +111,8 @@ final class AvoidLate extends Rule {
 }
 
 /// Collects the name of every `late` variable that has no initializer, in
-/// source order, leaving out the fields of a `State` that its `initState`
-/// assigns unconditionally.
+/// source order, leaving out the fields of a `State`, or of a mixin on one,
+/// that its `initState` assigns unconditionally.
 final class _LateCollector extends RecursiveAstVisitor<void> {
   _LateCollector(this._names, this._privateFields, {required this.allowFinal});
 
@@ -122,14 +124,21 @@ final class _LateCollector extends RecursiveAstVisitor<void> {
   /// Whether a `late final` variable with no initializer is left out.
   final bool allowFinal;
 
-  /// The fields of the class being visited that its `initState` assigns
-  /// unconditionally; empty outside a class.
+  /// The fields of the class or the mixin being visited that its
+  /// `initState` assigns unconditionally; empty outside of one.
   Set<FieldElement> _assignedInInitState = const {};
 
   @override
   void visitClassDeclaration(ClassDeclaration node) {
     _assignedInInitState = fieldsAssignedInInitState(node);
     super.visitClassDeclaration(node);
+    _assignedInInitState = const {};
+  }
+
+  @override
+  void visitMixinDeclaration(MixinDeclaration node) {
+    _assignedInInitState = fieldsAssignedInMixinInitState(node);
+    super.visitMixinDeclaration(node);
     _assignedInInitState = const {};
   }
 

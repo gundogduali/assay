@@ -1,5 +1,5 @@
-/// Which fields of a Flutter `State` its `initState` assigns before
-/// anything else of the state can read them.
+/// Which fields of a Flutter `State`, or of a mixin on one, its `initState`
+/// assigns before anything else of the state can read them.
 library;
 
 import 'package:analyzer/dart/ast/ast.dart';
@@ -18,7 +18,29 @@ Set<FieldElement> fieldsAssignedInInitState(ClassDeclaration node) {
   if (element == null || !isOrExtendsFlutterClass(element, 'State')) {
     return const {};
   }
-  final body = node.body.members
+  return _assignedInInitStateOf(node.body.members);
+}
+
+/// The fields of an instance that the `initState` of the mixin [node]
+/// assigns unconditionally, as [fieldsAssignedInInitState] decides for a
+/// class. Empty when no type of the mixin's `on` clause is a `State` of the
+/// Flutter framework, or a subclass of it.
+Set<FieldElement> fieldsAssignedInMixinInitState(MixinDeclaration node) {
+  final element = node.declaredFragment?.element;
+  if (element == null ||
+      !element.superclassConstraints.any(
+        (constraint) => isOrExtendsFlutterClass(constraint.element, 'State'),
+      )) {
+    return const {};
+  }
+  return _assignedInInitStateOf(node.body.members);
+}
+
+/// The fields of an instance that the `initState` among [members] assigns
+/// unconditionally. Empty when [members] hold no `initState`, or it has no
+/// block body or is asynchronous.
+Set<FieldElement> _assignedInInitStateOf(List<ClassMember> members) {
+  final body = members
       .whereType<MethodDeclaration>()
       .where(_isInitState)
       .firstOrNull

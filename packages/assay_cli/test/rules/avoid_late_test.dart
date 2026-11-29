@@ -335,6 +335,16 @@ bool isLate(String late) => late == lateLabel;
       expect(await inFlutterProject(throughBaseClass), isEmpty);
     });
 
+    test('the late fields of a mixin on State that its own initState '
+        'assigns', () async {
+      expect(await inFlutterProject(mixinOnState), isEmpty);
+    });
+
+    test('a late field of a mixin on a base class of the project that '
+        'extends State', () async {
+      expect(await inFlutterProject(mixinThroughBaseClass), isEmpty);
+    });
+
     test('a field that is not final when allow_final is true, and a final '
         'one', () async {
       final violations = await inFlutterProject(
@@ -412,6 +422,30 @@ bool isLate(String late) => late == lateLabel;
       expect(
         await inFlutterProject(finalAndNot),
         reportedAtNames(finalAndNot, ['_changes', '_focus']),
+      );
+    });
+
+    test('a late field that a method named initState assigns in a mixin '
+        'that is not on a State of Flutter', () async {
+      expect(
+        await inFlutterProject(mixinNotOnState),
+        reportedAtNames(mixinNotOnState, ['_label', '_title']),
+      );
+    });
+
+    test('a late field of a mixin on State that its initState does not '
+        'assign unconditionally, a static one, one that only the State '
+        'assigns, and one that an asynchronous initState assigns', () async {
+      expect(
+        await inFlutterProject(mixinAssignedElsewhere),
+        reportedAtNames(mixinAssignedElsewhere, [
+          '_inChanges',
+          '_inIf',
+          '_afterReturn',
+          '_shared',
+          '_inState',
+          '_inAsync',
+        ]),
       );
     });
   });
@@ -707,6 +741,155 @@ final String finalAndNot = stateWith('''
     _changes = 1;
   }
 ''');
+
+/// A mixin on Flutter's State with two late fields that its own initState
+/// assigns, mixed into the State of a view.
+const mixinOnState = '''
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+class ResolveOpenWithCodeUseCase {}
+
+abstract final class BaseContainer {
+  static ResolveOpenWithCodeUseCase get resolveOpenWithCodeUseCase =>
+      ResolveOpenWithCodeUseCase();
+}
+
+class HomeView extends StatefulWidget {
+  const HomeView({super.key, required this.links});
+
+  final Stream<String> links;
+
+  @override
+  State<HomeView> createState() => _HomeViewState();
+}
+
+class _HomeViewState extends State<HomeView> with _HomeViewMixin {
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
+mixin _HomeViewMixin on State<HomeView> {
+  late final ResolveOpenWithCodeUseCase _resolveOpenWithCodeUseCase;
+  late final StreamSubscription<String> _subscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveOpenWithCodeUseCase = BaseContainer.resolveOpenWithCodeUseCase;
+    _subscription = widget.links.listen(_handleOpenWithCode);
+  }
+
+  void _handleOpenWithCode(String code) {}
+}
+''';
+
+/// A late field of a mixin on a base class of the project, which extends
+/// Flutter's State, that the initState of the mixin assigns.
+final String mixinThroughBaseClass = stateWith(
+  '',
+  base: 'BaseState<Page> with _Focusing<Page>',
+  declarations: '''
+
+abstract class BaseState<T extends StatefulWidget> extends State<T> {}
+
+mixin _Focusing<T extends StatefulWidget> on BaseState<T> {
+  late final FocusNode _focus;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus = FocusNode();
+  }
+}
+''',
+);
+
+/// Late fields that a method named initState assigns in a mixin with no on
+/// clause and in a mixin on a class of plain Dart.
+const mixinNotOnState = '''
+import 'package:flutter/material.dart';
+
+mixin Loading {
+  late final String _label;
+
+  void initState() {
+    _label = 'Code';
+  }
+
+  String get label => _label;
+}
+
+class Form {
+  void initState() {}
+}
+
+mixin Titled on Form {
+  late final String _title;
+
+  @override
+  void initState() {
+    super.initState();
+    _title = 'Code';
+  }
+
+  String get title => _title;
+}
+''';
+
+/// Late fields of mixins on Flutter's State that their initState does not
+/// assign unconditionally: in didChangeDependencies, inside an if, after a
+/// statement that can return, a static one, one that only the initState of
+/// the State it is mixed into assigns, and one of a mixin whose initState
+/// is asynchronous.
+final String mixinAssignedElsewhere = stateWith(
+  '''
+  @override
+  void initState() {
+    super.initState();
+    _inState = FocusNode();
+  }
+''',
+  base: 'State<Page> with _Fields, _AsyncSetUp',
+  declarations: '''
+
+mixin _Fields on State<Page> {
+  late final TextEditingController _inChanges;
+  late final FocusNode _inIf;
+  late final ScrollController _afterReturn;
+  static late TextEditingController _shared;
+  late final FocusNode _inState;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.key == null) {
+      _inIf = FocusNode();
+    }
+    _shared = TextEditingController();
+    if (!mounted) return;
+    _afterReturn = ScrollController();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _inChanges = TextEditingController();
+  }
+}
+
+mixin _AsyncSetUp on State<Page> {
+  late final ScrollController _inAsync;
+
+  @override
+  void initState() async {
+    super.initState();
+    _inAsync = ScrollController();
+  }
+}
+''',
+);
 
 /// Where the name of the late variable [name] starts in [source]: on the
 /// first line that declares a late variable of that name.
