@@ -229,29 +229,9 @@ final class _Composer {
   /// order it is done in.
   List<String> _steps() {
     final reasons = parts.failedBecause;
-    final toFix = [
-      if (reasons.contains(FailureReason.compileError)) 'the compile errors',
-      ?switch ((
-        reasons.contains(FailureReason.blockingViolation),
-        _advisoryFails,
-      )) {
-        (true, true) => 'the blocking and the advisory violations',
-        (true, false) => 'the blocking violations',
-        (false, true) => 'the advisory violations',
-        (false, false) => null,
-      },
-    ];
+    final toFix = _toFix(reasons);
     return [
-      // Nothing in a file of the project is wrong when the packages were not
-      // fetched, and neither `flutter clean` nor a fresh checkout leaves a
-      // trace that the configuration errors would name.
-      if (reasons.contains(FailureReason.configurationError) &&
-          parts.packagesNotFetched)
-        'fetch the packages of the project with `flutter pub get` or '
-            '`dart pub get` (the package `$_presetPackage`, which '
-            'holds the presets, cannot be resolved)'
-      else if (reasons.contains(FailureReason.configurationError))
-        'correct the configuration errors',
+      ?_configurationStep(reasons),
       if (toFix.isNotEmpty) 'fix ${toFix.join(' and ')}',
       if (reasons.contains(FailureReason.baselineGrowth))
         'remove the entries added to the baseline',
@@ -259,6 +239,36 @@ final class _Composer {
         'meet the gate conditions',
       ..._change.steps,
     ];
+  }
+
+  /// What is to be fixed in the code where the gate fails for [reasons]:
+  /// the compile errors, then the violations that fail it.
+  List<String> _toFix(Iterable<FailureReason> reasons) => [
+    if (reasons.contains(FailureReason.compileError)) 'the compile errors',
+    ?switch ((
+      reasons.contains(FailureReason.blockingViolation),
+      _advisoryFails,
+    )) {
+      (true, true) => 'the blocking and the advisory violations',
+      (true, false) => 'the blocking violations',
+      (false, true) => 'the advisory violations',
+      (false, false) => null,
+    },
+  ];
+
+  /// What is to be done about the configuration errors among [reasons], or
+  /// `null` where there are none.
+  ///
+  /// Nothing in a file of the project is wrong when the packages were not
+  /// fetched, and neither `flutter clean` nor a fresh checkout leaves a
+  /// trace that the configuration errors would name.
+  String? _configurationStep(Iterable<FailureReason> reasons) {
+    if (!reasons.contains(FailureReason.configurationError)) return null;
+    return parts.packagesNotFetched
+        ? 'fetch the packages of the project with `flutter pub get` or '
+              '`dart pub get` (the package `$_presetPackage`, which '
+              'holds the presets, cannot be resolved)'
+        : 'correct the configuration errors';
   }
 
   /// The parts between the head and the foot, in their fixed order.
