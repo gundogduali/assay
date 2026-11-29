@@ -666,8 +666,8 @@ assay:
     });
 
     test('names fail_on_advisory where the project set it, above the '
-        'measures and counted among the conditions where it is true, and '
-        'with --verbose with the file it came from', () async {
+        'measures and not counted among the conditions, and with --verbose '
+        'with the file it came from', () async {
       final project = await temporaryProject({
         'analysis_options.yaml': '''
 include: [package:assay_lints/core.yaml, options/team.yaml]
@@ -687,7 +687,7 @@ assay:
       final verbose = await _config(project, ['--verbose']);
 
       expect(summary.exitCode, 0);
-      expect(_rightOf(summary.out, 'Gate conditions'), '2 conditions');
+      expect(_rightOf(summary.out, 'Gate conditions'), '1 condition');
       expect(rowsOfBox(summary.out, 'Gate conditions'), [
         '  Key               Value',
         '  ${'-' * 23}',
@@ -695,7 +695,7 @@ assay:
         'coverage',
         '  min_overall       70',
       ]);
-      expect(_rightOf(verbose.out, 'Gate conditions'), '2 conditions');
+      expect(_rightOf(verbose.out, 'Gate conditions'), '1 condition');
       expect(rowsOfBox(verbose.out, 'Gate conditions').take(5), [
         '  Key               Value         Set in',
         '  ${'-' * 53}',

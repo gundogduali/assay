@@ -215,8 +215,8 @@ final class PrintedConfiguration {
   static const _notInRuleMap = 'not in the rule map';
 
   /// The box of the gate conditions: how many there are, the keys directly
-  /// under `assay.gate`, and under the measure they are on, coverage and
-  /// duplication, their keys. In the summary a key is there only where the
+  /// under `assay.gate`, which are no condition, and under the measure they
+  /// are on, coverage and duplication, their keys. In the summary a key is there only where the
   /// project set it not at its default, a measure only where it set a key
   /// of it so, and the box is `null` where it set none.
   ConsoleBox? _gateConditionsBox() {

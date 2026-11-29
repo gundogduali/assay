@@ -2,15 +2,15 @@ import 'package:assay/src/configuration/configuration.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:meta/meta.dart';
 
-/// The gate conditions as the options files set them under `assay.gate`:
-/// whether the gate fails on advisory violations, thresholds on measures
-/// of the project that a judgement fails below, and ceilings that it fails
-/// above, each with the file it came from.
+/// What the options files set under `assay.gate`, each with the file it
+/// came from: the gate conditions, thresholds on measures of the project
+/// that a judgement fails below and ceilings that it fails above; and
+/// whether the gate fails on advisory violations, which is no condition.
 ///
 /// Whether the gate fails on advisory violations is
 /// `assay.gate.fail_on_advisory`: where it is `true`, an advisory
-/// violation fails the gate as a blocking one does. It is `false` unless
-/// an options file writes it.
+/// violation fails the gate where a blocking one would, with its own
+/// failure reason. It is `false` unless an options file writes it.
 ///
 /// The conditions on coverage are under `assay.gate.coverage`: a least
 /// share of the new coverable lines of a change that its tests cover, a
@@ -163,10 +163,10 @@ final class GateConditionsConfiguration {
   /// condition on the duplication of its new lines judged.
   final ConfiguredValue<int> duplicationSmallChange;
 
-  /// How many conditions the options files write: failing on advisory
-  /// violations where it is on, and each threshold and each ceiling.
+  /// How many conditions the options files write: each threshold and each
+  /// ceiling. Whether the gate fails on advisory violations is no
+  /// condition: it decides what fails the gate besides them.
   int get written => [
-    failOnAdvisory.value,
     minOnNewLines.value != const Threshold.none(),
     minOverall.value != const Threshold.none(),
     maxDuplicationOnNewLines.value != const Ceiling.none(),
