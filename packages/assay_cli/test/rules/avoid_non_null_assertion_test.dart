@@ -583,6 +583,51 @@ class Holder<T extends Object> {
 
       expect(violations, isEmpty);
     });
+
+    test('a bare this, in an extension on a nullable type, under each '
+        'form of guard', () async {
+      final violations = await violationsOf(rule, '''
+extension StringNullableX on String? {
+  bool get isNullOrEmpty => this == null || this!.isEmpty;
+
+  bool get isPresent => this != null && this!.isNotEmpty;
+
+  int get thenPart {
+    if (this != null) return this!.length;
+    return 0;
+  }
+
+  int get elsePart {
+    if (null == this) {
+      return 0;
+    } else {
+      return this!.length;
+    }
+  }
+
+  int get afterAnEarlyExit {
+    if (this == null) return 0;
+    return this!.length;
+  }
+
+  String get orEmpty => this != null ? this! : '';
+
+  String get orBlank => this == null ? '' : (this)!;
+
+  List<String> get asList => [if (this != null) this!];
+
+  Future<int> awaitBeforeTheTest(Future<void> pause) async {
+    await pause;
+    if (this == null) return 0;
+    return this!.length;
+  }
+
+  int Function() testInTheClosure() => () => this != null ? this!.length : 0;
+}
+''');
+
+      expect(violations, isEmpty);
+    });
   });
 
   group('avoid_non_null_assertion reports an assertion that is not '
@@ -615,6 +660,29 @@ String partOfTheChain(Node node) {
         reportedAt(7, 43),
         reportedAt(12, 45),
         reportedAt(17, 49),
+      ]);
+    });
+
+    test('on a bare this after a null test of something else, and on '
+        'something else after a null test of this', () async {
+      final violations = await violationsOf(rule, '''
+extension StringNullableX on String? {
+  String other(String? text) => text != null ? this! : '';
+
+  String unguarded() => this!;
+}
+
+class Box {
+  String? name;
+
+  String tested() => this != null ? name! : '';
+}
+''');
+
+      expect(violations, [
+        reportedAt(2, 52),
+        reportedAt(4, 29),
+        reportedAt(10, 41),
       ]);
     });
 
@@ -1218,6 +1286,36 @@ String lateVariable(Node node) {
         reportedAt(13, 46),
         reportedAt(20, 30),
         reportedAt(26, 32),
+      ]);
+    });
+
+    test('a bare this, when an await or a yield stands between, or the '
+        'assertion stands in a function declared after the test', () async {
+      final violations = await violationsOf(rule, '''
+extension StringNullableX on String? {
+  Future<int> afterAwait(Future<void> pause) async {
+    if (this == null) return 0;
+    await pause;
+    return this!.length;
+  }
+
+  Iterable<int> afterYield() sync* {
+    if (this == null) return;
+    yield 0;
+    yield this!.length;
+  }
+
+  int Function() closure() {
+    if (this == null) return () => 0;
+    return () => this!.length;
+  }
+}
+''');
+
+      expect(violations, [
+        reportedAt(5, 16),
+        reportedAt(11, 15),
+        reportedAt(16, 22),
       ]);
     });
   });

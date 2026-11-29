@@ -7,6 +7,9 @@ import 'package:analyzer/dart/element/element.dart';
 /// Two chains are the same expression when they have the same names and
 /// their first names are the same declaration. A leading `this.` and
 /// parentheses make no difference.
+///
+/// A bare `this` is a chain only where it is asked for: a chain without
+/// names, whose first is the declaration around it.
 final class NameChain {
   const NameChain._(this.names, this._first);
 
@@ -14,12 +17,24 @@ final class NameChain {
   final List<String> names;
 
   /// What the first name of the chain refers to. It tells a field from a
-  /// local variable of the same name.
+  /// local variable of the same name. For a bare `this`, the class, mixin,
+  /// enum, extension or extension type that `this` is an instance of.
   final Element _first;
 
   /// The chain that [expression] is, or `null` when it is anything else: a
   /// call, a lookup, a null-aware access, an assertion.
-  static NameChain? of(Expression expression) {
+  ///
+  /// With [orThis], a bare `this` is a chain as well. It is the same chain
+  /// as every other bare `this` in the same declaration, and as nothing
+  /// else, and no assignment changes it.
+  static NameChain? of(Expression expression, {bool orThis = false}) {
+    if (orThis && expression.unParenthesized is ThisExpression) {
+      final around = expression
+          .thisOrAncestorOfType<CompilationUnitMember>()
+          ?.declaredFragment
+          ?.element;
+      return around == null ? null : NameChain._(const [], around);
+    }
     final identifiers = <SimpleIdentifier>[];
     if (!_addNames(expression, identifiers)) return null;
     final first = identifiers.first.element?.baseElement;
@@ -132,7 +147,9 @@ final class NameChain {
       _ => null,
     };
     if (compared == null) return null;
-    return _isSameAs(NameChain.of(compared)) ? expression : null;
+    return _isSameAs(NameChain.of(compared, orThis: names.isEmpty))
+        ? expression
+        : null;
   }
 
   bool _isSameAs(NameChain? other) =>

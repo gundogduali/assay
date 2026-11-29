@@ -17,7 +17,9 @@ import 'package:assay/src/rules/null_test_guards.dart';
 ///
 /// - The expression is a chain of names: identifiers and property accesses
 ///   with `.`, with or without a leading `this.` and parentheses. A call, a
-///   lookup, a `?.` or a `!` in the chain makes it something else.
+///   lookup, a `?.` or a `!` in the chain makes it something else. A bare
+///   `this`, which can be null in an extension on a nullable type, counts
+///   as well.
 /// - The guard is `E != null` leading to the assertion, or `E == null`
 ///   leading away from it: the parts of an `if`, an earlier `if` that always
 ///   leaves, the right operand of `&&` and `||`, the branches of a

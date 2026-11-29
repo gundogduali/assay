@@ -534,6 +534,49 @@ class Holder<T extends Object> {
 }
 ''', const []);
     });
+
+    test('a bare this, in an extension on a nullable type, under each '
+        'form of guard', () async {
+      await expectViolations('''
+extension StringNullableX on String? {
+  bool get isNullOrEmpty => this == null || this!.isEmpty;
+
+  bool get isPresent => this != null && this!.isNotEmpty;
+
+  int get thenPart {
+    if (this != null) return this!.length;
+    return 0;
+  }
+
+  int get elsePart {
+    if (null == this) {
+      return 0;
+    } else {
+      return this!.length;
+    }
+  }
+
+  int get afterAnEarlyExit {
+    if (this == null) return 0;
+    return this!.length;
+  }
+
+  String get orEmpty => this != null ? this! : '';
+
+  String get orBlank => this == null ? '' : (this)!;
+
+  List<String> get asList => [if (this != null) this!];
+
+  Future<int> awaitBeforeTheTest(Future<void> pause) async {
+    await pause;
+    if (this == null) return 0;
+    return this!.length;
+  }
+
+  int Function() testInTheClosure() => () => this != null ? this!.length : 0;
+}
+''', const []);
+    });
   });
 
   group('avoid_non_null_assertion in the analyzer host reports an '
@@ -563,6 +606,26 @@ String partOfTheChain(Node node) {
 }
 ''',
         [at(7, 43), at(12, 45), at(17, 49)],
+      );
+    });
+
+    test('on a bare this after a null test of something else, and on '
+        'something else after a null test of this', () async {
+      await expectViolations(
+        '''
+extension StringNullableX on String? {
+  String other(String? text) => text != null ? this! : '';
+
+  String unguarded() => this!;
+}
+
+class Box {
+  String? name;
+
+  String tested() => this != null ? name! : '';
+}
+''',
+        [at(2, 52), at(4, 29), at(10, 41)],
       );
     });
 
@@ -1132,6 +1195,33 @@ String lateVariable(Node node) {
 }
 ''',
         [at(8, 26), at(13, 46), at(20, 30), at(26, 32)],
+      );
+    });
+
+    test('a bare this, when an await or a yield stands between, or the '
+        'assertion stands in a function declared after the test', () async {
+      await expectViolations(
+        '''
+extension StringNullableX on String? {
+  Future<int> afterAwait(Future<void> pause) async {
+    if (this == null) return 0;
+    await pause;
+    return this!.length;
+  }
+
+  Iterable<int> afterYield() sync* {
+    if (this == null) return;
+    yield 0;
+    yield this!.length;
+  }
+
+  int Function() closure() {
+    if (this == null) return () => 0;
+    return () => this!.length;
+  }
+}
+''',
+        [at(5, 16), at(11, 15), at(16, 22)],
       );
     });
   });

@@ -6,11 +6,14 @@ import 'package:assay/src/rules/name_chain.dart';
 /// Whether a null test of the operand of [assertion] guards it, and
 /// nothing between the two breaks that guard.
 ///
+/// A bare `this` is tested as a chain of names is: in an extension on a
+/// nullable type it can be null, and a test does not promote it.
+///
 /// The guards are looked for from the assertion outwards, and no further
 /// than the body of the function the assertion stands in: a test outside
 /// that function was made before the function ran.
 bool isGuardedByNullTest(PostfixExpression assertion) =>
-    _isGuarded(assertion.operand, assertion);
+    _isGuarded(assertion.operand, assertion, orThis: true);
 
 /// Whether a null test of [value] guards it where it stands, as for the
 /// operand of an assertion: `price != null ? '$price' : ''` with `price` a
@@ -18,8 +21,9 @@ bool isGuardedByNullTest(PostfixExpression assertion) =>
 bool isGuardedValue(Expression value) => _isGuarded(value, value);
 
 /// Whether a null test of [operand] guards [at], the node that uses it.
-bool _isGuarded(Expression operand, AstNode at) {
-  final tested = NameChain.of(operand);
+/// With [orThis], [operand] may be a bare `this`.
+bool _isGuarded(Expression operand, AstNode at, {bool orThis = false}) {
+  final tested = NameChain.of(operand, orThis: orThis);
   if (tested == null) return false;
   var child = at;
   for (
