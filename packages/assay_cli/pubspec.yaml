@@ -12,7 +12,6 @@ topics:
   - code-quality
   - ci
   - metrics
-publish_to: none
 resolution: workspace
 
 environment:

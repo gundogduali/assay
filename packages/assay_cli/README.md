@@ -52,23 +52,6 @@ assay check
 
 The program reads the preset from the project's own `assay_lints`, so fetch the dependencies first. A project never adds `assay` or `assay_cli` to its pubspec, and never writes a `plugins:` entry for assay: the preset carries it.
 
-> [!IMPORTANT]
-> Until assay is published, do not run `assay init` in a real project, and do not include `package:assay_lints/<preset>.yaml`: both name the plugin by a version pub.dev does not hold yet, and the project gets no assay results at all. Adopt assay from a checkout of the [repository](https://github.com/gundogduali/assay) instead, by absolute path:
->
-> ```yaml
-> # pubspec.yaml
-> dev_dependencies:
->   assay_lints:
->     path: /absolute/path/to/assay/packages/assay_lints
-> ```
->
-> ```yaml
-> # analysis_options.yaml, first line
-> include: /absolute/path/to/assay/development_variants/recommended.yaml
-> ```
->
-> and install the program from the same checkout: `dart pub global activate` with its `--source path` option and the directory `packages/assay_cli` of the checkout. The program reports such a preset as `recommended (development variant)`.
-
 [Getting started](https://assay-docs.vercel.app/getting-started/) covers each step, and [Adopting assay in an existing project](https://assay-docs.vercel.app/guides/existing-project/) a project that already has violations.
 
 ## Commands

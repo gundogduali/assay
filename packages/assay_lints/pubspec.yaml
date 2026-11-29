@@ -12,7 +12,6 @@ topics:
   - static-analysis
   - code-quality
   - flutter
-publish_to: none
 resolution: workspace
 
 environment:

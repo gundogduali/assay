@@ -43,23 +43,6 @@ assay init                            # includes the preset recommended
 assay check
 ```
 
-> [!IMPORTANT]
-> Until assay is published, do not run `assay init` in a real project, and do not include `package:assay_lints/<preset>.yaml`: both name the plugin by a version pub.dev does not hold yet, and the project gets no assay results at all. Adopt assay from a checkout of this repository instead, by absolute path:
->
-> ```yaml
-> # pubspec.yaml
-> dev_dependencies:
->   assay_lints:
->     path: /absolute/path/to/assay/packages/assay_lints
-> ```
->
-> ```yaml
-> # analysis_options.yaml, first line
-> include: /absolute/path/to/assay/development_variants/recommended.yaml
-> ```
->
-> and install the program with `dart pub global activate --source path /absolute/path/to/assay/packages/assay_cli`.
-
 [Getting started](https://assay-docs.vercel.app/getting-started/) walks through each step.
 
 ## Documentation
