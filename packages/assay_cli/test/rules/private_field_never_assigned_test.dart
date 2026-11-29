@@ -141,6 +141,31 @@ int? sharedOf() => Kinds._shared;
         ['_count', '_label', '_current', '_parsed', '_next', '_shared'],
       );
     });
+
+    test(
+      'a static field with a public name of a private class and of an '
+      'extension without a name, which only their library can name',
+      () async {
+        await expectReported(
+          '''
+class _Settings {
+  static String? theme;
+
+  static String themeOrDefault() => theme ?? 'light';
+}
+
+extension on int {
+  static int? cached;
+
+  int orCached() => cached ?? this;
+}
+
+String themeOf() => _Settings.theme ?? 'light';
+''',
+          ['theme', 'cached'],
+        );
+      },
+    );
   });
 
   group('private_field_never_assigned is silent for', () {
@@ -279,6 +304,43 @@ void fillInPart() => Shared._inPart = 2;
           },
         ),
       );
+    });
+
+    test('a field with a public name that another library can reach: a '
+        'static field of a public class, an instance field of a private '
+        'class, and a static field of a private class that a public type '
+        'alias names; and one that its library assigns', () async {
+      await expectReported('''
+class Settings {
+  static String? locale;
+
+  static String localeOrDefault() => locale ?? 'en';
+}
+
+class _Cache {
+  int? hits;
+
+  int hitsOrZero() => hits ?? 0;
+}
+
+class _Options {
+  static bool? verbose;
+
+  static bool get isVerbose => verbose ?? false;
+}
+
+typedef Options = _Options;
+
+class _Flags {
+  static bool? debug;
+
+  static void enable() => debug = true;
+
+  static bool get isDebug => debug ?? false;
+}
+
+int hitsOf() => _Cache().hitsOrZero();
+''', []);
     });
 
     test('a field of a class that declares noSuchMethod', () async {

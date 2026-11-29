@@ -67,6 +67,31 @@ void count() => AppErrorBinding._calls = 1;
 ''', []);
     });
 
+    test('a static field with a public name of a private class that nothing '
+        'assigns and that is read, and nothing where a public type alias '
+        'names the class', () async {
+      await expectViolations(
+        '''
+class _Settings {
+  static String? theme;
+
+  static String themeOrDefault() => theme ?? 'light';
+}
+
+class _Options {
+  static bool? verbose;
+
+  static bool get isVerbose => verbose ?? false;
+}
+
+typedef Options = _Options;
+
+String themeOf() => _Settings.theme ?? 'light';
+''',
+        ['theme'],
+      );
+    });
+
     test('nothing for a field that a part of the library assigns', () async {
       await inAnalyzerHost(rule, (host) async {
         host.newFile('${host.testPackageLibPath}/setter.dart', '''

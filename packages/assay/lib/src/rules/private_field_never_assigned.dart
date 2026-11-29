@@ -13,14 +13,19 @@ import 'package:assay/src/rules/library_writes.dart';
 /// Reports a private field that has no initializer, that nothing in its
 /// library assigns, and that is read: every read of it gets null. The field
 /// is an instance field or a static one, of a class, a mixin, an enum, an
-/// extension or an extension type.
+/// extension or an extension type. A static field with a public name counts
+/// as private where only its library can name its declaration: a private
+/// one, or an extension without a name, that no public type alias of the
+/// library names.
 ///
 /// What a half-done change leaves behind: the code that gave the field its
 /// value went, and the code that reads it stayed and handles a value that
 /// never comes.
 ///
-/// Only a private field is looked at, since only for one of those can every
-/// writer be seen: they are all in its library. Every file of the library
+/// Only such a field is looked at, since only for one of those can every
+/// writer be seen: they are all in its library. An instance field with a
+/// public name is not, even of a private class: code of another library can
+/// assign it through a public type the class implements. Every file of the library
 /// is searched, the parts and the generated parts as well, and a write of
 /// any declaration of the same name counts: an assignment, an increment, a
 /// field formal parameter or a field initializer of a constructor. A field
@@ -78,8 +83,9 @@ final class PrivateFieldNeverAssigned extends Rule {
   }
 }
 
-/// Collects each private field, of an instance or static, without an
-/// initializer that is no `late`, abstract or external field, by its name.
+/// Collects each field that only its library can reach, of an instance or
+/// static, without an initializer that is no `late`, abstract or external
+/// field, by its name.
 final class _Candidates extends RecursiveAstVisitor<void> {
   _Candidates(this._found);
 
@@ -96,11 +102,25 @@ final class _Candidates extends RecursiveAstVisitor<void> {
     for (final variable in node.fields.variables) {
       final element = variable.declaredFragment?.element;
       if (variable.initializer == null &&
-          variable.name.lexeme.startsWith('_') &&
-          element is FieldElement) {
+          element is FieldElement &&
+          _reachedOnlyFromItsLibrary(element)) {
         _found[variable.name] = element;
       }
     }
+  }
+
+  /// Whether only the library of [field] can name it: its name is private,
+  /// or it is a static field of a declaration whose name is private or that
+  /// has none, and no public type alias of the library names that
+  /// declaration.
+  static bool _reachedOnlyFromItsLibrary(FieldElement field) {
+    if (field.isPrivate) return true;
+    if (!field.isStatic) return false;
+    final owner = field.enclosingElement;
+    if (owner.name case final name? when !name.startsWith('_')) return false;
+    return !owner.library.typeAliases.any(
+      (alias) => alias.isPublic && alias.aliasedType.element == owner,
+    );
   }
 
   static bool _declaresNoSuchMethod(AstNode? owner) {
