@@ -8,8 +8,9 @@ import 'package:assay/src/configuration/yaml_content.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:yaml/yaml.dart';
 
-/// What the files of one read set under `assay.gate`: the gate conditions,
-/// on coverage and on duplication.
+/// What the files of one read set under `assay.gate`: whether the gate
+/// fails on advisory violations, and the gate conditions on coverage and on
+/// duplication.
 ///
 /// Each file is applied key by key over what the files before it set. An
 /// entry in error is reported and not applied.
@@ -22,6 +23,14 @@ final class GateKey {
 
   static const _coverage = 'coverage';
   static const _duplication = 'duplication';
+
+  /// The keys directly under `assay.gate` that hold a value.
+  static const List<RuleParameter<Object>> _directKeys =
+      GateConditionsConfiguration.directKeys;
+
+  /// What the files set directly under `assay.gate`, by the name of the
+  /// key. An entry in error is never among them.
+  final Map<String, ConfiguredValue<Object>> _directValues = {};
 
   /// The keys under `assay.gate`, each a measure, with the keys of the
   /// conditions on it.
@@ -41,6 +50,9 @@ final class GateKey {
     ConfiguredValue<T> duplication<T extends Object>(RuleParameter<T> key) =>
         _valueOf(_duplication, key);
     return GateConditionsConfiguration(
+      failOnAdvisory: _directValueOf(
+        GateConditionsConfiguration.failOnAdvisoryKey,
+      ),
       minOnNewLines: coverage(GateConditionsConfiguration.minOnNewLinesKey),
       minOverall: coverage(GateConditionsConfiguration.minOverallKey),
       smallChange: coverage(GateConditionsConfiguration.smallChangeKey),
@@ -62,6 +74,15 @@ final class GateKey {
     final section = _errors.mapAt(file, 'assay.gate', gate);
     if (section == null) return;
     for (final (name, value) in entriesOf(section)) {
+      final key = 'assay.gate.$name';
+      final direct = _directKeys
+          .where((known) => known.name == name)
+          .firstOrNull;
+      if (direct != null) {
+        final set = _errors.valueAt(file, key, value, direct);
+        if (set != null) _directValues[name] = set;
+        continue;
+      }
       final keys = _keysOf[name];
       if (keys != null) {
         _applyConditions(file, name, value, keys);
@@ -70,8 +91,12 @@ final class GateKey {
       _errors.report(
         ConfigurationErrorKind.unknownKey,
         file,
-        'assay.gate.$name',
-        noKeyNamed(name, under: 'assay.gate', keys: [..._keysOf.keys]),
+        key,
+        noKeyNamed(
+          name,
+          under: 'assay.gate',
+          keys: [for (final known in _directKeys) known.name, ..._keysOf.keys],
+        ),
       );
     }
   }
@@ -108,16 +133,28 @@ final class GateKey {
     }
   }
 
+  /// The value of [key], a key directly under `assay.gate`, as the files
+  /// set it, or its default where none does.
+  ConfiguredValue<T> _directValueOf<T extends Object>(RuleParameter<T> key) =>
+      _inEffect(_directValues, key);
+
   /// The value of [key] under [measure] as the files set it, or its default
-  /// where none does. A value set is one that [key] took, so it takes it
-  /// again as the kind of value it holds.
+  /// where none does.
   ConfiguredValue<T> _valueOf<T extends Object>(
     String measure,
     RuleParameter<T> key,
+  ) => _inEffect(_values[measure], key);
+
+  /// The value of [key] among [set], the values the files set, or its
+  /// default where they hold none. A value set is one that [key] took, so
+  /// it takes it again as the kind of value it holds.
+  static ConfiguredValue<T> _inEffect<T extends Object>(
+    Map<String, ConfiguredValue<Object>>? set,
+    RuleParameter<T> key,
   ) {
-    if (_values[measure]?[key.name] case final set?) {
-      if (key.parse(set.value) case final value?) {
-        return ConfiguredValue(value, set.file);
+    if (set?[key.name] case final written?) {
+      if (key.parse(written.value) case final value?) {
+        return ConfiguredValue(value, written.file);
       }
     }
     return ConfiguredValue(key.defaultValue, null);

@@ -569,6 +569,44 @@ assay:
       ]);
     });
 
+    test('name fail_on_advisory that was switched on or off, before the '
+        'gate conditions on coverage', () {
+      const on =
+          '''
+$_adoptsCore
+assay:
+  gate:
+    fail_on_advisory: true
+''';
+      const onWithCoverage =
+          '''
+$_adoptsCore
+assay:
+  gate:
+    fail_on_advisory: true
+    coverage: {min_overall: 70}
+''';
+      const offAsWritten =
+          '''
+$_adoptsCore
+assay:
+  gate:
+    fail_on_advisory: false
+''';
+
+      expect(_changes(before: _adoptsCore, after: on), [
+        'assay.gate.fail_on_advisory: false -> true',
+      ]);
+      expect(_changes(before: offAsWritten, after: onWithCoverage), [
+        'assay.gate.fail_on_advisory: false -> true',
+        'assay.gate.coverage.min_overall: null -> 70',
+      ]);
+      expect(_changes(before: on, after: _adoptsCore), [
+        'assay.gate.fail_on_advisory: true -> false',
+      ]);
+      expect(_changes(before: _adoptsCore, after: offAsWritten), isEmpty);
+    });
+
     test('name a gate condition on duplication that was written, changed or '
         'taken away, and a change of its small change, each ceiling as its '
         'number and no condition as no value, after those on coverage', () {

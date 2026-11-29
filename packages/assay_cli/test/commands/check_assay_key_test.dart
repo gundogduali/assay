@@ -141,6 +141,37 @@ void main() {
       expect(jsonObject(written.result['config'])['errors'], isEmpty);
     });
 
+    test('reports no configuration error for fail_on_advisory, and judges '
+        'as it judges without it: it is a setting of the gate, and exits '
+        'with 2 on one that is not true or false', () async {
+      final without = await checkProjectAt(await projectSaying(''));
+      final written = await checkProjectAt(
+        await projectSaying(
+          '  gate:\n'
+          '    fail_on_advisory: true\n',
+        ),
+      );
+      final wrong = await checkProjectAt(
+        await projectSaying(
+          '  gate:\n'
+          '    fail_on_advisory: always\n',
+        ),
+      );
+
+      expect(written.exitCode, 0);
+      expect(written.exitCode, without.exitCode);
+      expect(written.violations, without.violations);
+      expect(jsonObject(written.result['config'])['errors'], isEmpty);
+      expect(wrong.exitCode, 2);
+      expect(jsonObject(wrong.result['config'])['errors'], [
+        {
+          'file': 'analysis_options.yaml',
+          'key': 'assay.gate.fail_on_advisory',
+          'message': 'The value has the wrong type: expected true or false.',
+        },
+      ]);
+    });
+
     test('exits with 2 on a key that duplicated_code does not have, and '
         'names its four keys, and on a min_tokens under 20', () async {
       final run = await checkProjectAt(

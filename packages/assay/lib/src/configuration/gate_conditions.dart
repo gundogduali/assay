@@ -3,8 +3,14 @@ import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:meta/meta.dart';
 
 /// The gate conditions as the options files set them under `assay.gate`:
-/// thresholds on measures of the project that a judgement fails below,
-/// and ceilings that it fails above, each with the file it came from.
+/// whether the gate fails on advisory violations, thresholds on measures
+/// of the project that a judgement fails below, and ceilings that it fails
+/// above, each with the file it came from.
+///
+/// Whether the gate fails on advisory violations is
+/// `assay.gate.fail_on_advisory`: where it is `true`, an advisory
+/// violation fails the gate as a blocking one does. It is `false` unless
+/// an options file writes it.
 ///
 /// The conditions on coverage are under `assay.gate.coverage`: a least
 /// share of the new coverable lines of a change that its tests cover, a
@@ -23,8 +29,10 @@ import 'package:meta/meta.dart';
 @immutable
 final class GateConditionsConfiguration {
   /// Creates the gate conditions; a value not given is its default: no
-  /// condition, and a small change of fewer than 20 new lines.
+  /// condition, advisory violations failing nothing, and a small change of
+  /// fewer than 20 new lines.
   const GateConditionsConfiguration({
+    this.failOnAdvisory = const ConfiguredValue(false, null),
     this.minOnNewLines = const ConfiguredValue(Threshold.none(), null),
     this.minOverall = const ConfiguredValue(Threshold.none(), null),
     this.smallChange = const ConfiguredValue(_smallChangeByDefault, null),
@@ -35,6 +43,16 @@ final class GateConditionsConfiguration {
       null,
     ),
   });
+
+  /// The key of whether the gate fails on advisory violations as it does
+  /// on blocking ones.
+  static const failOnAdvisoryKey = BoolRuleParameter(
+    name: 'fail_on_advisory',
+    defaultValue: false,
+    description:
+        'Whether the gate fails on advisory violations as it does on '
+        'blocking ones.',
+  );
 
   /// The key of the least share, in percent, of the new coverable lines of
   /// a change that its tests cover.
@@ -96,6 +114,10 @@ final class GateConditionsConfiguration {
 
   static const _smallChangeByDefault = 20;
 
+  /// The keys directly under `assay.gate` that hold a value, in the order
+  /// they are listed, read and compared as those on coverage are.
+  static const List<RuleParameter<Object>> directKeys = [failOnAdvisoryKey];
+
   /// The keys under `assay.gate.coverage`, in the order they are listed.
   /// They are read and compared as the rule parameters of a rule are, and
   /// have no `enabled` and no `exclude`: a condition is off unless written.
@@ -112,6 +134,10 @@ final class GateConditionsConfiguration {
     maxOverallKey,
     duplicationSmallChangeKey,
   ];
+
+  /// Whether the gate fails on advisory violations as it does on blocking
+  /// ones.
+  final ConfiguredValue<bool> failOnAdvisory;
 
   /// The least share of the new coverable lines of a change that its tests
   /// cover, or no threshold, which is no condition.
@@ -136,6 +162,23 @@ final class GateConditionsConfiguration {
   /// The number of new code lines that a change has at least to have the
   /// condition on the duplication of its new lines judged.
   final ConfiguredValue<int> duplicationSmallChange;
+
+  /// How many conditions the options files write: failing on advisory
+  /// violations where it is on, and each threshold and each ceiling.
+  int get written => [
+    failOnAdvisory.value,
+    minOnNewLines.value != const Threshold.none(),
+    minOverall.value != const Threshold.none(),
+    maxDuplicationOnNewLines.value != const Ceiling.none(),
+    maxDuplicationOverall.value != const Ceiling.none(),
+  ].where((isWritten) => isWritten).length;
+
+  /// Every key directly under `assay.gate` that holds a value, in effect by
+  /// its name, in the order of [directKeys], each with the file it came
+  /// from.
+  Map<String, ConfiguredValue<Object>> get directValues => {
+    failOnAdvisoryKey.name: failOnAdvisory,
+  };
 
   /// Every key under `assay.gate.coverage` in effect by its name, in the
   /// order of [coverageKeys], each with the file it came from.

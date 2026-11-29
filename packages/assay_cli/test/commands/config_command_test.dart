@@ -191,6 +191,7 @@ $_rulesNotInCore''');
       expect(rowsOfBox(run.out, 'Gate conditions'), [
         '  Key               Value         Set in',
         '  ${'-' * 39}',
+        '  fail_on_advisory  false         default',
         'coverage',
         '  min_on_new_lines  no threshold  default',
         '  min_overall       no threshold  default',
@@ -597,6 +598,7 @@ assay:
       expect(rowsOfBox(verbose.out, 'Gate conditions'), [
         '  Key               Value         Set in',
         '  ${'-' * 53}',
+        '  fail_on_advisory  false         default',
         'coverage',
         '  min_on_new_lines  no threshold  default',
         '  min_overall       70            options/team.yaml',
@@ -651,6 +653,7 @@ assay:
       expect(rowsOfBox(verbose.out, 'Gate conditions'), [
         '  Key               Value       Set in',
         '  ${'-' * 51}',
+        '  fail_on_advisory  false       default',
         'coverage',
         '  min_on_new_lines  80          analysis_options.yaml',
         '  min_overall       72.5        options/team.yaml',
@@ -662,6 +665,46 @@ assay:
       ]);
     });
 
+    test('names fail_on_advisory where the project set it, above the '
+        'measures and counted among the conditions where it is true, and '
+        'with --verbose with the file it came from', () async {
+      final project = await temporaryProject({
+        'analysis_options.yaml': '''
+include: [package:assay_lints/core.yaml, options/team.yaml]
+assay:
+  gate:
+    fail_on_advisory: true
+''',
+        'options/team.yaml': '''
+assay:
+  gate:
+    fail_on_advisory: false
+    coverage: {min_overall: 70}
+''',
+      });
+
+      final summary = await _config(project);
+      final verbose = await _config(project, ['--verbose']);
+
+      expect(summary.exitCode, 0);
+      expect(_rightOf(summary.out, 'Gate conditions'), '2 conditions');
+      expect(rowsOfBox(summary.out, 'Gate conditions'), [
+        '  Key               Value',
+        '  ${'-' * 23}',
+        '  fail_on_advisory  true',
+        'coverage',
+        '  min_overall       70',
+      ]);
+      expect(_rightOf(verbose.out, 'Gate conditions'), '2 conditions');
+      expect(rowsOfBox(verbose.out, 'Gate conditions').take(5), [
+        '  Key               Value         Set in',
+        '  ${'-' * 53}',
+        '  fail_on_advisory  true          analysis_options.yaml',
+        'coverage',
+        '  min_on_new_lines  no threshold  default',
+      ]);
+    });
+
     test('prints no gate condition in the summary where the project wrote '
         'each key at its default', () async {
       final project = await temporaryProject({
@@ -669,6 +712,7 @@ assay:
 include: package:assay_lints/core.yaml
 assay:
   gate:
+    fail_on_advisory: false
     coverage: {small_change: 20}
 ''',
       });

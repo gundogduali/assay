@@ -173,6 +173,9 @@ Map<String, Object?> _settingsOf(
       (configured.check.key, configured.parameterValues),
   ]),
   for (final MapEntry(key: name, value: set)
+      in configuration.gateConditions.directValues.entries)
+    'assay.gate.$name': _asJsonHolds(set.value),
+  for (final MapEntry(key: name, value: set)
       in configuration.gateConditions.coverageValues.entries)
     'assay.gate.coverage.$name': _asJsonHolds(set.value),
   for (final MapEntry(key: name, value: set)

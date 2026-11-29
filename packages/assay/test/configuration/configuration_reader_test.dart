@@ -2922,7 +2922,7 @@ assay:
           'The `assay.gate` key has no key `coverge`. Did you mean '
               '`coverage`?',
           'The `assay.gate` key has no key `complexity`. Its keys are '
-              '`coverage` and `duplication`.',
+              '`fail_on_advisory`, `coverage` and `duplication`.',
           'The `assay.gate.coverage` key has no key `min_overal`. Did you mean '
               '`min_overall`?',
           'The `assay.gate.coverage` key has no key `enabled`. Its keys are '
@@ -2965,6 +2965,127 @@ assay:
       expect(errorsOf(''), isEmpty);
       expect(errorsOf('{coverage: }'), isEmpty);
       expect(errorsOf('{}'), isEmpty);
+    });
+
+    test('does not fail on advisory violations unless a file says so, from '
+        'no file', () {
+      final conditions = _read(
+        'include: package:assay_lints/core.yaml',
+        files: preset,
+      ).gateConditions;
+
+      expect(conditions.failOnAdvisory.value, isFalse);
+      expect(conditions.failOnAdvisory.isDefault, isTrue);
+    });
+
+    test('takes fail_on_advisory as true or false, with the file it came '
+        'from, the last file along the chain deciding, apart from the '
+        'conditions on coverage and on duplication', () {
+      Configuration read(String root, String team) => _read(
+        '''
+include: [package:assay_lints/core.yaml, config/team.yaml]
+$root''',
+        files: {...preset, 'config/team.yaml': team},
+      );
+      final team = Uri.parse('config/team.yaml');
+
+      final fromTeam = read('', '''
+assay:
+  gate: {fail_on_advisory: true, coverage: {min_overall: 70}}
+''');
+      final overridden = read(
+        '''
+assay:
+  gate:
+    fail_on_advisory: false
+''',
+        '''
+assay:
+  gate: {fail_on_advisory: true}
+''',
+      );
+
+      expect(fromTeam.errors, isEmpty);
+      expect(fromTeam.gateConditions.failOnAdvisory.value, isTrue);
+      expect(fromTeam.gateConditions.failOnAdvisory.file, team);
+      expect(fromTeam.gateConditions.minOverall.value, const Threshold(70));
+      expect(overridden.errors, isEmpty);
+      expect(overridden.gateConditions.failOnAdvisory.value, isFalse);
+      expect(overridden.gateConditions.failOnAdvisory.file, _root);
+    });
+
+    test('reports a fail_on_advisory that is not true or false as a value '
+        'of the wrong type, and keeps the value in effect before it', () {
+      final configuration = _read(
+        '''
+include: [package:assay_lints/core.yaml, config/team.yaml]
+assay:
+  gate:
+    fail_on_advisory: "yes"
+''',
+        files: {
+          ...preset,
+          'config/team.yaml': '''
+assay:
+  gate: {fail_on_advisory: true}
+''',
+        },
+      );
+      List<String> errorsOf(String value) => [
+        for (final error in _read('''
+include: package:assay_lints/core.yaml
+assay:
+  gate:
+    fail_on_advisory: $value
+''', files: preset).errors)
+          '${error.key} ${error.kind.name}',
+      ];
+
+      expect(
+        [
+          for (final error in configuration.errors)
+            '${error.file} ${error.key} ${error.kind.name}',
+        ],
+        ['analysis_options.yaml assay.gate.fail_on_advisory wrongType'],
+      );
+      expect(
+        configuration.errors.single.message,
+        'The value has the wrong type: expected true or false.',
+      );
+      expect(configuration.gateConditions.failOnAdvisory.value, isTrue);
+      expect(
+        configuration.gateConditions.failOnAdvisory.file,
+        Uri.parse('config/team.yaml'),
+      );
+      for (final value in ['1', '0', '~', '', '[true]', '{on: true}']) {
+        expect(errorsOf(value), [
+          'assay.gate.fail_on_advisory wrongType',
+        ], reason: value);
+      }
+    });
+
+    test('reports a misspelt fail_on_advisory with the key it is closest '
+        'to, and does not take it', () {
+      final configuration = _read('''
+include: package:assay_lints/core.yaml
+assay:
+  gate:
+    fail_on_advisories: true
+''', files: preset);
+
+      expect(
+        [
+          for (final error in configuration.errors)
+            '${error.key} ${error.kind.name}',
+        ],
+        ['assay.gate.fail_on_advisories unknownKey'],
+      );
+      expect(
+        configuration.errors.single.message,
+        'The `assay.gate` key has no key `fail_on_advisories`. Did you mean '
+        '`fail_on_advisory`?',
+      );
+      expect(configuration.gateConditions.failOnAdvisory.value, isFalse);
     });
 
     test('is a key the assay: key names among its keys', () {

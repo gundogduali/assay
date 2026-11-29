@@ -214,12 +214,14 @@ final class PrintedConfiguration {
 
   static const _notInRuleMap = 'not in the rule map';
 
-  /// The box of the gate conditions: how many there are, and under the
-  /// measure they are on, coverage and duplication, their keys. In the
-  /// summary a measure is there only where the project set a key of it
-  /// not at its default, and the box is `null` where it set none.
+  /// The box of the gate conditions: how many there are, the keys directly
+  /// under `assay.gate`, and under the measure they are on, coverage and
+  /// duplication, their keys. In the summary a key is there only where the
+  /// project set it not at its default, a measure only where it set a key
+  /// of it so, and the box is `null` where it set none.
   ConsoleBox? _gateConditionsBox() {
     final conditions = _configuration.gateConditions;
+    final direct = _settings.of(conditions.directValues, _directKeys);
     final measures = [
       for (final (measure, values, keys) in [
         ('coverage', conditions.coverageValues, _coverageKeys),
@@ -229,22 +231,22 @@ final class PrintedConfiguration {
             when verbose || settings.isNotEmpty)
           (measure, settings),
     ];
-    if (measures.isEmpty) return null;
-    final count = [
-      conditions.minOnNewLines.value != const Threshold.none(),
-      conditions.minOverall.value != const Threshold.none(),
-      conditions.maxDuplicationOnNewLines.value != const Ceiling.none(),
-      conditions.maxDuplicationOverall.value != const Ceiling.none(),
-    ].where((isWritten) => isWritten).length;
+    if (direct.isEmpty && measures.isEmpty) return null;
     return ConsoleBox('Gate conditions', [
       _settingsTable([
+        ..._settings.cellRows(direct),
         for (final (measure, settings) in measures) ...[
           TextRow([Span(measure, paint: _style.bold)], indent: -_keysIn),
           ..._settings.cellRows(settings),
         ],
       ]),
-    ], right: ConsoleStyle.count(count, 'condition'));
+    ], right: ConsoleStyle.count(conditions.written, 'condition'));
   }
+
+  /// The keys directly under `assay.gate`, by their names.
+  static const _directKeys = RuleParameterSchema(
+    GateConditionsConfiguration.directKeys,
+  );
 
   /// The keys of the gate conditions on coverage, by their names.
   static const _coverageKeys = RuleParameterSchema(
