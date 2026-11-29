@@ -33,21 +33,22 @@ const _underCore = {
 };
 
 /// What the recommended preset adds to [_underCore]: the violations of
-/// three advisory rules, an SDK lint that the preset raises to a warning
+/// two advisory rules, an SDK lint that the preset raises to a warning
 /// and an SDK lint at info.
 const _addedByRecommended = {
   'INFO avoid_late lib/sample.dart:2:18',
-  'INFO no_magic_number lib/sample.dart:4:19',
   'INFO avoid_global_mutable_state lib/settings.dart:1:5',
-  'INFO no_magic_number lib/settings.dart:1:15',
-  'INFO no_magic_number lib/settings.dart:3:65',
   'WARNING unawaited_futures lib/storage.dart:4:3',
   'INFO avoid_print lib/storage.dart:8:3',
 };
 
-/// What the strict preset adds to the two above: a function over the
+/// What the strict preset adds to the two above: the numbers without a
+/// name of an advisory rule that waits in strict, a function over the
 /// tighter limit, and two SDK lints that only this preset switches on.
 const _addedByStrict = {
+  'INFO no_magic_number lib/sample.dart:4:19',
+  'INFO no_magic_number lib/settings.dart:1:15',
+  'INFO no_magic_number lib/settings.dart:3:65',
   'INFO max_parameters lib/labels.dart:1:8',
   'INFO type_annotate_public_apis lib/settings.dart:1:5',
   'INFO prefer_single_quotes lib/storage.dart:11:18',
@@ -121,18 +122,18 @@ void main() {
     });
 
     test('report under recommended the advisory rules and the SDK lints of '
-        'the preset as well, one of them blocking: 3 blocking, 6 '
+        'the preset as well, one of them blocking: 3 blocking, 3 '
         'advisory', () {
       final expected = {..._underCore, ..._addedByRecommended};
 
       expect(analyzed[Preset.recommended], expected);
       expect(_count(expected, 'WARNING'), 3);
-      expect(_count(expected, 'INFO'), 6);
+      expect(_count(expected, 'INFO'), 3);
     });
 
-    test('report under strict a function over the tighter limit and the '
-        'SDK lints that only strict switches on as well: 3 blocking, 9 '
-        'advisory', () {
+    test('report under strict the numbers without a name, a function over '
+        'the tighter limit and the SDK lints that only strict switches on as '
+        'well: 3 blocking, 9 advisory', () {
       final expected = {
         ..._underCore,
         ..._addedByRecommended,
@@ -148,7 +149,7 @@ void main() {
         "and assay's own engine counts them by their tier", () {
       for (final (preset, blocking, advisory) in const [
         (Preset.core, 2, 0),
-        (Preset.recommended, 2, 5),
+        (Preset.recommended, 2, 2),
         (Preset.strict, 2, 6),
       ]) {
         final run = checked[preset];
@@ -174,23 +175,26 @@ void main() {
       }
     });
 
-    test('are silent for avoid_late and no_magic_number in the test '
-        'directory, where the file `test/sample.dart` holds what '
-        '`lib/sample.dart` is reported for', () {
+    test('are silent for avoid_late, and under strict for no_magic_number '
+        'as well, in the test directory, where the file `test/sample.dart` '
+        'holds what `lib/sample.dart` is reported for', () {
       final fixture = fixtureProject('ladder_project');
       expect(
         File(p.join(fixture, 'test', 'sample.dart')).readAsStringSync(),
         File(p.join(fixture, 'lib', 'sample.dart')).readAsStringSync(),
       );
 
-      for (final preset in [Preset.recommended, Preset.strict]) {
-        expect(
-          analyzed[preset],
-          containsAll([
+      for (final (preset, underLib) in const [
+        (Preset.recommended, ['INFO avoid_late lib/sample.dart:2:18']),
+        (
+          Preset.strict,
+          [
             'INFO avoid_late lib/sample.dart:2:18',
             'INFO no_magic_number lib/sample.dart:4:19',
-          ]),
-        );
+          ],
+        ),
+      ]) {
+        expect(analyzed[preset], containsAll(underLib), reason: preset.name);
         expect(
           [
             ...?analyzed[preset],

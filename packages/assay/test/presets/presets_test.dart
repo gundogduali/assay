@@ -63,9 +63,9 @@ const Map<Preset, int> _sdkLintCounts = {
 const _testDirectories = ['test/**', 'integration_test/**', 'test_driver/**'];
 
 /// The rules a preset leaves silent in the test directories: two of the
-/// limit rules, and three rules that have no other rule parameter set, one
-/// of which, nullable_to_string, waits in strict and has its test
-/// directories under recommended as well.
+/// limit rules, and three rules that have no other rule parameter set, two
+/// of which, no_magic_number and nullable_to_string, wait in strict and
+/// have their test directories under recommended as well.
 const _silentInTests = [
   'max_function_length',
   'max_file_length',
@@ -502,30 +502,28 @@ assay:
   rules:
     max_parameters: {max: 9}
     max_function_length: {max: 25}
-    no_magic_number:
-      exclude: [lib/tables/**]
+    avoid_late:
+      exclude: [lib/models/**]
 ''', files: files);
         final length = configuration.rule('max_function_length');
+        final fileLength = configuration.rule('max_file_length');
         final limit = configuration
             .rule('max_parameters')
             ?.parameterValues['max'];
         final exclude = configuration
-            .rule('no_magic_number')
+            .rule('avoid_late')
             ?.parameterValues['exclude'];
 
         expect(configuration.errors, isEmpty);
         expect(limit?.value, const Limit(9));
         expect(limit?.file, Uri.parse('analysis_options.yaml'));
-        expect(exclude?.value, ['lib/tables/**']);
+        expect(exclude?.value, ['lib/models/**']);
         expect(length?.parameterValues['max']?.value, const Limit(25));
         expect(length?.parameterValues['exclude']?.value, _testDirectories);
         expect(length?.parameterValues['exclude']?.file, preset.address);
+        expect(fileLength?.parameterValues['exclude']?.value, _testDirectories);
         expect(
-          configuration.rule('avoid_late')?.parameterValues['exclude']?.value,
-          _testDirectories,
-        );
-        expect(
-          configuration.rule('max_file_length')?.parameterValues['max']?.value,
+          fileLength?.parameterValues['max']?.value,
           Limit(limits['max_file_length'] ?? -1),
         );
       });
@@ -696,9 +694,9 @@ assay:
     );
 
     test('has the rules on whose lowest preset it is or comes after: 11 '
-        'under core, 109 under recommended and all 147 under strict', () {
+        'under core, 108 under recommended and all 147 under strict', () {
       expect(adopting(Preset.core).rulesOn, hasLength(11));
-      expect(adopting(Preset.recommended).rulesOn, hasLength(109));
+      expect(adopting(Preset.recommended).rulesOn, hasLength(108));
       expect(adopting(Preset.strict).rulesOn, hasLength(147));
       for (final preset in Preset.values) {
         expect(adopting(preset).errors, isEmpty, reason: preset.name);
@@ -709,27 +707,27 @@ assay:
         'a configuration error that names recommended, in the map form and '
         'in the short form, and one word later it is no error', () {
       for (final entry in const ['{enabled: true}', 'true']) {
-        final own = 'assay:\n  rules:\n    no_magic_number: $entry\n';
+        final own = 'assay:\n  rules:\n    avoid_late: $entry\n';
         final underCore = adopting(Preset.core, own);
 
         expect(underCore.errors.map((error) => (error.kind, error.key)), [
           (
             ConfigurationErrorKind.ruleNotInPreset,
-            'assay.rules.no_magic_number.enabled',
+            'assay.rules.avoid_late.enabled',
           ),
         ], reason: entry);
         expect(
           underCore.errors.single.message,
           'The adopted preset `core` does not contain the rule '
-          '`no_magic_number`, so `enabled: true` cannot switch it on. The '
+          '`avoid_late`, so `enabled: true` cannot switch it on. The '
           'preset `recommended` contains it.',
         );
-        expect(underCore.rule('no_magic_number')?.isOn, isFalse);
+        expect(underCore.rule('avoid_late')?.isOn, isFalse);
         expect(underCore.rulesOn, hasLength(11));
 
         final underRecommended = adopting(Preset.recommended, own);
         expect(underRecommended.errors, isEmpty, reason: entry);
-        expect(underRecommended.rule('no_magic_number')?.isOn, isTrue);
+        expect(underRecommended.rule('avoid_late')?.isOn, isTrue);
       }
     });
 
@@ -748,6 +746,27 @@ assay:
       );
       expect(underCore.rule('identical_operands')?.isOn, isFalse);
       expect(adopting(Preset.recommended, own).errors, isEmpty);
+    });
+
+    test('cannot switch on under recommended an advisory rule whose lowest '
+        'preset is strict: `enabled: true` is a configuration error that '
+        'names strict, and one word later it is no error', () {
+      const own = 'assay:\n  rules:\n    no_magic_number: true\n';
+      final underRecommended = adopting(Preset.recommended, own);
+
+      expect(underRecommended.errors.map((error) => error.kind), [
+        ConfigurationErrorKind.ruleNotInPreset,
+      ]);
+      expect(
+        underRecommended.errors.single.message,
+        endsWith('The preset `strict` contains it.'),
+      );
+      expect(underRecommended.rule('no_magic_number')?.isOn, isFalse);
+      expect(underRecommended.rulesOn, hasLength(108));
+
+      final underStrict = adopting(Preset.strict, own);
+      expect(underStrict.errors, isEmpty);
+      expect(underStrict.rule('no_magic_number')?.isOn, isTrue);
     });
 
     test('takes a limit under core as written and judges nothing with it: '

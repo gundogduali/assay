@@ -41,7 +41,6 @@ plugins:
       avoid_late: true
       no_commented_out_code: true
       avoid_unused_parameters: true
-      no_magic_number: true
       avoid_global_mutable_state: true
       max_function_length: true
       max_cyclomatic_complexity: true
@@ -277,27 +276,27 @@ assay:
         - test_driver/**
     max_widget_nesting: {max: 10}
 
-    # These two rules are silent in the test directories of a package as
-    # well: there a number is most often the value a test expects, and a
-    # `late` variable is what a set-up function fills before each test. A
-    # project that gives one of the four rules an `exclude` of its own
-    # replaces this list for it.
+    # This rule is silent in the test directories of a package as well:
+    # there a `late` variable is what a set-up function fills before each
+    # test. A project that gives one of the three rules an `exclude` of its
+    # own replaces this list for it.
     avoid_late:
       exclude:
         - test/**
         - integration_test/**
         - test_driver/**
+
+    # These two rules wait in strict and are not switched on here. Their
+    # test directories are given here as well, so that a move between this
+    # preset and strict changes nothing of either rule but whether it is on:
+    # in a test directory a number is most often the value a test expects,
+    # and a value that may be null is made text to say what a test saw, and
+    # "null" is the right text for it.
     no_magic_number:
       exclude:
         - test/**
         - integration_test/**
         - test_driver/**
-
-    # This rule waits in strict and is not switched on here. Its test
-    # directories are given here as well, so that a move between this preset
-    # and strict changes nothing of the rule but whether it is on: in a test
-    # directory a value that may be null is made text to say what a test
-    # saw, and "null" is the right text for it.
     nullable_to_string:
       exclude:
         - test/**

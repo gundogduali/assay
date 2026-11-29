@@ -3,8 +3,8 @@
 /// the workspace root.
 ///
 /// The workspace has one options file, at its root, which adopts the
-/// recommended preset. The preset leaves `no_magic_number` silent in the
-/// test directories of a package, by path globs such as `test/**`. Every
+/// strict preset. The preset leaves `no_magic_number` silent in the test
+/// directories of a package, by path globs such as `test/**`. Every
 /// member package has a test directory of its own, and the same number
 /// stands in a file under `lib` and in a file under `test` of each.
 ///
@@ -19,7 +19,7 @@ import '../support/hosts.dart';
 
 void main() {
   group('on a fixture pub workspace whose one options file, at the '
-      'workspace root, adopts the recommended preset,', () {
+      'workspace root, adopts the strict preset,', () {
     late CheckRun checked;
     late AnalysisRun analyzed;
 

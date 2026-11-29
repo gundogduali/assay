@@ -781,8 +781,8 @@ analyzer:
     });
 
     test('prints under the recommended preset every rule as on but the '
-        'thirty-eight that wait in strict, each limit rule with the limit of the preset, '
-        'and the four rules that are silent in the test directories with '
+        'thirty-nine that wait in strict, each limit rule with the limit of the preset, '
+        'and the three rules that are silent in the test directories with '
         'those directories', () async {
       final project = await temporaryProject({
         'analysis_options.yaml':
@@ -798,7 +798,7 @@ analyzer:
       );
       expect(
         _rightOf(run.out, 'Rules'),
-        '109 on * 0 off * 38 not in the rule map',
+        '108 on * 0 off * 39 not in the rule map',
       );
       expect(
         _rowsOf(run.out),
@@ -807,8 +807,6 @@ analyzer:
           '     exclude: ["test/**","integration_test/**","test_driver/**"]\n'
           '+  no_commented_out_code                        advisory\n'
           '+  avoid_unused_parameters                      advisory\n'
-          '+  no_magic_number                              advisory\n'
-          '     exclude: ["test/**","integration_test/**","test_driver/**"]\n'
           '+  avoid_global_mutable_state                   advisory\n'
           '+  max_function_length                          advisory\n'
           '     exclude: ["test/**","integration_test/**","test_driver/**"]\n'
@@ -895,7 +893,8 @@ analyzer:
           '+  link_parameter_opened_unchecked              advisory\n'
           '+  secret_in_plain_preferences                  advisory\n'
           '\n'
-          'Not in the rule map  38 rules\n'
+          'Not in the rule map  39 rules\n'
+          '-  no_magic_number                              advisory\n'
           '-  max_cognitive_complexity                     advisory\n'
           '-  ambiguous_if_null_grouping                   advisory\n'
           '-  catch_all_case_on_closed_type                advisory\n'

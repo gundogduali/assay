@@ -53,7 +53,7 @@ void main() {
         coverage,
         contains(
           '<title>2026-11-15 4c3b2a1: The preset changed: recommended → '
-          'strict.\n2026-11-15 4c3b2a1: The rules on changed: 109 → 147.'
+          'strict.\n2026-11-15 4c3b2a1: The rules on changed: 108 → 147.'
           '</title>',
         ),
       );

@@ -1,6 +1,7 @@
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:assay/src/configuration/configuration.dart' show Preset;
 import 'package:assay/src/rule_core/resolved_unit.dart';
 import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
@@ -44,6 +45,9 @@ final class NoMagicNumber extends Rule {
 
   @override
   RuleScope get scope => RuleScope.dart;
+
+  @override
+  Preset get lowestPreset => Preset.strict;
 
   @override
   String get message =>

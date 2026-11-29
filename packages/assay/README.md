@@ -41,7 +41,7 @@ include: package:assay_lints/recommended.yaml
 assay:
   rules:
     max_function_length: {max: 80}
-    no_magic_number: false
+    avoid_late: false
 ```
 
 See [Configuring rules](https://assay-docs.vercel.app/configuration/rules/) and [Excluding code](https://assay-docs.vercel.app/configuration/excluding-code/).
@@ -55,9 +55,9 @@ See [Configuring rules](https://assay-docs.vercel.app/configuration/rules/) and 
 A suppression names a rule as `assay/<rule>`, with its reason in a plain `//` comment on the line above:
 
 ```dart
-// The wire format fixes this value.
-// ignore: assay/no_magic_number
-const timeoutSeconds = 37;
+// Tests replace the clock; nothing else assigns it.
+// ignore: assay/avoid_global_mutable_state
+DateTime Function() clock = DateTime.now;
 ```
 
 A suppression without its reason is a violation of the blocking rule `suppression_requires_justification`, which no suppression silences. See [Suppressions](https://assay-docs.vercel.app/suppressions/).

@@ -60,10 +60,9 @@ const unawaitedSave =
     '  save();\n'
     '}\n';
 
-/// A Dart file with a number that has no name, at 1:65: a violation of the
-/// advisory rule `no_magic_number`.
-const magicNumber =
-    'Duration timeoutFor(int attempt) => Duration(seconds: attempt * 30);\n';
+/// A Dart file with a top-level variable that any code can assign, at 1:5:
+/// a violation of the advisory rule `avoid_global_mutable_state`.
+const mutableGlobal = 'var retries = 0;\n';
 
 /// What a suppression of the violation in [assertion] is, on the line above
 /// it.

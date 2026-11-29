@@ -16,7 +16,7 @@ const Map<String, Object?> _recommended = {
   'configuration': {
     'preset': 'recommended',
     'rules': '1111222233334444',
-    'rulesOn': 109,
+    'rulesOn': 108,
   },
 };
 

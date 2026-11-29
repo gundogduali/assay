@@ -426,26 +426,26 @@ assay:
         - test_driver/**
     max_widget_nesting: {max: 7}
 
-    # These two rules are silent in the test directories of a package as
-    # well: there a number is most often the value a test expects, and a
-    # `late` variable is what a set-up function fills before each test. A
-    # project that gives one of the four rules an `exclude` of its own
-    # replaces this list for it.
+    # This rule is silent in the test directories of a package as well:
+    # there a `late` variable is what a set-up function fills before each
+    # test. A project that gives one of the three rules an `exclude` of its
+    # own replaces this list for it.
     avoid_late:
       exclude:
         - test/**
         - integration_test/**
         - test_driver/**
+
+    # These two rules wait in strict, and are silent in the test directories
+    # too: there a number is most often the value a test expects, and a
+    # value that may be null is made text to say what a test saw, and "null"
+    # is the right text for it. A project that gives one of them an
+    # `exclude` of its own replaces this list for it as well.
     no_magic_number:
       exclude:
         - test/**
         - integration_test/**
         - test_driver/**
-
-    # This rule waits in strict, and is silent in the test directories too:
-    # there a value that may be null is made text to say what a test saw,
-    # and "null" is the right text for it. A project that gives it an
-    # `exclude` of its own replaces this list for it as well.
     nullable_to_string:
       exclude:
         - test/**

@@ -61,7 +61,7 @@ const _ofCoreRules = [
 
 /// The violations of every rule, one of each, in the order of the files and
 /// of the places in each, which the strict preset reports, and the
-/// recommended preset but for the thirty-eight rules that wait in strict. The
+/// recommended preset but for the thirty-nine rules that wait in strict. The
 /// limits of the fixture's own options file and the limits of both presets
 /// put the same functions over them.
 const _ofEveryRule = [
@@ -310,7 +310,7 @@ List<String> _ofProjectFilesIn(Object? sarif) {
 /// to, and one for each whole-project result, of the cross-file checks and
 /// of the project-file checks. The recommended preset reports no other SDK
 /// lint in the fixture.
-const _entriesOfTheFixture = 120;
+const _entriesOfTheFixture = 119;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -456,7 +456,7 @@ void main() {
     test('under each of the three presets, both hosts report the same '
         'violations of the rules of assay, by rule, file, line and '
         'column: under core one of each rule of core, under recommended one '
-        'of each rule but the thirty-eight that wait in strict, and under strict '
+        'of each rule but the thirty-nine that wait in strict, and under strict '
         'one of each rule; neither host warns of the options file or the '
         'pubspec, and both fail', () async {
       final project = await runs.setUpProject();
@@ -559,7 +559,7 @@ void main() {
             '\n| Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok ',
           ),
-          contains(' 109 on * 0 off * 38 not in the rule map -+\n'),
+          contains(' 108 on * 0 off * 39 not in the rule map -+\n'),
         ),
       );
       expect(

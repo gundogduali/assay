@@ -54,7 +54,7 @@ include: package:assay_lints/recommended.yaml
 assay:
   rules:
     max_function_length: {max: 80}
-    no_magic_number: false
+    avoid_late: false
 ```
 
 The project never writes a `plugins:` entry for assay, since the preset carries it. See [Configuration](https://assay-docs.vercel.app/configuration/).

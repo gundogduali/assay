@@ -78,7 +78,7 @@ void main() {
           metricsRecord('1a1a1a1', 1, {
             'configuration': {
               'preset': 'recommended',
-              'rulesOn': 109,
+              'rulesOn': 108,
               'rules': '1d2c3b4a59687766',
             },
             'metrics': {
@@ -91,7 +91,7 @@ void main() {
         ]),
         [
           '2b2b2b2 The preset changed: recommended -> strict.',
-          '2b2b2b2 The rules on changed: 109 -> 147.',
+          '2b2b2b2 The rules on changed: 108 -> 147.',
           '2b2b2b2 The limit of cognitive complexity changed: none -> 15.',
         ],
       );

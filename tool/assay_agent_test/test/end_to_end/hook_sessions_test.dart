@@ -271,7 +271,7 @@ void _advisory(PluginRuns runs) {
     final session = project.session('advisory');
 
     await session.start();
-    await session.write('lib/timeouts.dart', magicNumber);
+    await session.write('lib/retries.dart', mutableGlobal);
     final handedOver = await session.turnEnd();
     final sameState = await session.turnEnd();
 
@@ -286,8 +286,8 @@ void _advisory(PluginRuns runs) {
             RegExp(
               r'\n\nAdvisory violations in changed files \(1 new\) - '
               r'they do not fail the gate\n'
-              r'lib/timeouts\.dart\n'
-              r'  1:65 no_magic_number: .+\n'
+              r'lib/retries\.dart\n'
+              r'  1:5 avoid_global_mutable_state: .+\n'
               r'    fix: .+\n',
             ),
           ),

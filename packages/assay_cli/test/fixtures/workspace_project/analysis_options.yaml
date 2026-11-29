@@ -1,4 +1,4 @@
-# This fixture adopts the recommended preset through its development
-# variant, which loads assay's plugin by path. It is the only options file
-# of the workspace: the member packages have none.
-include: ../../../../../development_variants/recommended.yaml
+# This fixture adopts the strict preset through its development variant,
+# which loads assay's plugin by path. It is the only options file of the
+# workspace: the member packages have none.
+include: ../../../../../development_variants/strict.yaml

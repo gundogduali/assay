@@ -172,12 +172,7 @@ void main() {
             RuleScope.dart,
             Preset.recommended,
           ),
-          (
-            'no_magic_number',
-            Tier.advisory,
-            RuleScope.dart,
-            Preset.recommended,
-          ),
+          ('no_magic_number', Tier.advisory, RuleScope.dart, Preset.strict),
           (
             'avoid_global_mutable_state',
             Tier.advisory,

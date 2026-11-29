@@ -13,4 +13,7 @@ String label(
   String third,
   String fourth,
   String fifth,
-) => joined([first, second, third, fourth, fifth], separator: ' ');
+) => joined([first, second, third, fourth, fifth], separator: partSeparator);
+
+/// The text that [label] puts between the parts.
+String partSeparator = ' ';

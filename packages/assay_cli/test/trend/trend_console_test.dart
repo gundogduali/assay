@@ -17,7 +17,7 @@ const Map<String, Object?> _recommended = {
   'configuration': {
     'preset': 'recommended',
     'rules': '1111222233334444',
-    'rulesOn': 109,
+    'rulesOn': 108,
   },
 };
 
@@ -104,7 +104,7 @@ void main() {
 | When        Commit   Event                                                                       |
 | ------------------------------------------------------------------------------------------------ |
 | 2026-11-15  4c3b2a1  The preset changed: recommended -> strict.                                  |
-| 2026-11-15  4c3b2a1  The rules on changed: 109 -> 147.                                           |
+| 2026-11-15  4c3b2a1  The rules on changed: 108 -> 147.                                           |
 | 2026-11-15  4c3b2a1  The baseline grew by 12 entries: 40 -> 52.                                  |
 | 2026-11-26  9f8e7d6  The baseline grew by 3 entries: 52 -> 55.                                   |
 | 2026-11-26  9f8e7d6  The gate failed (blocking_violation); it passed at 4c3b2a1.                 |

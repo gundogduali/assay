@@ -33,19 +33,21 @@ const _fixture = 'matrix_package';
 /// What the standard analysis command reports in the package under each
 /// preset, as `<SEVERITY> <code> <file>:<line>:<column>`: a blocking rule
 /// for any Dart code under core, an advisory one under recommended, and
-/// under strict a function over its tighter limit and an SDK lint that only
-/// strict switches on. Nothing of the rules and lints for Flutter code.
+/// under strict an advisory rule that waits there, a function over its
+/// tighter limit and an SDK lint that only strict switches on. Nothing of
+/// the rules and lints for Flutter code.
 const _analyzed = {
   'core': {'WARNING avoid_non_null_assertion lib/src/labels.dart:4:35'},
   'recommended': {
     'WARNING avoid_non_null_assertion lib/src/labels.dart:4:35',
-    'INFO no_magic_number lib/src/labels.dart:7:65',
+    'INFO avoid_global_mutable_state lib/src/labels.dart:19:8',
   },
   'strict': {
     'INFO always_use_package_imports lib/src/labels.dart:1:8',
     'WARNING avoid_non_null_assertion lib/src/labels.dart:4:35',
     'INFO no_magic_number lib/src/labels.dart:7:65',
     'INFO max_parameters lib/src/labels.dart:10:8',
+    'INFO avoid_global_mutable_state lib/src/labels.dart:19:8',
   },
 };
 
@@ -174,7 +176,7 @@ void main() {
       );
       expect(violationsOf(judged), [
         'avoid_non_null_assertion lib/src/labels.dart:4:35',
-        'no_magic_number lib/src/labels.dart:7:65',
+        'avoid_global_mutable_state lib/src/labels.dart:19:8',
         ..._ofTheCrossFileChecks,
       ]);
     });
