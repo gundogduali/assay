@@ -127,21 +127,14 @@ int first = 1, second = 2;
       ]);
     });
 
-    test('a private variable and a static late variable', () async {
+    test('a static late variable', () async {
       final violations = await violationsOf(rule, '''
-int _counter = 0;
-
 class Registry {
-  static late Registry _instance;
+  static late Registry instance;
 }
-
-int next() => _counter++ + Registry._instance.hashCode;
 ''');
 
-      expect(violations, [
-        reportedAt(1, 5, '_counter'),
-        reportedAt(4, 24, '_instance'),
-      ]);
+      expect(violations, [reportedAt(2, 24, 'instance')]);
     });
 
     test('an external variable that is neither final nor const', () async {
@@ -169,6 +162,57 @@ class Registry {
   static final Registry instance = Registry();
 
   static late final int seed;
+}
+''');
+
+      expect(violations, isEmpty);
+    });
+
+    test('a private top-level variable or static field, and a static field '
+        'of a private class, mixin, enum, extension or extension type, or of '
+        'an unnamed extension', () async {
+      final violations = await violationsOf(rule, '''
+int _counter = 0;
+
+abstract final class AppErrorBinding {
+  static bool _installed = false;
+
+  static late AppErrorBinding _instance;
+
+  static void install() {
+    if (_installed) return;
+    _installed = true;
+    _counter++;
+  }
+
+  static AppErrorBinding get instance => _instance;
+}
+
+class _Cache {
+  static int hits = 0;
+}
+
+mixin _Counting {
+  static int calls = 0;
+}
+
+enum _Mode {
+  light,
+  dark;
+
+  static _Mode current = light;
+}
+
+extension _Parsing on String {
+  static int parsed = 0;
+}
+
+extension on int {
+  static int seen = 0;
+}
+
+extension type _Id(int value) {
+  static int next = 0;
 }
 ''');
 

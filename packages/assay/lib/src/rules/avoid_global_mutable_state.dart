@@ -7,12 +7,16 @@ import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 
-/// Reports each top-level or static variable that is neither `final` nor
-/// `const`.
+/// Reports each public top-level or static variable that is neither `final`
+/// nor `const`.
 ///
 /// A static variable is a static field of a class, a mixin, an enum, an
 /// extension or an extension type. One declaration can declare several
 /// variables: each of them is a violation of its own.
+///
+/// A variable that only its own library can name is not reported: one whose
+/// name is private, and a static field of a declaration whose name is
+/// private or that has no name, an unnamed extension.
 ///
 /// The rule looks at the declaration only: at whether the variable can be
 /// assigned again, not at whether the object it holds can change. An
@@ -51,8 +55,8 @@ final class AvoidGlobalMutableState extends Rule {
   }
 }
 
-/// Collects the name of every top-level or static variable that is neither
-/// `final` nor `const`, in source order.
+/// Collects the name of every public top-level or static variable that is
+/// neither `final` nor `const`, in source order.
 final class _GlobalVariableCollector extends RecursiveAstVisitor<void> {
   _GlobalVariableCollector(this._names);
 
@@ -66,14 +70,27 @@ final class _GlobalVariableCollector extends RecursiveAstVisitor<void> {
 
   @override
   void visitFieldDeclaration(FieldDeclaration node) {
-    if (node.isStatic) _judge(node.fields);
+    if (node.isStatic && !_isOfPrivateDeclaration(node)) _judge(node.fields);
     super.visitFieldDeclaration(node);
   }
 
   void _judge(VariableDeclarationList variables) {
     if (variables.isFinal || variables.isConst) return;
     for (final variable in variables.variables) {
-      _names.add(variable.name);
+      if (!_isPrivate(variable.name.lexeme)) _names.add(variable.name);
     }
   }
+
+  /// Whether [field] is a member of a declaration that only its own library
+  /// can name: one with a private name, or an extension with no name.
+  static bool _isOfPrivateDeclaration(FieldDeclaration field) {
+    final name = field
+        .thisOrAncestorOfType<CompilationUnitMember>()
+        ?.declaredFragment
+        ?.element
+        .name;
+    return name == null || _isPrivate(name);
+  }
+
+  static bool _isPrivate(String name) => name.startsWith('_');
 }
