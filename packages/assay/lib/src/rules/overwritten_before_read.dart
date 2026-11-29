@@ -24,8 +24,10 @@ import 'package:assay/src/rules/overwritten_before_read_fix.dart';
 /// unseen between the two, and only where that is certain:
 ///
 /// - it is a local variable, not `late`, and no function literal or local
-///   function anywhere in the function mentions it, since a call of one
-///   could read it;
+///   function anywhere in the function that declares it mentions it, since
+///   a call of one could read it. So a write inside a closure to a variable
+///   it captures is not judged: other code that shares the variable can run
+///   between the two writes;
 /// - the statements between the two writes do not mention it and hold no
 ///   `break`, `continue`, `return`, `throw` or `rethrow`, which could carry
 ///   the first value to code that reads it;
@@ -127,8 +129,12 @@ final class _LostWrites extends RecursiveAstVisitor<void> {
 
   /// Whether a closure or a clause of a `try` around [write] may read the
   /// variable it writes.
+  ///
+  /// The closures are looked for in the whole function that declares the
+  /// variable. Where [write] stands in a closure of that function, that
+  /// closure mentions the variable, so the write is never judged.
   static bool _mayBeReadUnseen(_Write write) {
-    final function = enclosingBodyOf(write.write);
+    final function = declaringBodyOf(write.write, write.variable);
     if (function == null || isCapturedIn(function, write.variable)) {
       return true;
     }

@@ -59,6 +59,48 @@ int size(List<int> items) {
 ''', []);
     });
 
+    test('nothing for writes inside a closure to a variable that another '
+        'closure of the function around it reads', () async {
+      await expectViolations('''
+Future<int> fetch() async => 0;
+
+void watch(void Function(void Function(int)) listen, void Function(int) add) {
+  var isPolling = false;
+  late final Future<void> Function() poll;
+  poll = () async {
+    if (isPolling) return;
+    isPolling = true;
+    final result = await fetch();
+    isPolling = false;
+    add(result);
+  };
+  listen((status) {
+    if (isPolling) return;
+    poll();
+  });
+}
+''', []);
+    });
+
+    test('a variable that a closure declares, beside closures of the function '
+        'around it', () async {
+      await expectViolations(
+        '''
+void Function() later(List<int> items) {
+  var shown = 0;
+  final show = () => print(shown);
+  return () {
+    var count = 0;
+    count = items.length;
+    show();
+    print(count);
+  };
+}
+''',
+        ['count = 0'],
+      );
+    });
+
     test('the fix applies at the violation', () async {
       expect(
         await fixed('''

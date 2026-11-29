@@ -52,6 +52,25 @@ bool isCapturedIn(AstNode node, Element variable) {
 FunctionBody? enclosingBodyOf(AstNode node) =>
     node.thisOrAncestorOfType<FunctionBody>();
 
+/// The body of the function around [node] that declares [variable], a
+/// local variable or a parameter, or `null` where none of them does.
+FunctionBody? declaringBodyOf(AstNode node, Element variable) {
+  final offset = variable.firstFragment.nameOffset;
+  if (offset == null) return null;
+  for (AstNode? around = node; around != null; around = around.parent) {
+    final body = switch (around) {
+      FunctionExpression(:final body) ||
+      MethodDeclaration(:final body) ||
+      ConstructorDeclaration(:final body) => body,
+      _ => null,
+    };
+    if (body != null && around.offset <= offset && offset < around.end) {
+      return body;
+    }
+  }
+  return null;
+}
+
 /// Whether [node] holds a jump that may leave it other than at its end: a
 /// `break`, a `continue`, a `return`, a `throw` or a `rethrow`, outside of
 /// the closures in it.

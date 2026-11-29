@@ -6,7 +6,6 @@ library;
 
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
-import 'package:analyzer/dart/element/element.dart';
 import 'package:assay/src/rules/local_flow.dart';
 import 'package:assay/src/rules/repeatable.dart';
 import 'package:assay/src/rules/same_code.dart';
@@ -85,28 +84,9 @@ bool _isSettledIn(IfStatement outer) {
   final read = localsMentionedIn(outer.expression);
   if (localsWrittenIn(outer.thenStatement).any(read.contains)) return false;
   return read.every((variable) {
-    final declaring = _declaringFunctionOf(outer, variable);
+    final declaring = declaringBodyOf(outer, variable);
     return declaring != null && !isCapturedIn(declaring, variable);
   });
-}
-
-/// The body of the function around [node] that declares [variable], or
-/// `null` where none of them does.
-FunctionBody? _declaringFunctionOf(AstNode node, Element variable) {
-  final offset = variable.firstFragment.nameOffset;
-  if (offset == null) return null;
-  for (AstNode? around = node; around != null; around = around.parent) {
-    final body = switch (around) {
-      FunctionExpression(:final body) ||
-      MethodDeclaration(:final body) ||
-      ConstructorDeclaration(:final body) => body,
-      _ => null,
-    };
-    if (body != null && around.offset <= offset && offset < around.end) {
-      return body;
-    }
-  }
-  return null;
 }
 
 /// Finds the `if` statements whose condition is a given one, outside of

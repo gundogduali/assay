@@ -81,6 +81,28 @@ int total(List<int> prices, int kind) {
         ['sum = prices.length', 'sum = sum + 1', 'extra = 1'],
       );
     });
+
+    test('a variable that a closure declares and writes twice, which no '
+        'closure in it mentions, beside closures of the function around '
+        'it', () async {
+      await expectReported(
+        '''
+void Function() later(List<int> items) {
+  var shown = 0;
+  final show = () => print(shown);
+  return () {
+    var count = 0;
+    count = items.length;
+    final again = () => print(items);
+    again();
+    show();
+    print(count);
+  };
+}
+''',
+        ['count = 0'],
+      );
+    });
   });
 
   group('overwritten_before_read does not report', () {
@@ -126,6 +148,64 @@ class Box {
     print(lazy);
     print(seen + read);
   }
+}
+''', []);
+    });
+
+    test('writes inside a closure to a variable of the function around it, '
+        'which another closure reads while the first is suspended', () async {
+      await expectReported('''
+import 'dart:async';
+
+Future<int> fetch() async => 0;
+
+Stream<int> watch(Stream<String> changes) {
+  late final StreamController<int> controller;
+  StreamSubscription<String>? subscription;
+  var isPolling = false;
+  late final Future<void> Function() poll;
+  poll = () async {
+    if (isPolling) return;
+    isPolling = true;
+    final result = await fetch();
+    isPolling = false;
+    controller.add(result);
+  };
+  controller = StreamController<int>(
+    onListen: () {
+      subscription = changes.listen((status) {
+        if (isPolling) return;
+        unawaited(poll());
+      });
+    },
+    onCancel: () => subscription?.cancel(),
+  );
+  return controller.stream;
+}
+''', []);
+    });
+
+    test('writes inside a local function or a nested closure to a variable '
+        'that a function around it declares', () async {
+      await expectReported('''
+int count(List<int> items) {
+  var total = 0;
+  void reset() {
+    total = items.length;
+    total = 0;
+  }
+
+  final outer = () {
+    var step = 0;
+    final inner = () {
+      step = 1;
+      step = 2;
+    };
+    inner();
+    return step;
+  };
+  reset();
+  return total + outer();
 }
 ''', []);
     });
