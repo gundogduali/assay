@@ -1,0 +1,165 @@
+name: Bug report
+description: Something assay does wrong, including a rule that reports correct code (a false positive) or misses a defect (a false negative).
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a problem.
+
+        **A wrong report of a rule is a bug, and belongs here:** a rule that reports code that is correct (a false positive), or that stays silent on code it should report (a false negative). Before you report one, read the rule's page at `https://assay-docs.vercel.app/rules/<rule>/` (for example [avoid_late](https://assay-docs.vercel.app/rules/avoid_late/)): it says what the rule reports and what it leaves out on purpose. The list of every rule is under [Rules and checks](https://assay-docs.vercel.app/rules-and-checks/).
+
+        The more exactly the problem can be reproduced, the sooner it is fixed: the smallest code that still shows it, the options file it ran under, and the output assay printed. A security vulnerability does not belong in a public issue: follow the [security policy](https://github.com/gundogduali/assay/security/policy) instead.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What assay did. For a rule, what it reported and where, or that it reported nothing.
+      placeholder: "`assay check lib/profile.dart` reports avoid_late on `_controller`, which initState assigns before anything reads it."
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What assay should have done instead. For a rule, why its report is wrong, or why the code holds a defect the rule should report, in the light of what the rule's page documents.
+    validations:
+      required: true
+
+  - type: input
+    id: rule
+    attributes:
+      label: Rule
+      description: The name of the rule, as the report shows it, if the problem is a rule that reports wrongly or does not report. Its page is `https://assay-docs.vercel.app/rules/<rule>/`.
+      placeholder: avoid_late
+
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Tier the report showed
+      description: For a rule, the tier the report showed beside it.
+      options:
+        - blocking
+        - advisory
+        - Not reported (a false negative)
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: The smallest Dart code that still shows the problem, whole enough to compile. Remove everything the problem does not need. For a problem that needs more than one file, give each file with its path.
+      render: dart
+    validations:
+      required: true
+
+  - type: textarea
+    id: analysis-options
+    attributes:
+      label: analysis_options.yaml
+      description: The options file of the project, or at least its `include:` line and its `assay:` key.
+      render: yaml
+      placeholder: |
+        include: package:assay_lints/recommended.yaml
+    validations:
+      required: true
+
+  - type: dropdown
+    id: preset
+    attributes:
+      label: Preset
+      description: The preset the options file includes.
+      options:
+        - core
+        - recommended
+        - strict
+        - The development variant of a preset, from a checkout of this repository
+        - No preset
+    validations:
+      required: true
+
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it shows
+      description: Every place where you see the problem.
+      multiple: true
+      options:
+        - The editor
+        - dart analyze or flutter analyze
+        - assay check
+        - assay gate
+        - Another command of assay (fix, metrics, baseline, config, init, trend, mark, cross-file, assets, project-files)
+        - CI
+        - The agent plugin, in Claude Code or Codex
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: |
+        What assay printed, whole. For a rule's report, run `assay check <file>` on the file of the reproduction and paste its console output. From the editor, the text of the diagnostic; from CI, the lines of the log; from the agent plugin, the message the agent was given.
+      render: text
+
+  - type: input
+    id: assay-version
+    attributes:
+      label: assay version
+      description: The output of `assay version`.
+      placeholder: assay 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: assay-lints-version
+    attributes:
+      label: assay_lints version
+      description: The version of `assay_lints` in the project's `pubspec.lock`, if it differs from the version of the program.
+      placeholder: 0.1.0
+
+  - type: input
+    id: agent-plugin
+    attributes:
+      label: Agent and agent plugin
+      description: If the agent plugin is involved, the agent with its version (`claude --version` or `codex --version`) and the version of the plugin.
+      placeholder: Claude Code <version>, assay-agent <version>
+
+  - type: textarea
+    id: sdk-versions
+    attributes:
+      label: Dart and Flutter versions
+      description: The output of `dart --version`, and of `flutter --version` in a Flutter project.
+      render: text
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Linux
+        - Windows
+        - Another system (say which below)
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: Anything else that helps, such as how often it happens, or since which version.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the existing issues, and this problem is not reported yet.
+          required: true
+        - label: This is not a security vulnerability; that goes to the security policy.
+          required: true

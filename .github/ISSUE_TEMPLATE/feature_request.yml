@@ -1,0 +1,63 @@
+name: Feature request
+description: Something assay could do better or do as well, in its commands, reports, configuration, CI integration or agent plugin.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the suggestion.
+
+        For a new rule, use the rule proposal form instead. For a rule that reports wrongly, or a command that does not do what its documentation says, use the bug report form.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Commands (check, gate, fix, init, config, baseline, metrics, trend, mark, cross-file, assets, project-files)
+        - Reports and output formats (console, JSON, SARIF, GitLab, GitHub, Markdown, HTML)
+        - Configuration and presets
+        - CI integration
+        - The agent plugin, for Claude Code or Codex
+        - The editor and dart analyze (the analyzer plugin)
+        - Metrics, and the cross-file, asset and project-file checks
+        - Documentation
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and what about assay today stands in the way. A real case from your project helps most.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: What you would like
+      description: How assay could solve it, as you would use it, with the command line, the option, the configuration or the output you would see.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Other ways to solve it that you considered, and what you do today in their place.
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: The setup it is for (CI system, agent, the size of the project) or anything else that helps.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the existing issues and the documentation, and found no way to do this yet.
+          required: true

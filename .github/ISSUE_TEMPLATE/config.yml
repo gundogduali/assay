@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://assay-docs.vercel.app
+    about: Setting up assay, the presets, the configuration, every command and the CI and agent integrations. Questions about using assay are answered there.
+  - name: Rules and checks
+    url: https://assay-docs.vercel.app/rules-and-checks/
+    about: Every rule, with a page that says what it reports and what it leaves out. Read a rule's page before reporting it as wrong.
+  - name: Report a security vulnerability
+    url: https://github.com/gundogduali/assay/security/policy
+    about: Report a vulnerability privately, as the security policy says, and never in a public issue.

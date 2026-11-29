@@ -1,0 +1,102 @@
+name: Rule proposal
+description: A new rule, for a defect that assay does not catch yet.
+labels: ["rule proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for proposing a rule.
+
+        A rule of assay catches a defect: code that goes wrong when it runs, or that misleads the person who reads it. It is not a matter of taste. A rule is useful only while it is nearly always right, so before a rule ships its false positives are measured on a labelled corpus of Dart and Flutter code, and a blocking rule is held to a stricter bar than an advisory one. The proposals most likely to be taken up name a precise defect, with examples of code that has it and code that only looks like it.
+
+        Check [Rules and checks](https://assay-docs.vercel.app/rules-and-checks/) first: a rule may already catch the defect, or most of it. If an existing rule reports wrongly or misses a case, that is a bug report, not a new rule.
+
+  - type: textarea
+    id: defect
+    attributes:
+      label: The defect
+      description: What is wrong with code that the rule would report, and what goes wrong because of it, when it runs or for the person who reads it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: violating-code
+    attributes:
+      label: Code the rule should report
+      description: The smallest code that has the defect. Several short examples are welcome where the defect takes several forms; mark where each report should be.
+      render: dart
+    validations:
+      required: true
+
+  - type: textarea
+    id: corrected-code
+    attributes:
+      label: The same code, corrected
+      description: What the code above should look like, which the rule leaves alone. This is also what the rule's message and its how-to-fix text would point to.
+      render: dart
+    validations:
+      required: true
+
+  - type: textarea
+    id: silent-code
+    attributes:
+      label: Code that looks alike and must not be reported
+      description: Code close to the defect that is correct all the same. These are the cases that would make the rule a source of false positives.
+      render: dart
+
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Tier
+      description: A blocking violation fails the gate in CI and at the end of an agent's turn; an advisory one is reported and never fails anything.
+      options:
+        - Blocking (the code is wrong, and the gate should fail)
+        - Advisory (worth reporting, but it should never fail the gate)
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: tier-reason
+    attributes:
+      label: Why that tier
+      description: Why the defect should, or should not, fail the gate. For a blocking rule, how sure the rule can be that what it reports is a defect.
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Code it applies to
+      options:
+        - Any Dart code
+        - Code that uses Flutter
+    validations:
+      required: true
+
+  - type: textarea
+    id: existing-rules
+    attributes:
+      label: Why existing rules do not cover it
+      description: The closest rules of assay, SDK lints or analyzer diagnostics you know of, and what each of them misses of this defect. Say "none" if you found none.
+    validations:
+      required: true
+
+  - type: textarea
+    id: fix
+    attributes:
+      label: A fix
+      description: Whether the defect can be fixed mechanically, by an edit that never changes what working code does, and what that edit would be.
+
+  - type: input
+    id: rule-name
+    attributes:
+      label: A name for the rule
+      description: Rules are named for what they find, in lower case with underscores.
+      placeholder: setstate_after_await
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the existing issues and the rules of assay, and found no rule that catches this defect.
+          required: true

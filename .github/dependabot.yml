@@ -1,0 +1,18 @@
+# Version updates for the actions of the workflows in `.github/workflows/`,
+# which pin each action by the SHA of a commit: Dependabot raises the SHA and
+# the version in the comment beside it, once a week, in one pull request.
+#
+# The pub packages are left out on purpose: the packages pin the analyzer and
+# the Dart SDK they are built against, and those move by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ci
