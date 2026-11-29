@@ -174,14 +174,16 @@ List<_Write> _writesOf(Statement statement) => switch (statement) {
 };
 
 /// [expression] and the local variable it assigns, where it is a plain
-/// assignment, `=`, of a local variable.
+/// assignment, `=`, of a local variable that is not `late`.
 (AssignmentExpression, Element)? _plainAssignmentOf(Expression expression) {
   if (expression is! AssignmentExpression ||
       expression.operator.type != TokenType.EQ) {
     return null;
   }
   final variable = localNamedBy(expression.leftHandSide);
-  return variable is LocalVariableElement ? (expression, variable) : null;
+  return variable is LocalVariableElement && !variable.isLate
+      ? (expression, variable)
+      : null;
 }
 
 /// Whether [statement] is a plain assignment of [variable] whose value

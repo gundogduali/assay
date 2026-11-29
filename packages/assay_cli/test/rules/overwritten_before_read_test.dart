@@ -210,6 +210,23 @@ int count(List<int> items) {
 ''', []);
     });
 
+    test('a late variable, whether the first of the two writes is its '
+        'declaration or an assignment', () async {
+      await expectReported('''
+int lazy(int Function() compute) {
+  late int first;
+  first = 1;
+  first = 2;
+  late var second = compute();
+  second = 2;
+  second = 3;
+  late final int third;
+  third = compute();
+  return first + second + third;
+}
+''', []);
+    });
+
     test('statements between the writes that can leave: a break, a '
         'continue, a return or a throw', () async {
       await expectReported('''

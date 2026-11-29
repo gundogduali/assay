@@ -101,6 +101,23 @@ void Function() later(List<int> items) {
       );
     });
 
+    test('nothing for a late variable, whether the first of the two writes '
+        'is its declaration or an assignment', () async {
+      await expectViolations('''
+int lazy(int Function() compute) {
+  late int first;
+  first = 1;
+  first = 2;
+  late var second = compute();
+  second = 2;
+  second = 3;
+  late final int third;
+  third = compute();
+  return first + second + third;
+}
+''', []);
+    });
+
     test('the fix applies at the violation', () async {
       expect(
         await fixed('''
