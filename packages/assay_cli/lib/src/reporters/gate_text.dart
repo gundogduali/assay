@@ -6,6 +6,7 @@ library;
 import 'dart:convert';
 
 import 'package:assay/assay.dart';
+import 'package:assay_cli/src/baseline/baseline.dart' show growthTimeText;
 import 'package:assay_cli/src/coverage/coverage_ignores.dart';
 import 'package:assay_cli/src/printable.dart';
 import 'package:assay_cli/src/result/result_baseline.dart';
@@ -79,7 +80,7 @@ List<({String record, List<BaselineGrowthEntry> entries})> growthByRecord(
   }
   String lineOf(int seq) => switch (given[seq]) {
     final record? =>
-      'growth record $seq of ${record.at.toUtc().toIso8601String()}, '
+      'growth record $seq of ${growthTimeText(record.at)}, '
           '${record.added == 1 ? '1 entry' : '${record.added} entries'} added',
     null => 'growth record $seq',
   };

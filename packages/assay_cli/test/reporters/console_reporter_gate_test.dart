@@ -128,7 +128,7 @@ void main() {
 +- Baseline growth -------------------------------------------------------------------- 2 entries -+
 | File              Rule                                                                           |
 | -------------------------------                                                                  |
-| growth record 2 of 2026-11-22T10:00:00.000Z, 2 entries added                                     |
+| growth record 2 of 2026-11-22T10:00:00Z, 2 entries added                                         |
 | lib/grown_0.dart  avoid_dynamic                                                                  |
 | lib/grown_1.dart  avoid_dynamic                                                                  |
 +--------------------------------------------------------------------------------------------------+
@@ -704,7 +704,7 @@ void main() {
       expect(rowsOfBox(text, 'Baseline growth'), [
         'File              Rule',
         '-------------------------------',
-        'growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added',
+        'growth record 2 of 2026-11-22T10:00:00Z, 1 entry added',
         'lib/grown_0.dart  avoid_dynamic',
       ]);
       expect(titlesIn(text), [

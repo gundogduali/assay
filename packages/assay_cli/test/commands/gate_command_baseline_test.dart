@@ -642,7 +642,7 @@ void main() {
             '${adopted.substring(0, 12)}: 1 entry',
       ]);
       expect(rowsOfBox(run.out, 'Baseline growth').skip(2), [
-        'growth record 2 of 2026-11-22T10:00:00.000Z, 1 entry added',
+        'growth record 2 of 2026-11-22T10:00:00Z, 1 entry added',
         'lib/new.dart  avoid_non_null_assertion',
       ]);
       expect(

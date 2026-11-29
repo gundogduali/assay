@@ -2,7 +2,7 @@ assay gate: FAIL - scope: changed files - 0 blocking, 0 advisory, 1 baseline ent
 Next: remove the entries added to the baseline. The gate judges again when the turn ends.
 
 Baseline growth (1) - only a person adds entries to the baseline; remove them from the baseline file and fix the violations
-growth record 1 of 2026-11-22T10:00:00.000Z, 1 entry added
+growth record 1 of 2026-11-22T10:00:00Z, 1 entry added
   lib/changing.dart: avoid_non_null_assertion
 
 Full report: .dart_tool/assay/reports/gate-changed.txt

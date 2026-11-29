@@ -94,7 +94,7 @@ List<({String record, List<GrowthEntry> entries})> growthByRecord(
   }
   String lineOf(int seq) => switch (given[seq]) {
     final record? =>
-      'growth record $seq of ${record.at.toUtc().toIso8601String()}, '
+      'growth record $seq of ${_toTheSecond(record.at)}, '
           '${record.added == 1 ? '1 entry' : '${record.added} entries'} added',
     null => 'growth record $seq',
   };
@@ -107,4 +107,11 @@ List<({String record, List<GrowthEntry> entries})> growthByRecord(
       (record: lineOf(seq), entries: stamped[seq] ?? const []),
     if (unstamped.isNotEmpty) (record: 'no growth record', entries: unstamped),
   ];
+}
+
+/// The time [at] in UTC to the second, as the baseline file writes the time
+/// of a growth record: `2026-11-20T12:00:00Z`.
+String _toTheSecond(DateTime at) {
+  const seconds = 19;
+  return '${at.toUtc().toIso8601String().substring(0, seconds)}Z';
 }
