@@ -33,6 +33,7 @@ const _lintsFiles = [
   'CHANGELOG.md',
   'LICENSE',
   'README.md',
+  'example/README.md',
   'lib/core.yaml',
   'lib/recommended.yaml',
   'lib/strict.yaml',
@@ -217,6 +218,7 @@ void main() {
           'LICENSE',
           'README.md',
           'bin/assay.dart',
+          'example/README.md',
           'lib/assay_cli.dart',
           'pubspec.yaml',
         ]),
@@ -307,7 +309,13 @@ void main() {
   });
 
   group('the check of the files every package carries', () {
-    const files = ['CHANGELOG.md', 'LICENSE', 'README.md', 'pubspec.yaml'];
+    const files = [
+      'CHANGELOG.md',
+      'LICENSE',
+      'README.md',
+      'example/README.md',
+      'pubspec.yaml',
+    ];
 
     test('passes a changelog whose first entry is the version, and a '
         'readme that activates the program at it', () {
@@ -325,27 +333,31 @@ void main() {
       );
     });
 
-    test('fails on a licence, readme or changelog that is not published, a '
-        'changelog of another version and a readme that activates another '
-        'version', () {
-      expect(
-        carriedFilesProblems(
-          'assay_cli',
-          version: '1.3.0',
-          files: const ['pubspec.yaml', 'README.md', 'CHANGELOG.md'],
-          texts: (
-            readme: 'dart pub global activate assay_cli 1.2.0\n',
-            changelog: '## 1.2.0\n',
+    test(
+      'fails on a licence, example, readme or changelog that is not published, a '
+      'changelog of another version and a readme that activates another '
+      'version',
+      () {
+        expect(
+          carriedFilesProblems(
+            'assay_cli',
+            version: '1.3.0',
+            files: const ['pubspec.yaml', 'README.md', 'CHANGELOG.md'],
+            texts: (
+              readme: 'dart pub global activate assay_cli 1.2.0\n',
+              changelog: '## 1.2.0\n',
+            ),
           ),
-        ),
-        [
-          'assay_cli would not publish `LICENSE`.',
-          'The first entry of the changelog of assay_cli is `1.2.0`, and the '
-              'package is at 1.3.0.',
-          'The readme of assay_cli activates assay_cli 1.2.0, and the '
-              'package is at 1.3.0.',
-        ],
-      );
-    });
+          [
+            'assay_cli would not publish `LICENSE`.',
+            'assay_cli would not publish `example/README.md`.',
+            'The first entry of the changelog of assay_cli is `1.2.0`, and the '
+                'package is at 1.3.0.',
+            'The readme of assay_cli activates assay_cli 1.2.0, and the '
+                'package is at 1.3.0.',
+          ],
+        );
+      },
+    );
   });
 }

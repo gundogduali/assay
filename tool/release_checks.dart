@@ -7,7 +7,7 @@
 /// publish, without publishing anything and without asking the package
 /// repository: one version number, which `assay_cli` depends on exactly and
 /// every preset pins the plugin to; `assay_lints` without a dependency;
-/// a readme and a changelog for each; no trace of the old install route or
+/// a readme, a changelog and an example for each; no trace of the old install route or
 /// of the old layout; no development variant and nothing else that is kept
 /// for development among the published files (pub's own rules for which
 /// files a package publishes, see `tool/release/published_files.dart`);

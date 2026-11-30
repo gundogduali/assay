@@ -20,12 +20,14 @@ const lintsSdkConstraint = '^3.11.0';
 /// The name of the program's command.
 const commandName = 'assay';
 
-/// The files every package publishes at its root.
+/// The files every package publishes: those at its root, and the example
+/// that pub.dev shows under the tab Example of the package and scores.
 const filesOfEveryPackage = {
   'pubspec.yaml',
   'README.md',
   'CHANGELOG.md',
   'LICENSE',
+  'example/README.md',
 };
 
 /// The sections of a pubspec that name a package it depends on.
