@@ -2,7 +2,7 @@ name: assay
 description: >-
   Rules and metrics that hold Dart and Flutter code to strict, measurable
   standards, as an analyzer plugin.
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/gundogduali/assay/tree/main/packages/assay
 issue_tracker: https://github.com/gundogduali/assay/issues
 documentation: https://assay-docs.vercel.app

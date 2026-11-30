@@ -1,3 +1,9 @@
+## 0.1.1
+
+- The box `Baseline growth` of `assay gate`, on the console and in the full report, gives the time of a growth record to the second, as the baseline file and the box `Growth records` write it, and no longer with milliseconds.
+- Depends on `assay` 0.1.1, whose `private_field_never_assigned` also reports a static field with a public name of a private declaration.
+- An example, under the tab Example on pub.dev.
+
 ## 0.1.0
 
 - First release: the command-line program `assay`, with the commands `check`, `gate`, `mark`, `init`, `config`, `baseline`, `fix`, `metrics`, `trend`, `cross-file`, `assets`, `project-files` and `version`.

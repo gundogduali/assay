@@ -1,3 +1,8 @@
+## 0.1.1
+
+- The three presets name assay's analyzer plugin at exactly 0.1.1.
+- An example, under the tab Example on pub.dev.
+
 ## 0.1.0
 
 - First release: the three presets of assay, each holding all of the one before it, and each naming assay's analyzer plugin at exactly 0.1.0.
