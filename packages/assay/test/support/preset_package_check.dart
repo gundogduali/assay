@@ -9,12 +9,14 @@ const presetFiles = {
   'lib/strict.yaml',
 };
 
-/// The files every package carries, by their paths in the package.
+/// The files every package carries, by their paths in the package: those
+/// at its root, and the example that pub.dev shows under its tab Example.
 const filesOfEveryPackage = {
   'pubspec.yaml',
   'README.md',
   'CHANGELOG.md',
   'LICENSE',
+  'example/README.md',
 };
 
 /// The sections of a pubspec that name a package the pubspec's own package

@@ -21,12 +21,13 @@ void main() {
     ];
 
     test('passes a package of the three preset files and the files every '
-        'package carries, with a readme and a changelog or without', () {
+        'package carries, with a readme, a changelog and an example or '
+        'without', () {
       expect(presetPackageProblems(pubspec: pubspec, files: files), isEmpty);
       expect(
         presetPackageProblems(
           pubspec: pubspec,
-          files: [...files, 'README.md', 'CHANGELOG.md'],
+          files: [...files, 'README.md', 'CHANGELOG.md', 'example/README.md'],
         ),
         isEmpty,
       );
