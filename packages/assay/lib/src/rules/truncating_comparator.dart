@@ -32,11 +32,14 @@ const _truncations = {'toInt', 'round', 'floor', 'ceil', 'truncate'};
 /// A comparator is:
 ///
 /// - a function literal or a tear-off given where a function of the type
-///   `int Function(T, T)` is taken, two parameters of one type: an argument
-///   of `sort`, of `binarySearch`, of the constructor of a `SplayTreeMap`
-///   or a `SplayTreeSet`, of any parameter of that type, or the value of a
-///   variable written with that type, such as a `Comparator`, which it
-///   initializes or is assigned to;
+///   `int Function(T, T)` is taken, two parameters of one type, as the
+///   type is declared: an argument of `sort`, of `binarySearch`, of the
+///   constructor of a `SplayTreeMap` or a `SplayTreeSet`, of any parameter
+///   declared with that type, or the value of a variable written with that
+///   type, such as a `Comparator`, which it initializes or is assigned to.
+///   A parameter declared to take a function that returns a type parameter,
+///   as those of `reduce` and `fold` do, takes no comparator, whatever the
+///   type argument of the call;
 /// - a method named `compareTo`.
 ///
 /// A violation covers the returned value. Its fix compares the two numbers
@@ -196,6 +199,11 @@ ExecutableElement? _tornOffBy(Expression node) {
 /// comparator is taken: an argument of a parameter of a comparator type,
 /// the initializer of a variable written with one, or the value assigned to
 /// such a variable.
+///
+/// The type is the one declared, before the type arguments of a call or of
+/// a class are put in: `reduce` and `fold` take a function that returns
+/// the type of the elements, or of the result, which is an `int` only for
+/// some calls, and their callbacks are no comparators.
 bool _takesComparator(Expression node) {
   var outer = node;
   for (
@@ -207,20 +215,28 @@ bool _takesComparator(Expression node) {
   }
   final taken = switch (outer.parent) {
     NamedArgument(:final correspondingParameter) =>
-      correspondingParameter?.type,
-    ArgumentList() => outer.correspondingParameter?.type,
+      correspondingParameter?.baseElement.type,
+    ArgumentList() => outer.correspondingParameter?.baseElement.type,
     VariableDeclaration(
       :final declaredFragment,
       parent: VariableDeclarationList(type: _?),
     ) =>
       declaredFragment?.element.type,
-    AssignmentExpression(:final rightHandSide, :final writeType)
+    AssignmentExpression(:final rightHandSide, :final writeElement)
         when rightHandSide == outer =>
-      writeType,
+      _declaredTypeOf(writeElement),
     _ => null,
   };
   return _isComparatorType(taken);
 }
+
+/// The type declared for [written], the variable, the field or the setter
+/// that an assignment writes.
+DartType? _declaredTypeOf(Element? written) => switch (written?.baseElement) {
+  SetterElement(:final variable) => variable.type,
+  final VariableElement variable => variable.type,
+  _ => null,
+};
 
 /// Whether [type] is the type of a comparator: a function that takes two
 /// positional parameters of one type and returns an `int`.

@@ -201,6 +201,24 @@ void order(List<Item> items, double start) {
 }
 ''', []);
     });
+
+    test('the callback of reduce, of fold and of any parameter declared to '
+        'take a function that returns a type parameter, whatever the type '
+        'argument of the call', () async {
+      await expectReported('''
+class Merger<T> {
+  Merger(this.merge);
+
+  final T Function(T, T) merge;
+}
+
+void total(List<int> counts) {
+  print(counts.reduce((a, b) => (a - b * 0.5).round()));
+  print(counts.fold<int>(0, (sum, count) => (sum - count / 2).round()));
+  print(Merger<int>((a, b) => (a - b * 1.5).toInt()));
+}
+''', []);
+    });
   });
 
   group("the fix of truncating_comparator in assay's engine", () {
@@ -233,6 +251,17 @@ void order(List<Item> items) {
 $_items
 void order(List<Item> items) {
   items.sort((a, b) => (a.price /* net */ - b.price).toInt());
+}
+''';
+      expect(await fixedSource(rule, source), source);
+    });
+
+    test('changes nothing outside a comparator, in the callbacks of reduce '
+        'and fold', () async {
+      const source = '''
+int total(List<int> counts) {
+  final halved = counts.fold<int>(0, (sum, count) => (sum - count / 2).round());
+  return counts.reduce((a, b) => (a - b * 0.5).round()) + halved;
 }
 ''';
       expect(await fixedSource(rule, source), source);
