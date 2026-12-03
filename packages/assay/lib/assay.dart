@@ -68,6 +68,7 @@ export 'src/rules/catch_only_rethrows.dart';
 export 'src/rules/certificate_check_switched_off.dart';
 export 'src/rules/chained_assignment.dart';
 export 'src/rules/cleartext_request.dart';
+export 'src/rules/collection_as_map_key.dart';
 export 'src/rules/collection_identity_comparison.dart';
 export 'src/rules/compare_to_for_equality.dart';
 export 'src/rules/complete_error_without_stack_trace.dart';
