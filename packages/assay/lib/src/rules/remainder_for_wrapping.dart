@@ -23,7 +23,12 @@ import 'package:assay/src/rules/substituted_text.dart';
 /// wrapping around wanted `count - 1`, the last place. An index read with
 /// it throws. `%` gives a result from zero up to the divisor.
 ///
-/// A `remainder` of any other receiver, and of a `double`, is left alone.
+/// A `remainder` of any other receiver, and of a `double`, is left alone,
+/// and so is one compared with `0` by `==` or `!=`, a test of divisibility
+/// or of parity, whatever the sign: `(a - b).remainder(2) == 0`. A
+/// comparison with any other value is reported, since a negative remainder
+/// misses it: `(a - b).remainder(2) == 1` is false for a negative odd
+/// difference.
 ///
 /// A violation covers the call. Its fix writes `%` instead:
 /// `(index - 1).remainder(count)` becomes `(index - 1) % count`, the
@@ -81,9 +86,34 @@ final class _SignedRemainders extends RecursiveAstVisitor<void> {
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
-    if (_isSignedRemainder(node)) _calls.add(node);
+    if (_isSignedRemainder(node) && !_isComparedWithZero(node)) {
+      _calls.add(node);
+    }
     super.visitMethodInvocation(node);
   }
+}
+
+/// Whether [call], with the parentheses around it, is compared with the
+/// literal `0` by `==` or `!=`: a test of divisibility or of parity, which
+/// the sign of the remainder does not change.
+bool _isComparedWithZero(MethodInvocation call) {
+  AstNode outer = call;
+  while (outer.parent is ParenthesizedExpression) {
+    outer = outer.parent ?? outer;
+  }
+  final comparison = outer.parent;
+  if (comparison is! BinaryExpression ||
+      (comparison.operator.type != TokenType.EQ_EQ &&
+          comparison.operator.type != TokenType.BANG_EQ)) {
+    return false;
+  }
+  final other = identical(comparison.leftOperand, outer)
+      ? comparison.rightOperand
+      : comparison.leftOperand;
+  return switch (other.unParenthesized) {
+    IntegerLiteral(:final value) => value == 0,
+    _ => false,
+  };
 }
 
 /// Whether [call] is a `remainder` of `dart:core`, of an `int` or a `num`

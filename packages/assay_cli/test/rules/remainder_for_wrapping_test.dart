@@ -71,6 +71,18 @@ void step(int index, num offset, int count) {
         ],
       );
     });
+
+    test('a remainder compared with a value other than 0, which a negative '
+        'remainder misses', () async {
+      await expectReported(
+        '''
+bool isOdd(int a, int b) => (a - b).remainder(2) == 1;
+
+bool isLast(int index, int count) => (index - 1).remainder(count) != count - 1;
+''',
+        ['(a - b).remainder(2)', '(index - 1).remainder(count)'],
+      );
+    });
   });
 
   group('remainder_for_wrapping does not report', () {
@@ -84,6 +96,18 @@ void step(int index, double price, int count) {
   print((index - 1) % count);
   print(-index.remainder(count));
 }
+''', []);
+    });
+
+    test('a remainder compared with 0 by == or !=, a test of divisibility or '
+        'of parity, whatever its sign', () async {
+      await expectReported('''
+bool isEven(int a, int b) => (a - b).remainder(2) == 0;
+
+bool isOdd(int a, int b) => ((a - b).remainder(2)) != 0;
+
+bool fits(int total, int used, int size) =>
+    0 == (total - used).remainder(size);
 ''', []);
     });
   });
