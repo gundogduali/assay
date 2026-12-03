@@ -128,10 +128,14 @@ AssayResult _judgedWithShares() => decideGate(
     scope: ResultScope.project,
     files: [judged('lib/a.dart')],
     conditions: [
-      conditionOn(ConditionTarget.overall, lines: (722, 999), least: 70),
+      conditionOn(
+        ConditionTarget.overall,
+        lines: (covered: 722, coverable: 999),
+        least: 70,
+      ),
       ceilingOn(
         ConditionTarget.overall,
-        lines: (21, 999),
+        lines: (duplicated: 21, codeLines: 999),
         most: 2,
         status: ConditionStatus.failed,
       ),
@@ -250,7 +254,11 @@ void main() {
           files: [judged('lib/a.dart')],
           configurationErrors: const [configurationError],
           conditions: [
-            conditionOn(ConditionTarget.overall, lines: (1, 2), least: 70),
+            conditionOn(
+              ConditionTarget.overall,
+              lines: (covered: 1, coverable: 2),
+              least: 70,
+            ),
           ],
         ).input,
       ).result;

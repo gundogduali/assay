@@ -236,7 +236,7 @@ $_rulesNotInCore''');
       ]);
       expect(
         _rightOf(text, 'Rules'),
-        '10 on · 1 off · 144 not in the rule map',
+        '10 on · 1 off · 148 not in the rule map',
       );
       expect(rowsOfBox(text, 'Rules').join('\n'), '''
    Rule                                         Tier
@@ -306,7 +306,7 @@ ${_rulesNotInCore.replaceAll('-  ', '○  ')}''');
       expect(run.exitCode, 0);
       expect(
         _rightOf(run.out, 'Rules'),
-        '10 on * 1 off * 144 not in the rule map',
+        '10 on * 1 off * 148 not in the rule map',
       );
       expect(
         rowsOfBox(run.out, 'Rules')[2],
@@ -825,9 +825,9 @@ analyzer:
     });
 
     test('prints under the recommended preset every rule as on but the '
-        'forty that wait in strict, each limit rule with the limit of the preset, '
-        'and the three rules that are silent in the test directories with '
-        'those directories', () async {
+        'forty-four that wait in strict, each limit rule with the limit of the '
+        'preset, and the three rules that are silent in the test directories '
+        'with those directories', () async {
       final project = await temporaryProject({
         'analysis_options.yaml':
             'include: package:assay_lints/recommended.yaml\n',
@@ -842,7 +842,7 @@ analyzer:
       );
       expect(
         _rightOf(run.out, 'Rules'),
-        '115 on * 0 off * 40 not in the rule map',
+        '115 on * 0 off * 44 not in the rule map',
       );
       expect(
         _rowsOf(run.out),
@@ -940,7 +940,7 @@ analyzer:
           '+  secret_in_plain_preferences                  advisory\n'
           '+  parse_of_user_input                          advisory\n'
           '\n'
-          'Not in the rule map  40 rules\n'
+          'Not in the rule map  44 rules\n'
           '-  no_magic_number                              advisory\n'
           '-  max_cognitive_complexity                     advisory\n'
           '-  ambiguous_if_null_grouping                   advisory\n'
@@ -976,11 +976,15 @@ analyzer:
           '-  duplicate_enum_constant                      advisory\n'
           '-  element_read_from_filter                     advisory\n'
           '-  first_where_without_or_else                  advisory\n'
+          '-  exposed_mutable_collection                   advisory\n'
+          '-  typedef_for_primitive                        advisory\n'
+          '-  same_type_positional_fields                  advisory\n'
           '-  render_object_setter_without_equality_check  advisory\n'
           '-  state_changed_outside_set_state              advisory\n'
           '-  several_public_widgets_in_file               advisory\n'
           '-  gap_boxes_instead_of_spacing                 advisory\n'
           '-  image_without_semantics                      advisory\n'
+          '-  substring_of_display_text                    advisory\n'
           '\n',
         ),
       );
@@ -1061,7 +1065,7 @@ plugins:
       expect(verbose.out, isNot(contains(': null')));
       expect(
         _rightOf(summary.out, 'Rules'),
-        '1 on * 0 off * 154 not in the rule map',
+        '1 on * 0 off * 158 not in the rule map',
       );
       expect(rowsOfBox(summary.out, 'Rules').skip(2).take(2), [
         '+  max_parameters                               advisory',
@@ -1070,7 +1074,7 @@ plugins:
       expect(
         rowsOfBox(summary.out, 'Rules'),
         containsAllInOrder([
-          'Not in the rule map  154 rules',
+          'Not in the rule map  158 rules',
           '-  avoid_dynamic                                blocking',
         ]),
       );
@@ -1295,7 +1299,7 @@ plugins:
         ]);
         expect(
           _rightOf(run.out, 'Rules'),
-          '0 on * 0 off * 155 not in the rule map',
+          '0 on * 0 off * 159 not in the rule map',
         );
         expect(
           rowsOfBox(run.out, 'x Configuration errors').first,
@@ -1356,10 +1360,10 @@ plugins:
       ]);
       expect(
         _rightOf(run.out, 'Rules'),
-        '0 on * 0 off * 155 not in the rule map',
+        '0 on * 0 off * 159 not in the rule map',
       );
       expect(rowsOfBox(run.out, 'Rules').skip(2).take(9), [
-        'Not in the rule map  155 rules',
+        'Not in the rule map  159 rules',
         '-  avoid_dynamic                                blocking',
         '-  avoid_non_null_assertion                     blocking',
         '-  avoid_swallowed_errors                       blocking',
@@ -1446,7 +1450,7 @@ plugins:
 }
 
 /// The counts on the right of the box of the rules of the core preset.
-const _coreCounts = '11 on * 0 off * 144 not in the rule map';
+const _coreCounts = '11 on * 0 off * 148 not in the rule map';
 
 /// The header of the table of the rules, in the plain form, where no rule
 /// is switched off, so that no rule has a note after its tier.
@@ -1484,13 +1488,13 @@ $_rulesNotInCore
 /// prints them.
 const _imageExtensions = '["png","jpg","jpeg","gif","webp","bmp","wbmp"]';
 
-/// The rows of the 144 rules under the core preset whose lowest preset is
+/// The rows of the 148 rules under the core preset whose lowest preset is
 /// a later one, so that its rule map does not switch them on: twenty-eight
 /// blocking rules and the advisory ones, in the plain form and without
 /// the line break after the last.
 const _rulesNotInCore = '''
 
-Not in the rule map  144 rules
+Not in the rule map  148 rules
 -  identical_operands                           blocking
 -  duplicate_map_key                            blocking
 -  assignment_as_condition                      blocking
@@ -1611,6 +1615,9 @@ Not in the rule map  144 rules
 -  mutating_cascade_assigned                    advisory
 -  remainder_for_wrapping                       advisory
 -  first_where_without_or_else                  advisory
+-  exposed_mutable_collection                   advisory
+-  typedef_for_primitive                        advisory
+-  same_type_positional_fields                  advisory
 -  flexible_outside_flex                        blocking
 -  widget_builds_itself                         blocking
 -  widget_access_in_state_constructor           blocking
@@ -1634,7 +1641,8 @@ Not in the rule map  144 rules
 -  javascript_channel_open_to_any_page          advisory
 -  link_parameter_opened_unchecked              advisory
 -  secret_in_plain_preferences                  advisory
--  parse_of_user_input                          advisory''';
+-  parse_of_user_input                          advisory
+-  substring_of_display_text                    advisory''';
 
 typedef _Run = ({int exitCode, String out, String err});
 

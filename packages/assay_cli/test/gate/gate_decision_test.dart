@@ -634,7 +634,7 @@ void main() {
     final failed = conditionOn(
       ConditionTarget.newLines,
       status: ConditionStatus.failed,
-      lines: (10, 16),
+      lines: (covered: 10, coverable: 16),
     );
     final coverage = GateCoverage(cartCoverage());
 
@@ -646,7 +646,10 @@ void main() {
           changedFiles: ['lib/a.dart'],
           conditions: [
             failed,
-            conditionOn(ConditionTarget.overall, lines: (9, 10)),
+            conditionOn(
+              ConditionTarget.overall,
+              lines: (covered: 9, coverable: 10),
+            ),
           ],
           coverage: coverage,
         ).input,
@@ -669,7 +672,7 @@ void main() {
             conditionOn(
               ConditionTarget.overall,
               status: ConditionStatus.failed,
-              lines: (1, 10),
+              lines: (covered: 1, coverable: 10),
             ),
           ],
         ).input,
@@ -688,7 +691,10 @@ void main() {
           ConditionTarget.newLines,
           'no coverage report was given (`--coverage`)',
         ),
-        conditionOn(ConditionTarget.overall, lines: (8, 10)),
+        conditionOn(
+          ConditionTarget.overall,
+          lines: (covered: 8, coverable: 10),
+        ),
       ];
       final outcome = decideGate(
         InputParts(
@@ -731,7 +737,10 @@ void main() {
             files: [judged('lib/a.dart')],
             changedFiles: ['lib/a.dart'],
             conditions: [
-              conditionOn(ConditionTarget.overall, lines: (9, 10)),
+              conditionOn(
+                ConditionTarget.overall,
+                lines: (covered: 9, coverable: 10),
+              ),
               ...failedDuplicationConditions().skip(1),
             ],
             duplication: duplication,

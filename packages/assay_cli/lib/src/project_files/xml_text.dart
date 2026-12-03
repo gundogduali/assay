@@ -24,10 +24,10 @@ final class XmlNamespaces {
   /// The namespaces of an element whose attributes are [attributes], by
   /// their names as written and their values, which declare namespaces
   /// with `xmlns` and `xmlns:<prefix>` beside those bound around it.
-  XmlNamespaces declaring(Iterable<(String, String)> attributes) {
+  XmlNamespaces declaring(Iterable<({String name, String value})> attributes) {
     final bound = {..._bound};
     var byDefault = _default;
-    for (final (name, value) in attributes) {
+    for (final (:name, :value) in attributes) {
       if (name == 'xmlns') {
         byDefault = value.isEmpty ? null : value;
       } else if (name.startsWith(_declaration) && value.isNotEmpty) {
@@ -43,13 +43,15 @@ final class XmlNamespaces {
   /// prefix, or for a name without one the default namespace where
   /// [isElement] and no namespace for an attribute. A prefix bound to no
   /// namespace is an error at [at].
-  (String, String?) resolve(
+  ({String localName, String? namespace}) resolve(
     String name, {
     required bool isElement,
     required int at,
   }) {
     final colon = name.indexOf(':');
-    if (colon <= 0) return (name, isElement ? _default : null);
+    if (colon <= 0) {
+      return (localName: name, namespace: isElement ? _default : null);
+    }
     final prefix = name.substring(0, colon);
     final namespace =
         _bound[prefix] ??
@@ -57,7 +59,7 @@ final class XmlNamespaces {
           'The prefix $prefix is bound to no namespace',
           at,
         ));
-    return (name.substring(colon + 1), namespace);
+    return (localName: name.substring(colon + 1), namespace: namespace);
   }
 }
 

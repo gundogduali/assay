@@ -44,9 +44,9 @@ final class Repository {
   };
 
   /// The text of each file of the repository that is text, by its path.
-  Iterable<(String, String)> get texts => [
+  Iterable<({String file, String text})> get texts => [
     for (final MapEntry(key: file, value: text) in _texts.entries)
-      if (text != null) (file, text),
+      if (text != null) (file: file, text: text),
   ];
 
   /// The text of [file], or null where it is not text.
@@ -164,7 +164,7 @@ Iterable<(String, Object?)> _projectPubspecs(Repository repository) {
           !members.contains(p.posix.dirname(file)) &&
           !pluginFixtures.containsKey(p.posix.dirname(file)))
         (file, yamlOf(repository.root, file)),
-    for (final (file, text) in repository.texts)
+    for (final (:file, :text) in repository.texts)
       if (file.endsWith('.md'))
         for (final example in examplePubspecsIn(text)) (file, example),
   ];
@@ -196,7 +196,7 @@ Outcome _traces(
   return Outcome.of(
     name,
     [
-      for (final (file, text) in repository.texts)
+      for (final (:file, :text) in repository.texts)
         for (final place in placesOf(pattern, file, text))
           '${place.file}:${place.line}:${place.column}',
       for (final (file, pubspec) in projects)

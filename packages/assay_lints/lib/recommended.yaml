@@ -1,5 +1,5 @@
 # The recommended preset of assay: every rule of assay, the blocking and the
-# advisory ones, but the forty that wait in strict, with moderate
+# advisory ones, but the forty-four that wait in strict, with moderate
 # limits, and 109 lints of the Dart SDK, six of them raised to warnings.
 #
 # A project adds `assay_lints` to its `dev_dependencies`, adopts the preset

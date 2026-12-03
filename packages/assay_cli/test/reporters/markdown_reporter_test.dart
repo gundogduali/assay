@@ -198,7 +198,7 @@ Next: fix the blocking and the advisory violations, then run `assay gate --scope
               conditionOn(
                 ConditionTarget.newLines,
                 status: ConditionStatus.failed,
-                lines: (10, 16),
+                lines: (covered: 10, coverable: 16),
               ),
               notJudgedOn(
                 ConditionTarget.overall,

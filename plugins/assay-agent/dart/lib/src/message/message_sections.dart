@@ -4,6 +4,10 @@ import 'package:assay_agent/src/printable.dart';
 import 'package:assay_agent/src/result/result_items.dart';
 import 'package:assay_agent/src/result/result_kinds.dart';
 
+/// A text said of a rule in the message: its kind, `message` or `fix`,
+/// the rule it is said of, and the text itself.
+typedef SaidOfRule = ({String kind, String rule, String text});
+
 /// One part of the message between the head and the foot: a heading with
 /// the count of its items, and the items.
 final class MessageSection {
@@ -65,7 +69,7 @@ final class MessageSection {
   ///
   /// [said] holds what earlier items said of their rules, and is given what
   /// the items of this text say.
-  String within(int budget, Set<(String, String, String)> said) {
+  String within(int budget, Set<SaidOfRule> said) {
     final lines = [_heading];
     var used = _heading.length;
     String? group;
@@ -110,9 +114,7 @@ abstract base class MessageItem {
 
   /// The lines of the item after [said] was said, and what they say of its
   /// rule in turn.
-  ({List<String> lines, List<(String, String, String)> saying}) render(
-    Set<(String, String, String)> said,
-  );
+  ({List<String> lines, List<SaidOfRule> saying}) render(Set<SaidOfRule> said);
 }
 
 final class _FixedItem extends MessageItem {
@@ -121,8 +123,8 @@ final class _FixedItem extends MessageItem {
   final List<String> lines;
 
   @override
-  ({List<String> lines, List<(String, String, String)> saying}) render(
-    Set<(String, String, String)> said,
+  ({List<String> lines, List<SaidOfRule> saying}) render(
+    Set<SaidOfRule> said,
   ) => (lines: lines, saying: const []);
 }
 
@@ -140,11 +142,13 @@ final class ViolationItem extends MessageItem {
   final List<String> marks;
 
   @override
-  ({List<String> lines, List<(String, String, String)> saying}) render(
-    Set<(String, String, String)> said,
-  ) {
-    final message = ('message', violation.rule, violation.message);
-    final fix = ('fix', violation.rule, violation.howToFix);
+  ({List<String> lines, List<SaidOfRule> saying}) render(Set<SaidOfRule> said) {
+    final message = (
+      kind: 'message',
+      rule: violation.rule,
+      text: violation.message,
+    );
+    final fix = (kind: 'fix', rule: violation.rule, text: violation.howToFix);
     final saysMessage = !said.contains(message);
     final saysFix = violation.howToFix.isNotEmpty && !said.contains(fix);
     final all = [

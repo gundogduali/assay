@@ -387,7 +387,7 @@ ResultViolation duplicatedRegion(
   String file,
   int first,
   int last, {
-  required List<(String, int, int)> copies,
+  required List<({String file, int first, int last})> copies,
 }) {
   ViolationRange lines(int first, int last) => ViolationRange(
     startLine: first,
@@ -398,7 +398,7 @@ ResultViolation duplicatedRegion(
   const of = Reported.duplicatedCode();
   final region = lines(first, last);
   final related = [
-    for (final (file, first, last) in copies)
+    for (final (:file, :first, :last) in copies)
       RelatedPlace(file: file, range: lines(first, last)),
   ];
   final count = last - first + 1;
@@ -449,20 +449,83 @@ AssayResult duplicationOfTheMockup() {
       detailMenu,
       56,
       149,
-      copies: [(menu, 66, 101), (menu, 113, 171)],
+      copies: [
+        (file: menu, first: 66, last: 101),
+        (file: menu, first: 113, last: 171),
+      ],
     ),
-    duplicatedRegion(menu, 66, 101, copies: [(detailMenu, 56, 91)]),
-    duplicatedRegion(menu, 113, 171, copies: [(detailMenu, 91, 149)]),
-    duplicatedRegion(itemContext, 60, 98, copies: [(listContext, 71, 109)]),
-    duplicatedRegion(listContext, 71, 109, copies: [(itemContext, 60, 98)]),
-    duplicatedRegion(favorites, 137, 171, copies: [(lists, 28, 62)]),
-    duplicatedRegion(lists, 28, 62, copies: [(favorites, 137, 171)]),
-    duplicatedRegion(createBody, 492, 522, copies: [(editBody, 83, 113)]),
-    duplicatedRegion(editBody, 83, 113, copies: [(createBody, 492, 522)]),
-    duplicatedRegion(mixin, 11, 22, copies: [(mixin, 26, 37)]),
-    duplicatedRegion(mixin, 26, 37, copies: [(mixin, 11, 22)]),
-    duplicatedRegion(createContext, 43, 52, copies: [(editContext, 25, 34)]),
-    duplicatedRegion(editContext, 25, 34, copies: [(createContext, 43, 52)]),
+    duplicatedRegion(
+      menu,
+      66,
+      101,
+      copies: [(file: detailMenu, first: 56, last: 91)],
+    ),
+    duplicatedRegion(
+      menu,
+      113,
+      171,
+      copies: [(file: detailMenu, first: 91, last: 149)],
+    ),
+    duplicatedRegion(
+      itemContext,
+      60,
+      98,
+      copies: [(file: listContext, first: 71, last: 109)],
+    ),
+    duplicatedRegion(
+      listContext,
+      71,
+      109,
+      copies: [(file: itemContext, first: 60, last: 98)],
+    ),
+    duplicatedRegion(
+      favorites,
+      137,
+      171,
+      copies: [(file: lists, first: 28, last: 62)],
+    ),
+    duplicatedRegion(
+      lists,
+      28,
+      62,
+      copies: [(file: favorites, first: 137, last: 171)],
+    ),
+    duplicatedRegion(
+      createBody,
+      492,
+      522,
+      copies: [(file: editBody, first: 83, last: 113)],
+    ),
+    duplicatedRegion(
+      editBody,
+      83,
+      113,
+      copies: [(file: createBody, first: 492, last: 522)],
+    ),
+    duplicatedRegion(
+      mixin,
+      11,
+      22,
+      copies: [(file: mixin, first: 26, last: 37)],
+    ),
+    duplicatedRegion(
+      mixin,
+      26,
+      37,
+      copies: [(file: mixin, first: 11, last: 22)],
+    ),
+    duplicatedRegion(
+      createContext,
+      43,
+      52,
+      copies: [(file: editContext, first: 25, last: 34)],
+    ),
+    duplicatedRegion(
+      editContext,
+      25,
+      34,
+      copies: [(file: createContext, first: 43, last: 52)],
+    ),
   ];
   final paths = {for (final violation in violations) violation.file};
   return AssayResult(

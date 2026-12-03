@@ -428,7 +428,10 @@ x FAIL  1 blocking * 1 advisory * 1 of 1 file * 1 not judged
             files: [judged('lib/a.dart')],
             changedFiles: ['lib/a.dart'],
             conditions: [
-              conditionOn(ConditionTarget.overall, lines: (90, 100)),
+              conditionOn(
+                ConditionTarget.overall,
+                lines: (covered: 90, coverable: 100),
+              ),
               notJudgedOn(
                 ConditionTarget.newLines,
                 'no coverage report was given (`--coverage`)',
@@ -629,13 +632,13 @@ AssayResult _failingConditions({bool compiles = false}) => decideGate(
       conditionOn(
         ConditionTarget.newLines,
         status: ConditionStatus.failed,
-        lines: (10, 16),
+        lines: (covered: 10, coverable: 16),
       ),
       conditionOn(
         ConditionTarget.overall,
         least: 70,
         status: ConditionStatus.failed,
-        lines: (699, 1000),
+        lines: (covered: 699, coverable: 1000),
       ),
     ],
   ).input,

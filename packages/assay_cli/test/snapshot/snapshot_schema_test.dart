@@ -136,7 +136,7 @@ AssayResult _gateWithShares() => decideGate(
   InputParts(
     scope: ResultScope.project,
     conditions: [
-      conditionOn(ConditionTarget.overall, lines: (30, 44)),
+      conditionOn(ConditionTarget.overall, lines: (covered: 30, coverable: 44)),
       notJudgedOn(ConditionTarget.newLines, 'the project judgement'),
       ...failedDuplicationConditions(),
     ],

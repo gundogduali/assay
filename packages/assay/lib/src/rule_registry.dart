@@ -50,6 +50,7 @@ import 'package:assay/src/rules/empty_enum_constant_arguments.dart';
 import 'package:assay/src/rules/empty_test_group.dart';
 import 'package:assay/src/rules/enum_compared_in_if_chain.dart';
 import 'package:assay/src/rules/enum_value_by_index.dart';
+import 'package:assay/src/rules/exposed_mutable_collection.dart';
 import 'package:assay/src/rules/extends_object_written_out.dart';
 import 'package:assay/src/rules/first_where_without_or_else.dart';
 import 'package:assay/src/rules/flexible_outside_flex.dart';
@@ -120,6 +121,7 @@ import 'package:assay/src/rules/remainder_for_wrapping.dart';
 import 'package:assay/src/rules/render_object_setter_without_equality_check.dart';
 import 'package:assay/src/rules/return_at_function_end.dart';
 import 'package:assay/src/rules/return_unawaited_in_try.dart';
+import 'package:assay/src/rules/same_type_positional_fields.dart';
 import 'package:assay/src/rules/secret_in_log.dart';
 import 'package:assay/src/rules/secret_in_plain_preferences.dart';
 import 'package:assay/src/rules/setstate_after_await.dart';
@@ -131,6 +133,7 @@ import 'package:assay/src/rules/stateful_widget_without_state.dart';
 import 'package:assay/src/rules/static_field_without_shorthand.dart';
 import 'package:assay/src/rules/stringified_async_value.dart';
 import 'package:assay/src/rules/subscription_never_cancelled.dart';
+import 'package:assay/src/rules/substring_of_display_text.dart';
 import 'package:assay/src/rules/super_call_written_out.dart';
 import 'package:assay/src/rules/suppression_requires_justification.dart';
 import 'package:assay/src/rules/tear_off_in_string.dart';
@@ -143,6 +146,7 @@ import 'package:assay/src/rules/truncating_comparator.dart';
 import 'package:assay/src/rules/type_filter_keeps_everything.dart';
 import 'package:assay/src/rules/type_parameter_shadows_type.dart';
 import 'package:assay/src/rules/typed_source_copied_with_from.dart';
+import 'package:assay/src/rules/typedef_for_primitive.dart';
 import 'package:assay/src/rules/unencodable_value_in_to_json.dart';
 import 'package:assay/src/rules/uneven_digit_groups.dart';
 import 'package:assay/src/rules/unreachable_extension_member.dart';
@@ -296,6 +300,9 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   MutatingCascadeAssigned(),
   RemainderForWrapping(),
   FirstWhereWithoutOrElse(),
+  ExposedMutableCollection(),
+  TypedefForPrimitive(),
+  SameTypePositionalFields(),
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),
@@ -323,6 +330,7 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   LinkParameterOpenedUnchecked(),
   SecretInPlainPreferences(),
   ParseOfUserInput(),
+  SubstringOfDisplayText(),
 ]);
 
 /// A list of rules in which a rule is found by its name.

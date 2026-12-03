@@ -133,9 +133,14 @@ The cross-file pass read 298 Dart files and took 10.5 s.
             'lib/a.dart',
             1,
             10,
-            copies: [('lib/b.dart', 1, 10)],
+            copies: [(file: 'lib/b.dart', first: 1, last: 10)],
           ),
-          duplicatedRegion('lib/c.dart', 1, 1, copies: [('lib/b.dart', 1, 10)]),
+          duplicatedRegion(
+            'lib/c.dart',
+            1,
+            1,
+            copies: [(file: 'lib/b.dart', first: 1, last: 10)],
+          ),
         ],
       ).result;
 
@@ -159,7 +164,7 @@ The cross-file pass read 298 Dart files and took 10.5 s.
         'lib/b.dart',
         5,
         16,
-        copies: [('lib/a.dart', 1, 12)],
+        copies: [(file: 'lib/a.dart', first: 1, last: 12)],
       );
       final result = ResultParts(
         files: const [
@@ -171,7 +176,7 @@ The cross-file pass read 298 Dart files and took 10.5 s.
             'lib/a.dart',
             1,
             12,
-            copies: [('lib/b.dart', 5, 16)],
+            copies: [(file: 'lib/b.dart', first: 5, last: 16)],
           ),
           known,
         ],
@@ -216,7 +221,7 @@ The cross-file pass read 298 Dart files and took 10.5 s.
         'lib/a.dart',
         3,
         3,
-        copies: [('lib/b.dart', 42, 42)],
+        copies: [(file: 'lib/b.dart', first: 42, last: 42)],
       );
       final result = ResultParts(
         violations: [
@@ -273,7 +278,7 @@ The cross-file pass read 298 Dart files and took 10.5 s.
             index < ResultViolation.mostRelatedPlaces;
             index++
           )
-            ('lib/copy_$index.dart', 1, 10),
+            (file: 'lib/copy_$index.dart', first: 1, last: 10),
         ],
       );
       final text = onTerminal.report(ResultParts(violations: [many]).result);

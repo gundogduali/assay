@@ -472,6 +472,21 @@ classes:
   unchecked_parse_of_input: >-
     Text a person typed is turned into a number or a date with parse, which
     throws where the text is not one, such as 12,5 or 12a.
+  collection_exposed_for_change: >-
+    A getter hands out a list, a set or a map that the object keeps as its
+    own, so a caller can change the object's state behind its back.
+  primitive_alias_as_type: >-
+    A number, a string or a bool is given a name by a type alias, which is
+    no type of its own, so a value meant as something else is taken where
+    the alias is asked.
+  swappable_positional_values: >-
+    Two positional fields of a record, or two positional parameters of a
+    function type, have the same type, so their values can be swapped and
+    the code still compiles.
+  text_cut_by_code_units: >-
+    Text shown on screen is cut with substring or an index, which count
+    UTF-16 code units and can split an emoji or a letter with a combining
+    mark in two.
   unawaited_future: >-
     A future is started and neither awaited, nor kept, nor marked as meant
     to run on its own, so its failure goes uncaught and nothing waits for it
@@ -657,6 +672,10 @@ rules:
   remainder_for_wrapping: [negative_wrap_around]
   first_where_without_or_else: [lookup_without_fallback]
   parse_of_user_input: [unchecked_parse_of_input]
+  exposed_mutable_collection: [collection_exposed_for_change]
+  typedef_for_primitive: [primitive_alias_as_type]
+  same_type_positional_fields: [swappable_positional_values]
+  substring_of_display_text: [text_cut_by_code_units]
 
 # The SDK lints that the strict preset raises to a warning, which makes them
 # blocking. Each is measured like a rule of the blocking tier.

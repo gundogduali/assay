@@ -771,12 +771,12 @@ void main() {
     final failedOnNewLines = conditionOn(
       ConditionTarget.newLines,
       status: ConditionStatus.failed,
-      lines: (10, 16),
+      lines: (covered: 10, coverable: 16),
     );
     final passedOverall = conditionOn(
       ConditionTarget.overall,
       least: 70,
-      lines: (72, 100),
+      lines: (covered: 72, coverable: 100),
     );
 
     test('lists each condition with the share, the threshold and the '
@@ -865,7 +865,7 @@ void main() {
               ConditionTarget.overall,
               least: 72.5,
               status: ConditionStatus.failed,
-              lines: (72, 100),
+              lines: (covered: 72, coverable: 100),
             ),
           ],
           coverage: GateCoverage(coverage.project),
@@ -929,13 +929,13 @@ void main() {
               ceilingOn(
                 ConditionTarget.overall,
                 most: 5.05,
-                lines: (501, 10000),
+                lines: (duplicated: 501, codeLines: 10000),
               ),
               conditionOn(
                 ConditionTarget.overall,
                 least: 80.25,
                 status: ConditionStatus.failed,
-                lines: (8024, 10000),
+                lines: (covered: 8024, coverable: 10000),
               ),
             ],
           ).input,
@@ -961,7 +961,7 @@ void main() {
               ConditionTarget.overall,
               most: 5.6,
               status: ConditionStatus.failed,
-              lines: (57, 1000),
+              lines: (duplicated: 57, codeLines: 1000),
             ),
           ],
           duplication: GateDuplication(project),

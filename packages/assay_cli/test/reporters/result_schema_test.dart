@@ -885,7 +885,7 @@ AssayResult _gateWithRun() {
           ConditionTarget.newLines,
           least: 72.5,
           status: ConditionStatus.failed,
-          lines: (10, 16),
+          lines: (covered: 10, coverable: 16),
         ),
         notJudgedOn(
           ConditionTarget.overall,

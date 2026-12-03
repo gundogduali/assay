@@ -102,7 +102,7 @@ final class _Composer {
 
   /// The messages and the how-to-fix texts already said, each with its
   /// rule.
-  final Set<(String, String, String)> _said = {};
+  final Set<SaidOfRule> _said = {};
 
   bool get _atTurnEnd => _selected.atTurnEnd;
 

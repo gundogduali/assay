@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 155 rules of assay, one
+/// The fixture has one violation of each of the 159 rules of assay, one
 /// result of each of the five cross-file checks (two of `duplicated_code`,
 /// one in each of two cards that copy one another) and one of each of the
 /// three asset checks: every rule and check that the program has. The
@@ -61,7 +61,7 @@ const _ofCoreRules = [
 
 /// The violations of every rule, one of each, in the order of the files and
 /// of the places in each, which the strict preset reports, and the
-/// recommended preset but for the forty rules that wait in strict. The
+/// recommended preset but for the forty-four rules that wait in strict. The
 /// limits of the fixture's own options file and the limits of both presets
 /// put the same functions over them.
 const _ofEveryRule = [
@@ -104,10 +104,10 @@ const _ofEveryRule = [
   'nullable_to_string lib/futures.dart:56:45',
   'nested_future lib/futures.dart:59:23',
   'async_callback_to_void_parameter lib/futures.dart:62:47',
-  'late_field_never_assigned lib/guarded.dart:10:12',
-  'duplicate_local_value lib/guarded.dart:30:9',
-  'element_read_from_filter lib/guarded.dart:35:72',
-  'lookup_through_outer_context lib/guarded.dart:42:40',
+  'late_field_never_assigned lib/guarded.dart:11:12',
+  'duplicate_local_value lib/guarded.dart:31:9',
+  'element_read_from_filter lib/guarded.dart:36:72',
+  'lookup_through_outer_context lib/guarded.dart:43:40',
   'state_changed_outside_set_state lib/layout.dart:15:5',
   'gap_boxes_instead_of_spacing lib/layout.dart:19:41',
   'max_parameters lib/limits.dart:2:8',
@@ -169,6 +169,10 @@ const _ofEveryRule = [
   'weak_random_for_secret lib/security.dart:28:32',
   'weak_hash_for_secret lib/security.dart:32:5',
   'secret_in_log lib/security.dart:35:43',
+  'typedef_for_primitive lib/shapes.dart:4:9',
+  'same_type_positional_fields lib/shapes.dart:7:1',
+  'exposed_mutable_collection lib/shapes.dart:15:21',
+  'substring_of_display_text lib/shapes.dart:27:46',
   'getter_hides_super_field lib/src/members.dart:22:11',
   'top_level_shadows_inherited_member lib/src/members.dart:25:31',
   'private_field_never_assigned lib/src/members.dart:30:8',
@@ -468,9 +472,9 @@ void main() {
     test('under each of the three presets, both hosts report the same '
         'violations of the rules of assay, by rule, file, line and '
         'column: under core one of each rule of core, under recommended one '
-        'of each rule but the forty that wait in strict, and under strict '
-        'one of each rule; neither host warns of the options file or the '
-        'pubspec, and both fail', () async {
+        'of each rule but the forty-four that wait in strict, and under '
+        'strict one of each rule; neither host warns of the options file or '
+        'the pubspec, and both fail', () async {
       final project = await runs.setUpProject();
       final options = project.read(optionsFile);
       final expected = {
@@ -571,7 +575,7 @@ void main() {
             '\n| Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok ',
           ),
-          contains(' 115 on * 0 off * 40 not in the rule map -+\n'),
+          contains(' 115 on * 0 off * 44 not in the rule map -+\n'),
         ),
       );
       expect(
@@ -856,7 +860,7 @@ void main() {
         allOf(
           startsWith('+- assay metrics ---'),
           contains('| Preset  recommended (development variant) '),
-          contains('| Files   33 '),
+          contains('| Files   34 '),
           matches(RegExp(r'\| ! +16  lib/limits\.dart +30:6 +isEarly ')),
           matches(RegExp(r'\| ! +64  lib/long_function\.dart +2:8 +song ')),
           matches(

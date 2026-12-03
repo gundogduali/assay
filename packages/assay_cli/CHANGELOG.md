@@ -1,7 +1,7 @@
 ## 0.2.0
 
 - The box `Baseline growth` of `assay gate`, on the console and in the full report, gives the time of a growth record to the second, as the baseline file and the box `Growth records` write it, and no longer with milliseconds.
-- Depends on `assay` 0.2.0, with eight new rules, `discarded_new_value`, `json_number_cast_to_double`, `collection_as_map_key`, `truncating_comparator`, `mutating_cascade_assigned`, `remainder_for_wrapping`, `first_where_without_or_else` and `parse_of_user_input`, and with `private_field_never_assigned` reporting also a static field with a public name of a private declaration. `assay fix` applies the fixes of 51 rules.
+- Depends on `assay` 0.2.0, with twelve new rules, `discarded_new_value`, `json_number_cast_to_double`, `collection_as_map_key`, `truncating_comparator`, `mutating_cascade_assigned`, `remainder_for_wrapping`, `first_where_without_or_else`, `exposed_mutable_collection`, `typedef_for_primitive`, `same_type_positional_fields`, `parse_of_user_input` and `substring_of_display_text`, and with `private_field_never_assigned` reporting also a static field with a public name of a private declaration. `assay fix` applies the fixes of 51 rules.
 - An example, under the tab Example on pub.dev.
 
 ## 0.1.0

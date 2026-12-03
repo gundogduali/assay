@@ -139,6 +139,9 @@ plugins:
       mutating_cascade_assigned: true
       remainder_for_wrapping: true
       first_where_without_or_else: true
+      exposed_mutable_collection: true
+      typedef_for_primitive: true
+      same_type_positional_fields: true
       setstate_after_await: true
       dispose_owned_resources: true
       no_side_effects_in_build: true
@@ -166,6 +169,7 @@ plugins:
       link_parameter_opened_unchecked: true
       secret_in_plain_preferences: true
       parse_of_user_input: true
+      substring_of_display_text: true
 
 analyzer:
   language:

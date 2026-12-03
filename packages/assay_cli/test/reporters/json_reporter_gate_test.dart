@@ -389,7 +389,7 @@ void main() {
       conditionOn(
         ConditionTarget.newLines,
         status: ConditionStatus.failed,
-        lines: (2, 10),
+        lines: (covered: 2, coverable: 10),
       ),
       notJudgedOn(
         ConditionTarget.overall,

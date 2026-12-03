@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rules/test_side.dart';
@@ -41,11 +43,13 @@ final class TestCalls {
   final Set<String> _tests;
   final Set<String> _groups;
 
-  /// The names of the functions whose call declares a test.
-  Set<String> get testNames => _tests;
+  /// The names of the functions whose call declares a test, as a view that
+  /// refuses changes.
+  Set<String> get testNames => UnmodifiableSetView(_tests);
 
-  /// The names of the functions whose call declares a group.
-  Set<String> get groupNames => _groups;
+  /// The names of the functions whose call declares a group, as a view that
+  /// refuses changes.
+  Set<String> get groupNames => UnmodifiableSetView(_groups);
 
   /// The declaration that [node] makes, or `null` where it makes none.
   TestCall? callAt(AstNode node) {

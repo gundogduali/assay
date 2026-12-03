@@ -5,6 +5,7 @@ import 'numbers.dart';
 import 'order_card.dart';
 import 'precise.dart';
 import 'return_card.dart';
+import 'shapes.dart';
 
 class _Box {
   late int _size;
@@ -49,5 +50,6 @@ List<Object> get guardedCode => [
   preciseCode,
   collectionCode,
   numberCode,
+  shapeCode,
   [OrderCard.new, ReturnCard.new],
 ];

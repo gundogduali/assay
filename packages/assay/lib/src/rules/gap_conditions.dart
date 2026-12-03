@@ -70,7 +70,7 @@ abstract base class ConditionWalk extends RecursiveAstVisitor<void> {
     final Gap whenTrue;
     final Gap whenFalse;
     if (caseClause == null) {
-      (whenTrue, whenFalse) = walkCondition(condition);
+      (:whenTrue, :whenFalse) = walkCondition(condition);
     } else {
       // With a case, the condition is the value that is matched, and only
       // the `when` clause is a condition.
@@ -80,7 +80,9 @@ abstract base class ConditionWalk extends RecursiveAstVisitor<void> {
       if (guard == null) {
         (whenTrue, whenFalse) = (unmatched, unmatched);
       } else {
-        final (guardTrue, guardFalse) = walkCondition(guard);
+        final (whenTrue: guardTrue, whenFalse: guardFalse) = walkCondition(
+          guard,
+        );
         (whenTrue, whenFalse) = (guardTrue, unmatched.meeting(guardFalse));
       }
     }
@@ -94,40 +96,48 @@ abstract base class ConditionWalk extends RecursiveAstVisitor<void> {
 
   /// Walks [condition] and gives what is known where it was true and where
   /// it was false.
-  (Gap, Gap) walkCondition(Expression condition) {
+  ({Gap whenTrue, Gap whenFalse}) walkCondition(Expression condition) {
     switch (condition) {
       case ParenthesizedExpression(:final expression):
         return walkCondition(expression);
       case PrefixExpression(:final operator, :final operand)
           when operator.type == TokenType.BANG:
-        final (whenTrue, whenFalse) = walkCondition(operand);
-        return (whenFalse, whenTrue);
+        final (:whenTrue, :whenFalse) = walkCondition(operand);
+        return (whenTrue: whenFalse, whenFalse: whenTrue);
       case BinaryExpression():
         final known = _walkJoined(condition);
         if (known != null) return known;
     }
-    if (_isMounted(condition)) return (gap.checked, gap);
+    if (_isMounted(condition)) return (whenTrue: gap.checked, whenFalse: gap);
     condition.accept(this);
-    return (gap, gap);
+    return (whenTrue: gap, whenFalse: gap);
   }
 
   /// Walks [condition] when it is an `&&`, an `||` or a comparison of a
   /// condition with `true` or `false`, and gives what is known where it was
   /// true and where it was false. `null`, with nothing walked, when it is
   /// any other binary expression.
-  (Gap, Gap)? _walkJoined(BinaryExpression condition) {
+  ({Gap whenTrue, Gap whenFalse})? _walkJoined(BinaryExpression condition) {
     final BinaryExpression(:leftOperand, :operator, :rightOperand) = condition;
     switch (operator.type) {
       case TokenType.AMPERSAND_AMPERSAND:
-        final (leftTrue, leftFalse) = walkCondition(leftOperand);
+        final (whenTrue: leftTrue, whenFalse: leftFalse) = walkCondition(
+          leftOperand,
+        );
         gap = leftTrue;
-        final (rightTrue, rightFalse) = walkCondition(rightOperand);
-        return (rightTrue, leftFalse.meeting(rightFalse));
+        final (whenTrue: rightTrue, whenFalse: rightFalse) = walkCondition(
+          rightOperand,
+        );
+        return (whenTrue: rightTrue, whenFalse: leftFalse.meeting(rightFalse));
       case TokenType.BAR_BAR:
-        final (leftTrue, leftFalse) = walkCondition(leftOperand);
+        final (whenTrue: leftTrue, whenFalse: leftFalse) = walkCondition(
+          leftOperand,
+        );
         gap = leftFalse;
-        final (rightTrue, rightFalse) = walkCondition(rightOperand);
-        return (leftTrue.meeting(rightTrue), rightFalse);
+        final (whenTrue: rightTrue, whenFalse: rightFalse) = walkCondition(
+          rightOperand,
+        );
+        return (whenTrue: leftTrue.meeting(rightTrue), whenFalse: rightFalse);
       case TokenType.EQ_EQ || TokenType.BANG_EQ:
         // `mounted == false` and the like: a condition compared with
         // `true` or `false`.
@@ -140,10 +150,10 @@ abstract base class ConditionWalk extends RecursiveAstVisitor<void> {
           _ => (null, null),
         };
         if (compared != null && literal != null) {
-          final (whenTrue, whenFalse) = walkCondition(compared);
+          final (:whenTrue, :whenFalse) = walkCondition(compared);
           return (operator.type == TokenType.EQ_EQ) == literal
-              ? (whenTrue, whenFalse)
-              : (whenFalse, whenTrue);
+              ? (whenTrue: whenTrue, whenFalse: whenFalse)
+              : (whenTrue: whenFalse, whenFalse: whenTrue);
         }
     }
     return null;
@@ -169,7 +179,7 @@ abstract base class ConditionWalk extends RecursiveAstVisitor<void> {
   void visitBinaryExpression(BinaryExpression node) {
     switch (node.operator.type) {
       case TokenType.AMPERSAND_AMPERSAND || TokenType.BAR_BAR:
-        final (whenTrue, whenFalse) = walkCondition(node);
+        final (:whenTrue, :whenFalse) = walkCondition(node);
         gap = whenTrue.meeting(whenFalse);
       case TokenType.QUESTION_QUESTION:
         // The right operand runs only when the left one is null.

@@ -26,7 +26,7 @@ Dart and Flutter code held to strict, measurable standards: rules, metrics and c
 
 ## Overview
 
-assay brings 155 rules, ten of them for security, seven metrics, five cross-file checks, three asset checks and five project-file checks. The same rules judge your code in the editor, in `dart analyze`, in CI and at the end of every turn of an AI coding agent. Setting it up takes one development dependency, one line in `analysis_options.yaml` and one program installed per machine.
+assay brings 159 rules, ten of them for security, seven metrics, five cross-file checks, three asset checks and five project-file checks. The same rules judge your code in the editor, in `dart analyze`, in CI and at the end of every turn of an AI coding agent. Setting it up takes one development dependency, one line in `analysis_options.yaml` and one program installed per machine.
 
 - **[Rules](https://assay-docs.vercel.app/rules-and-checks/)**: each rule is blocking or advisory. A blocking violation fails the gate; an advisory one does not, unless the project sets `assay.gate.fail_on_advisory`.
 - **[Fixes](https://assay-docs.vercel.app/fixes/)**: 51 rules have a fix. The editor offers it at the violation, and `assay fix` applies every available one across the project.

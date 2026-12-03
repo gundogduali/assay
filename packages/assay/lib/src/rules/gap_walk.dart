@@ -79,7 +79,7 @@ final class GapWalk extends ConditionWalk {
   void visitWhileStatement(WhileStatement node) {
     var after = Gap.unreachable;
     _walkRounds(() {
-      final (whenTrue, whenFalse) = walkCondition(node.condition);
+      final (:whenTrue, :whenFalse) = walkCondition(node.condition);
       after = after.meeting(whenFalse);
       gap = whenTrue;
       node.body.accept(this);
@@ -94,7 +94,7 @@ final class GapWalk extends ConditionWalk {
     _walkRounds(() {
       node.body.accept(this);
       gap = gap.meeting(_taken(_continuing, node));
-      final (whenTrue, whenFalse) = walkCondition(node.condition);
+      final (:whenTrue, :whenFalse) = walkCondition(node.condition);
       after = after.meeting(whenFalse);
       gap = whenTrue;
     });
@@ -150,7 +150,7 @@ final class GapWalk extends ConditionWalk {
         }
         _walkRounds(() {
           if (condition != null) {
-            final (whenTrue, whenFalse) = walkCondition(condition);
+            final (:whenTrue, :whenFalse) = walkCondition(condition);
             after = after.meeting(whenFalse);
             gap = whenTrue;
           }
@@ -192,7 +192,7 @@ final class GapWalk extends ConditionWalk {
           expression.accept(this);
         case SwitchPatternCase(:final guardedPattern):
           final guard = guardedPattern.whenClause?.expression;
-          if (guard != null) gap = walkCondition(guard).$1;
+          if (guard != null) gap = walkCondition(guard).whenTrue;
       }
       // A case with no statements shares those of the case after it.
       if (member.statements.isEmpty && member != node.members.last) continue;
@@ -212,7 +212,7 @@ final class GapWalk extends ConditionWalk {
     for (final switchCase in node.cases) {
       gap = before;
       final guard = switchCase.guardedPattern.whenClause?.expression;
-      if (guard != null) gap = walkCondition(guard).$1;
+      if (guard != null) gap = walkCondition(guard).whenTrue;
       switchCase.expression.accept(this);
       after = after.meeting(gap);
     }

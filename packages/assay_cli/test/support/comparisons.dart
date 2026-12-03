@@ -58,7 +58,7 @@ AssayResult resultToCompare(ResultScope scope) {
       conditions: [
         conditionOn(
           ConditionTarget.overall,
-          lines: (68, 100),
+          lines: (covered: 68, coverable: 100),
           least: 70,
           status: ConditionStatus.failed,
         ),

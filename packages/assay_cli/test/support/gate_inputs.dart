@@ -181,11 +181,14 @@ NewCoverageIgnore newCoverageIgnoreIn(
 /// the coverable ones.
 ConditionOutcome conditionOn(
   ConditionTarget on, {
-  required (int, int) lines,
+  required ({int covered, int coverable}) lines,
   num least = 80,
   ConditionStatus status = ConditionStatus.passed,
 }) {
-  final count = CoverageCount(coverable: lines.$2, covered: lines.$1);
+  final count = CoverageCount(
+    coverable: lines.coverable,
+    covered: lines.covered,
+  );
   return ConditionOutcome(
     metric: 'coverage',
     on: on,
@@ -224,11 +227,11 @@ ConditionOutcome notJudgedOn(
 /// of the code lines.
 ConditionOutcome ceilingOn(
   ConditionTarget on, {
-  required (int, int) lines,
+  required ({int duplicated, int codeLines}) lines,
   num most = 3,
   ConditionStatus status = ConditionStatus.passed,
 }) {
-  final (duplicated, codeLines) = lines;
+  final (:duplicated, :codeLines) = lines;
   return ConditionOutcome(
     metric: 'duplication',
     on: on,
@@ -270,13 +273,13 @@ List<ConditionOutcome> failedDuplicationConditions() => [
     ConditionTarget.newLines,
     most: 2.5,
     status: ConditionStatus.failed,
-    lines: (12, 400),
+    lines: (duplicated: 12, codeLines: 400),
   ),
   ceilingOn(
     ConditionTarget.overall,
     most: 5,
     status: ConditionStatus.failed,
-    lines: (57, 1000),
+    lines: (duplicated: 57, codeLines: 1000),
   ),
 ];
 

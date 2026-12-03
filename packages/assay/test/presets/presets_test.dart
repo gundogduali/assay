@@ -694,10 +694,10 @@ assay:
     );
 
     test('has the rules on whose lowest preset it is or comes after: 11 '
-        'under core, 115 under recommended and all 155 under strict', () {
+        'under core, 115 under recommended and all 159 under strict', () {
       expect(adopting(Preset.core).rulesOn, hasLength(11));
       expect(adopting(Preset.recommended).rulesOn, hasLength(115));
-      expect(adopting(Preset.strict).rulesOn, hasLength(155));
+      expect(adopting(Preset.strict).rulesOn, hasLength(159));
       for (final preset in Preset.values) {
         expect(adopting(preset).errors, isEmpty, reason: preset.name);
       }

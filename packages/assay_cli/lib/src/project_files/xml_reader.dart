@@ -298,9 +298,10 @@ final class _Open {
     required XmlNamespaces around,
   }) {
     final namespaces = around.declaring([
-      for (final attribute in written) (attribute.name, attribute.value),
+      for (final attribute in written)
+        (name: attribute.name, value: attribute.value),
     ]);
-    final (localName, namespace) = namespaces.resolve(
+    final (:localName, :namespace) = namespaces.resolve(
       name,
       isElement: true,
       at: start + 1,
@@ -339,7 +340,7 @@ final class _Open {
   );
 
   static XmlAttribute _resolved(_Written written, XmlNamespaces namespaces) {
-    final (localName, namespace) = namespaces.resolve(
+    final (:localName, :namespace) = namespaces.resolve(
       written.name,
       isElement: false,
       at: written.start,
