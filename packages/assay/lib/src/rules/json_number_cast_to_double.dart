@@ -11,6 +11,8 @@ import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/decoded_json.dart';
+import 'package:assay/src/rules/known_conditions.dart';
+import 'package:assay/src/rules/same_code.dart';
 
 /// Reports each cast of decoded JSON to `double` or `double?`:
 /// `json['price'] as double` throws on the Dart VM where the JSON holds a
@@ -22,7 +24,11 @@ import 'package:assay/src/rules/decoded_json.dart';
 /// [decoders], an index into decoded JSON, a local variable that one of
 /// these initializes, or the parameter of a `fromJson`. A cast of any
 /// other value, and a cast of decoded JSON to `num`, `int` or `Object`, is
-/// left alone.
+/// left alone, and so is a cast whose value the code has tested to be a
+/// `double` before: where `value is double` is known true, or
+/// `value is! double` known false, for the same code `value`, in the
+/// then-part of an `if` or a conditional, on the right of `&&`, or after
+/// `if (value is! double) return 0;`.
 ///
 /// A violation covers the cast. Its fix casts to `num` and converts:
 /// `x as double` becomes `(x as num).toDouble()`, and `x as double?`
@@ -86,12 +92,28 @@ final class _DoubleCasts extends RecursiveAstVisitor<void> {
   @override
   void visitAsExpression(AsExpression node) {
     if ((node.type.type?.isDartCoreDouble ?? false) &&
-        _origins.isDecoded(node.expression)) {
+        _origins.isDecoded(node.expression) &&
+        !_isTestedDouble(node)) {
       _casts.add(node);
     }
     super.visitAsExpression(node);
   }
 }
+
+/// Whether the value that [cast] casts is known to be a `double` where the
+/// cast runs: a test of the same code with `is double` is known true, or
+/// one with `is! double` known false.
+bool _isTestedDouble(AsExpression cast) => isKnownAt(
+  cast,
+  (condition, {required isTrue}) =>
+      condition is IsExpression &&
+      (condition.type.type?.isDartCoreDouble ?? false) &&
+      (condition.notOperator == null) == isTrue &&
+      sameCode(
+        condition.expression.unParenthesized,
+        cast.expression.unParenthesized,
+      ),
+);
 
 /// The cast that the violation at [site] covers, where its type is written
 /// as `double` or `double?` without a prefix.

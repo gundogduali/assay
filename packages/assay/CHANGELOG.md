@@ -2,7 +2,7 @@
 
 - Twelve new rules, 159 in all, 51 of them with a fix:
   - `discarded_new_value`, blocking, from `recommended`: a call whose only effect is the new value it returns, such as `name.trim();` or a lazy `map` of a list, where that value is dropped, outside a `try` that catches and outside the test side.
-  - `json_number_cast_to_double`, blocking, from `recommended`, with a fix: a cast of decoded JSON to `double`, which throws where the JSON holds a whole number.
+  - `json_number_cast_to_double`, blocking, from `recommended`, with a fix: a cast of decoded JSON to `double`, which throws where the JSON holds a whole number, unless a test before it says the value is a `double`.
   - `collection_as_map_key`, blocking, from `recommended`: a map keyed by lists, sets or maps, such as `Map<List<int>, String>`, whose lookups never find a key built anew.
   - `truncating_comparator`, blocking, from `recommended`, with a fix: a comparator that returns the difference of two numbers cut to an `int`, such as `(a.price - b.price).toInt()`, which takes values less than 1 apart as equal.
   - `mutating_cascade_assigned`, advisory, from `recommended`, with a fix: a cascade that changes a collection the code already holds, such as `items..sort()`, whose value is taken as a new collection.

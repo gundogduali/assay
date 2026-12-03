@@ -110,6 +110,28 @@ double rate(String text) => readJson(text) as double;
         },
       );
     });
+
+    test('a cast whose value was tested before, where the test is of '
+        'another value, of another type, or does not guard the cast', () async {
+      const source = '''
+import 'dart:convert';
+
+double rate(String text) {
+  final data = jsonDecode(text) as Map<String, dynamic>;
+  final fee = data['other'] is double ? data['fee'] as double : 0.0;
+  final tax = data['tax'] is String ? 0.0 : data['tax'] as double;
+  final tip = data['tip'] is double ? 0.0 : data['tip'] as double;
+  if (data['base'] is! double) print('no base');
+  return (data['base'] as double) + fee + tax + tip;
+}
+''';
+      expect(await violationsOf(rule, source), [
+        isViolationOf(rule.name, rangeOfText(source, "data['fee'] as double")),
+        isViolationOf(rule.name, rangeOfText(source, "data['tax'] as double")),
+        isViolationOf(rule.name, rangeOfText(source, "data['tip'] as double")),
+        isViolationOf(rule.name, rangeOfText(source, "data['base'] as double")),
+      ]);
+    });
   });
 
   group('json_number_cast_to_double does not report', () {
@@ -141,6 +163,36 @@ void run(String text, Map<String, Object?> values) {
   var data = jsonDecode(text);
   data = {'rate': 1.5};
   print(data['rate'] as double);
+}
+''', []);
+    });
+
+    test('a cast of a value tested to be a double before: in the then-part '
+        'of an if or a conditional, on the right of &&, in the else-part '
+        'of is! double, and after an early exit', () async {
+      await expectReported('''
+import 'dart:convert';
+
+double rate(String text) {
+  final data = jsonDecode(text) as Map<String, dynamic>;
+  if (data['rate'] is double) {
+    print(data['rate'] as double);
+  }
+  final fee = data['fee'] is double ? data['fee'] as double : 0.0;
+  final ok = data['tax'] is double && (data['tax'] as double) > 0;
+  if (data['tip'] is! double) {
+    print('no tip');
+  } else {
+    print(data['tip'] as double);
+  }
+  if (data['base'] is! double) return 0;
+  return (data['base'] as double) + fee + (ok ? 1 : 0);
+}
+
+double total(String text) {
+  final data = jsonDecode(text) as Map<String, dynamic>;
+  if (data['sum'] is! double) throw const FormatException('no sum');
+  return data['sum'] as double;
 }
 ''', []);
     });
