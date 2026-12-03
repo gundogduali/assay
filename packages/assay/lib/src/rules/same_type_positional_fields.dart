@@ -31,8 +31,14 @@ import 'package:assay/src/rules/violation_messages.dart';
 /// private declaration is left alone, and so are named fields and named
 /// parameters.
 ///
+/// A record type whose repeated positional fields are typed by a type
+/// parameter, `typedef Pair<T> = (T, T);`, is left alone as well, as the
+/// parameters of a function type are.
+///
 /// A violation covers the record type, or the name of the alias of the
-/// function type, once: a use of an alias is not reported.
+/// function type. A declaration is reported once, at the first of these it
+/// holds, the name of an alias before the record types in it: a use of an
+/// alias is not reported.
 final class SameTypePositionalFields extends Rule {
   /// Creates the rule.
   const SameTypePositionalFields();
@@ -96,10 +102,18 @@ final class _SwappableTypes extends RecursiveAstVisitor<void> {
   final List<SyntacticEntity> _aliases;
   final TypeSystem _types;
 
+  /// The declarations reported already, each once.
+  final Set<AstNode> _reported = {};
+
   @override
   void visitRecordTypeAnnotation(RecordTypeAnnotation node) {
-    final types = [for (final field in node.positionalFields) field.type.type];
-    if (_repeatsAType(types) && _isInPublicSignature(node)) {
+    final types = [
+      for (final field in node.positionalFields)
+        if (field.type.type is! TypeParameterType) field.type.type,
+    ];
+    if (_repeatsAType(types) &&
+        _isInPublicSignature(node) &&
+        _reported.add(_declarationOf(node))) {
       _records.add(node);
     }
     super.visitRecordTypeAnnotation(node);
@@ -109,18 +123,18 @@ final class _SwappableTypes extends RecursiveAstVisitor<void> {
   void visitGenericTypeAlias(GenericTypeAlias node) {
     final function = node.functionType;
     if (function != null && !_isPrivate(node.name.lexeme)) {
-      _judgeAlias(node.name, function.parameters);
+      _judgeAlias(node, function.parameters);
     }
     super.visitGenericTypeAlias(node);
   }
 
   @override
   void visitFunctionTypeAlias(FunctionTypeAlias node) {
-    if (!_isPrivate(node.name.lexeme)) _judgeAlias(node.name, node.parameters);
+    if (!_isPrivate(node.name.lexeme)) _judgeAlias(node, node.parameters);
     super.visitFunctionTypeAlias(node);
   }
 
-  void _judgeAlias(SyntacticEntity name, FormalParameterList parameters) {
+  void _judgeAlias(TypeAlias alias, FormalParameterList parameters) {
     final types = [
       for (final parameter in parameters.parameters)
         if (parameter.isPositional) parameter.declaredFragment?.element.type,
@@ -129,7 +143,7 @@ final class _SwappableTypes extends RecursiveAstVisitor<void> {
       for (final type in types)
         if (type is! TypeParameterType) type,
     ]);
-    if (repeated) _aliases.add(name);
+    if (repeated && _reported.add(alias)) _aliases.add(alias.name);
   }
 
   /// Whether two of [types] are the same type, nullable or not.
@@ -144,6 +158,22 @@ final class _SwappableTypes extends RecursiveAstVisitor<void> {
     return false;
   }
 }
+
+/// The declaration whose signature holds [record]: a type alias, a
+/// function, a method, a constructor, or the declaration of fields or
+/// variables; [record] itself where none holds it.
+AstNode _declarationOf(RecordTypeAnnotation record) =>
+    record.thisOrAncestorMatching(
+      (node) =>
+          node is TypeAlias ||
+          node is FunctionDeclaration ||
+          node is MethodDeclaration ||
+          node is ConstructorDeclaration ||
+          node is PrimaryConstructorDeclaration ||
+          node is FieldDeclaration ||
+          node is TopLevelVariableDeclaration,
+    ) ??
+    record;
 
 /// Whether [record] is written in a public type alias, or in the return
 /// type, the type of a parameter or the type of a field or a variable of a

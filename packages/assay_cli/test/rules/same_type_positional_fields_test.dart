@@ -115,6 +115,27 @@ typedef Pick<T> = T Function(T first, T second, String from, String to);
       );
       expect(violations.first.howToFix, 'Make the parameters named.');
     });
+
+    test('a declaration once, at the name of an alias of a function type '
+        'before the record types in it, and at the first record type of any '
+        'other', () async {
+      const source = '''
+typedef Swap = void Function((int, int) from, (int, int) to);
+typedef Span = (int, int) Function(int from, int to);
+typedef Segment = ((double, double), (double, double));
+
+(int, int) moved((int, int) from) => from;
+''';
+      Matcher at(String text, {String? inside}) =>
+          isViolationOf(rule.name, rangeOfText(source, text, inside: inside));
+
+      expect(await violationsOf(rule, source), [
+        at('Swap'),
+        at('Span'),
+        at('((double, double), (double, double))'),
+        at('(int, int)', inside: '(int, int) moved'),
+      ]);
+    });
   });
 
   group('same_type_positional_fields does not report', () {
@@ -169,6 +190,19 @@ typedef _Step = void Function(int from, int to);
 (double, {double lng}) half() => (1.0, lng: 2.0);
 
 Place place(Place from, _Step? step) => from;
+''', []);
+    });
+
+    test('a record type whose repeated positional fields are typed by a type '
+        'parameter', () async {
+      await expectReported('''
+typedef Pair<T> = (T, T);
+
+(T, T, String) twice<T>(T value) => (value, value, 'twice');
+
+class Swapper<K> {
+  (K, K) swap(K a, K b) => (b, a);
+}
 ''', []);
     });
   });
