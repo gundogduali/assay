@@ -8,6 +8,8 @@ import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/caught_errors.dart';
+import 'package:assay/src/rules/known_conditions.dart';
+import 'package:assay/src/rules/same_code.dart';
 import 'package:assay/src/rules/test_side.dart';
 import 'package:assay/src/rules/violation_messages.dart';
 
@@ -27,11 +29,16 @@ const _catchingStateErrors = {'StateError', 'Error'};
 /// `null` is no `orElse`.
 ///
 /// A lookup in the body of a `try` of the same function that catches a
-/// `StateError`, an `Error` or everything is left alone. Nothing on the test
-/// side of a project is judged, where a lookup that finds nothing fails the
-/// test that makes it.
+/// `StateError`, an `Error` or everything is left alone, and so is a lookup
+/// where `any` of the same receiver with the same test is known true: in
+/// the then-part of `if (items.any(test))`, on the right of `&&`, or after
+/// `if (!items.any(test)) return;`. Nothing on the test side of a project
+/// is judged, where a lookup that finds nothing fails the test that makes
+/// it.
 ///
 /// A violation covers the name of the member, and its message names it.
+/// The message of `singleWhere` says that it also throws where more than
+/// one element matches, which an `orElse` does not change.
 final class FirstWhereWithoutOrElse extends Rule {
   /// Creates the rule.
   const FirstWhereWithoutOrElse();
@@ -73,13 +80,18 @@ final class FirstWhereWithoutOrElse extends Rule {
     ];
   }
 
-  static String _messageFor(String member) =>
-      "'$member' throws a StateError when no element matches, and this call "
-      "gives it no 'orElse'.";
+  static String _messageFor(String member) => member == 'singleWhere'
+      ? "'singleWhere' throws a StateError when no element matches and when "
+            "more than one does, and this call gives it no 'orElse', which "
+            'covers only the first.'
+      : "'$member' throws a StateError when no element matches, and this "
+            "call gives it no 'orElse'.";
 
-  static String _howToFixFor(String member) =>
-      "Use '${member}OrNull' of package:collection and handle null, or give "
-      "'$member' an 'orElse'.";
+  static String _howToFixFor(String member) => member == 'singleWhere'
+      ? "Use 'singleWhereOrNull' of package:collection and handle null, which "
+            'it gives where no element or more than one matches.'
+      : "Use '${member}OrNull' of package:collection and handle null, or give "
+            "'$member' an 'orElse'.";
 }
 
 /// Collects the name of each lookup of an iterable without an `orElse`
@@ -95,12 +107,41 @@ final class _LookupsWithoutFallback extends RecursiveAstVisitor<void> {
     if (_lookups.contains(member.name) &&
         _isCollectionMember(member.element) &&
         !_hasFallback(node.argumentList) &&
-        !isCaughtAround(node, _catchingStateErrors)) {
+        !isCaughtAround(node, _catchingStateErrors) &&
+        !_isFoundForCertain(node)) {
       _names.add(member);
     }
     super.visitMethodInvocation(node);
   }
 }
+
+/// Whether [lookup] is known to find an element: `any` of the same
+/// receiver with the same test, both the same code, is known true where it
+/// runs.
+bool _isFoundForCertain(MethodInvocation lookup) {
+  final receiver = lookup.target;
+  final test = _testOf(lookup);
+  if (receiver == null || test == null) return false;
+  return isKnownAt(
+    lookup,
+    (condition, {required isTrue}) =>
+        isTrue &&
+        condition is MethodInvocation &&
+        condition.methodName.name == 'any' &&
+        _sameCode(condition.target, receiver) &&
+        _sameCode(_testOf(condition), test),
+  );
+}
+
+/// The first positional argument of [call], its test.
+Expression? _testOf(MethodInvocation call) =>
+    switch (call.argumentList.arguments) {
+      [final Expression test, ...] => test,
+      _ => null,
+    };
+
+bool _sameCode(Expression? a, Expression b) =>
+    a != null && sameCode(a.unParenthesized, b.unParenthesized);
 
 /// Whether [element] is a member of a collection class of `dart:core` or
 /// of `dart:collection`.

@@ -97,6 +97,57 @@ void find(Set<String> names, List<int>? maybe, List<int> values) {
         at('firstWhere', 'firstWhere((value) => value > 4'),
       ]);
     });
+
+    test('singleWhere with a message and a how-to-fix text that say it also '
+        'throws where more than one element matches', () async {
+      const source = '''
+int onlyAbove(List<int> values, int limit) =>
+    values.singleWhere((value) => value > limit);
+''';
+      final violations = await violationsOf(rule, source);
+
+      expect(violations, [
+        isViolationOf(rule.name, rangeOfText(source, 'singleWhere')),
+      ]);
+      expect(
+        violations.single.message,
+        "'singleWhere' throws a StateError when no element matches and when "
+        "more than one does, and this call gives it no 'orElse', which covers "
+        'only the first.',
+      );
+      expect(
+        violations.single.howToFix,
+        "Use 'singleWhereOrNull' of package:collection and handle null, which "
+        'it gives where no element or more than one matches.',
+      );
+    });
+
+    test('a lookup whose test any was asked of another receiver, with '
+        'another test, or where it is not known true', () async {
+      const source = '''
+void find(List<int> values, List<int> others) {
+  if (others.any((value) => value > 1)) {
+    print(values.firstWhere((value) => value > 1));
+  }
+  if (values.any((value) => value > 0)) {
+    print(values.lastWhere((value) => value > 2));
+  }
+  if (values.any((value) => value > 3)) {
+    print('found');
+  } else {
+    print(values.firstWhere((value) => value > 3));
+  }
+}
+''';
+      Matcher at(String member, String inside) =>
+          isViolationOf(rule.name, rangeOfText(source, member, inside: inside));
+
+      expect(await violationsOf(rule, source), [
+        at('firstWhere', 'firstWhere((value) => value > 1'),
+        at('lastWhere', 'lastWhere((value) => value > 2'),
+        at('firstWhere', 'firstWhere((value) => value > 3'),
+      ]);
+    });
   });
 
   group('first_where_without_or_else does not report', () {
@@ -134,6 +185,27 @@ class Shelf {
 Future<void> find(Shelf shelf, Stream<int> values) async {
   print(shelf.firstWhere((name) => name.isEmpty));
   print(await values.firstWhere((value) => value > 0));
+}
+''', []);
+    });
+
+    test('a lookup where any of the same receiver with the same test is '
+        'known true: in the then-part of an if or a conditional, on the right '
+        'of &&, and after an early exit', () async {
+      await expectReported('''
+int? find(List<int> values, Set<String> names) {
+  if (values.any((value) => value > 1)) {
+    print(values.firstWhere((value) => value > 1));
+  }
+  final name = names.any((name) => name.isEmpty)
+      ? names.singleWhere((name) => name.isEmpty)
+      : '';
+  final found =
+      values.any((value) => value > 2) &&
+      values.lastWhere((value) => value > 2) > 9;
+  print([name, found]);
+  if (!values.any((value) => value > 3)) return null;
+  return values.firstWhere((value) => value > 3);
 }
 ''', []);
     });
