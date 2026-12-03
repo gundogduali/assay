@@ -2,6 +2,7 @@ import 'package:analysis_server_plugin/edit/change_builder/change_builder.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/source/source_range.dart';
 import 'package:assay/src/configuration/configuration.dart' show Preset;
@@ -49,7 +50,10 @@ const _changing = {
 /// The target of the cascade is a list, a set or a map read from a
 /// variable, a field, a parameter or a property, also through a `!`; a
 /// collection literal, a constructor call or a method call such as
-/// `toList()`, which give a fresh collection, are left alone. A section
+/// `toList()`, which give a fresh collection, are left alone, and so is a
+/// local variable that one of them initializes and nothing assigns again:
+/// the function fills a collection of its own, and gives it away changed,
+/// as `return names..sort();` does. A section
 /// changes it where it calls one of the methods of the SDK that change a
 /// collection in place, such as `sort`, `add`, `remove`, `clear` or
 /// `putIfAbsent`, or assigns to an index of it. The value is used as a new
@@ -97,8 +101,10 @@ final class MutatingCascadeAssigned extends Rule {
 
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+    final fresh = _FreshLocals();
+    unit.unit.accept(fresh);
     final cascades = <CascadeExpression>[];
-    unit.unit.accept(_SharedCascades(cascades));
+    unit.unit.accept(_SharedCascades(cascades, fresh.locals));
     return [for (final cascade in cascades) violationAt(unit, cascade)];
   }
 }
@@ -106,14 +112,18 @@ final class MutatingCascadeAssigned extends Rule {
 /// Collects each cascade that changes a collection the code already holds
 /// and gives it where a new one is taken.
 final class _SharedCascades extends RecursiveAstVisitor<void> {
-  _SharedCascades(this._cascades);
+  _SharedCascades(this._cascades, this._fresh);
 
   final List<CascadeExpression> _cascades;
+
+  /// The local variables that hold a fresh collection.
+  final Set<Element> _fresh;
 
   @override
   void visitCascadeExpression(CascadeExpression node) {
     final target = _heldCollection(node.target);
     if (target != null &&
+        !(target is SimpleIdentifier && _fresh.contains(target.element)) &&
         node.cascadeSections.any(_changesTarget) &&
         _isTakenAsNew(node, target)) {
       _cascades.add(node);
@@ -136,6 +146,46 @@ Expression? _heldCollection(Expression target) {
     _ => false,
   };
   return isRead && _isChangeableCollection(read.staticType) ? read : null;
+}
+
+/// Collects the local variables of a unit that hold a fresh collection: a
+/// literal, a constructor call or a call, also awaited or the target of a
+/// cascade, initializes them, and nothing assigns them again.
+final class _FreshLocals extends RecursiveAstVisitor<void> {
+  final Set<Element> locals = {};
+  final Set<Element> _assigned = {};
+
+  @override
+  void visitVariableDeclaration(VariableDeclaration node) {
+    final element = node.declaredFragment?.element;
+    if (element is LocalVariableElement &&
+        !_assigned.contains(element) &&
+        _isFresh(node.initializer)) {
+      locals.add(element);
+    }
+    super.visitVariableDeclaration(node);
+  }
+
+  @override
+  void visitAssignmentExpression(AssignmentExpression node) {
+    final written = node.writeElement;
+    if (written is LocalVariableElement) {
+      _assigned.add(written);
+      locals.remove(written);
+    }
+    super.visitAssignmentExpression(node);
+  }
+
+  /// Whether [value] gives a fresh collection.
+  static bool _isFresh(Expression? value) => switch (value?.unParenthesized) {
+    TypedLiteral() ||
+    InstanceCreationExpression() ||
+    MethodInvocation() ||
+    FunctionExpressionInvocation() => true,
+    AwaitExpression(:final expression) => _isFresh(expression),
+    CascadeExpression(:final target) => _isFresh(target),
+    _ => false,
+  };
 }
 
 /// Whether [type] is a list, a set or a map of `dart:core`, or a type that

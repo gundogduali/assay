@@ -90,6 +90,22 @@ class Board {
       );
     });
 
+    test('a local variable that holds a collection the code already holds, '
+        'or that is assigned again', () async {
+      await expectReported(
+        '''
+List<int> pick(Map<String, List<int>> groups, List<int> fallback) {
+  final group = groups['a'] ?? fallback;
+  var chosen = <int>[];
+  chosen = fallback;
+  print(chosen..add(1));
+  return group..sort();
+}
+''',
+        ['chosen..add(1)', 'group..sort()'],
+      );
+    });
+
     test(
       'a function literal whose arrow body gives the changed list',
       () async {
@@ -124,6 +140,32 @@ List<List<int>> copies(List<int> items) {
   final listed = items.toList()..sort();
   final made = List.of(items)..sort();
   return [spread, listed, made];
+}
+''', []);
+    });
+
+    test('a local variable that a literal, a constructor call or a call, '
+        'also awaited, initializes and nothing assigns again: a collection '
+        'the function fills itself', () async {
+      await expectReported('''
+List<String> namesOf(Map<String, int> counts) {
+  final names = <String>[];
+  for (final name in counts.keys) {
+    names.add(name);
+  }
+  return names..sort();
+}
+
+Future<List<int>> loaded(Future<List<int>> Function() load) async {
+  final values = await load();
+  return values..sort();
+}
+
+List<int> copied(List<int> items) {
+  final copy = List.of(items);
+  final again = [...items]..shuffle();
+  print(again..add(1));
+  return copy..sort();
 }
 ''', []);
     });
