@@ -171,6 +171,7 @@ export 'src/rules/remainder_for_wrapping.dart';
 export 'src/rules/render_object_setter_without_equality_check.dart';
 export 'src/rules/return_at_function_end.dart';
 export 'src/rules/return_unawaited_in_try.dart';
+export 'src/rules/same_type_positional_fields.dart';
 export 'src/rules/secret_in_log.dart';
 export 'src/rules/secret_in_plain_preferences.dart';
 export 'src/rules/setstate_after_await.dart';
