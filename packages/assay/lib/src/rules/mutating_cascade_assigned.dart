@@ -53,14 +53,17 @@ const _changing = {
 /// `toList()`, which give a fresh collection, are left alone, and so is a
 /// local variable that one of them initializes and nothing assigns again:
 /// the function fills a collection of its own, and gives it away changed,
-/// as `return names..sort();` does. A section
-/// changes it where it calls one of the methods of the SDK that change a
+/// as `return names..sort();` does. A section changes it where it calls
+/// on the target itself one of the methods of the SDK that change a
 /// collection in place, such as `sort`, `add`, `remove`, `clear` or
-/// `putIfAbsent`, or assigns to an index of it. The value is used as a new
+/// `putIfAbsent`, or assigns to an index of it; `..[0].add(item)` changes
+/// an element of the target, and not the target. The value is used as a new
 /// one where it initializes a variable, is assigned to another variable,
 /// is returned, also by the arrow body of a function that returns a value,
 /// or is passed as an argument. A cascade that is a statement of its own is
-/// left alone.
+/// left alone, and so is a cascade on a parameter of the function literal
+/// whose result it is, the collection the caller gave it to fill and give
+/// back: `(sum, item) => sum..add(item)` given to `fold`.
 ///
 /// A violation covers the cascade. Its fix copies the target into a
 /// literal of its kind and keeps the cascade, `[...items]..sort()`, where
@@ -125,7 +128,8 @@ final class _SharedCascades extends RecursiveAstVisitor<void> {
     if (target != null &&
         !(target is SimpleIdentifier && _fresh.contains(target.element)) &&
         node.cascadeSections.any(_changesTarget) &&
-        _isTakenAsNew(node, target)) {
+        _isTakenAsNew(node, target) &&
+        !_isResultOfOwnParameter(node, target)) {
       _cascades.add(node);
     }
     super.visitCascadeExpression(node);
@@ -198,14 +202,44 @@ bool _isChangeableCollection(DartType? type) {
 }
 
 /// Whether [section], a section of a cascade, changes its target in place:
-/// it calls a method of the SDK that does, or assigns to an index.
+/// it calls a method of the SDK that does on the target itself, or assigns
+/// to an index of the target. A section that changes something it reads
+/// from the target, `..[0].add(item)` or `..first.sort()`, leaves the
+/// target as it was.
 bool _changesTarget(Expression section) => switch (section) {
-  MethodInvocation(:final methodName) =>
+  MethodInvocation(:final methodName, isCascaded: true) =>
     _changing.contains(methodName.name) &&
         (methodName.element?.library?.isInSdk ?? false),
-  AssignmentExpression(:final leftHandSide) => leftHandSide is IndexExpression,
+  AssignmentExpression(:final leftHandSide) =>
+    leftHandSide is IndexExpression && leftHandSide.isCascaded,
   _ => false,
 };
+
+/// Whether [cascade] is the result of a function literal and [target], what
+/// it changes, a parameter of that literal: the collection the caller gave
+/// it to fill and give back, as the callbacks of `fold` and of `update` of
+/// a map do.
+bool _isResultOfOwnParameter(CascadeExpression cascade, Expression target) {
+  final parameter = target is SimpleIdentifier ? target.element : null;
+  if (parameter is! FormalParameterElement) return false;
+  AstNode outer = cascade;
+  while (outer.parent is ParenthesizedExpression) {
+    outer = outer.parent ?? outer;
+  }
+  final body = switch (outer.parent) {
+    final ExpressionFunctionBody body => body,
+    final ReturnStatement statement =>
+      statement.thisOrAncestorOfType<FunctionBody>(),
+    _ => null,
+  };
+  final function = body?.parent;
+  return function is FunctionExpression &&
+      function.parent is! FunctionDeclaration &&
+      (function.parameters?.parameters.any(
+            (declared) => declared.declaredFragment?.element == parameter,
+          ) ??
+          false);
+}
 
 /// Whether the value of [cascade], whose target reads [held], is taken
 /// where a new collection is: a variable it initializes, another variable

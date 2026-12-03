@@ -5,7 +5,7 @@
   - `json_number_cast_to_double`, blocking, from `recommended`, with a fix: a cast of decoded JSON to `double`, which throws where the JSON holds a whole number, unless a test before it says the value is a `double`.
   - `collection_as_map_key`, blocking, from `recommended`: a map keyed by lists, sets or maps, such as `Map<List<int>, String>`, whose lookups never find a key built anew.
   - `truncating_comparator`, blocking, from `recommended`, with a fix: a comparator that returns the difference of two numbers cut to an `int`, such as `(a.price - b.price).toInt()`, which takes values less than 1 apart as equal.
-  - `mutating_cascade_assigned`, advisory, from `recommended`, with a fix: a cascade that changes a collection the code already holds, such as `items..sort()`, whose value is taken as a new collection.
+  - `mutating_cascade_assigned`, advisory, from `recommended`, with a fix: a cascade that changes a collection the code already holds, such as `items..sort()`, whose value is taken as a new collection; a cascade on a parameter of the function literal whose result it is, as given to `fold`, is left alone.
   - `remainder_for_wrapping`, advisory, from `recommended`, with a fix: `remainder` of a subtraction or a negation, such as `(index - 1).remainder(count)`, which gives -1 where wrapping around wanted the last place.
   - `first_where_without_or_else`, advisory, from `strict`: `firstWhere`, `lastWhere` or `singleWhere` without `orElse`, which throws a `StateError` when no element matches.
   - `exposed_mutable_collection`, advisory, from `strict`: a public getter typed as a `List`, a `Set` or a `Map` that gives back a private field, such as `List<Item> get items => _items;`, so that a caller can change the object's own collection.

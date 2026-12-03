@@ -117,6 +117,24 @@ List<int> Function() sorter(List<int> items) => () => items..sort();
         );
       },
     );
+
+    test('a cascade on a parameter of a function it is not the result of, or '
+        'of a function that is no literal', () async {
+      const source = '''
+List<int> sortedCopy(List<int> items) => items..sort();
+
+void run(List<List<int>> rows) {
+  rows.forEach((row) {
+    final sorted = row..sort();
+    print(sorted);
+  });
+}
+''';
+      expect(await violationsOf(rule, source), [
+        isViolationOf(rule.name, rangeOfText(source, 'items..sort()')),
+        isViolationOf(rule.name, rangeOfText(source, 'row..sort()')),
+      ]);
+    });
   });
 
   group('mutating_cascade_assigned does not report', () {
@@ -178,6 +196,43 @@ List<int> run(List<int> items) {
   items = items..sort();
   print(length);
   return items..toString();
+}
+''', []);
+    });
+
+    test('a section that changes something it reads from the target, and '
+        'not the target', () async {
+      await expectReported('''
+class Board {
+  final List<List<int>> _rows = [
+    [0],
+    [1],
+  ];
+  final Map<String, List<int>> _byKey = {'a': []};
+
+  List<List<int>> marked() => _rows..[0].add(9);
+
+  List<List<int>> firstSorted() => _rows..first.sort();
+
+  Map<String, List<int>> tagged() => _byKey..['a']!.add(1);
+
+  List<List<int>> cleared() => _rows..[0][0] = 0;
+}
+''', []);
+    });
+
+    test('a cascade on a parameter of the function literal whose result it '
+        'is, as given to fold or to update of a map', () async {
+      await expectReported('''
+List<int> flatten(List<List<int>> rows) =>
+    rows.fold<List<int>>([], (all, row) => all..addAll(row));
+
+Set<int> collect(List<int> ids) => ids.fold(<int>{}, (seen, id) {
+  return seen..add(id);
+});
+
+void group(Map<String, List<int>> groups, String key, int value) {
+  groups.update(key, (list) => (list..add(value)), ifAbsent: () => [value]);
 }
 ''', []);
     });
