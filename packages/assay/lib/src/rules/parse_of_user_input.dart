@@ -10,6 +10,8 @@ import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
 import 'package:assay/src/rules/caught_errors.dart';
 import 'package:assay/src/rules/flutter_types.dart';
+import 'package:assay/src/rules/known_conditions.dart';
+import 'package:assay/src/rules/same_code.dart';
 import 'package:assay/src/rules/widget_expressions.dart';
 
 /// The classes of `dart:core` whose `parse` reads a number or a date.
@@ -53,7 +55,9 @@ const _catchingFormatErrors = {'FormatException', 'Exception'};
 ///
 /// A `parse` in the body of a `try` of the same function that catches a
 /// `FormatException`, an `Exception` or everything is left alone, and so
-/// is `tryParse`.
+/// is `tryParse`, and a `parse` of text that the function has checked
+/// with `tryParse` of the same class before, leaving where it gave null:
+/// `if (int.tryParse(text) == null) return 'Not a number';`.
 ///
 /// A violation covers the call.
 final class ParseOfUserInput extends Rule {
@@ -103,10 +107,48 @@ final class _UncheckedParses extends RecursiveAstVisitor<void> {
     final text = _isParse(node) ? _textOf(node) : null;
     if (text != null &&
         _typed.isTyped(text) &&
-        !isCaughtAround(node, _catchingFormatErrors)) {
+        !isCaughtAround(node, _catchingFormatErrors) &&
+        !_isCheckedBefore(node, text)) {
       _calls.add(node);
     }
     super.visitMethodInvocation(node);
+  }
+
+  /// Whether `tryParse` of the class of [call], of the same code as [text],
+  /// is known not to have given null where [call] runs, as after
+  /// `if (int.tryParse(text) == null) return 'Not a number';`.
+  static bool _isCheckedBefore(MethodInvocation call, Expression text) {
+    final owner = call.methodName.element?.enclosingElement;
+    return isKnownAt(call, (condition, {required isTrue}) {
+      final tried = _testedForNull(condition, isNull: !isTrue);
+      return tried is MethodInvocation &&
+          tried.methodName.name == 'tryParse' &&
+          tried.methodName.element?.enclosingElement == owner &&
+          switch (tried.argumentList.arguments) {
+            [final Expression tested, ...] => sameCode(
+              tested.unParenthesized,
+              text.unParenthesized,
+            ),
+            _ => false,
+          };
+    });
+  }
+
+  /// The value that [condition] compares with `null`, where the condition
+  /// holds when that value is null and [isNull] is `true`, `value == null`,
+  /// or when it is not null and [isNull] is `false`, `value != null`;
+  /// `null` for any other condition.
+  static Expression? _testedForNull(
+    Expression condition, {
+    required bool isNull,
+  }) {
+    if (condition is! BinaryExpression) return null;
+    final wanted = isNull ? TokenType.EQ_EQ : TokenType.BANG_EQ;
+    if (condition.operator.type != wanted) return null;
+    return switch ((condition.leftOperand, condition.rightOperand)) {
+      (NullLiteral(), final value) || (final value, NullLiteral()) => value,
+      _ => null,
+    };
   }
 
   /// Whether [call] is the static `parse` of a number or a date of

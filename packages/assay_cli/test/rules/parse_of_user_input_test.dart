@@ -151,6 +151,25 @@ void main() {
         ],
       );
     });
+
+    test('a parse of text checked before with tryParse of another class, of '
+        'other text, or without leaving where it gave null', () async {
+      final source = formOf(
+        body: '''
+    if (double.tryParse(_amount.text) == null) return;
+    total = int.parse(_amount.text);
+    if (int.tryParse(widget.note.text) == null) return;
+    total = int.parse(_amount.text.trim());
+    if (num.tryParse(widget.note.text) == null) print('Not a number');
+    total = num.parse(widget.note.text);
+''',
+      );
+      await expectReported(source, [
+        'int.parse(_amount.text)',
+        'int.parse(_amount.text.trim())',
+        'num.parse(widget.note.text)',
+      ]);
+    });
   });
 
   group('parse_of_user_input does not report', () {
@@ -204,6 +223,35 @@ void main() {
         onChanged: (text) {
           text = text.isEmpty ? '0' : text;
           total = int.parse(text);
+        },
+      ),
+''',
+        ),
+        [],
+      );
+    });
+
+    test('a parse of text that tryParse of the same class has checked '
+        'before, leaving where it gave null', () async {
+      await expectReported(
+        formOf(
+          body: '''
+    if (int.tryParse(_amount.text) == null) return;
+    total = int.parse(_amount.text);
+''',
+          fields: '''
+      TextFormField(
+        validator: (value) {
+          if (value == null || double.tryParse(value) == null) {
+            return 'Not a number';
+          }
+          total = double.parse(value);
+          return null;
+        },
+      ),
+      TextField(
+        onSubmitted: (text) {
+          if (num.tryParse(text) != null) total = num.parse(text);
         },
       ),
 ''',
