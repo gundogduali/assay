@@ -30,14 +30,15 @@ const _unmodifiableViews = {
 /// collection no one can change.
 const _unmodifiable = 'unmodifiable';
 
-/// Reports a public getter of a class, a mixin, an enum or an extension
+/// Reports a public getter of a public class, mixin, enum or extension
 /// type that is typed as a `List`, a `Set` or a `Map` of `dart:core`,
 /// nullable or not, and gives back a private field of the same
 /// declaration as it is: `List<Item> get items => _items;`. The caller
 /// gets the object's own collection and can change it behind the object's
 /// back, with `add` or `clear`.
 ///
-/// Left alone: a getter typed `Iterable` or an unmodifiable view, such as
+/// Left alone: a getter of a private declaration, which only its library
+/// can reach; a getter typed `Iterable` or an unmodifiable view, such as
 /// `UnmodifiableListView`, and a field that, as far as the rule sees, only
 /// ever holds a collection no one can change: a constant, or the result of
 /// `List.unmodifiable`, `Set.unmodifiable`, `Map.unmodifiable` or of the
@@ -166,7 +167,10 @@ final class _ExposingGetters extends RecursiveAstVisitor<void> {
   }
 
   void _judge(List<ClassMember> members, InstanceElement? owner) {
-    if (owner == null) return;
+    final name = owner?.name;
+    if (owner == null || name == null || Identifier.isPrivateName(name)) {
+      return;
+    }
     for (final member in members) {
       if (member is MethodDeclaration &&
           member.isGetter &&

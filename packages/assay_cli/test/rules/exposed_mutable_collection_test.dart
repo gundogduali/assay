@@ -256,6 +256,38 @@ class Pair {
 }
 ''', []);
     });
+
+    test('a getter of a private class, mixin, enum or extension type, which '
+        'only its library can reach', () async {
+      await expectReported('''
+class _Cart {
+  final List<int> _items = [];
+
+  List<int> get items => _items;
+}
+
+mixin _Tagged {
+  final Set<String> _tags = {};
+
+  Set<String> get tags => _tags;
+}
+
+enum _Mode {
+  light;
+
+  static final Map<String, int> _counts = {};
+
+  static Map<String, int> get counts => _counts;
+}
+
+extension type _Ids(List<int> _raw) {
+  List<int> get raw => _raw;
+}
+
+void use(_Cart cart, _Tagged tagged, _Ids ids) =>
+    print([cart.items, tagged.tags, _Mode.counts, _Mode.light, ids.raw]);
+''', []);
+    });
   });
 
   group("exposed_mutable_collection, in assay's engine,", () {
