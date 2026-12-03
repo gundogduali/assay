@@ -81,6 +81,7 @@ export 'src/rules/credential_names.dart';
 export 'src/rules/credential_shapes.dart';
 export 'src/rules/default_to_string.dart';
 export 'src/rules/deterministic_encryption.dart';
+export 'src/rules/discarded_new_value.dart';
 export 'src/rules/dispose_owned_resources.dart';
 export 'src/rules/doubled_slash_in_uri.dart';
 export 'src/rules/duplicate_cascade_assignment.dart';
