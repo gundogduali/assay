@@ -1,8 +1,8 @@
 name: assay_lints
 description: >-
-  The presets of assay: the options files a project includes to adopt
-  assay's rules. It holds no code and depends on no package.
-version: 0.1.1
+  The presets of assay, deterministic checks for Dart and Flutter: the options
+  files a project includes to adopt its rules. No code, no dependencies.
+version: 0.2.0
 repository: https://github.com/gundogduali/assay/tree/main/packages/assay_lints
 issue_tracker: https://github.com/gundogduali/assay/issues
 documentation: https://assay-docs.vercel.app

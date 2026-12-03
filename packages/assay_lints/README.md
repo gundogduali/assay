@@ -10,6 +10,10 @@
 
 ---
 
+**Deterministic checks for Dart and Flutter. Same code, same verdict, every time.**
+
+More and more code is written by AI agents, and an agent can forget a rule or get one wrong. assay has no model in the loop: each rule is a static check of the code's syntax and types. It never forgets a rule and never guesses, so the same code gets the same verdict in the editor, in CI and at the end of every agent turn. The aim: make bad code and avoidable bugs rare, with checks you can read, run and trust.
+
 The presets of assay: the options files a Dart or Flutter project includes to adopt assay's rules.
 
 `assay_lints` holds three options files and nothing else. It has no Dart code and depends on no package, so adding it can never make your `pub get` fail over a conflict with another package.

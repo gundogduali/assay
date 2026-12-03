@@ -1,7 +1,8 @@
 name: assay_cli
 description: >-
-  The command-line program of assay: its own engine, the gate and the
-  commands.
+  The command-line program of assay: deterministic checks for Dart and
+  Flutter, and a gate for CI and AI coding agents. Same code, same verdict,
+  every time.
 version: 0.1.1
 repository: https://github.com/gundogduali/assay/tree/main/packages/assay_cli
 issue_tracker: https://github.com/gundogduali/assay/issues

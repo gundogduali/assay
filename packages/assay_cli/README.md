@@ -10,6 +10,10 @@
 
 ---
 
+**Deterministic checks for Dart and Flutter. Same code, same verdict, every time.**
+
+More and more code is written by AI agents, and an agent can forget a rule or get one wrong. assay has no model in the loop: each rule is a static check of the code's syntax and types. It never forgets a rule and never guesses, so the same code gets the same verdict in the editor, in CI and at the end of every agent turn. The aim: make bad code and avoidable bugs rare, with checks you can read, run and trust.
+
 The command-line program of assay. It judges a Dart or Flutter project with assay's rules outside the editor, and holds a change to the gate: in CI, on the files a change touched, or at the end of an AI coding agent's turn.
 
 **Learn more at [assay-docs.vercel.app](https://assay-docs.vercel.app)!**

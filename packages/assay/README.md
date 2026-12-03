@@ -10,6 +10,10 @@
 
 ---
 
+**Deterministic checks for Dart and Flutter. Same code, same verdict, every time.**
+
+More and more code is written by AI agents, and an agent can forget a rule or get one wrong. assay has no model in the loop: each rule is a static check of the code's syntax and types. It never forgets a rule and never guesses, so the same code gets the same verdict in the editor, in CI and at the end of every agent turn. The aim: make bad code and avoidable bugs rare, with checks you can read, run and trust.
+
 The analyzer plugin of assay: the rules and metrics that hold Dart and Flutter code to strict, measurable standards, in the editor and in `dart analyze`.
 
 Each rule is blocking or advisory: a blocking violation fails the gate, an advisory one does not, unless the project sets `assay.gate.fail_on_advisory`. The same rules judge in the editor, in `dart analyze` and in the command-line program [`assay_cli`](https://github.com/gundogduali/assay/tree/main/packages/assay_cli), which holds a change to the gate in CI and at the end of an AI coding agent's turn.
