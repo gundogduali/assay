@@ -116,6 +116,7 @@ export 'src/rules/inferable_type_arguments_written_out.dart';
 export 'src/rules/inline_pragma_without_body.dart';
 export 'src/rules/javascript_channel_open_to_any_page.dart';
 export 'src/rules/json_cast_to_typed_collection.dart';
+export 'src/rules/json_number_cast_to_double.dart';
 export 'src/rules/keyword_on_wildcard.dart';
 export 'src/rules/late_field_never_assigned.dart';
 export 'src/rules/lifecycle_super_call_order.dart';
