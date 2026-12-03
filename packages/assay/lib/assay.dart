@@ -194,6 +194,7 @@ export 'src/rules/truncating_comparator.dart';
 export 'src/rules/type_filter_keeps_everything.dart';
 export 'src/rules/type_parameter_shadows_type.dart';
 export 'src/rules/typed_source_copied_with_from.dart';
+export 'src/rules/typedef_for_primitive.dart';
 export 'src/rules/unencodable_value_in_to_json.dart';
 export 'src/rules/uneven_digit_groups.dart';
 export 'src/rules/unreachable_extension_member.dart';
