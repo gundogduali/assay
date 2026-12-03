@@ -100,6 +100,7 @@ export 'src/rules/empty_test_group.dart';
 export 'src/rules/enum_compared_in_if_chain.dart';
 export 'src/rules/enum_value_by_index.dart';
 export 'src/rules/extends_object_written_out.dart';
+export 'src/rules/first_where_without_or_else.dart';
 export 'src/rules/flexible_outside_flex.dart';
 export 'src/rules/foldable_negation.dart';
 export 'src/rules/for_loop_updates_wrong_variable.dart';
