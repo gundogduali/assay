@@ -118,20 +118,61 @@ void main() {
         at('name[2]'),
       ]);
     });
+
+    test('a cut in either branch of a conditional that is the text shown, or '
+        'a value of it, and a cut of the text of a string', () async {
+      final source = widgetOf(r'''
+      Text(title.length > 20 ? '${title.substring(0, 20)}...' : title),
+      Text(name.isEmpty ? '' : name[0]),
+      Text('${name.isEmpty ? '?' : name[1]}.'),
+      Text(name.toString().substring(0, 2)),''');
+
+      await expectReported(source, [
+        'title.substring(0, 20)',
+        'name[0]',
+        'name[1]',
+        'name.toString().substring(0, 2)',
+      ]);
+    });
   });
 
   group('substring_of_display_text does not report', () {
     test('a whole string, a cut that goes elsewhere first, an element of a '
-        'list, a cut chosen by a condition, and a cut given as anything but '
-        'the text shown', () async {
+        'list, and a cut given as anything but the text shown', () async {
       await expectReported(
         widgetOf('''
       Text(name),
       Text(title.substring(0, 3).length.toString()),
       Text(names[0]),
-      Text(name.isEmpty ? '' : name[0]),
       Text(title, key: ValueKey(title.substring(1))),
       SelectableText.rich(TextSpan(text: title, semanticsLabel: name[0])),'''),
+        [],
+      );
+    });
+
+    test(
+      'a cut at computed places alone, such as the ends of a selection',
+      () async {
+        await expectReported(
+          widgetOf('''
+      Text(title.substring(name.length)),
+      Text(title.substring(title.length - 3, title.length)),
+      Text(title[name.length]),'''),
+          [],
+        );
+      },
+    );
+
+    test('a cut of the text of a number, a date, a duration or a bool of '
+        'dart:core, which is written in ASCII alone', () async {
+      await expectReported(
+        widgetOf('''
+      Text(DateTime.now().toIso8601String().substring(0, 10)),
+      Text(DateTime.now().toString().substring(11, 16)),
+      Text(names.length.toString()[0]),
+      Text((2.5).toStringAsFixed(1).substring(0, 1)),
+      Text(const Duration(seconds: 90).toString().substring(2)),
+      Text(name.isEmpty.toString()[0]),'''),
         [],
       );
     });

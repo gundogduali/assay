@@ -19,6 +19,29 @@ const _showingTheirFirstArgument = ['Text', 'SelectableText'];
 /// The class of Flutter whose argument `text` is the text it shows.
 const _span = 'TextSpan';
 
+/// The classes of `dart:core` whose text, by the members of [_asciiTexts],
+/// is written in ASCII alone: digits, signs, letters of the Latin alphabet
+/// and punctuation.
+const _writtenInAscii = {
+  'num',
+  'int',
+  'double',
+  'BigInt',
+  'bool',
+  'DateTime',
+  'Duration',
+};
+
+/// The members that give the text of a value of [_writtenInAscii].
+const _asciiTexts = {
+  'toString',
+  'toIso8601String',
+  'toStringAsFixed',
+  'toStringAsExponential',
+  'toStringAsPrecision',
+  'toRadixString',
+};
+
 /// The members of `String` that give the text they are called on with its
 /// letters changed or its ends trimmed, and any cut in it kept.
 const _keepingTheCut = {
@@ -40,7 +63,17 @@ const _keepingTheCut = {
 /// cut is that argument itself, a value of a string interpolation that is
 /// the argument, or an operand of a `+` of strings that is, also through
 /// brackets and through `toUpperCase`, `toLowerCase` and the trims, which
-/// keep the cut: `Text(name[0].toUpperCase())`.
+/// keep the cut: `Text(name[0].toUpperCase())`. Both branches of a
+/// conditional that is such a text or such a value are asked:
+/// `Text(long ? '${title.substring(0, 20)}...' : title)`.
+///
+/// A cut is reported where one of its bounds at least is an integer
+/// literal, `substring(0, 20)` or `name[0]`, the shape of a cut to a
+/// length chosen for the screen; a cut at computed places alone, such as
+/// the ends of a selection, is left alone. So is a cut of the text that
+/// `toString`, `toIso8601String`, `toStringAsFixed` and the like give of a
+/// number, a date, a duration or a `bool` of `dart:core`, which is written
+/// in ASCII alone.
 ///
 /// A violation covers the call of `substring` or the index read.
 final class SubstringOfDisplayText extends Rule {
@@ -126,7 +159,10 @@ final class _CutsOfShownText extends RecursiveAstVisitor<void> {
               _isString(value.staticType):
         _addCutsIn(leftOperand);
         _addCutsIn(rightOperand);
-      case _ when _isCut(value):
+      case ConditionalExpression(:final thenExpression, :final elseExpression):
+        _addCutsIn(thenExpression);
+        _addCutsIn(elseExpression);
+      case _ when _isCut(value) && _hasLiteralBound(value) && !_isAscii(value):
         _cuts.add(value);
     }
   }
@@ -173,6 +209,36 @@ final class _CutsOfShownText extends RecursiveAstVisitor<void> {
     IndexExpression() => _isString(value.realTarget.staticType),
     _ => false,
   };
+
+  /// Whether one bound at least of [cut], a `substring` or an index read,
+  /// is an integer literal.
+  static bool _hasLiteralBound(Expression cut) {
+    final bounds = switch (cut) {
+      MethodInvocation(:final argumentList) =>
+        argumentList.arguments.whereType<Expression>(),
+      IndexExpression(:final index) => [index],
+      _ => const <Expression>[],
+    };
+    return bounds.any((bound) => bound.unParenthesized is IntegerLiteral);
+  }
+
+  /// Whether [cut] cuts the text of a value of `dart:core` that is written
+  /// in ASCII alone: `date.toIso8601String().substring(0, 10)`.
+  static bool _isAscii(Expression cut) {
+    final text = switch (cut) {
+      MethodInvocation(:final realTarget?) => realTarget,
+      IndexExpression(:final realTarget) => realTarget,
+      _ => null,
+    }?.unParenthesized;
+    if (text is! MethodInvocation ||
+        !_asciiTexts.contains(text.methodName.name)) {
+      return false;
+    }
+    final owner = text.methodName.element?.enclosingElement;
+    return owner is InterfaceElement &&
+        owner.library.isDartCore &&
+        _writtenInAscii.contains(owner.name);
+  }
 
   static bool _isStringMember(Element? element) {
     final owner = element?.enclosingElement;

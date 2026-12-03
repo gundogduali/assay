@@ -12,7 +12,7 @@
   - `typedef_for_primitive`, advisory, from `strict`: a type alias of an `int`, a `double`, a `num`, a `String` or a `bool`, such as `typedef OrderId = int;`, which is no type of its own.
   - `same_type_positional_fields`, advisory, from `strict`: a record type in a public signature with two positional fields of the same type, such as `(double, double)`, and a public alias of a function type with two positional parameters of the same type, whose values can be swapped unnoticed.
   - `parse_of_user_input`, advisory, from `recommended`: `int.parse`, `double.parse`, `num.parse` or `DateTime.parse` of text a person typed, which throws on text such as `12,5`, unless `tryParse` of the same text has been checked before.
-  - `substring_of_display_text`, advisory, from `strict`: a `substring` or an index read of a string that goes straight into the text of a `Text`, a `SelectableText` or a `TextSpan`, which can cut an emoji in two.
+  - `substring_of_display_text`, advisory, from `strict`: a `substring` or an index read with an integer literal for a bound, such as `title.substring(0, 20)` or `name[0]`, of a string that goes straight into the text of a `Text`, a `SelectableText` or a `TextSpan`, also through either branch of a conditional, which can cut an emoji in two.
 - `private_field_never_assigned` also reports a static field with a public name that only its library can reach: a static field of a private class, mixin, enum or extension type, or of an extension without a name. Where a public type alias of the library names the declaration, the field is not reported.
 - An example, under the tab Example on pub.dev.
 
