@@ -186,6 +186,7 @@ export 'src/rules/test_requires_assertion.dart';
 export 'src/rules/text_field_without_value_channel.dart';
 export 'src/rules/thrown_object_without_to_string.dart';
 export 'src/rules/top_level_shadows_inherited_member.dart';
+export 'src/rules/truncating_comparator.dart';
 export 'src/rules/type_filter_keeps_everything.dart';
 export 'src/rules/type_parameter_shadows_type.dart';
 export 'src/rules/typed_source_copied_with_from.dart';
