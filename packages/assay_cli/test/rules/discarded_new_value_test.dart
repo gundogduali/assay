@@ -181,6 +181,64 @@ int days(DateTime start, DateTime end) {
         ['day.add(const Duration(days: 1))'],
       );
     });
+
+    test('a lazy member of an iterable that another library of the SDK '
+        'declares, of a ListBase and of a ListQueue', () async {
+      await expectReported(
+        '''
+import 'dart:collection';
+
+class Row extends ListBase<int> {
+  final List<int> _cells = [];
+
+  @override
+  int get length => _cells.length;
+
+  @override
+  set length(int value) => _cells.length = value;
+
+  @override
+  int operator [](int index) => _cells[index];
+
+  @override
+  void operator []=(int index, int value) => _cells[index] = value;
+}
+
+void run(Row row, ListQueue<int> waiting) {
+  row.map((cell) => cell + 1);
+  waiting.where((id) => id > 0);
+}
+''',
+        ['row.map((cell) => cell + 1)', 'waiting.where((id) => id > 0)'],
+      );
+    });
+
+    test('a call over more than one line at the name of its member, and a '
+        'call on one line at the whole call', () async {
+      const source = '''
+class Settings {
+  const Settings(this.label);
+
+  final String label;
+
+  Settings copyWith({String? label}) => Settings(label ?? this.label);
+}
+
+void run(Settings settings, String name) {
+  settings.copyWith(
+    label: 'a',
+  );
+  name.trim();
+}
+''';
+      expect(await violationsOf(rule, source), [
+        isViolationOf(
+          rule.name,
+          rangeOfText(source, 'copyWith', occurrence: 1),
+        ),
+        isViolationOf(rule.name, rangeOfText(source, 'name.trim()')),
+      ]);
+    });
   });
 
   group('discarded_new_value does not report', () {
@@ -237,6 +295,40 @@ void run(Text text, Editor editor, Store store, dynamic value) {
   value.trim();
 }
 ''', []);
+    });
+    test('a call in the body of a try that has a catch clause, which may be '
+        'made to see whether it throws', () async {
+      await expectReported('''
+bool fits(String text, int end) {
+  try {
+    text.substring(0, end);
+    return true;
+  } on RangeError {
+    return false;
+  }
+}
+
+bool parses(String text) {
+  try {
+    text.trim();
+  } catch (_) {
+    return false;
+  }
+  return true;
+}
+''', []);
+    });
+
+    test('anything on the test side of a project', () async {
+      expect(
+        await violationsOf(rule, '''
+void run(String name, DateTime start) {
+  name.trim();
+  start.add(const Duration(days: 1));
+}
+''', placed: const Placed(path: 'test/names_test.dart')),
+        isEmpty,
+      );
     });
   });
 

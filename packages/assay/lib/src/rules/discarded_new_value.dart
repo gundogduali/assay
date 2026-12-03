@@ -1,4 +1,5 @@
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/syntactic_entity.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
@@ -8,6 +9,8 @@ import 'package:assay/src/rule_core/rule.dart';
 import 'package:assay/src/rule_core/rule_parameters.dart';
 import 'package:assay/src/rule_core/tier.dart';
 import 'package:assay/src/rule_core/violation.dart';
+import 'package:assay/src/rules/caught_errors.dart';
+import 'package:assay/src/rules/test_side.dart';
 import 'package:assay/src/rules/violation_messages.dart';
 
 /// The members of the types of `dart:core` whose only effect is the new
@@ -74,18 +77,23 @@ const _lazy = {
 /// trimmed text, the later date, the rounded number, or a lazy iterable of
 /// an iterable, whose callback runs only once it is read: `where`, `map`,
 /// `expand`, `whereType`, `skip`, `take`, `skipWhile`, `takeWhile`,
-/// `followedBy` and `cast`. A method named `copyWith` of any type, also one
-/// called through a getter of that name, as a generated `copyWith` is,
-/// counts as well where it returns a value that is not a future.
+/// `followedBy` and `cast`, also as another library of the SDK declares
+/// them for an iterable of its own, such as a `ListBase` or a `ListQueue`.
+/// A method named `copyWith` of any type, also one called through a getter
+/// of that name, as a generated `copyWith` is, counts as well where it
+/// returns a value that is not a future.
 ///
 /// The value is dropped where the call is an expression statement or an
 /// updater of a `for` loop. A value used in any way, assigned, returned,
 /// passed, awaited or read on, and a section of a cascade are left alone,
 /// and so are `toList` and `toSet`, which run the iterable, and the
 /// members of the other types: the SDK reports the dropped result of a
-/// method marked `@useResult` itself.
+/// method marked `@useResult` itself. A call in the body of a `try` that
+/// has a `catch` clause is left alone, since it may be made to see whether
+/// it throws, and so is the whole test side of a project.
 ///
-/// A violation covers the call and names the member.
+/// A violation covers the call, or the name of its member where the call
+/// spans more than one line, and names the member.
 final class DiscardedNewValue extends Rule {
   /// Creates the rule.
   const DiscardedNewValue();
@@ -114,16 +122,36 @@ final class DiscardedNewValue extends Rule {
 
   @override
   List<Violation> violationsIn(ResolvedUnit unit, RuleParameters parameters) {
+    if (TestSide.holdsLibraryOf(unit)) return const [];
     final calls = <(Expression, String)>[];
     unit.unit.accept(_DroppedValues(calls));
     return [
       for (final (call, member) in calls)
         saying(
-          violationAt(unit, call),
+          violationAt(unit, _placeOf(call, unit)),
           message: _messageFor(member),
           howToFix: howToFix,
         ),
     ];
+  }
+
+  /// What a violation at [call] covers: the call where it stands on one
+  /// line, and the name of its member otherwise.
+  static SyntacticEntity _placeOf(Expression call, ResolvedUnit unit) {
+    final lines = unit.lineInfo;
+    if (lines.getLocation(call.offset).lineNumber ==
+        lines.getLocation(call.end).lineNumber) {
+      return call;
+    }
+    return switch (call) {
+      MethodInvocation(:final methodName) => methodName,
+      FunctionExpressionInvocation(:final function) => switch (function) {
+        PropertyAccess(:final propertyName) => propertyName,
+        PrefixedIdentifier(:final identifier) => identifier,
+        _ => function,
+      },
+      _ => call,
+    };
   }
 
   static String _messageFor(String member) => _lazy.contains(member)
@@ -178,21 +206,32 @@ final class _DroppedValues extends RecursiveAstVisitor<void> {
             : null,
       _ => null,
     };
-    if (member != null) _calls.add((call, member));
+    if (member != null && !isTriedAround(call)) _calls.add((call, member));
   }
 }
 
 /// Whether [method], called for a value of type [returned], only gives a
-/// new value: a member of a type of `dart:core` that does, or a `copyWith`
-/// that returns a value.
+/// new value: a member of a type of `dart:core` that does, a lazy member
+/// of an iterable of another library of the SDK, or a `copyWith` that
+/// returns a value.
 bool _givesNewValue(Element? method, DartType? returned) {
   if (method is! MethodElement) return false;
   final name = method.name;
   if (name == 'copyWith') return _isValue(returned);
   final owner = method.enclosingElement;
-  if (owner == null || !(owner.library?.isDartCore ?? false)) return false;
-  return _givingNewValues[owner.name]?.contains(name) ?? false;
+  final library = owner?.library;
+  if (owner == null || library == null || !library.isInSdk) return false;
+  if (library.isDartCore) {
+    return _givingNewValues[owner.name]?.contains(name) ?? false;
+  }
+  return _lazy.contains(name) &&
+      owner is InterfaceElement &&
+      _isIterable(owner);
 }
+
+/// Whether the objects of [owner] are iterables of `dart:core`.
+bool _isIterable(InterfaceElement owner) =>
+    owner.thisType.allSupertypes.any((type) => type.isDartCoreIterable);
 
 /// Whether [function], the function of a call, is a getter named
 /// `copyWith` that gives an object to call, as a generated `copyWith` is.
