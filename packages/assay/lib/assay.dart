@@ -183,6 +183,7 @@ export 'src/rules/stateful_widget_without_state.dart';
 export 'src/rules/static_field_without_shorthand.dart';
 export 'src/rules/stringified_async_value.dart';
 export 'src/rules/subscription_never_cancelled.dart';
+export 'src/rules/substring_of_display_text.dart';
 export 'src/rules/super_call_written_out.dart';
 export 'src/rules/suppression_requires_justification.dart';
 export 'src/rules/tear_off_in_string.dart';
