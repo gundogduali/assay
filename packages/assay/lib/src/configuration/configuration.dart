@@ -310,15 +310,30 @@ final class Configuration {
     return null;
   }
 
-  /// The configuration of [check].
+  /// The configuration of [check]. A configuration that a reader gives
+  /// holds one of each check; for one made without [check], this throws a
+  /// [StateError].
   CrossFileCheckConfiguration crossFileCheck(CrossFileCheck check) =>
-      crossFileChecks.firstWhere((configured) => configured.check == check);
+      crossFileChecks.firstWhere(
+        (configured) => configured.check == check,
+        orElse: () => throw _unconfigured(check),
+      );
 
-  /// The configuration of [check].
+  /// The configuration of [check], as for [crossFileCheck].
   AssetCheckConfiguration assetCheck(AssetCheck check) =>
-      assetChecks.firstWhere((configured) => configured.check == check);
+      assetChecks.firstWhere(
+        (configured) => configured.check == check,
+        orElse: () => throw _unconfigured(check),
+      );
 
-  /// The configuration of [check].
+  /// The configuration of [check], as for [crossFileCheck].
   ProjectFileCheckConfiguration projectFileCheck(ProjectFileCheck check) =>
-      projectFileChecks.firstWhere((configured) => configured.check == check);
+      projectFileChecks.firstWhere(
+        (configured) => configured.check == check,
+        orElse: () => throw _unconfigured(check),
+      );
+
+  /// The error of a lookup of [check], which the configuration lacks.
+  static StateError _unconfigured(Enum check) =>
+      StateError('The configuration holds no configuration of ${check.name}.');
 }

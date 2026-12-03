@@ -278,7 +278,10 @@ final class CorpusMeasurement {
   /// Every adjudication that decides nothing.
   final List<UnusedAdjudication> unused;
 
-  /// The measurement of the rule named [name].
-  RuleMeasurement rule(String name) =>
-      rules.firstWhere((measured) => measured.rule.name == name);
+  /// The measurement of the rule named [name]. Throws a [StateError] for a
+  /// rule that was not measured.
+  RuleMeasurement rule(String name) => rules.firstWhere(
+    (measured) => measured.rule.name == name,
+    orElse: () => throw StateError('The rule $name was not measured.'),
+  );
 }

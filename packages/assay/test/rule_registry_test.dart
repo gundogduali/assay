@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   group("assay's rule registry", () {
-    test('lists the 151 rules of assay, each with its tier, the kind of '
+    test('lists the 155 rules of assay, each with its tier, the kind of '
         'code it applies to and its lowest preset', () {
       expect(
         [
@@ -173,6 +173,12 @@ void main() {
           ),
           (
             'collection_as_map_key',
+            Tier.blocking,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'truncating_comparator',
             Tier.blocking,
             RuleScope.dart,
             Preset.recommended,
@@ -692,6 +698,18 @@ void main() {
             Preset.recommended,
           ),
           (
+            'remainder_for_wrapping',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
+            'first_where_without_or_else',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.strict,
+          ),
+          (
             'setstate_after_await',
             Tier.blocking,
             RuleScope.flutter,
@@ -847,20 +865,26 @@ void main() {
             RuleScope.flutter,
             Preset.recommended,
           ),
+          (
+            'parse_of_user_input',
+            Tier.advisory,
+            RuleScope.flutter,
+            Preset.recommended,
+          ),
         ],
       );
     });
 
-    test('holds 125 rules for any Dart code and 26 for code that uses '
-        'Flutter, 38 of them blocking and 113 advisory', () {
+    test('holds 128 rules for any Dart code and 27 for code that uses '
+        'Flutter, 39 of them blocking and 116 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
-      expect(ruleRegistry.rules, hasLength(151));
-      expect(count((rule) => rule.scope == RuleScope.dart), 125);
-      expect(count((rule) => rule.scope == RuleScope.flutter), 26);
-      expect(count((rule) => rule.tier == Tier.blocking), 38);
-      expect(count((rule) => rule.tier == Tier.advisory), 113);
+      expect(ruleRegistry.rules, hasLength(155));
+      expect(count((rule) => rule.scope == RuleScope.dart), 128);
+      expect(count((rule) => rule.scope == RuleScope.flutter), 27);
+      expect(count((rule) => rule.tier == Tier.blocking), 39);
+      expect(count((rule) => rule.tier == Tier.advisory), 116);
     });
 
     test('gives a limit rule no limit of its own: each of the seven has the '

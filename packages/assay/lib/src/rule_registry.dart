@@ -51,6 +51,7 @@ import 'package:assay/src/rules/empty_test_group.dart';
 import 'package:assay/src/rules/enum_compared_in_if_chain.dart';
 import 'package:assay/src/rules/enum_value_by_index.dart';
 import 'package:assay/src/rules/extends_object_written_out.dart';
+import 'package:assay/src/rules/first_where_without_or_else.dart';
 import 'package:assay/src/rules/flexible_outside_flex.dart';
 import 'package:assay/src/rules/foldable_negation.dart';
 import 'package:assay/src/rules/for_loop_updates_wrong_variable.dart';
@@ -107,6 +108,7 @@ import 'package:assay/src/rules/one_element_collection_read_back.dart';
 import 'package:assay/src/rules/opacity_around_image.dart';
 import 'package:assay/src/rules/override_changes_default_value.dart';
 import 'package:assay/src/rules/overwritten_before_read.dart';
+import 'package:assay/src/rules/parse_of_user_input.dart';
 import 'package:assay/src/rules/pattern_only_tests_null.dart';
 import 'package:assay/src/rules/private_exception_thrown.dart';
 import 'package:assay/src/rules/private_field_never_assigned.dart';
@@ -114,6 +116,7 @@ import 'package:assay/src/rules/public_representation_field.dart';
 import 'package:assay/src/rules/receiver_passed_to_itself.dart';
 import 'package:assay/src/rules/record_inside_record.dart';
 import 'package:assay/src/rules/recursive_to_string.dart';
+import 'package:assay/src/rules/remainder_for_wrapping.dart';
 import 'package:assay/src/rules/render_object_setter_without_equality_check.dart';
 import 'package:assay/src/rules/return_at_function_end.dart';
 import 'package:assay/src/rules/return_unawaited_in_try.dart';
@@ -136,6 +139,7 @@ import 'package:assay/src/rules/test_requires_assertion.dart';
 import 'package:assay/src/rules/text_field_without_value_channel.dart';
 import 'package:assay/src/rules/thrown_object_without_to_string.dart';
 import 'package:assay/src/rules/top_level_shadows_inherited_member.dart';
+import 'package:assay/src/rules/truncating_comparator.dart';
 import 'package:assay/src/rules/type_filter_keeps_everything.dart';
 import 'package:assay/src/rules/type_parameter_shadows_type.dart';
 import 'package:assay/src/rules/typed_source_copied_with_from.dart';
@@ -195,6 +199,7 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   DiscardedNewValue(),
   JsonNumberCastToDouble(),
   CollectionAsMapKey(),
+  TruncatingComparator(),
   AvoidLate(),
   NoCommentedOutCode(),
   AvoidUnusedParameters(),
@@ -289,6 +294,8 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   WeakHashForSecret(),
   SecretInLog(),
   MutatingCascadeAssigned(),
+  RemainderForWrapping(),
+  FirstWhereWithoutOrElse(),
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),
@@ -315,6 +322,7 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   JavascriptChannelOpenToAnyPage(),
   LinkParameterOpenedUnchecked(),
   SecretInPlainPreferences(),
+  ParseOfUserInput(),
 ]);
 
 /// A list of rules in which a rule is found by its name.

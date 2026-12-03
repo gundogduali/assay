@@ -52,7 +52,7 @@ See [Configuring rules](https://assay-docs.vercel.app/configuration/rules/) and 
 
 ## Fixes
 
-49 rules have a fix, a mechanical source edit that removes one violation. The editor offers it as a quick fix at the violation, and `assay fix` applies every available one across the project. See [Fixes](https://assay-docs.vercel.app/fixes/).
+51 rules have a fix, a mechanical source edit that removes one violation. The editor offers it as a quick fix at the violation, and `assay fix` applies every available one across the project. See [Fixes](https://assay-docs.vercel.app/fixes/).
 
 ## Suppressions
 

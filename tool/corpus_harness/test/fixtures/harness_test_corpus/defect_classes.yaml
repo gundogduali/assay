@@ -149,6 +149,10 @@ classes:
   whole_json_number_cast_to_double: A JSON number is cast to double.
   collection_as_key: A map or a set is keyed by collections.
   shared_collection_changed: A cascade changes a collection taken as a new one.
+  truncated_comparison: A comparator cuts a difference of numbers to an int.
+  negative_wrap_around: A position is wrapped around with remainder.
+  lookup_without_fallback: A lookup throws when no element matches.
+  unchecked_parse_of_input: Typed text is parsed with parse.
   unawaited_future: A future is neither awaited nor kept.
   call_on_dynamic_value: A member of a dynamic value is called.
   context_used_after_async_gap: A context is used after an asynchronous gap.
@@ -304,6 +308,10 @@ rules:
   json_number_cast_to_double: [whole_json_number_cast_to_double]
   collection_as_map_key: [collection_as_key]
   mutating_cascade_assigned: [shared_collection_changed]
+  truncating_comparator: [truncated_comparison]
+  remainder_for_wrapping: [negative_wrap_around]
+  first_where_without_or_else: [lookup_without_fallback]
+  parse_of_user_input: [unchecked_parse_of_input]
 sdk_lints:
   empty_catches: [swallowed_error]
   unawaited_futures: [unawaited_future]

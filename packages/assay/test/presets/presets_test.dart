@@ -694,10 +694,10 @@ assay:
     );
 
     test('has the rules on whose lowest preset it is or comes after: 11 '
-        'under core, 112 under recommended and all 151 under strict', () {
+        'under core, 115 under recommended and all 155 under strict', () {
       expect(adopting(Preset.core).rulesOn, hasLength(11));
-      expect(adopting(Preset.recommended).rulesOn, hasLength(112));
-      expect(adopting(Preset.strict).rulesOn, hasLength(151));
+      expect(adopting(Preset.recommended).rulesOn, hasLength(115));
+      expect(adopting(Preset.strict).rulesOn, hasLength(155));
       for (final preset in Preset.values) {
         expect(adopting(preset).errors, isEmpty, reason: preset.name);
       }
@@ -762,7 +762,7 @@ assay:
         endsWith('The preset `strict` contains it.'),
       );
       expect(underRecommended.rule('no_magic_number')?.isOn, isFalse);
-      expect(underRecommended.rulesOn, hasLength(112));
+      expect(underRecommended.rulesOn, hasLength(115));
 
       final underStrict = adopting(Preset.strict, own);
       expect(underStrict.errors, isEmpty);

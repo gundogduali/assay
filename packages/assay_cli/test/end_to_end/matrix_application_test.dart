@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 151 rules of assay, one
+/// The fixture has one violation of each of the 155 rules of assay, one
 /// result of each of the five cross-file checks (two of `duplicated_code`,
 /// one in each of two cards that copy one another) and one of each of the
 /// three asset checks: every rule and check that the program has. The
@@ -61,7 +61,7 @@ const _ofCoreRules = [
 
 /// The violations of every rule, one of each, in the order of the files and
 /// of the places in each, which the strict preset reports, and the
-/// recommended preset but for the thirty-nine rules that wait in strict. The
+/// recommended preset but for the forty rules that wait in strict. The
 /// limits of the fixture's own options file and the limits of both presets
 /// put the same functions over them.
 const _ofEveryRule = [
@@ -104,10 +104,10 @@ const _ofEveryRule = [
   'nullable_to_string lib/futures.dart:56:45',
   'nested_future lib/futures.dart:59:23',
   'async_callback_to_void_parameter lib/futures.dart:62:47',
-  'late_field_never_assigned lib/guarded.dart:9:12',
-  'duplicate_local_value lib/guarded.dart:29:9',
-  'element_read_from_filter lib/guarded.dart:34:72',
-  'lookup_through_outer_context lib/guarded.dart:41:40',
+  'late_field_never_assigned lib/guarded.dart:10:12',
+  'duplicate_local_value lib/guarded.dart:30:9',
+  'element_read_from_filter lib/guarded.dart:35:72',
+  'lookup_through_outer_context lib/guarded.dart:42:40',
   'state_changed_outside_set_state lib/layout.dart:15:5',
   'gap_boxes_instead_of_spacing lib/layout.dart:19:41',
   'max_parameters lib/limits.dart:2:8',
@@ -134,6 +134,10 @@ const _ofEveryRule = [
   'return_at_function_end lib/needless.dart:37:3',
   'else_after_leaving_branch lib/needless.dart:44:5',
   'catch_only_rethrows lib/needless.dart:53:5',
+  'truncating_comparator lib/numbers.dart:5:33',
+  'remainder_for_wrapping lib/numbers.dart:8:40',
+  'first_where_without_or_else lib/numbers.dart:12:12',
+  'parse_of_user_input lib/numbers.dart:24:46',
   'where_tested_for_emptiness lib/patterns.dart:5:35',
   'typed_source_copied_with_from lib/patterns.dart:8:38',
   'null_guarded_spread lib/patterns.dart:13:3',
@@ -218,7 +222,7 @@ const _ofEveryRule = [
   'empty_test_group test/app_tests.dart:26:3',
 ];
 
-/// The violations of the 40 rules that have a fix there under the
+/// The violations of the 42 rules that have a fix there under the
 /// recommended preset.
 const _fixable = [
   'duplicate_pattern_alternative lib/checks.dart:50:17',
@@ -243,6 +247,8 @@ const _fixable = [
   'local_variable_only_copied lib/needless.dart:34:9',
   'return_at_function_end lib/needless.dart:37:3',
   'catch_only_rethrows lib/needless.dart:53:5',
+  'truncating_comparator lib/numbers.dart:5:33',
+  'remainder_for_wrapping lib/numbers.dart:8:40',
   'where_tested_for_emptiness lib/patterns.dart:5:35',
   'typed_source_copied_with_from lib/patterns.dart:8:38',
   'null_guarded_spread lib/patterns.dart:13:3',
@@ -316,7 +322,7 @@ List<String> _ofProjectFilesIn(Object? sarif) {
 /// to, and one for each whole-project result, of the cross-file checks and
 /// of the project-file checks. The recommended preset reports no other SDK
 /// lint in the fixture.
-const _entriesOfTheFixture = 123;
+const _entriesOfTheFixture = 126;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -462,7 +468,7 @@ void main() {
     test('under each of the three presets, both hosts report the same '
         'violations of the rules of assay, by rule, file, line and '
         'column: under core one of each rule of core, under recommended one '
-        'of each rule but the thirty-nine that wait in strict, and under strict '
+        'of each rule but the forty that wait in strict, and under strict '
         'one of each rule; neither host warns of the options file or the '
         'pubspec, and both fail', () async {
       final project = await runs.setUpProject();
@@ -565,7 +571,7 @@ void main() {
             '\n| Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok ',
           ),
-          contains(' 112 on * 0 off * 39 not in the rule map -+\n'),
+          contains(' 115 on * 0 off * 40 not in the rule map -+\n'),
         ),
       );
       expect(
@@ -850,7 +856,7 @@ void main() {
         allOf(
           startsWith('+- assay metrics ---'),
           contains('| Preset  recommended (development variant) '),
-          contains('| Files   32 '),
+          contains('| Files   33 '),
           matches(RegExp(r'\| ! +16  lib/limits\.dart +30:6 +isEarly ')),
           matches(RegExp(r'\| ! +64  lib/long_function\.dart +2:8 +song ')),
           matches(
@@ -873,8 +879,8 @@ void main() {
       );
     });
 
-    test('`fix --dry-run` prints the edits of the 40 fixes and writes '
-        'nothing; `fix` repairs the one violation of each of the 40 '
+    test('`fix --dry-run` prints the edits of the 42 fixes and writes '
+        'nothing; `fix` repairs the one violation of each of the 42 '
         'rules that have a fix there, and both hosts then report every other '
         'violation and nothing that does not compile; a violation that both '
         'hosts leave to the SDK has no fix of assay applied', () async {
@@ -901,6 +907,7 @@ void main() {
           'lib/flow.dart',
           'lib/futures.dart',
           'lib/needless.dart',
+          'lib/numbers.dart',
           'lib/patterns.dart',
           'lib/search.dart',
           'lib/security.dart',
@@ -969,6 +976,8 @@ void main() {
           _fixRow('11:47', 'call_method_written_out'),
           _fixRow('34:9', 'local_variable_only_copied'),
           _fixRow('53:5', 'catch_only_rethrows'),
+          _fixRow('5:33', 'truncating_comparator'),
+          _fixRow('8:40', 'remainder_for_wrapping'),
         ),
       );
       expect(
@@ -1018,6 +1027,15 @@ void main() {
           ),
           contains(
             'List<int> ranked(List<int> scores) => [...scores]..sort();',
+          ),
+        ),
+      );
+      expect(
+        project.read('lib/numbers.dart'),
+        allOf(
+          contains('    [...prices]..sort((a, b) => a.compareTo(b));'),
+          contains(
+            'int pageBefore(int page, int count) => (page - 1) % count;',
           ),
         ),
       );

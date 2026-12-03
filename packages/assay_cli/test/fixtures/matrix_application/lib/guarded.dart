@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'collections.dart';
+import 'numbers.dart';
 import 'order_card.dart';
 import 'precise.dart';
 import 'return_card.dart';
@@ -47,5 +48,6 @@ List<Object> get guardedCode => [
   [spanLength, firstAbove, _Box.new, (_Box box) => box.size, _Menu.new],
   preciseCode,
   collectionCode,
+  numberCode,
   [OrderCard.new, ReturnCard.new],
 ];

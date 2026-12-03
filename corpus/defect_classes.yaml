@@ -458,6 +458,20 @@ classes:
   shared_collection_changed: >-
     A cascade changes a collection the code already holds and its value is
     taken as if it were a new collection, so the original is changed too.
+  truncated_comparison: >-
+    A comparator returns the difference of two numbers cut to a whole
+    number, so two values less than one apart compare as equal and the
+    sort order comes out wrong.
+  negative_wrap_around: >-
+    A position is wrapped around with remainder, which keeps the sign of a
+    negative value, so a step back from the first place gives -1 where the
+    last place was meant.
+  lookup_without_fallback: >-
+    An element is looked up with firstWhere, lastWhere or singleWhere and
+    nothing says what to do when no element matches, so the lookup throws.
+  unchecked_parse_of_input: >-
+    Text a person typed is turned into a number or a date with parse, which
+    throws where the text is not one, such as 12,5 or 12a.
   unawaited_future: >-
     A future is started and neither awaited, nor kept, nor marked as meant
     to run on its own, so its failure goes uncaught and nothing waits for it
@@ -639,6 +653,10 @@ rules:
   json_number_cast_to_double: [whole_json_number_cast_to_double]
   collection_as_map_key: [collection_as_key]
   mutating_cascade_assigned: [shared_collection_changed]
+  truncating_comparator: [truncated_comparison]
+  remainder_for_wrapping: [negative_wrap_around]
+  first_where_without_or_else: [lookup_without_fallback]
+  parse_of_user_input: [unchecked_parse_of_input]
 
 # The SDK lints that the strict preset raises to a warning, which makes them
 # blocking. Each is measured like a rule of the blocking tier.
