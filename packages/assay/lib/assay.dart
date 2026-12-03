@@ -164,6 +164,7 @@ export 'src/rules/public_representation_field.dart';
 export 'src/rules/receiver_passed_to_itself.dart';
 export 'src/rules/record_inside_record.dart';
 export 'src/rules/recursive_to_string.dart';
+export 'src/rules/remainder_for_wrapping.dart';
 export 'src/rules/render_object_setter_without_equality_check.dart';
 export 'src/rules/return_at_function_end.dart';
 export 'src/rules/return_unawaited_in_try.dart';
