@@ -1,6 +1,6 @@
-## 0.1.1
+## 0.2.0
 
-- The three presets name assay's analyzer plugin at exactly 0.1.1.
+- The three presets name assay's analyzer plugin at exactly 0.2.0.
 - An example, under the tab Example on pub.dev.
 
 ## 0.1.0

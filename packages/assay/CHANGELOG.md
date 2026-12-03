@@ -1,4 +1,4 @@
-## 0.1.1
+## 0.2.0
 
 - `private_field_never_assigned` also reports a static field with a public name that only its library can reach: a static field of a private class, mixin, enum or extension type, or of an extension without a name. Where a public type alias of the library names the declaration, the field is not reported.
 - An example, under the tab Example on pub.dev.
