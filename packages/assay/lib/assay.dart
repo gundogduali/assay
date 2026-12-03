@@ -141,6 +141,7 @@ export 'src/rules/mergeable_switch_cases.dart';
 export 'src/rules/missing_throw.dart';
 export 'src/rules/misspelled_pragma.dart';
 export 'src/rules/mixin_applied_again.dart';
+export 'src/rules/mutating_cascade_assigned.dart';
 export 'src/rules/named_positional_record_field.dart';
 export 'src/rules/nested_future.dart';
 export 'src/rules/no_commented_out_code.dart';
