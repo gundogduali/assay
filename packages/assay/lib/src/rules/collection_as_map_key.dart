@@ -62,7 +62,7 @@ final class CollectionAsMapKey extends Rule {
   String get name => 'collection_as_map_key';
 
   @override
-  Tier get tier => Tier.blocking;
+  Tier get tier => Tier.advisory;
 
   @override
   RuleScope get scope => RuleScope.dart;

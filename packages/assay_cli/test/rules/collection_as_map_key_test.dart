@@ -18,11 +18,11 @@ void main() {
   }
 
   group('collection_as_map_key declares', () {
-    test('that it is a blocking Dart rule whose lowest preset is '
+    test('that it is an advisory Dart rule whose lowest preset is '
         'recommended, without a fix and without rule parameters of its '
         'own', () {
       expect(rule.name, 'collection_as_map_key');
-      expect(rule.tier, Tier.blocking);
+      expect(rule.tier, Tier.advisory);
       expect(rule.scope, RuleScope.dart);
       expect(rule.lowestPreset, Preset.recommended);
       expect(rule.fix, isNull);

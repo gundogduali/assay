@@ -172,12 +172,6 @@ void main() {
             Preset.recommended,
           ),
           (
-            'collection_as_map_key',
-            Tier.blocking,
-            RuleScope.dart,
-            Preset.recommended,
-          ),
-          (
             'truncating_comparator',
             Tier.blocking,
             RuleScope.dart,
@@ -692,6 +686,12 @@ void main() {
           ),
           ('secret_in_log', Tier.advisory, RuleScope.dart, Preset.recommended),
           (
+            'collection_as_map_key',
+            Tier.advisory,
+            RuleScope.dart,
+            Preset.recommended,
+          ),
+          (
             'mutating_cascade_assigned',
             Tier.advisory,
             RuleScope.dart,
@@ -900,15 +900,15 @@ void main() {
     });
 
     test('holds 131 rules for any Dart code and 28 for code that uses '
-        'Flutter, 39 of them blocking and 120 advisory', () {
+        'Flutter, 38 of them blocking and 121 advisory', () {
       int count(bool Function(Rule rule) test) =>
           ruleRegistry.rules.where(test).length;
 
       expect(ruleRegistry.rules, hasLength(159));
       expect(count((rule) => rule.scope == RuleScope.dart), 131);
       expect(count((rule) => rule.scope == RuleScope.flutter), 28);
-      expect(count((rule) => rule.tier == Tier.blocking), 39);
-      expect(count((rule) => rule.tier == Tier.advisory), 120);
+      expect(count((rule) => rule.tier == Tier.blocking), 38);
+      expect(count((rule) => rule.tier == Tier.advisory), 121);
     });
 
     test('gives a limit rule no limit of its own: each of the seven has the '

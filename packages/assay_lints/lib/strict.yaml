@@ -53,7 +53,6 @@ plugins:
       deterministic_encryption: true
       discarded_new_value: true
       json_number_cast_to_double: true
-      collection_as_map_key: true
       truncating_comparator: true
       avoid_late: true
       no_commented_out_code: true
@@ -148,6 +147,7 @@ plugins:
       weak_random_for_secret: true
       weak_hash_for_secret: true
       secret_in_log: true
+      collection_as_map_key: true
       mutating_cascade_assigned: true
       remainder_for_wrapping: true
       first_where_without_or_else: true

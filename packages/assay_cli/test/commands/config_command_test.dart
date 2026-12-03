@@ -914,6 +914,7 @@ analyzer:
           '+  weak_random_for_secret                       advisory\n'
           '+  weak_hash_for_secret                         advisory\n'
           '+  secret_in_log                                advisory\n'
+          '+  collection_as_map_key                        advisory\n'
           '+  mutating_cascade_assigned                    advisory\n'
           '+  remainder_for_wrapping                       advisory\n'
           '+  setstate_after_await                         blocking\n'
@@ -1489,7 +1490,7 @@ $_rulesNotInCore
 const _imageExtensions = '["png","jpg","jpeg","gif","webp","bmp","wbmp"]';
 
 /// The rows of the 148 rules under the core preset whose lowest preset is
-/// a later one, so that its rule map does not switch them on: twenty-eight
+/// a later one, so that its rule map does not switch them on: twenty-seven
 /// blocking rules and the advisory ones, in the plain form and without
 /// the line break after the last.
 const _rulesNotInCore = '''
@@ -1517,7 +1518,6 @@ Not in the rule map  148 rules
 -  deterministic_encryption                     blocking
 -  discarded_new_value                          blocking
 -  json_number_cast_to_double                   blocking
--  collection_as_map_key                        blocking
 -  truncating_comparator                        blocking
 -  avoid_late                                   advisory
 -  no_commented_out_code                        advisory
@@ -1612,6 +1612,7 @@ Not in the rule map  148 rules
 -  weak_random_for_secret                       advisory
 -  weak_hash_for_secret                         advisory
 -  secret_in_log                                advisory
+-  collection_as_map_key                        advisory
 -  mutating_cascade_assigned                    advisory
 -  remainder_for_wrapping                       advisory
 -  first_where_without_or_else                  advisory
