@@ -1,5 +1,10 @@
 ## 0.2.0
 
+- Four new rules, 151 in all, 49 of them with a fix:
+  - `discarded_new_value`, blocking, from `recommended`: a call whose only effect is the new value it returns, such as `name.trim();` or a lazy `map` of a list, where that value is dropped.
+  - `json_number_cast_to_double`, blocking, from `recommended`, with a fix: a cast of decoded JSON to `double`, which throws where the JSON holds a whole number.
+  - `collection_as_map_key`, blocking, from `recommended`: a map keyed by lists, sets or maps, or a set of them, whose lookups never find a key built anew.
+  - `mutating_cascade_assigned`, advisory, from `recommended`, with a fix: a cascade that changes a collection the code already holds, such as `items..sort()`, whose value is taken as a new collection.
 - `private_field_never_assigned` also reports a static field with a public name that only its library can reach: a static field of a private class, mixin, enum or extension type, or of an extension without a name. Where a public type alias of the library names the declaration, the field is not reported.
 - An example, under the tab Example on pub.dev.
 

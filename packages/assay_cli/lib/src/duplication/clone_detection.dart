@@ -172,7 +172,8 @@ List<DuplicatedBlock> duplicatedBlocksIn(
   for (var index = 0; index < classes.length; index++) {
     finding.findIn(index);
   }
-  return finding.blocks..sort(_inOrder);
+  finding.blocks.sort(_inOrder);
+  return finding.blocks;
 }
 
 /// The order of the blocks: by the file and the first token of their first

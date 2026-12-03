@@ -26,10 +26,10 @@ Dart and Flutter code held to strict, measurable standards: rules, metrics and c
 
 ## Overview
 
-assay brings 147 rules, ten of them for security, seven metrics, five cross-file checks, three asset checks and five project-file checks. The same rules judge your code in the editor, in `dart analyze`, in CI and at the end of every turn of an AI coding agent. Setting it up takes one development dependency, one line in `analysis_options.yaml` and one program installed per machine.
+assay brings 151 rules, ten of them for security, seven metrics, five cross-file checks, three asset checks and five project-file checks. The same rules judge your code in the editor, in `dart analyze`, in CI and at the end of every turn of an AI coding agent. Setting it up takes one development dependency, one line in `analysis_options.yaml` and one program installed per machine.
 
 - **[Rules](https://assay-docs.vercel.app/rules-and-checks/)**: each rule is blocking or advisory. A blocking violation fails the gate; an advisory one does not, unless the project sets `assay.gate.fail_on_advisory`.
-- **[Fixes](https://assay-docs.vercel.app/fixes/)**: 47 rules have a fix. The editor offers it at the violation, and `assay fix` applies every available one across the project.
+- **[Fixes](https://assay-docs.vercel.app/fixes/)**: 49 rules have a fix. The editor offers it at the violation, and `assay fix` applies every available one across the project.
 - **[Metrics](https://assay-docs.vercel.app/metrics/)**: cyclomatic complexity, cognitive complexity, function length, nesting depth, parameter count, methods per class and file length. Six have a limit rule, and `assay metrics` lists every value.
 - **[Cross-file](https://assay-docs.vercel.app/cross-file-checks/), [asset](https://assay-docs.vercel.app/asset-checks/) and [project-file](https://assay-docs.vercel.app/project-file-checks/) checks**: advisory whole-project checks, among them unused code and files, [duplicated code](https://assay-docs.vercel.app/duplication/), unused or oversized assets, and secrets in the files an app ships.
 - **[The gate](https://assay-docs.vercel.app/commands/gate/)**: `assay gate` judges the whole project, or the changed files of a change, with assay's rules, the SDK lints and the compiler: pass or fail.

@@ -1,6 +1,7 @@
 ## 0.2.0
 
 - The three presets name assay's analyzer plugin at exactly 0.2.0.
+- `recommended` and `strict` switch on the four new rules of assay 0.2.0: `discarded_new_value`, `json_number_cast_to_double`, `collection_as_map_key` and `mutating_cascade_assigned`. `core` is unchanged.
 - An example, under the tab Example on pub.dev.
 
 ## 0.1.0

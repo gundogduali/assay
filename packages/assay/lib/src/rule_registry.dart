@@ -21,6 +21,7 @@ import 'package:assay/src/rules/catch_only_rethrows.dart';
 import 'package:assay/src/rules/certificate_check_switched_off.dart';
 import 'package:assay/src/rules/chained_assignment.dart';
 import 'package:assay/src/rules/cleartext_request.dart';
+import 'package:assay/src/rules/collection_as_map_key.dart';
 import 'package:assay/src/rules/collection_identity_comparison.dart';
 import 'package:assay/src/rules/compare_to_for_equality.dart';
 import 'package:assay/src/rules/complete_error_without_stack_trace.dart';
@@ -32,6 +33,7 @@ import 'package:assay/src/rules/continue_at_loop_end.dart';
 import 'package:assay/src/rules/copy_with_misses_field.dart';
 import 'package:assay/src/rules/default_to_string.dart';
 import 'package:assay/src/rules/deterministic_encryption.dart';
+import 'package:assay/src/rules/discarded_new_value.dart';
 import 'package:assay/src/rules/dispose_owned_resources.dart';
 import 'package:assay/src/rules/doubled_slash_in_uri.dart';
 import 'package:assay/src/rules/duplicate_cascade_assignment.dart';
@@ -66,6 +68,7 @@ import 'package:assay/src/rules/inferable_type_arguments_written_out.dart';
 import 'package:assay/src/rules/inline_pragma_without_body.dart';
 import 'package:assay/src/rules/javascript_channel_open_to_any_page.dart';
 import 'package:assay/src/rules/json_cast_to_typed_collection.dart';
+import 'package:assay/src/rules/json_number_cast_to_double.dart';
 import 'package:assay/src/rules/keyword_on_wildcard.dart';
 import 'package:assay/src/rules/late_field_never_assigned.dart';
 import 'package:assay/src/rules/lifecycle_super_call_order.dart';
@@ -88,6 +91,7 @@ import 'package:assay/src/rules/mergeable_switch_cases.dart';
 import 'package:assay/src/rules/missing_throw.dart';
 import 'package:assay/src/rules/misspelled_pragma.dart';
 import 'package:assay/src/rules/mixin_applied_again.dart';
+import 'package:assay/src/rules/mutating_cascade_assigned.dart';
 import 'package:assay/src/rules/named_positional_record_field.dart';
 import 'package:assay/src/rules/nested_future.dart';
 import 'package:assay/src/rules/no_commented_out_code.dart';
@@ -188,6 +192,9 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   CleartextRequest(),
   HardCodedCredential(),
   DeterministicEncryption(),
+  DiscardedNewValue(),
+  JsonNumberCastToDouble(),
+  CollectionAsMapKey(),
   AvoidLate(),
   NoCommentedOutCode(),
   AvoidUnusedParameters(),
@@ -281,6 +288,7 @@ final RuleRegistry ruleRegistry = RuleRegistry(const [
   WeakRandomForSecret(),
   WeakHashForSecret(),
   SecretInLog(),
+  MutatingCascadeAssigned(),
   SetstateAfterAwait(),
   DisposeOwnedResources(),
   NoSideEffectsInBuild(),

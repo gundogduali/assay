@@ -236,7 +236,7 @@ $_rulesNotInCore''');
       ]);
       expect(
         _rightOf(text, 'Rules'),
-        '10 on · 1 off · 136 not in the rule map',
+        '10 on · 1 off · 140 not in the rule map',
       );
       expect(rowsOfBox(text, 'Rules').join('\n'), '''
    Rule                                         Tier
@@ -306,7 +306,7 @@ ${_rulesNotInCore.replaceAll('-  ', '○  ')}''');
       expect(run.exitCode, 0);
       expect(
         _rightOf(run.out, 'Rules'),
-        '10 on * 1 off * 136 not in the rule map',
+        '10 on * 1 off * 140 not in the rule map',
       );
       expect(
         rowsOfBox(run.out, 'Rules')[2],
@@ -842,7 +842,7 @@ analyzer:
       );
       expect(
         _rightOf(run.out, 'Rules'),
-        '108 on * 0 off * 39 not in the rule map',
+        '112 on * 0 off * 39 not in the rule map',
       );
       expect(
         _rowsOf(run.out),
@@ -914,6 +914,7 @@ analyzer:
           '+  weak_random_for_secret                       advisory\n'
           '+  weak_hash_for_secret                         advisory\n'
           '+  secret_in_log                                advisory\n'
+          '+  mutating_cascade_assigned                    advisory\n'
           '+  setstate_after_await                         blocking\n'
           '+  dispose_owned_resources                      blocking\n'
           '+  no_side_effects_in_build                     blocking\n'
@@ -1057,7 +1058,7 @@ plugins:
       expect(verbose.out, isNot(contains(': null')));
       expect(
         _rightOf(summary.out, 'Rules'),
-        '1 on * 0 off * 146 not in the rule map',
+        '1 on * 0 off * 150 not in the rule map',
       );
       expect(rowsOfBox(summary.out, 'Rules').skip(2).take(2), [
         '+  max_parameters                               advisory',
@@ -1066,7 +1067,7 @@ plugins:
       expect(
         rowsOfBox(summary.out, 'Rules'),
         containsAllInOrder([
-          'Not in the rule map  146 rules',
+          'Not in the rule map  150 rules',
           '-  avoid_dynamic                                blocking',
         ]),
       );
@@ -1291,7 +1292,7 @@ plugins:
         ]);
         expect(
           _rightOf(run.out, 'Rules'),
-          '0 on * 0 off * 147 not in the rule map',
+          '0 on * 0 off * 151 not in the rule map',
         );
         expect(
           rowsOfBox(run.out, 'x Configuration errors').first,
@@ -1352,10 +1353,10 @@ plugins:
       ]);
       expect(
         _rightOf(run.out, 'Rules'),
-        '0 on * 0 off * 147 not in the rule map',
+        '0 on * 0 off * 151 not in the rule map',
       );
       expect(rowsOfBox(run.out, 'Rules').skip(2).take(9), [
-        'Not in the rule map  147 rules',
+        'Not in the rule map  151 rules',
         '-  avoid_dynamic                                blocking',
         '-  avoid_non_null_assertion                     blocking',
         '-  avoid_swallowed_errors                       blocking',
@@ -1442,7 +1443,7 @@ plugins:
 }
 
 /// The counts on the right of the box of the rules of the core preset.
-const _coreCounts = '11 on * 0 off * 136 not in the rule map';
+const _coreCounts = '11 on * 0 off * 140 not in the rule map';
 
 /// The header of the table of the rules, in the plain form, where no rule
 /// is switched off, so that no rule has a note after its tier.
@@ -1480,13 +1481,13 @@ $_rulesNotInCore
 /// prints them.
 const _imageExtensions = '["png","jpg","jpeg","gif","webp","bmp","wbmp"]';
 
-/// The rows of the 136 rules under the core preset whose lowest preset is
-/// a later one, so that its rule map does not switch them on: twenty-four
+/// The rows of the 140 rules under the core preset whose lowest preset is
+/// a later one, so that its rule map does not switch them on: twenty-seven
 /// blocking rules and the advisory ones, in the plain form and without
 /// the line break after the last.
 const _rulesNotInCore = '''
 
-Not in the rule map  136 rules
+Not in the rule map  140 rules
 -  identical_operands                           blocking
 -  duplicate_map_key                            blocking
 -  assignment_as_condition                      blocking
@@ -1507,6 +1508,9 @@ Not in the rule map  136 rules
 -  cleartext_request                            blocking
 -  hard_coded_credential                        blocking
 -  deterministic_encryption                     blocking
+-  discarded_new_value                          blocking
+-  json_number_cast_to_double                   blocking
+-  collection_as_map_key                        blocking
 -  avoid_late                                   advisory
 -  no_commented_out_code                        advisory
 -  avoid_unused_parameters                      advisory
@@ -1600,6 +1604,7 @@ Not in the rule map  136 rules
 -  weak_random_for_secret                       advisory
 -  weak_hash_for_secret                         advisory
 -  secret_in_log                                advisory
+-  mutating_cascade_assigned                    advisory
 -  flexible_outside_flex                        blocking
 -  widget_builds_itself                         blocking
 -  widget_access_in_state_constructor           blocking

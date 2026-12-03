@@ -444,6 +444,20 @@ classes:
   secret_in_log: >-
     A password, a token or another credential is written to the log, where
     other apps, crash reports and support tools read it.
+  discarded_new_value: >-
+    A call that only returns a new value, such as a trim of a text, a later
+    date or a lazy map of a list, has that value dropped, so the call does
+    nothing and the value it was called on stays as it was.
+  whole_json_number_cast_to_double: >-
+    A number of decoded JSON is cast to double, which throws where the JSON
+    holds a whole number, since decoding makes that an int.
+  collection_as_key: >-
+    A map is keyed, or a set is made, by lists, sets or maps, which are
+    equal only to themselves, so a key built anew with the same contents
+    never finds its entry.
+  shared_collection_changed: >-
+    A cascade changes a collection the code already holds and its value is
+    taken as if it were a new collection, so the original is changed too.
   unawaited_future: >-
     A future is started and neither awaited, nor kept, nor marked as meant
     to run on its own, so its failure goes uncaught and nothing waits for it
@@ -621,6 +635,10 @@ rules:
   javascript_channel_open_to_any_page: [exposed_webview_bridge]
   link_parameter_opened_unchecked: [unchecked_link_target]
   secret_in_plain_preferences: [cleartext_secret_storage]
+  discarded_new_value: [discarded_new_value]
+  json_number_cast_to_double: [whole_json_number_cast_to_double]
+  collection_as_map_key: [collection_as_key]
+  mutating_cascade_assigned: [shared_collection_changed]
 
 # The SDK lints that the strict preset raises to a warning, which makes them
 # blocking. Each is measured like a rule of the blocking tier.

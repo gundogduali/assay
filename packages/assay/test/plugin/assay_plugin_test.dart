@@ -36,7 +36,8 @@ void main() {
     });
 
     test('registers the fix of each rule that has one for its diagnostic: '
-        'return_unawaited_in_try, missing_throw, no_commented_out_code, '
+        'return_unawaited_in_try, missing_throw, json_number_cast_to_double, '
+        'no_commented_out_code, '
         'duplicate_pattern_alternative, duplicate_cascade_assignment, '
         'constant_condition, cast_to_extension_type, '
         'complete_error_without_stack_trace, tear_off_in_string, '
@@ -51,7 +52,7 @@ void main() {
         'inferable_type_arguments_written_out, '
         'named_positional_record_field, static_field_without_shorthand, '
         'constructor_could_be_const, weak_random_for_secret, '
-        'setstate_after_await, dispose_owned_resources, '
+        'mutating_cascade_assigned, setstate_after_await, dispose_owned_resources, '
         'lifecycle_super_call_order, '
         'gesture_detector_without_handler, '
         'media_query_of_for_one_property and gap_boxes_instead_of_spacing, '
@@ -65,6 +66,7 @@ void main() {
       const withFix = [
         'return_unawaited_in_try',
         'missing_throw',
+        'json_number_cast_to_double',
         'no_commented_out_code',
         'duplicate_pattern_alternative',
         'duplicate_cascade_assignment',
@@ -104,6 +106,7 @@ void main() {
         'static_field_without_shorthand',
         'constructor_could_be_const',
         'weak_random_for_secret',
+        'mutating_cascade_assigned',
         'setstate_after_await',
         'dispose_owned_resources',
         'lifecycle_super_call_order',

@@ -5,7 +5,7 @@
 /// `../support/matrix_runs.dart` for what the matrix is and how its files
 /// share the program and the analysis servers.
 ///
-/// The fixture has one violation of each of the 147 rules of assay, one
+/// The fixture has one violation of each of the 151 rules of assay, one
 /// result of each of the five cross-file checks (two of `duplicated_code`,
 /// one in each of two cards that copy one another) and one of each of the
 /// three asset checks: every rule and check that the program has. The
@@ -74,6 +74,10 @@ const _ofEveryRule = [
   'duplicate_pattern_alternative lib/checks.dart:50:17',
   'duplicate_cascade_assignment lib/checks.dart:57:3',
   'ambiguous_if_null_grouping lib/checks.dart:60:24',
+  'discarded_new_value lib/collections.dart:5:3',
+  'json_number_cast_to_double lib/collections.dart:11:5',
+  'collection_as_map_key lib/collections.dart:14:21',
+  'mutating_cascade_assigned lib/collections.dart:18:39',
   'doubled_slash_in_uri lib/copies.dart:1:8',
   'override_changes_default_value lib/copies.dart:12:17',
   'copy_with_misses_field lib/copies.dart:27:36',
@@ -100,10 +104,10 @@ const _ofEveryRule = [
   'nullable_to_string lib/futures.dart:56:45',
   'nested_future lib/futures.dart:59:23',
   'async_callback_to_void_parameter lib/futures.dart:62:47',
-  'late_field_never_assigned lib/guarded.dart:8:12',
-  'duplicate_local_value lib/guarded.dart:28:9',
-  'element_read_from_filter lib/guarded.dart:33:72',
-  'lookup_through_outer_context lib/guarded.dart:40:40',
+  'late_field_never_assigned lib/guarded.dart:9:12',
+  'duplicate_local_value lib/guarded.dart:29:9',
+  'element_read_from_filter lib/guarded.dart:34:72',
+  'lookup_through_outer_context lib/guarded.dart:41:40',
   'state_changed_outside_set_state lib/layout.dart:15:5',
   'gap_boxes_instead_of_spacing lib/layout.dart:19:41',
   'max_parameters lib/limits.dart:2:8',
@@ -214,10 +218,12 @@ const _ofEveryRule = [
   'empty_test_group test/app_tests.dart:26:3',
 ];
 
-/// The violations of the 38 rules that have a fix there under the
+/// The violations of the 40 rules that have a fix there under the
 /// recommended preset.
 const _fixable = [
   'duplicate_pattern_alternative lib/checks.dart:50:17',
+  'json_number_cast_to_double lib/collections.dart:11:5',
+  'mutating_cascade_assigned lib/collections.dart:18:39',
   'doubled_slash_in_uri lib/copies.dart:1:8',
   'no_commented_out_code lib/errors.dart:28:3',
   'missing_throw lib/flow.dart:4:5',
@@ -310,7 +316,7 @@ List<String> _ofProjectFilesIn(Object? sarif) {
 /// to, and one for each whole-project result, of the cross-file checks and
 /// of the project-file checks. The recommended preset reports no other SDK
 /// lint in the fixture.
-const _entriesOfTheFixture = 119;
+const _entriesOfTheFixture = 123;
 
 /// What `lib/greetings.dart` holds once a violation of `avoid_dynamic` is
 /// added at 5:1, in a function that the application uses.
@@ -559,7 +565,7 @@ void main() {
             '\n| Versions  assay_cli $assayVersion = assay_lints '
             '$assayVersion  ok ',
           ),
-          contains(' 108 on * 0 off * 39 not in the rule map -+\n'),
+          contains(' 112 on * 0 off * 39 not in the rule map -+\n'),
         ),
       );
       expect(
@@ -844,7 +850,7 @@ void main() {
         allOf(
           startsWith('+- assay metrics ---'),
           contains('| Preset  recommended (development variant) '),
-          contains('| Files   31 '),
+          contains('| Files   32 '),
           matches(RegExp(r'\| ! +16  lib/limits\.dart +30:6 +isEarly ')),
           matches(RegExp(r'\| ! +64  lib/long_function\.dart +2:8 +song ')),
           matches(
@@ -867,8 +873,8 @@ void main() {
       );
     });
 
-    test('`fix --dry-run` prints the edits of the 38 fixes and writes '
-        'nothing; `fix` repairs the one violation of each of the 38 '
+    test('`fix --dry-run` prints the edits of the 40 fixes and writes '
+        'nothing; `fix` repairs the one violation of each of the 40 '
         'rules that have a fix there, and both hosts then report every other '
         'violation and nothing that does not compile; a violation that both '
         'hosts leave to the SDK has no fix of assay applied', () async {
@@ -889,6 +895,7 @@ void main() {
       final before = {
         for (final file in [
           'lib/checks.dart',
+          'lib/collections.dart',
           'lib/copies.dart',
           'lib/errors.dart',
           'lib/flow.dart',
@@ -948,6 +955,8 @@ void main() {
         dryRun.out,
         allOf(
           _fixRow('4:5', 'missing_throw'),
+          _fixRow('11:5', 'json_number_cast_to_double'),
+          _fixRow('18:39', 'mutating_cascade_assigned'),
           _fixRow('10:7', 'overwritten_before_read'),
           _fixRow('1:8', 'doubled_slash_in_uri'),
           _fixRow('18:7', 'duplicate_test_assertion'),
@@ -999,6 +1008,18 @@ void main() {
       expect(
         project.read('lib/checks.dart'),
         contains("  'a' || 'b' => true,"),
+      );
+      expect(
+        project.read('lib/collections.dart'),
+        allOf(
+          contains(
+            "    ((jsonDecode(text) as Map<String, Object?>)['rate'] as num)"
+            '.toDouble();',
+          ),
+          contains(
+            'List<int> ranked(List<int> scores) => [...scores]..sort();',
+          ),
+        ),
       );
       expect(
         project.read('lib/copies.dart'),

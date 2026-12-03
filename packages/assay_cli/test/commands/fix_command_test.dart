@@ -28,7 +28,7 @@ void main() {
       expect(run.out, '''
 +- assay fix --------------------------------------------------------------------------------------+
 | Preset  recommended (development variant)                                                        |
-| Rules   108                                                                                      |
+| Rules   112                                                                                      |
 | Files   4                                                                                        |
 +--------------------------------------------------------------------------------------------------+
 
@@ -74,7 +74,7 @@ void main() {
       expect(run.out, '''
 +- assay fix --------------------------------------------------------------------------------------+
 | Preset  recommended (development variant)                                                        |
-| Rules   108                                                                                      |
+| Rules   112                                                                                      |
 | Files   4                                                                                        |
 +--------------------------------------------------------------------------------------------------+
 
@@ -147,7 +147,7 @@ int total(List<int> prices) {
       expect(again.out, '''
 +- assay fix --------------------------------------------------------------------------------------+
 | Preset  recommended (development variant)                                                        |
-| Rules   108                                                                                      |
+| Rules   112                                                                                      |
 | Files   4                                                                                        |
 +--------------------------------------------------------------------------------------------------+
 
@@ -371,7 +371,7 @@ int total(List<int> prices) {
           run.err,
           startsWith(
             '$says The rules with a fix are: return_unawaited_in_try, '
-            'missing_throw, no_commented_out_code, '
+            'missing_throw, json_number_cast_to_double, no_commented_out_code, '
             'duplicate_pattern_alternative, duplicate_cascade_assignment, '
             'constant_condition, cast_to_extension_type, '
             'complete_error_without_stack_trace, tear_off_in_string, '
@@ -386,7 +386,8 @@ int total(List<int> prices) {
             'inferable_type_arguments_written_out, '
             'named_positional_record_field, static_field_without_shorthand, '
             'constructor_could_be_const, weak_random_for_secret, '
-            'setstate_after_await, dispose_owned_resources, '
+            'mutating_cascade_assigned, setstate_after_await, '
+            'dispose_owned_resources, '
             'lifecycle_super_call_order, gesture_detector_without_handler, '
             'media_query_of_for_one_property, gap_boxes_instead_of_spacing.\n',
           ),
