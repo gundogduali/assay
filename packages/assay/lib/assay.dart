@@ -157,6 +157,7 @@ export 'src/rules/one_element_collection_read_back.dart';
 export 'src/rules/opacity_around_image.dart';
 export 'src/rules/override_changes_default_value.dart';
 export 'src/rules/overwritten_before_read.dart';
+export 'src/rules/parse_of_user_input.dart';
 export 'src/rules/pattern_only_tests_null.dart';
 export 'src/rules/private_exception_thrown.dart';
 export 'src/rules/private_field_never_assigned.dart';
